@@ -167,11 +167,14 @@ describe("the front end's layers", () => {
     );
     expect(sorted([...pairs])).toEqual([
       "discover -> entity",
+      "discover -> filter",
       "discover -> modal",
       "discover -> settings",
+      "filter -> entity",
       "modal -> entity",
       "settings -> entity",
       "tab -> entity",
+      "tab -> filter",
       "tab -> modal",
     ]);
   });

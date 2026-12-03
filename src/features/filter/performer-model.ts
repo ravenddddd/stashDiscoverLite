@@ -427,7 +427,7 @@ export function performerSceneCriteria(
 
 /**
  * The multi-value read/write pair is shared with the scenes lists (see
- * `ui/scene-filter/criteria`); the performer filter re-exports it so its own
+ * `./criteria`); the performer filter re-exports it so its own
  * callers keep one import.
  */
 import {
@@ -435,7 +435,7 @@ import {
   setMultiValues,
   setReleasedValues,
   setSceneStateValues,
-} from "@/ui/scene-filter/criteria";
+} from "@/features/filter/criteria";
 export {
   multiValuesOf,
   setMultiValues,
@@ -443,7 +443,7 @@ export {
   setReleasedValues,
   sceneStateValuesOf,
   setSceneStateValues,
-} from "@/ui/scene-filter/criteria";
+} from "@/features/filter/criteria";
 
 /** The model with the library criterion set from the quick button. */
 export function setLibraryFilter(

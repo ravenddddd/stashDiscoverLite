@@ -13,8 +13,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, render } from "@testing-library/react";
-import { useSceneFilter, type SceneFilterKit } from "@/ui/scene-filter";
-import { filterFromPage } from "@/ui/scene-filter/host";
+import { useSceneFilter, type SceneFilterKit } from "@/features/filter";
+import { filterFromPage } from "@/features/filter/host";
 
 let latest: SceneFilterKit | null = null;
 

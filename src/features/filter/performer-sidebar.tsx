@@ -32,10 +32,7 @@ import {
 import { t } from "@/lib/i18n";
 import { CandidateRows, ChosenRows } from "@/features/entity/state-chooser";
 import type { StateSelection } from "@/features/entity/state-filter-model";
-import {
-  PerformerListFilterOptions,
-  StatusCriterion,
-} from "../data/performer-filter";
+import { PerformerListFilterOptions, StatusCriterion } from "./performer-model";
 
 const EMPTY_SELECTION: StateSelection = {
   modifier: "",
@@ -104,7 +101,10 @@ export function StatusSection(props: {
  * performers model carries the same two options, so the sidebar reads them
  * from its own model without a second implementation.
  */
-export { ReleasedSection, SceneStateSection } from "@/ui/scene-filter/sidebar";
+export {
+  ReleasedSection,
+  SceneStateSection,
+} from "@/features/filter/scene-sidebar";
 
 /** The favourite field's section: native `SidebarBooleanFilter`. */
 export function FavouriteSection(props: {

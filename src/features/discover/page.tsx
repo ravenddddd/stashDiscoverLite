@@ -21,13 +21,13 @@ import {
   filterFromPage,
   filterToPage,
   withCriteriaParams,
-} from "@/ui/scene-filter/host";
+} from "@/features/filter/host";
 import type { ListFilterModel } from "@/native/filter/filter";
 
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { syncIfDue } from "./data/live";
 import { seedEntityCriteriaValues } from "./data/entity-criteria";
-import { defaultPerformerCriteria } from "./data/performer-filter";
+import { defaultPerformerCriteria } from "@/features/filter/performer-model";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import {
@@ -38,7 +38,7 @@ import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
   setReleasedValues,
   setSceneStateValues,
-} from "@/ui/scene-filter/criteria";
+} from "@/features/filter/criteria";
 import { pageFromSearch, withPageParam, withSourceParam } from "@/lib/url";
 import { ensureData, refreshDatasets, viewDataKeys } from "./page-data";
 import {

@@ -17,7 +17,7 @@ import {
   PerformerGenderButton,
   PerformerLibraryButton,
   PerformerTransButton,
-} from "@/ui/performer-filters";
+} from "@/ui/performer-filter-buttons";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import {

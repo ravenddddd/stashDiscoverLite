@@ -17,11 +17,11 @@ import {
   setCachedOnly,
   setReleasedValues,
   setSceneStateValues,
-} from "@/ui/scene-filter/criteria";
+} from "@/features/filter/criteria";
 import {
   readSceneCriteria,
   seedSceneCriteria,
-} from "@/ui/scene-filter/scene-criteria";
+} from "@/features/filter/scene-criteria";
 import {
   DATE_DESC,
   randomSeed,
@@ -37,7 +37,7 @@ import {
   filterToPage,
   filterFromPage,
   withCriteriaParams,
-} from "@/ui/scene-filter/host";
+} from "@/features/filter/host";
 import {
   type PluginSettings,
   readPluginSettings,

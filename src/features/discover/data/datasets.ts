@@ -20,14 +20,14 @@ import { prefetchImages } from "@/lib/image-cache";
 import { pageReach } from "@/ui/scene-list/reach";
 import { searchNeedsCache } from "@/config/search";
 import { sortNeedsCache } from "@/config/sort";
-import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
+import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
 import {
   criteriaSeeded,
   readSceneCriteria,
   seedSceneCriteria,
-} from "@/ui/scene-filter/scene-criteria";
+} from "@/features/filter/scene-criteria";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
-import { performerFilterInput } from "./performer-filter";
+import { performerFilterInput } from "@/features/filter/performer-model";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
 import { effectiveCacheOnly } from "@/config/cache-preference";
 import { defaultPerformerFilter } from "@/config/performer-filter";

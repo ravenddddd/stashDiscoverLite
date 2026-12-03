@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterNeedsCache } from "@/ui/scene-filter/host";
+import { filterNeedsCache } from "@/features/filter/host";
 
 describe("filterNeedsCache", () => {
   it("is false without criteria", () => {

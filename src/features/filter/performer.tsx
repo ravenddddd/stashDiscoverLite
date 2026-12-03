@@ -2,7 +2,7 @@
  * The performers view's filter kit.
  *
  * The dialog, chips, sidebar shell and criterion editors are the scenes
- * page's (`@/native/filter` and `@/ui/scene-filter`); this module adds the
+ * page's (`@/native/filter` and `@/features/filter`); this module adds the
  * performer sidebar section. The gender criterion is Stash's own option
  * list, so the section is the native `SidebarListFilter`: pick values to
  * include, with (any)/(none) for the null modifiers.
@@ -10,9 +10,6 @@
 import { criterionName } from "@/native/filter/criterion";
 import type { Criterion } from "@/native/filter/criterion";
 import { MultiStringCriterion } from "@/native/filter/criterion";
-import { EditFilterDialog } from "@/native/filter/EditFilterDialog";
-import { FilterButton } from "@/native/filter/FilterButton";
-import { FilterTags } from "@/native/filter/FilterTags";
 import { ModifierSelectorButtons } from "@/native/filter/ModifierSelect";
 import type { ListFilterModel } from "@/native/filter/filter";
 import {
@@ -20,24 +17,15 @@ import {
   type Option,
 } from "@/native/filter/SidebarListFilter";
 import { CriterionModifier } from "@/native/filter/types";
-import { Sidebar } from "@/native/Sidebar";
-import {
-  faSatelliteDish,
-  FormCheck,
-  Icon,
-  React,
-  useIntl,
-} from "@/native/stash";
-import {
-  SceneFilterFooter,
-  SceneFilterHeader,
-} from "@/ui/scene-filter/sidebar";
+// biome-ignore lint/correctness/noUnusedImports: JSX needs React in scope.
+import { FormCheck, React, useIntl } from "@/native/stash";
+import { type FilterKit, useFilterKit } from "@/features/filter/kit";
 import {
   GENDER_VALUES,
   genderValueLabel,
   PerformerListFilterOptions,
   StatusCriterion,
-} from "../data/performer-filter";
+} from "./performer-model";
 import { DialogRows } from "@/features/entity/state-chooser";
 import {
   AgeSection,
@@ -56,15 +44,7 @@ const noEntityResults = () => () => ({
 /** The criteria this plugin adds to Stash's own, marked in the dialog. */
 const PLUGIN_CRITERIA = new Set(["status", "released", "scene_state"]);
 
-export interface PerformerFilterKit {
-  button: unknown;
-  tags: unknown;
-  dialog: unknown;
-  sidebar: unknown;
-  sidebarOpen: boolean;
-  setSidebarOpen(open: boolean): void;
-  openDialog(criterionType?: string): void;
-}
+export type PerformerFilterKit = FilterKit;
 
 /** The gender editor, with the host's words instead of the raw enum text. */
 function GenderOptionList(props: {
@@ -124,15 +104,6 @@ export function usePerformerFilter(props: {
   libraryLocked?: boolean;
 }): PerformerFilterKit {
   const intl = useIntl();
-  const [showSidebar, setShowSidebar] = React.useState(false);
-  const [editing, setEditing] = React.useState<string | null | undefined>(
-    undefined
-  );
-
-  const openDialog = React.useCallback((criterionType?: string) => {
-    setEditing(criterionType ?? null);
-  }, []);
-
   const genderOption = PerformerListFilterOptions.criterionOptions.find(
     (option) => option.type === "gender"
   );
@@ -214,43 +185,6 @@ export function usePerformerFilter(props: {
     writeGender(CriterionModifier.Includes, next);
   }
 
-  function onRemoveCriterion(criterion: Criterion): void {
-    props.onApply(props.filter.removeCriterion(criterion.criterionOption.type));
-  }
-
-  function onRemoveAll(): void {
-    props.onApply(props.filter.clearCriteria());
-  }
-
-  const sidebar = (
-    <Sidebar hide={!showSidebar} onHide={() => setShowSidebar(false)}>
-      <SceneFilterHeader
-        filter={props.filter}
-        setFilter={props.onApply}
-        onEditFilter={() => openDialog()}
-      />
-      <ReleasedSection filter={props.filter} setFilter={props.onApply} />
-      <StatusSection filter={props.filter} setFilter={props.onApply} />
-      <SceneStateSection filter={props.filter} setFilter={props.onApply} />
-      <FavouriteSection filter={props.filter} setFilter={props.onApply} />
-      <SidebarListFilter
-        title={genderOption ? criterionName(intl, genderOption) : ""}
-        selected={selected}
-        candidates={candidates}
-        modifierCandidates={modifierCandidates}
-        singleValue
-        onSelect={(item) => onSelect(item)}
-        onUnselect={(item) => onUnselect(item)}
-        sectionID="gender"
-      />
-      <AgeSection filter={props.filter} setFilter={props.onApply} />
-      <SceneFilterFooter
-        total={props.total}
-        onClose={() => setShowSidebar(false)}
-      />
-    </Sidebar>
-  );
-
   /** The state card's rows, the same ones the injected filter draws. */
   function renderCriterion(
     criterion: Criterion,
@@ -277,49 +211,32 @@ export function usePerformerFilter(props: {
     );
   }
 
-  const dialog =
-    editing === undefined ? null : (
-      <EditFilterDialog
-        filter={props.filter}
-        editingCriterion={editing ?? undefined}
-        entityResults={noEntityResults}
-        hiddenTypes={props.libraryLocked ? ["library"] : undefined}
-        renderCriterion={renderCriterion}
-        renderOptionMark={(option) =>
-          PLUGIN_CRITERIA.has(option.type) ? (
-            <Icon className="sdl-card-mark" icon={faSatelliteDish} />
-          ) : undefined
-        }
-        onApply={(next) => {
-          setEditing(undefined);
-          props.onApply(next);
-        }}
-        onCancel={() => setEditing(undefined)}
-      />
-    );
-
-  return {
-    button: (
-      <FilterButton
-        count={props.filter.criteria.length}
-        onClick={() => openDialog()}
-      />
-    ),
-    tags:
-      props.filter.criteria.length > 0 ? (
-        <FilterTags
-          criteria={props.filter.criteria}
-          onEditCriterion={(criterion) =>
-            openDialog(criterion.criterionOption.type)
-          }
-          onRemoveCriterion={onRemoveCriterion}
-          onRemoveAll={onRemoveAll}
+  return useFilterKit({
+    filter: props.filter,
+    total: props.total,
+    apply: props.onApply,
+    entityResults: noEntityResults,
+    renderCriterion: renderCriterion,
+    hiddenTypes: props.libraryLocked ? ["library"] : undefined,
+    pluginCriteria: PLUGIN_CRITERIA,
+    sections: (filter, setFilter) => (
+      <>
+        <ReleasedSection filter={filter} setFilter={setFilter} />
+        <StatusSection filter={filter} setFilter={setFilter} />
+        <SceneStateSection filter={filter} setFilter={setFilter} />
+        <FavouriteSection filter={filter} setFilter={setFilter} />
+        <SidebarListFilter
+          title={genderOption ? criterionName(intl, genderOption) : ""}
+          selected={selected}
+          candidates={candidates}
+          modifierCandidates={modifierCandidates}
+          singleValue
+          onSelect={(item) => onSelect(item)}
+          onUnselect={(item) => onUnselect(item)}
+          sectionID="gender"
         />
-      ) : null,
-    dialog,
-    sidebar,
-    sidebarOpen: showSidebar,
-    setSidebarOpen: setShowSidebar,
-    openDialog,
-  };
+        <AgeSection filter={filter} setFilter={setFilter} />
+      </>
+    ),
+  });
 }

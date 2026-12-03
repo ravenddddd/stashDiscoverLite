@@ -10,9 +10,9 @@ import { catalogScenes } from "@/api/catalog";
 import { prefetchImages } from "@/lib/image-cache";
 import { sortMissingScenes } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
-import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
+import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
-import { cachedOnlyOf } from "@/ui/scene-filter/criteria";
+import { cachedOnlyOf } from "@/features/filter/criteria";
 import { isIgnored, kindOf, markedAt } from "@/stores/decisions";
 import { sessionState as _state } from "@/features/tab/state/session";
 import {

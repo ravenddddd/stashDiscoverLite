@@ -33,7 +33,7 @@ import { pageActions } from "../context";
 import { pageSize, pageState as state, setPageSize } from "../state";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
-import { PerformerFilterButtons } from "@/ui/performer-filters";
+import { PerformerFilterButtons } from "@/ui/performer-filter-buttons";
 import { errText, StateBox } from "../ui/status";
 import { Tabs } from "../ui/tabs";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
@@ -43,7 +43,7 @@ import {
   criteriaSeeded,
   readSceneCriteria,
   seedSceneCriteria,
-} from "@/ui/scene-filter/scene-criteria";
+} from "@/features/filter/scene-criteria";
 import { subLatest } from "./overview";
 import type { PerformersListData } from "../data/datasets";
 import {
@@ -56,8 +56,8 @@ import {
   setReleasedValues,
   setSceneStateValues,
   splitPerformerFilter,
-} from "../data/performer-filter";
-import { usePerformerFilter } from "../ui/performer-filter";
+} from "@/features/filter/performer-model";
+import { usePerformerFilter } from "@/features/filter";
 import type { ListFilterModel } from "@/native/filter/filter";
 import type { MultiStringCriterion } from "@/native/filter/criterion";
 

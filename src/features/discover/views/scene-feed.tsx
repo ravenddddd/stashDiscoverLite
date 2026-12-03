@@ -38,20 +38,20 @@ import {
 } from "../state";
 import { errText } from "../ui/status";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
-import { useSceneFilter } from "@/ui/scene-filter";
+import { useSceneFilter } from "@/features/filter";
 import { pageState } from "@/features/discover/state";
-import { filterFromPage, filterNeedsCache } from "@/ui/scene-filter/host";
+import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
   setCachedOnly,
   setReleasedValues,
   setSceneStateValues,
-} from "@/ui/scene-filter/criteria";
+} from "@/features/filter/criteria";
 import {
   criteriaSeeded,
   readSceneCriteria,
   seedSceneCriteria,
-} from "@/ui/scene-filter/scene-criteria";
+} from "@/features/filter/scene-criteria";
 import { SceneGrid, SceneListView } from "@/ui/scene-list";
 import { registerListPager } from "@/ui/scene-list/pager";
 import {

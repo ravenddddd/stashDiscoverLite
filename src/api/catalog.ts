@@ -30,7 +30,7 @@ export interface CatalogScenesQuery {
   subscribedOnly?: boolean;
   /**
    * The list's whole filter: the dialog's criteria plus the release window,
-   * the scene state and the cache scope (see `ui/scene-filter/criteria`).
+   * the scene state and the cache scope (see `features/filter/criteria`).
    */
   criteria?: Record<string, unknown>;
   /** Releases on or after this day. */

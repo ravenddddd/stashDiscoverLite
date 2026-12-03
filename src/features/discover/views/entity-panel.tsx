@@ -14,11 +14,11 @@ import {
   loadStoredWorksPage,
   type EntityWorksPage,
 } from "@/data/entity-works";
-import { filterFromPage } from "@/ui/scene-filter/host";
+import { filterFromPage } from "@/features/filter/host";
 import {
   criteriaSeeded,
   readSceneCriteria,
-} from "@/ui/scene-filter/scene-criteria";
+} from "@/features/filter/scene-criteria";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { seedEntityCriteriaModel } from "../data/entity-criteria";
 import {

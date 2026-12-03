@@ -12,7 +12,7 @@
  * `defaultShowSidebar` are removed (rule 5): Stash's pane remembers the last
  * choice in its interface storage and opens only if it was opened before,
  * while the plugin's pane opens closed on every mount — its open state lives
- * in `ui/scene-filter`, not here.
+ * in `features/filter`, not here.
  */
 import { Button, faSliders, Icon, React } from "./stash";
 import { CollapseButton } from "./CollapseButton";
@@ -157,4 +157,4 @@ export function SidebarSection(props: ISidebarSectionProps): unknown {
 }
 
 // SidebarPaneContent and the toggle button stay; the pane's open state is the
-// caller's (`ui/scene-filter`), so nothing about it is copied here.
+// caller's (`features/filter`), so nothing about it is copied here.

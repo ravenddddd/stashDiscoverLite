@@ -27,7 +27,7 @@ import {
   seedSceneCriteriaFromSession,
   syncSceneStateFromCriteria,
 } from "@/features/tab/controller";
-import { criteriaFromSearch, withCriteriaParams } from "@/ui/scene-filter/host";
+import { criteriaFromSearch, withCriteriaParams } from "@/features/filter/host";
 import {
   discoverPageUrl,
   discoverPathBase,

@@ -247,13 +247,16 @@ Stash reads, or state in a database someone already has.
 | `src/lib/` | Leaves: i18n, dates, urls, errors, formatting | nothing outside `lib/` |
 | `src/api/`, `src/data/`, `src/config/`, `src/stores/` | Stash's GraphQL, the plugin's ops, page-layer preferences, client-side stores | `lib/` |
 | `src/native/` | **Copies** of Stash components: only import lines and a documented adaptation differ from upstream | `lib/` and `native/` |
-| `src/ui/` | The plugin's own components, shared across surfaces: `scene-list` (the list shell), `scene-filter` (the filter stack's wiring), the React shim | `lib/`, `native/`, `ui/` |
-| `src/features/` | One surface each: `tab`, `discover`, `entity`, `modal`, `settings` | anything below |
+| `src/ui/` | The plugin's own components, shared across surfaces: `scene-list` (the list shell), the React shim | `lib/`, `native/`, `ui/` |
+| `src/features/` | One surface each: `tab`, `discover`, `entity`, `modal`, `settings`, and `filter` (the filter stack the lists share: the chrome kit, the scenes and performers filters, their sidebars, the criteria helpers, the address codec) | anything below |
 | `src/messages/`, `src/styles/`, `src/types/` | Data, not code | — |
 
 Two rules make the rest follow. **`native/` never imports a feature**: a copy
 that reaches into the plugin's logic stops being a copy. **A feature never
-imports another feature**: what two surfaces share belongs in `ui/`.
+imports another feature**, apart from the ledger below: what two surfaces
+share belongs in `ui/`. `features/filter` is the one shared feature — its
+performer side draws the entity feature's criterion editors, which `ui/` may
+not import, so every list that filters imports it instead of keeping a copy.
 
 `src/features/discover/` splits in two: `views/` compose a page (a view's
 draft, its data keys, its modules), `ui/` holds that page's own parts. The

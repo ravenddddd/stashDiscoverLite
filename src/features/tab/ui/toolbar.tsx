@@ -39,7 +39,7 @@ import { cacheOnlyForced } from "@/config/cache-preference";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { tabSortImplied } from "../data/sources";
 import { sessionState as _state } from "@/features/tab/state/session";
-import { filterNeedsCache } from "@/ui/scene-filter/host";
+import { filterNeedsCache } from "@/features/filter/host";
 
 export function TabToolbar(props: { filterButton?: unknown }): unknown {
   const state = useTabView((view) => view.toolbar);

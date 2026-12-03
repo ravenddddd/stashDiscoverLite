@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
-import { filterFromPage } from "@/ui/scene-filter/host";
+import { filterFromPage } from "@/features/filter/host";
 import {
   seedEntityCriteriaModel,
   seedEntityCriteriaValues,

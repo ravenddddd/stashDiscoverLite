@@ -4,13 +4,13 @@ import {
   cachedOnlyOf,
   setReleasedValues,
   setSceneStateValues,
-} from "@/ui/scene-filter/criteria";
-import { criteriaValuesOf, filterFromPage } from "@/ui/scene-filter/host";
+} from "@/features/filter/criteria";
+import { criteriaValuesOf, filterFromPage } from "@/features/filter/host";
 import {
   criteriaSeeded,
   readSceneCriteria,
   seedSceneCriteria,
-} from "@/ui/scene-filter/scene-criteria";
+} from "@/features/filter/scene-criteria";
 
 const defaults = {
   includeUpcoming: false,

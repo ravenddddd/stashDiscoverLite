@@ -15,8 +15,8 @@
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import type { ListFilterModel } from "@/native/filter/filter";
 import type { SceneStateFilter } from "@/config/scene-state";
-import { filterFromPage } from "@/ui/scene-filter/host";
-import { seedSceneCriteria } from "@/ui/scene-filter/scene-criteria";
+import { filterFromPage } from "@/features/filter/host";
+import { seedSceneCriteria } from "@/features/filter/scene-criteria";
 
 /**
  * The model with the two entries present, from the effective choices.

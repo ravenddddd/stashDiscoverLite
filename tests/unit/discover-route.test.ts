@@ -21,7 +21,7 @@ import {
   viewHref,
 } from "@/features/discover/page";
 import { isDiscoverPath } from "@/features/discover/route";
-import { filterFromPage } from "@/ui/scene-filter/host";
+import { filterFromPage } from "@/features/filter/host";
 import { pageState } from "@/features/discover/state";
 
 describe("the Discover page's address", () => {
