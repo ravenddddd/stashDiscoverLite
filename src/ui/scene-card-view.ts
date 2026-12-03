@@ -12,6 +12,10 @@ import { formatDuration } from "@/lib/format";
 export interface SceneCardInput {
   scene: BoxScene;
   images?: Array<{ url: string }>;
+  /** Its place in the source's stored ranking, when the ranking holds it. */
+  trendRank?: number | null;
+  /** The stored ranking's row count for that source. */
+  trendTotal?: number | null;
 }
 
 export interface SceneCardContext {
@@ -47,6 +51,9 @@ export interface SceneCardView {
   previewBadge: boolean;
   /** Wanted or ignored: the card's popover row says so with an icon. */
   decision: "wanted" | "ignored" | null;
+  /** Its place in the stored ranking, and the ranking's size; null off it. */
+  trendRank: number | null;
+  trendTotal: number | null;
 }
 
 export function buildSceneCardView(
@@ -59,6 +66,17 @@ export function buildSceneCardView(
   const images = (item.images ?? scene.images ?? [])
     .map((image) => image?.url ?? "")
     .filter(Boolean);
+
+  const trendRank =
+    typeof item.trendRank === "number" && item.trendRank > 0
+      ? item.trendRank
+      : null;
+  const trendTotal =
+    trendRank !== null &&
+    typeof item.trendTotal === "number" &&
+    item.trendTotal > 0
+      ? item.trendTotal
+      : null;
 
   const performers: SceneCardPerformer[] = [];
   for (const entry of scene.performers ?? []) {
@@ -90,5 +108,7 @@ export function buildSceneCardView(
     decision:
       context.decision ??
       (context.showIgnored && context.ignored ? "ignored" : null),
+    trendRank,
+    trendTotal,
   };
 }

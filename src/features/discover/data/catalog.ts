@@ -67,6 +67,10 @@ export interface CatalogItem extends BoxItem<Record<string, unknown>> {
   /** The decision key, for the ignore button. */
   key?: string;
   hasLocalPerformer?: boolean;
+  /** The stored ranking's place, when the scene is on it. */
+  trendRank?: number | null;
+  /** The stored ranking's row count for that source. */
+  trendTotal?: number | null;
 }
 
 /** One list row as an item. */
@@ -84,6 +88,8 @@ export function catalogSceneItem(
   ) as CatalogItem;
   if (row.state) item.state = row.state;
   if (row.key) item.key = row.key;
+  if (typeof row.trend_rank === "number") item.trendRank = row.trend_rank;
+  if (typeof row.trend_total === "number") item.trendTotal = row.trend_total;
   // First sighting of a card: have the server download its cover.
   prefetchImages([row.images?.[0]]);
   return item;

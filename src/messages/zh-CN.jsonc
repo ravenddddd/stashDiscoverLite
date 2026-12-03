@@ -9,6 +9,7 @@
   "card.ignored": "已忽略",
   "card.preview": "预告",
   "card.rating": "评分",
+  "card.trendRank": "热门排名 {rank} / {total}",
   "card.untitled": "无标题",
   "carousel.nextImage": "下一张",
   "carousel.noCover": "无封面图片",

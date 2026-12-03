@@ -80,6 +80,10 @@ export interface CatalogListRow {
   cover_local?: string;
   /** Written by `shots.fetch`, read back so the modal knows before opening. */
   shots_status?: string;
+  /** Its place in the source's stored ranking, when the ranking holds it. */
+  trend_rank?: number | null;
+  /** The stored ranking's row count for that source. */
+  trend_total?: number | null;
 }
 
 export interface CatalogSceneRow {

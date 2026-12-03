@@ -502,6 +502,35 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(by_title, ["s1", "s2", "s3"])
         self.assertEqual(shuffled, shuffled_again)
 
+    def test_a_card_carries_its_ranking_place(self):
+        from backend.store import catalog, trend
+
+        self.upsert(scene("s1"), scene("s2"), scene("s3"))
+        conn = self.connect()
+        try:
+            trend.replace(conn, ENDPOINT, [("s1", 2), ("s2", 1)])
+            rows = catalog.scenes(
+                conn, {"endpoint": ENDPOINT, "limit": 10}
+            )["scenes"]
+            by_id = {row["id"]: row for row in rows}
+            self.assertEqual(by_id["s2"]["trend_rank"], 1)
+            self.assertEqual(by_id["s2"]["trend_total"], 2)
+            self.assertEqual(by_id["s1"]["trend_rank"], 2)
+            self.assertEqual(by_id["s1"]["trend_total"], 2)
+            # A scene outside the ranking carries neither field.
+            self.assertNotIn("trend_rank", by_id["s3"])
+            self.assertNotIn("trend_total", by_id["s3"])
+            # The card projection the tab and search use carries it too.
+            cards = catalog.cards_for(
+                conn, [(ENDPOINT, "s1"), (ENDPOINT, "s3")]
+            )
+            self.assertEqual(cards[(ENDPOINT, "s1")]["trend_rank"], 2)
+            self.assertNotIn(
+                "trend_rank", cards[(ENDPOINT, "s3")]
+            )
+        finally:
+            conn.close()
+
     def test_catalog_read_orders_by_title_relation_counts_and_seed(self):
         self.upsert(
             scene(

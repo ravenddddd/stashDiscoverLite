@@ -36,6 +36,7 @@ beforeEach(() => {
     FontAwesomeSolid: {
       faStar: { iconName: "star" },
       faEyeSlash: { iconName: "eye-slash" },
+      faFire: { iconName: "fire" },
     },
     ReactFontAwesome: {
       FontAwesomeIcon: (props: { icon?: { iconName?: string } }) =>
@@ -48,9 +49,13 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function view(decision: "wanted" | "ignored" | null) {
+function view(
+  decision: "wanted" | "ignored" | null,
+  extra: { trendRank?: number; trendTotal?: number } = {}
+) {
   return buildSceneCardView(
     {
+      ...extra,
       scene: {
         id: "s1",
         title: "T",
@@ -164,5 +169,31 @@ describe("the scene card's popover row", () => {
     expect(mark?.querySelector("button")?.getAttribute("title")).toBe(
       "Preview"
     );
+  });
+
+  it("shows the stored ranking's place on any card", () => {
+    const container = render(
+      React.createElement(SceneCard, {
+        view: view(null, { trendRank: 12, trendTotal: 200 }),
+        endpoint: "https://box.test/graphql",
+      })
+    ).container;
+    const mark = container.querySelector(".sdl-card-trend");
+    expect(mark).not.toBeNull();
+    const button = mark?.querySelector("button");
+    expect(button?.getAttribute("aria-label")).toBe("Trending rank 12 / 200");
+    expect(button?.querySelector("svg")?.getAttribute("data-icon")).toBe(
+      "fire"
+    );
+  });
+
+  it("draws no flame for a scene outside the ranking", () => {
+    const container = render(
+      React.createElement(SceneCard, {
+        view: view(null),
+        endpoint: "https://box.test/graphql",
+      })
+    ).container;
+    expect(container.querySelector(".sdl-card-trend")).toBeNull();
   });
 });

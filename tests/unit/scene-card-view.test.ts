@@ -56,7 +56,24 @@ describe("buildSceneCardView", () => {
       images: ["https://img/1.jpg"],
       decision: null,
       previewBadge: false,
+      trendRank: null,
+      trendTotal: null,
     });
+  });
+
+  it("keeps the stored ranking's place when the item has one", () => {
+    const view = buildSceneCardView(
+      { scene: scene(), trendRank: 12, trendTotal: 200 },
+      context
+    );
+    expect(view.trendRank).toBe(12);
+    expect(view.trendTotal).toBe(200);
+  });
+
+  it("has no ranking place when the item is not on the ranking", () => {
+    expect(
+      buildSceneCardView({ scene: scene() }, context).trendRank
+    ).toBeNull();
   });
 
   it("falls back from title to code and leaves the rest to the component", () => {

@@ -9,6 +9,7 @@
   "card.ignored": "已忽略",
   "card.preview": "預告",
   "card.rating": "評分",
+  "card.trendRank": "熱門排名 {rank} / {total}",
   "card.untitled": "無標題",
   "carousel.nextImage": "下一張",
   "carousel.noCover": "無封面圖片",

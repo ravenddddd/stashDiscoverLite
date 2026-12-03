@@ -9,6 +9,7 @@
   "card.ignored": "無視済み",
   "card.preview": "予告",
   "card.rating": "評価",
+  "card.trendRank": "人気ランキング {rank} / {total}",
   "card.untitled": "無題",
   "carousel.nextImage": "次の画像",
   "carousel.noCover": "カバー画像なし",

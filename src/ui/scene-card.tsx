@@ -33,6 +33,7 @@ import {
   faCalendarDays,
   faCloud,
   faEyeSlash,
+  faFire,
   faRss,
   faStar,
   faTags,
@@ -147,8 +148,14 @@ function CardPopovers(props: {
   }, [endpoint, tagKey]);
 
   // An unreleased scene keeps its calendar mark even when it has no tags or
-  // performers to put in the row.
-  if (!view.tags.length && !view.performers.length && !props.upcoming) {
+  // performers to put in the row; a ranked scene keeps its flame the same
+  // way.
+  if (
+    !view.tags.length &&
+    !view.performers.length &&
+    !props.upcoming &&
+    !view.trendRank
+  ) {
     return null;
   }
 
@@ -293,6 +300,29 @@ function CardPopovers(props: {
               <span>{performers.length}</span>
             </Button>
           </HoverPopover>
+        ) : null}
+        {view.trendRank ? (
+          // The stored ranking's place, on every card the ranking holds —
+          // not only on the trending list. Same quiet square as the marks.
+          <div className="sdl-card-decision sdl-card-trend">
+            <Tip
+              label={t("card.trendRank", {
+                rank: view.trendRank,
+                total: view.trendTotal ?? 0,
+              })}
+              placement="bottom"
+            >
+              <Button
+                className="minimal"
+                aria-label={t("card.trendRank", {
+                  rank: view.trendRank,
+                  total: view.trendTotal ?? 0,
+                })}
+              >
+                <Icon icon={faFire} />
+              </Button>
+            </Tip>
+          </div>
         ) : null}
         {props.upcoming ? (
           // The decision marks' own shape: a quiet square beside the counts,

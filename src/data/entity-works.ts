@@ -29,6 +29,10 @@ export interface EntityWorkItem {
   state?: SceneState;
   /** `<endpoint>:<id>`, the decision key. */
   key?: string;
+  /** The stored ranking's place, when the scene is on it. */
+  trendRank?: number | null;
+  /** The stored ranking's row count for that source. */
+  trendTotal?: number | null;
 }
 
 /** One page of an entity's works. */
@@ -77,6 +81,8 @@ function rowToItem(row: CatalogListRow, box: StashBox): EntityWorkItem {
     shotsStatus: row.shots_status ?? "",
     state: row.state ?? "none",
     key: row.key,
+    trendRank: typeof row.trend_rank === "number" ? row.trend_rank : null,
+    trendTotal: typeof row.trend_total === "number" ? row.trend_total : null,
   };
 }
 

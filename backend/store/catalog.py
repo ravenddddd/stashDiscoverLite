@@ -690,10 +690,48 @@ def _scene_rows(conn, rows):
     return scenes
 
 
+def _attach_trend(conn, scenes):
+    """Each card's place in the stored ranking, and that ranking's size.
+
+    One read per endpoint for the page (the ranking table is small and keyed
+    by `(endpoint, scene id)`); a scene outside the ranking gets neither
+    field. The total is the stored ranking's row count — the plugin keeps two
+    source pages of it — not the filtered list's length.
+    """
+    by_endpoint = {}
+    for scene in scenes:
+        by_endpoint.setdefault(scene["endpoint"], []).append(scene)
+    for endpoint, group in by_endpoint.items():
+        total = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM trend WHERE endpoint = ?", (endpoint,)
+            ).fetchone()[0]
+            or 0
+        )
+        ids = [scene["id"] for scene in group]
+        ranks = {}
+        for start in range(0, len(ids), _BATCH):
+            chunk = ids[start:start + _BATCH]
+            marks = ",".join("?" for _ in chunk)
+            for scene_id, rank in conn.execute(
+                "SELECT scene_id, rank FROM trend"
+                " WHERE endpoint = ? AND scene_id IN (" + marks + ")",
+                [endpoint, *chunk],
+            ):
+                ranks[scene_id] = int(rank)
+        for scene in group:
+            rank = ranks.get(scene["id"])
+            if rank is not None:
+                scene["trend_rank"] = rank
+                scene["trend_total"] = total
+    return scenes
+
+
 def _list_rows(conn, rows):
     """The list projection: the card's fields, batched like the full read."""
     scenes = [_list_base(row) for row in rows]
     if scenes:
+        _attach_trend(conn, scenes)
         _attach_performers(conn, scenes, [row[0] for row in rows])
     return scenes
 

@@ -9,6 +9,7 @@
   "card.ignored": "Ignored",
   "card.preview": "Preview",
   "card.rating": "Rating",
+  "card.trendRank": "Trending rank {rank} / {total}",
   "card.untitled": "Untitled",
   "carousel.nextImage": "Next image",
   "carousel.noCover": "No cover image",
