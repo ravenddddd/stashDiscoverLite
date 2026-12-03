@@ -478,7 +478,9 @@ async function queuePageRead(page: number): Promise<void> {
   pendingPage = null;
   // A click while the read ran recorded where the reader ended up; that page
   // is read now, in order.
-  if (next !== null && next !== page) {
+  // The read may have proved the queued page is past the list's end; asking
+  // for it would only read another empty page and repaint.
+  if (next !== null && next !== page && next <= missingPageCount()) {
     await queuePageRead(next);
     return;
   }

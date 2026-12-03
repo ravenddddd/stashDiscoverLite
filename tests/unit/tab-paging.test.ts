@@ -26,6 +26,9 @@ function session(overrides: Record<string, unknown> = {}): void {
     tabOwnedKnown: true,
     tabStoredWhole: false,
     tabStored: 0,
+    tabCeiling: null,
+    tabReach: null,
+    tabReleasedTotal: null,
     filteredCount: 0,
     pendingPage: null,
     tabActive: false,
@@ -102,6 +105,29 @@ describe("goToPage", () => {
     expect(loadTabPage).toHaveBeenNthCalledWith(1, 2);
     expect(loadTabPage).toHaveBeenNthCalledWith(2, 5);
     expect(sessionState.currentPage).toBe(5);
+  });
+
+  it("drops a queued page the first read proved past the end", async () => {
+    session({ filteredCount: 1000, tabStored: 0 });
+    const first = deferred();
+    loadTabPage.mockReturnValueOnce(first.promise);
+
+    const started = goToPage(4);
+    await goToPage(5);
+    // The page-4 read proved the list ends at 80 rows (two pages).
+    Object.assign(sessionState, {
+      tabCeiling: 80,
+      filteredCount: 80,
+      tabTotal: 80,
+      tabStoredWhole: true,
+      tabStored: 80,
+    });
+    first.resolve();
+    await started;
+
+    expect(loadTabPage).toHaveBeenCalledTimes(1);
+    expect(loadTabPage).toHaveBeenCalledWith(4);
+    expect(sessionState.currentPage).toBe(2);
   });
 
   it("reads a page even when the stream is stored whole", async () => {
