@@ -122,11 +122,35 @@ def _marks(ids):
     return ",".join("?" for _ in ids)
 
 
+def _groups(values):
+    """Each criterion item as the ids it names.
+
+    A merged local entity is one item carrying all its box ids, joined by
+    commas; a single-id item is a group of one. Within a group any id matches
+    (the scene carries the same local entity); across groups the modifier
+    applies.
+    """
+    groups = []
+    for raw in values:
+        ids = []
+        for part in str(raw or "").split(","):
+            value = part.strip().lower()
+            if value and value not in ids:
+                ids.append(value)
+        if ids:
+            groups.append(ids)
+    return groups
+
+
+def _flat(groups):
+    return [value for group in groups for value in group]
+
+
 def _link_clause(table, column, entry, endpoint, scene_id):
     """One entity list: what the scene must (or must not) carry."""
     modifier = str(entry.get("modifier") or "INCLUDES").upper()
-    items = [str(item) for item in (entry.get("value") or []) if item]
-    excludes = [str(item) for item in (entry.get("excludes") or []) if item]
+    groups = _groups(entry.get("value") or [])
+    exclude_groups = _groups(entry.get("excludes") or [])
 
     where = (
         "x.endpoint = {endpoint} AND x.box_scene_id = {scene_id}".format(
@@ -153,6 +177,9 @@ def _link_clause(table, column, entry, endpoint, scene_id):
             + ")"
         )
 
+    def listed(group):
+        return " AND x.{0} IN ({1})".format(column, _marks(group))
+
     if modifier == "IS_NULL":
         return "NOT " + exists(""), []
     if modifier == "NOT_NULL":
@@ -161,39 +188,33 @@ def _link_clause(table, column, entry, endpoint, scene_id):
     parts = []
     params = []
 
-    if items:
-        marks = _marks(items)
-        listed = " AND x.{0} IN ({1})".format(column, marks)
+    if groups:
         if modifier in ("INCLUDES_ALL", "EQUALS"):
-            # "All of these": every listed id is present. "Only these" also
-            # requires that nothing else is, which is one more count.
-            parts.append(count(listed) + " = ?")
-            params.extend(items)
-            params.append(len(items))
+            # "All of these": every selected entity is present, and one
+            # merged local entity matches on any of its box ids.
+            for group in groups:
+                parts.append(exists(listed(group)))
+                params.extend(group)
             if modifier == "EQUALS":
-                others = " AND x.{0} NOT IN ({1})".format(column, marks)
-                parts.append(
-                    "(SELECT COUNT(*) FROM {0} x WHERE {1}".format(
-                        table, where
-                    )
-                    + others
-                    + ") = 0"
-                )
-                params.extend(items)
-        elif modifier == "EXCLUDES":
-            parts.append("NOT " + exists(listed))
-            params.extend(items)
+                # "Only these": nothing beyond the selected entities' ids.
+                others = _flat(groups)
+                parts.append(count(" AND x.{0} NOT IN ({1})".format(
+                    column, _marks(others)
+                )) + " = 0")
+                params.extend(others)
         else:
-            parts.append(exists(listed))
-            params.extend(items)
+            flat = _flat(groups)
+            if modifier == "EXCLUDES":
+                parts.append("NOT " + exists(listed(flat)))
+            else:
+                parts.append(exists(listed(flat)))
+            params.extend(flat)
 
-    if excludes and modifier in ("INCLUDES", "INCLUDES_ALL", "EQUALS"):
-        marks = _marks(excludes)
-        parts.append(
-            "NOT "
-            + exists(" AND x.{0} IN ({1})".format(column, marks))
-        )
-        params.extend(excludes)
+    if exclude_groups and modifier in ("INCLUDES", "INCLUDES_ALL", "EQUALS"):
+        # An excluded entity is excluded through any of its box ids.
+        for group in exclude_groups:
+            parts.append("NOT " + exists(listed(group)))
+            params.extend(group)
 
     if not parts:
         return "1", []
@@ -203,8 +224,10 @@ def _link_clause(table, column, entry, endpoint, scene_id):
 def _studio_clause(column, entry):
     """A scene has one studio, so the list criteria collapse to membership."""
     modifier = str(entry.get("modifier") or "INCLUDES").upper()
-    items = [str(item) for item in (entry.get("value") or []) if item]
-    excludes = [str(item) for item in (entry.get("excludes") or []) if item]
+    # A merged local studio is one item naming all its box ids; any of them
+    # is the same studio.
+    items = _flat(_groups(entry.get("value") or []))
+    excludes = _flat(_groups(entry.get("excludes") or []))
 
     if modifier == "IS_NULL":
         return "({0} IS NULL OR {0} = '')".format(column), []

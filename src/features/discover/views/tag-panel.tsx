@@ -26,6 +26,7 @@ import {
   currentSource,
   EntitySceneTabs,
   entitySourceSwitch,
+  stashIdsOn,
   subscriptionSince,
   useEntityProfile,
   useEntityWorks,
@@ -121,10 +122,14 @@ export function TagFilterView(): unknown {
   // The recent tab is the subscription window's read, not a slice of the
   // works list: same entity, same filters, one `since` apart.
   const since = subscriptionSince();
+  // A local tag may be linked to more than one source tag (a merge in
+  // Stash); its list is all of them, the same union the injected tab shows.
+  const worksStashIds = stashIdsOn(profile?.stashIds, endpoint);
   const worksState = useEntityWorks({
     endpoint,
     entity: "tag",
     target: wantedId ?? "",
+    stashIds: worksStashIds,
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
     ready: filters.ready,
@@ -134,6 +139,7 @@ export function TagFilterView(): unknown {
     endpoint,
     entity: "tag",
     target: wantedId ?? "",
+    stashIds: worksStashIds,
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
     ready: filters.ready,

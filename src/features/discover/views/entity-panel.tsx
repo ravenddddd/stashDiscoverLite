@@ -164,6 +164,29 @@ function useCatalogRevision(): number {
   return revision;
 }
 
+/** The box ids one local record carries on this source, deduplicated. */
+export function stashIdsOn(
+  links:
+    | ReadonlyArray<{ endpoint?: string | null; stash_id?: string | null }>
+    | null
+    | undefined,
+  endpoint: string
+): string[] {
+  const wanted = endpoint.trim().toLowerCase();
+  const ids = new Set<string>();
+  for (const link of links ?? []) {
+    if (
+      String(link?.endpoint ?? "")
+        .trim()
+        .toLowerCase() !== wanted
+    )
+      continue;
+    const id = String(link?.stash_id ?? "").trim();
+    if (id) ids.add(id);
+  }
+  return [...ids];
+}
+
 /**
  * One page of an entity's works.
  *
@@ -177,6 +200,12 @@ export function useEntityWorks(input: {
   entity: EntityKind;
   /** The entity's id on that source; empty when the address names none. */
   target: string;
+  /**
+   * Every box id the entity is known by on that source. A local record may
+   * be linked to two source tags; the list is their union when the reader
+   * has not said otherwise.
+   */
+  stashIds?: string[];
   includeUpcoming: boolean;
   sceneState: SceneStateFilter;
   /** The settings have landed: the filters are final. */
@@ -190,6 +219,14 @@ export function useEntityWorks(input: {
 }): EntityWorksRead {
   const { endpoint, entity, target, includeUpcoming, sceneState, ready } =
     input;
+  // A reader's local entity carries every source link; without one (a deep
+  // link the library never saw, or a profile still loading) the address's id
+  // is the whole list.
+  const stashIds =
+    Array.isArray(input.stashIds) && input.stashIds.length
+      ? input.stashIds
+      : [target];
+  const stashKey = stashIds.join(",");
   const coStarred = input.coStarred === true;
   const active = input.active !== false;
   const since = input.since ?? undefined;
@@ -211,6 +248,7 @@ export function useEntityWorks(input: {
     endpoint,
     entity,
     target,
+    stashKey,
     since ?? "",
     coStarred ? "co" : "all",
     criteriaKey,
@@ -249,7 +287,9 @@ export function useEntityWorks(input: {
             name: boxNameForEndpoint(endpoint),
           },
           entityType: entity,
-          stashIds: [target],
+          // The co-stars read is the source's own pair count, named by one
+          // id; the works lists are the local entity's whole filmography.
+          stashIds: coStarred ? [target] : stashKey.split(",").filter(Boolean),
           offset: (wantedPage - 1) * perPage,
           limit: perPage,
           sort: sort || undefined,
@@ -287,6 +327,7 @@ export function useEntityWorks(input: {
       seed,
       since,
       sort,
+      stashKey,
       target,
     ]
   );

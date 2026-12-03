@@ -95,6 +95,11 @@ def catalog_entities(conn, payload, plugin_dir=None, stash=None):
     custom field on the library record, and only this process can read Stash —
     so a picker over the subscription feed asks for `subscribed_only` and the
     ids are resolved here, exactly as the feed's own scene read does.
+
+    The library's own names are read once per request (the same query that
+    says which rows are linked). They let the picker label a row the way the
+    cards do and search by that label; `catalog.entities` receives the ids
+    whose local name matches the term, so the match happens before its LIMIT.
     """
     if payload.get("subscribed_only") is True:
         performers, studios, tags = _subscribed_ids(payload, stash)
@@ -107,14 +112,44 @@ def catalog_entities(conn, payload, plugin_dir=None, stash=None):
     from ..services import library as library_service
     from ..store import catalog
 
-    rows = catalog.entities(conn, payload, plugin_dir)
-    known = library_service.known_ids(
+    index = library_service.library_index(
         stash, payload.get("endpoint"), str(payload.get("kind") or "")
     )
-    if known is None:
+    if index is not None:
+        query = str(payload.get("q") or "").strip().casefold()
+        if query:
+            # The reader searches by the name the picker and the cards show.
+            local_ids = [
+                box_id
+                for box_id, info in index.items()
+                if query in info["name"].casefold()
+            ]
+            if local_ids:
+                payload = dict(payload, local_ids=local_ids)
+    # A merged local record is one picker row: the query groups its box ids
+    # together through this map, and the row's id becomes the box ids it
+    # covers, so the criterion matches all of them.
+    local_map = (
+        {box_id: info["id"] for box_id, info in index.items()}
+        if index is not None
+        else None
+    )
+    rows = catalog.entities(conn, payload, plugin_dir, local_map=local_map)
+    if index is None:
         return rows
+    groups = {}
+    for info in index.values():
+        groups.setdefault(info["id"], info)
     for row in rows:
-        row["in_library"] = str(row.get("id") or "").lower() in known
+        key = str(row.get("id") or "")
+        if key.startswith("local:"):
+            info = groups.get(key[len("local:"):])
+            if info:
+                row["id"] = ",".join(info["ids"])
+                row["local_name"] = info["name"]
+                row["in_library"] = True
+                continue
+        row["in_library"] = key.strip().lower() in index
     return rows
 
 

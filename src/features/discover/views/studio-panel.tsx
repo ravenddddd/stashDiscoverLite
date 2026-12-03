@@ -26,6 +26,7 @@ import {
   currentSource,
   EntitySceneTabs,
   entitySourceSwitch,
+  stashIdsOn,
   subscriptionSince,
   useEntityProfile,
   useEntityWorks,
@@ -147,10 +148,14 @@ export function StudioFilterView(): unknown {
   // The recent tab is the subscription window's read, not a slice of the
   // works list: same entity, same filters, one `since` apart.
   const since = subscriptionSince();
+  // A local studio may carry several source links (a merge in Stash); its
+  // list is their union, as on the injected tab.
+  const worksStashIds = stashIdsOn(profile?.stashIds, endpoint);
   const worksState = useEntityWorks({
     endpoint,
     entity: "studio",
     target: wantedId ?? "",
+    stashIds: worksStashIds,
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
     ready: filters.ready,
@@ -160,6 +165,7 @@ export function StudioFilterView(): unknown {
     endpoint,
     entity: "studio",
     target: wantedId ?? "",
+    stashIds: worksStashIds,
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
     ready: filters.ready,

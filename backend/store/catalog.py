@@ -1340,7 +1340,7 @@ ENTITY_KINDS = {
 }
 
 
-def entities(conn, payload, _plugin_dir=None):
+def entities(conn, payload, _plugin_dir=None, local_map=None):
     """The stored performers, studios or tags a filter picker offers.
 
     Stash's own picker queries its library. This one answers from the catalog,
@@ -1365,6 +1365,34 @@ def entities(conn, payload, _plugin_dir=None):
     if not isinstance(limit, int) or limit <= 0:
         limit = 200
     limit = min(limit, 1000)
+    # The box ids whose *library* name matches the search term, resolved by
+    # the caller's library read. The picker shows the local name, so the
+    # search has to find it too; the ids join the source-name test below.
+    local_ids = [
+        str(item).strip().lower()
+        for item in (payload.get("local_ids") or [])
+        if str(item).strip()
+    ]
+    # A merged local record (one library tag linked to two box tags, say) is
+    # one row of the picker, not one per link: `local_map` says which box ids
+    # belong together, the group's id becomes `local:<id>`, and the caller
+    # turns that back into the box ids the criterion has to match.
+    grouped = bool(local_map)
+    if grouped:
+        conn.execute(
+            "CREATE TEMP TABLE IF NOT EXISTS picker_local"
+            " (box_id TEXT PRIMARY KEY, local_id TEXT NOT NULL) WITHOUT ROWID"
+        )
+        conn.execute("DELETE FROM temp.picker_local")
+        conn.executemany(
+            "INSERT OR REPLACE INTO temp.picker_local(box_id, local_id)"
+            " VALUES(?, ?)",
+            [
+                (str(box).strip().lower(), str(local).strip())
+                for box, local in local_map.items()
+                if str(box).strip() and str(local).strip()
+            ],
+        )
 
     # The scene filters the list is showing, so the picker offers the
     # entities of *these* rows — Stash's own picker queries the filtered list
@@ -1406,19 +1434,48 @@ def entities(conn, payload, _plugin_dir=None):
         # name the row carries.
         tag_id = "json_extract(j.value, '$.id')"
         tag_name = "json_extract(j.value, '$.name')"
+        local = ""
+        if local_ids:
+            local = (
+                " OR " + tag_id + " IN ("
+                + ",".join("?" for _ in local_ids) + ")"
+            )
         for term in search.terms(payload.get("q")):
-            clauses.append("COALESCE(" + tag_name + ", '') LIKE ?")
+            clause = "COALESCE(" + tag_name + ", '') LIKE ?"
+            if local:
+                clause = "(" + clause + local + ")"
+            clauses.append(clause)
             params.append("%" + term + "%")
+            params.extend(local_ids)
         clauses.append(tag_id + " IS NOT NULL AND " + tag_id + " <> ''")
         where = " WHERE " + " AND ".join(clauses)
+        from_sql = "scenes s CROSS JOIN json_each(s.tags_json) j"
+        if grouped:
+            from_sql += " LEFT JOIN temp.picker_local lm ON lm.box_id = " + tag_id
+            group_key = (
+                "CASE WHEN lm.local_id IS NULL THEN " + tag_id
+                + " ELSE 'local:' || lm.local_id END"
+            )
+            select = (
+                "SELECT " + group_key + " AS tag_id,"
+                " MIN(COALESCE(" + tag_name + ", '')) AS name,"
+                " COUNT(DISTINCT s.box_scene_id) AS scene_count"
+            )
+            group_by = " GROUP BY " + group_key
+        else:
+            select = (
+                "SELECT " + tag_id + " AS tag_id,"
+                " COALESCE(" + tag_name + ", '') AS name,"
+                " COUNT(DISTINCT s.box_scene_id) AS scene_count"
+            )
+            group_by = " GROUP BY tag_id, name"
         sql = (
-            "SELECT " + tag_id + " AS tag_id,"
-            " COALESCE(" + tag_name + ", '') AS name,"
-            " COUNT(DISTINCT s.box_scene_id) AS scene_count"
-            " FROM scenes s, json_each(s.tags_json) j"
+            select
+            + " FROM "
+            + from_sql
             + where
-            + " GROUP BY tag_id, name"
-            " ORDER BY scene_count DESC, name COLLATE NOCASE ASC LIMIT ?"
+            + group_by
+            + " ORDER BY scene_count DESC, name COLLATE NOCASE ASC LIMIT ?"
         )
         rows = conn.execute(sql, [*params, limit]).fetchall()
         return [
@@ -1434,29 +1491,66 @@ def entities(conn, payload, _plugin_dir=None):
     # pass over the endpoint's scenes (about 0.2 s) instead of one per link
     # row (4–6 s). A CROSS JOIN takes no ON clause, so the condition moves to
     # the WHERE list below.
-    from_sql = "scenes s" + (" CROSS JOIN " + link if link else "")
+    from_sql = (
+        "scenes s"
+        + (" CROSS JOIN " + link if link else "")
+        + " "
+        + join
+    )
+    if grouped:
+        from_sql += (
+            " LEFT JOIN temp.picker_local lm ON lm.box_id = " + id_column
+        )
     if link_on:
         clauses.append(link_on)
 
     for term in search.terms(payload.get("q")):
         like = "%" + term + "%"
+        parts = ["b.name LIKE ?"]
+        args = [like]
         if aliases:
-            clauses.append("(b.name LIKE ? OR " + aliases + " LIKE ?)")
-            params.extend([like, like])
-        else:
-            clauses.append("b.name LIKE ?")
-            params.append(like)
+            parts.append(aliases + " LIKE ?")
+            args.append(like)
+        if local_ids:
+            parts.append(
+                id_column + " IN (" + ",".join("?" for _ in local_ids) + ")"
+            )
+            args.extend(local_ids)
+        clauses.append(
+            "(" + " OR ".join(parts) + ")" if len(parts) > 1 else parts[0]
+        )
+        params.extend(args)
     clauses.append(id_column + " IS NOT NULL AND " + id_column + " <> ''")
     where = " WHERE " + " AND ".join(clauses)
 
+    if grouped:
+        group_key = (
+            "CASE WHEN lm.local_id IS NULL THEN " + id_column
+            + " ELSE 'local:' || lm.local_id END"
+        )
+        select = (
+            "SELECT " + group_key + " AS id,"
+            " MIN(COALESCE(b.name, '')) AS name,"
+            " COUNT(DISTINCT s.box_scene_id) AS scene_count"
+        )
+        group_by = " GROUP BY " + group_key
+        order_name = "name"
+    else:
+        select = (
+            "SELECT " + id_column + ", COALESCE(b.name, ''),"
+            " COUNT(DISTINCT s.box_scene_id) AS scene_count"
+        )
+        group_by = " GROUP BY " + id_column + ", b.name"
+        order_name = "b.name"
     sql = (
-        "SELECT " + id_column + ", COALESCE(b.name, ''),"
-        " COUNT(DISTINCT s.box_scene_id) AS scene_count"
-        " FROM " + from_sql + " "
-        + join
+        select
+        + " FROM "
+        + from_sql
         + where
-        + " GROUP BY " + id_column + ", b.name"
-        " ORDER BY scene_count DESC, b.name COLLATE NOCASE ASC LIMIT ?"
+        + group_by
+        + " ORDER BY scene_count DESC, "
+        + order_name
+        + " COLLATE NOCASE ASC LIMIT ?"
     )
     rows = conn.execute(sql, [*params, limit]).fetchall()
     return [

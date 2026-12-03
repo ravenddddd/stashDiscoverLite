@@ -85,9 +85,12 @@ export function makeEntityResults(
         .then((rows) => {
           if (!alive) return;
           setResults(
+            // The library's own name wins, as it does on the cards and in
+            // the detail modal: a tag the reader renamed in Stash is offered
+            // under that name, and the server searches it too.
             rows.map((row) => ({
               id: row.id,
-              label: row.name,
+              label: row.local_name || row.name,
               inLibrary: row.in_library,
             }))
           );

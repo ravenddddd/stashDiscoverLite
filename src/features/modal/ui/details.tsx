@@ -346,21 +346,36 @@ export function ModalDetails(): unknown {
 
   const links =
     localLinks.endpoint === endpoint ? localLinks.byId : EMPTY_LINKS;
-  const performers = boxPerformers.map((performer) => {
-    const local = links.get(String(performer.id ?? ""));
-    const state = entityStateIn(knownStates, "performer", local?.id);
-    if (!local) return { ...performer, state };
-    return {
-      ...performer,
-      localId: local.id,
-      name: local.name || performer.name,
-      gender: local.gender || performer.gender,
-      birth_date: local.birth_date || performer.birth_date,
-      country: local.country || performer.country,
-      images: local.image_path ? [{ url: local.image_path }] : performer.images,
-      state,
-    };
-  });
+  // One entry per local record: two box performers the library merged into
+  // one local performer are the same person, shown once.
+  const seenPerformers = new Set<string>();
+  const performers = boxPerformers
+    .filter((performer) => {
+      const local = links.get(String(performer.id ?? ""));
+      const key = local?.id
+        ? `local:${local.id}`
+        : `box:${performer.id ?? performer.name}`;
+      if (seenPerformers.has(key)) return false;
+      seenPerformers.add(key);
+      return true;
+    })
+    .map((performer) => {
+      const local = links.get(String(performer.id ?? ""));
+      const state = entityStateIn(knownStates, "performer", local?.id);
+      if (!local) return { ...performer, state };
+      return {
+        ...performer,
+        localId: local.id,
+        name: local.name || performer.name,
+        gender: local.gender || performer.gender,
+        birth_date: local.birth_date || performer.birth_date,
+        country: local.country || performer.country,
+        images: local.image_path
+          ? [{ url: local.image_path }]
+          : performer.images,
+        state,
+      };
+    });
 
   // The same resolution for tags: a linked tag takes the local name and
   // links in-app; the rest keep the box name and point at the box.
@@ -380,12 +395,22 @@ export function ModalDetails(): unknown {
 
   const tagLinks =
     localTags.endpoint === endpoint ? localTags.byId : EMPTY_TAGS;
-  const tags = boxTags.map((tag) => {
-    const local = tagLinks.get(String(tag.id ?? ""));
-    return local
-      ? { ...tag, name: local.name || tag.name, localId: local.id }
-      : tag;
-  });
+  // The same one-entry-per-local-record rule as the performers.
+  const seenTags = new Set<string>();
+  const tags = boxTags
+    .filter((tag) => {
+      const local = tagLinks.get(String(tag.id ?? ""));
+      const key = local?.id ? `local:${local.id}` : `box:${tag.id ?? tag.name}`;
+      if (seenTags.has(key)) return false;
+      seenTags.add(key);
+      return true;
+    })
+    .map((tag) => {
+      const local = tagLinks.get(String(tag.id ?? ""));
+      return local
+        ? { ...tag, name: local.name || tag.name, localId: local.id }
+        : tag;
+    });
 
   // The scene's studio, resolved against the library: a linked studio opens
   // its local page and carries no source marker; a source-only one keeps the

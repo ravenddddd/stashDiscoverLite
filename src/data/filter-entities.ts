@@ -17,7 +17,10 @@ export type FilterEntityKind = "performers" | "studios" | "tags";
 
 export interface FilterEntity {
   id: string;
+  /** The source's own name. */
   name: string;
+  /** The library record's name, when the entity is linked there. */
+  local_name?: string;
   count: number;
   /** Absent when Stash could not answer; false means cloud-only. */
   in_library?: boolean;

@@ -11,6 +11,7 @@
  * its own — selection in the tab, opening the modal on the Discover page.
  */
 import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
+import { lookupStudios } from "@/data/studio-links";
 import { lookupTags, type LocalTag } from "@/data/tag-links";
 import {
   appUrl,
@@ -67,13 +68,37 @@ function StudioLine(props: {
   view: SceneCardView;
   endpoint?: string;
 }): unknown {
+  const boxId = props.view.studioId;
+  // The library's own name wins, as it does for the card's performers, tags
+  // and the detail modal: a studio renamed in Stash reads the way the reader
+  // named it. A miss (or a failed lookup) keeps the source's name.
+  const [localName, setLocalName] = React.useState("");
+  React.useEffect(() => {
+    if (!props.endpoint || !boxId) {
+      setLocalName("");
+      return;
+    }
+    let live = true;
+    lookupStudios(props.endpoint, [boxId]).then((byId) => {
+      if (live) setLocalName(byId.get(boxId)?.name || "");
+    });
+    return () => {
+      live = false;
+    };
+  }, [props.endpoint, boxId]);
   if (!props.view.studio && !props.view.studioImage) return null;
   const image = localImage(props.view.studioImage) || props.view.studioImage;
   // The plugin's own studio page; the source's page is one pill away on it.
   const href = props.view.studioId
     ? appUrl(discoverStudioPath(props.view.studioId, props.endpoint))
     : "";
-  return <StudioOverlay name={props.view.studio} image={image} href={href} />;
+  return (
+    <StudioOverlay
+      name={localName || props.view.studio}
+      image={image}
+      href={href}
+    />
+  );
 }
 
 function CardPopovers(props: {
@@ -127,21 +152,43 @@ function CardPopovers(props: {
     return null;
   }
 
-  const tags = view.tags.map((tag) => {
-    const local = localTags.get(tag.id);
-    // Always the plugin's own page; the box id is what it is keyed by.
-    const href =
-      tag.id && endpoint ? appUrl(discoverTagPath(tag.id, endpoint)) : "";
-    return {
-      key: tag.id || tag.name,
-      name: local?.name || tag.name,
-      href,
-      local: Boolean(local),
-      state: local?.state ?? null,
-    };
-  });
+  // One chip per local record. A scene can carry two box tags the library
+  // merged into one tag; the chips would otherwise repeat the same name.
+  // Cloud-only tags have no local id, so their box id is the identity.
+  const seenTags = new Set<string>();
+  const tags = view.tags
+    .filter((tag) => {
+      const local = localTags.get(tag.id);
+      const key = local?.id ? `local:${local.id}` : `box:${tag.id || tag.name}`;
+      if (seenTags.has(key)) return false;
+      seenTags.add(key);
+      return true;
+    })
+    .map((tag) => {
+      const local = localTags.get(tag.id);
+      // Always the plugin's own page; the box id is what it is keyed by.
+      const href =
+        tag.id && endpoint ? appUrl(discoverTagPath(tag.id, endpoint)) : "";
+      return {
+        key: tag.id || tag.name,
+        name: local?.name || tag.name,
+        href,
+        local: Boolean(local),
+        state: local?.state ?? null,
+      };
+    });
 
+  const seenPerformers = new Set<string>();
   const performers = [...view.performers]
+    .filter((performer) => {
+      const local = localPerformers.get(performer.id);
+      const key = local?.id
+        ? `local:${local.id}`
+        : `box:${performer.id || performer.name}`;
+      if (seenPerformers.has(key)) return false;
+      seenPerformers.add(key);
+      return true;
+    })
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((performer) => {
       const local = localPerformers.get(performer.id);
@@ -169,7 +216,7 @@ function CardPopovers(props: {
     <>
       <hr />
       <ButtonGroup className="card-popovers">
-        {view.tags.length ? (
+        {tags.length ? (
           <HoverPopover
             className="tag-count"
             placement="bottom"
@@ -225,11 +272,11 @@ function CardPopovers(props: {
           >
             <Button className="minimal">
               <Icon icon={faTags} />
-              <span>{view.tags.length}</span>
+              <span>{tags.length}</span>
             </Button>
           </HoverPopover>
         ) : null}
-        {view.performers.length ? (
+        {performers.length ? (
           <HoverPopover
             className="performer-count"
             placement="bottom"
@@ -243,7 +290,7 @@ function CardPopovers(props: {
           >
             <Button className="minimal">
               <Icon icon={faUser} />
-              <span>{view.performers.length}</span>
+              <span>{performers.length}</span>
             </Button>
           </HoverPopover>
         ) : null}

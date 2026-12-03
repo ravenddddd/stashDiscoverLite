@@ -21,6 +21,20 @@ from backend.ops import store as store_ops  # noqa: E402
 ENDPOINT = "https://stashdb.org/graphql"
 
 
+class FakeLibrary:
+    """The one query the picker's library read makes: every entity, with names."""
+
+    def __init__(self, rows):
+        self.rows = rows
+
+    def graphql(self, query, _variables=None):
+        if "findTags" in query:
+            return {"findTags": {"tags": self.rows}}
+        if "findPerformers" in query:
+            return {"findPerformers": {"performers": self.rows}}
+        return {"findStudios": {"studios": self.rows}}
+
+
 def row(scene_id, **overrides):
     value = {
         "id": scene_id,
@@ -304,6 +318,182 @@ class CriteriaTest(unittest.TestCase):
             "catalog.entities", {"endpoint": ENDPOINT, "kind": "performers"}
         )
         self.assertEqual([e["id"] for e in result], ["p2", "p1"])
+
+    def test_the_picker_labels_a_linked_tag_with_the_library_name(self):
+        # The cards and the modal show the local tag; the picker has to
+        # offer the same name, and a cloud-only tag keeps the source's.
+        self.upsert(
+            row(
+                "a1",
+                tags=[
+                    {"id": "t1", "name": "Source Tag"},
+                    {"id": "t2", "name": "Cloud Tag"},
+                ],
+            )
+        )
+        stash = FakeLibrary(
+            [
+                {
+                    "id": "42",
+                    "name": "Library Tag",
+                    "stash_ids": [{"endpoint": ENDPOINT, "stash_id": "t1"}],
+                }
+            ]
+        )
+        result = self.run_op(
+            "catalog.entities",
+            {"endpoint": ENDPOINT, "kind": "tags"},
+            stash=stash,
+        )
+        by_id = {entry["id"]: entry for entry in result}
+        self.assertEqual(by_id["t1"]["name"], "Source Tag")
+        self.assertEqual(by_id["t1"]["local_name"], "Library Tag")
+        self.assertTrue(by_id["t1"]["in_library"])
+        self.assertEqual(by_id["t2"]["name"], "Cloud Tag")
+        self.assertNotIn("local_name", by_id["t2"])
+        self.assertFalse(by_id["t2"]["in_library"])
+
+    def test_the_picker_groups_a_merged_tag_into_one_row(self):
+        # One local tag linked to two source tags: one row, the union count,
+        # and an id naming both source tags for the criterion.
+        self.upsert(
+            row("a1", tags=[{"id": "t1", "name": "Source A"}]),
+            row("a2", tags=[{"id": "t2", "name": "Source B"}]),
+            row(
+                "a3",
+                tags=[
+                    {"id": "t1", "name": "Source A"},
+                    {"id": "t2", "name": "Source B"},
+                ],
+            ),
+        )
+        stash = FakeLibrary(
+            [
+                {
+                    "id": "42",
+                    "name": "Merged Tag",
+                    "stash_ids": [
+                        {"endpoint": ENDPOINT, "stash_id": "t1"},
+                        {"endpoint": ENDPOINT, "stash_id": "t2"},
+                    ],
+                }
+            ]
+        )
+        result = self.run_op(
+            "catalog.entities",
+            {"endpoint": ENDPOINT, "kind": "tags"},
+            stash=stash,
+        )
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["id"], "t1,t2")
+        self.assertEqual(result[0]["local_name"], "Merged Tag")
+        self.assertEqual(result[0]["count"], 3)
+        self.assertTrue(result[0]["in_library"])
+
+    def test_the_picker_groups_a_merged_studio_into_one_row(self):
+        self.upsert(
+            row("a1", studio={"id": "s1", "name": "Source S"}),
+            row("a2", studio={"id": "s2", "name": "Source S2"}),
+        )
+        stash = FakeLibrary(
+            [
+                {
+                    "id": "7",
+                    "name": "Merged Studio",
+                    "stash_ids": [
+                        {"endpoint": ENDPOINT, "stash_id": "s1"},
+                        {"endpoint": ENDPOINT, "stash_id": "s2"},
+                    ],
+                }
+            ]
+        )
+        result = self.run_op(
+            "catalog.entities",
+            {"endpoint": ENDPOINT, "kind": "studios"},
+            stash=stash,
+        )
+        self.assertEqual(
+            [(entry["id"], entry["count"], entry["local_name"]) for entry in result],
+            [("s1,s2", 2, "Merged Studio")],
+        )
+
+    def test_a_merged_tag_criterion_matches_any_of_its_ids(self):
+        self.upsert(
+            row("a1", tags=[{"id": "t1", "name": "A"}]),
+            row("a2", tags=[{"id": "t2", "name": "B"}]),
+            row(
+                "a3",
+                tags=[{"id": "t1", "name": "A"}, {"id": "t2", "name": "B"}],
+            ),
+            row("a4", tags=[{"id": "t3", "name": "C"}]),
+        )
+        # One item naming both box ids is one merged local tag: any of them
+        # matches, whatever the modifier says.
+        for modifier in ("INCLUDES_ALL", "INCLUDES", "EQUALS"):
+            self.assertEqual(
+                self.ids({"tags": {"modifier": modifier, "value": ["t1,t2"]}}),
+                ["a1", "a2", "a3"],
+            )
+        self.assertEqual(
+            self.ids({"tags": {"modifier": "EXCLUDES", "value": ["t1,t2"]}}),
+            ["a4"],
+        )
+        # Two items are still two tags: ALL needs both, ANY needs either.
+        self.assertEqual(
+            self.ids(
+                {"tags": {"modifier": "INCLUDES_ALL", "value": ["t1", "t2"]}}
+            ),
+            ["a3"],
+        )
+        self.assertEqual(
+            self.ids(
+                {"tags": {"modifier": "INCLUDES", "value": ["t1", "t2"]}}
+            ),
+            ["a1", "a2", "a3"],
+        )
+
+    def test_the_picker_finds_an_entity_by_its_library_name(self):
+        self.upsert(
+            row("a1", tags=[{"id": "t1", "name": "Source Tag"}]),
+            row(
+                "a2",
+                tags=[],
+                performers=[{"id": "p1", "name": "Box Person"}],
+            ),
+        )
+        tags = self.run_op(
+            "catalog.entities",
+            {"endpoint": ENDPOINT, "kind": "tags", "q": "Library"},
+            stash=FakeLibrary(
+                [
+                    {
+                        "id": "42",
+                        "name": "Library Name",
+                        "stash_ids": [
+                            {"endpoint": ENDPOINT, "stash_id": "t1"},
+                        ],
+                    }
+                ]
+            ),
+        )
+        self.assertEqual([entry["id"] for entry in tags], ["t1"])
+        performers = self.run_op(
+            "catalog.entities",
+            {"endpoint": ENDPOINT, "kind": "performers", "q": "Library"},
+            stash=FakeLibrary(
+                [
+                    {
+                        "id": "43",
+                        "name": "Library Name",
+                        "stash_ids": [
+                            {"endpoint": ENDPOINT, "stash_id": "p1"},
+                        ],
+                    }
+                ]
+            ),
+        )
+        self.assertEqual([entry["id"] for entry in performers], ["p1"])
+        self.assertEqual(performers[0]["local_name"], "Library Name")
 
 
 if __name__ == "__main__":

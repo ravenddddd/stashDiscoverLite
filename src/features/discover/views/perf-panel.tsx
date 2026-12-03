@@ -27,6 +27,7 @@ import { ImportEntityButton } from "@/features/entity/import-entity";
 import {
   EntitySceneTabs,
   entitySourceSwitch,
+  stashIdsOn,
   subscriptionSince,
   useEntityWorks,
   usePanelFilters,
@@ -335,10 +336,14 @@ export function PerfFilterView(): unknown {
   // The recent tab is the subscription window's read, not a slice of the
   // works list: same performer, same filters, one `since` apart.
   const since = subscriptionSince();
+  // A local performer may be linked to more than one source id; the list is
+  // their union, the way the injected tab already reads it.
+  const worksStashIds = stashIdsOn(detail?.stash_ids, endpoint);
   const worksState = useEntityWorks({
     endpoint,
     entity: "performer",
     target: stashId,
+    stashIds: worksStashIds,
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
     ready: filters.ready,
@@ -348,6 +353,7 @@ export function PerfFilterView(): unknown {
     endpoint,
     entity: "performer",
     target: stashId,
+    stashIds: worksStashIds,
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
     ready: filters.ready,
