@@ -2,90 +2,76 @@
  * Box studios resolved against the local library.
  *
  * Same idea as performer-links and tag-links: a local studio carries the box
- * endpoint and box studio id in `stash_ids`. The modal and the scene cards ask
- * once per page; matches and misses are cached.
+ * endpoint and box studio id in `stash_ids`, and the source filter takes a
+ * list of ids, so a card's studios are one query and the cards that mount
+ * together share it. Matches and misses are cached for the page.
  */
 import { callGQL } from "@/api/stash";
+import { createLinkLookup } from "./link-queue";
 
 export interface LocalStudio {
   id: string;
   name?: string | null;
 }
 
-interface LocalStudioRow extends LocalStudio {
+interface LocalStudioRow {
+  id?: string | number;
+  name?: string | null;
   stash_ids?: Array<{
     endpoint?: string | null;
     stash_id?: string | null;
   }> | null;
 }
 
-const BATCH = 20;
-const cache = new Map<string, LocalStudio | null>();
-
-function key(endpoint: string, boxId: string): string {
-  return `${endpoint.trim().toLowerCase()}\n${boxId.trim().toLowerCase()}`;
-}
-
 function queryFor(endpoint: string, boxIds: string[]): string {
-  const fields = boxIds.map((boxId, index) => {
-    const filter =
-      `{stash_id_endpoint:{endpoint:${JSON.stringify(endpoint)},` +
-      `stash_id:${JSON.stringify(boxId)},modifier:EQUALS}}`;
-    return (
-      `p${index}: findStudios(studio_filter:${filter},filter:{per_page:1})` +
-      `{studios{id name stash_ids{endpoint stash_id}}}`
-    );
-  });
-  return `query{${fields.join(" ")}}`;
-}
-
-function matches(
-  row: LocalStudioRow,
-  endpoint: string,
-  boxId: string
-): boolean {
-  const wanted = key(endpoint, boxId);
-  return (row.stash_ids ?? []).some(
-    (stash) =>
-      key(String(stash.endpoint ?? ""), String(stash.stash_id ?? "")) === wanted
+  const filter =
+    `{stash_ids_endpoint:{endpoint:${JSON.stringify(endpoint)},` +
+    `stash_ids:${JSON.stringify(boxIds)},modifier:EQUALS}}`;
+  return (
+    `query{findStudios(studio_filter:${filter},filter:{per_page:-1})` +
+    `{studios{id name stash_ids{endpoint stash_id}}}}`
   );
 }
 
-/** Forgets one answer: an import makes an earlier "not in the library" wrong. */
-export function forgetStudioLink(endpoint: string, boxId: string): void {
-  cache.delete(key(endpoint, boxId));
-}
-
-export async function lookupStudios(
-  endpoint: string,
-  boxIds: string[]
-): Promise<Map<string, LocalStudio>> {
-  const ids = [...new Set(boxIds.filter(Boolean))];
-  const missing = ids.filter((boxId) => !cache.has(key(endpoint, boxId)));
-
-  for (let start = 0; start < missing.length; start += BATCH) {
-    const batch = missing.slice(start, start + BATCH);
-    try {
-      const data = await callGQL<
-        Record<string, { studios?: LocalStudioRow[] } | null>
-      >(queryFor(endpoint, batch));
-      for (const [index, boxId] of batch.entries()) {
-        const rows = data?.[`p${index}`]?.studios ?? [];
-        const match = rows.find((row) => matches(row, endpoint, boxId));
-        cache.set(
-          key(endpoint, boxId),
-          match ? { id: String(match.id), name: match.name ?? null } : null
-        );
+const links = createLinkLookup<LocalStudio>(async (endpoint, boxIds) => {
+  const data = await callGQL<{
+    findStudios?: { studios?: LocalStudioRow[] } | null;
+  }>(queryFor(endpoint, boxIds));
+  // The answer is keyed by the spelling the caller asked with; the local
+  // record may carry the same link in another case.
+  const wanted = new Map(
+    boxIds.map((boxId) => [boxId.trim().toLowerCase(), boxId])
+  );
+  const endpointKey = endpoint.trim().toLowerCase();
+  const out = new Map<string, LocalStudio>();
+  for (const row of data?.findStudios?.studios ?? []) {
+    const local = { id: String(row.id ?? ""), name: row.name ?? null };
+    for (const link of row.stash_ids ?? []) {
+      if (
+        String(link.endpoint ?? "")
+          .trim()
+          .toLowerCase() !== endpointKey
+      ) {
+        continue;
       }
-    } catch {
-      // Leave this batch uncached so a later page can try again.
+      const boxId = wanted.get(
+        String(link.stash_id ?? "")
+          .trim()
+          .toLowerCase()
+      );
+      if (boxId) out.set(boxId, local);
     }
   }
-
-  const out = new Map<string, LocalStudio>();
-  for (const boxId of ids) {
-    const local = cache.get(key(endpoint, boxId));
-    if (local) out.set(boxId, local);
-  }
   return out;
-}
+}, 20);
+
+/**
+ * The local records for a card's studio, keyed by box id; misses are absent.
+ * Lookups made in the same tick share one query, and the answers last for the
+ * page.
+ */
+export const lookupStudios = links.lookup;
+/** Forgets one answer: an import makes an earlier "not in the library" wrong. */
+export const forgetStudioLink = links.forget;
+/** Only for tests: the cache is meant to last for the page. */
+export const resetStudioLinks = links.reset;
