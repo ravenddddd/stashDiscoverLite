@@ -1020,6 +1020,38 @@ class GraphStash(FakeStash):
         return {}
 
 
+class BareTaskTest(unittest.TestCase):
+    """A click on Stash's Tasks page sends only the manifest defaults."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.conn = db.connect(db.db_path(self._tmp.name))
+        schema.ensure_schema(self.conn)
+        self.ctx = FakeContext(FakeStash())
+
+    def tearDown(self):
+        self.conn.close()
+
+    def test_a_bare_scan_returns_before_reading_subscriptions(self):
+        with mock.patch.object(
+            tasks.subscriptions_service, "subscribed"
+        ) as subscribed:
+            result = tasks.scan(self.conn, self.ctx)
+
+        self.assertEqual(result, {"pages": 0, "targets": 0})
+        subscribed.assert_not_called()
+
+    def test_a_bare_trailer_returns_before_the_cache(self):
+        with mock.patch(
+            "backend.store.trailers.download"
+        ) as download:
+            result = tasks.trailer(self.conn, self.ctx)
+
+        self.assertEqual(result["status"], "noop")
+        download.assert_not_called()
+
+
 class ClearFieldsTaskTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

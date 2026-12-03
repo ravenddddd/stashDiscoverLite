@@ -327,14 +327,18 @@ def _scan_scope(ctx):
 
 def scan(conn, ctx):
     """Walk one entity, or every subscribed entity, without a page budget."""
+    scope = _scan_scope(ctx)
+    if not scope:
+        # Clicking Scan in Stash's Tasks page must not even read the
+        # subscription list: the scope is the request, and there is none.
+        log.info("Scan: no scope, nothing to do")
+        progress.message("Scan needs a scope (open it from a performer or studio tab)")
+        return {"pages": 0, "targets": 0}
     config = ctx.stash.config() if ctx.stash is not None else {}
     scrapers.set_config(config)
-    scope = _scan_scope(ctx)
     subscriptions = subscriptions_service.subscribed(ctx.stash)
     targets = _scope_targets(scope, subscriptions)
     if not targets:
-        # Clicking Scan in Stash's Tasks page must not crawl the world: the
-        # scope is the request, and there is none.
         log.info("Scan: no scope, nothing to do")
         progress.message("Scan needs a scope (open it from a performer or studio tab)")
         return {"pages": 0, "targets": 0}
@@ -433,6 +437,16 @@ def trailer(conn, ctx):
     it, instead of blocking an operation for minutes.
     """
     from ..store import trailers
+
+    # A bare click in Stash's Tasks page has no scene and no URL. Returning
+    # before the config read and the cache lookup keeps that click inert.
+    if not (
+        str(ctx.arg("url") or "").strip()
+        or str(ctx.arg("scene_id") or "").strip()
+    ):
+        log.info("Trailer: no target, nothing to do")
+        progress.message("Trailer needs a scene")
+        return {"status": "noop", "url": "", "cached": False}
 
     scrapers.set_config(ctx.stash.config() if ctx.stash is not None else {})
 

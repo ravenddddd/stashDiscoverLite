@@ -9,7 +9,7 @@
 # different route, so both can be installed without sharing any state.
 name: stashDiscoverLite
 description: Finds scenes on your stash-box instances that your library doesn't own yet — a Discover tab on performer and studio pages, plus a Discover page for new releases from the performers and studios you follow. Browse, save, and look for download sources.
-version: 3.31.1109
+version: 3.31.1110
 url: https://github.com/ravenddddd/stashDiscoverLite
 errLog: info
 
@@ -20,12 +20,12 @@ tasks:
       mode: task
       task: Sync
   - name: Scan
-    description: Crawl one entity's whole filmography (or every subscribed entity) into the catalog
+    description: Internal - crawl one entity's filmography into the catalog (started from a performer, studio or tag tab; a bare run does nothing)
     defaultArgs:
       mode: task
       task: Scan
   - name: Trailer
-    description: Download one scene's preview trailer into the plugin cache
+    description: Internal - download one scene's preview trailer into the plugin cache (started by the scene dialog; a bare run does nothing)
     defaultArgs:
       mode: task
       task: Trailer
@@ -33,7 +33,7 @@ tasks:
   # it and the reader can cancel it. The plugin submits it with a request id;
   # running it from the Tasks page with no arguments is a no-op.
   - name: Request
-    description: Fetch one stash-box request on the plugin's behalf
+    description: Internal - one stash-box request for the plugin (a bare run does nothing)
     defaultArgs:
       mode: task
       task: Request
@@ -41,7 +41,7 @@ tasks:
   # the records carrying the plugin's field and writes nothing. A real clear is
   # started from the plugin settings, which passes dryRun=false.
   - name: ClearFields
-    description: Count the records carrying the plugin's custom field (a real clear starts in the plugin settings)
+    description: Internal - count the records carrying the plugin's custom field (a real clear starts in the plugin settings)
     defaultArgs:
       mode: task
       task: ClearFields
