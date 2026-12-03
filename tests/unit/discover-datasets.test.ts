@@ -23,7 +23,6 @@ import {
   servableRows,
   streamExtent,
 } from "@/features/discover/data/datasets";
-import { setSessionSceneState } from "@/config/scene-state";
 import { pageState } from "@/features/discover/state";
 
 const box = {
@@ -90,7 +89,6 @@ function configure(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  setSessionSceneState(null);
   pageState.perfSource = "local";
   pageState.perfSort = "";
   pageState.perfSortDir = "asc";
@@ -436,7 +434,7 @@ describe("getLatestData", () => {
   it("marks a wanted view as the whole list, not a page to walk", async () => {
     // The server never walks the source for a decision view: the store holds
     // every scene the reader marked, so its count is the end of the list.
-    setSessionSceneState("wanted");
+    pageState.sceneState = "wanted";
     catalogStream.mockResolvedValue({ ...streamResult([sceneRow]), count: 1 });
 
     const result = await getLatestData({});

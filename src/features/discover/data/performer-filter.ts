@@ -404,12 +404,11 @@ export function defaultPerformerCriteria(
 }
 
 /**
- * The criteria with the session-level released and scene-state choices
- * applied, keeping every other criterion. The session pickers drop the page
- * layer and re-read; the performers page reads criteria, so its model is
- * rewritten here at that same moment.
+ * The performers list's criteria with the page-layer window and state applied,
+ * keeping every other criterion. The page's setters re-read the list, and
+ * this is where its model picks up the same choices.
  */
-export function sessionPerformerCriteria(
+export function performerSceneCriteria(
   criteria: readonly string[],
   includeUpcoming: boolean,
   sceneState: string

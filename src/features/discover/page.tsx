@@ -29,7 +29,7 @@ import { syncIfDue } from "./data/live";
 import { seedEntityCriteriaValues } from "./data/entity-criteria";
 import {
   defaultPerformerCriteria,
-  sessionPerformerCriteria,
+  performerSceneCriteria,
 } from "./data/performer-filter";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { effectiveIncludeUpcoming } from "@/config/released-preference";
@@ -525,7 +525,7 @@ function viewPath(view: string): string {
 /**
  * Drops the toolbars' page layers when the list on screen changes.
  *
- * Both filters have three layers (page, session, default): the toolbar writes
+ * Both filters have two layers (page, default): the toolbar writes
  * the page layer into the address, and the page it was pressed on is the only
  * list it speaks for. Changing view — the Discover tabs or an entity page's
  * tabs — is a different list, so the lower layers answer again.
@@ -763,8 +763,8 @@ export function switchView(view: string): void {
     _dp.perfSortDir = "asc";
   }
   // The toolbars' filters belong to the list they were pressed in. Carrying
-  // one to another view would make the session pick — or the default behind
-  // it — look ignored, so a view change starts from the lower layers. A view
+  // one to another view would make the default look ignored, so a view change
+  // starts from the lower layer. A view
   // re-selected in place keeps what it has.
   const dropped = changed ? dropPageFilters() : false;
   // A carried filter changed the read parameters, so this view's datasets are
@@ -1094,15 +1094,14 @@ export function applySceneFilter(next: ListFilterModel): void {
 /**
  * Changes the page layer of the released filter and re-reads the view.
  *
- * `null` drops the address's parameter, so the session pick or the setting
- * answers again (the head button uses that: a session choice must not be
- * shadowed by a parameter left on the page). Views whose address carries no
- * filter (overview, settings) keep it on screen and only re-read.
+ * `null` drops the page layer, so the setting answers again. Views whose
+ * address carries no filter (overview, settings) keep it on screen and only
+ * re-read.
  */
-function syncPerformerSessionFilters(): void {
+function syncPageSceneFilters(): void {
   const settings = pluginSettingsSnapshot();
   if (_dp.view === "performers") {
-    _dp.criteria = sessionPerformerCriteria(
+    _dp.criteria = performerSceneCriteria(
       _dp.criteria,
       effectiveIncludeUpcoming(_dp.includeUpcoming, settings),
       effectiveSceneState(_dp.sceneState, settings)
@@ -1110,7 +1109,7 @@ function syncPerformerSessionFilters(): void {
     return;
   }
   // The scenes lists and the entity pages read the same two choices as
-  // criteria; a session pick rewrites them on the list on screen.
+  // criteria; the page-layer value rewrites them on the list on screen.
   if (
     !(MODE_VIEWS as readonly string[]).includes(_dp.view) &&
     !ENTITY_VIEWS.has(_dp.view)
@@ -1130,7 +1129,7 @@ function syncPerformerSessionFilters(): void {
 
 export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
   _dp.includeUpcoming = includeUpcoming;
-  syncPerformerSessionFilters();
+  syncPageSceneFilters();
   // A different window is a different list: page 1 of it, not page 4.
   _dp.page = 1;
   if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
@@ -1144,9 +1143,8 @@ export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
  * Sets the cache scope and re-reads the list.
  *
  * The scope is a criterion on the scenes lists, like the window and the
- * state. Null drops the page layer, so the session pick or the setting
- * answers again (the head button uses that). A different data scope is a
- * different list: page 1 of it.
+ * state. Null drops the page layer, so the setting answers again. A
+ * different data scope is a different list: page 1 of it.
  */
 export function setCacheOnly(cacheOnly: boolean | null): void {
   _dp.cacheOnly = cacheOnly;
@@ -1172,16 +1170,16 @@ export function setCacheOnly(cacheOnly: boolean | null): void {
 /**
  * The tri-state scene filter's page layer: normal, wanted or ignored.
  *
- * Same shape as the released filter above: the address carries the page layer
- * and the shell re-reads the view. A value (normal included) is written to the
- * parameter; null drops it, so the session pick and the setting answer.
+ * Same shape as the released filter above: the criterion carries the page
+ * layer and the shell re-reads the view. A value (normal included) is written
+ * to the criterion; null drops it, so the setting answers.
  */
 export function setSceneState(sceneState: SceneStateFilter | null): void {
-  // No early return when the page layer is already this value: the session
-  // picker passes null on every press, and the value in use changed under it.
-  // The reload is what makes the view re-resolve page → session → default.
+  // No early return when the page layer is already this value: the caller may
+  // be re-applying it after the list changed underneath, and the reload is
+  // what makes the view re-resolve page → default.
   _dp.sceneState = sceneState;
-  syncPerformerSessionFilters();
+  syncPageSceneFilters();
   _dp.page = 1;
   if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
     replaceAddress(pathForView(_dp.view));
@@ -1195,8 +1193,8 @@ export function setSceneState(sceneState: SceneStateFilter | null): void {
  *
  * The page reads one entity's works; like every other list, its window and
  * state are criteria. An open on an address that names none seeds them from
- * the session pick and the setting — the layers the toolbar buttons edit —
- * and writes the address, so a reload or a shared link carries the filter.
+ * the setting (or this visit's page-layer value, when it has one) and writes
+ * the address, so a reload or a shared link carries the filter.
  * Only the missing two are filled: a link that names one keeps it.
  *
  * Called once per mount, after the settings have landed (the view's filter

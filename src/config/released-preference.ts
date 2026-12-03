@@ -1,44 +1,15 @@
 /**
  * Whether the lists include scenes that are not released yet.
  *
- * Three layers, highest first:
- *   page    — the page's own choice: this page only, never saved
- *   session — this browser tab's pick (`sessionStorage`), set by the head button
+ * Two layers, highest first:
+ *   page    — the list's own choice (the `released` criterion): this page only
  *   default — the `includeUpcoming` plugin setting, the saved answer
  *
- * The page layer lives in the URL because that is how Stash's own list filters
- * behave: a reload, a link or the back button reproduces the same list, and
- * leaving the page forgets the choice. The session layer exists for "this tab,
- * for now" without touching the saved default.
- *
- * The session keeps only a value that differs from the default. Once it says
- * the same thing as the default it is dropped, so a later change to the
- * default carries the session along instead of being shadowed forever.
+ * The page layer lives in the address as a criterion, as Stash's own list
+ * filters do: a reload, a link or the back button reproduces the same list,
+ * and leaving the page forgets the choice.
  */
 import { settingFlag } from "@/config/plugin-settings";
-
-const SESSION_KEY = "SDL:releasedPick";
-
-/** This tab's pick, or null when it follows the default. */
-export function sessionIncludeUpcoming(): boolean | null {
-  try {
-    const value = sessionStorage.getItem(SESSION_KEY);
-    if (value === "1") return true;
-    if (value === "0") return false;
-  } catch {
-    // A blocked storage only costs the pick.
-  }
-  return null;
-}
-
-export function setSessionIncludeUpcoming(value: boolean | null): void {
-  try {
-    if (value === null) sessionStorage.removeItem(SESSION_KEY);
-    else sessionStorage.setItem(SESSION_KEY, value ? "1" : "0");
-  } catch {
-    // A blocked storage only costs the pick.
-  }
-}
 
 /** The default layer: the `includeUpcoming` setting, however it was stored. */
 export function defaultIncludeUpcoming(
@@ -48,24 +19,12 @@ export function defaultIncludeUpcoming(
 }
 
 /**
- * The value a page uses, given its own page-layer value (null when the page
- * has not made one), then this tab's pick, then the setting.
- *
- * A session pick that agrees with the default is dropped here: it no longer
- * says anything, and dropping it lets the default's next change carry the
- * session with it.
+ * The value a page uses: its own page-layer value (null when the page has
+ * not made one), else the setting.
  */
 export function effectiveIncludeUpcoming(
   pageValue: boolean | null,
   settings: Record<string, unknown> | null | undefined
 ): boolean {
-  if (pageValue !== null) return pageValue;
-  const fallback = defaultIncludeUpcoming(settings);
-  const session = sessionIncludeUpcoming();
-  if (session === null) return fallback;
-  if (session === fallback) {
-    setSessionIncludeUpcoming(null);
-    return fallback;
-  }
-  return session;
+  return pageValue !== null ? pageValue : defaultIncludeUpcoming(settings);
 }
