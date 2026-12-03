@@ -28,7 +28,6 @@ function session(overrides: Record<string, unknown> = {}): void {
     tabStored: 0,
     tabCeiling: null,
     tabReach: null,
-    tabReleasedTotal: null,
     filteredCount: 0,
     pendingPage: null,
     tabActive: false,

@@ -42,8 +42,6 @@ export interface EntityWorksPage {
   count: number;
   /** The source's count for this entity (all pages), when it answered one. */
   total: number;
-  /** Of those, the ones already released. */
-  releasedTotal: number | null;
   /** Rows the stored pages hold. */
   stored: number;
   /** How far the on-demand entity walk can reach, in rows. */
@@ -154,8 +152,6 @@ function pageFromStream(
     items,
     count: typeof result?.count === "number" ? result.count : items.length,
     total: typeof result?.total === "number" ? result.total : 0,
-    releasedTotal:
-      typeof result?.released_total === "number" ? result.released_total : null,
     stored: typeof result?.stored === "number" ? result.stored : 0,
     reach: typeof result?.reach === "number" ? result.reach : null,
     pages: result?.pages ?? 0,
@@ -196,7 +192,6 @@ export async function loadStoredWorksPage(
     items: (result?.scenes ?? []).map((row) => rowToItem(row, input.box)),
     count,
     total: count,
-    releasedTotal: null,
     stored: count,
     reach: count,
     pages: 0,
@@ -230,7 +225,6 @@ export async function loadCoStarsPage(
     items: (result?.scenes ?? []).map((row) => rowToItem(row, input.box)),
     count,
     total: count,
-    releasedTotal: null,
     stored: count,
     reach: count,
     pages: 0,

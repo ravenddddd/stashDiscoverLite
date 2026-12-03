@@ -50,7 +50,6 @@ function pageOf(rows: ReturnType<typeof items>, count = rows.length) {
     pages: 0,
     complete: true,
     rows: count,
-    releasedTotal: null,
     refreshed: false,
     ended: false,
     fetchedAt: 0,

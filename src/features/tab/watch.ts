@@ -70,7 +70,6 @@ export function resetPerformerState(): void {
   sessionState.tabStoredWhole = false;
   sessionState.tabStored = 0;
   sessionState.tabReach = null;
-  sessionState.tabReleasedTotal = null;
   sessionState.tabFetchedAt = 0;
   sessionState.pageLoading = false;
 }

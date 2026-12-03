@@ -9,7 +9,6 @@ A stream is `trend`, `latest`, or `entity:<kind>:<box id>`. They share the
 paging rules; only the query differs (`services/queries.scene_input`).
 """
 
-import datetime
 import math
 import time
 
@@ -41,14 +40,6 @@ def _ttl_ms(kind, stash):
     else:
         hours = settings_service.int_setting(cfg, "recentRefreshHours")
     return hours * 60 * 60 * 1000
-
-
-def _today():
-    return datetime.date.today().isoformat()
-
-
-def _tomorrow():
-    return (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
 
 
 def spec(payload):
@@ -117,18 +108,6 @@ def _fetch_page(conn, box, endpoint, kind, target_ids, page, plugin_dir=""):
         )
     ids = [str(row.get("id") or "") for row in rows]
     return len(scenes), int(result.get("count") or 0), overlap, ids
-
-
-def _count(conn, box, kind, target_ids, released):
-    query = queries.scene_input(
-        kind,
-        target_ids[0] if target_ids else "",
-        1,
-        1,
-        released_before=_tomorrow() if released else None,
-        ids=target_ids or None,
-    )
-    return box_service.scene_count(box, query)
 
 
 def walk(conn, box, endpoint, kind, target_ids, first, last, pause=READ_PAUSE,
@@ -218,7 +197,7 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
     state = streams.get(conn, endpoint, key)
     if reset:
         streams.save(
-            conn, endpoint, key, pages=0, total=0, total_released=None,
+            conn, endpoint, key, pages=0, total=0,
             fetched_at=0, lock_at=0, head_id="",
         )
         if kind == "trend":
@@ -235,14 +214,8 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
     entity = kind.startswith("entity:")
     if refresh:
         first, last = 1, 1
-        total_released = (
-            None
-            if kind == "trend"
-            else _count(conn, box, kind, target_ids, released=True)
-        )
     else:
         first, last = stored + 1, min(need_pages, budget)
-        total_released = state.get("total_released")
         if first > last:
             return state, 0, False
 
@@ -292,7 +265,6 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
         key,
         pages=kept,
         total=total or (state or {}).get("total") or 0,
-        total_released=total_released,
         fetched_at=now if refresh else None,
         head_id=head_id if refresh and entity else None,
     )
@@ -736,7 +708,6 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             if cached_only and kind == "trend"
             else (count if cached_only else int(state.get("total") or 0))
         ),
-        "released_total": None if cached_only else state.get("total_released"),
         "pages": int(state.get("pages") or 0),
         # Rows the stored pages put on offer: what the pager may jump within.
         # An entity's real row count is the honest answer; a page count is

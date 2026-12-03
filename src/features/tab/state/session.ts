@@ -112,8 +112,6 @@ export interface SessionState {
   tabStored: number;
   /** How far the on-demand walk can reach, in rows (null: unknown). */
   tabReach: number | null;
-  /** The source's released count, when the read reported one. */
-  tabReleasedTotal: number | null;
   /**
    * The last read answered from the store only (a search, criteria, the
    * cache switch or a stored-rows sort): the source's count says nothing
@@ -170,7 +168,6 @@ export const sessionState: SessionState = {
   tabStoredWhole: false,
   tabStored: 0,
   tabReach: null,
-  tabReleasedTotal: null,
   tabStoreOnly: false,
   pageLoading: false,
   refreshing: false,

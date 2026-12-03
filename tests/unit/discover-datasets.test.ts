@@ -69,7 +69,6 @@ function streamResult(rows: unknown[]) {
     count: rows.length,
     hidden_ignored: 0,
     total: rows.length,
-    released_total: null,
     pages: 1,
     fetched_at: 1,
     complete: false,
@@ -566,15 +565,6 @@ describe("streamExtent", () => {
     );
     expect(extent.total).toBe(200);
     expect(extent.jumpPages).toBe(3);
-  });
-
-  it("shows the source's released count when that is the smaller one", () => {
-    const extent = streamExtent(
-      row({ count: 180, stored: 200, total: 393173, releasedTotal: 190 }),
-      "newest",
-      40
-    );
-    expect(extent.total).toBe(190);
   });
 
   it("ends a capped ranking at the rows its filters leave", () => {

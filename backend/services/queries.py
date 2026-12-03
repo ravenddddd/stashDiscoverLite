@@ -11,13 +11,10 @@ them in Stash's `scene_filter` answers 422.
 PER_PAGE = 100
 
 
-def scene_input(kind, target_id, page, per_page, cutoff=None, ids=None,
-                released_before=None):
+def scene_input(kind, target_id, page, per_page, cutoff=None, ids=None):
     """The query for one stream page.
 
     `kind` is `trend`, `latest`, `entity:performer` or `entity:studio`.
-    `released_before` adds `date LESS_THAN <date>`; the count of an entity's
-    released scenes uses it (tomorrow, so today still counts).
     """
     query = {
         "sort": "TRENDING" if kind == "trend" else "DATE",
@@ -37,11 +34,6 @@ def scene_input(kind, target_id, page, per_page, cutoff=None, ids=None,
             query["performers"] = criterion
     if cutoff:
         query["date"] = {"value": cutoff, "modifier": "GREATER_THAN"}
-    if released_before:
-        query["date"] = {
-            "value": released_before,
-            "modifier": "LESS_THAN",
-        }
     return query
 
 

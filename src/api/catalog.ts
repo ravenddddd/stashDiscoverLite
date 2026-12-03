@@ -134,8 +134,6 @@ export interface CatalogStreamResult {
   hidden_ignored: number;
   /** The count the source reported, cached until the stream's clock runs out. */
   total: number;
-  /** Of those, the ones already released. */
-  released_total: number | null;
   /** Source pages stored so far. */
   pages: number;
   /** Rows those pages hold — the range the pager may jump within. */

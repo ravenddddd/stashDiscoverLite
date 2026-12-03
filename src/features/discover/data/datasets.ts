@@ -129,13 +129,10 @@ export function servableRows(
  */
 export function streamExtent(
   result:
-    | (Pick<
+    | Pick<
         TrendingResult,
         "count" | "total" | "stored" | "complete" | "exhaustive" | "matched"
-      > & {
-        /** The source's released count, when the read reported one. */
-        releasedTotal?: number | null;
-      })
+      >
     | null
     | undefined,
   stream: "newest" | "trending",
@@ -144,7 +141,7 @@ export function streamExtent(
 ): StreamExtent {
   const rows = servableRows(result, stream);
   const whole = result?.complete === true || result?.exhaustive === true;
-  const source = toInt(result?.releasedTotal) || toInt(result?.total);
+  const source = toInt(result?.total);
   const cap =
     source > 0 ? Math.min(source, STREAM_MAX_STORED) : STREAM_MAX_STORED;
   const stored = toInt(result?.stored);
@@ -271,11 +268,6 @@ export interface TrendingResult {
    * refresh interval, not the time this read happened.
    */
   confirmedAt: number;
-  /**
-   * The source's released count, when the read reported one: the honest
-   * reach of a "released only" list.
-   */
-  releasedTotal: number | null;
   /**
    * The refresh interval had run out, so this read answered the head whatever
    * page was asked for. The caller restarts at page 1.
@@ -528,10 +520,6 @@ function getStreamData(
         stored: toInt(result?.stored),
         complete: result?.complete === true,
         confirmedAt: toInt(result?.fetched_at),
-        releasedTotal:
-          typeof result?.released_total === "number"
-            ? toInt(result.released_total)
-            : null,
         refreshed: result?.refreshed === true,
         // A decision view is a view of the plugin's own records; the server
         // does not walk the source for it (see `streams.decision_view`).
@@ -602,7 +590,6 @@ export function getCachedData(
         stored: count,
         complete: true,
         confirmedAt: 0,
-        releasedTotal: null,
         refreshed: false,
         exhaustive: true,
       };

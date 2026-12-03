@@ -49,7 +49,6 @@ function streamPage(ids: string[], complete: boolean) {
     count: ids.length,
     hidden_ignored: 0,
     total: 210,
-    released_total: 210,
     pages: complete ? 3 : 2,
     fetched_at: 1,
     complete,

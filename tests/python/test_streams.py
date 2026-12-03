@@ -72,6 +72,7 @@ class FakeSource:
         # `performers(index)` -> box performer ids for that scene.
         self.performers = performers or (lambda index: [])
         self.calls = []
+        self.count_calls = 0
         # Scenes released since the last pass, newest first.
         self.head = []
 
@@ -95,6 +96,7 @@ class FakeSource:
         return self.total + len(self.head)
 
     def count(self, box, query, timeout=None):
+        self.count_calls += 1
         released = (query.get("date") or {}).get("modifier") == "LESS_THAN"
         if released:
             return self.count_now() - 10
@@ -250,7 +252,6 @@ class StreamTest(unittest.TestCase):
         )
         self.assertEqual(len(result["scenes"]), 40)
         self.assertEqual(result["total"], 250)
-        self.assertEqual(result["released_total"], 240)
         self.assertEqual(result["pages"], 1)
         self.assertFalse(result["complete"])
         # The rows the stored pages put on offer: the pager's jump range.
