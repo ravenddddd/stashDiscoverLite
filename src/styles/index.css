@@ -96,12 +96,10 @@ body.sdl-modal-metrics.modal-open {
   margin: 5px;
   cursor: pointer;
 }
-.sdl-card-grid .scene-card:hover .scene-specs-overlay,
-.sdl-card-grid .scene-card:hover .studio-overlay {
-  transition: none;
-}
-.sdl-card-grid .scene-card:hover .scene-specs-overlay { opacity: 1; }
-.sdl-card-grid .scene-card:hover .studio-overlay { opacity: 0.75; }
+/* The card's overlays keep Stash's own hover rules: hovering the card fades
+ * the corner ribbon, the studio and the duration out; the studio comes back
+ * when the pointer is over its own link. The plugin used to pin the studio
+ * and the duration visible, so the cover never changed under the pointer. */
 .sdl-card-grid .studio-overlay { font-size: 12px; }
 .sdl-card-grid .scene-card.sdl-scene-card .card-section .card-popovers {
   display: flex !important;
