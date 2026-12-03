@@ -34,12 +34,6 @@ export type SettingKey = keyof typeof registry.keys;
 
 export const SETTINGS = registry.keys as Record<SettingKey, SettingSpec>;
 
-export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
-
-export function isSettingKey(value: unknown): value is SettingKey {
-  return typeof value === "string" && value in SETTINGS;
-}
-
 /** The boolean spellings Stash hands back, mixed strings and booleans. */
 function asFlag(value: unknown, fallback: boolean): boolean {
   if (typeof value === "boolean") return value;

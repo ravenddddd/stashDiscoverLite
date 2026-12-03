@@ -21,9 +21,10 @@
  * plugin believe something.
  */
 import { callGQL } from "@/api/stash";
-import { STATE_FIELD, type EntityState } from "@/data/state-field";
+import { STATE_FIELD, stateOf, type EntityState } from "@/data/state-field";
 
 export { STATE_FIELD };
+export { stateOf as asState };
 export type { EntityState };
 export type EntityKind = "performer" | "studio" | "tag";
 
@@ -74,14 +75,6 @@ export function entityStateKey(kind: EntityKind, id: string): string {
   return `${kind}:${id}`;
 }
 
-/** The field's value as a state; anything else (including a typo) is none. */
-export function asState(value: unknown): EntityState | null {
-  const text = String(value ?? "")
-    .trim()
-    .toLowerCase();
-  return text === "subscribed" || text === "ignored" ? text : null;
-}
-
 function singleQuery(kind: Kind): string {
   return `query($id:ID!){${kind.find}(id:$id){custom_fields}}`;
 }
@@ -129,7 +122,7 @@ export async function fetchState(
   >(singleQuery(spec), { id });
   const entity = data?.[spec.find];
   if (!entity) return null;
-  return asState(entity.custom_fields?.[STATE_FIELD]);
+  return stateOf(entity.custom_fields?.[STATE_FIELD]);
 }
 
 /** Every entity with a state, as `kind:id` -> state. */
@@ -148,7 +141,7 @@ export async function fetchStates(): Promise<Map<string, EntityState>> {
       const rows = data?.[spec.list]?.[spec.collection] ?? [];
       for (const row of rows) {
         const id = String(row?.id ?? "");
-        const state = asState(
+        const state = stateOf(
           (row?.custom_fields as Record<string, unknown> | undefined)?.[
             STATE_FIELD
           ]

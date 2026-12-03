@@ -1,12 +1,11 @@
 // biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The pieces the two statistics cards share, shaped the way Stash's settings
- * render them: a label/value grid inside a `setting` row, a small button
- * group, a bare bar strip, and a minimal icon button in the section head.
+ * render them: a label/value grid inside a `setting` row, a bare bar
+ * strip, and a minimal icon button in the section head.
  */
 import {
   Button,
-  ButtonGroup,
   faArrowUpRightFromSquare,
   faRotate,
   Icon,
@@ -75,27 +74,6 @@ export function Metric(props: {
       </span>
       <span className="sdl-metric-value">{props.value}</span>
     </span>
-  );
-}
-
-/** A joined button group, the way a two-state setting is shown natively. */
-export function Segmented(props: {
-  value: string;
-  options: ReadonlyArray<{ id: string; label: string }>;
-  onChange(value: string): void;
-}): unknown {
-  return (
-    <ButtonGroup size="sm" className="sdl-segmented">
-      {props.options.map((option) => (
-        <Button
-          key={option.id}
-          variant={option.id === props.value ? "primary" : "secondary"}
-          onClick={() => props.onChange(option.id)}
-        >
-          {option.label}
-        </Button>
-      ))}
-    </ButtonGroup>
   );
 }
 
