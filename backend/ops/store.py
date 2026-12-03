@@ -228,8 +228,16 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
     for key in keys:
         at = sync_state.get(conn, key)
         oldest = at if oldest is None else min(oldest, at)
-        if at <= 0 or now - at >= interval:
-            due = True
+        if at > 0 and now - at < interval:
+            continue
+        # A group backing off from a failure is still due, but dispatching a
+        # pass for it would only skip it; leave the clock alone.
+        failure_key = key.replace("recent:", "failed:", 1)
+        if sync_state.failed(
+            conn, failure_key, sync_state.FAILURE_BACKOFF_MS, now
+        ):
+            continue
+        due = True
     at = last or oldest or 0
     return {
         "due": due,

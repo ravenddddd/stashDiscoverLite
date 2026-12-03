@@ -349,6 +349,28 @@ class DaemonRunTest(unittest.TestCase):
             conn.close()
         self.assertGreater(beat, 0)
 
+    def test_a_backing_off_group_does_not_wake_the_sync_daemon(self):
+        from backend.store import sync_state
+
+        interval = 24 * 60 * 60 * 1000
+        key = "recent:https://box.test/graphql:performer"
+        failure_key = "failed:https://box.test/graphql:performer"
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            sync_state.mark(conn, key, now=db.now_ms() - interval - 1)
+            sync_state.mark_failed(conn, failure_key, now=db.now_ms())
+            self.assertFalse(daemon._due(conn, interval))
+
+            sync_state.mark_failed(
+                conn,
+                failure_key,
+                now=db.now_ms() - sync_state.FAILURE_BACKOFF_MS - 1,
+            )
+            self.assertTrue(daemon._due(conn, interval))
+        finally:
+            conn.close()
+
     def test_a_failing_tick_does_not_kill_the_worker(self):
         path = self.runtime()
         calls = []

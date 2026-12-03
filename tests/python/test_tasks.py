@@ -200,6 +200,9 @@ class TaskTest(unittest.TestCase):
         try:
             schema.ensure_schema(conn)
             sync_state.mark(conn, "recent:{}:performer".format(ENDPOINT), now=1)
+            sync_state.mark_failed(
+                conn, "failed:{}:performer".format(ENDPOINT), now=1
+            )
             sync_state.mark(conn, "last", now=1)
         finally:
             conn.close()
@@ -212,7 +215,8 @@ class TaskTest(unittest.TestCase):
             keys = [
                 row[0]
                 for row in conn.execute(
-                    "SELECT key FROM sync_state WHERE key LIKE 'recent:%'"
+                    "SELECT key FROM sync_state"
+                    " WHERE key LIKE 'recent:%' OR key LIKE 'failed:%'"
                 )
             ]
             self.assertEqual(keys, [])
@@ -505,6 +509,110 @@ class TaskTest(unittest.TestCase):
                 ),
                 0,
             )
+        finally:
+            conn.close()
+
+    def test_a_failed_group_backs_off_before_retrying(self):
+        subscriptions = [
+            {
+                "entity_type": "performer",
+                "endpoint": ENDPOINT,
+                "stash_id": "p1",
+            }
+        ]
+        self.run_task(
+            tasks.sync,
+            subscriptions=subscriptions,
+            pages=[page("s1")],
+            fail=True,
+        )
+        self.calls = []
+        failure_key = "failed:{}:performer".format(ENDPOINT)
+
+        # The page opens again inside the backoff: the group stays put instead
+        # of asking the source that just failed.
+        result = self.run_task(
+            tasks.sync, subscriptions=subscriptions, pages=[page("s1")]
+        )
+        self.assertEqual(self.calls, [])
+        self.assertEqual(result["groups"], 0)
+
+        # Past the backoff the same due clock retries it.
+        conn = self.connect()
+        try:
+            sync_state.mark_failed(
+                conn,
+                failure_key,
+                now=db.now_ms() - sync_state.FAILURE_BACKOFF_MS - 1,
+            )
+        finally:
+            conn.close()
+        self.run_task(
+            tasks.sync, subscriptions=subscriptions, pages=[page("s9")]
+        )
+        self.assertGreater(len(self.calls), 0)
+        self.assertIn("s9", self.scene_ids())
+
+    def test_a_forced_sync_retries_a_backing_off_group(self):
+        subscriptions = [
+            {
+                "entity_type": "performer",
+                "endpoint": ENDPOINT,
+                "stash_id": "p1",
+            }
+        ]
+        self.run_task(
+            tasks.sync,
+            subscriptions=subscriptions,
+            pages=[page("s1")],
+            fail=True,
+        )
+        self.calls = []
+
+        self.run_task(
+            tasks.sync,
+            subscriptions=subscriptions,
+            pages=[page("s9")],
+            ctx=FakeContext(
+                self.stash, {"scope": self.scope}, {"force": "true"}
+            ),
+        )
+
+        self.assertGreater(len(self.calls), 0)
+        self.assertIn("s9", self.scene_ids())
+
+    def test_a_successful_group_clears_its_failure(self):
+        subscriptions = [
+            {
+                "entity_type": "performer",
+                "endpoint": ENDPOINT,
+                "stash_id": "p1",
+            }
+        ]
+        failure_key = "failed:{}:performer".format(ENDPOINT)
+        self.run_task(
+            tasks.sync,
+            subscriptions=subscriptions,
+            pages=[page("s1")],
+            fail=True,
+        )
+        conn = self.connect()
+        try:
+            sync_state.mark_failed(
+                conn,
+                failure_key,
+                now=db.now_ms() - sync_state.FAILURE_BACKOFF_MS - 1,
+            )
+        finally:
+            conn.close()
+
+        self.run_task(
+            tasks.sync, subscriptions=subscriptions, pages=[page("s9")]
+        )
+
+        conn = self.connect()
+        try:
+            self.assertEqual(sync_state.get(conn, failure_key), 0)
         finally:
             conn.close()
 

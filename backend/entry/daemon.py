@@ -121,7 +121,9 @@ def _due(conn, interval_ms):
     """True when some subscription group (or the never-synced state) is due.
 
     The actual decision is `Sync`'s: this only answers "could anything be
-    due?", so a group that regained its window still gets a run.
+    due?", so a group that regained its window still gets a run. A group
+    backing off from a failure does not count: `Sync` would skip it anyway,
+    and the tick would start a process to do nothing.
     """
     from backend.store import db, sync_state
 
@@ -137,8 +139,14 @@ def _due(conn, interval_ms):
         return at <= 0 or now - at >= interval_ms
     for key in keys:
         at = sync_state.get(conn, key)
-        if at <= 0 or now - at >= interval_ms:
-            return True
+        if at > 0 and now - at < interval_ms:
+            continue
+        failure_key = key.replace("recent:", "failed:", 1)
+        if sync_state.failed(
+            conn, failure_key, sync_state.FAILURE_BACKOFF_MS, now
+        ):
+            continue
+        return True
     return False
 
 

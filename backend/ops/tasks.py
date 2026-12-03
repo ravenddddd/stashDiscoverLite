@@ -211,13 +211,18 @@ def sync(conn, ctx):
         if box is None:
             continue
         key = "recent:{}:{}".format(endpoint, kind)
+        failure_key = key.replace("recent:", "failed:", 1)
         if not force:
             due, _at = sync_state.due(conn, key, interval, now)
             if not due:
                 continue
-        targets.append((key, endpoint, kind, ids))
+            if sync_state.failed(
+                conn, failure_key, sync_state.FAILURE_BACKOFF_MS, now
+            ):
+                continue
+        targets.append((key, failure_key, endpoint, kind, ids))
     total = len(targets)
-    for index, (key, endpoint, kind, ids) in enumerate(targets):
+    for index, (key, failure_key, endpoint, kind, ids) in enumerate(targets):
         box = boxes[endpoint]
         progress.message("Refreshing {} {}".format(kind, endpoint))
 
@@ -227,7 +232,8 @@ def sync(conn, ctx):
         # One walk: the source's date filter keeps the released days and the
         # upcoming pre-orders together, so the second pass the old code ran
         # only reread the same rows. A failed walk writes nothing and leaves
-        # the clock where it was, so the next tick retries the group.
+        # the due clock where it was; a short failure backoff keeps page
+        # opens from retrying it at once.
         try:
             group_pages, group_rows = _walk_window(
                 conn, box, endpoint, kind, ids,
@@ -239,10 +245,12 @@ def sync(conn, ctx):
             log.warn(
                 "Sync: {} {} failed: {}".format(kind, endpoint, error)
             )
+            sync_state.mark_failed(conn, failure_key, now)
         else:
             pages += group_pages
             upserted += group_rows
             sync_state.mark(conn, key)
+            sync_state.clear_failed(conn, failure_key)
             ran += 1
         # A failed group still counts as visited, so the bar moves on.
         progress.progress(min((index + 1) / total, 0.99))

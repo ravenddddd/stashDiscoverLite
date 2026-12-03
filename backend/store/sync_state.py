@@ -12,6 +12,11 @@ from . import db
 # worker (download polling and imports). One key used to hold both answers.
 HEARTBEAT_SYNC = "heartbeat:sync"
 HEARTBEAT_MEDIA = "heartbeat:media"
+# A group that just failed waits this long before a pass tries it again. The
+# due clock stays where it was, so the group is still due afterwards; the
+# backoff only keeps a page open (or a tick) from hammering a source that just
+# broke.
+FAILURE_BACKOFF_MS = 10 * 60 * 1000
 
 
 def get(conn, key):
@@ -38,6 +43,23 @@ def due(conn, key, interval_ms, now=None):
     return at <= 0 or now - at >= interval_ms, at
 
 
+def failed(conn, key, backoff_ms, now=None):
+    """Whether a group failed recently enough to stay backed off."""
+    now = db.now_ms() if now is None else now
+    at = get(conn, key)
+    return at > 0 and now - at < backoff_ms
+
+
+def mark_failed(conn, key, now=None):
+    """Record a failed walk so the next page open does not retry it at once."""
+    return mark(conn, key, now)
+
+
+def clear_failed(conn, key):
+    conn.execute("DELETE FROM sync_state WHERE key=?", (key,))
+    conn.commit()
+
+
 def prune(conn, keep):
     """Drop `recent:` clocks whose group is gone; returns the keys removed.
 
@@ -46,9 +68,17 @@ def prune(conn, keep):
     due — the daemon would dispatch a `Sync` every tick to do nothing.
     """
     wanted = set(keep)
+    wanted.update({
+        key.replace("recent:", "failed:", 1)
+        for key in wanted
+        if key.startswith("recent:")
+    })
     rows = [
         row[0]
-        for row in conn.execute("SELECT key FROM sync_state WHERE key LIKE 'recent:%'")
+        for row in conn.execute(
+            "SELECT key FROM sync_state"
+            " WHERE key LIKE 'recent:%' OR key LIKE 'failed:%'"
+        )
     ]
     removed = [key for key in rows if key not in wanted]
     for key in removed:

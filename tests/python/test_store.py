@@ -2464,6 +2464,39 @@ class StoreTest(unittest.TestCase):
             self.run_op("sync.status", {}, stash=ConfigStash({}))["due"]
         )
 
+    def test_sync_status_skips_a_group_backing_off(self):
+        from backend.store import sync_state
+
+        interval = 60 * 60 * 1000
+        key = "recent:{}:performer".format(ENDPOINT)
+        failure_key = "failed:{}:performer".format(ENDPOINT)
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            sync_state.mark(conn, key, now=db.now_ms() - interval - 1)
+            sync_state.mark_failed(conn, failure_key, now=db.now_ms())
+        finally:
+            conn.close()
+
+        # Due by its clock, but the failure backoff keeps the page from
+        # dispatching a pass that would only skip it.
+        self.assertFalse(
+            self.run_op("sync.status", {"interval_ms": interval})["due"]
+        )
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            sync_state.mark_failed(
+                conn,
+                failure_key,
+                now=db.now_ms() - sync_state.FAILURE_BACKOFF_MS - 1,
+            )
+        finally:
+            conn.close()
+        self.assertTrue(
+            self.run_op("sync.status", {"interval_ms": interval})["due"]
+        )
+
     def test_decisions_hide_and_filter(self):
         self.upsert(scene("s1"), scene("s2"), scene("s3"))
         key1 = "{}:s1".format(ENDPOINT)
