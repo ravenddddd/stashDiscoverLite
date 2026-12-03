@@ -131,14 +131,6 @@ export interface PageActions {
     boxId: string,
     endpoint: string
   ): void;
-  /** The ignore records, as the main bundle keeps them. */
-  ignoredPerformers(): Record<string, unknown>;
-  /** Re-run the main bundle's card-grid layout pass. */
-  layoutCards(): void;
-  /** Write the badge preferences onto nodes that are not in the page yet. */
-  /** Whether the performer is on the ignore list for this source. */
-  /** Removes an ignore record; false when the write failed. */
-  restoreIgnore(kind: string, key: string): boolean;
   /** The main bundle's toast. */
   toast(text: string, options?: Record<string, unknown>): void;
   /** Stash's own GraphQL, for the local-library reads. */

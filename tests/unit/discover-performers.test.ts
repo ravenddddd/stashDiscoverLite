@@ -100,9 +100,6 @@ beforeEach(() => {
     loadDataset,
     openPerfFilter,
     openPerformer: openPerfModal,
-    ignoredPerformers: () => ({}),
-    layoutCards: vi.fn(),
-    restoreIgnore: () => true,
     toast: vi.fn(),
     callGQL: vi.fn(),
   });

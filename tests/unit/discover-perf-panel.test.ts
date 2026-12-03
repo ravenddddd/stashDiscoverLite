@@ -109,9 +109,6 @@ beforeEach(() => {
     openPerfFilter: vi.fn(),
     openPerformer: vi.fn(),
     seedSceneCriteria,
-    ignoredPerformers: () => ({}),
-    layoutCards: vi.fn(),
-    restoreIgnore: () => true,
     toast: vi.fn(),
     callGQL,
   });

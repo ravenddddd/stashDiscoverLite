@@ -42,9 +42,6 @@ function installActions(): void {
     ensureViewData: vi.fn(),
     openPerfFilter: vi.fn(),
     openPerformer: vi.fn(),
-    ignoredPerformers: () => ({}),
-    layoutCards: vi.fn(),
-    restoreIgnore: () => true,
     toast,
     callGQL: vi.fn(),
   });

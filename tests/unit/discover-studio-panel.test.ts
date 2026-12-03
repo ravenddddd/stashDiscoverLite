@@ -93,9 +93,6 @@ beforeEach(() => {
     openPerfFilter: vi.fn(),
     openPerformer: vi.fn(),
     switchStudioTab: vi.fn(),
-    ignoredPerformers: () => ({}),
-    layoutCards: vi.fn(),
-    restoreIgnore: () => true,
     toast: vi.fn(),
     callGQL,
   });

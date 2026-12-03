@@ -37,9 +37,6 @@ beforeEach(() => {
     ensureViewData: vi.fn(),
     openPerfFilter,
     openPerformer: vi.fn(),
-    ignoredPerformers: () => ({}),
-    layoutCards: vi.fn(),
-    restoreIgnore: () => true,
     toast: vi.fn(),
     callGQL: vi.fn(),
   });

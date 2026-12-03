@@ -12,7 +12,6 @@ import { readPluginSettings } from "@/config/plugin-settings";
 import { PLUGIN_VERSION, SCENE_SAVED_EVENT } from "@/constants";
 import { recentCutoffDate } from "@/lib/dates";
 import { reload as reloadDecisions } from "@/stores/decisions";
-import { layoutCardGrid } from "@/ui/scene-list/grid";
 import { toast } from "@/ui/toast";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
 import { configureDatasets } from "./data/datasets";
@@ -130,12 +129,6 @@ export function installDiscoverPage(): void {
     openEntitySource: (kind, boxId, endpoint) => {
       openEntitySource(kind, boxId, endpoint);
     },
-    // v20 has no per-performer ignore: a decision is one scene on one source.
-    ignoredPerformers: () => ({}),
-    layoutCards: () => {
-      layoutCardGrid();
-    },
-    restoreIgnore: () => false,
     toast: (text, options) => {
       toast(text, options);
     },
