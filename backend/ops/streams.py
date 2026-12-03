@@ -676,7 +676,10 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             )
         )
         known_total = int(state.get("total") or 0)
-        complete = known_total > 0 and rows >= known_total
+        # `ended` is the source saying there is no row past this list. The
+        # source's count can still be higher (it included upcoming rows, or
+        # changed between the count and the walk); the finished walk wins.
+        complete = ended or (known_total > 0 and rows >= known_total)
     # What an on-demand entity read can still reach: rows already held plus
     # the source pages its walk may still add. The source's total can be far
     # larger than the stream may store, and promising those pages sends the

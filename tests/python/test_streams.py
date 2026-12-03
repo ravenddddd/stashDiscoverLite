@@ -1462,6 +1462,26 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(partial["rows"], 100)
         self.assertFalse(partial["complete"])
 
+    def test_an_ended_stream_is_complete_despite_a_higher_source_count(self):
+        class ShortCount(FakeSource):
+            def count_now(self):
+                return 150
+
+        source = ShortCount(total=100, performers=lambda index: ["p1"])
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "entity:performer:p1",
+                "offset": 100,
+                "limit": 40,
+            },
+            source,
+        )
+        self.assertTrue(result["ended"])
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["rows"], 100)
+        self.assertEqual(result["total"], 150)
+
     def test_a_page_emptied_by_the_local_filters_walks_on(self):
         # Page one's rows all carry an ignored performer, so the local read
         # drops every one of them; page two belongs to the entity alone and
