@@ -305,6 +305,11 @@ export function RequestStatsSection(): unknown {
             onCalendarOpen={openRange}
             maxDate={new Date()}
             dateFormat="yyyy-MM-dd"
+            // The settings card clips its overflow for its rounded corners;
+            // an absolutely-positioned calendar would be cut at the card's
+            // bottom. Fixed positioning keeps it over the whole page.
+            popperProps={{ strategy: "fixed" }}
+            popperPlacement="bottom-start"
             showMonthDropdown
             showYearDropdown
             scrollableMonthYearDropdown
