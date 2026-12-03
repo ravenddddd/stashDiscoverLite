@@ -54,9 +54,7 @@ export function layoutCardGrid(): void {
     // Only the performer/studio tab reaches this branch — the discover page
     // grids are CSS grid and skipped above.
     const narrowNative =
-      window.innerWidth <= 576 &&
-      !grid.closest(".sdl-dp-page") &&
-      !grid.closest(".sdl-dp-modal-scenes");
+      window.innerWidth <= 576 && !grid.closest(".sdl-dp-page");
     let zoom = parseInt(grid.getAttribute("data-zoom") || "0", 10);
     if (Number.isNaN(zoom)) zoom = 0;
     let cardW = 0;

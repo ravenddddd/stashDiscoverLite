@@ -367,7 +367,7 @@ function Row(props: {
         {warnings.length ? (
           <div className="sdl-dl-warnings">
             {warnings.map((text, index) => (
-              <span className="sdl-dl-warning" key={index}>
+              <span className="sdl-dl-warning text-warning" key={index}>
                 {text}
               </span>
             ))}

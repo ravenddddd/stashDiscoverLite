@@ -85,7 +85,7 @@ function PageCount(props: {
   }
 
   return (
-    <div className="page-count-container">
+    <div className="page-count-container sdl-page-count">
       <ButtonGroup>
         <Button
           variant="secondary"

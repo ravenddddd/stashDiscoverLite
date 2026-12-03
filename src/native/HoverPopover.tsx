@@ -98,7 +98,7 @@ export const HoverPopover = PatchComponent(
               onMouseEnter={handleMouseEnter}
               onMouseLeave={handleMouseLeave}
               id={popoverId.current}
-              className="hover-popover-content"
+              className="hover-popover-content sdl-hover-popover"
             >
               {content}
             </Popover>

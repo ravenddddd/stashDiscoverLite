@@ -160,7 +160,8 @@ export function FilteredToolbar(props: {
   return (
     <ButtonToolbar
       className={
-        "filtered-list-toolbar" + (props.selecting ? " is-selecting" : "")
+        "filtered-list-toolbar sdl-list-toolbar" +
+        (props.selecting ? " is-selecting" : "")
       }
     >
       <ClearableInput

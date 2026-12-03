@@ -36,11 +36,29 @@ import {
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 
+type StatusTone = "ok" | "unsupported" | "error" | "unknown";
+
 /** The dot's tone: a verdict, a failed probe, or no verdict yet. */
-function statusTone(status: string | undefined): string {
+function statusTone(status: string | undefined): StatusTone {
   return status === "ok" || status === "unsupported" || status === "error"
     ? status
     : "unknown";
+}
+
+/**
+ * Stash's own Bootstrap hue per verdict. The unprobed tone has no entry: it
+ * keeps the plugin's muted fill, which Bootstrap has no class for.
+ */
+const DOT_HUE: Record<StatusTone, string> = {
+  ok: " bg-success",
+  unsupported: " bg-danger",
+  error: " bg-warning",
+  unknown: "",
+};
+
+function dotClass(status: string | undefined): string {
+  const tone = statusTone(status);
+  return `sdl-source-dot sdl-source-dot-${tone}${DOT_HUE[tone]}`;
 }
 
 /**
@@ -245,7 +263,7 @@ export function SourceOrderList(props: {
               <span className="sdl-source-line">
                 <Tip label={statusTip(box)}>
                   <span
-                    className={`sdl-source-dot sdl-source-dot-${statusTone(box?.status)}`}
+                    className={dotClass(box?.status)}
                     aria-label={statusTip(box)}
                   />
                 </Tip>

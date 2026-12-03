@@ -119,7 +119,9 @@ export function DownloadChoiceDialog(props: {
           </div>
         ) : null}
         {profile && !profile.pathTo ? (
-          <div className="sdl-dp-error">{t("dp.download.mappingMissing")}</div>
+          <div className="sdl-dp-error text-danger">
+            {t("dp.download.mappingMissing")}
+          </div>
         ) : null}
       </ModalBody>
       <ModalFooter>

@@ -105,6 +105,12 @@ function rememberScrollbarWidth(): void {
   document.body.classList.add("sdl-modal-metrics");
 }
 
+/** Drop the bookkeeping once the dialog is gone, so the body is clean again. */
+function forgetScrollbarWidth(): void {
+  document.body.classList.remove("sdl-modal-metrics");
+  document.documentElement.style.removeProperty("--sdl-scrollbar-width");
+}
+
 export function openSceneModal(nav: SceneModalNav): void {
   // Only a closed page shows the scrollbar, so only then does the measurement
   // mean anything. Stepping to the next scene re-enters here with the dialog
@@ -116,6 +122,7 @@ export function openSceneModal(nav: SceneModalNav): void {
 
 export function closeSceneModal(): void {
   if (!state.open) return;
+  forgetScrollbarWidth();
   publish({ open: false, seq: state.seq, nav: EMPTY_NAV });
 }
 

@@ -194,6 +194,19 @@ describe("the modal frame", () => {
     ).toBeNull();
   });
 
+  it("leaves no scrollbar bookkeeping on the body after it closes", () => {
+    open({ index: 0, count: 1 });
+    expect(document.body.classList.contains("sdl-modal-metrics")).toBe(true);
+
+    act(() => {
+      closeSceneModal();
+    });
+    expect(document.body.classList.contains("sdl-modal-metrics")).toBe(false);
+    expect(
+      document.documentElement.style.getPropertyValue("--sdl-scrollbar-width")
+    ).toBe("");
+  });
+
   it("closes from the header's close button", () => {
     open({ index: -1, count: 0 });
     act(() => {

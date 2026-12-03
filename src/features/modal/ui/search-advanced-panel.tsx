@@ -48,11 +48,18 @@ const STATUS_WORDS: Record<ProviderChoice["status"], string> = {
   missing: "search.advanced.statusMissing",
 };
 
+/** Stash's Bootstrap hue for the one status that has a colour. */
+const STATUS_HUE: Record<ProviderChoice["status"], string> = {
+  on: " bg-success",
+  off: "",
+  missing: "",
+};
+
 function StatusDot(props: { status: ProviderChoice["status"] }): unknown {
   const word = t(STATUS_WORDS[props.status]);
   return (
     <span
-      className={`sdl-adv-dot sdl-adv-dot-${props.status}`}
+      className={`sdl-adv-dot sdl-adv-dot-${props.status}${STATUS_HUE[props.status]}`}
       title={word}
       aria-label={word}
     />
