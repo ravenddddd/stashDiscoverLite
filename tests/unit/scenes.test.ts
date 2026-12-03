@@ -3,7 +3,7 @@ import {
   isBoxPageOutOfWindow,
   isSceneOwned,
   sceneOwnershipKey,
-  selectionKey,
+  sceneKey,
   sortMissingScenes,
   type SceneItemLike,
 } from "@/data/scenes";
@@ -127,10 +127,10 @@ describe("isSceneOwned", () => {
   });
 });
 
-describe("selectionKey", () => {
+describe("sceneKey", () => {
   it("falls back to the item's box endpoint", () => {
     expect(
-      selectionKey({
+      sceneKey({
         box: { endpoint: "https://javstash.org/graphql" },
         scene: { id: "X" },
       })
@@ -139,7 +139,7 @@ describe("selectionKey", () => {
 
   it("prefers the item's own endpoint", () => {
     expect(
-      selectionKey({
+      sceneKey({
         endpoint: "https://stashdb.org/graphql",
         box: { endpoint: "https://javstash.org/graphql" },
         scene: { id: "X" },

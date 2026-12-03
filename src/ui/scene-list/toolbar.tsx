@@ -46,7 +46,6 @@ export function FilteredToolbar(props: {
   onZoom(zoom: number): void;
   /** The result set cannot be filtered yet (one page of a date list). */
   locked?: boolean;
-  selecting?: boolean;
   /** Hide the date sort (a ranking's own order is the sort). */
   showSort?: boolean;
   /** The sort key in use (config/sort). */
@@ -103,8 +102,6 @@ export function FilteredToolbar(props: {
   onSceneState?(next: SceneStateFilter): void;
   /** The entity's source switch, drawn after the page size. */
   sourceSwitch?: unknown;
-  /** The tab's multi-select bar, when selection mode is on. */
-  selection?: unknown;
   /**
    * A quiet fact about the list, drawn at the far right of the row: how many
    * rows are stored here and when the head was last read. It describes the
@@ -158,12 +155,7 @@ export function FilteredToolbar(props: {
   const cacheLockedLabel = props.cacheOnlyLockedHint ?? t("dp.cache.locked");
 
   return (
-    <ButtonToolbar
-      className={
-        "filtered-list-toolbar sdl-list-toolbar" +
-        (props.selecting ? " is-selecting" : "")
-      }
-    >
+    <ButtonToolbar className="filtered-list-toolbar sdl-list-toolbar">
       <ClearableInput
         className="search-term-input"
         value={draft}
@@ -288,8 +280,6 @@ export function FilteredToolbar(props: {
           onSelect={props.onSceneState}
         />
       ) : null}
-
-      {props.selection}
 
       <div className="zoom-slider-container">
         <ZoomSelect zoomIndex={props.zoom} onChangeZoom={props.onZoom} />

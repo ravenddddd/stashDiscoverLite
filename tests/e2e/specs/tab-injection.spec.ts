@@ -93,21 +93,5 @@ test("injects the Discover tab and keeps it working across switches", async ({
   await expect(page.locator(".sdl-tab-pane")).toBeVisible();
   await expect(card).toHaveCount(1);
 
-  // Native card checkbox enters multi-select directly.
-  const check = card.locator(".card-check");
-  await expect(check).toHaveCount(1);
-  await check.check();
-  await expect(card).toHaveClass(/is-sel/);
-  await expect(page.locator(".sdl-tabsel")).toBeVisible();
-  // The bar is React-owned: one native control group, the count, and the two
-  // actions, all rendered from the native Button/ButtonGroup.
-  await expect(page.locator(".sdl-tabsel .btn-group > .btn")).toHaveCount(3);
-  await expect(page.locator(".sdl-tabsel .sdl-tabsel-count")).toHaveText("1");
-  await expect(page.locator(".sdl-tabsel .sdl-tabsel-ignore")).toHaveText(
-    "Ignore"
-  );
-  await check.uncheck();
-  await expect(page.locator(".sdl-tabsel")).toHaveCount(0);
-
   await removeCatalogScenes(page, ["box-2"]);
 });

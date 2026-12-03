@@ -1886,25 +1886,6 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
 .sdl-dp-page .sdl-card-grid .scene-specs-overlay .overlay-duration {
     font-size: 10.5px;
   }}
-.sdl-tabsel {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  flex: 0 1 auto;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-.sdl-tabsel .sdl-tabsel-x,
-.sdl-tabsel .sdl-tabsel-all {
-  width: 36px;
-  height: 33px;   /* Without it the height is the content's (the × is 22px), so the row's buttons do not line up */
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.sdl-tabsel .btn svg { width: 15px; height: 15px; }
 /* The list's own facts, at the far right of the toolbar row.
  *
  * Absolutely placed, not a flex item: Stash's row centres its controls, and an
@@ -1935,47 +1916,6 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   }
 }
 
-.sdl-tab-pane.is-selecting .filtered-list-toolbar {
-  position: sticky;
-  /* Stash's top bar is fixed, 48.75px tall at z-index 1030 on desktop; a sticky
-     top:0 sits entirely under it. --sdl-stick-top is written by JS after measuring
-     the bar (fixed on mobile too). */
-  top: var(--sdl-stick-top, 0px);
-  z-index: 25;
-}
-.sdl-tab-pane.is-selecting .filtered-list-toolbar .search-term-input,
-.sdl-tab-pane.is-selecting .filtered-list-toolbar .sort-by-select,
-.sdl-tab-pane.is-selecting .filtered-list-toolbar .page-size-selector,
-.sdl-tab-pane.is-selecting .filtered-list-toolbar .sdl-released-toggle,
-.sdl-tab-pane.is-selecting .filtered-list-toolbar .zoom-slider-container,
-.sdl-tab-pane.is-selecting .sdl-pager {
-  display: none;
-}
-.sdl-tabsel .sdl-tabsel-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 34px;
-  padding: 0 8px;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  color: inherit;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.sdl-tab-pane.is-selecting .scene-card {
-  position: relative;
-  cursor: pointer;
-}
-.sdl-tab-pane.is-selecting .scene-card.is-sel::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 13;
-  pointer-events: none;
-  border: 2px solid var(--primary);
-  border-radius: inherit;
-}
 .sdl-tab-index {
   margin: 4px 0 6px;
 }

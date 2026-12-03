@@ -180,10 +180,7 @@ describe("publishing", () => {
 
     renderTabContent();
 
-    expect(getTabView().toolbar).toMatchObject({
-      visible: true,
-      selecting: false,
-    });
+    expect(getTabView().toolbar).toMatchObject({ visible: true });
     expect(getTabView().footer).toMatchObject({
       visible: true,
       total: 2,

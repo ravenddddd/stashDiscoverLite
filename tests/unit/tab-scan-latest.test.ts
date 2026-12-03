@@ -45,10 +45,6 @@ vi.mock("@/ui/toast", () => ({
   toast: (...args: unknown[]) => mocks.toast(...args),
 }));
 
-vi.mock("@/features/tab/selection", () => ({
-  useSelection: { setState: vi.fn() },
-}));
-
 import { scanLatest } from "@/features/tab/controller";
 
 beforeEach(() => {

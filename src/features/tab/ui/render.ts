@@ -8,7 +8,7 @@
  * page and the pager counts "source total − owned"; once `Scan` has stored it
  * all, the page slice, the search and the sort are local.
  */
-import { selectionKey } from "@/data/scenes";
+import { sceneKey } from "@/data/scenes";
 import { t } from "@/lib/i18n";
 import { kindOf } from "@/stores/decisions";
 import { buildSceneCardView } from "@/ui/scene-card-view";
@@ -18,7 +18,6 @@ import {
   knownPageCount,
   missingTotal,
 } from "@/features/tab/data/sources";
-import { getSelection, selectionHas } from "@/features/tab/selection";
 import { sessionState as _state } from "@/features/tab/state/session";
 import { publishTabView } from "@/features/tab/state/tab-view";
 
@@ -31,8 +30,6 @@ let cardsRevision = 0;
 export function renderTabContent(): void {
   const pane = document.querySelector<HTMLElement>(".sdl-tab-pane");
   if (!pane) return;
-  // Selection scopes card positioning and row highlighting.
-  pane.classList.toggle("is-selecting", !!getSelection().on);
 
   const filtered = getFilteredMissing();
   const total = missingTotal();
@@ -48,9 +45,8 @@ export function renderTabContent(): void {
 
   const notice = sourceNoticeText();
   const cards = pageItems.map((entry) => ({
-    key: selectionKey(entry),
+    key: sceneKey(entry),
     item: entry,
-    selected: selectionHas(entry),
     view: buildSceneCardView(entry, {
       zoom: _state.zoom,
       showIgnored: _state.sceneState === "ignored",
@@ -73,7 +69,6 @@ export function renderTabContent(): void {
       sortDir: _state.sortDir,
       perPage: _state.perPage,
       zoom: _state.zoom,
-      selecting: !!getSelection().on,
       complete: _state.tabStoredWhole,
       releasedOnly: _state.releasedOnly,
       cacheOnly: _state.cacheOnly,

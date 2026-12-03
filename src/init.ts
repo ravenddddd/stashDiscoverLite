@@ -38,7 +38,6 @@ import {
   toggleWantScene,
 } from "@/features/tab/actions";
 import { layoutCardGrid } from "@/ui/scene-list/grid";
-import { loadMissingScenes } from "./features/tab/controller";
 import { setTabDataRenderer } from "./features/tab/data/runtime";
 import { ensureTabInjected } from "@/features/tab/ui/inject";
 import { renderTabContent } from "@/features/tab/ui/render";
@@ -47,14 +46,6 @@ import { isPerformerPath } from "./features/tab/route";
 import { isDiscoverPath } from "./features/discover/route";
 import { isMissingPython, runPluginOp } from "@/api/plugin-op";
 import { runPluginTask, syncStatus } from "@/api/catalog";
-import {
-  type SelectionItem,
-  selectionEnter as tabSelEnter,
-  selectionHas as tabSelHas,
-  getSelection,
-  selectionToggle as tabSelToggle,
-  setSelectionHandlers,
-} from "./features/tab/selection";
 
 /**
  * Make sure the resident sync worker is running.
@@ -155,19 +146,11 @@ export function installPlugin(): void {
     ensureMediaWorker();
   }
 
-  // The React pane calls back for the two things still owned here: opening
-  // the modal (or toggling a card in selection mode) and a selection change.
+  // The React pane calls back for the one thing still owned here: opening the
+  // scene modal for a card.
   setTabViewHandlers({
     onCard: (item, element) => {
-      const target = item as ModalItem;
-      if (getSelection().on) tabSelToggle(target as SelectionItem);
-      else openModal(target, element);
-    },
-    onSelectedChanged: (item, selected, _shiftKey) => {
-      const target = item as SelectionItem;
-      if (!getSelection().on) tabSelEnter();
-      if (tabSelHas(target) !== selected) tabSelToggle(target);
-      renderTabContent();
+      openModal(item as ModalItem, element);
     },
   });
 
@@ -209,18 +192,6 @@ export function installPlugin(): void {
     toast: (text, options) => {
       toast(text, options);
     },
-  });
-
-  // Multi-select owns its state and DOM (`features/tab/selection`); the
-  // actions it cannot own are hooked up here.
-  setSelectionHandlers({
-    render: () => {
-      renderTabContent();
-    },
-    loadMissing: () => {
-      loadMissingScenes();
-    },
-    toast: (text, options) => toast(text, options),
   });
 
   // The Discover page's modules are part of this bundle; this wires the page

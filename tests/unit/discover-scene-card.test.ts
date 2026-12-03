@@ -72,7 +72,7 @@ function card(itemValue: ReturnType<typeof item>): HTMLElement {
 }
 
 describe("DiscoverSceneCard", () => {
-  it("renders the native card and keeps the item marker for selection", () => {
+  it("renders the native card and keeps the item marker for the modal", () => {
     const grid = card(item("a"));
     const element = grid.querySelector(".sdl-scene-card") as HTMLElement;
     expect(element).not.toBeNull();

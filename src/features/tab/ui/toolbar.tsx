@@ -2,10 +2,9 @@
  * The tab's toolbar, wired to the tab's store and controller.
  *
  * The markup and the shared controls live in `FilteredToolbar`; this file
- * only supplies the tab's values and its two surface-specific pieces (the
- * scan menu — new releases now, or the whole filmography as a task — and the
- * selection bar). The Discover performer page renders the same toolbar with
- * its own state.
+ * only supplies the tab's values and its scan menu (new releases now, or the
+ * whole filmography as a task). The Discover performer page renders the same
+ * toolbar with its own state.
  */
 import { t } from "@/lib/i18n";
 import { useTabView } from "@/features/tab/state/tab-view";
@@ -22,7 +21,6 @@ import { React } from "@/ui/react";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { TabStatus } from "./status";
 import { SourceSwitch } from "@/ui/source-switch";
-import { SelectionBar } from "./selection-bar";
 import {
   changePerPage,
   scanEntity,
@@ -98,7 +96,6 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
       onPerPage={(size) => void changePerPage(size)}
       zoom={state.zoom}
       onZoom={setZoom}
-      selecting={state.selecting}
       releasedOnly={state.releasedOnly}
       onReleasedOnly={(on) => void setReleasedOnly(on)}
       // The page layer, like the released and scene filters: the read
@@ -143,7 +140,6 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
           onPick={(endpoint) => void setSource(endpoint)}
         />
       }
-      selection={state.selecting ? <SelectionBar /> : null}
     />
   );
 }

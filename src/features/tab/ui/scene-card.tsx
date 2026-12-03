@@ -16,11 +16,7 @@ function TabSceneCard({ entry }: { entry: CardEntry }): unknown {
     <SceneCardHost
       view={entry.view}
       item={entry.item}
-      selected={entry.selected}
       onOpen={(item, element) => getTabViewHandlers().onCard?.(item, element)}
-      onSelectedChanged={(selected, shiftKey) =>
-        getTabViewHandlers().onSelectedChanged?.(entry.item, selected, shiftKey)
-      }
     />
   );
 }

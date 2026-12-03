@@ -90,10 +90,10 @@ export function isSceneOwned(
 }
 
 /**
- * The multi-select key: the same endpoint+scene pair as ownership, falling
- * back to `item.box.endpoint` for items built before `endpoint` was copied.
+ * The endpoint+scene identity: the same pair ownership uses, falling back
+ * to `item.box.endpoint` for items built before `endpoint` was copied.
  */
-export function selectionKey(item: SceneItemLike): string {
+export function sceneKey(item: SceneItemLike): string {
   const endpoint = item.endpoint ?? item.box?.endpoint ?? "";
   return `${String(endpoint).toLowerCase()}:${String(
     item.scene?.id ?? ""

@@ -18,7 +18,6 @@ const mocks = vi.hoisted(() => ({
   entitySources: vi.fn(),
   pickEntitySource: vi.fn(),
   repaint: vi.fn(),
-  selection: vi.fn(),
   toast: vi.fn(),
 }));
 
@@ -55,10 +54,6 @@ vi.mock("@/features/tab/data/sources", async (importOriginal) => {
     sortCachedMissing: vi.fn(),
   };
 });
-
-vi.mock("@/features/tab/selection", () => ({
-  useSelection: { setState: (...args: unknown[]) => mocks.selection(...args) },
-}));
 
 vi.mock("@/config/source-order", () => ({
   entitySources: (...args: unknown[]) => mocks.entitySources(...args),

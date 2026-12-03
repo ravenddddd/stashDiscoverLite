@@ -49,7 +49,6 @@ import { boxNameForEndpoint } from "@/lib/box-name";
 import { runPluginTask, scanScope, catalogLatest } from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { toast } from "@/ui/toast";
-import { useSelection } from "@/features/tab/selection";
 import {
   MAX_PAGE_SIZE,
   sessionState as _state,
@@ -139,8 +138,6 @@ export async function loadMissingScenes(): Promise<void> {
   // The pane shows Stash's loading panel until this read answers (or fails).
   _state.viewState = "loading";
 
-  // Switching entity invalidates the selection: the keys no longer match.
-  useSelection.setState({ on: false, keys: {}, items: [], prog: "" });
   requestTabRepaint();
 
   try {

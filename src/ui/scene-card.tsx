@@ -7,8 +7,7 @@
  * way as the rest of Stash.
  *
  * The card is prop-driven: each page builds a `SceneCardView`
- * (`features/tab/data/scene-card-view.ts`) and passes the behaviours that are
- * its own — selection in the tab, opening the modal on the Discover page.
+ * (`features/tab/data/scene-card-view.ts`) and passes its own open handler.
  */
 import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
 import { lookupStudios } from "@/data/studio-links";
@@ -54,8 +53,6 @@ export interface SceneCardProps {
   url?: string;
   /** Seconds, for the native duration overlay. */
   durationSeconds?: number;
-  selected?: boolean;
-  onSelectedChanged?: (selected: boolean, shiftKey: boolean) => void;
   onClick?: () => void;
   elementRef?: (element: HTMLDivElement | null) => void;
   /** Native's fitted card width for the grid's zoom level. */
@@ -373,9 +370,7 @@ function CardPopovers(props: {
 
 export function SceneCard(props: SceneCardProps): unknown {
   const view = props.view;
-  const className =
-    `scene-card zoom-${view.zoom} sdl-scene-card` +
-    (props.selected ? " is-sel" : "");
+  const className = `scene-card zoom-${view.zoom} sdl-scene-card`;
 
   const upcomingMark = view.previewBadge ? t("card.preview") : null;
 
@@ -429,8 +424,6 @@ export function SceneCard(props: SceneCardProps): unknown {
           upcoming={upcomingMark}
         />
       }
-      selected={props.selected}
-      onSelectedChanged={props.onSelectedChanged}
       onClick={props.onClick}
       elementRef={props.elementRef}
     />

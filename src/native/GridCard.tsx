@@ -12,7 +12,7 @@
  * Card > Controls + .video-section.thumbnail-section > link > image + overlays,
  * then .card-section > link > title + details, then popovers — is native.
  */
-import { Card, FormControl, React } from "./stash";
+import { Card, React } from "./stash";
 import { TruncatedText } from "./TruncatedText";
 
 export interface GridCardProps {
@@ -27,8 +27,6 @@ export interface GridCardProps {
   details?: unknown;
   overlays?: unknown;
   popovers?: unknown;
-  selected?: boolean;
-  onSelectedChanged?: (selected: boolean, shiftKey: boolean) => void;
   onClick?: () => void;
   elementRef?: (element: HTMLDivElement | null) => void;
 }
@@ -78,27 +76,6 @@ export function GridCard(props: GridCardProps): unknown {
       ref={props.elementRef}
       className={`${props.className ?? ""} grid-card`.trim()}
     >
-      {props.onSelectedChanged ? (
-        <div className="card-controls">
-          <FormControl
-            type="checkbox"
-            className="card-check mousetrap"
-            checked={!!props.selected}
-            onChange={(event: {
-              currentTarget: { checked: boolean };
-              shiftKey: boolean;
-            }) =>
-              props.onSelectedChanged?.(
-                event.currentTarget.checked,
-                event.shiftKey
-              )
-            }
-            onClick={(event: { stopPropagation(): void }) =>
-              event.stopPropagation()
-            }
-          />
-        </div>
-      ) : null}
       <div
         className={`${props.thumbnailSectionClassName ?? ""} thumbnail-section`.trim()}
       >

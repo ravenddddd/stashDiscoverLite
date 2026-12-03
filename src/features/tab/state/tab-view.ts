@@ -14,12 +14,11 @@ import type { SceneCardView } from "@/ui/scene-card-view";
 export type SortDirection = "ASC" | "DESC";
 
 export interface CardEntry {
-  /** endpoint:scene id, the same key multi-select uses. */
+  /** endpoint:scene id, the grid's stable React key. */
   key: string;
   /** The original item; passed back unchanged to the handlers. */
   item: unknown;
   view: SceneCardView;
-  selected?: boolean;
 }
 
 export interface ToolbarView {
@@ -29,7 +28,6 @@ export interface ToolbarView {
   sortDir: SortDirection;
   perPage: number;
   zoom: number;
-  selecting: boolean;
   /** The whole list is stored: search and sort are unlocked. */
   /** The stored pages cover the source's list (the cache switch says so). */
   complete: boolean;
@@ -120,7 +118,6 @@ export const useTabView = create<TabViewStore>((set) => ({
     sortDir: "DESC",
     perPage: 40,
     zoom: 1,
-    selecting: false,
     complete: false,
     releasedOnly: true,
     cacheOnly: false,
@@ -157,9 +154,8 @@ export function publishTabView(
 // ─── Handlers the DOM side still owns ─────────────────────────────────────
 
 export interface TabViewHandlers {
-  /** Selection mode opens the toggle; otherwise the modal. */
+  /** A card click opens the scene modal. */
   onCard(item: unknown, element: Element | null): void;
-  onSelectedChanged(item: unknown, selected: boolean, shiftKey: boolean): void;
 }
 
 let handlers: Partial<TabViewHandlers> = {};
