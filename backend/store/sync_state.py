@@ -1,11 +1,8 @@
-"""Due dates for the one background clock, and mirror marks.
+"""Due dates for the one background clock.
 
 `Sync` asks "was the subscription feed refreshed within the window?" and the
 answer has to survive a restart, so it is a row rather than memory. Keys:
 `recent:<endpoint>:<kind>` for a subscription group.
-
-A mirror mark is the same table with the `value` column: the database state
-the mirror was built from (`store/mirror_marks.py`). Due dates leave it empty.
 """
 
 from . import db
@@ -24,44 +21,15 @@ def get(conn, key):
     return int(row[0]) if row else 0
 
 
-def row(conn, key):
-    """`(at, value)`; `(0, "")` when the key was never written."""
-    found = conn.execute(
-        "SELECT at, value FROM sync_state WHERE key=?", (key,)
-    ).fetchone()
-    if not found:
-        return 0, ""
-    return int(found[0]), str(found[1] or "")
-
-
-def mark(conn, key, now=None, value=None):
-    """Record `now`, and the signature when one is given.
-
-    A call without a value leaves any signature in place: the due dates and
-    the mirror marks share the table but never the same key.
-    """
+def mark(conn, key, now=None):
     now = db.now_ms() if now is None else now
-    if value is None:
-        conn.execute(
-            "INSERT INTO sync_state(key, at) VALUES(?, ?)"
-            " ON CONFLICT(key) DO UPDATE SET at=excluded.at",
-            (key, now),
-        )
-    else:
-        conn.execute(
-            "INSERT INTO sync_state(key, at, value) VALUES(?, ?, ?)"
-            " ON CONFLICT(key) DO UPDATE SET at=excluded.at,"
-            " value=excluded.value",
-            (key, now, value),
-        )
+    conn.execute(
+        "INSERT INTO sync_state(key, at) VALUES(?, ?)"
+        " ON CONFLICT(key) DO UPDATE SET at=excluded.at",
+        (key, now),
+    )
     conn.commit()
     return now
-
-
-def clear(conn, key):
-    """Drop a key: a claim whose rebuild failed is what this is for."""
-    conn.execute("DELETE FROM sync_state WHERE key=?", (key,))
-    conn.commit()
 
 
 def due(conn, key, interval_ms, now=None):

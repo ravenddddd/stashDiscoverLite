@@ -213,9 +213,7 @@ CREATE INDEX IF NOT EXISTS decisions_by_key ON decisions(key);
 
 CREATE TABLE IF NOT EXISTS sync_state (
   key TEXT PRIMARY KEY,
-  at INTEGER NOT NULL,
-  -- The database state a mirror mark was built from (empty for a due date).
-  value TEXT NOT NULL DEFAULT ''
+  at INTEGER NOT NULL
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS sync_summary (
@@ -892,21 +890,17 @@ def _migrate_v46(conn):
 
 
 def _migrate_v47(conn):
-    """v47 gives `sync_state` a signature beside its due date.
+    """v47 is an empty step, kept so a database that took it is not wiped.
 
-    The library mirrors now record which state of Stash's database they were
-    built from (`store/mirror_marks.py`); the due dates that were already
-    there keep an empty signature, which reads as "no mark" and makes the next
-    read rebuild. `_create` builds the column on a fresh database; an existing
-    table gets it added in place, the cheapest step SQLite offers.
+    It briefly added a signature column to `sync_state` for a mirror refresh
+    watermark; that feature was reverted, and no statement here reads or
+    writes the column. The version must stay at 47 regardless: `ensure_schema`
+    recreates any database newer than the code, so dropping the step would
+    reset every instance that ran the experimental build — losing its
+    decisions and cached catalog for a column nothing uses. A fresh database
+    is built without the column and takes this step as a no-op.
     """
-    columns = {
-        row[1] for row in conn.execute("PRAGMA table_info(sync_state)")
-    }
-    if "value" not in columns:
-        conn.execute(
-            "ALTER TABLE sync_state ADD COLUMN value TEXT NOT NULL DEFAULT ''"
-        )
+    return None
 
 
 def _migrate_v43(conn):

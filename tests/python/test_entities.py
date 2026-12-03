@@ -190,40 +190,6 @@ class EntityStatesTest(unittest.TestCase):
         self.assertFalse(result["refreshed"])
         self.assertEqual(len(self.run_op("entities.list")["entities"]), 1)
 
-    def test_a_second_read_reuses_the_fresh_mirror(self):
-        # The first read marks the mirror with the library state it saw, so a
-        # second read of the same state copies nothing. A state edit in Stash
-        # moves that state, and the next read picks the change up.
-        self.refresh({"performers": [("A", "subscribed", [(ENDPOINT, "p1")])]})
-        conn = db.connect(db.db_path(self.dir))
-        try:
-            # A row the rebuild would drop, planted between reads. It survives
-            # the second read only because that read skipped the copy.
-            conn.execute(
-                "INSERT INTO entity_states"
-                "(endpoint, kind, box_id, state, name, local_id, updated_at)"
-                " VALUES(?, 'performer', 'rogue', 'ignored', 'X', '9', 0)",
-                (ENDPOINT,),
-            )
-            conn.commit()
-        finally:
-            conn.close()
-
-        result = self.run_op(
-            "entities.refresh", {}, stash=FakeStash(self.stash_path)
-        )
-        self.assertTrue(result["refreshed"])
-        self.assertFalse(result["changed"])
-        self.assertIn(
-            "rogue",
-            [row["box_id"] for row in self.run_op("entities.list")["entities"]],
-        )
-
-        self.refresh({"performers": [("A", "ignored", [(ENDPOINT, "p1")])]})
-        rows = self.run_op("entities.list")["entities"]
-        self.assertNotIn("rogue", [row["box_id"] for row in rows])
-        self.assertEqual(rows[0]["state"], "ignored")
-
     def test_list_filters_by_kind(self):
         self.refresh(
             {

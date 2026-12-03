@@ -2145,52 +2145,6 @@ class StoreTest(unittest.TestCase):
         )
         self.assertEqual(missing["count"], 0)
 
-    def test_a_second_read_reuses_the_fresh_mirror(self):
-        # The first read marks the mirror with the library state it saw. A
-        # second read of the same state answers from the rows that are there
-        # instead of scanning again; a write to the library is what makes it
-        # rebuild.
-        path = os.path.join(self.dir, "stash-go.sqlite")
-        write_stash_db(path, [(ENDPOINT, "s1")])
-        boxes = {"boxes": [{"endpoint": ENDPOINT}]}
-        self.run_op("catalog.refresh_owned", boxes, stash=FakeStash(path))
-
-        def keys():
-            conn = self.connect()
-            try:
-                return {
-                    row[0]
-                    for row in conn.execute("SELECT key FROM owned_keys")
-                }
-            finally:
-                conn.close()
-
-        # A row the rebuild would drop, planted between reads. It survives the
-        # second read only because that read skipped the scan.
-        conn = self.connect()
-        try:
-            conn.execute("INSERT INTO owned_keys(key) VALUES('rogue:key')")
-            conn.commit()
-        finally:
-            conn.close()
-        self.run_op("catalog.refresh_owned", boxes, stash=FakeStash(path))
-        self.assertIn("rogue:key", keys())
-
-        fixture = sqlite3.connect(path)
-        try:
-            fixture.execute(
-                "INSERT INTO scene_stash_ids VALUES (9, ?, 's9', '2026-01-01')",
-                (ENDPOINT,),
-            )
-            fixture.commit()
-        finally:
-            fixture.close()
-        result = self.run_op(
-            "catalog.refresh_owned", boxes, stash=FakeStash(path)
-        )
-        self.assertTrue(result["changed"])
-        self.assertEqual(keys(), {"{}:s1".format(ENDPOINT), "{}:s9".format(ENDPOINT)})
-
     def test_owned_count_answers_for_one_entity(self):
         self.upsert(scene("s1"), scene("s2"))
         path = os.path.join(self.dir, "stash-go.sqlite")
