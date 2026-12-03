@@ -11,6 +11,7 @@ import { pageState } from "@/features/discover/state";
 import { OverviewView } from "@/features/discover/views/overview";
 
 const render = vi.fn();
+const ensureData = vi.fn();
 const openPerfFilter = vi.fn();
 const actions = vi.hoisted(() => ({
   switchView: vi.fn(),
@@ -32,7 +33,7 @@ beforeEach(() => {
     switchView: actions.switchView,
     setPerformerMode: actions.setPerformerMode,
     viewHref: actions.viewHref,
-    ensureData: vi.fn(),
+    ensureData,
     ensureViewData: vi.fn(),
     openPerfFilter,
     openPerformer: vi.fn(),
@@ -97,6 +98,18 @@ describe("the module headers", () => {
     link?.dispatchEvent(modified);
     expect(modified.defaultPrevented).toBe(false);
     expect(actions.switchView).not.toHaveBeenCalled();
+  });
+});
+
+describe("a failed performer module", () => {
+  it("offers the retry the scene modules have", () => {
+    pageState.err = { coStars: { message: "boom" } };
+    const content = renderTree(React.createElement(OverviewView)).container;
+    const section = content.querySelector('[data-mod="performer.costars"]');
+    expect(section?.textContent).toContain("boom");
+
+    section?.querySelector<HTMLButtonElement>("button")?.click();
+    expect(ensureData).toHaveBeenCalledWith(["coStars"]);
   });
 });
 

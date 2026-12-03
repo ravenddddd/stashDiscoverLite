@@ -377,9 +377,16 @@ function RecentPerformers(props: { rows: number }): unknown {
 /** Performers who co-star with the followed ones across the cached scenes. */
 function CoStarPerformers(props: { rows: number }): unknown {
   const data = state.d.coStars as PerformersListData | undefined;
+  const errors = state.err as Record<string, unknown>;
   let body: unknown;
   if (!data) {
-    body = <StateBox kind="loading" />;
+    body = (
+      <MissingData
+        error={errors.coStars}
+        loading={loadingText()}
+        retry={() => retryDataset("coStars")}
+      />
+    );
   } else {
     const cards: MiniCardOptions[] = data.performers
       .slice(0, prefetchLimit(props.rows))
@@ -453,9 +460,16 @@ function CoStarPerformers(props: { rows: number }): unknown {
 /** The source's own trending performers, as the store ranked them. */
 function TrendingPerformers(props: { rows: number }): unknown {
   const data = state.d.hotStars as PerformersListData | undefined;
+  const errors = state.err as Record<string, unknown>;
   let body: unknown;
   if (!data) {
-    body = <StateBox kind="loading" />;
+    body = (
+      <MissingData
+        error={errors.hotStars}
+        loading={loadingText()}
+        retry={() => retryDataset("hotStars")}
+      />
+    );
   } else {
     const cards: MiniCardOptions[] = data.performers
       .slice(0, prefetchLimit(props.rows))
