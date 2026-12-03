@@ -60,13 +60,21 @@ class PolicyActionsTest(unittest.TestCase):
         stash = FakeStash(
             group={"id": "g1"},
             tags=[{"id": "t1"}, {"id": "t2"}],
-            scene={"groups": [], "tags": [{"id": "t9"}]},
+            scene={
+                "groups": [{"group": {"id": "g0"}, "scene_index": 2}],
+                "tags": [{"id": "t9"}],
+            },
         )
         ok, reason = importer._apply_policy_actions(
             stash, SCENE, row("g1", ["t1", "t2"])
         )
         self.assertTrue(ok, reason)
-        self.assertEqual(stash.updated["groups"], [{"group_id": "g1"}])
+        # The existing membership keeps its index: the update sends the whole
+        # list, and a missing index would be written as NULL.
+        self.assertEqual(
+            stash.updated["groups"],
+            [{"group_id": "g0", "scene_index": 2}, {"group_id": "g1"}],
+        )
         # The scene's own tag stays; the policy's are merged in.
         self.assertEqual(stash.updated["tag_ids"], ["t9", "t1", "t2"])
 

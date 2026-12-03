@@ -1203,21 +1203,30 @@ def _row_actions(row):
 
 
 def _scene_links(stash, scene_id):
-    """The scene's current group and tag ids, for a merge rather than a wipe."""
+    """The scene's group memberships and tags, for a merge rather than a wipe.
+
+    A membership is `(group id, scene_index)`: the update sends the whole
+    `groups` list, and an index left out is written as NULL, which reorders
+    a multi-part group.
+    """
     data = stash.graphql(
-        "query($id:ID!){findScene(id:$id){groups{group{id}} tags{id}}}",
+        "query($id:ID!){findScene(id:$id){"
+        "groups{group{id} scene_index} tags{id}}}",
         {"id": str(scene_id)},
     ) or {}
     scene = data.get("findScene") or {}
     groups = [
-        str(((entry or {}).get("group") or {}).get("id") or "")
+        (
+            str(((entry or {}).get("group") or {}).get("id") or ""),
+            (entry or {}).get("scene_index"),
+        )
         for entry in scene.get("groups") or []
     ]
     tags = [
         str((entry or {}).get("id") or "")
         for entry in scene.get("tags") or []
     ]
-    return [item for item in groups if item], [
+    return [item for item in groups if item[0]], [
         item for item in tags if item
     ]
 
@@ -1272,11 +1281,11 @@ def _apply_policy_actions(stash, scene, row):
         ]
         if merged != current_tags:
             payload["tag_ids"] = merged
-    if group_id and group_id not in current_groups:
+    if group_id and group_id not in {item[0] for item in current_groups}:
         payload["groups"] = [
-            {"group_id": existing}
-            for existing in current_groups + [group_id]
-        ]
+            {"group_id": existing, "scene_index": index}
+            for existing, index in current_groups
+        ] + [{"group_id": group_id}]
     if len(payload) == 1:
         return True, ""
     stash.graphql(
