@@ -52,10 +52,7 @@ import {
   pageVersion,
   subscribePage,
 } from "./state";
-import { CachePicker } from "./ui/cache-picker";
 import { SourcePicker } from "./ui/source-picker";
-import { ReleasedPicker } from "./ui/released-picker";
-import { SceneStatePicker } from "./ui/scene-state-picker";
 import { StateBox, errText } from "./ui/status";
 import { Tabs } from "./ui/tabs";
 import { effectiveCacheOnly } from "@/config/cache-preference";
@@ -138,12 +135,9 @@ function PageHead(): unknown {
       </h2>
       <PageTabs />
       <span className="sdl-dp-head-tools">
-        {/* The source first, then the three filters in the order every toolbar
-            draws them: released, cached, state. */}
+        {/* The source; the window, the state and the cache scope are the
+            lists' own filters, drawn by every list's toolbar and dialog. */}
         <SourcePicker onChanged={pickSource} />
-        <ReleasedPicker />
-        <CachePicker />
-        <SceneStatePicker />
       </span>
     </div>
   );
