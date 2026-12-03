@@ -34,6 +34,8 @@ vi.mock("@/features/entity/entity-state-api", () => ({
 vi.mock("@/features/tab/controller", () => ({
   goToPage: vi.fn(),
   retryLoad: vi.fn(),
+  // The restore notice re-reads the filmography once the state write lands.
+  loadMissingScenes: vi.fn(),
 }));
 
 import { TabPane } from "@/features/tab/ui/tab-pane";
