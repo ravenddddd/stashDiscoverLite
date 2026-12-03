@@ -178,9 +178,9 @@ export function SourceOrderList(props: {
         const from = event.oldIndex;
         const to = event.newIndex;
         if (from === undefined || to === undefined || from === to) return;
-        const next = moveSource(latest.current, from, to);
-        setList(next);
-        changed.current(next);
+        // The same commit the switch rows use: a drag that puts the session
+        // pick first must drop it, or the next reorder lifts it again.
+        commit(moveSource(latest.current, from, to));
       },
     });
     return () => sorter.destroy();
@@ -191,7 +191,7 @@ export function SourceOrderList(props: {
   const firstEnabled = list.find((entry) => entry.enabled)?.endpoint ?? "";
   const picked = sessionSource();
 
-  const update = (next: SourceEntry[]): void => {
+  function commit(next: SourceEntry[]): void {
     setList(next);
     changed.current(next);
     // The pick only lifts a source over the first one. Once the new order
@@ -199,7 +199,7 @@ export function SourceOrderList(props: {
     // keeping it would bring the source back on the next reorder.
     const first = next.find((entry) => entry.enabled)?.endpoint ?? "";
     if (first && sessionSource() === first) clearSessionSource();
-  };
+  }
 
   if (!list.length) {
     return (
@@ -299,7 +299,7 @@ export function SourceOrderList(props: {
               checked={entry.enabled}
               disabled={unsupported}
               onChange={() =>
-                update(
+                commit(
                   latest.current.map((candidate) =>
                     candidate.endpoint === entry.endpoint
                       ? { ...candidate, enabled: !candidate.enabled }

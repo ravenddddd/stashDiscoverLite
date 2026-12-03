@@ -4,13 +4,25 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { moveSource } from "@/config/source-order";
+import { sessionSource, setSessionSource } from "@/config/session-source";
 import { SourceOrderList } from "@/features/settings/sources/source-order-list";
 import { t } from "@/lib/i18n";
 import { installOverlayStubs } from "./helpers/overlay-stubs";
 
-// The drag is SortableJS's; these tests are about the rows and the switches.
+// The drag is SortableJS's; these tests are about the rows and the switches,
+// plus the one commit both paths share.
+const drag = vi.hoisted(() => ({
+  onEnd: null as
+    | null
+    | ((event: { oldIndex?: number; newIndex?: number }) => void),
+}));
 vi.mock("sortablejs", () => ({
-  default: { create: () => ({ destroy() {} }) },
+  default: {
+    create: (_host: Element, options: { onEnd?: typeof drag.onEnd }) => {
+      drag.onEnd = options.onEnd ?? null;
+      return { destroy() {} };
+    },
+  },
 }));
 
 afterEach(() => {
@@ -49,6 +61,22 @@ describe("SourceOrderList", () => {
   beforeEach(() => {
     installOverlayStubs();
     changed = vi.fn();
+  });
+
+  it("drops the session pick when a drag puts it first", () => {
+    setSessionSource("https://stashdb.org/graphql");
+    render(
+      React.createElement(SourceOrderList, {
+        boxes: BOXES,
+        value: "",
+        onChange: changed,
+      })
+    );
+    // StashDB is second; dragging it to the top makes the pick meaningless.
+    drag.onEnd?.({ oldIndex: 1, newIndex: 0 });
+
+    expect(changed).toHaveBeenCalled();
+    expect(sessionSource()).toBe("");
   });
 
   it("draws one row per configured box, in the stored order", () => {
