@@ -12,7 +12,11 @@ import {
   readPluginSettings,
   writePluginSetting,
 } from "@/config/plugin-settings";
-import { settingBool, settingNumber } from "@/config/settings-registry";
+import {
+  settingBool,
+  settingNumber,
+  settingNumberValue,
+} from "@/config/settings-registry";
 import { t } from "@/lib/i18n";
 import { ageText } from "@/lib/age";
 import { React } from "@/ui/react";
@@ -205,7 +209,9 @@ export function SyncSection(): unknown {
       >
         <NumberInput
           value={String(rangeDays)}
-          onApply={(next) => save("recentDays", String(next > 0 ? next : 30))}
+          onApply={(next) =>
+            save("recentDays", settingNumberValue("recentDays", next))
+          }
           unit={t("dp.unit.days")}
         />
       </Setting>

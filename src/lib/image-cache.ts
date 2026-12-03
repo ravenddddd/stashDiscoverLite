@@ -15,7 +15,7 @@
  */
 import { runPluginOp } from "@/api/plugin-op";
 import { readPluginSettings } from "@/config/plugin-settings";
-import { settingBool } from "@/config/settings-registry";
+import { settingBool, settingNumber } from "@/config/settings-registry";
 import { PLUGIN_ID } from "@/constants";
 
 const ASSET_ROOT = `/plugin/${PLUGIN_ID}/assets/`;
@@ -69,11 +69,9 @@ function ensureEnabled(): void {
 /** The `shotsCacheMb` setting, clamped the way the backend clamps it. */
 async function shotsCacheMb(): Promise<number> {
   try {
-    const cfg = await readPluginSettings();
-    const parsed = Number.parseInt(String(cfg.shotsCacheMb ?? ""), 10);
-    return Number.isFinite(parsed) && parsed >= 16 ? parsed : 512;
+    return settingNumber(await readPluginSettings(), "shotsCacheMb");
   } catch {
-    return 512;
+    return settingNumber(null, "shotsCacheMb");
   }
 }
 
@@ -150,11 +148,9 @@ export function prefetchImages(
  */
 async function cacheMb(): Promise<number> {
   try {
-    const cfg = await readPluginSettings();
-    const parsed = Number.parseInt(String(cfg.imageCacheMb ?? ""), 10);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 512;
+    return settingNumber(await readPluginSettings(), "imageCacheMb");
   } catch {
-    return 512;
+    return settingNumber(null, "imageCacheMb");
   }
 }
 

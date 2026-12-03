@@ -90,13 +90,20 @@ export function settingNumber(
   settings: Record<string, unknown> | null | undefined,
   key: SettingKey
 ): number {
+  return settingNumberValue(key, settings?.[key]);
+}
+
+/** One raw value for `key`, clamped the way every reader of it clamps. */
+export function settingNumberValue(key: SettingKey, value: unknown): number {
   const spec = SETTINGS[key];
   const fallback = typeof spec.default === "number" ? spec.default : 0;
-  const parsed = Number.parseInt(String(settings?.[key] ?? ""), 10);
-  let value = Number.isFinite(parsed) ? parsed : fallback;
-  if (typeof spec.min === "number") value = Math.max(spec.min, value);
-  if (typeof spec.max === "number") value = Math.min(spec.max, value);
-  return value;
+  const parsed = Number.parseInt(String(value ?? ""), 10);
+  // Zero is the empty field's old stand-in and the backend reads it as
+  // "unset": every number setting here has a positive default and minimum.
+  let number = Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+  if (typeof spec.min === "number") number = Math.max(spec.min, number);
+  if (typeof spec.max === "number") number = Math.min(spec.max, number);
+  return number;
 }
 
 /** One of the registry's values; anything else reads as the default. */

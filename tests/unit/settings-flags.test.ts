@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { settingFlag } from "@/config/plugin-settings";
+import { settingNumberValue } from "@/config/settings-registry";
 import { integrationsOf } from "@/config/integrations";
 
 describe("settingFlag", () => {
@@ -27,6 +28,18 @@ describe("settingFlag", () => {
     // A cleared field is not the same thing as a switch turned off.
     expect(settingFlag("   ", true)).toBe(true);
     expect(settingFlag(undefined)).toBe(false);
+  });
+});
+
+describe("settingNumberValue", () => {
+  it("clamps a value the way every reader of the setting does", () => {
+    expect(settingNumberValue("imageCacheMb", 0)).toBe(512);
+    expect(settingNumberValue("imageCacheMb", 4)).toBe(16);
+    expect(settingNumberValue("imageCacheMb", "64")).toBe(64);
+    expect(settingNumberValue("imageCacheMb", "")).toBe(512);
+    expect(settingNumberValue("imageCacheMb", "nope")).toBe(512);
+    expect(settingNumberValue("recentDays", 0)).toBe(30);
+    expect(settingNumberValue("recentDays", null)).toBe(30);
   });
 });
 

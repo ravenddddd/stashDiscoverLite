@@ -34,10 +34,12 @@ export function NumberInput(props: {
         }}
         onBlur={() => {
           const parsed = Number.parseInt(text, 10);
-          props.onApply(Number.isFinite(parsed) && parsed >= 0 ? parsed : 0);
-          // Show the committed value, not the text typed: the parent may
-          // clamp it (0 becomes a default), and a re-render that keeps the
-          // same value would otherwise leave the discarded text in place.
+          // Empty or unreadable is not zero: keep the stored value instead
+          // of writing one the control never showed.
+          if (Number.isFinite(parsed) && parsed >= 0) props.onApply(parsed);
+          // Show the committed value, not the text typed: the parent clamps
+          // it (0 becomes the registry's minimum), and a re-render that keeps
+          // the same value would otherwise leave the discarded text in place.
           setText(props.value);
         }}
       />

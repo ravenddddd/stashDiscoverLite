@@ -351,7 +351,7 @@ describe("renderSettings", () => {
     expect(
       fetchBodies().some(
         (body) =>
-          body.includes("configurePlugin") && body.includes('"recentDays":"30"')
+          body.includes("configurePlugin") && body.includes('"recentDays":30')
       )
     ).toBe(true);
     // The field shows what was committed, not the discarded zero.

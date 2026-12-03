@@ -16,7 +16,11 @@ import {
   readPluginSettings,
   writePluginSetting,
 } from "@/config/plugin-settings";
-import { settingBool, settingNumber } from "@/config/settings-registry";
+import {
+  settingBool,
+  settingNumber,
+  settingNumberValue,
+} from "@/config/settings-registry";
 import { t } from "@/lib/i18n";
 import { setImageCacheEnabled } from "@/lib/image-cache";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
@@ -89,7 +93,7 @@ export function ImageCacheBody(props: {
    */
   const saveBudget = (next: number): void => {
     setNote("");
-    writePluginSetting("imageCacheMb", next)
+    writePluginSetting("imageCacheMb", settingNumberValue("imageCacheMb", next))
       .then(props.refresh)
       .catch(() => {
         setNote(t("dp.settings.saveFailed"));

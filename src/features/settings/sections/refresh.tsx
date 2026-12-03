@@ -14,7 +14,7 @@ import {
   readPluginSettings,
   writePluginSetting,
 } from "@/config/plugin-settings";
-import { settingNumber } from "@/config/settings-registry";
+import { settingNumber, settingNumberValue } from "@/config/settings-registry";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { Setting, SettingSection } from "../fields/setting-section";
@@ -40,9 +40,10 @@ export function RefreshSection(): unknown {
     key: "recentRefreshHours" | "entityRefreshHours",
     next: number
   ) => {
-    writePluginSetting(key, next)
+    const value = settingNumberValue(key, next);
+    writePluginSetting(key, value)
       .then(() => {
-        setCfg((current) => ({ ...(current ?? {}), [key]: next }));
+        setCfg((current) => ({ ...(current ?? {}), [key]: value }));
       })
       .catch(() => undefined);
   };

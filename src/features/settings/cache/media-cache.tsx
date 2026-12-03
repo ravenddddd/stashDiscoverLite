@@ -24,6 +24,11 @@ import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { Setting } from "../fields/setting-section";
 import { NumberInput } from "../fields/number-input";
 import {
+  settingNumber,
+  settingNumberValue,
+  type SettingKey,
+} from "@/config/settings-registry";
+import {
   countText,
   dateText,
   Metric,
@@ -33,8 +38,7 @@ import {
 
 export type MediaPool = "shots" | "trailers";
 
-const DEFAULTS: Record<MediaPool, number> = { shots: 512, trailers: 2048 };
-const SETTING_KEY: Record<MediaPool, string> = {
+const SETTING_KEY: Record<MediaPool, SettingKey> = {
   shots: "shotsCacheMb",
   trailers: "trailersCacheMb",
 };
@@ -43,8 +47,7 @@ function budgetFrom(
   settings: Record<string, unknown>,
   pool: MediaPool
 ): number {
-  const parsed = Number.parseInt(String(settings[SETTING_KEY[pool]] ?? ""), 10);
-  return Number.isFinite(parsed) && parsed >= 16 ? parsed : DEFAULTS[pool];
+  return settingNumber(settings, SETTING_KEY[pool]);
 }
 
 export function MediaCachePool(props: {
@@ -91,7 +94,7 @@ export function MediaCachePool(props: {
   }, [props.tick]);
 
   const saveBudget = (next: number): void => {
-    const value = Math.max(16, next);
+    const value = settingNumberValue(SETTING_KEY[pool], next);
     setNote("");
     writePluginSetting(SETTING_KEY[pool], value)
       .then(() => {
