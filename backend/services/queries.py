@@ -10,6 +10,14 @@ them in Stash's `scene_filter` answers 422.
 
 PER_PAGE = 100
 
+# The entity kinds a stream key can name. A kind outside this table is a
+# caller bug, not a reason to fall back to performers.
+ENTITY_FIELDS = {
+    "performer": "performers",
+    "studio": "studios",
+    "tag": "tags",
+}
+
 
 def scene_input(kind, page, per_page, cutoff=None, ids=None):
     """The query for one stream page.
@@ -25,14 +33,13 @@ def scene_input(kind, page, per_page, cutoff=None, ids=None):
     }
     if kind.startswith("entity:"):
         entity = kind.split(":", 1)[1]
+        field = ENTITY_FIELDS.get(entity)
+        if field is None:
+            raise ValueError("unknown entity kind: {}".format(entity or "(empty)"))
         value = [str(item) for item in ids] if ids else []
-        criterion = {"value": value, "modifier": "INCLUDES"}
-        if entity == "studio":
-            query["studios"] = criterion
-        elif entity == "tag":
-            query["tags"] = criterion
-        else:
-            query["performers"] = criterion
+        if not value:
+            raise ValueError("entity query needs at least one id")
+        query[field] = {"value": value, "modifier": "INCLUDES"}
     if cutoff:
         query["date"] = {"value": cutoff, "modifier": "GREATER_THAN"}
     return query
