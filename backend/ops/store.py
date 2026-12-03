@@ -248,35 +248,54 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
     }
 
 
+def _clear_media_files(plugin_dir):
+    """Remove the files behind the three cache ledgers; returns their counts.
+
+    The ledgers are dropped with the tables; without this their files would
+    stay under `assets/cache/` with nothing naming them.
+    """
+    import os
+
+    from ..services import images as image_service
+
+    root = os.path.join(image_service.asset_root(plugin_dir), "cache")
+    removed = {"images": 0, "shots": 0, "trailers": 0}
+    for key, sub in (("images", ""), ("shots", "shots"), ("trailers", "trailers")):
+        folder = os.path.join(root, sub) if sub else root
+        try:
+            entries = os.listdir(folder)
+        except OSError:
+            continue
+        for entry in entries:
+            path = os.path.join(folder, entry)
+            if not os.path.isfile(path):
+                continue
+            try:
+                os.remove(path)
+                removed[key] += 1
+            except OSError:
+                pass
+    return removed
+
+
 def debug_reset(conn, payload, plugin_dir=None):
     """Drop every business table and recreate the schema.
 
     There is no UI for this: the catalog is a cache, and "clear it" is a
-    debugging action, not a product one. `images: true` also removes the
-    cached files, not just the ledger.
+    debugging action, not a product one. The tables include the request log
+    (`box_requests`/`request_results`), so those records go with the reset.
+    `images: true` also removes the cached media files behind the image, shot
+    and trailer ledgers, not just the rows.
     """
     from ..store import schema
 
     payload = payload if isinstance(payload, dict) else {}
-    drop_images = payload.get("images") is True
+    drop_files = payload.get("images") is True
     schema.reset(conn)
-    removed = 0
-    if drop_images and plugin_dir:
-        import os
-
-        from ..services import images as image_service
-
-        root = os.path.join(image_service.asset_root(plugin_dir), "cache")
-        try:
-            for entry in os.listdir(root):
-                try:
-                    os.remove(os.path.join(root, entry))
-                    removed += 1
-                except OSError:
-                    pass
-        except OSError:
-            pass
-    return {"ok": True, "version": schema.SCHEMA_VERSION, "images": removed}
+    removed = {"images": 0, "shots": 0, "trailers": 0}
+    if drop_files and plugin_dir:
+        removed = _clear_media_files(plugin_dir)
+    return {"ok": True, "version": schema.SCHEMA_VERSION, **removed}
 
 
 # Op -> (module, attribute, needs). `None` as the module means "defined in
