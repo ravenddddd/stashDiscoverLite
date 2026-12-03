@@ -127,6 +127,7 @@ describe("the page past the store's end", () => {
       return Promise.resolve({
         fetchedAt: 1,
         items: (offset ?? 0) >= 40 ? [] : ["page-1"],
+        ended: (offset ?? 0) >= 40,
       });
     });
 
@@ -140,6 +141,25 @@ describe("the page past the store's end", () => {
     expect((pageState.d.newest as { items: unknown[] }).items).toEqual([
       "page-1",
     ]);
+  });
+
+  it("leaves a page open when the read has not proved the end", async () => {
+    setPageSize(40);
+    pageState.view = "newest";
+    pageState.d = { newest: { items: ["page-1"] } };
+    getLatestData.mockResolvedValue({
+      fetchedAt: 1,
+      items: [],
+      ended: false,
+    });
+
+    pageState.page = 2;
+    await loadDataset("newest", true);
+
+    // An empty page the filters emptied is not the list's end: keep the page
+    // and let the next read or the backend's refill answer it.
+    expect(pageState.page).toBe(2);
+    expect(pageState.ceilings.newest).toBeUndefined();
   });
 
   it("keeps the ceiling across page turns and drops it with the dataset", async () => {

@@ -530,6 +530,43 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         ):
             ended = True
 
+    # A ranking page can be empty because the filters took the stored ranks
+    # out, not because the ranking ends: the next source page may hold the
+    # rows this window asks for. The generic refill above cannot see the
+    # ranking, so walk its pages here until the filtered count covers the
+    # window (bounded like any other refill).
+    if kind == "trend" and not cached_only and not locked and not decision_view:
+        target = offset + limit
+        budget = REFILL_PAGES
+        while budget > 0:
+            current = streams.get(conn, endpoint, key) or {}
+            if int(current.get("pages") or 0) >= streams.max_pages(key):
+                break
+            left = trend.filtered_count(
+                conn,
+                endpoint,
+                missing_only=payload.get("missing_only") is True,
+                criteria=window_criteria,
+                q=None,
+            )
+            if left >= target:
+                break
+            first = int(current.get("pages") or 0) + 1
+            pages, total, last_rows, _first = walk(
+                conn, box, endpoint, kind, target_ids,
+                first, first, READ_PAUSE,
+                plugin_dir=plugin_dir or "",
+            )
+            if pages >= first:
+                streams.save(
+                    conn, endpoint, key, pages=pages,
+                    total=total or current.get("total"),
+                )
+            budget -= 1
+            if last_rows == 0 or last_rows < PAGE:
+                ended = True
+                break
+
     state = streams.get(conn, endpoint, key) or {}
     matched = None
     if kind == "trend":

@@ -281,7 +281,8 @@ export function loadDataset(
         PAGED_DATASETS.has(key) &&
         window.page > 1 &&
         Array.isArray(rows) &&
-        rows.length === 0
+        rows.length === 0 &&
+        (result as { ended?: boolean }).ended === true
       ) {
         // The pager offered one page past the rows it knew of, and the store
         // has nothing there. Remember where the list really ends — so the

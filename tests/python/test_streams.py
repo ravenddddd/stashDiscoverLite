@@ -556,6 +556,38 @@ class StreamTest(unittest.TestCase):
             [rank for rank in range(1, 42) if rank != 2],
         )
 
+    def test_a_filtered_trending_page_walks_the_rest_of_the_ranking(self):
+        # The first stored page can leave fewer ranks than the window needs
+        # after ownership filtering; the next source page holds the rows the
+        # page asks for, so the read has to walk it before answering empty.
+        source = FakeSource(total=150)
+        conn = db.connect(db.db_path(self.dir))
+        conn.executemany(
+            "INSERT INTO owned_keys(key) VALUES(?)",
+            [
+                ("{}:s{:04d}".format(ENDPOINT, index).lower(),)
+                for index in range(70)
+            ],
+        )
+        conn.commit()
+        conn.close()
+
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "trend",
+                "offset": 40,
+                "limit": 40,
+                "missing_only": True,
+            },
+            source,
+        )
+
+        self.assertEqual([call[1] for call in source.calls], [1, 2])
+        self.assertEqual(result["matched"], 80)
+        self.assertEqual(len(result["scenes"]), 40)
+        self.assertEqual(result["pages"], 2)
+
     def test_trending_honours_the_scene_filter(self):
         source = FakeSource(total=150)
         self.run_op(
