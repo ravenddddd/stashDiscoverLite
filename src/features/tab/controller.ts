@@ -788,6 +788,13 @@ export async function setSceneState(next: SceneStateFilter): Promise<void> {
 
 /** Re-read the catalog (the notice strip's retry, a refresh). */
 export async function retryLoad(): Promise<void> {
+  // A page turn that failed retries that page; only a failure on page 1 (or
+  // a fresh tab) restarts the list.
+  if (_state.loadError && _state.currentPage > 1) {
+    _state.loadError = "";
+    await queuePageRead(_state.currentPage);
+    return;
+  }
   await loadMissingScenes();
 }
 

@@ -238,7 +238,7 @@ export function loadDataset(
   const current = (): boolean => generations[key] === generation;
   // A dataset that is not loaded yet is a new list, and a ceiling belongs to
   // the list it was measured on. A page turn keeps it: the rows did not move.
-  if (cold) delete state.ceilings[key];
+  if (cold || background === true) delete state.ceilings[key];
   // A background refresh keeps the rows on screen and says so in the status
   // line; a cold read has nothing to keep and draws the loading panel. A page
   // turn is a new window, so it keeps the shell's spinner too.
@@ -286,12 +286,17 @@ export function loadDataset(
       ) {
         // The pager offered one page past the rows it knew of, and the store
         // has nothing there. Remember where the list really ends — so the
-        // pager stops offering this page — and go back to the page that had
-        // rows instead of drawing an empty one.
-        if (typeof window.offset === "number") {
-          state.ceilings[key] = window.offset;
-        }
-        state.page = window.page - 1;
+        // pager stops offering this page — and jump straight to the page that
+        // had rows instead of walking back one page per plugin op (an
+        // unbounded ?p= used to cost thousands of reads).
+        const stored = Math.max(
+          0,
+          toNum((result as { count?: number }).count, 0)
+        );
+        const perPage = Math.max(1, window.limit ?? 1);
+        const lastPage = Math.max(1, Math.ceil(stored / perPage));
+        state.ceilings[key] = stored > 0 ? stored : (window.offset ?? stored);
+        state.page = Math.max(1, Math.min(window.page - 1, lastPage));
         return loadDataset(key, true);
       }
       state.d[key] = result;

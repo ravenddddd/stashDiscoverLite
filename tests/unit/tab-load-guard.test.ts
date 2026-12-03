@@ -77,6 +77,7 @@ vi.mock("@/ui/toast", () => ({
 import {
   invalidateTabLoads,
   loadMissingScenes,
+  retryLoad,
 } from "@/features/tab/controller";
 import { sessionState } from "@/features/tab/state/session";
 
@@ -144,5 +145,26 @@ describe("loadMissingScenes", () => {
     expect(sessionState.entityLinks).toBe(0);
     expect(sessionState.queryBoxes).toEqual([]);
     expect(sessionState.viewState).toBe("");
+  });
+
+  it("retries the page that failed instead of restarting at page 1", async () => {
+    sessionState.performerId = "1";
+    sessionState.entityType = "performer";
+    sessionState.currentPage = 5;
+    sessionState.loadError = "boom";
+    sessionState.pageLoading = false;
+    sessionState.tabTotal = 200;
+    sessionState.filteredCount = 200;
+    sessionState.tabOwnedKnown = true;
+    sessionState.tabOwned = 0;
+    sessionState.tabStoredWhole = true;
+    sessionState.tabStored = 200;
+    mocks.loadTabPage.mockResolvedValue(true);
+
+    await retryLoad();
+
+    expect(mocks.loadTabPage).toHaveBeenCalledWith(5);
+    expect(sessionState.currentPage).toBe(5);
+    expect(sessionState.loadError).toBe("");
   });
 });

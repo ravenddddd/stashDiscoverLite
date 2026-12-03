@@ -143,6 +143,29 @@ describe("the page past the store's end", () => {
     ]);
   });
 
+  it("jumps straight to the last stored page for an unbounded ?p=", async () => {
+    setPageSize(40);
+    pageState.view = "newest";
+    pageState.d = { newest: { items: ["page-1"] } };
+    getLatestData.mockImplementation((options: unknown) => {
+      const { offset } = options as { offset?: number };
+      return Promise.resolve({
+        fetchedAt: 1,
+        items: (offset ?? 0) > 200 ? [] : ["page-5"],
+        ended: (offset ?? 0) > 200,
+        count: 200,
+      });
+    });
+
+    pageState.page = 100000;
+    await loadDataset("newest", true);
+
+    // One read proved the end; the next read is page 5, not page 99999.
+    expect(pageState.page).toBe(5);
+    expect(pageState.ceilings.newest).toBe(200);
+    expect(getLatestData).toHaveBeenCalledTimes(2);
+  });
+
   it("leaves a page open when the read has not proved the end", async () => {
     setPageSize(40);
     pageState.view = "newest";
@@ -169,6 +192,11 @@ describe("the page past the store's end", () => {
 
     await loadDataset("newest", true);
     expect(pageState.ceilings.newest).toBe(40);
+
+    // A background refresh re-measures the reach; the old ceiling is not
+    // allowed to keep hiding rows it has since stored.
+    await loadDataset("newest", true, true);
+    expect(pageState.ceilings.newest).toBeUndefined();
 
     // A refresh drops the dataset, and with it the measurement.
     pageState.d = {};
