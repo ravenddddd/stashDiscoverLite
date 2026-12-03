@@ -9,7 +9,6 @@
 import { catalogStream } from "@/api/catalog";
 import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/config/boxes";
-import type { SceneStateFilter } from "@/config/scene-state";
 import type { SceneState } from "@/data/catalog-rows";
 import { catalogDetailToScene, catalogRowToScene } from "@/data/catalog-scene";
 
@@ -75,17 +74,11 @@ export async function loadCatalogTabPage(input: {
   stashIds: string[];
   offset: number;
   limit: number;
-  /** The tri-state filter: normal, wanted or ignored. */
-  sceneState: SceneStateFilter;
-  /** The toolbar toggle: false includes scenes that are not out yet. */
-  releasedOnly: boolean;
-  /** Cache-only: the server answers from the store, no source walk. */
-  cacheOnly: boolean;
-  /** The stored-rows order (config/sort); only read when `cacheOnly`. */
+  /** The stored-rows order (config/sort), when the list reads the store. */
   sort?: string;
   direction?: "asc" | "desc";
   seed?: number;
-  /** The stored-rows search (config/search); only read when `cacheOnly`. */
+  /** The stored-rows search (config/search), when the list reads the store. */
   q?: string;
   /** The filter dialog's criteria; asking for one makes the read cached. */
   criteria?: Record<string, unknown>;

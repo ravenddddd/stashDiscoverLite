@@ -129,9 +129,6 @@ describe("loadCatalogTabPage", () => {
       stashIds: ["p1"],
       offset: 0,
       limit: 40,
-      sceneState: "normal",
-      releasedOnly: true,
-      cacheOnly: false,
     });
     expect(mockStream).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -168,9 +165,6 @@ describe("loadCatalogTabPage", () => {
       stashIds: ["p1"],
       offset: 0,
       limit: 40,
-      sceneState: "normal",
-      releasedOnly: true,
-      cacheOnly: false,
       quick: true,
     });
     expect(mockStream).toHaveBeenCalledWith(
@@ -200,9 +194,6 @@ describe("loadCatalogTabPage", () => {
       stashIds: ["t2", "t1"],
       offset: 0,
       limit: 40,
-      sceneState: "normal",
-      releasedOnly: true,
-      cacheOnly: false,
     });
     expect(mockStream).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -233,9 +224,6 @@ describe("loadCatalogTabPage", () => {
       stashIds: ["p1"],
       offset: 0,
       limit: 40,
-      sceneState: "normal",
-      releasedOnly: false,
-      cacheOnly: false,
       criteria: {
         released: {
           value: ["released", "upcoming"],
@@ -278,9 +266,6 @@ describe("loadCatalogTabPage", () => {
       stashIds: ["p1"],
       offset: 0,
       limit: 40,
-      sceneState: "normal",
-      releasedOnly: true,
-      cacheOnly: true,
       criteria: {
         cache: { value: ["cached"], modifier: "INCLUDES" },
       },
@@ -315,9 +300,6 @@ describe("loadCatalogTabPage", () => {
       stashIds: ["st1"],
       offset: 0,
       limit: 40,
-      sceneState: "ignored",
-      releasedOnly: true,
-      cacheOnly: false,
       criteria: {
         scene_state: { value: ["ignored"], modifier: "INCLUDES" },
       },
