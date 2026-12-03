@@ -283,8 +283,6 @@ export function PerformersView(): unknown {
   const filterModel = performerFilterFromPage({
     criteria: state.criteria,
     search: state.search,
-    perPage,
-    sort: state.perfSort,
   });
   const genderCriterion = filterModel.criteria.find(
     (criterion) => criterion.criterionOption.type === "gender"
@@ -304,7 +302,6 @@ export function PerformersView(): unknown {
   const quickSceneState = read.sceneState;
   const applyFilter = (next: ListFilterModel): void => {
     const page = splitPerformerFilter(next);
-    if (page.perPage > 0) setPageSize(page.perPage);
     pageActions().setPerformerFilter?.({
       criteria: page.criteria,
       search: page.search,

@@ -644,9 +644,6 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
   const page = filterToPage(next);
   _state.criteria = page.criteria;
   _state.searchQuery = page.search;
-  if (page.perPage > 0) {
-    _state.perPage = Math.min(page.perPage, MAX_PAGE_SIZE);
-  }
   // The toolbar draws the three choices back off the criteria; the criteria
   // stay the request's source of truth (see `tabCriteria`).
   const film = filterFromPage(

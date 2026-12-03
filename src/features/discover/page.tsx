@@ -39,7 +39,6 @@ import {
 } from "@/features/filter/criteria";
 import { ensureData, refreshDatasets, viewDataKeys } from "./page-data";
 import {
-  setPageSize,
   notifyPage,
   pageState as _dp,
   pageVersion,
@@ -668,7 +667,6 @@ export function applySceneFilter(next: ListFilterModel): void {
   _dp.criteria = page.criteria.length ? page.criteria : [""];
   _dp.search = page.search;
   _dp.page = 1;
-  if (page.perPage > 0) setPageSize(page.perPage);
   if (routableView(_dp.view) || ENTITY_VIEWS.has(_dp.view)) {
     replaceAddress(pathForView(_dp.view));
   }

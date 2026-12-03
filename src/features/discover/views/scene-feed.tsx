@@ -285,8 +285,6 @@ function SceneFeedList(props: {
     {
       criteria: pageState.criteria,
       search: pageState.search,
-      perPage,
-      sort: pageState.sortKey,
     },
     FilmListFilterOptions
   );

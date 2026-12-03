@@ -22,8 +22,6 @@ import {
 import { ListFilterOptions } from "./filter-options";
 import { CriterionModifier } from "./types";
 
-const defaultSortBy = "date";
-
 /**
  * The release window as a set. Both values are one criterion: leaving one
  * out is the whole point of the checkbox list.
@@ -132,10 +130,7 @@ const criterionOptions = [
   LibraryCriterionOption,
 ];
 
-export const SceneListFilterOptions = new ListFilterOptions(
-  defaultSortBy,
-  criterionOptions
-);
+export const SceneListFilterOptions = new ListFilterOptions(criterionOptions);
 
 /**
  * Every scene-filter surface's set: the catalog's criteria plus the release
@@ -145,7 +140,7 @@ export const SceneListFilterOptions = new ListFilterOptions(
  * its filter with it, because a list that cannot answer those three would
  * offer controls that do nothing.
  */
-export const FilmListFilterOptions = new ListFilterOptions(defaultSortBy, [
+export const FilmListFilterOptions = new ListFilterOptions([
   ...criterionOptions,
   ReleasedCriterionOption,
   SceneStateCriterionOption,

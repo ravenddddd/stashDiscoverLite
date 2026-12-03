@@ -116,8 +116,6 @@ export function TabPane(): unknown {
     {
       criteria: _state.criteria,
       search: _state.searchQuery,
-      perPage: _state.perPage,
-      sort: String(_state.sortKey),
     },
     FilmListFilterOptions
   );

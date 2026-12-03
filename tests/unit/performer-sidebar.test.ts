@@ -27,7 +27,7 @@ import { performerFilterFromPage } from "@/features/filter/performer-model";
 import type { StatusCriterion } from "@/features/filter/performer-model";
 
 function model(criteria: string[] = []): ListFilterModel {
-  return performerFilterFromPage({ criteria, search: "", perPage: 20 });
+  return performerFilterFromPage({ criteria, search: "" });
 }
 
 /**

@@ -20,12 +20,10 @@ function model() {
 }
 
 describe("the filter model", () => {
-  it("starts empty, with Stash's date-descending order", () => {
+  it("starts with no criteria", () => {
     const filter = model();
     expect(filter.count()).toBe(0);
-    expect(filter.sortBy).toBe("date");
-    expect(filter.sortDirection).toBe("desc");
-    expect(filter.itemsPerPage).toBe(40);
+    expect(filter.criteria).toEqual([]);
   });
 
   it("counts criteria, not the search term", () => {
@@ -132,16 +130,5 @@ describe("the filter model", () => {
     const filter = model();
     filter.configureCriteria(["{not json"]);
     expect(filter.count()).toBe(0);
-  });
-
-  it("resets the page when a criterion is added or removed", () => {
-    const filter = model().changePage(4);
-    const title = filter.makeCriterion("title") as StringCriterion;
-    title.value = "x";
-    const added = filter.replaceCriteria("title", [title]);
-    expect(added.currentPage).toBe(1);
-    expect(added.removeCriterion("title").currentPage).toBe(1);
-    // Removing a criterion the filter does not hold changes nothing.
-    expect(filter.removeCriterion("tags").currentPage).toBe(4);
   });
 });

@@ -57,8 +57,6 @@ export function FilterScenes(props: {
     {
       criteria: pageState.criteria,
       search: pageState.search,
-      perPage,
-      sort: pageState.sortKey,
     },
     FilmListFilterOptions
   );

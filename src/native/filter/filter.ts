@@ -8,9 +8,9 @@
  * criteria as plain JSON in repeated `c` parameters — Stash swaps braces for
  * parentheses to keep its own URLs readable, which is a shared-link
  * convenience this plugin does not need; `URLSearchParams` does the encoding
- * on both sides instead. Search, sort and page size live in the model so the
- * dialog can edit them, but each surface writes them back to the parameters
- * it already owns when the dialog is applied.
+ * on both sides instead. Only the criteria and the search term live here:
+ * the page number, page size and sort belong to each surface's own state and
+ * address, so the model cannot become a second source of truth for them.
  */
 import type { CriterionOption } from "./criterion";
 import { Criterion, UnsupportedCriterionOption } from "./criterion";
@@ -18,26 +18,13 @@ import { ListFilterOptions } from "./filter-options";
 import { SceneListFilterOptions } from "./scene-options";
 import type { CriterionType } from "./types";
 
-const DEFAULT_PARAMS = {
-  sortDirection: "asc" as const,
-  currentPage: 1,
-  itemsPerPage: 40,
-};
-
 export class ListFilterModel {
   public readonly options: ListFilterOptions;
   public searchTerm: string = "";
-  public currentPage = DEFAULT_PARAMS.currentPage;
-  public itemsPerPage = DEFAULT_PARAMS.itemsPerPage;
-  public sortDirection: "asc" | "desc" = DEFAULT_PARAMS.sortDirection;
-  public sortBy?: string;
   public criteria: Criterion[] = [];
-  public randomSeed = -1;
 
   public constructor(options?: ListFilterOptions) {
     this.options = options ?? SceneListFilterOptions;
-    this.sortBy = this.options.defaultSortBy;
-    if (this.sortBy === "date") this.sortDirection = "desc";
   }
 
   public clone() {
@@ -45,10 +32,6 @@ export class ListFilterModel {
     Object.assign(ret, this);
     ret.criteria = this.criteria.map((c) => c.clone());
     return ret;
-  }
-
-  public empty() {
-    return new ListFilterModel(this.options);
   }
 
   /** The number of filters applied (the search term is not one of them). */
@@ -60,7 +43,7 @@ export class ListFilterModel {
     return this.criteria.filter((c) => c.criterionOption.type === type);
   }
 
-  public criterionOption(type: CriterionType): CriterionOption | undefined {
+  private criterionOption(type: CriterionType): CriterionOption | undefined {
     return this.options.criterionOptions.find((o) => o.type === type);
   }
 
@@ -94,16 +77,6 @@ export class ListFilterModel {
       .map((c) => JSON.stringify(c.toQueryParams()));
   }
 
-  public makeFindFilter() {
-    return {
-      q: this.searchTerm,
-      page: this.currentPage,
-      per_page: this.itemsPerPage,
-      sort: this.getSortBy(),
-      direction: this.sortDirection,
-    };
-  }
-
   /** The criteria as the backend reads them: `{ type: { value, modifier } }`. */
   public makeFilter() {
     const output: Record<string, unknown> = {};
@@ -114,34 +87,16 @@ export class ListFilterModel {
     return output;
   }
 
-  private setRandomSeed() {
-    if (this.sortBy === "random") {
-      if (this.randomSeed === -1) {
-        this.randomSeed = Math.floor(Math.random() * 10 ** 8);
-      }
-    } else {
-      this.randomSeed = -1;
-    }
-  }
-
-  private getSortBy(): string | undefined {
-    this.setRandomSeed();
-    if (this.sortBy === "random") return `random_${this.randomSeed}`;
-    return this.sortBy;
-  }
-
   public clearCriteria(clearSearchTerm = false) {
     const ret = this.clone();
     if (clearSearchTerm) ret.searchTerm = "";
     ret.criteria = [];
-    ret.currentPage = 1;
     return ret;
   }
 
-  public setCriteria(criteria: Criterion[]) {
+  private setCriteria(criteria: Criterion[]) {
     const ret = this.clone();
     ret.criteria = criteria;
-    ret.currentPage = 1;
     return ret;
   }
 
@@ -157,48 +112,12 @@ export class ListFilterModel {
     const c = ret.criteria.find((cc) => cc.criterionOption.type === type);
     if (!c) return ret;
     ret.criteria = ret.criteria.filter((cc) => cc.getId() !== c.getId());
-    ret.currentPage = 1;
     return ret;
   }
 
   public setSearchTerm(term: string) {
     const ret = this.clone();
     ret.searchTerm = term;
-    ret.currentPage = 1;
-    return ret;
-  }
-
-  public setPageSize(pageSize: number) {
-    const ret = this.clone();
-    ret.itemsPerPage = pageSize;
-    ret.currentPage = 1;
-    return ret;
-  }
-
-  public setSortBy(sortBy: string | undefined) {
-    const ret = this.clone();
-    ret.sortBy = sortBy;
-    ret.currentPage = 1;
-    return ret;
-  }
-
-  public toggleSortDirection() {
-    const ret = this.clone();
-    ret.sortDirection = ret.sortDirection === "asc" ? "desc" : "asc";
-    ret.currentPage = 1;
-    return ret;
-  }
-
-  public reshuffleRandomSort() {
-    const ret = this.clone();
-    ret.currentPage = 1;
-    ret.randomSeed = -1;
-    return ret;
-  }
-
-  public changePage(page: number) {
-    const ret = this.clone();
-    ret.currentPage = page;
     return ret;
   }
 }

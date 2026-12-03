@@ -270,7 +270,7 @@ export const StatusCriterionOption = new CriterionOption({
  * not apply here — a performer row carries no studio or tag list of its own
  * in this store.
  */
-export const PerformerListFilterOptions = new ListFilterOptions("name", [
+export const PerformerListFilterOptions = new ListFilterOptions([
   createStringCriterionOption("name"),
   createStringCriterionOption("aliases"),
   ReleasedCriterionOption,
@@ -304,22 +304,17 @@ export const PerformerListFilterOptions = new ListFilterOptions("name", [
 export function performerFilterFromPage(input: {
   criteria: readonly string[];
   search: string;
-  perPage: number;
-  sort?: string;
 }): ListFilterModel {
   const model = new ListFilterModel(PerformerListFilterOptions);
   model.configureCriteria(input.criteria);
   model.searchTerm = input.search;
-  if (input.perPage > 0) model.itemsPerPage = input.perPage;
-  if (input.sort) model.sortBy = input.sort;
   return model;
 }
 
-/** The dialog applied: the criteria, the search and the page size. */
+/** The dialog applied: the criteria and the search. */
 export function splitPerformerFilter(model: ListFilterModel): {
   criteria: string[];
   search: string;
-  perPage: number;
 } {
   const criteria = model.criteria.filter((criterion) => criterion.isValid());
   return {
@@ -327,7 +322,6 @@ export function splitPerformerFilter(model: ListFilterModel): {
       JSON.stringify(criterion.toQueryParams())
     ),
     search: model.searchTerm,
-    perPage: model.itemsPerPage,
   };
 }
 
@@ -418,7 +412,6 @@ export function performerSceneCriteria(
   let model = performerFilterFromPage({
     criteria,
     search: "",
-    perPage: 40,
   });
   model = setReleasedValues(model, includeUpcoming ? [] : ["released"]);
   model = setSceneStateValues(model, [sceneState]);

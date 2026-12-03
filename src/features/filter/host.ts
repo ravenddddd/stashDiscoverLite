@@ -66,8 +66,6 @@ export function filterFromPage(
   page: {
     criteria?: readonly string[];
     search?: string;
-    perPage?: number;
-    sort?: string;
   },
   options?: import("@/native/filter/filter-options").ListFilterOptions
 ): ListFilterModel {
@@ -76,8 +74,6 @@ export function filterFromPage(
   // it on every read of a cleared list.
   model.configureCriteria((page.criteria ?? []).filter((value) => value));
   model.searchTerm = page.search ?? "";
-  if (page.perPage) model.itemsPerPage = page.perPage;
-  if (page.sort) model.sortBy = page.sort;
   return model;
 }
 
@@ -85,12 +81,10 @@ export function filterFromPage(
 export function filterToPage(model: ListFilterModel): {
   criteria: string[];
   search: string;
-  perPage: number;
 } {
   return {
     criteria: model.criteriaQueryParams(),
     search: model.searchTerm,
-    perPage: model.itemsPerPage,
   };
 }
 

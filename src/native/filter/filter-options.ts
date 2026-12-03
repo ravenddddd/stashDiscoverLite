@@ -10,11 +10,9 @@
 import type { CriterionOption } from "./criterion";
 
 export class ListFilterOptions {
-  public readonly defaultSortBy: string = "";
   public readonly criterionOptions: CriterionOption[] = [];
 
-  constructor(defaultSortBy: string, criterionOptions: CriterionOption[]) {
-    this.defaultSortBy = defaultSortBy;
+  constructor(criterionOptions: CriterionOption[]) {
     this.criterionOptions = criterionOptions;
   }
 }

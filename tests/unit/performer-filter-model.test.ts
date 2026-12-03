@@ -36,8 +36,6 @@ function model(criteria: string[] = []) {
   return performerFilterFromPage({
     criteria,
     search: "x",
-    perPage: 20,
-    sort: "name",
   });
 }
 
@@ -46,7 +44,6 @@ describe("the performer filter model", () => {
     const split = splitPerformerFilter(model([NAME]));
     expect(split.criteria).toEqual([NAME]);
     expect(split.search).toBe("x");
-    expect(split.perPage).toBe(20);
   });
 
   it("writes the criteria in the request the store reads", () => {
