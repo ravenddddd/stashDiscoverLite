@@ -185,7 +185,8 @@ def _upsert_box_performer(conn, endpoint, performer, now):
     )
 
 
-def _upsert_scene(conn, endpoint, scene, now, plugin_dir=""):
+def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
+                  performer_seen=None):
     if not isinstance(scene, dict):
         raise ValueError("scene must be an object")
     scene_id = fields.id_text(scene.get("id"), "scene id")
@@ -284,7 +285,13 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir=""):
             "(endpoint, box_scene_id, box_performer_id) VALUES(?, ?, ?)",
             (endpoint, scene_id, performer_id),
         )
-        _upsert_box_performer(conn, endpoint, performer, now)
+        # The same performer rides on many scenes in one page with the same
+        # profile. Writing the wide profile row once per page is enough; the
+        # link above is what differs per scene.
+        if performer_seen is None or performer_id not in performer_seen:
+            _upsert_box_performer(conn, endpoint, performer, now)
+            if performer_seen is not None:
+                performer_seen.add(performer_id)
 
     # Tags keep their JSON on the row (the card shows them) and an indexed
     # link here, so a subscribed tag can be read like a performer. The links
@@ -328,11 +335,17 @@ def upsert(conn, payload, _plugin_dir=None, stash=None):
     upserted = 0
     known = 0
     errors = []
+    performer_seen = set()
     with conn:
         for index, scene in enumerate(scenes[:MAX_PAGE_SCENES]):
             try:
                 if _upsert_scene(
-                    conn, endpoint, scene, now, _plugin_dir or ""
+                    conn,
+                    endpoint,
+                    scene,
+                    now,
+                    _plugin_dir or "",
+                    performer_seen,
                 ):
                     known += 1
                 upserted += 1

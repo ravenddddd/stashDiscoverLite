@@ -233,6 +233,20 @@ class StoreTest(unittest.TestCase):
         for name in ("scenes", "image_files", "stream_state", "trend"):
             self.assertIn(name, names)
 
+    def test_a_page_writes_each_performer_profile_once(self):
+        from unittest import mock
+
+        from backend.store import catalog as catalog_store
+
+        with mock.patch.object(
+            catalog_store,
+            "_upsert_box_performer",
+            wraps=catalog_store._upsert_box_performer,
+        ) as write:
+            result = self.upsert(scene("s1"), scene("s2"))
+        self.assertEqual(result["upserted"], 2)
+        self.assertEqual(write.call_count, 1)
+
     def test_an_upsert_stores_the_card_fields(self):
         result = self.upsert(scene("s1"))
         self.assertEqual(result["upserted"], 1)
