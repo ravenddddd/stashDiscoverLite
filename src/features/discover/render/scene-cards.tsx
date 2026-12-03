@@ -1,3 +1,4 @@
+// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 /**
  * The Discover page's scene card, rendered with the shared native card.
  *
@@ -8,8 +9,7 @@
  * overview module lay their cards out the same way.
  */
 import { React } from "@/ui/react";
-import { SceneCard } from "@/ui/scene-card";
-import { boxWebBase } from "@/lib/box-url";
+import { SceneCardHost } from "@/ui/scene-card-host";
 import { buildSceneCardView } from "@/ui/scene-card-view";
 import { openModal } from "@/features/modal/controller";
 import { kindOf } from "@/stores/decisions";
@@ -43,33 +43,12 @@ function viewFor(item: SceneItem) {
 }
 
 export function DiscoverSceneCard({ item }: { item: SceneItem }): unknown {
-  const cardRef = React.useRef<HTMLDivElement | null>(null);
-  const scene = item.scene;
-
-  function onOpen(): void {
-    openModal(item, cardRef.current);
-  }
-  // The middle-click destination is the source's own scene page; a plain
-  // click still opens the modal.
-  const url =
-    item.endpoint && scene.id !== undefined && scene.id !== null
-      ? `${boxWebBase(item.endpoint)}/scenes/${encodeURIComponent(String(scene.id))}`
-      : undefined;
-
   return (
-    <SceneCard
+    <SceneCardHost
       view={viewFor(item)}
+      item={item}
       endpoint={item.endpoint}
-      url={url}
-      durationSeconds={Number((scene as { duration?: number }).duration) || 0}
-      onClick={onOpen}
-      elementRef={(element) => {
-        cardRef.current = element;
-        if (element) {
-          (element as HTMLDivElement & { __sdlItem?: SceneItem }).__sdlItem =
-            item;
-        }
-      }}
+      onOpen={(entry, element) => openModal(entry as SceneItem, element)}
     />
   );
 }

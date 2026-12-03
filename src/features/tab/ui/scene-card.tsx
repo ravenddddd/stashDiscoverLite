@@ -1,3 +1,4 @@
+// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 /**
  * The tab's card list.
  *
@@ -6,43 +7,20 @@
  */
 import type { CardEntry } from "@/features/tab/state/tab-view";
 import { getTabViewHandlers, useTabView } from "@/features/tab/state/tab-view";
-import { boxWebBase } from "@/lib/box-url";
 import { React } from "@/ui/react";
-import { SceneCard } from "@/ui/scene-card";
+import { SceneCardHost } from "@/ui/scene-card-host";
 import { SceneGrid as SharedSceneGrid } from "@/ui/scene-list";
 
 function TabSceneCard({ entry }: { entry: CardEntry }): unknown {
-  const cardRef = React.useRef<HTMLDivElement | null>(null);
-  const item = entry.item as {
-    endpoint?: string;
-    scene?: { id?: string | number; duration?: number };
-  } | null;
-  const endpoint = String(item?.endpoint ?? "");
-  // The middle-click destination is the source's own scene page; a plain
-  // click still opens the modal.
-  const url =
-    endpoint && item?.scene?.id !== undefined && item.scene.id !== null
-      ? `${boxWebBase(endpoint)}/scenes/${encodeURIComponent(String(item.scene.id))}`
-      : undefined;
-
   return (
-    <SceneCard
+    <SceneCardHost
       view={entry.view}
-      endpoint={endpoint}
-      url={url}
-      durationSeconds={Number(item?.scene?.duration) || 0}
+      item={entry.item}
       selected={entry.selected}
-      onClick={() => getTabViewHandlers().onCard?.(entry.item, cardRef.current)}
+      onOpen={(item, element) => getTabViewHandlers().onCard?.(item, element)}
       onSelectedChanged={(selected, shiftKey) =>
         getTabViewHandlers().onSelectedChanged?.(entry.item, selected, shiftKey)
       }
-      elementRef={(element) => {
-        cardRef.current = element;
-        if (element) {
-          (element as HTMLDivElement & { __sdlItem?: unknown }).__sdlItem =
-            entry.item;
-        }
-      }}
     />
   );
 }
