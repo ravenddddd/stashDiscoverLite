@@ -14,7 +14,6 @@ import {
   ButtonToolbar,
   faBox,
   faCalendarCheck,
-  faHardDrive,
   Icon,
   OverlayTrigger,
   Tooltip,
@@ -29,7 +28,7 @@ import { React } from "@/ui/react";
 const SEARCH_DEBOUNCE_MS = 250;
 
 /**
- * One icon-only filter switch: the released, cache and library halves all
+ * One icon-only filter switch: the released and library halves all
  * draw the same shape — pressed means primary, the tooltip carries the words.
  */
 function FilterToggle(props: {
@@ -100,17 +99,6 @@ export function FilteredToolbar(props: {
   searchLocked?: boolean;
   /** Hide the released switch (a surface that is not date-windowed). */
   showReleased?: boolean;
-  /** Cache-only at the page layer; the button appears only when wired. */
-  cacheOnly?: boolean;
-  onCacheOnly?(on: boolean): void;
-  /**
-   * The list is cache-only by nature (it reads stored rows and never asks a
-   * source), so the switch is drawn on and disabled — a fact about the list,
-   * not a control. The tooltip says why it cannot be turned off; a surface
-   * with a more specific reason passes its own sentence.
-   */
-  cacheOnlyLocked?: boolean;
-  cacheOnlyLockedHint?: string;
   releasedOnly: boolean;
   onReleasedOnly(on: boolean): void;
   /** Whether scenes the library already owns are in the list. */
@@ -184,7 +172,6 @@ export function FilteredToolbar(props: {
   const releasedLabel = props.releasedOnly
     ? t("released.hidden")
     : t("released.shown");
-  const cacheLockedLabel = props.cacheOnlyLockedHint ?? t("dp.cache.locked");
   const ownedLabel = t(
     props.includeOwned ? "dp.owned.shown" : "dp.owned.hidden"
   );
@@ -260,38 +247,6 @@ export function FilteredToolbar(props: {
           onClick={() => props.onReleasedOnly(!props.releasedOnly)}
         />
       )}
-
-      {props.cacheOnlyLocked ? (
-        // A disabled Bootstrap button swallows pointer events, so the tooltip
-        // hangs on this wrapper instead of the button itself.
-        <OverlayTrigger
-          overlay={
-            <Tooltip id="sdl-cache-locked-tip">{cacheLockedLabel}</Tooltip>
-          }
-        >
-          <span className="sdl-locked-toggle">
-            <Button
-              variant="primary"
-              className="sdl-toggle-btn"
-              data-sdl-cache-toggle=""
-              aria-pressed={true}
-              aria-label={cacheLockedLabel}
-              disabled
-            >
-              <Icon icon={faHardDrive} />
-            </Button>
-          </span>
-        </OverlayTrigger>
-      ) : props.cacheOnly !== undefined && props.onCacheOnly ? (
-        <FilterToggle
-          id="sdl-cache-tooltip"
-          dataAttr="data-sdl-cache-toggle"
-          icon={faHardDrive}
-          label={t(props.cacheOnly ? "dp.cache.on" : "dp.cache.off")}
-          pressed={props.cacheOnly}
-          onClick={() => props.onCacheOnly?.(!props.cacheOnly)}
-        />
-      ) : null}
 
       {/* The library half, as a quick switch: off is the list of what the
           library lacks, on adds the rows it already owns. */}

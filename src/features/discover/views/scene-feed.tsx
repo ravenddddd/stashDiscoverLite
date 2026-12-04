@@ -14,19 +14,11 @@
  */
 import { readPluginSettings } from "@/config/plugin-settings";
 import {
-  cacheOnlyForced,
-  effectiveCacheOnly,
   effectiveIncludeUpcoming,
   effectiveSceneState,
   effectiveShowOwned,
 } from "@/config/list-preferences";
-import {
-  defaultDirFor,
-  sortNeedsCache,
-  sortOptions,
-  type SortKey,
-} from "@/config/sort";
-import { searchNeedsCache } from "@/config/search";
+import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { listNoteText } from "@/ui/list-note";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
@@ -44,11 +36,10 @@ import { errText } from "../ui/status";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { useSceneFilter } from "@/features/filter";
 import { pageState } from "@/features/discover/state";
-import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
+import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
   includeOwnedOf,
-  setCachedOnly,
   setIncludeOwned,
   setReleasedValues,
   setSceneStateValues,
@@ -59,11 +50,7 @@ import {
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
 import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
-import {
-  STREAM_MAX_STORED,
-  streamExtent,
-  type TrendingResult,
-} from "../data/datasets";
+import { streamExtent, type TrendingResult } from "../data/datasets";
 import { SceneSourceSwitch } from "../ui/scene-source-switch";
 import { Tabs } from "../ui/tabs";
 import { SearchPane } from "./search-pane";
@@ -159,7 +146,6 @@ function SceneFeedList(props: {
   const defaults = {
     includeUpcoming: effectiveIncludeUpcoming(null, settings),
     sceneState: effectiveSceneState(null, settings),
-    cacheOnly: effectiveCacheOnly(null, settings),
     showOwned: effectiveShowOwned(settings),
   };
 
@@ -182,7 +168,6 @@ function SceneFeedList(props: {
   // Null means the list applies no state filter; the toolbar then offers no
   // state button rather than claiming the saved setting.
   const quickSceneState = read.sceneState;
-  const listCacheOnly = read.cacheOnly;
 
   // The scene dialog's page edges: the shared list shell registers them, and
   // finds the cards through this ref (see `ui/scene-list`).
@@ -227,46 +212,6 @@ function SceneFeedList(props: {
   // which both capped that list and made its number the loaded length.
   const choice = { key: state.sortKey, dir: state.sortDir };
   const perPage = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
-  // A stored-rows order makes a source list local: the newest feed only comes
-  // as date-descending, and the ranking only as itself. The subscription feed
-  // and the cached list are local anyway.
-  const sortForcesCache = sortNeedsCache(props.view, choice);
-  const searchForcesCache = searchNeedsCache(props.view, state.search);
-  // The stored pages have taken everything this view will ever hold: either
-  // the source list is stored whole or the two-page cap is reached. The
-  // switch then has no rows left to fetch, so it reads as a fact. The read
-  // still follows the effective cache-only value: with it off, a refresh can
-  // make the list incomplete again and unlock the switch.
-  const fullyStored =
-    !!data &&
-    (props.view === "newest" || props.view === "trending") &&
-    (data.complete === true || (data.stored ?? 0) >= STREAM_MAX_STORED);
-  // These lists read the store itself; there is no source answer to switch to,
-  // so their button states that instead of pretending it has a second state.
-  // A criterion this page cannot ask of a source is a lock too: the list is
-  // a stored-rows read whether or not the switch was flipped.
-  const criteriaForceCache = filterNeedsCache({
-    criteria: pageState.criteria,
-  });
-  const cacheLocked =
-    props.view === "subscribed" ||
-    props.view === "cached" ||
-    searchForcesCache ||
-    sortForcesCache ||
-    fullyStored ||
-    (quickSceneState !== null && cacheOnlyForced(quickSceneState)) ||
-    criteriaForceCache;
-  const cacheLockedHint = searchForcesCache
-    ? t("dp.cache.searched")
-    : sortForcesCache
-      ? t("dp.cache.sorted")
-      : criteriaForceCache
-        ? t("dp.cache.locked")
-        : fullyStored && data
-          ? data.complete === true
-            ? t("dp.cache.stored")
-            : t("dp.cache.capped", { n: STREAM_MAX_STORED })
-          : undefined;
   // The read already carries the page's search (config/search) and the
   // store's order: the rows are drawn as they came, never sorted or sliced
   // again here.
@@ -337,9 +282,6 @@ function SceneFeedList(props: {
     // the backend can resolve who is followed.
     scope: feedScope(props.view, data as { since?: string } | undefined),
     withSceneSets: true,
-    // A list that must read the cache says so instead of offering a choice
-    // that cannot be taken.
-    hideCache: cacheLocked,
   });
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
 
@@ -455,10 +397,6 @@ function SceneFeedList(props: {
             onSortDirection={(direction) =>
               pageActions().setSort?.(choice.key, direction)
             }
-            cacheOnly={cacheLocked ? true : listCacheOnly}
-            cacheOnlyLocked={cacheLocked}
-            cacheOnlyLockedHint={cacheLockedHint}
-            onCacheOnly={(on) => applyFilter(setCachedOnly(filterModel, on))}
             perPage={perPage}
             onPerPage={(size) => {
               setPageSize(size);

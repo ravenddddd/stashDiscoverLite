@@ -30,16 +30,11 @@ export function seedEntityCriteriaModel(
   sceneState: string | null,
   showOwned = false
 ): ListFilterModel {
-  return seedSceneCriteria(
-    model,
-    {
-      includeUpcoming,
-      sceneState: sceneState as SceneStateFilter | null,
-      cacheOnly: false,
-      showOwned,
-    },
-    { cache: false }
-  );
+  return seedSceneCriteria(model, {
+    includeUpcoming,
+    sceneState: sceneState as SceneStateFilter | null,
+    showOwned,
+  });
 }
 
 /** The address entries for an entity page's criteria. */

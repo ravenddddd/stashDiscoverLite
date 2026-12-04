@@ -1,6 +1,6 @@
 /**
- * The saved answers the lists open with: the release window, the cache scope,
- * the library half, the scene state and the performer filter.
+ * The saved answers the lists open with: the release window, the library
+ * half, the scene state and the performer filter.
  *
  * Each has two layers, highest first:
  *   page    — the list's own choice (a criterion): this page only
@@ -66,35 +66,6 @@ export function defaultPerformerFilter(
     trans: settingBool(settings, "perfTrans"),
     lib: settingBool(settings, "perfLib"),
   };
-}
-
-/**
- * A wanted or ignored list reads the plugin's own decisions, never a source.
- *
- * Cache-only is then a fact of the list, not a choice: every control that
- * draws the switch shows it on and disabled while the scene filter names one
- * of those two states.
- */
-export function cacheOnlyForced(sceneState: SceneStateFilter | null): boolean {
-  return sceneState !== null && sceneState !== "normal";
-}
-
-/** The default layer: the `cachedOnly` setting, however it was stored. */
-export function defaultCacheOnly(
-  settings: Record<string, unknown> | null | undefined
-): boolean {
-  return settingBool(settings, "cachedOnly");
-}
-
-/**
- * The value a list uses: its own page-layer value (null when the page has
- * not made one), else the setting.
- */
-export function effectiveCacheOnly(
-  pageValue: boolean | null,
-  settings: Record<string, unknown> | null | undefined
-): boolean {
-  return pageValue !== null ? pageValue : defaultCacheOnly(settings);
 }
 
 /**

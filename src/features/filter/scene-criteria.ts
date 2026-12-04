@@ -1,9 +1,11 @@
 /**
- * The list's own criteria: the release window, the scene state and the cache
- * scope, seeded when a list names none and read back off it afterwards.
+ * The list's own criteria: the release window and the scene state, seeded
+ * when a list names none and read back off it afterwards; the stored-rows
+ * scope rides in the same model but is never seeded from a setting.
  *
- * Every scene list carries these three as criteria — the dialog edits them
- * with the others, and the request they make is the only source of truth. A
+ * Every scene list carries the window and the state as criteria — the dialog
+ * edits them with the others, and the request they make is the only source of
+ * truth. A
  * list whose address names no criteria at all is a fresh visit and opens with
  * the saved answers; a list that names them, including one the reader has
  * cleared, keeps its own (an absent window is both ends, an absent state is
@@ -15,7 +17,6 @@ import type { ListFilterModel } from "@/native/filter/filter";
 import {
   cachedOnlyOf,
   libraryValuesOf,
-  setCachedOnly,
   setLibraryValues,
   setReleasedValues,
   setSceneStateValues,
@@ -28,7 +29,6 @@ export interface SceneCriteriaDefaults {
   includeUpcoming: boolean;
   /** Null means the list applies no state filter (every state shows). */
   sceneState: SceneStateFilter | null;
-  cacheOnly: boolean;
   /** Include scenes the library already owns (the setting answered). */
   showOwned: boolean;
 }
@@ -42,6 +42,7 @@ export interface SceneCriteriaValues {
   includeUpcoming: boolean;
   /** The state the toolbar shows, or null when no state filter is applied. */
   sceneState: SceneStateFilter | null;
+  /** The stored-rows scope the criteria carry; never seeded from a setting. */
   cacheOnly: boolean;
   /** The library halves the list shows; undefined is both. */
   library: string[] | undefined;
@@ -66,7 +67,7 @@ export function criteriaSeeded(
 export function seedSceneCriteria(
   model: ListFilterModel,
   defaults: SceneCriteriaDefaults,
-  options: { cache?: boolean; library?: boolean } = {}
+  options: { library?: boolean } = {}
 ): ListFilterModel {
   let next = model;
   if (criteriaValuesOf(next, "released") === undefined) {
@@ -88,12 +89,6 @@ export function seedSceneCriteria(
     criteriaValuesOf(next, "library") === undefined
   ) {
     next = setLibraryValues(next, defaults.showOwned ? [] : ["missing"]);
-  }
-  if (
-    options.cache !== false &&
-    criteriaValuesOf(next, "cache") === undefined
-  ) {
-    next = setCachedOnly(next, defaults.cacheOnly);
   }
   return next;
 }
@@ -121,12 +116,7 @@ export function readSceneCriteria(
     : seeded
       ? null
       : defaults.sceneState;
-  const cache =
-    criteriaValuesOf(model, "cache") !== undefined
-      ? cachedOnlyOf(model)
-      : seeded
-        ? false
-        : defaults.cacheOnly;
+  const cache = cachedOnlyOf(model);
   const library = libraryValuesOf(model);
   // An absent library criterion is both halves once the list is its own; a
   // fresh list before seeding follows the saved answer.

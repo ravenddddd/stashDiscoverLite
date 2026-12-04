@@ -168,112 +168,18 @@ describe("the scene-feed view", () => {
     expect(content.textContent).toContain("214");
   });
 
-  it("locks the cache switch on the lists that only read the store", () => {
-    // The subscription feed and the cached list never ask a source, so their
-    // switch is drawn on and disabled: it states the list's nature instead of
-    // offering a choice the read would ignore.
-    pageState.d = { subscribed: { items: [scene(1)] } };
-    const subscribed = renderTree(
-      React.createElement(SceneFeedView, { view: "subscribed" })
-    ).container;
-    const locked = subscribed.querySelector(
-      "[data-sdl-cache-toggle]"
-    ) as HTMLButtonElement | null;
-    expect(locked).not.toBeNull();
-    expect(locked?.disabled).toBe(true);
-    expect(locked?.className).toContain("btn-primary");
-    expect(locked?.getAttribute("aria-pressed")).toBe("true");
-
-    pageState.d = { cached: { items: [scene(1)] } };
-    const cachedView = renderTree(
-      React.createElement(SceneFeedView, { view: "cached" })
-    ).container;
-    expect(
-      (cachedView.querySelector("[data-sdl-cache-toggle]") as HTMLButtonElement)
-        .disabled
-    ).toBe(true);
-
-    // The source-backed lists keep the switch as a switch.
-    pageState.d = {
-      newest: { items: [scene(1)], count: 1, total: 1, stored: 1 },
-    };
-    const newest = renderTree(
-      React.createElement(SceneFeedView, { view: "newest" })
-    ).container;
-    const live = newest.querySelector(
-      "[data-sdl-cache-toggle]"
-    ) as HTMLButtonElement | null;
-    expect(live).not.toBeNull();
-    expect(live?.disabled).toBe(false);
-
-    // A wanted or ignored view reads the plugin's own decisions; the server
-    // never walks a source for one, so the switch locks there too.
-    pageState.criteria = [
-      JSON.stringify({
-        type: "scene_state",
-        modifier: "INCLUDES",
-        value: ["wanted"],
-      }),
-    ];
-    const wanted = renderTree(
-      React.createElement(SceneFeedView, { view: "newest" })
-    ).container;
-    expect(
-      (wanted.querySelector("[data-sdl-cache-toggle]") as HTMLButtonElement)
-        .disabled
-    ).toBe(true);
-    pageState.criteria = [];
-  });
-
-  it("locks the cache switch when the sort needs stored rows", () => {
-    // The newest feed is date-descending only; any other order — another key,
-    // or the same date reversed — reads the store instead.
-    pageState.d = {
-      newest: { items: [scene(1)], count: 1, total: 1, stored: 1 },
-    };
-    pageState.sortKey = "duration";
-    pageState.sortDir = "desc";
-    const sorted = renderTree(
-      React.createElement(SceneFeedView, { view: "newest" })
-    ).container;
-    const toggle = sorted.querySelector(
-      "[data-sdl-cache-toggle]"
-    ) as HTMLButtonElement;
-    expect(toggle.disabled).toBe(true);
-    expect(toggle.className).toContain("btn-primary");
-    expect(toggle.getAttribute("aria-label")).toBe(
-      "Sorted locally: this list reads the cache"
-    );
-    pageState.sortKey = "date";
-
-    pageState.sortDir = "asc";
-    const reversed = renderTree(
-      React.createElement(SceneFeedView, { view: "newest" })
-    ).container;
-    expect(
-      (reversed.querySelector("[data-sdl-cache-toggle]") as HTMLButtonElement)
-        .disabled
-    ).toBe(true);
-    pageState.sortDir = "desc";
-  });
-
-  it("locks the cache switch when a search needs stored rows", () => {
-    // A source has no search; the newest list answers from the store instead.
-    pageState.d = {
-      newest: { items: [scene(1)], count: 1, total: 1, stored: 1 },
-    };
-    pageState.search = "alpha";
-    const content = renderTree(
-      React.createElement(SceneFeedView, { view: "newest" })
-    ).container;
-    const toggle = content.querySelector(
-      "[data-sdl-cache-toggle]"
-    ) as HTMLButtonElement;
-    expect(toggle.disabled).toBe(true);
-    expect(toggle.getAttribute("aria-label")).toBe(
-      "Search needs stored rows: this list reads the cache"
-    );
-    pageState.search = "";
+  it("offers no cache switch on any feed", () => {
+    // A stored read is implied by the view, a search or a sort; the scope is
+    // not a reader's control on any of these lists.
+    for (const view of ["subscribed", "cached", "newest", "trending"]) {
+      pageState.d = {
+        [view]: { items: [scene(1)], count: 1, total: 1, stored: 1 },
+      };
+      const content = renderTree(
+        React.createElement(SceneFeedView, { view })
+      ).container;
+      expect(content.querySelector("[data-sdl-cache-toggle]")).toBeNull();
+    }
   });
 
   it("offers the reshuffle button only while the sort is random", () => {
@@ -300,49 +206,6 @@ describe("the scene-feed view", () => {
     expect(
       plain.querySelector(".sort-by-select")?.querySelectorAll("button")
     ).toHaveLength(2);
-  });
-
-  it("locks the cache switch once the view's rows are all stored", () => {
-    // Two stored pages are everything this view will ever hold, so the switch
-    // is a statement — while the read keeps following the effective setting,
-    // so a 12-hour refresh can make the list incomplete and unlock it again.
-    pageState.d = {
-      newest: {
-        items: [scene(1)],
-        count: 1,
-        total: 5000,
-        stored: 200,
-        complete: false,
-      },
-    };
-    const capped = renderTree(
-      React.createElement(SceneFeedView, { view: "newest" })
-    ).container;
-    const toggle = capped.querySelector(
-      "[data-sdl-cache-toggle]"
-    ) as HTMLButtonElement;
-    expect(toggle.disabled).toBe(true);
-    expect(toggle.getAttribute("aria-label")).toBe(
-      "Stored to the limit (200): this list will not fetch more"
-    );
-
-    pageState.d = {
-      newest: {
-        items: [scene(1)],
-        count: 1,
-        total: 1,
-        stored: 100,
-        complete: true,
-      },
-    };
-    const whole = renderTree(
-      React.createElement(SceneFeedView, { view: "newest" })
-    ).container;
-    expect(
-      (
-        whole.querySelector("[data-sdl-cache-toggle]") as HTMLButtonElement
-      ).getAttribute("aria-label")
-    ).toBe("Stored whole: this list no longer reads the source");
   });
 
   it("reports an empty search, and an empty window differently", () => {

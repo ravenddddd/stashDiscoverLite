@@ -23,7 +23,7 @@ import { type FilterKit, useFilterKit } from "./kit";
 import { React } from "@/native/stash";
 
 /** The criteria this plugin adds to Stash's scene set, marked in the dialog. */
-const PLUGIN_CRITERIA = new Set(["released", "scene_state", "cache"]);
+const PLUGIN_CRITERIA = new Set(["released", "scene_state"]);
 
 export type SceneFilterProps = SceneFilterHost & {
   /**
@@ -32,11 +32,6 @@ export type SceneFilterProps = SceneFilterHost & {
    * the entity pages and the injected entity tab.
    */
   withSceneSets?: boolean;
-  /**
-   * The list's data scope cannot be chosen here (it is cache-only for a
-   * reason): the cache criterion is not drawn in the sidebar or the dialog.
-   */
-  hideCache?: boolean;
 };
 
 export type SceneFilterKit = FilterKit;
@@ -47,7 +42,6 @@ export function useSceneFilter(props: SceneFilterProps): SceneFilterKit {
     total: props.total,
     apply: props.apply,
     entityResults: entityResults(props.endpoint, props.scope),
-    hiddenTypes: props.hideCache ? ["cache"] : undefined,
     pluginCriteria: PLUGIN_CRITERIA,
     sections: (filter, setFilter) => (
       <SceneFilterSections
@@ -57,7 +51,6 @@ export function useSceneFilter(props: SceneFilterProps): SceneFilterKit {
         scope={props.scope}
         options={sceneFilterOptions(filter)}
         withSceneSets={props.withSceneSets}
-        hideCache={props.hideCache}
       />
     ),
   });

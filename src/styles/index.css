@@ -1661,7 +1661,9 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
    fit and the performer row's first three still line up with them. */
 .sdl-dp-setting-grid {
   display: grid;
-  grid-template-columns: repeat(4, 160px);
+  /* Three pairs on each defaults row: the scene window/state/library, the
+     performer gender/trans/library. */
+  grid-template-columns: repeat(3, 160px);
   gap: 0;
 }
 .sdl-dp-setting-grid .sdl-dp-setting-pair {

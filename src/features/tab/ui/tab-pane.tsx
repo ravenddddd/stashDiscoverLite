@@ -18,10 +18,8 @@ import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { useSceneFilter } from "@/features/filter";
-import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
+import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
-import { cacheOnlyForced } from "@/config/list-preferences";
-import { tabSortImplied } from "../data/sources";
 import {
   applySceneFilter,
   goToPage,
@@ -119,24 +117,12 @@ export function TabPane(): unknown {
     },
     FilmListFilterOptions
   );
-  // The two scene-set choices are criteria here too; the cache scope is the
-  // reader's only when nothing else forces the store. A stored whole list
-  // forces it as well: its switch reads locked on ("stored"), so the sidebar
-  // and the dialog do not offer a choice the list cannot take.
-  const searching = (_state.searchQuery || "").trim().length > 0;
-  const hideCache =
-    footer.complete ||
-    cacheOnlyForced(_state.sceneState) ||
-    searching ||
-    tabSortImplied() ||
-    filterNeedsCache({ criteria: _state.criteria });
   const kit = useSceneFilter({
     endpoint: sourceEndpoint,
     filter,
     total: footer.total,
     apply: (next) => void applySceneFilter(next),
     withSceneSets: true,
-    hideCache,
     // The tab lists one entity's filmography: the pickers offer the studios,
     // performers and tags of those rows, the way native's do. The id has to
     // be the *box* id — `performerId` is the local one this page was opened

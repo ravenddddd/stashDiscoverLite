@@ -31,7 +31,6 @@ import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { performerFilterInput } from "@/features/filter/performer-model";
 import {
   defaultPerformerFilter,
-  effectiveCacheOnly,
   effectiveIncludeUpcoming,
   effectiveSceneState,
   effectiveShowOwned,
@@ -325,7 +324,6 @@ export function resolveBase(): Promise<DiscoverBase> {
     const defaults = {
       includeUpcoming: effectiveIncludeUpcoming(null, yml),
       sceneState: effectiveSceneState(null, yml),
-      cacheOnly: effectiveCacheOnly(null, yml),
       showOwned: effectiveShowOwned(yml),
     };
     const seeded = criteriaSeeded(pageState.criteria);

@@ -51,10 +51,14 @@ export const ReleasedCriterionOption = new ModifierCriterionOption({
     new MultiStringCriterion(option as ModifierCriterionOption),
 });
 
+// The stored-rows scope: the model carries it (a search, a stored sort or a
+// decision view implies it), but it is not a reader's control — the lists
+// that read the store say so themselves, and every other list asks a source.
 export const CacheCriterionOption = new ModifierCriterionOption({
   messageID: "dp.filter.cache",
   ownLabel: "dp.filter.cache",
   type: "cache",
+  hidden: true,
   modifierOptions: [CriterionModifier.Includes],
   defaultModifier: CriterionModifier.Includes,
   options: [...CACHE_VALUES],

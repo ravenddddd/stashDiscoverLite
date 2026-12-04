@@ -26,7 +26,6 @@ import {
   readPluginSettings,
 } from "@/config/plugin-settings";
 import {
-  effectiveCacheOnly,
   effectiveIncludeUpcoming,
   effectiveSceneState,
   effectiveShowOwned,
@@ -119,7 +118,6 @@ export function usePanelFilters(): {
   const defaults = {
     includeUpcoming: effectiveIncludeUpcoming(null, settings),
     sceneState: effectiveSceneState(null, settings),
-    cacheOnly: effectiveCacheOnly(null, settings),
     showOwned: effectiveShowOwned(settings),
   };
   const seeded = criteriaSeeded(state.criteria, window.location.search);

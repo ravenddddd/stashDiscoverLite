@@ -120,17 +120,11 @@ describe("the entity pages' list", () => {
     expect(window.location.search).toBe("");
   });
 
-  it("states that its rows come from the catalog, not a source", () => {
-    // The entity pages read the stored catalog (`useEntityWorks`), so the
-    // cache switch is on and disabled rather than offering a live read.
+  it("offers no cache switch: its rows come from the catalog", () => {
+    // The entity pages read the stored catalog (`useEntityWorks`); the
+    // stored-rows scope is a fact of the surface, not a reader's control.
     const content = renderTree(list(pageOf(items(3)))).container;
-    const toggle = content.querySelector(
-      "[data-sdl-cache-toggle]"
-    ) as HTMLButtonElement | null;
-    expect(toggle).not.toBeNull();
-    expect(toggle?.disabled).toBe(true);
-    expect(toggle?.className).toContain("btn-primary");
-    expect(toggle?.getAttribute("aria-pressed")).toBe("true");
+    expect(content.querySelector("[data-sdl-cache-toggle]")).toBeNull();
   });
 
   it("drops a page past the end from the address", () => {

@@ -25,7 +25,6 @@ import {
   changePerPage,
   scanEntity,
   scanLatest,
-  setCacheOnly,
   setIncludeOwned,
   setReleasedOnly,
   setSceneState,
@@ -34,42 +33,12 @@ import {
   setSource,
   setZoom,
 } from "../controller";
-import { cacheOnlyForced } from "@/config/list-preferences";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
-import { tabSortImplied } from "../data/sources";
-import { sessionState as _state } from "@/features/tab/state/session";
-import { filterNeedsCache } from "@/features/filter/host";
 
 export function TabToolbar(props: { filterButton?: unknown }): unknown {
   const state = useTabView((view) => view.toolbar);
 
   if (!state.visible) return null;
-
-  // The cache switch locks for a reason the reader can see: a stored whole
-  // list, a search or a stored-rows sort (both need local rows), or a decision
-  // view over the plugin's own records.
-  const sortImplied = tabSortImplied();
-  const searching = (state.searchQuery || "").trim().length > 0;
-  // A criterion the page cannot ask of a source is a lock too: the list is a
-  // stored-rows read whether or not the switch was flipped.
-  const criteriaForceCache = filterNeedsCache({
-    criteria: _state.criteria,
-  });
-  const cacheLocked =
-    cacheOnlyForced(state.sceneState) ||
-    state.complete ||
-    sortImplied ||
-    searching ||
-    criteriaForceCache;
-  const cacheLockedHint = t(
-    state.complete
-      ? "dp.cache.stored"
-      : searching
-        ? "dp.cache.searched"
-        : sortImplied
-          ? "dp.cache.sorted"
-          : "dp.cache.locked"
-  );
 
   return (
     <FilteredToolbar
@@ -101,14 +70,6 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
       onReleasedOnly={(on) => void setReleasedOnly(on)}
       includeOwned={state.includeOwned}
       onIncludeOwned={(on) => void setIncludeOwned(on)}
-      // The page layer, like the released and scene filters: the read
-      // restarts at page 1 when it changes.
-      cacheOnly={
-        state.cacheOnly || sortImplied || searching || criteriaForceCache
-      }
-      cacheOnlyLocked={cacheLocked}
-      cacheOnlyLockedHint={cacheLockedHint}
-      onCacheOnly={(on) => void setCacheOnly(on)}
       sceneState={state.sceneState}
       onSceneState={(next) => void setSceneState(next)}
       extra={

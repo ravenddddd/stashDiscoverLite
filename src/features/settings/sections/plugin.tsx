@@ -9,7 +9,6 @@
  */
 import { settingBool } from "@/config/settings-registry";
 import {
-  cacheOnlyForced,
   defaultPerformerFilter,
   defaultSceneState,
 } from "@/config/list-preferences";
@@ -27,7 +26,6 @@ import {
   Button,
   faBox,
   faCalendarCheck,
-  faHardDrive,
   faRotate,
   FormattedMessage,
   Icon,
@@ -204,15 +202,8 @@ export function PluginSettingsSection(): unknown {
   );
   const sceneDefault = defaultSceneState(settings);
   const perfFilter = defaultPerformerFilter(settings);
-  const cacheDefault = settingBool(settings, "cachedOnly");
   const ownedDefault = settingBool(settings, "showOwned");
   const ownedLabel = t(ownedDefault ? "dp.owned.shown" : "dp.owned.hidden");
-  // A wanted or ignored default makes every list read the decisions, so the
-  // switch is on and disabled. The label names what the list reads either way;
-  // the disabled state is what says it was not the reader's pick.
-  const cacheForced = cacheOnlyForced(sceneDefault);
-  const cacheOn = cacheForced || cacheDefault;
-  const cacheLabel = t(cacheOn ? "dp.cache.on" : "dp.cache.off");
   const currentAfter = after ?? parseAfterDecision(settings.modalAfter);
 
   return (
@@ -311,26 +302,6 @@ export function PluginSettingsSection(): unknown {
                   }}
                 >
                   <Icon icon={faCalendarCheck} />
-                </Button>
-              </span>
-              <span className="sdl-dp-setting-sep" aria-hidden="true" />
-              <span className="sdl-dp-setting-pair">
-                <span className="sdl-dp-setting-state">{cacheLabel}</span>
-                <Button
-                  variant={cacheOn ? "primary" : "secondary"}
-                  className="sdl-toggle-btn"
-                  data-sdl-cache-toggle=""
-                  aria-pressed={cacheOn}
-                  aria-label={t("dp.settings.readingAria", {
-                    state: cacheLabel,
-                  })}
-                  disabled={cacheForced}
-                  onClick={() => {
-                    save("cachedOnly", !cacheDefault);
-                    reloadDatasets();
-                  }}
-                >
-                  <Icon icon={faHardDrive} />
                 </Button>
               </span>
               <span className="sdl-dp-setting-sep" aria-hidden="true" />

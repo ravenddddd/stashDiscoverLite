@@ -92,12 +92,13 @@ describe("seeding the window and the state", () => {
     sessionState.criteria = [];
     sessionState.releasedOnly = true;
     sessionState.sceneState = "wanted";
-    sessionState.cacheOnly = true;
 
     seedSceneCriteriaFromSession();
 
     expect(criterionValues("released")).toEqual(["released"]);
     expect(criterionValues("scene_state")).toEqual(["wanted"]);
-    expect(criterionValues("cache")).toEqual(["cached"]);
+    // The stored-rows scope has no saved answer: a read implies it, a fresh
+    // list does not carry it.
+    expect(criterionValues("cache")).toBeUndefined();
   });
 });

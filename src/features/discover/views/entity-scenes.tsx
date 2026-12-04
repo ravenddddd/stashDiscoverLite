@@ -75,7 +75,6 @@ export function FilterScenes(props: {
     withSceneSets: true,
     // These rows are the catalog's stored read; there is no source to ask, so
     // the cache scope is not a choice (the toolbar switch says so).
-    hideCache: true,
   });
 
   const items = (props.page?.items ?? []) as unknown as SceneItemLike[];
@@ -160,7 +159,6 @@ export function FilterScenes(props: {
             onZoom={list.setZoom}
             // These rows are the catalog's stored read: the list never asks a
             // source, so the switch is a statement.
-            cacheOnlyLocked
             releasedOnly={props.releasedOnly}
             onReleasedOnly={props.onReleasedOnly}
             includeOwned={includeOwnedOf(filterModel)}

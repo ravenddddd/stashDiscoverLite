@@ -50,13 +50,11 @@ import { cleanup, render } from "@testing-library/react";
 const setSceneState = vi.fn();
 const retryLoad = vi.fn();
 const setReleasedOnly = vi.fn();
-const setCacheOnly = vi.fn();
 const setIncludeOwned = vi.fn();
 vi.mock("@/features/tab/controller", () => ({
   setSceneState: (...args: unknown[]) => setSceneState(...args),
   retryLoad: () => retryLoad(),
   setReleasedOnly: (...args: unknown[]) => setReleasedOnly(...args),
-  setCacheOnly: (...args: unknown[]) => setCacheOnly(...args),
   setIncludeOwned: (...args: unknown[]) => setIncludeOwned(...args),
   setSearchQuery: vi.fn(),
   setZoom: vi.fn(),
@@ -379,13 +377,16 @@ describe("the pane", () => {
     sessionState.searchQuery = "abc";
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
-    const toggle = container.querySelector(
-      "[data-sdl-cache-toggle]"
-    ) as HTMLButtonElement;
-    expect(toggle.disabled).toBe(true);
-    expect(toggle.getAttribute("aria-label")).toBe(
-      "Search needs stored rows: this list reads the cache"
-    );
+    // The stored-rows read is implied by the search; the toolbar says nothing
+    // about it, and the box stays usable for the next term.
+    expect(container.querySelector("[data-sdl-cache-toggle]")).toBeNull();
+    expect(
+      container
+        .querySelector(
+          ".filtered-list-toolbar > .search-term-input .clearable-text-field"
+        )
+        ?.hasAttribute("disabled")
+    ).toBe(false);
     sessionState.searchQuery = "";
   });
 
@@ -435,42 +436,6 @@ describe("the pane", () => {
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
     toggle.click();
     expect(setIncludeOwned).toHaveBeenCalledWith(true);
-  });
-
-  it("toggles cache-only from the toolbar", () => {
-    mountPane();
-    sessionState.cacheOnly = false;
-    renderTabContent();
-    renderUI(React.createElement(TabPane, null));
-
-    const toggle = container.querySelector(
-      "[data-sdl-cache-toggle]"
-    ) as HTMLElement;
-    expect(toggle).not.toBeNull();
-    expect(toggle.getAttribute("aria-pressed")).toBe("false");
-    toggle.click();
-    expect(setCacheOnly).toHaveBeenCalledWith(true);
-  });
-
-  it("locks the cache toggle once the whole list is stored", () => {
-    // A complete filmography is read from the store; there is no source
-    // answer to switch to, so the button states that.
-    mountPane();
-    sessionState.tabStoredWhole = true;
-    sessionState.cachedMissing = [item({ id: "a" })];
-    renderTabContent();
-    renderUI(React.createElement(TabPane, null));
-
-    const toggle = container.querySelector(
-      "[data-sdl-cache-toggle]"
-    ) as HTMLButtonElement;
-    expect(toggle).not.toBeNull();
-    expect(toggle.disabled).toBe(true);
-    expect(toggle.className).toContain("btn-primary");
-    // The reason is the stored list, not a cache-only pick the reader made.
-    expect(toggle.getAttribute("aria-label")).toBe(
-      "Stored whole: this list no longer reads the source"
-    );
   });
 
   it("cycles the tri-state scene filter from the toolbar", () => {

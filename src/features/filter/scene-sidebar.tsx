@@ -33,7 +33,6 @@ import {
   faCalendarCheck,
   faCalendarXmark,
   faCloud,
-  faHardDrive,
   faSatelliteDish,
   Icon,
   React,
@@ -624,7 +623,7 @@ function DurationSection(props: {
  * list share the section over their own option sets.
  */
 function MultiOptionSection(props: {
-  type: "released" | "scene_state" | "cache" | "library";
+  type: "released" | "scene_state" | "library";
   sectionID: string;
   filter: ListFilterModel;
   setFilter: (filter: ListFilterModel) => void;
@@ -644,7 +643,6 @@ function MultiOptionSection(props: {
     if (props.type === "released") {
       return value === "released" ? faCalendarCheck : faCalendarXmark;
     }
-    if (props.type === "cache") return faHardDrive;
     if (props.type === "library") {
       return value === "owned" ? faBox : faCloud;
     }
@@ -706,14 +704,6 @@ export function SceneStateSection(props: {
   );
 }
 
-/** The data scope: the stored rows only, or the source as well. */
-export function CacheSection(props: {
-  filter: ListFilterModel;
-  setFilter: (filter: ListFilterModel) => void;
-}): unknown {
-  return <MultiOptionSection type="cache" sectionID="cache" {...props} />;
-}
-
 /** The library half: owned, missing, or both when neither is picked. */
 export function LibrarySection(props: {
   filter: ListFilterModel;
@@ -763,8 +753,6 @@ export function SceneFilterSections(props: {
   };
   /** Draw the window and state sections (the Discover scenes lists). */
   withSceneSets?: boolean;
-  /** The cache scope is not the reader's to choose on this list. */
-  hideCache?: boolean;
 }): unknown {
   const intl = useIntl();
   return (
@@ -777,9 +765,6 @@ export function SceneFilterSections(props: {
             setFilter={props.setFilter}
           />
           <LibrarySection filter={props.filter} setFilter={props.setFilter} />
-          {props.hideCache ? null : (
-            <CacheSection filter={props.filter} setFilter={props.setFilter} />
-          )}
         </>
       ) : null}
       <EntitySection

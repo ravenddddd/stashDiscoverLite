@@ -154,33 +154,16 @@ describe("renderSettings", () => {
     expect(text).not.toContain("Scan all subscriptions");
   });
 
-  it("locks the cache default while the scene filter default is a decision view", async () => {
-    // A wanted or hidden default makes every list read the decisions, so the
-    // cache row says so instead of offering a switch with no effect.
+  it("keeps the stored-rows scope out of the defaults", async () => {
+    // A decision view, a search or a stored sort decides the scope on its own;
+    // there is no saved cache answer, so the row offers no switch for it.
     stubSettings({ sceneState: "wanted" });
     const content = await renderLoaded();
-    const locked = settingRow(content, "Scene defaults")?.querySelector(
-      "[data-sdl-cache-toggle]"
-    ) as HTMLButtonElement;
-    expect(locked.disabled).toBe(true);
-    expect(locked.className).toContain("btn-primary");
-    // The word still says what the list reads; only the disabled state says
-    // the reader did not pick it.
     expect(
-      locked
-        .closest(".sdl-dp-setting-pair")
-        ?.querySelector(".sdl-dp-setting-state")?.textContent
-    ).toBe("Cached");
-    expect(locked.getAttribute("aria-label")).toBe("Read: Cached");
-
-    // Back to the normal default: the stored cache answer returns.
-    stubSettings({});
-    const plain = await renderLoaded();
-    const live = settingRow(plain, "Scene defaults")?.querySelector(
-      "[data-sdl-cache-toggle]"
-    ) as HTMLButtonElement;
-    expect(live.disabled).toBe(false);
-    expect(live.className).toContain("btn-secondary");
+      settingRow(content, "Scene defaults")?.querySelector(
+        "[data-sdl-cache-toggle]"
+      )
+    ).toBeNull();
   });
 
   it("keeps the integration fields hidden while their control is off", async () => {

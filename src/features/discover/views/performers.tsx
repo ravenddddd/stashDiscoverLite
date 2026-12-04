@@ -20,7 +20,6 @@ import {
 import type { SceneStateFilter } from "@/config/scene-state";
 import {
   defaultPerformerFilter,
-  effectiveCacheOnly,
   effectiveIncludeUpcoming,
   effectiveSceneState,
   effectiveShowOwned,
@@ -276,7 +275,6 @@ export function PerformersView(): unknown {
   const sceneDefaults = {
     includeUpcoming: effectiveIncludeUpcoming(null, settings),
     sceneState: effectiveSceneState(null, settings),
-    cacheOnly: effectiveCacheOnly(null, settings),
     showOwned: effectiveShowOwned(settings),
   };
   // The scenes page's filter stack, with the performer criterion set. The
@@ -345,10 +343,7 @@ export function PerformersView(): unknown {
     }
     // The window and the state come from the same seed every list uses (the
     // performers list carries no cache criterion of its own).
-    next = seedSceneCriteria(next, sceneDefaults, {
-      cache: false,
-      library: false,
-    });
+    next = seedSceneCriteria(next, sceneDefaults, { library: false });
     if (next !== filterModel) applyFilter(next);
     // The model is the render's own; the seed runs once when settings land.
   }, [settings]);

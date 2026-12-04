@@ -7,7 +7,6 @@
  */
 import { type StashBox, getStashBoxes } from "@/data/source-rows";
 import {
-  effectiveCacheOnly,
   effectiveIncludeUpcoming,
   effectiveSceneState,
   effectiveShowOwned,
@@ -163,7 +162,6 @@ export async function loadMissingScenes(): Promise<void> {
     const defaults = {
       includeUpcoming: effectiveIncludeUpcoming(null, settings),
       sceneState: effectiveSceneState(null, settings),
-      cacheOnly: effectiveCacheOnly(null, settings),
       showOwned: effectiveShowOwned(settings),
     };
     let film = filterFromPage(
@@ -521,7 +519,6 @@ export function seedSceneCriteriaFromSession(): void {
     {
       includeUpcoming: !_state.releasedOnly,
       sceneState: _state.sceneState,
-      cacheOnly: _state.cacheOnly,
       showOwned: _state.includeOwned,
     }
   );
@@ -542,7 +539,6 @@ export function syncSceneStateFromCriteria(): void {
     {
       includeUpcoming: false,
       sceneState: _state.sceneState,
-      cacheOnly: _state.cacheOnly,
       showOwned: _state.includeOwned,
     },
     criteriaSeeded(_state.criteria)
@@ -688,7 +684,6 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
     {
       includeUpcoming: false,
       sceneState: _state.sceneState,
-      cacheOnly: false,
       showOwned: _state.includeOwned,
     },
     true

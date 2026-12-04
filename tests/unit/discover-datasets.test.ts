@@ -187,9 +187,11 @@ describe("resolveBase", () => {
 
   it("passes cache-only to the stream read and marks it exhaustive", async () => {
     sessionStorage.clear();
-    configure({
-      readPluginSettings: () => Promise.resolve({ cachedOnly: true }),
-    });
+    // The newest feed is date-descending only: any other order reads the
+    // store, and that scope must reach the request as the cache criterion.
+    pageState.view = "newest";
+    pageState.sortKey = "duration";
+    pageState.sortDir = "desc";
     expect((await resolveBase()).cacheOnly).toBe(true);
     catalogStream.mockResolvedValue(streamResult([sceneRow]));
     const result = await getLatestData({});
@@ -201,6 +203,7 @@ describe("resolveBase", () => {
       })
     );
     expect(result.exhaustive).toBe(true);
+    pageState.sortKey = "date";
   });
 
   it("reads the include-unreleased switch", async () => {

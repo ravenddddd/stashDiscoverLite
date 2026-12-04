@@ -15,7 +15,6 @@ import {
 const defaults = {
   includeUpcoming: false,
   sceneState: "normal" as const,
-  cacheOnly: true,
   showOwned: false,
 };
 
@@ -36,14 +35,16 @@ describe("criteriaSeeded", () => {
 });
 
 describe("seedSceneCriteria", () => {
-  it("fills the window, the state and the cache scope", () => {
+  it("fills the window and the state", () => {
     const seeded = seedSceneCriteria(model(), {
       ...defaults,
       sceneState: "wanted",
     });
     expect(criteriaValuesOf(seeded, "released")).toEqual(["released"]);
     expect(criteriaValuesOf(seeded, "scene_state")).toEqual(["wanted"]);
-    expect(cachedOnlyOf(seeded)).toBe(true);
+    // The stored-rows scope is no one's setting: it rides in the model only
+    // when a read implies it.
+    expect(cachedOnlyOf(seeded)).toBe(false);
   });
 
   it("writes no window when the settings include pre-orders", () => {
@@ -73,11 +74,6 @@ describe("seedSceneCriteria", () => {
     expect(readSceneCriteria(seeded, empty, true).sceneState).toBeNull();
   });
 
-  it("can leave the cache scope alone", () => {
-    const seeded = seedSceneCriteria(model(), defaults, { cache: false });
-    expect(criteriaValuesOf(seeded, "cache")).toBeUndefined();
-  });
-
   it("fills only what the list does not name", () => {
     const existing = setReleasedValues(model(), ["released"]);
     const seeded = seedSceneCriteria(existing, {
@@ -95,7 +91,7 @@ describe("readSceneCriteria", () => {
     const read = readSceneCriteria(model(), defaults, false);
     expect(read.includeUpcoming).toBe(false);
     expect(read.sceneState).toBe("normal");
-    expect(read.cacheOnly).toBe(true);
+    expect(read.cacheOnly).toBe(false);
     expect(read.includeOwned).toBe(false);
   });
 
