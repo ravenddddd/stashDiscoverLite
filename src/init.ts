@@ -11,11 +11,7 @@ import { appUrl, discoverPerformerPath } from "./lib/url";
 import { PLUGIN_VERSION } from "./constants";
 import { installDiscoverEntry } from "./features/discover/nav";
 import { installSettingsCardLink } from "./features/settings-card";
-import {
-  canTurnDiscoverListPage,
-  installDiscoverPage,
-  turnDiscoverListPage,
-} from "./features/discover/index";
+import { installDiscoverPage } from "./features/discover/index";
 import { setupObservers } from "./features/tab/watch";
 import { syncStickyEnv } from "./features/discover/sticky";
 import { reload as reloadDecisions } from "./stores/decisions";
@@ -148,8 +144,8 @@ export function installPlugin(): void {
   // The React pane calls back for the one thing still owned here: opening the
   // scene modal for a card.
   setTabViewHandlers({
-    onCard: (item, element) => {
-      openModal(item as ModalItem, element);
+    onCard: (item) => {
+      openModal(item as ModalItem);
     },
   });
 
@@ -183,11 +179,6 @@ export function installPlugin(): void {
     closed: () => {
       flushPendingDecisionRepaint();
     },
-    // The edge of a page: whichever list registered the card's grid turns it
-    // and hands back the card the dialog opens (the injected tab and the
-    // page's lists register the same way, so the host is not asked).
-    turnPage: (delta, anchor) => turnDiscoverListPage(delta, anchor),
-    canTurn: (delta, anchor) => canTurnDiscoverListPage(delta, anchor),
     toast: (text, options) => {
       toast(text, options);
     },

@@ -15,7 +15,11 @@ import { pluginErrorMessage } from "@/api/plugin-op";
 import { getStashBoxes } from "@/data/source-rows";
 import { catalogDetailToScene } from "@/data/catalog-scene";
 import { modalState } from "./modal-state";
-import { cardItemOf } from "@/lib/card-items";
+import {
+  canTurnListPage,
+  pagerForList,
+  turnListPage,
+} from "@/ui/scene-list/pager";
 import { dedupeUrls } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import {
@@ -73,24 +77,11 @@ export interface ModalActions {
    * the page behind flash under the dialog.
    */
   closed?(): void;
-  /**
-   * Turn the list behind the dialog by one page and hand back the card to
-   * open — the first on the next page, the last on the previous one. Null
-   * when there is no such page. Which list answers is the pager registry's
-   * question (`ui/list-pager`), not the dialog's.
-   */
-  turnPage?(delta: 1 | -1, anchor: Element | null): Promise<Element | null>;
-  /**
-   * Whether that page exists, synchronously — the dialog's arrow stays
-   * enabled at the edge of a page instead of going dead.
-   */
-  canTurn?(delta: 1 | -1, anchor: Element | null): boolean;
   toast(text: string, options?: Record<string, unknown>): void;
 }
 
 interface NavEntry {
   item: ModalItem;
-  el: Element;
   /**
    * The decision kind this card had the first time the dialog saw it.
    *
@@ -156,11 +147,6 @@ function currentDecisionKind(): "wanted" | "ignored" | null {
   return kindOf(endpoint, id);
 }
 
-function itemOf(node: Element): ModalItem | null {
-  const item = cardItemOf(node) as ModalItem | null;
-  return item?.scene ? item : null;
-}
-
 /** `<endpoint>:<scene id>` for an item, empty when it names no scene. */
 function itemKey(item: ModalItem): string {
   const box = item.box as { endpoint?: unknown } | undefined;
@@ -205,60 +191,40 @@ function nextVisible(from: number, delta: 1 | -1): NavEntry | null {
 
 /**
  * The pages the modal can step through are the sibling cards in the same
- * container. Cards and table rows both register their item (`lib/card-items`),
- * so the performer tab, studio tab, discover page and performer modal all work
+ * container. Each surface registers the rows it draws (`ui/scene-list/pager`),
+ * so
+ * the performer tab, studio tab, discover page and performer modal all work
  * without knowing about this.
  */
-function collectNav(anchor: Element | null): void {
+function collectNav(item?: ModalItem): void {
   nav = { list: [], idx: -1 };
-  if (!anchor?.closest) return;
-  // The overview draws its rows as a slick carousel; the other lists are the
-  // shared grid. Both hold sibling cards the dialog can step through.
-  const host =
-    anchor.closest(".sdl-card-grid") ??
-    anchor.closest(".sdl-dp-carousel") ??
-    anchor.closest("tbody");
-  if (!host) return;
+  // The clicked item names its list: every surface registers the items it
+  // draws while it is mounted (`ui/scene-list/pager`).
+  const registered = item ? pagerForList(item)?.items() : null;
+  if (!registered?.length) return;
 
-  // Slick clones the edge slides for its loop; a clone carries no card item
-  // (the property lives on the DOM node, not the copy). A click there maps
-  // back to the slide it cloned, so the dialog still knows where it opened.
-  let anchorNode: Element = anchor;
-  const cloned = anchor.closest(".slick-cloned");
-  if (cloned) {
-    const index = cloned.getAttribute("data-index");
-    const original =
-      index === null
-        ? null
-        : host.querySelector(
-            `.slick-slide[data-index="${index}"]:not(.slick-cloned)`
-          );
-    const card = original?.querySelector(".sdl-scene-card") ?? null;
-    if (card) anchorNode = card;
-  }
-
-  const nodes = host.querySelectorAll(".sdl-scene-card, tr");
-  const list: NavEntry[] = [];
   if (!seenKinds) seenKinds = new Map();
   const seen = seenKinds;
+  const key = item ? itemKey(item) : "";
+  const list: NavEntry[] = [];
   let idx = -1;
-  for (const node of nodes) {
-    // Slick's clones are copies of the edge slides: they carry no item (the
-    // registry is keyed by the original element), and must not be counted.
-    if (node.closest(".slick-cloned")) continue;
-    const item = itemOf(node);
-    if (!item) continue;
-    const key = itemKey(item);
+  for (const entry of registered) {
+    const candidate = entry as ModalItem;
+    if (!candidate?.scene) continue;
+    const entryKey = itemKey(candidate);
     // First sighting wins: a later collection happens after decisions have
     // been written, and would otherwise bless the new kind as the baseline.
-    if (key && !seen.has(key)) seen.set(key, itemKind(item));
-    if (node === anchorNode || node.contains(anchorNode)) idx = list.length;
+    if (entryKey && !seen.has(entryKey)) {
+      seen.set(entryKey, itemKind(candidate));
+    }
+    if (candidate === item) idx = list.length;
     list.push({
-      item,
-      el: node,
-      kind: key ? (seen.get(key) ?? null) : itemKind(item),
+      item: candidate,
+      kind: entryKey ? (seen.get(entryKey) ?? null) : itemKind(candidate),
     });
   }
+  // An equal-but-not-identical item (a rebuilt row) still names its position.
+  if (idx < 0 && key) idx = list.findIndex((e) => itemKey(e.item) === key);
   nav = { list, idx };
 }
 
@@ -275,13 +241,11 @@ export function modalNavStep(delta: number, onExhausted?: () => void): boolean {
   if (!nav.list.length || nav.idx < 0) return false;
   const target = nextVisible(nav.idx, delta < 0 ? -1 : 1);
   if (!target) {
-    // The edge of a page: whichever list registered the card's grid turns it
-    // and hands back the card the dialog opens.
-    const anchor = nav.list[nav.idx]?.el ?? null;
-    const pending = actions?.turnPage
-      ? actions.turnPage(delta < 0 ? -1 : 1, anchor)
-      : null;
-    if (!pending) return false;
+    // The edge of a page: the pager that owns this row turns it and hands
+    // back the row the dialog opens.
+    const current = nav.list[nav.idx]?.item;
+    if (!current) return false;
+    const pending = turnListPage(delta < 0 ? -1 : 1, current);
     // The page turn belongs to the dialog that asked for it: the reader may
     // close it or step to another scene while the list is turning.
     const seq = modalSeq;
@@ -289,8 +253,8 @@ export function modalNavStep(delta: number, onExhausted?: () => void): boolean {
     void pending
       .then((edge) => {
         if (seq !== modalSeq || !modalState.modal) return;
-        const item = edge ? itemOf(edge) : null;
-        if (item) openModal(item, edge);
+        const item = edge as ModalItem | null;
+        if (item) openModal(item);
         else onExhausted?.();
       })
       .catch(() => {
@@ -304,21 +268,18 @@ export function modalNavStep(delta: number, onExhausted?: () => void): boolean {
       });
     return true;
   }
-  openModal(target.item, target.el);
+  openModal(target.item);
   return true;
 }
 
-export function openModal(
-  item: ModalItem,
-  anchor: Element | null = null
-): void {
+export function openModal(item: ModalItem): void {
   // A closed dialog is a new session: the kinds recorded for the previous
   // one mean nothing here. Changes made while a dialog stays open keep them.
   if (!modalState.modal) seenKinds = null;
   const seq = ++modalSeq;
   modalState.modal = item;
   modalState.modalDetail = null;
-  collectNav(anchor);
+  collectNav(item);
 
   const list = (item.images ?? [])
     .map((image) => image?.url)
@@ -358,9 +319,7 @@ export function openModal(
 
   // At the edge of a page the arrows stay live when the list behind the
   // dialog has a neighbouring page to turn to.
-  const anchorEl = nav.idx >= 0 ? (nav.list[nav.idx]?.el ?? null) : null;
-  const canTurn = (delta: 1 | -1): boolean =>
-    actions?.canTurn?.(delta, anchorEl) === true;
+  const canTurn = (delta: 1 | -1): boolean => canTurnListPage(delta, item);
 
   mountSceneModal();
   openSceneModal({

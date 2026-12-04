@@ -1,16 +1,16 @@
+// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 /**
  * The host around a scene card: the parts every list repeats.
  *
  * `SceneCard` is the prop-driven markup; this component owns the shell a
- * surface would otherwise copy — the card ref, the source's own scene URL for
- * a middle click, the duration overlay, and the item the modal reads back
- * (through `lib/card-items`). A surface supplies the view and its open
- * handler and nothing else.
+ * surface would otherwise copy — the source's own scene URL for a middle
+ * click and the duration overlay. The item is not kept on the element: lists
+ * register their rows (`ui/scene-list/pager`). A surface supplies the view
+ * and its open handler and nothing else.
  */
 import { React } from "@/ui/react";
 import { SceneCard } from "@/ui/scene-card";
 import type { SceneCardView } from "@/ui/scene-card-view";
-import { type CardItemRef, setCardItem } from "@/lib/card-items";
 import { boxWebBase } from "@/lib/box-url";
 
 export interface SceneCardHostProps {
@@ -19,8 +19,8 @@ export interface SceneCardHostProps {
   item: unknown;
   /** The source; defaults to the item's `endpoint`. */
   endpoint?: string;
-  /** The card was clicked; `element` is the card's DOM node. */
-  onOpen?(item: unknown, element: HTMLDivElement | null): void;
+  /** The card was clicked. */
+  onOpen?(item: unknown): void;
 }
 
 function sourceOf(item: unknown): {
@@ -40,7 +40,6 @@ function sourceOf(item: unknown): {
 }
 
 export function SceneCardHost(props: SceneCardHostProps): unknown {
-  const cardRef = React.useRef<HTMLDivElement | null>(null);
   const source = sourceOf(props.item);
   const endpoint = props.endpoint ?? source.endpoint;
   const url =
@@ -54,15 +53,7 @@ export function SceneCardHost(props: SceneCardHostProps): unknown {
       endpoint={endpoint}
       url={url}
       durationSeconds={source.duration}
-      onClick={
-        props.onOpen
-          ? () => props.onOpen?.(props.item, cardRef.current)
-          : undefined
-      }
-      elementRef={(element) => {
-        cardRef.current = element;
-        if (element) setCardItem(element, props.item as CardItemRef);
-      }}
+      onClick={props.onOpen ? () => props.onOpen?.(props.item) : undefined}
     />
   );
 }

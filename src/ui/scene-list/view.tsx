@@ -24,8 +24,6 @@ import { StatePanel } from "./state";
 export function SceneGrid(props: {
   zoom?: number;
   className?: string;
-  /** The list's own handle on the grid (the dialog measures its cards). */
-  gridRef?: (element: HTMLDivElement | null) => void;
   children?: unknown;
 }): unknown {
   // The width every card in this grid shares: native's own formula, measured
@@ -33,19 +31,13 @@ export function SceneGrid(props: {
   const [nodeRef, dimension] = useContainerDimensions();
   const zoom = props.zoom ?? 0;
   const width = useCardWidth(dimension.width, zoom, SCENE_ZOOM_WIDTHS);
-  const gridRef = props.gridRef;
-  const setRef = React.useCallback(
-    (element: HTMLDivElement | null): void => {
-      nodeRef.current = element;
-      gridRef?.(element);
-    },
-    [nodeRef, gridRef]
-  );
   return (
     <div
       className={`sdl-card-grid${props.className ? ` ${props.className}` : ""}`}
       data-zoom={String(zoom)}
-      ref={setRef}
+      ref={(element: HTMLDivElement | null) => {
+        nodeRef.current = element;
+      }}
     >
       <CardWidthContext.Provider value={width}>
         {props.children}
@@ -60,12 +52,12 @@ export interface ListTurn {
   turnTo(page: number): Promise<void> | void;
   /** Whether page `page` exists. */
   canTurn(page: number): boolean;
-  /** Whether the card the dialog was opened from belongs to this list. */
-  owns?(anchor: Element | null): boolean;
 }
 
 export function SceneListView(props: {
   toolbar?: unknown;
+  /** The items this page's cards draw, for the dialog's sibling walk. */
+  items?: readonly unknown[];
   /** A one-line notice between the index and the list (errors). */
   notice?: unknown;
   /** The cards' grid — the caller renders the cards. */
@@ -98,8 +90,6 @@ export function SceneListView(props: {
   /** A note under the index (native's `metadataByline`). */
   byline?: unknown;
   onPage(page: number): void;
-  /** The list's grid, for the dialog's page turn (see `ListTurn`). */
-  gridRef?: { current: HTMLDivElement | null };
   /** The dialog's page edges; absent when the list does not offer them. */
   turn?: ListTurn;
   /** The host's pager registry (the Discover page's; see `features/discover/context`). */
@@ -120,10 +110,10 @@ export function SceneListView(props: {
   // mounted rather than on every repaint.
   const pageRef = React.useRef(props.page);
   pageRef.current = props.page;
+  const itemsRef = React.useRef(props.items ?? []);
+  itemsRef.current = props.items ?? [];
   const turnRef = React.useRef(props.turn);
   turnRef.current = props.turn;
-  const gridRef = React.useRef(props.gridRef);
-  gridRef.current = props.gridRef;
   const registerRef = React.useRef(props.registerPager);
   registerRef.current = props.registerPager;
 
@@ -131,11 +121,7 @@ export function SceneListView(props: {
     const register = registerRef.current;
     if (!register) return;
     const unregister = register({
-      owns: (anchor) => {
-        const turn = turnRef.current;
-        if (!turn) return false;
-        return turn.owns ? turn.owns(anchor) : true;
-      },
+      items: () => itemsRef.current,
       canTurn: (delta) => {
         const turn = turnRef.current;
         return !!turn && turn.canTurn(pageRef.current + delta);
@@ -148,14 +134,10 @@ export function SceneListView(props: {
         // The turn repaints inside `flushSync` where the host supports it, so
         // the new page's cards are in the DOM by the time it resolves.
         await turn.turnTo(next);
-        const cards =
-          gridRef.current?.current?.querySelectorAll<HTMLElement>(
-            ".sdl-scene-card"
-          );
-        if (!cards?.length) return null;
-        return delta > 0
-          ? (cards[0] ?? null)
-          : (cards[cards.length - 1] ?? null);
+        // The new page's items are the rows the freshly painted cards draw.
+        const rows = itemsRef.current;
+        if (!rows.length) return null;
+        return delta > 0 ? rows[0] : (rows[rows.length - 1] ?? null);
       },
     });
     return () => {

@@ -31,13 +31,11 @@ export interface SceneListWindow {
    * the controller) and read that window.
    */
   turnTo(page: number): void | Promise<void>;
-  /** The card the dialog was opened from belongs to this list. */
-  owns?(anchor: Element | null): boolean;
   /** Repaint inside `flushSync` once the turn's rows are on screen. */
   repaint?(): void;
   /**
    * The whole turn, when the surface reads through a controller (the injected
-   * tab): its `canTurn` and `owns` are the controller's, not derived here.
+   * tab): its `canTurn` is the controller's, not derived here.
    */
   turn?: ListTurn;
 }
@@ -46,8 +44,6 @@ export interface SceneListHandles {
   /** The grid's zoom step, shared by the toolbar and the cards. */
   zoom: number;
   setZoom(zoom: number): void;
-  /** The grid element the dialog measures its cards through. */
-  gridRef: { current: HTMLDivElement | null };
   /** Props for `SceneListView`, common to every list. */
   viewProps: {
     page: number;
@@ -58,7 +54,6 @@ export interface SceneListHandles {
     loading?: boolean;
     error?: string | null;
     empty?: string;
-    gridRef: { current: HTMLDivElement | null };
     turn: ListTurn;
     registerPager: typeof registerListPager;
     onPage(page: number): void;
@@ -67,7 +62,6 @@ export interface SceneListHandles {
 
 export function useSceneList(window: SceneListWindow): SceneListHandles {
   const [zoom, setZoom] = React.useState(1);
-  const gridRef = React.useRef<HTMLDivElement | null>(null);
   const pageRef = React.useRef(window.page);
   pageRef.current = window.page;
 
@@ -77,13 +71,11 @@ export function useSceneList(window: SceneListWindow): SceneListHandles {
       await window.turnTo(next);
       flushSyncWork(() => window.repaint?.());
     },
-    owns: window.owns,
   };
 
   return {
     zoom,
     setZoom,
-    gridRef,
     viewProps: {
       page: window.page,
       perPage: window.perPage,
@@ -93,7 +85,6 @@ export function useSceneList(window: SceneListWindow): SceneListHandles {
       loading: window.loading,
       error: window.error,
       empty: window.empty,
-      gridRef,
       turn,
       registerPager: registerListPager,
       onPage: (next) => {

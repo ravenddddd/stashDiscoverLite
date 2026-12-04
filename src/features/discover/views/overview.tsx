@@ -25,6 +25,7 @@ import { pageState as state } from "../state";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 
 import type { MiniCardOptions } from "../ui/mini-card";
+import { useListItems } from "@/ui/scene-list/pager";
 import { CardCarousel, PerformerCarousel } from "../ui/carousel";
 import { errText, StateBox } from "../ui/status";
 
@@ -144,6 +145,7 @@ function SubscribedScenes(): unknown {
   const data = state.d.subscribed as SubscribedData | undefined;
   const errors = state.err as Record<string, unknown>;
   const items = (data?.items || []) as unknown as SceneItem[];
+  useListItems(items);
   return (
     <Section
       mod="scene.subscribed"
@@ -179,6 +181,7 @@ function LatestScenes(): unknown {
   const data = state.d.newest as NewestData | undefined;
   const errors = state.err as Record<string, unknown>;
   const items = (data?.items || []) as unknown as SceneItem[];
+  useListItems(items);
   return (
     <Section
       mod="scene.latest"
@@ -214,6 +217,7 @@ function TrendingScenes(): unknown {
   const data = state.d.trending as TrendingData | undefined;
   const errors = state.err as Record<string, unknown>;
   const items = (data?.items || []) as unknown as SceneItem[];
+  useListItems(items);
   return (
     <Section
       mod="scene.trending"

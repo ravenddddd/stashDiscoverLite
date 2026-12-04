@@ -116,7 +116,7 @@ describe("the list shell", () => {
   it("registers the list for the dialog's page edges", async () => {
     let pager: ListPager | null = null;
     const turnTo = vi.fn();
-    const gridRef: { current: HTMLDivElement | null } = { current: null };
+    const items = ["a", "b", "c"];
     const view = render(
       React.createElement(
         SceneListView,
@@ -124,8 +124,8 @@ describe("the list shell", () => {
           page: 2,
           perPage: 1,
           total: 3,
+          items,
           onPage: vi.fn(),
-          gridRef,
           registerPager: (registered: ListPager) => {
             pager = registered;
             return () => {
@@ -139,11 +139,7 @@ describe("the list shell", () => {
         },
         React.createElement(
           SceneGrid,
-          {
-            gridRef: (element: HTMLDivElement | null) => {
-              gridRef.current = element;
-            },
-          },
+          {},
           [1, 2, 3].map((n) =>
             React.createElement(
               "div",
@@ -158,14 +154,16 @@ describe("the list shell", () => {
     expect(pager).not.toBeNull();
     const registered = pager as unknown as ListPager;
     // Page 2 of 3: both edges exist, and the turn names the page.
-    expect(registered.canTurn(1)).toBe(true);
-    expect(registered.canTurn(-1)).toBe(true);
-    const next = await registered.turn(1);
+    expect(registered.canTurn?.(1)).toBe(true);
+    expect(registered.canTurn?.(-1)).toBe(true);
+    const next = await registered.turn?.(1);
     expect(turnTo).toHaveBeenCalledWith(3);
-    expect(next?.textContent).toBe("1");
+    // The edge of the next page is the first item this list draws there.
+    expect(next).toBe("a");
 
-    // Without `owns`, the list owns every card on the page.
-    expect(registered.owns(null)).toBe(true);
+    // The list answers with the rows it registered.
+    expect(registered.items()).toContain("b");
+    expect(registered.items()).not.toContain("z");
 
     view.unmount();
     expect(pager).toBeNull();
@@ -190,18 +188,20 @@ describe("the list shell", () => {
     );
 
     const registered = pager as unknown as ListPager;
-    expect(registered.canTurn(-1)).toBe(false);
-    await expect(registered.turn(-1)).resolves.toBeNull();
+    expect(registered.canTurn?.(-1)).toBe(false);
+    await expect(registered.turn?.(-1)).resolves.toBeNull();
   });
 
-  it("lets a list say which cards are its own", async () => {
+  it("owns the rows it registered", async () => {
     let pager: ListPager | null = null;
     const mine = { id: "mine" };
+    const other = { id: "other" };
     render(
       React.createElement(SceneListView, {
         page: 1,
         perPage: 40,
         total: 1,
+        items: [mine],
         onPage: vi.fn(),
         registerPager: (registered: ListPager) => {
           pager = registered;
@@ -209,15 +209,12 @@ describe("the list shell", () => {
         turn: {
           canTurn: () => false,
           turnTo: vi.fn(),
-          owns: (anchor: Element | null) =>
-            (anchor as { __sdlItem?: unknown } | null)?.__sdlItem === mine,
         },
       })
     );
 
     const registered = pager as unknown as ListPager;
-    const anchor = { __sdlItem: mine } as unknown as Element;
-    expect(registered.owns(anchor)).toBe(true);
-    expect(registered.owns(null)).toBe(false);
+    expect(registered.items()).toContain(mine);
+    expect(registered.items()).not.toContain(other);
   });
 });

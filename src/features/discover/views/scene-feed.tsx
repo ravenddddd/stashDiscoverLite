@@ -374,6 +374,7 @@ function SceneFeedList(props: {
       {modeTabs}
       <SceneListView
         {...list.viewProps}
+        items={rows}
         tags={filterKit.tags}
         sidebar={filterKit.sidebar}
         sidebarOpen={filterKit.sidebarOpen}
@@ -441,13 +442,7 @@ function SceneFeedList(props: {
           pageActions().ensureData([props.view]);
         }}
       >
-        <SceneGrid
-          zoom={list.zoom}
-          className="sdl-native-grid"
-          gridRef={(element) => {
-            list.gridRef.current = element;
-          }}
-        >
+        <SceneGrid zoom={list.zoom} className="sdl-native-grid">
           {rows.map((item, index) => (
             <DiscoverSceneCard
               key={`${String(

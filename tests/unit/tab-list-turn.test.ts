@@ -63,19 +63,4 @@ describe("the tab's list turn", () => {
 
     await expect(tabListTurn().turnTo(3)).rejects.toThrow();
   });
-
-  it("owns only the cards inside the pane", () => {
-    const pane = document.createElement("div");
-    pane.className = "sdl-tab-pane";
-    const card = document.createElement("div");
-    card.className = "sdl-scene-card";
-    pane.appendChild(card);
-    const outside = document.createElement("div");
-    outside.className = "sdl-scene-card";
-
-    const turn = tabListTurn();
-    expect(turn.owns?.(card)).toBe(true);
-    expect(turn.owns?.(outside)).toBe(false);
-    expect(turn.owns?.(null)).toBe(false);
-  });
 });

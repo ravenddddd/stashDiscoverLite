@@ -158,7 +158,8 @@ export function publishTabView(
 
 export interface TabViewHandlers {
   /** A card click opens the scene modal. */
-  onCard(item: unknown, element: Element | null): void;
+  /** A card was clicked; the scene dialog opens it. */
+  onCard(item: unknown): void;
 }
 
 let handlers: Partial<TabViewHandlers> = {};

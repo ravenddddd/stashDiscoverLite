@@ -14,7 +14,6 @@ import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/features/discover/state";
 import { setPageActions } from "@/features/discover/context";
 import { DiscoverSceneCard } from "@/features/discover/render/scene-cards";
-import { cardItemOf } from "@/lib/card-items";
 
 const repaint = vi.fn();
 
@@ -78,7 +77,7 @@ function card(itemValue: ReturnType<typeof item>): HTMLElement {
 }
 
 describe("DiscoverSceneCard", () => {
-  it("renders the native card and keeps the item marker for the modal", () => {
+  it("renders the native card", () => {
     const grid = card(item("a"));
     const element = grid.querySelector(".sdl-scene-card") as HTMLElement;
     expect(element).not.toBeNull();
@@ -86,7 +85,6 @@ describe("DiscoverSceneCard", () => {
     expect(
       element.querySelector(".video-section.thumbnail-section")
     ).not.toBeNull();
-    expect(cardItemOf(element)).toBeDefined();
   });
 
   it("marks an in-library scene with the box, not a decision", () => {

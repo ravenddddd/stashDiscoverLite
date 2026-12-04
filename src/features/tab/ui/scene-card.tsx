@@ -16,26 +16,18 @@ function TabSceneCard({ entry }: { entry: CardEntry }): unknown {
     <SceneCardHost
       view={entry.view}
       item={entry.item}
-      onOpen={(item, element) => getTabViewHandlers().onCard?.(item, element)}
+      onOpen={(item) => getTabViewHandlers().onCard?.(item)}
     />
   );
 }
 
-export function SceneGrid(props: {
-  /** The grid element, for the scene dialog's page turn (`ui/scene-list`). */
-  gridRef?: { current: HTMLDivElement | null };
-}): unknown {
+export function SceneGrid(): unknown {
   const state = useTabView((view) => view.cards);
 
   if (!state.visible) return null;
 
   return (
-    <SharedSceneGrid
-      zoom={state.zoom}
-      gridRef={(element) => {
-        if (props.gridRef) props.gridRef.current = element;
-      }}
-    >
+    <SharedSceneGrid zoom={state.zoom}>
       {state.cards.map((entry) => (
         <TabSceneCard key={entry.key} entry={entry} />
       ))}

@@ -14,7 +14,6 @@
 import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
 import type { SceneStateFilter } from "@/config/scene-state";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
-import { cardItemOf } from "@/lib/card-items";
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { pageSize, pageState, setPageSize } from "../state";
@@ -98,11 +97,6 @@ export function FilterScenes(props: {
     }
   }, [props.page, pageState.page, totalPages]);
 
-  // A performer page can mount this list once per tab, so `owns` compares the
-  // card's item with this list's own — the dialog then turns the page it
-  // belongs to.
-  const itemsRef = React.useRef(items);
-  itemsRef.current = items;
   const list = useSceneList({
     page: current,
     pages: totalPages,
@@ -114,16 +108,13 @@ export function FilterScenes(props: {
     error: props.error ?? null,
     turnTo: (next) => props.onPage(next),
     repaint: () => pageActions().render(),
-    owns: (anchor) => {
-      const item: unknown = cardItemOf(anchor);
-      return !!item && itemsRef.current.some((entry) => entry === item);
-    },
   });
 
   return (
     <>
       <SceneListView
         {...list.viewProps}
+        items={items}
         tags={filterKit.tags}
         sidebar={filterKit.sidebar}
         sidebarOpen={filterKit.sidebarOpen}
@@ -171,13 +162,7 @@ export function FilterScenes(props: {
           />
         }
       >
-        <SceneGrid
-          zoom={list.zoom}
-          className="sdl-native-grid"
-          gridRef={(element) => {
-            list.gridRef.current = element;
-          }}
-        >
+        <SceneGrid zoom={list.zoom} className="sdl-native-grid">
           {items.map((item, index) => (
             <DiscoverSceneCard
               key={`${String((item as { endpoint?: string }).endpoint)}:${String(

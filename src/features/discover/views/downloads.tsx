@@ -266,18 +266,15 @@ function Row(props: {
     // in-library branch and opens that record directly, without relying on
     // the source link the import may not have written.
     const localId = String(row.local_id || "");
-    openModal(
-      {
-        endpoint: parts.endpoint,
-        // The details block draws its source row only when the item names
-        // the box; the ledger's `source` is the torrent's, not the box name.
-        boxName: boxNameForEndpoint(parts.endpoint),
-        scene: { id: parts.sceneId, title: row.title },
-        images: cover ? [{ url: cover }] : [],
-        ...(localId ? { state: "owned", localId } : {}),
-      },
-      null
-    );
+    openModal({
+      endpoint: parts.endpoint,
+      // The details block draws its source row only when the item names
+      // the box; the ledger's `source` is the torrent's, not the box name.
+      boxName: boxNameForEndpoint(parts.endpoint),
+      scene: { id: parts.sceneId, title: row.title },
+      images: cover ? [{ url: cover }] : [],
+      ...(localId ? { state: "owned", localId } : {}),
+    });
   };
 
   const removeTracking = (): void => {

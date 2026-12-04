@@ -171,13 +171,7 @@ export function SearchPane(props: {
     body = <StateBox kind="empty" message={t("dp.search.noMatch")} />;
   } else {
     body = (
-      <SceneGrid
-        zoom={list.zoom}
-        className="sdl-native-grid"
-        gridRef={(element) => {
-          list.gridRef.current = element;
-        }}
-      >
+      <SceneGrid zoom={list.zoom} className="sdl-native-grid">
         {slice.map((item, index) => (
           <DiscoverSceneCard
             key={`${String((item as { endpoint?: string }).endpoint)}:${String(
@@ -193,7 +187,7 @@ export function SearchPane(props: {
   return (
     <>
       {props.modeTabs}
-      <SceneListView {...list.viewProps} toolbar={toolbar}>
+      <SceneListView {...list.viewProps} items={slice} toolbar={toolbar}>
         {body}
       </SceneListView>
     </>

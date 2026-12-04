@@ -5,7 +5,7 @@
  * screen; the late answer must be dropped, not painted over the new one.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { setCardItem } from "@/lib/card-items";
+import { registerListPager } from "@/ui/scene-list/pager";
 
 const ENDPOINT = "https://box.test/graphql";
 
@@ -173,34 +173,21 @@ describe("the refresh's stale guard", () => {
 
 describe("the end of the list", () => {
   it("says so when the page behind has nothing after the last card", async () => {
-    const grid = document.createElement("div");
-    grid.className = "sdl-card-grid";
-    const card = document.createElement("div");
-    card.className = "sdl-scene-card";
-    const anchor = document.createElement("span");
-    card.appendChild(anchor);
-    grid.appendChild(card);
-    document.body.appendChild(grid);
-    const item = {
-      endpoint: "https://box.test/graphql",
+    const item: ModalItem = {
+      endpoint: ENDPOINT,
       scene: { id: "last" },
       images: [],
-    } as unknown as ModalItem;
-    setCardItem(card, item);
-
+    };
     const turnPage = vi.fn(() => Promise.resolve(null));
-    installModalController({
-      ignore: () => undefined,
-      want: () => undefined,
-      closed: () => undefined,
-      toast: () => undefined,
-      turnPage,
+    const unregister = registerListPager({
+      items: () => [item],
       canTurn: () => true,
+      turn: turnPage,
     });
     api.catalogScene.mockResolvedValue(null);
     api.sceneShots.mockResolvedValue(null);
     try {
-      openModal(item, anchor);
+      openModal(item);
       await flush();
 
       const exhausted = vi.fn();
@@ -209,39 +196,27 @@ describe("the end of the list", () => {
       expect(turnPage).toHaveBeenCalled();
       expect(exhausted).toHaveBeenCalled();
     } finally {
-      grid.remove();
+      unregister();
     }
   });
 });
 
 describe("a failed page turn", () => {
   it("runs the nothing-left answer instead of swallowing the error", async () => {
-    const grid = document.createElement("div");
-    grid.className = "sdl-card-grid";
-    const card = document.createElement("div");
-    card.className = "sdl-scene-card";
-    const anchor = document.createElement("span");
-    card.appendChild(anchor);
-    grid.appendChild(card);
-    document.body.appendChild(grid);
-    const item = {
+    const item: ModalItem = {
       endpoint: ENDPOINT,
       scene: { id: "last" },
       images: [],
-    } as unknown as ModalItem;
-    setCardItem(card, item);
-    installModalController({
-      ignore: () => undefined,
-      want: () => undefined,
-      closed: () => undefined,
-      toast: () => undefined,
-      turnPage: () => Promise.reject(new Error("read failed")),
+    };
+    const unregister = registerListPager({
+      items: () => [item],
       canTurn: () => true,
+      turn: () => Promise.reject(new Error("read failed")),
     });
     api.catalogScene.mockResolvedValue(null);
     api.sceneShots.mockResolvedValue(null);
     try {
-      openModal(item, anchor);
+      openModal(item);
       await flush();
 
       const exhausted = vi.fn();
@@ -249,42 +224,12 @@ describe("a failed page turn", () => {
       await flush();
       expect(exhausted).toHaveBeenCalled();
     } finally {
-      grid.remove();
+      unregister();
     }
   });
 });
 
 describe("a page turn in flight", () => {
-  function cardWith(
-    item: ModalItem,
-    anchor = false
-  ): {
-    grid: HTMLDivElement;
-    node: HTMLElement;
-  } {
-    const grid = document.createElement("div");
-    grid.className = "sdl-card-grid";
-    const card = document.createElement("div");
-    card.className = "sdl-scene-card";
-    setCardItem(card, item);
-    const point = document.createElement("span");
-    card.appendChild(point);
-    grid.appendChild(card);
-    document.body.appendChild(grid);
-    return { grid, node: anchor ? point : card };
-  }
-
-  function installTurn(turnPage: () => Promise<Element | null>): void {
-    installModalController({
-      ignore: () => undefined,
-      want: () => undefined,
-      closed: () => undefined,
-      toast: () => undefined,
-      turnPage,
-      canTurn: () => true,
-    });
-  }
-
   function item(id: string): ModalItem {
     return {
       endpoint: ENDPOINT,
@@ -297,21 +242,24 @@ describe("a page turn in flight", () => {
     api.catalogScene.mockResolvedValue(null);
     api.sceneShots.mockResolvedValue(null);
     const last = item("last");
-    const { grid, node } = cardWith(last, true);
-    const gate = deferred<Element | null>();
-    installTurn(() => gate.promise);
+    const gate = deferred<unknown>();
+    const unregister = registerListPager({
+      items: () => [last],
+      canTurn: () => true,
+      turn: () => gate.promise as Promise<unknown>,
+    });
     try {
-      openModal(last, node);
+      openModal(last);
       await flush();
 
       expect(modalNavStep(1)).toBe(true);
       closeModal();
-      gate.resolve(cardWith(item("edge")).node);
+      gate.resolve(item("edge"));
       await flush();
 
       expect(modalState.modal).toBeNull();
     } finally {
-      grid.remove();
+      unregister();
     }
   });
 
@@ -320,23 +268,26 @@ describe("a page turn in flight", () => {
     api.sceneShots.mockResolvedValue(null);
     const last = item("last");
     const other = item("other");
-    const { grid, node } = cardWith(last, true);
-    const gate = deferred<Element | null>();
-    installTurn(() => gate.promise);
+    const gate = deferred<unknown>();
+    const unregister = registerListPager({
+      items: () => [last],
+      canTurn: () => true,
+      turn: () => gate.promise as Promise<unknown>,
+    });
     try {
-      openModal(last, node);
+      openModal(last);
       await flush();
       expect(modalNavStep(1)).toBe(true);
 
       // The reader opens another scene before the list answers.
       openModal(other);
       await flush();
-      gate.resolve(cardWith(item("edge")).node);
+      gate.resolve(item("edge"));
       await flush();
 
       expect(modalState.modal).toBe(other);
     } finally {
-      grid.remove();
+      unregister();
     }
   });
 });
@@ -421,6 +372,34 @@ describe("Back while the native lightbox is open", () => {
     } finally {
       lightbox.remove();
       modalState.modal = null;
+    }
+  });
+});
+
+describe("a registered list", () => {
+  it("walks its items without reading the DOM", async () => {
+    // A surface that registered its items needs no grid in the document: the
+    // dialog asks the registry for the list the opened item belongs to.
+    const a: ModalItem = { endpoint: ENDPOINT, scene: { id: "a" } };
+    const b: ModalItem = { endpoint: ENDPOINT, scene: { id: "b" } };
+    const unregister = registerListPager({ items: () => [a, b] });
+    api.catalogScene.mockResolvedValue(null);
+    api.sceneShots.mockResolvedValue(null);
+    try {
+      openModal(a);
+      await flush();
+
+      expect(modalNavStep(1)).toBe(true);
+      await flush();
+      expect(modalState.modal).toBe(b);
+
+      // The end of the registered list: the step asks for a page that no
+      // pager can turn, and the dialog stays on the last row.
+      expect(modalNavStep(1)).toBe(true);
+      await flush();
+      expect(modalState.modal).toBe(b);
+    } finally {
+      unregister();
     }
   });
 });

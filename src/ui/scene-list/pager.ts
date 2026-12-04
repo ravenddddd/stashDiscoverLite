@@ -1,27 +1,28 @@
 /**
- * A paginated list, as the scene dialog sees it, and the registry of them.
+ * The card lists on screen, as the scene dialog sees them, and the registry.
  *
- * The dialog can walk its sibling cards; when it reaches the edge of a page it
- * asks the list that owns them to turn one — the first card of the next page
- * or the last of the previous one. Each list registers one while it is
- * mounted (`ui/scene-list` builds it from the caller's `turn`), and `owns`
- * says whether a card belongs to it, because a page can mount more than one
- * (the performer page's two tabs).
+ * A list registers the rows it draws while it is mounted. The dialog asks the
+ * registry for the list a clicked row belongs to, walks that list's rows, and
+ * at a page edge asks the same list to turn one — so a surface registers once
+ * and answers both questions. A surface with no paging of its own (the
+ * overview's carousel) registers its rows and leaves the turn out.
  *
  * The registry lives here rather than on the Discover page so the injected
  * tab can register the same way: whichever surface drew the cards answers,
  * and the dialog never has to know where it was opened.
  */
+import { React } from "@/ui/react";
+
 export interface ListPager {
-  /** Whether the card the dialog was opened from belongs to this list. */
-  owns(anchor: Element | null): boolean;
+  /** The rows this list draws, in order. */
+  items(): readonly unknown[];
   /** Whether a neighbouring page exists in that direction. */
-  canTurn(delta: 1 | -1): boolean;
-  /** Turn the page and hand back the card to open, or null at the end. */
-  turn(delta: 1 | -1): Promise<Element | null>;
+  canTurn?(delta: 1 | -1): boolean;
+  /** Turn the page and hand back the row to open, or null at the end. */
+  turn?(delta: 1 | -1): Promise<unknown | null>;
 }
 
-/** The paginated lists mounted right now. */
+/** The card lists mounted right now. */
 const pagers: ListPager[] = [];
 
 /** Registers a list while it is mounted; the returned call unregisters it. */
@@ -33,20 +34,41 @@ export function registerListPager(pager: ListPager): () => void {
   };
 }
 
-/** Whether the list that owns `anchor` has a neighbouring page. */
-export function canTurnListPage(
-  delta: 1 | -1,
-  anchor: Element | null
-): boolean {
-  const pager = pagers.find((entry) => entry.owns(anchor));
-  return pager?.canTurn(delta) ?? false;
+/** The list holding `item`, or null when no mounted list does. */
+export function pagerForList(item: unknown): ListPager | null {
+  for (const pager of pagers) {
+    if (pager.items().includes(item)) return pager;
+  }
+  return null;
 }
 
-/** Turn the page of the list the dialog was opened from. */
+/** Whether the list holding `item` has a neighbouring page. */
+export function canTurnListPage(delta: 1 | -1, item: unknown): boolean {
+  return pagerForList(item)?.canTurn?.(delta) === true;
+}
+
+/** Turn the page of the list holding `item`. */
 export async function turnListPage(
   delta: 1 | -1,
-  anchor: Element | null
-): Promise<Element | null> {
-  const pager = pagers.find((entry) => entry.owns(anchor));
-  return pager ? pager.turn(delta) : null;
+  item: unknown
+): Promise<unknown | null> {
+  const pager = pagerForList(item);
+  return pager?.turn ? pager.turn(delta) : null;
+}
+
+/**
+ * Registers rows for a surface that has no page turns of its own.
+ *
+ * The array is read through a ref, so the registration (once) follows the
+ * latest render's rows.
+ */
+export function useListItems(
+  items: readonly unknown[] | null | undefined
+): void {
+  const ref = React.useRef(items);
+  ref.current = items;
+  React.useEffect(
+    () => registerListPager({ items: () => ref.current ?? [] }),
+    []
+  );
 }

@@ -84,7 +84,14 @@ export function TabPane(): unknown {
   const footer = useTabView((view) => view.footer);
   // A server-paged window can come up short (the store holds only so many
   // rows); the index's range has to end where the cards do.
-  const cardsOnPage = useTabView((view) => view.cards.cards.length);
+  const cardRows = useTabView((view) => view.cards.cards);
+  const cardsOnPage = cardRows.length;
+  // The dialog walks the page's cards; the items are the same rows the cards
+  // were built from.
+  const items = React.useMemo(
+    () => cardRows.map((card) => card.item),
+    [cardRows]
+  );
   // The toolbar slice is published by the renderer; before the first pass it
   // is not there, and the session's own source answers.
   const sourceEndpoint = useTabView(
@@ -151,6 +158,7 @@ export function TabPane(): unknown {
     <>
       <SceneListView
         {...list.viewProps}
+        items={items}
         toolbar={<TabToolbar filterButton={kit.button} />}
         tags={kit.tags}
         sidebar={kit.sidebar}
@@ -176,7 +184,7 @@ export function TabPane(): unknown {
           ) : null
         }
       >
-        <SceneGrid gridRef={list.gridRef} />
+        <SceneGrid />
       </SceneListView>
       {/* Outside the list: the shell drops its children while a read runs or
           the list is empty, and a dialog waiting on that render would open

@@ -60,7 +60,7 @@ export function DiscoverSceneCard({
       view={viewFor(item, zoom)}
       item={item}
       endpoint={item.endpoint}
-      onOpen={(entry, element) => openModal(entry as SceneItem, element)}
+      onOpen={(entry) => openModal(entry as SceneItem)}
     />
   );
 }
