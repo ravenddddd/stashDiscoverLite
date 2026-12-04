@@ -377,7 +377,7 @@
   "dp.settings.overviewScene": "场景",
   "dp.settings.overviewPerformer": "演员",
   "dp.settings.overviewEmpty": "没有分区：总览将是空的。",
-  "dp.settings.cards": "卡片",
+  "dp.settings.browsing": "浏览",
   "dp.settings.cardRibbon": "卡片角标",
   "dp.settings.cardRibbonHint": "场景卡角落显示哪个状态，以及优先级顺序。popover 里的标记始终全部显示。",
   "dp.settings.cardRibbonEdit": "编辑…",

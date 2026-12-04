@@ -377,7 +377,7 @@
   "dp.settings.overviewScene": "シーン",
   "dp.settings.overviewPerformer": "出演者",
   "dp.settings.overviewEmpty": "モジュールがありません：概要は空になります。",
-  "dp.settings.cards": "カード",
+  "dp.settings.browsing": "閲覧",
   "dp.settings.cardRibbon": "カードのリボン",
   "dp.settings.cardRibbonHint": "カードの隅に表示する状態とその優先順位。ポップオーバーには常にすべてのマークが表示されます。",
   "dp.settings.cardRibbonEdit": "編集…",

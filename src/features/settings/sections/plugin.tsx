@@ -287,6 +287,11 @@ export function PluginSettingsSection(): unknown {
           }}
         />
 
+        {note ? <Setting heading="">{note}</Setting> : null}
+      </SettingSection>
+      {/* How the plugin reads: the lists' opening filters, what a mark does,
+          and the two layouts the pages draw from. */}
+      <SettingSection heading={t("dp.settings.browsing")}>
         <Setting heading={t("dp.settings.sceneDefaults")}>
           {/* One row of scene defaults: the unreleased toggle, the read source
             and the scene filter's default state. */}
@@ -453,10 +458,7 @@ export function PluginSettingsSection(): unknown {
             save("overviewLayout", JSON.stringify(entries));
           }}
         />
-        {note ? <Setting heading="">{note}</Setting> : null}
-      </SettingSection>
-      {/* What the scene card's one ribbon slot says, and in what order. */}
-      <SettingSection heading={t("dp.settings.cards")}>
+        {/* What the scene card's one ribbon slot says, and in what order. */}
         <CardRibbonSetting
           raw={settings.cardRibbon}
           onSave={(entries) => {

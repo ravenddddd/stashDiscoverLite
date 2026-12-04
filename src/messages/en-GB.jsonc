@@ -381,7 +381,7 @@
   "dp.settings.overviewScene": "Scene",
   "dp.settings.overviewPerformer": "Performer",
   "dp.settings.overviewEmpty": "No modules: the overview will be empty.",
-  "dp.settings.cards": "Card",
+  "dp.settings.browsing": "Browsing",
   "dp.settings.cardRibbon": "Card ribbon",
   "dp.settings.cardRibbonHint": "Which status the card's corner shows, and in what order. The popover lists every mark either way.",
   "dp.settings.cardRibbonEdit": "Edit…",
