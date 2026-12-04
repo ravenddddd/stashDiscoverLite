@@ -180,3 +180,50 @@ def require_enabled(cfg):
         raise PluginError("whisparr.disabled")
     if not configured(cfg):
         raise PluginError("whisparr.notConfigured")
+
+
+def movies(cfg, timeout=DEFAULT_TIMEOUT):
+    """`GET /movie`: every movie, for the poller's one-request pass."""
+    return _list(cfg, "/movie", timeout=timeout)
+
+
+def queue(cfg, timeout=DEFAULT_TIMEOUT):
+    """`GET /queue`: the active downloads, newest first.
+
+    Unlike `/movie`, the queue answers a paged resource (`{page, records}`),
+    so its entries are unwrapped here; the caller sees one list.
+    """
+    data = call(
+        cfg,
+        "GET",
+        "/queue?page=1&pageSize=200&includeMovie=false",
+        timeout=timeout,
+    )
+    if isinstance(data, dict):
+        data = data.get("records")
+    if not isinstance(data, list):
+        raise PluginError("whisparr.badResponse", status=200)
+    return [entry for entry in data if isinstance(entry, dict)]
+
+
+def remove_queue_entry(cfg, queue_id, timeout=DEFAULT_TIMEOUT):
+    """Cancel one queue entry: remove it from the client and blocklist it."""
+    wanted = urllib.parse.quote(str(queue_id or "").strip(), safe="")
+    if not wanted:
+        return None
+    return call(
+        cfg,
+        "DELETE",
+        "/queue/{}?removeFromClient=true&blocklist=true".format(wanted),
+        timeout=timeout,
+    )
+
+
+def set_monitored(cfg, movie_id, monitored, timeout=DEFAULT_TIMEOUT):
+    """Turn a movie's monitoring on or off, keeping the rest of the record."""
+    found = movie(cfg, movie_id, timeout=timeout)
+    if not found:
+        return None
+    wanted = urllib.parse.quote(str(movie_id or "").strip(), safe="")
+    found["monitored"] = bool(monitored)
+    return call(cfg, "PUT", "/movie/" + wanted, found, timeout=timeout)

@@ -75,3 +75,17 @@ export function whisparrPush(input: {
     code: input.code,
   });
 }
+
+export type WhisparrAction = "cancel" | "retry";
+
+/** Cancel or retry one Whisparr row (the downloads page's own controls). */
+export function whisparrAct(
+  sceneKey: string,
+  action: WhisparrAction
+): Promise<{ state: string }> {
+  return runPluginOp<{ state: string }>({
+    mode: "whisparr_action",
+    scene_key: sceneKey,
+    action,
+  });
+}

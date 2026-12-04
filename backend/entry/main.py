@@ -43,6 +43,7 @@ MODES = {
     "test_downloader": ("backend.ops.diagnostics", "downloader_check"),
     "test_whisparr": ("backend.ops.whisparr", "test"),
     "push_whisparr": ("backend.ops.whisparr", "push"),
+    "whisparr_action": ("backend.ops.whisparr", "action"),
     "indexers": ("backend.ops.jackett_ops", "indexers"),
     "caps": ("backend.ops.jackett_ops", "caps"),
     "store": (None, "_store"),

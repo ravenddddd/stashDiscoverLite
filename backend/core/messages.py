@@ -84,6 +84,8 @@ PARAMS = {
     "whisparr.sceneMissing": (),
     "whisparr.notStashdb": (),
     "whisparr.movieMissing": (),
+    "whisparr.rowMissing": (),
+    "whisparr.actionUnknown": ("action",),
     # Connection test: Transmission.
     "transmission.missing": (),
     "transmission.ready": ("host", "version"),

@@ -29,6 +29,15 @@ vi.mock("@/api/downloads", () => ({
   startImport: (...args: unknown[]) => api.start(...args),
 }));
 
+const whisparrApi = vi.hoisted(() => ({ act: vi.fn() }));
+vi.mock("@/api/whisparr", () => ({
+  whisparrAct: (...args: unknown[]) => whisparrApi.act(...args),
+}));
+
+vi.mock("@/ui/use-plugin-settings", () => ({
+  usePluginSettings: () => ({ whisparrUrl: "http://whisparr.test:6969" }),
+}));
+
 const toastApi = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("@/ui/toast", () => ({
   toast: (...args: unknown[]) => toastApi.toast(...args),
@@ -87,6 +96,8 @@ beforeEach(() => {
   api.action.mockClear();
   api.reset.mockClear();
   api.start.mockClear();
+  whisparrApi.act.mockClear();
+  whisparrApi.act.mockResolvedValue({ state: "cancelled" });
   toastApi.toast.mockClear();
   modalApi.openModal.mockClear();
   cacheApi.prefetch.mockClear();
@@ -334,6 +345,45 @@ describe("the downloads view", () => {
     });
     expect(api.clear).toHaveBeenCalledWith(KEY);
     expect(toastApi.toast).toHaveBeenCalled();
+  });
+
+  it("offers cancel and open on a Whisparr row, not the client controls", async () => {
+    api.rows = [
+      row({
+        provider: "whisparr",
+        status: "downloading",
+        external_id: "9",
+        quality: "HD-1080p",
+        indexer: "Prowlarr",
+      }),
+    ];
+    const container = await mount();
+    expect(button(container, "Cancel")).not.toBeNull();
+    expect(button(container, "Open Whisparr")).not.toBeNull();
+    expect(button(container, "Pause")).toBeNull();
+    expect(button(container, "Remove download")).toBeNull();
+    expect(container.textContent).toContain("HD-1080p");
+    expect(container.textContent).toContain("Prowlarr");
+    await act(async () => {
+      button(container, "Cancel")?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(whisparrApi.act).toHaveBeenCalledWith(KEY, "cancel");
+    expect(toastApi.toast).toHaveBeenCalled();
+  });
+
+  it("offers retry on a cancelled Whisparr row", async () => {
+    api.rows = [
+      row({ provider: "whisparr", status: "cancelled", external_id: "9" }),
+    ];
+    const container = await mount();
+    await act(async () => {
+      button(container, "Retry")?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(whisparrApi.act).toHaveBeenCalledWith(KEY, "retry");
   });
 
   it("removes the torrent after a confirmation", async () => {

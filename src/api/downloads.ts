@@ -15,7 +15,14 @@ export type DownloadStatus =
   | "imported"
   | "error"
   | "untracked"
-  | "unknown";
+  | "unknown"
+  | "waiting_release"
+  | "requested"
+  | "searching"
+  | "import_pending"
+  | "blocked"
+  | "no_release"
+  | "cancelled";
 
 export interface DownloadRow {
   scene_key: string;
@@ -44,6 +51,16 @@ export interface DownloadRow {
   cover: string;
   /** The cached copy of `cover`, relative to the plugin's assets. */
   cover_local: string;
+  /** Whisparr's movie id, and the queue/search it is watching. */
+  external_id: string;
+  queue_id: string;
+  command_id: string;
+  /** Whisparr rows: whether upgrades are still tracked. */
+  track_upgrades: number;
+  upgraded_at: number;
+  /** The release's quality and indexer, once a queue entry names them. */
+  quality: string;
+  indexer: string;
 }
 
 /** What the downloads page asks of the client that holds a torrent. */

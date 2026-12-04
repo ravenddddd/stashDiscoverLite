@@ -110,7 +110,7 @@ import sqlite3
 
 from ..core.urls import redact_source
 
-SCHEMA_VERSION = 49
+SCHEMA_VERSION = 50
 
 _TABLES = (
     "scenes",
@@ -438,7 +438,9 @@ CREATE TABLE IF NOT EXISTS downloads (
   queue_id TEXT NOT NULL DEFAULT '',
   command_id TEXT NOT NULL DEFAULT '',
   track_upgrades INTEGER NOT NULL DEFAULT 0,
-  upgraded_at INTEGER NOT NULL DEFAULT 0
+  upgraded_at INTEGER NOT NULL DEFAULT 0,
+  quality TEXT NOT NULL DEFAULT '',
+  indexer TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
 """
 
@@ -915,6 +917,24 @@ def _migrate_v47(conn):
     return None
 
 
+def _migrate_v50(conn):
+    """v50 puts the release's quality and indexer on the download row.
+
+    Whisparr's queue names both, and the downloads page shows them beside the
+    progress. `_create` builds the fresh table with them; an existing table is
+    altered in place.
+    """
+    _create(conn)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(downloads)")}
+    for name in ("quality", "indexer"):
+        if name not in columns:
+            conn.execute(
+                "ALTER TABLE downloads ADD COLUMN {} TEXT NOT NULL DEFAULT ''".format(
+                    name
+                )
+            )
+
+
 def _migrate_v49(conn):
     """v49 gives the download ledger the fields a Whisparr row needs.
 
@@ -1100,6 +1120,7 @@ MIGRATIONS = (
     (47, _migrate_v47),
     (48, _migrate_v48),
     (49, _migrate_v49),
+    (50, _migrate_v50),
 )
 
 

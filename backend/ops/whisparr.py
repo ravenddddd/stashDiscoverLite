@@ -333,3 +333,79 @@ def _profile_id(value):
         return int(text)
     except ValueError:
         return text
+
+
+def action(ctx):
+    """Cancel or retry one Whisparr row."""
+    cfg = ctx.config or {}
+    whisparr_service.require_enabled(cfg)
+    scene_key = str(ctx.arg("scene_key", "") or "").strip()
+    what = str(ctx.arg("action", "") or "").strip().lower()
+    if not scene_key:
+        raise PluginError("whisparr.sceneMissing")
+    conn = db.connect(db.db_path(ctx.plugin_dir))
+    try:
+        schema.ensure_schema(conn)
+        row = downloads.get(conn, scene_key)
+        if row is None or row["provider"] != "whisparr":
+            raise PluginError("whisparr.rowMissing")
+        movie_id = str(row["external_id"] or "")
+        now = db.now_ms()
+        if what == "cancel":
+            queue_id = str(row["queue_id"] or "")
+            if not queue_id and movie_id:
+                try:
+                    entries = whisparr_service.queue(cfg)
+                    found = next(
+                        (
+                            entry
+                            for entry in entries
+                            if str(entry.get("movieId")) == movie_id
+                        ),
+                        None,
+                    )
+                    queue_id = str((found or {}).get("id") or "")
+                except PluginError:
+                    queue_id = ""
+            if queue_id:
+                whisparr_service.remove_queue_entry(cfg, queue_id)
+            if movie_id:
+                whisparr_service.set_monitored(
+                    cfg, _profile_id(movie_id), False
+                )
+            downloads.update(
+                conn,
+                scene_key,
+                {
+                    "status": "cancelled",
+                    "queue_id": "",
+                    "error": "",
+                    "checked_at": now,
+                },
+            )
+            return {"mode": "whisparr_action", "state": "cancelled"}
+        if what == "retry":
+            if not movie_id:
+                raise PluginError("whisparr.movieMissing")
+            whisparr_service.set_monitored(cfg, _profile_id(movie_id), True)
+            command = whisparr_service.search_movie(
+                cfg, _profile_id(movie_id)
+            )
+            command_id = ""
+            if isinstance(command, dict):
+                command_id = str(command.get("id") or "")
+            downloads.update(
+                conn,
+                scene_key,
+                {
+                    "status": "requested",
+                    "command_id": command_id,
+                    "error": "",
+                    "warnings": "[]",
+                    "checked_at": now,
+                },
+            )
+            return {"mode": "whisparr_action", "state": "requested"}
+        raise PluginError("whisparr.actionUnknown", action=what)
+    finally:
+        conn.close()

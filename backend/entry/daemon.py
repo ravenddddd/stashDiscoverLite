@@ -293,7 +293,7 @@ def poll_downloads(runtime):
     retry: an exception leaves the rows as they are, and the loop backs off.
     """
     from backend.entry.context import Ctx
-    from backend.services import downloads_poll
+    from backend.services import downloads_poll, whisparr_poll
     from backend.store import backups, db, schema, sync_state
     from backend.store import downloads as ledger
 
@@ -328,6 +328,10 @@ def poll_downloads(runtime):
             )
             # The refresh may have queued an import (automatic import).
             rows = ledger.listing(conn)
+        # Whisparr rows are watched by their own poller; it skips the batch
+        # read when there is no row of its own.
+        moving = whisparr_poll.refresh(conn, ctx.stash) or moving
+        rows = ledger.listing(conn)
         queued = [
             row["scene_key"]
             for row in rows

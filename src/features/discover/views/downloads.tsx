@@ -22,6 +22,9 @@ import {
 } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { downloaderName, downloaderSpec } from "@/config/downloaders";
+import { whisparrBaseUrl } from "@/config/whisparr";
+import { whisparrAct } from "@/api/whisparr";
+import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { openModal } from "@/features/modal/controller";
 import { ageText } from "@/lib/age";
@@ -33,6 +36,8 @@ import {
   Badge,
   Button,
   FormCheck,
+  faArrowUpRightFromSquare,
+  faBan,
   faDownload,
   faEye,
   faImage,
@@ -51,6 +56,18 @@ import { toast } from "@/ui/toast";
 const POLL_MS = 2500;
 
 type Filter = "all" | "downloading" | "done" | "imported" | "attention";
+
+/** Whisparr rows still owned by the service; cancel stops them there. */
+const CANCELLABLE = new Set([
+  "waiting_release",
+  "requested",
+  "searching",
+  "downloading",
+  "import_pending",
+  "blocked",
+  "no_release",
+]);
+const RETRYABLE = new Set(["error", "cancelled"]);
 
 /** Which filter a row belongs to; `untracked` is something to look at. */
 function bucket(row: DownloadRow): Exclude<Filter, "all"> {
@@ -240,6 +257,7 @@ function Row(props: {
   onRemove(row: DownloadRow): void;
 }): unknown {
   const row = props.row;
+  const settings = usePluginSettings();
   const [busy, setBusy] = React.useState(false);
   const parts = keyParts(row.scene_key);
   const cover = coverUrl(row);
@@ -285,6 +303,35 @@ function Row(props: {
       images: cover ? [{ url: cover }] : [],
       ...(localId ? { state: "owned", localId } : {}),
     });
+  };
+
+  const whisparr = row.provider === "whisparr";
+  const whisparrDo = (action: "cancel" | "retry"): void => {
+    setBusy(true);
+    whisparrAct(row.scene_key, action)
+      .then(() => {
+        toast(
+          t(
+            action === "cancel"
+              ? "dp.whisparr.cancelledToast"
+              : "dp.whisparr.retriedToast"
+          )
+        );
+        props.onChanged();
+      })
+      .catch((error: unknown) =>
+        toast(pluginErrorMessage(error), { variant: "danger" })
+      )
+      .finally(() => setBusy(false));
+  };
+  const openWhisparr = (): void => {
+    const base = whisparrBaseUrl(settings);
+    if (!base || !row.external_id) return;
+    window.open(
+      `${base}/movie/${encodeURIComponent(row.external_id)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
   };
 
   const removeTracking = (): void => {
@@ -342,6 +389,8 @@ function Row(props: {
         </div>
         <div className="sdl-dl-meta">
           {providerName(row.provider)}
+          {row.quality ? <> · {row.quality}</> : null}
+          {row.indexer ? <> · {row.indexer}</> : null}
           {" · "}
           {t("dp.dl.addedAgo", {
             age: ageText(Date.now() - Number(row.added_at)),
@@ -373,7 +422,7 @@ function Row(props: {
           {row.status === "importing" ? (
             <span className="sdl-dl-note">{t("dp.dl.importingHint")}</span>
           ) : null}
-          {row.status === "error" ? (
+          {row.status === "error" || row.status === "blocked" ? (
             <span className="sdl-dl-note">{errorText(row)}</span>
           ) : null}
           {row.status === "untracked" ? (
@@ -413,6 +462,29 @@ function Row(props: {
             icon={faRotate}
             title={t("dp.dl.resetImport")}
             onClick={stopImport}
+          />
+        ) : null}
+        {whisparr && CANCELLABLE.has(row.status) ? (
+          <IconButton
+            icon={faBan}
+            title={t("dp.whisparr.cancel")}
+            disabled={busy}
+            onClick={() => whisparrDo("cancel")}
+          />
+        ) : null}
+        {whisparr && RETRYABLE.has(row.status) ? (
+          <IconButton
+            icon={faRotate}
+            title={t("dp.whisparr.retry")}
+            disabled={busy}
+            onClick={() => whisparrDo("retry")}
+          />
+        ) : null}
+        {whisparr && row.external_id && whisparrBaseUrl(settings) ? (
+          <IconButton
+            icon={faArrowUpRightFromSquare}
+            title={t("dp.whisparr.open")}
+            onClick={openWhisparr}
           />
         ) : null}
         {parts.endpoint && parts.sceneId ? (

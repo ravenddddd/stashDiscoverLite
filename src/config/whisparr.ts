@@ -58,3 +58,12 @@ export function whisparrStatusLabel(status: string): string {
   const key = STATUS_LABELS[status];
   return key ? t(key) : status;
 }
+
+/** The service's root, for a link to a movie page. */
+export function whisparrBaseUrl(
+  settings: Record<string, unknown> | null | undefined
+): string {
+  return settingText(settings, "whisparrUrl")
+    .replace(/\/+$/, "")
+    .replace(/\/api\/v3$/i, "");
+}
