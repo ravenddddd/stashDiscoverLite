@@ -20,28 +20,12 @@ import { TruncatedText } from "@/native/TruncatedText";
 import { React } from "@/ui/react";
 import type { LocalScene } from "./owned-scenes";
 
-function sizeText(bytes: number): string {
-  if (!bytes || bytes < 0) return "";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
-}
-
 function titleOf(scene: LocalScene): string {
   return scene.title || scene.code || `#${scene.id}`;
 }
 
 function metaOf(scene: LocalScene): string {
-  return [
-    scene.code,
-    scene.height > 0 ? `${scene.height}p` : "",
-    sizeText(scene.size),
-  ]
+  return [scene.code, scene.height > 0 ? `${scene.height}p` : ""]
     .filter(Boolean)
     .join(" · ");
 }

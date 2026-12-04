@@ -19,9 +19,7 @@ export interface LocalScene {
   screenshot: string;
   organized: boolean;
   updatedAt: string;
-  size: number;
   height: number;
-  path: string;
 }
 
 interface Row {
@@ -33,7 +31,7 @@ interface Row {
   paths?: { screenshot?: unknown } | null;
   organized?: unknown;
   updated_at?: unknown;
-  files?: Array<{ size?: unknown; height?: unknown; path?: unknown }> | null;
+  files?: Array<{ height?: unknown }> | null;
 }
 
 const FIELDS = `
@@ -45,7 +43,7 @@ const FIELDS = `
   paths { screenshot }
   organized
   updated_at
-  files { size height path }
+  files { height }
 `;
 
 const QUERY = `query($filter: SceneFilterType, $find: FindFilterType) {
@@ -62,12 +60,23 @@ const FIND_SCENE = `query($id: ID!) {
 
 const cache = new Map<string, LocalScene[]>();
 
+/** The picker's order: organized, else the most recently updated. */
+export function orderOwnedScenes(scenes: LocalScene[]): LocalScene[] {
+  // An organized record is the one the reader curated, so it leads; the id is
+  // a stable last word between records Stash touched at the same instant.
+  return [...scenes].sort(
+    (a, b) =>
+      Number(b.organized) - Number(a.organized) ||
+      b.updatedAt.localeCompare(a.updatedAt) ||
+      a.id.localeCompare(b.id)
+  );
+}
+
 function normalize(rows: Row[] | undefined): LocalScene[] {
   const out: LocalScene[] = [];
   for (const row of rows ?? []) {
     const id = String(row?.id ?? "");
     if (!id) continue;
-    const file = row?.files?.[0] ?? null;
     out.push({
       id,
       title: String(row?.title ?? ""),
@@ -77,18 +86,10 @@ function normalize(rows: Row[] | undefined): LocalScene[] {
       screenshot: String(row?.paths?.screenshot ?? ""),
       organized: row?.organized === true,
       updatedAt: String(row?.updated_at ?? ""),
-      size: Number(file?.size) || 0,
-      height: Number(file?.height) || 0,
-      path: String(file?.path ?? ""),
+      height: Number(row?.files?.[0]?.height) || 0,
     });
   }
-  // Largest first, then newest; the id is a stable last word.
-  return out.sort(
-    (a, b) =>
-      b.size - a.size ||
-      b.updatedAt.localeCompare(a.updatedAt) ||
-      a.id.localeCompare(b.id)
-  );
+  return orderOwnedScenes(out);
 }
 
 function targetOf(item: unknown): {
@@ -142,7 +143,7 @@ export function useOwnedScenes(item: unknown): {
     // linked to duplicates; list them all and let the reader choose.
     const pending =
       target.endpoint && target.sceneId
-        ? callGQL<{ findScenes?: { count?: number; scenes?: Row[] } }>(QUERY, {
+        ? callGQL<{ findScenes?: { scenes?: Row[] } }>(QUERY, {
             filter: {
               stash_id_endpoint: {
                 endpoint: target.endpoint,
@@ -150,7 +151,9 @@ export function useOwnedScenes(item: unknown): {
                 modifier: "EQUALS",
               },
             },
-            find: { per_page: 50 },
+            // Every local record: a picker that hid some would be lying about
+            // the library. `-1` is Stash's "no page limit".
+            find: { per_page: -1 },
           }).then((data) => normalize(data?.findScenes?.scenes))
         : callGQL<{ findScene?: Row | null }>(FIND_SCENE, {
             id: target.localId,
