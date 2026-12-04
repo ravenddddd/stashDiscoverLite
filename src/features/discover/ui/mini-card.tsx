@@ -25,6 +25,8 @@ export interface MiniCardOptions {
   image?: string;
   /** The card's real destination, for a middle click or a modified click. */
   href?: string;
+  /** The zoom level, worn as the native card's zoom class. */
+  zoomIndex?: number;
   gender?: string | null;
   birthDate?: string | null;
   country?: string | null;
@@ -62,6 +64,7 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
   return (
     <PerformerCard
       cardWidth={cardWidth}
+      zoomIndex={props.zoomIndex}
       performer={{
         name: props.name,
         image: props.image,
@@ -119,6 +122,7 @@ export function MiniGrid(props: {
         {props.cards.map((card, index) => (
           <MiniPerfCard
             key={card.stashId || `${card.name || "card"}:${index}`}
+            zoomIndex={props.zoom}
             {...card}
           />
         ))}

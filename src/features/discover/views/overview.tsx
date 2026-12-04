@@ -51,7 +51,7 @@ function Section(props: {
   children?: unknown;
 }): unknown {
   return (
-    <section className="sdl-dp-sec" data-mod={props.mod}>
+    <section className="sdl-dp-sec recommendation-row" data-mod={props.mod}>
       {/* Stash's own front-page row header, classes and all: the heading at
           1.25rem/600 in a bar with 15px of air, the action a plain link at the
           far end. Nothing here is styled as a plugin control — the row reads
@@ -165,6 +165,7 @@ function SubscribedScenes(): unknown {
             <DiscoverSceneCard
               key={`${String(item.endpoint)}:${String(item.scene?.id ?? index)}`}
               item={item}
+              zoom={1}
             />
           ))}
         </CardCarousel>
@@ -199,6 +200,7 @@ function LatestScenes(): unknown {
             <DiscoverSceneCard
               key={`${String(item.endpoint)}:${String(item.scene?.id ?? index)}`}
               item={item}
+              zoom={1}
             />
           ))}
         </CardCarousel>
@@ -233,6 +235,7 @@ function TrendingScenes(): unknown {
             <DiscoverSceneCard
               key={`${String(item.endpoint)}:${String(item.scene?.id ?? index)}`}
               item={item}
+              zoom={1}
             />
           ))}
         </CardCarousel>

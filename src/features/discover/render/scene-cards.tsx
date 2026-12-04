@@ -29,11 +29,11 @@ export interface SceneItem {
   [key: string]: unknown;
 }
 
-function viewFor(item: SceneItem) {
+function viewFor(item: SceneItem, zoom: number) {
   const view = buildSceneCardView(
     item as unknown as Parameters<typeof buildSceneCardView>[0],
     {
-      zoom: 0,
+      zoom,
       showIgnored: false,
       ignored: false,
       owned: item.state === "owned",
@@ -47,10 +47,17 @@ function viewFor(item: SceneItem) {
   return view;
 }
 
-export function DiscoverSceneCard({ item }: { item: SceneItem }): unknown {
+export function DiscoverSceneCard({
+  item,
+  zoom = 0,
+}: {
+  item: SceneItem;
+  /** The card's zoom class; the overview's rows pin 1, as native's do. */
+  zoom?: number;
+}): unknown {
   return (
     <SceneCardHost
-      view={viewFor(item)}
+      view={viewFor(item, zoom)}
       item={item}
       endpoint={item.endpoint}
       onOpen={(entry, element) => openModal(entry as SceneItem, element)}

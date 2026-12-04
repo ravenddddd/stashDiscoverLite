@@ -110,6 +110,7 @@ export function PerformerCarousel(props: {
       {props.cards.map((card, index) => (
         <MiniPerfCard
           key={card.stashId || `${card.name || "card"}:${index}`}
+          zoomIndex={1}
           {...card}
         />
       ))}
