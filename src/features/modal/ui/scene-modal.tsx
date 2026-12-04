@@ -106,10 +106,41 @@ function rememberScrollbarWidth(): void {
   document.body.classList.add("sdl-modal-metrics");
 }
 
-/** Drop the bookkeeping once the dialog is gone, so the body is clean again. */
+/**
+ * Drop the bookkeeping once the dialog is gone, so the body is clean again.
+ *
+ * Not before: the host keeps `modal-open` (and the hidden scrollbar) until the
+ * dialog's fade ends. Removing the padding at the click instead would widen
+ * the page by the scrollbar for that moment, and the returning scrollbar would
+ * narrow it again — a jolt on close. The two changes go together, when the
+ * host takes its class off; a reopened dialog keeps the gutter.
+ */
 function forgetScrollbarWidth(): void {
-  document.body.classList.remove("sdl-modal-metrics");
-  document.documentElement.style.removeProperty("--sdl-scrollbar-width");
+  const drop = (): void => {
+    if (state.open) return;
+    document.body.classList.remove("sdl-modal-metrics");
+    document.documentElement.style.removeProperty("--sdl-scrollbar-width");
+  };
+  if (!document.body.classList.contains("modal-open")) {
+    drop();
+    return;
+  }
+  const observer = new MutationObserver(() => {
+    if (!document.body.classList.contains("modal-open")) {
+      observer.disconnect();
+      drop();
+    }
+  });
+  observer.observe(document.body, {
+    attributes: true,
+    attributeFilter: ["class"],
+  });
+  // A dialog torn down without the host clearing the class must not keep the
+  // gutter for good; a moment after closing it is gone either way.
+  setTimeout(() => {
+    observer.disconnect();
+    drop();
+  }, 1000);
 }
 
 export function openSceneModal(nav: SceneModalNav): void {
@@ -123,8 +154,10 @@ export function openSceneModal(nav: SceneModalNav): void {
 
 export function closeSceneModal(): void {
   if (!state.open) return;
-  forgetScrollbarWidth();
+  // The close is published first: the cleanup below waits on the host's own
+  // class, and `state.open` is what tells it the dialog is really going away.
   publish({ open: false, seq: state.seq, nav: EMPTY_NAV });
+  forgetScrollbarWidth();
 }
 
 /** The detail arrived with a fuller title than the catalog row had. */

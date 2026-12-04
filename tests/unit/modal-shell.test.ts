@@ -207,6 +207,25 @@ describe("the modal frame", () => {
     ).toBe("");
   });
 
+  it("keeps the gutter until the host drops modal-open", async () => {
+    open({ index: 0, count: 1 });
+    document.body.classList.add("modal-open");
+
+    act(() => {
+      closeSceneModal();
+    });
+    // The host still hides the scrollbar during the fade; dropping the
+    // padding now would widen the page and it would snap back after.
+    expect(document.body.classList.contains("sdl-modal-metrics")).toBe(true);
+
+    document.body.classList.remove("modal-open");
+    await Promise.resolve();
+    expect(document.body.classList.contains("sdl-modal-metrics")).toBe(false);
+    expect(
+      document.documentElement.style.getPropertyValue("--sdl-scrollbar-width")
+    ).toBe("");
+  });
+
   it("closes from the header's close button", () => {
     open({ index: -1, count: 0 });
     act(() => {
