@@ -265,10 +265,36 @@ describe("the downloads view", () => {
     });
     expect(modalApi.openModal).toHaveBeenCalledTimes(1);
     const [item] = modalApi.openModal.mock.calls[0] as [
-      { endpoint: string; scene: { id: string } },
+      {
+        endpoint: string;
+        boxName?: string;
+        scene: { id: string };
+        state?: string;
+        localId?: string;
+      },
     ];
     expect(item.endpoint).toBe("https://box.test/graphql");
+    // The details block's source row needs the box name.
+    expect(item.boxName).toBeTruthy();
     expect(item.scene.id).toBe("scene-1");
+    // The imported row names its local record, so the dialog takes the
+    // in-library branch even without a source link.
+    expect(item.state).toBe("owned");
+    expect(item.localId).toBe("scene-9");
+  });
+
+  it("opens a not-yet-imported row without the owned branch", async () => {
+    api.rows = [row({ status: "downloading" })];
+    const container = await mount();
+    await act(async () => {
+      button(container, "Open scene")?.click();
+      await Promise.resolve();
+    });
+    const [item] = modalApi.openModal.mock.calls[0] as [
+      { state?: string; localId?: string },
+    ];
+    expect(item.state).toBeUndefined();
+    expect(item.localId).toBeUndefined();
   });
 
   it("pauses a downloading row through the client", async () => {

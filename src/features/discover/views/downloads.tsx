@@ -25,6 +25,7 @@ import { downloaderName, downloaderSpec } from "@/config/downloaders";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { openModal } from "@/features/modal/controller";
 import { ageText } from "@/lib/age";
+import { boxNameForEndpoint } from "@/lib/box-name";
 import { localImage, noteImage, prefetchImages } from "@/lib/image-cache";
 import { t, tn } from "@/lib/i18n";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
@@ -261,11 +262,19 @@ function Row(props: {
 
   const openScene = (): void => {
     if (!parts.endpoint || !parts.sceneId) return;
+    // An imported row knows the local scene; the dialog then shows the
+    // in-library branch and opens that record directly, without relying on
+    // the source link the import may not have written.
+    const localId = String(row.local_id || "");
     openModal(
       {
         endpoint: parts.endpoint,
+        // The details block draws its source row only when the item names
+        // the box; the ledger's `source` is the torrent's, not the box name.
+        boxName: boxNameForEndpoint(parts.endpoint),
         scene: { id: parts.sceneId, title: row.title },
         images: cover ? [{ url: cover }] : [],
+        ...(localId ? { state: "owned", localId } : {}),
       },
       null
     );

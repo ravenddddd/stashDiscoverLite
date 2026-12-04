@@ -407,8 +407,14 @@ body.modal-open .Lightbox { z-index: 1075; }
   margin: 0;
 }
 .sdl-modal-acts .sdl-refresh-btn { margin-right: auto; }
-.sdl-refresh-icon { display: inline-flex; align-items: center; }
-.sdl-refresh-icon svg { width: 14px; height: 14px; }
+/* The local-scene menu in the action row: Stash's `scene-select-*` rows need
+   room for the screenshot and the title, and Bootstrap's item defaults would
+   keep everything on one line. */
+.sdl-open-stash .dropdown-menu { min-width: 340px; }
+.sdl-open-stash .dropdown-item { white-space: normal; }
+.sdl-action-icon { display: inline-flex; align-items: center; }
+/* The native icon carries its own right margin; the row's gap spaces it. */
+.sdl-action-icon svg { width: 14px; height: 14px; margin: 0; }
 .sdl-refresh-icon[data-busy="1"] svg { animation: sdl-spin 0.9s linear infinite; }
 .sdl-dp-bico { display: inline-flex; align-items: center; }
 .sdl-dp-bico svg { width: 13px; height: 13px; }

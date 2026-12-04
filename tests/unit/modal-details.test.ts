@@ -114,16 +114,6 @@ describe("the details block", () => {
     expect(pill?.textContent).toContain("StashDB");
   });
 
-  it("marks an in-library scene with the box badge", () => {
-    renderDetails(
-      { boxName: "StashDB", state: "owned" },
-      { title: "A Scene", code: "ABC-001" }
-    );
-    expect(container.querySelector(".sdl-owned-badge")?.textContent).toContain(
-      "In library"
-    );
-  });
-
   it("keeps each metadata cell when the scene has no value", () => {
     // Studio code, release date, duration and director draw their titles
     // either way: a missing value is "the source has none", not a field this

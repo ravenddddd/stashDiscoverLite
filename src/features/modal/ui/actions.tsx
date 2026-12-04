@@ -16,10 +16,6 @@ import { appUrl } from "@/lib/url";
 import { integrationsOf } from "@/config/integrations";
 import {
   Button,
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownToggle,
   faArrowUpRightFromSquare,
   Icon,
   faEyeSlash,
@@ -30,6 +26,7 @@ import {
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { React } from "@/ui/react";
 import { modalState } from "../modal-state";
+import { LocalSceneSelect } from "./local-scene-select";
 import { useOwnedScenes, type LocalScene } from "./owned-scenes";
 import { setIndexerDown, useModalSearch } from "../search-state";
 
@@ -65,28 +62,6 @@ export function runSceneAction(action: "want" | "ignore"): void {
   else handlers?.ignore();
 }
 
-/** One local scene as the open-in-Stash menu names it. */
-function localSceneLabel(scene: LocalScene): string {
-  const name = scene.code || scene.title || `#${scene.id}`;
-  const parts = [name];
-  if (scene.height > 0) parts.push(`${scene.height}p`);
-  const size = sizeLabel(scene.size);
-  if (size) parts.push(size);
-  return parts.join(" · ");
-}
-
-function sizeLabel(bytes: number): string {
-  if (!bytes || bytes < 0) return "";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
-}
-
 function openLocalScene(id: string): void {
   if (!id) return;
   window.open(
@@ -97,8 +72,9 @@ function openLocalScene(id: string): void {
 }
 
 /**
- * "Open in Stash": one local record, or a menu when the same box id has
- * several. The query is the only place the dialog learns their ids.
+ * "Open in Stash": one local record, or the native scene picker when the same
+ * box id has several. The picker's menu is the gallery editor's, drawn with
+ * Stash's own `scene-select-*` styles.
  */
 function OpenLocalScene(props: { scenes: LocalScene[] }): unknown {
   if (!props.scenes.length) return null;
@@ -106,12 +82,12 @@ function OpenLocalScene(props: { scenes: LocalScene[] }): unknown {
   if (props.scenes.length === 1) {
     return (
       <Button
-        variant="secondary"
+        variant="primary"
         className="sdl-open-stash-btn"
         aria-label={label}
         onClick={() => openLocalScene(props.scenes[0]?.id ?? "")}
       >
-        <span className="sdl-dp-bico">
+        <span className="sdl-action-icon">
           <Icon icon={faArrowUpRightFromSquare} />
         </span>
         <span className="sdl-dp-btxt" data-sdl-lbl="">
@@ -120,28 +96,7 @@ function OpenLocalScene(props: { scenes: LocalScene[] }): unknown {
       </Button>
     );
   }
-  return (
-    <Dropdown className="sdl-open-stash">
-      <DropdownToggle
-        variant="secondary"
-        id="sdl-open-stash-toggle"
-        title={label}
-        aria-label={label}
-      >
-        <Icon icon={faArrowUpRightFromSquare} />
-        <span className="sdl-dp-btxt" data-sdl-lbl="">
-          {label}
-        </span>
-      </DropdownToggle>
-      <DropdownMenu>
-        {props.scenes.map((scene) => (
-          <DropdownItem key={scene.id} onClick={() => openLocalScene(scene.id)}>
-            {localSceneLabel(scene)}
-          </DropdownItem>
-        ))}
-      </DropdownMenu>
-    </Dropdown>
-  );
+  return <LocalSceneSelect scenes={props.scenes} onOpen={openLocalScene} />;
 }
 
 /**
@@ -314,7 +269,7 @@ export function SceneActions(): unknown {
         onClick={refresh}
       >
         <span
-          className="sdl-refresh-icon"
+          className="sdl-refresh-icon sdl-action-icon"
           data-busy={refreshing ? "1" : undefined}
         >
           <Icon icon={faRotate} />

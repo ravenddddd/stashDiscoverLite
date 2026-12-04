@@ -14,6 +14,9 @@ export interface LocalScene {
   id: string;
   title: string;
   code: string;
+  date: string;
+  studio: string;
+  screenshot: string;
   organized: boolean;
   updatedAt: string;
   size: number;
@@ -25,23 +28,36 @@ interface Row {
   id?: unknown;
   title?: unknown;
   code?: unknown;
+  date?: unknown;
+  studio?: { name?: unknown } | null;
+  paths?: { screenshot?: unknown } | null;
   organized?: unknown;
   updated_at?: unknown;
   files?: Array<{ size?: unknown; height?: unknown; path?: unknown }> | null;
 }
 
+const FIELDS = `
+  id
+  title
+  code
+  date
+  studio { name }
+  paths { screenshot }
+  organized
+  updated_at
+  files { size height path }
+`;
+
 const QUERY = `query($filter: SceneFilterType, $find: FindFilterType) {
   findScenes(scene_filter: $filter, filter: $find) {
     count
-    scenes {
-      id
-      title
-      code
-      organized
-      updated_at
-      files { size height path }
-    }
+    scenes {${FIELDS}}
   }
+}`;
+
+/** A download row already names the local record: ask for it directly. */
+const FIND_SCENE = `query($id: ID!) {
+  findScene(id: $id) {${FIELDS}}
 }`;
 
 const cache = new Map<string, LocalScene[]>();
@@ -56,6 +72,9 @@ function normalize(rows: Row[] | undefined): LocalScene[] {
       id,
       title: String(row?.title ?? ""),
       code: String(row?.code ?? ""),
+      date: String(row?.date ?? ""),
+      studio: String(row?.studio?.name ?? ""),
+      screenshot: String(row?.paths?.screenshot ?? ""),
       organized: row?.organized === true,
       updatedAt: String(row?.updated_at ?? ""),
       size: Number(file?.size) || 0,
@@ -72,15 +91,23 @@ function normalize(rows: Row[] | undefined): LocalScene[] {
   );
 }
 
-function targetOf(item: unknown): { endpoint: string; sceneId: string } | null {
+function targetOf(item: unknown): {
+  endpoint: string;
+  sceneId: string;
+  localId: string;
+} | null {
   const row = item as {
     endpoint?: unknown;
     box?: { endpoint?: unknown } | null;
     scene?: { id?: unknown };
+    localId?: unknown;
+    local_id?: unknown;
   } | null;
   const endpoint = String(row?.endpoint ?? row?.box?.endpoint ?? "");
   const sceneId = String(row?.scene?.id ?? "");
-  return endpoint && sceneId ? { endpoint, sceneId } : null;
+  const localId = String(row?.localId ?? row?.local_id ?? "");
+  if (!localId && !(endpoint && sceneId)) return null;
+  return { endpoint, sceneId, localId };
 }
 
 export function useOwnedScenes(item: unknown): {
@@ -88,8 +115,12 @@ export function useOwnedScenes(item: unknown): {
   loading: boolean;
 } {
   const target = targetOf(item);
+  // The box id is the identity that can have several local records; a ledger
+  // row's `localId` is only a hint (and the fallback when no box id exists).
   const key = target
-    ? `${target.endpoint.toLowerCase()}:${target.sceneId.toLowerCase()}`
+    ? target.endpoint && target.sceneId
+      ? `${target.endpoint.toLowerCase()}:${target.sceneId.toLowerCase()}`
+      : `local:${target.localId}`
     : "";
   const [scenes, setScenes] = React.useState<LocalScene[] | null>(() =>
     key ? (cache.get(key) ?? null) : []
@@ -107,18 +138,25 @@ export function useOwnedScenes(item: unknown): {
     }
     let live = true;
     setScenes(null);
-    callGQL<{ findScenes?: { count?: number; scenes?: Row[] } }>(QUERY, {
-      filter: {
-        stash_id_endpoint: {
-          endpoint: target.endpoint,
-          stash_id: target.sceneId,
-          modifier: "EQUALS",
-        },
-      },
-      find: { per_page: 50 },
-    })
-      .then((data) => {
-        const rows = normalize(data?.findScenes?.scenes);
+    // The download page knows one local record, but the same box id may be
+    // linked to duplicates; list them all and let the reader choose.
+    const pending =
+      target.endpoint && target.sceneId
+        ? callGQL<{ findScenes?: { count?: number; scenes?: Row[] } }>(QUERY, {
+            filter: {
+              stash_id_endpoint: {
+                endpoint: target.endpoint,
+                stash_id: target.sceneId,
+                modifier: "EQUALS",
+              },
+            },
+            find: { per_page: 50 },
+          }).then((data) => normalize(data?.findScenes?.scenes))
+        : callGQL<{ findScene?: Row | null }>(FIND_SCENE, {
+            id: target.localId,
+          }).then((data) => normalize(data?.findScene ? [data.findScene] : []));
+    pending
+      .then((rows) => {
         // An empty answer is the snapshot gap, not a fact worth remembering:
         // a later open may find the library settled.
         if (rows.length) cache.set(key, rows);
@@ -134,7 +172,7 @@ export function useOwnedScenes(item: unknown): {
     return () => {
       live = false;
     };
-  }, [key, target?.endpoint, target?.sceneId]);
+  }, [key, target?.localId, target?.endpoint, target?.sceneId]);
 
   return { scenes: scenes ?? [], loading: scenes === null };
 }
