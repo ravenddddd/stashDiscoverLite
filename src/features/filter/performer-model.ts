@@ -35,9 +35,9 @@ import {
   SceneStateCriterionOption,
 } from "@/native/filter/scene-options";
 import { CriterionModifier } from "@/native/filter/types";
+import { defaultPerformerFilter } from "@/config/list-preferences";
 import {
   allowedGenders,
-  defaultPerformerFilter,
   type PerformerGender,
 } from "@/config/performer-filter";
 

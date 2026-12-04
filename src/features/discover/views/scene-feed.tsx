@@ -17,9 +17,9 @@ import {
   cacheOnlyForced,
   effectiveCacheOnly,
   effectiveIncludeUpcoming,
+  effectiveSceneState,
   effectiveShowOwned,
 } from "@/config/list-preferences";
-import { effectiveSceneState } from "@/config/scene-state";
 import {
   defaultDirFor,
   sortNeedsCache,

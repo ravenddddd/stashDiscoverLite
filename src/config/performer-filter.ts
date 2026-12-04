@@ -1,17 +1,16 @@
 /**
- * The performers view's saved filter defaults and the gender mapping.
+ * The performers filter's gender model.
  *
- * The settings carry the opening choices (`perfGender`, `perfTrans`,
- * `perfLib`); the page seeds them into the filter criteria once, and every
- * later change is a criterion on the address. There is no page-layer
- * parameter beside the criteria.
+ * The saved answers (`perfGender`, `perfTrans`, `perfLib`) live in
+ * `config/list-preferences`; this module owns the domain: the filter's
+ * shape, the Stash gender spellings it keeps, and the labels and cycle the
+ * quick buttons draw.
  *
  * The gender mapping is two axes. The bucket names the binary genders; the
  * trans switch adds the transgender pair, and — together with "both" — the
  * performers Stash files outside the binary. An empty or unrecognised gender
  * cannot be classified, so only "both" keeps it.
  */
-import { settingBool, settingEnum } from "@/config/settings-registry";
 import { t } from "@/lib/i18n";
 
 export type PerformerGender = "female" | "male" | "both";
@@ -22,18 +21,6 @@ export interface PerformerFilter {
   trans: boolean;
   /** Include performers the library already has. */
   lib: boolean;
-}
-
-/** The default layer, however the settings were stored. */
-export function defaultPerformerFilter(
-  settings: Record<string, unknown> | null | undefined
-): PerformerFilter {
-  return {
-    gender: settingEnum(settings, "perfGender") as PerformerGender,
-    // Unset means "on": a filter that starts by keeping every gender.
-    trans: settingBool(settings, "perfTrans"),
-    lib: settingBool(settings, "perfLib"),
-  };
 }
 
 /** The Stash gender spellings one filter keeps. */

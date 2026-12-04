@@ -29,12 +29,10 @@ import { defaultPerformerCriteria } from "@/features/filter/performer-model";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import {
   effectiveIncludeUpcoming,
+  effectiveSceneState,
   effectiveShowOwned,
 } from "@/config/list-preferences";
-import {
-  effectiveSceneState,
-  type SceneStateFilter,
-} from "@/config/scene-state";
+import type { SceneStateFilter } from "@/config/scene-state";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
   setReleasedValues,

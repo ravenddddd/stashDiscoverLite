@@ -17,19 +17,17 @@ import {
   performerSortOptions,
   type PerformerSortKey,
 } from "@/config/performer-route";
-import {
-  effectiveSceneState,
-  type SceneStateFilter,
-} from "@/config/scene-state";
-import {
-  effectiveCacheOnly,
-  effectiveIncludeUpcoming,
-  effectiveShowOwned,
-} from "@/config/list-preferences";
+import type { SceneStateFilter } from "@/config/scene-state";
 import {
   defaultPerformerFilter,
-  type PerformerFilter,
-  type PerformerGender,
+  effectiveCacheOnly,
+  effectiveIncludeUpcoming,
+  effectiveSceneState,
+  effectiveShowOwned,
+} from "@/config/list-preferences";
+import type {
+  PerformerFilter,
+  PerformerGender,
 } from "@/config/performer-filter";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { pageActions } from "../context";

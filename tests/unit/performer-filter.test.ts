@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
+import { defaultPerformerFilter } from "@/config/list-preferences";
 import {
   allowedGenders,
-  defaultPerformerFilter,
   nextPerformerGender,
   type PerformerFilter,
 } from "@/config/performer-filter";

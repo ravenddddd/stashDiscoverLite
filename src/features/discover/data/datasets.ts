@@ -30,15 +30,13 @@ import {
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { performerFilterInput } from "@/features/filter/performer-model";
 import {
+  defaultPerformerFilter,
   effectiveCacheOnly,
   effectiveIncludeUpcoming,
+  effectiveSceneState,
   effectiveShowOwned,
 } from "@/config/list-preferences";
-import { defaultPerformerFilter } from "@/config/performer-filter";
-import {
-  effectiveSceneState,
-  type SceneStateFilter,
-} from "@/config/scene-state";
+import type { SceneStateFilter } from "@/config/scene-state";
 import { sessionSource } from "@/config/session-source";
 import {
   type BoxLike,

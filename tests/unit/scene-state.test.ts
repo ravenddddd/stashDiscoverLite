@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   defaultSceneState,
   effectiveSceneState,
-  nextSceneState,
-} from "@/config/scene-state";
+} from "@/config/list-preferences";
+import { nextSceneState } from "@/config/scene-state";
 
 describe("the tri-state scene filter", () => {
   it("reads the default from the setting", () => {

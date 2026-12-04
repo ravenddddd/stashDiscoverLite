@@ -9,12 +9,10 @@ import { type StashBox, getStashBoxes } from "@/config/boxes";
 import {
   effectiveCacheOnly,
   effectiveIncludeUpcoming,
+  effectiveSceneState,
   effectiveShowOwned,
 } from "@/config/list-preferences";
-import {
-  effectiveSceneState,
-  type SceneStateFilter,
-} from "@/config/scene-state";
+import type { SceneStateFilter } from "@/config/scene-state";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
   setCachedOnly,

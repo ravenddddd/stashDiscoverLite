@@ -28,12 +28,10 @@ import {
 import {
   effectiveCacheOnly,
   effectiveIncludeUpcoming,
+  effectiveSceneState,
   effectiveShowOwned,
 } from "@/config/list-preferences";
-import {
-  effectiveSceneState,
-  type SceneStateFilter,
-} from "@/config/scene-state";
+import type { SceneStateFilter } from "@/config/scene-state";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { recentCutoffDate } from "@/lib/dates";
 import { errText } from "@/lib/errors";
@@ -75,7 +73,7 @@ export function subscriptionSince(): string | null | undefined {
  * The two filters the pages read, and whether the settings that answer for
  * them have landed. Both are criteria: an address that names them answers
  * directly, and only an address without them falls back to the session pick
- * and the setting (config/list-preferences, config/scene-state). The seed
+ * and the setting (config/list-preferences). The seed
  * runs here, once the settings are in, so the address carries them too.
  */
 export function usePanelFilters(): {

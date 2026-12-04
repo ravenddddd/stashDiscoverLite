@@ -1,6 +1,6 @@
 /**
- * The saved answers every scene list opens with: the release window, the
- * cache scope and the library half.
+ * The saved answers the lists open with: the release window, the cache scope,
+ * the library half, the scene state and the performer filter.
  *
  * Each has two layers, highest first:
  *   page    — the list's own choice (a criterion): this page only
@@ -11,7 +11,8 @@
  * and leaving the page forgets the choice.
  */
 import { settingFlag } from "@/config/plugin-settings";
-import { settingBool } from "@/config/settings-registry";
+import { settingBool, settingEnum } from "@/config/settings-registry";
+import type { PerformerFilter } from "@/config/performer-filter";
 import type { SceneStateFilter } from "@/config/scene-state";
 
 /** The default layer: the `includeUpcoming` setting, however it was stored. */
@@ -30,6 +31,41 @@ export function effectiveIncludeUpcoming(
   settings: Record<string, unknown> | null | undefined
 ): boolean {
   return pageValue !== null ? pageValue : defaultIncludeUpcoming(settings);
+}
+
+/** The default layer: the `sceneState` setting, however it was stored. */
+export function defaultSceneState(
+  settings: Record<string, unknown> | null | undefined
+): SceneStateFilter {
+  return settingEnum(settings, "sceneState") as SceneStateFilter;
+}
+
+/**
+ * The value a page uses: its own page-layer value (null when the page has
+ * not made one), else the setting.
+ */
+export function effectiveSceneState(
+  pageValue: SceneStateFilter | null,
+  settings: Record<string, unknown> | null | undefined
+): SceneStateFilter {
+  return pageValue !== null ? pageValue : defaultSceneState(settings);
+}
+
+/**
+ * The performers view's opening filter, from the three saved answers.
+ *
+ * There is no `effective` twin: this view seeds its choices into the criteria
+ * and has no page-layer scalar beside them.
+ */
+export function defaultPerformerFilter(
+  settings: Record<string, unknown> | null | undefined
+): PerformerFilter {
+  return {
+    gender: settingEnum(settings, "perfGender") as PerformerFilter["gender"],
+    // Unset means "on": a filter that starts by keeping every gender.
+    trans: settingBool(settings, "perfTrans"),
+    lib: settingBool(settings, "perfLib"),
+  };
 }
 
 /**

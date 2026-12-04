@@ -8,9 +8,12 @@
  * route, which ships them with the stylesheets this page copies.
  */
 import { settingBool } from "@/config/settings-registry";
-import { cacheOnlyForced } from "@/config/list-preferences";
-import { defaultSceneState, nextSceneState } from "@/config/scene-state";
-import { defaultPerformerFilter } from "@/config/performer-filter";
+import {
+  cacheOnlyForced,
+  defaultPerformerFilter,
+  defaultSceneState,
+} from "@/config/list-preferences";
+import { nextSceneState } from "@/config/scene-state";
 import { STATE_LOOK } from "@/ui/state-filter-button";
 import {
   genderLabel,
