@@ -14,6 +14,7 @@ import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/features/discover/state";
 import { setPageActions } from "@/features/discover/context";
 import { DiscoverSceneCard } from "@/features/discover/render/scene-cards";
+import { cardItemOf } from "@/lib/card-items";
 
 const repaint = vi.fn();
 
@@ -85,9 +86,7 @@ describe("DiscoverSceneCard", () => {
     expect(
       element.querySelector(".video-section.thumbnail-section")
     ).not.toBeNull();
-    expect(
-      (element as HTMLElement & { __sdlItem?: unknown }).__sdlItem
-    ).toBeDefined();
+    expect(cardItemOf(element)).toBeDefined();
   });
 
   it("marks an in-library scene with the box, not a decision", () => {

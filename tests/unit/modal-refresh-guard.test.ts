@@ -5,6 +5,7 @@
  * screen; the late answer must be dropped, not painted over the new one.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setCardItem } from "@/lib/card-items";
 
 const ENDPOINT = "https://box.test/graphql";
 
@@ -185,7 +186,7 @@ describe("the end of the list", () => {
       scene: { id: "last" },
       images: [],
     } as unknown as ModalItem;
-    (card as unknown as { __sdlItem?: ModalItem }).__sdlItem = item;
+    setCardItem(card, item);
 
     const turnPage = vi.fn(() => Promise.resolve(null));
     installModalController({
@@ -228,7 +229,7 @@ describe("a failed page turn", () => {
       scene: { id: "last" },
       images: [],
     } as unknown as ModalItem;
-    (card as unknown as { __sdlItem?: ModalItem }).__sdlItem = item;
+    setCardItem(card, item);
     installModalController({
       ignore: () => undefined,
       want: () => undefined,
@@ -265,7 +266,7 @@ describe("a page turn in flight", () => {
     grid.className = "sdl-card-grid";
     const card = document.createElement("div");
     card.className = "sdl-scene-card";
-    (card as unknown as { __sdlItem?: ModalItem }).__sdlItem = item;
+    setCardItem(card, item);
     const point = document.createElement("span");
     card.appendChild(point);
     grid.appendChild(card);

@@ -4,12 +4,13 @@
  * `SceneCard` is the prop-driven markup; this component owns the shell a
  * surface would otherwise copy — the card ref, the source's own scene URL for
  * a middle click, the duration overlay, and the item the modal reads back
- * from the DOM (`__sdlItem`). A surface supplies the view and its open
+ * (through `lib/card-items`). A surface supplies the view and its open
  * handler and nothing else.
  */
 import { React } from "@/ui/react";
 import { SceneCard } from "@/ui/scene-card";
 import type { SceneCardView } from "@/ui/scene-card-view";
+import { type CardItemRef, setCardItem } from "@/lib/card-items";
 import { boxWebBase } from "@/lib/box-url";
 
 export interface SceneCardHostProps {
@@ -60,10 +61,7 @@ export function SceneCardHost(props: SceneCardHostProps): unknown {
       }
       elementRef={(element) => {
         cardRef.current = element;
-        if (element) {
-          (element as HTMLDivElement & { __sdlItem?: unknown }).__sdlItem =
-            props.item;
-        }
+        if (element) setCardItem(element, props.item as CardItemRef);
       }}
     />
   );

@@ -14,6 +14,7 @@
 import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
 import type { SceneStateFilter } from "@/config/scene-state";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
+import { cardItemOf } from "@/lib/card-items";
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { pageSize, pageState, setPageSize } from "../state";
@@ -114,7 +115,7 @@ export function FilterScenes(props: {
     turnTo: (next) => props.onPage(next),
     repaint: () => pageActions().render(),
     owns: (anchor) => {
-      const item = (anchor as { __sdlItem?: unknown } | null)?.__sdlItem;
+      const item: unknown = cardItemOf(anchor);
       return !!item && itemsRef.current.some((entry) => entry === item);
     },
   });

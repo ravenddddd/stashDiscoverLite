@@ -15,6 +15,7 @@ import { pluginErrorMessage } from "@/api/plugin-op";
 import { getStashBoxes } from "@/data/source-rows";
 import { catalogDetailToScene } from "@/data/catalog-scene";
 import { modalState } from "./modal-state";
+import { cardItemOf } from "@/lib/card-items";
 import { dedupeUrls } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import {
@@ -156,7 +157,7 @@ function currentDecisionKind(): "wanted" | "ignored" | null {
 }
 
 function itemOf(node: Element): ModalItem | null {
-  const item = (node as unknown as { __sdlItem?: ModalItem }).__sdlItem;
+  const item = cardItemOf(node) as ModalItem | null;
   return item?.scene ? item : null;
 }
 
@@ -204,9 +205,9 @@ function nextVisible(from: number, delta: 1 | -1): NavEntry | null {
 
 /**
  * The pages the modal can step through are the sibling cards in the same
- * container. Cards and table rows both carry `__sdlItem`, so the performer tab,
- * studio tab, discover page and performer modal all work without knowing about
- * this.
+ * container. Cards and table rows both register their item (`lib/card-items`),
+ * so the performer tab, studio tab, discover page and performer modal all work
+ * without knowing about this.
  */
 function collectNav(anchor: Element | null): void {
   nav = { list: [], idx: -1 };
@@ -242,6 +243,9 @@ function collectNav(anchor: Element | null): void {
   const seen = seenKinds;
   let idx = -1;
   for (const node of nodes) {
+    // Slick's clones are copies of the edge slides: they carry no item (the
+    // registry is keyed by the original element), and must not be counted.
+    if (node.closest(".slick-cloned")) continue;
     const item = itemOf(node);
     if (!item) continue;
     const key = itemKey(item);
