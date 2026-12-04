@@ -1,0 +1,128 @@
+"""Whisparr v3 (the eros branch): the *arr service the plugin can hand a scene to.
+
+Whisparr is a Radarr-derived service: JSON over `/api/v3`, authenticated with
+the `X-Api-Key` header. This module is only the transport and the endpoints
+the settings card, the push op and the poller use, so no caller talks urllib
+directly and every failure carries a message code the catalogs know.
+
+Only v3 is accepted. v2 is a different application (Sonarr-derived, with no
+stash-box scene ids), so a version that does not start with `3.` is refused by
+the settings check rather than half-supported here.
+"""
+
+import json
+import urllib.parse
+
+from ..adapters import net
+from ..core import settings as settings_service
+from ..core.errors import PluginError
+
+API_ROOT = "/api/v3"
+DEFAULT_TIMEOUT = 8
+
+
+def base_url(cfg):
+    """The service root, without a trailing slash or a pasted `/api/v3`."""
+    raw = settings_service.text(cfg, "whisparrUrl").strip().rstrip("/")
+    for suffix in ("/api/v3", "/api"):
+        if raw.lower().endswith(suffix):
+            raw = raw[: -len(suffix)].rstrip("/")
+    return raw
+
+
+def api_key(cfg):
+    return settings_service.text(cfg, "whisparrApiKey")
+
+
+def configured(cfg):
+    return bool(base_url(cfg) and api_key(cfg))
+
+
+def enabled(cfg):
+    """The switch, unset reading as "on when it was configured"."""
+    return settings_service.flag(cfg, "whisparrEnabled", configured(cfg))
+
+
+def host(cfg):
+    try:
+        return urllib.parse.urlparse(base_url(cfg)).netloc or base_url(cfg)
+    except Exception:  # noqa: BLE001 - a malformed URL is the settings' problem
+        return base_url(cfg)
+
+
+def call(cfg, method, path, payload=None, timeout=DEFAULT_TIMEOUT):
+    """One API call; the parsed JSON answer (or None for an empty body).
+
+    A refusal is a `PluginError` with a catalog code, never an exception the
+    caller has to parse: unreachable, key rejected, an HTTP error, or a body
+    that is not JSON.
+    """
+    base = base_url(cfg)
+    if not base:
+        raise PluginError("whisparr.notConfigured")
+    headers = {"Accept": "application/json"}
+    key = api_key(cfg)
+    if key:
+        headers["X-Api-Key"] = key
+    body = None
+    if payload is not None:
+        body = json.dumps(payload, ensure_ascii=False)
+        headers["Content-Type"] = "application/json"
+    status, text, _ = net.request(
+        base + API_ROOT + path,
+        method=method,
+        data=body,
+        headers=headers,
+        timeout=timeout,
+    )
+    if status == 0:
+        raise PluginError("common.unreachable", host=host(cfg))
+    if status in (401, 403):
+        raise PluginError("whisparr.keyRejected", status=status)
+    if status >= 400:
+        raise PluginError(
+            "whisparr.httpError", status=status, detail=str(text or "")[:200]
+        )
+    data = None
+    if text:
+        try:
+            data = json.loads(text)
+        except ValueError:
+            data = None
+    return data
+
+
+def _object(cfg, path, timeout=DEFAULT_TIMEOUT):
+    data = call(cfg, "GET", path, timeout=timeout)
+    if not isinstance(data, dict):
+        raise PluginError("whisparr.badResponse", status=200)
+    return data
+
+
+def _list(cfg, path, timeout=DEFAULT_TIMEOUT):
+    data = call(cfg, "GET", path, timeout=timeout)
+    if not isinstance(data, list):
+        raise PluginError("whisparr.badResponse", status=200)
+    return [entry for entry in data if isinstance(entry, dict)]
+
+
+def status(cfg, timeout=DEFAULT_TIMEOUT):
+    """`GET /system/status`: the version the settings check gates on."""
+    return _object(cfg, "/system/status", timeout=timeout)
+
+
+def version(cfg, timeout=DEFAULT_TIMEOUT):
+    return str(status(cfg, timeout=timeout).get("version") or "")
+
+
+def quality_profiles(cfg, timeout=DEFAULT_TIMEOUT):
+    return _list(cfg, "/qualityprofile", timeout=timeout)
+
+
+def root_folders(cfg, timeout=DEFAULT_TIMEOUT):
+    return _list(cfg, "/rootfolder", timeout=timeout)
+
+
+def health(cfg, timeout=DEFAULT_TIMEOUT):
+    """`GET /health`: Whisparr's own warnings, shown but never blocking."""
+    return _list(cfg, "/health", timeout=timeout)

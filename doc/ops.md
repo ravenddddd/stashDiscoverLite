@@ -20,6 +20,7 @@ in one of them, and when an op is missing from this file.
 | `task` | `backend.ops.tasks.run` |
 | `test_downloader` | `backend.ops.diagnostics.downloader_check` |
 | `test_indexer` | `backend.ops.diagnostics.indexer_check` |
+| `test_whisparr` | `backend.ops.whisparr.test` |
 
 ## Store operations
 

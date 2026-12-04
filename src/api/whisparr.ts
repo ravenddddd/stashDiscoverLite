@@ -1,0 +1,54 @@
+/**
+ * Whisparr v3's settings check.
+ *
+ * The check is also the card's options source: the same answer carries the
+ * version, the quality profiles and root folders the selects offer, and the
+ * plugin-side verdict on the path mapping. The values in the call are what
+ * the reader currently sees, so a just-edited field is what gets checked.
+ */
+import { runPluginOp, type ServerText } from "./plugin-op";
+
+export interface WhisparrProfile {
+  id: number | string;
+  name: string;
+}
+
+export interface WhisparrRootFolder {
+  path: string;
+  freeSpace?: number | null;
+}
+
+export interface WhisparrHealth {
+  type: string;
+  message: string;
+}
+
+export interface WhisparrCheck {
+  state: "ok" | "fail";
+  /** A message object (`{code, params}`), as the backend builds it. */
+  detail?: ServerText;
+  hint?: ServerText;
+  checked_at?: number;
+  version?: string;
+  quality_profiles?: WhisparrProfile[];
+  root_folders?: WhisparrRootFolder[];
+  health?: WhisparrHealth[];
+  mapping?: { path?: string; exists?: boolean; in_library?: boolean };
+}
+
+export function whisparrCheck(input: {
+  url: string;
+  apiKey: string;
+  qualityProfileId: string;
+  rootFolder: string;
+  stashPath: string;
+}): Promise<WhisparrCheck> {
+  return runPluginOp<WhisparrCheck>({
+    mode: "test_whisparr",
+    url: input.url,
+    api_key: input.apiKey,
+    quality_profile_id: input.qualityProfileId,
+    root_folder: input.rootFolder,
+    stash_path: input.stashPath,
+  });
+}

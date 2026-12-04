@@ -41,6 +41,7 @@ MODES = {
     "path_probe": ("backend.ops.path_probe", "run"),
     "test_indexer": ("backend.ops.diagnostics", "indexer_check"),
     "test_downloader": ("backend.ops.diagnostics", "downloader_check"),
+    "test_whisparr": ("backend.ops.whisparr", "test"),
     "indexers": ("backend.ops.jackett_ops", "indexers"),
     "caps": ("backend.ops.jackett_ops", "caps"),
     "store": (None, "_store"),

@@ -28,6 +28,7 @@ import { DownloaderStatus } from "../sources/downloader-status";
 import { DownloadPoliciesSetting } from "../download-policies";
 import { Select, TextSetting } from "./controls";
 import { useSettingsForm } from "./form";
+import { WhisparrSettings } from "./whisparr";
 
 export function IntegrationSettingsSection(): unknown {
   const { settings, loaded, save, saveMany, note } = useSettingsForm();
@@ -178,6 +179,7 @@ export function IntegrationSettingsSection(): unknown {
           part of the downloader's own configuration; with it switched off
           there is nothing to choose, so they hide with its other fields. */}
       {loaded && downloaderOn() ? <DownloadPoliciesSetting /> : null}
+      <WhisparrSettings />
       {note ? <Setting heading="">{note}</Setting> : null}
     </SettingSection>
   );
