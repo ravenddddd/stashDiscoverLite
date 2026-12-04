@@ -193,7 +193,6 @@ KINK = {
             "limit": 1,
         },
         "hosts": ["kink.test"],
-        "max_mb": 128,
     },
 }
 
@@ -518,19 +517,11 @@ class ScraperTest(unittest.TestCase):
             {
                 "rule": "r18",
                 "headers": {"Referer": "https://dmm.test/"},
-                "max_mb": None,
             },
         )
         self.assertIsNone(
             scrapers.trailer_policy(self.dir, "https://example.test/x.mp4")
         )
-
-    def test_the_trailer_policy_carries_the_rules_cap(self):
-        self.install(KINK)
-        policy = scrapers.trailer_policy(
-            self.dir, "https://cdnp.kink.test/imagedb/1/trailer/1_high.mp4"
-        )
-        self.assertEqual(policy["max_mb"], 128)
 
     def test_the_image_policy_is_the_shots_rules_hosts_and_headers(self):
         self.install(R18, DATA18)

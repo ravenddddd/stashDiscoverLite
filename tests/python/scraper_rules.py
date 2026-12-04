@@ -30,8 +30,6 @@ RULES = [
         "trailer": {
             "hosts": ["kink.com"],
             "headers": {"Referer": "https://www.kink.com/"},
-            # A legacy shoot's only preview is close to 100 MB.
-            "max_mb": 128,
         },
     },
     {

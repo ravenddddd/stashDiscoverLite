@@ -77,6 +77,3 @@ trailer:
     - kink.com
   headers:
     Referer: 'https://www.kink.com/'
-  # A legacy shoot only has its ~100 MB high preview; the cache's default
-  # 64 MB single-file cap would refuse it.
-  max_mb: 128

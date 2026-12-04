@@ -38,9 +38,8 @@ DOWNLOADING_TTL_MS = 10 * 60 * 1000
 # is trusted again: a cancelled task is killed without cleanup, and its row
 # would otherwise show the last percentage for the whole TTL.
 STALE_CHECK_MS = 5 * 1000
-# The single-file limit. A rule can raise it with `trailer.max_mb`: Kink's
-# legacy shoots only publish a high preview of around 100 MB.
-MAX_TRAILER_BYTES = 64 * 1024 * 1024
+# The single-file limit: large enough for every current source's preview.
+MAX_TRAILER_BYTES = 512 * 1024 * 1024
 TRAILER_TIMEOUT_S = 60
 TRAILER_UA = "stashDiscoverLite"
 
@@ -76,15 +75,6 @@ def lookup(conn, plugin_dir, url):
     )
     conn.commit()
     return _asset(rel_path)
-
-
-def _cap(policy):
-    """The single-file limit: the rule's `max_mb`, else the default."""
-    try:
-        mb = int((policy or {}).get("max_mb"))
-    except (TypeError, ValueError):
-        return MAX_TRAILER_BYTES
-    return mb * 1024 * 1024 if mb > 0 else MAX_TRAILER_BYTES
 
 
 def _download(
@@ -332,7 +322,7 @@ def download(conn, payload, plugin_dir, on_progress=None):
     _start(conn, url, now)
     try:
         data = _download(
-            url, (policy or {}).get("headers") or {}, _cap(policy), mark
+            url, (policy or {}).get("headers") or {}, MAX_TRAILER_BYTES, mark
         )
     except Exception as exc:  # network, content type, size
         _record_error(conn, url, str(exc)[:200], db.now_ms())

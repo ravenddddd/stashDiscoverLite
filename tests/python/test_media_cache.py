@@ -163,20 +163,7 @@ class MediaCacheTest(unittest.TestCase):
             trailers.ensure(self.conn, payload, self.dir)["status"], "error"
         )
 
-    def test_the_rule_cap_raises_the_single_file_limit(self):
-        self.assertEqual(trailers._cap(None), trailers.MAX_TRAILER_BYTES)
-        self.assertEqual(trailers._cap({}), trailers.MAX_TRAILER_BYTES)
-        self.assertEqual(
-            trailers._cap({"max_mb": 128}), 128 * 1024 * 1024
-        )
-        self.assertEqual(
-            trailers._cap({"max_mb": "x"}), trailers.MAX_TRAILER_BYTES
-        )
-        self.assertEqual(
-            trailers._cap({"max_mb": 0}), trailers.MAX_TRAILER_BYTES
-        )
-
-    def test_the_trailer_download_uses_the_rules_cap(self):
+    def test_the_trailer_download_uses_the_default_cap(self):
         with self.conn:
             self.conn.execute(
                 "INSERT INTO scenes(endpoint, box_scene_id, urls_json)"
@@ -197,7 +184,7 @@ class MediaCacheTest(unittest.TestCase):
         called = download.call_args[0]
         self.assertEqual(called[0], url)
         self.assertEqual(called[1], {"Referer": "https://www.kink.com/"})
-        self.assertEqual(called[2], 128 * 1024 * 1024)
+        self.assertEqual(called[2], trailers.MAX_TRAILER_BYTES)
 
     def test_the_lookup_reports_a_download_in_flight(self):
         with self.conn:
