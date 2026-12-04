@@ -93,7 +93,9 @@ export function Bars(props: {
           const bar = (
             <span
               key={index}
-              className="sdl-bar"
+              // Bootstrap's progress bar is the one element a theme reliably
+              // recolours; the plugin only sets the flex sizing on top.
+              className="progress-bar sdl-bar"
               style={{
                 height: `${Math.max(2, Math.round((value / peak) * 100))}%`,
               }}

@@ -500,19 +500,26 @@ export function DownloadsView(): unknown {
 
   return (
     <div className="sdl-dl">
-      <div className="sdl-dl-filters">
+      {/* Native nav pills: the active pill is the one thing a theme repaints,
+          so the row follows the palette instead of naming its own accent. */}
+      <ul className="nav nav-pills sdl-dl-filters">
         {filters.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            className={"sdl-dl-filter" + (entry.id === filter ? " on" : "")}
-            onClick={() => setFilter(entry.id)}
-          >
-            {entry.label}
-            <span className="sdl-dl-count">{counts[entry.id]}</span>
-          </button>
+          <li className="nav-item" key={entry.id}>
+            <button
+              type="button"
+              className={
+                "nav-link sdl-dl-filter" +
+                (entry.id === filter ? " active" : "")
+              }
+              aria-pressed={entry.id === filter}
+              onClick={() => setFilter(entry.id)}
+            >
+              {entry.label}
+              <span className="sdl-dl-count">{counts[entry.id]}</span>
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
       {rows === null ? (
         <LoadingIndicator />
       ) : shown.length === 0 ? (

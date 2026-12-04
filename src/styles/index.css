@@ -1077,7 +1077,9 @@ body.modal-open .Lightbox { z-index: 1075; }
 .sdl-dp-title svg {
   width: 1.15em;
   height: 1.15em;
-  color: var(--primary);
+  /* The heading's own colour: a hard accent ties the glyph to one palette,
+     and a theme that repaints native components does not repaint this. */
+  color: inherit;
 }
 .sdl-dp-sec {
   display: flex;
@@ -1765,11 +1767,12 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   width: 240px;
   height: 44px;
 }
+/* The colour comes from `.progress-bar`, so a theme that repaints progress
+   bars (the built-in palette or a community theme) colours the chart too. */
 .sdl-bar {
   flex: 1 1 0;
   min-height: 2px;
   border-radius: 2px 2px 0 0;
-  background: var(--primary);
   opacity: 0.8;
 }
 .sdl-bars-labels {
@@ -2098,28 +2101,20 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   gap: 12px;
   padding-top: 4px;
 }
+/* The row is Bootstrap's `nav nav-pills`; only the compact pill size is ours,
+   so the active pill keeps whatever the theme gives a selected nav link. */
 .sdl-dl-filters {
-  display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 6px;
+  gap: 2px;
 }
 .sdl-dl-filter {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 3px 10px;
-  border: 1px solid rgba(138, 155, 168, 0.5);
   border-radius: 999px;
-  background: transparent;
-  color: inherit;
   font-size: 13px;
   cursor: pointer;
-}
-.sdl-dl-filter.on {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: #fff;
 }
 .sdl-dl-count {
   opacity: 0.7;
