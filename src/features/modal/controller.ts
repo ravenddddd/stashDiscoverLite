@@ -211,8 +211,30 @@ function nextVisible(from: number, delta: 1 | -1): NavEntry | null {
 function collectNav(anchor: Element | null): void {
   nav = { list: [], idx: -1 };
   if (!anchor?.closest) return;
-  const host = anchor.closest(".sdl-card-grid") ?? anchor.closest("tbody");
+  // The overview draws its rows as a slick carousel; the other lists are the
+  // shared grid. Both hold sibling cards the dialog can step through.
+  const host =
+    anchor.closest(".sdl-card-grid") ??
+    anchor.closest(".sdl-dp-carousel") ??
+    anchor.closest("tbody");
   if (!host) return;
+
+  // Slick clones the edge slides for its loop; a clone carries no card item
+  // (the property lives on the DOM node, not the copy). A click there maps
+  // back to the slide it cloned, so the dialog still knows where it opened.
+  let anchorNode: Element = anchor;
+  const cloned = anchor.closest(".slick-cloned");
+  if (cloned) {
+    const index = cloned.getAttribute("data-index");
+    const original =
+      index === null
+        ? null
+        : host.querySelector(
+            `.slick-slide[data-index="${index}"]:not(.slick-cloned)`
+          );
+    const card = original?.querySelector(".sdl-scene-card") ?? null;
+    if (card) anchorNode = card;
+  }
 
   const nodes = host.querySelectorAll(".sdl-scene-card, tr");
   const list: NavEntry[] = [];
@@ -226,7 +248,7 @@ function collectNav(anchor: Element | null): void {
     // First sighting wins: a later collection happens after decisions have
     // been written, and would otherwise bless the new kind as the baseline.
     if (key && !seen.has(key)) seen.set(key, itemKind(item));
-    if (node === anchor || node.contains(anchor)) idx = list.length;
+    if (node === anchorNode || node.contains(anchorNode)) idx = list.length;
     list.push({
       item,
       el: node,
