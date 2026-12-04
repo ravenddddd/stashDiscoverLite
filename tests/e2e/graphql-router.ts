@@ -200,12 +200,11 @@ const studioProfile = {
   parent: { id: "studio-parent", name: "Parent Studio" },
 };
 
-/** `image.ensure` / `image.reconcile`: every URL maps to one stub file. */
+/** `image.ensure`: every URL maps to one stub file. */
 function imageResponse(args: {
   op?: string;
   payload?: { urls?: string[] };
 }): unknown {
-  if (args.op === "image.reconcile") return { rows: 0, files: 0 };
   const urls = args.payload?.urls ?? [];
   const files: Record<string, string> = {};
   for (const url of urls) files[url] = "cache/test.png";

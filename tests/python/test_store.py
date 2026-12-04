@@ -17,8 +17,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.ops import owned as owned_ops  # noqa: E402
 from backend.ops import store as store_ops  # noqa: E402
-from backend.store import db, schema, streams  # noqa: E402
+from backend.store import catalog, db, schema, streams  # noqa: E402
 
 ENDPOINT = "https://stashdb.org/graphql"
 
@@ -132,6 +133,23 @@ class StoreTest(unittest.TestCase):
 
     def connect(self):
         return db.connect(db.db_path(self.dir))
+
+    def run_refresh_owned(self, payload, stash):
+        # The op entry is gone; the mirror rebuild is an internal call now.
+        conn = self.connect()
+        try:
+            schema.ensure_schema(conn)
+            return owned_ops.refresh(conn, payload, self.dir, stash=stash)
+        finally:
+            conn.close()
+
+    def read_performer(self, payload):
+        conn = self.connect()
+        try:
+            schema.ensure_schema(conn)
+            return catalog.performer(conn, payload, self.dir)
+        finally:
+            conn.close()
 
     def upsert(self, *rows):
         return self.run_op(
@@ -2163,10 +2181,8 @@ class StoreTest(unittest.TestCase):
             path,
             [(ENDPOINT, "s1"), ("https://other.example/graphql", "x1")],
         )
-        result = self.run_op(
-            "catalog.refresh_owned",
-            {"boxes": [{"endpoint": ENDPOINT}]},
-            stash=FakeStash(path),
+        result = self.run_refresh_owned(
+            {"boxes": [{"endpoint": ENDPOINT}]}, FakeStash(path)
         )
         self.assertTrue(result["refreshed"])
         self.assertTrue(result["changed"])
@@ -2205,10 +2221,8 @@ class StoreTest(unittest.TestCase):
             path,
             [(ENDPOINT.upper(), "S1"), (ENDPOINT, "")],
         )
-        result = self.run_op(
-            "catalog.refresh_owned",
-            {"boxes": [{"endpoint": ENDPOINT}]},
-            stash=FakeStash(path),
+        result = self.run_refresh_owned(
+            {"boxes": [{"endpoint": ENDPOINT}]}, FakeStash(path)
         )
         # Upper case is folded to the mirror's own spelling; the empty link
         # (which no key can represent) is skipped.
@@ -2223,9 +2237,7 @@ class StoreTest(unittest.TestCase):
         self.run_op(
             "catalog.replace_owned", {"keys": ["{}:s1".format(ENDPOINT)]}
         )
-        result = self.run_op(
-            "catalog.refresh_owned",
-            {"boxes": [{"endpoint": ENDPOINT}]},
+        result = self.run_refresh_owned({"boxes": [{"endpoint": ENDPOINT}]},
             stash=FakeStash(os.path.join(self.dir, "missing.sqlite")),
         )
         self.assertFalse(result["refreshed"])
@@ -2276,10 +2288,9 @@ class StoreTest(unittest.TestCase):
         ):
             # The count rides on the mirror refresh: one read of Stash's
             # database answers both the "missing" filter and this number.
-            result = self.run_op(
-                "catalog.refresh_owned",
+            result = self.run_refresh_owned(
                 {**boxes, "owned_entity": {"kind": kind, "box_id": box_id}},
-                stash=FakeStash(path),
+                FakeStash(path),
             )
             self.assertTrue(result["refreshed"])
             self.assertEqual(result["owned_count"], expected, (kind, box_id))
@@ -2308,14 +2319,10 @@ class StoreTest(unittest.TestCase):
         finally:
             fixture.close()
 
-        result = self.run_op(
-            "catalog.refresh_owned",
-            {
+        result = self.run_refresh_owned({
                 "boxes": [{"endpoint": ENDPOINT}],
                 "owned_entity": {"kind": "performer", "box_id": "p1"},
-            },
-            stash=FakeStash(path),
-        )
+            }, FakeStash(path))
         self.assertTrue(result["refreshed"])
         self.assertEqual(result["owned_count"], 1)
 
@@ -2333,14 +2340,10 @@ class StoreTest(unittest.TestCase):
         finally:
             fixture.close()
 
-        result = self.run_op(
-            "catalog.refresh_owned",
-            {
+        result = self.run_refresh_owned({
                 "boxes": [{"endpoint": ENDPOINT}],
                 "owned_entity": {"kind": "tag", "box_id": "t1"},
-            },
-            stash=FakeStash(path),
-        )
+            }, FakeStash(path))
         self.assertFalse(result["refreshed"])
         self.assertTrue(result["detail"])
         self.assertEqual(result["count"], 1)
@@ -2664,8 +2667,8 @@ class StoreTest(unittest.TestCase):
                 ],
             )
         )
-        performer = self.run_op(
-            "catalog.performer", {"endpoint": ENDPOINT, "performer_id": "p1"}
+        performer = self.read_performer(
+            {"endpoint": ENDPOINT, "performer_id": "p1"}
         )["performer"]
         self.assertEqual(performer["birth_date"], "1990-02-03")
         self.assertEqual(performer["aliases"], ["Alias"])

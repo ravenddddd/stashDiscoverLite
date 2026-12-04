@@ -17,8 +17,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.ops import entities as entities_ops  # noqa: E402
 from backend.ops import store as store_ops  # noqa: E402
-from backend.store import db  # noqa: E402
+from backend.store import db, schema  # noqa: E402
 
 FIELD = "plugin.stashDiscoverLite.state"
 ENDPOINT = "https://stashdb.org/graphql"
@@ -101,11 +102,18 @@ class EntityStatesTest(unittest.TestCase):
     def run_op(self, op, payload=None, stash=None):
         return store_ops.run(op, payload or {}, self.dir, stash=stash)
 
+    def entities_refresh(self, stash):
+        # The op entry is gone; the mirror rebuild is an internal call now.
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            return entities_ops.refresh(conn, {}, self.dir, stash=stash)
+        finally:
+            conn.close()
+
     def refresh(self, factories):
         write_stash_db(self.stash_path, **factories)
-        return self.run_op(
-            "entities.refresh", {}, stash=FakeStash(self.stash_path)
-        )
+        return self.entities_refresh(FakeStash(self.stash_path))
 
     def test_copies_each_state_onto_every_source_link(self):
         result = self.refresh(
@@ -182,10 +190,8 @@ class EntityStatesTest(unittest.TestCase):
 
     def test_a_missing_database_leaves_the_mirror_alone(self):
         self.refresh({"performers": [("A", "ignored", [(ENDPOINT, "p1")])]})
-        result = self.run_op(
-            "entities.refresh",
-            {},
-            stash=FakeStash(os.path.join(self.dir, "nope.sqlite")),
+        result = self.entities_refresh(
+            FakeStash(os.path.join(self.dir, "nope.sqlite"))
         )
         self.assertFalse(result["refreshed"])
         self.assertEqual(len(self.run_op("entities.list")["entities"]), 1)

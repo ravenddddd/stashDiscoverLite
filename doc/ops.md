@@ -30,12 +30,10 @@ in one of them, and when an op is missing from this file.
 | `box.studio` | `backend.ops.box_profile.studio` | One studio's full record, fetched when its page opens. |
 | `box.tag` | `backend.ops.box_profile.tag` | One tag's full record, fetched when its page opens. |
 | `catalog.entities` | `backend/ops/store.py::catalog_entities` | `catalog.entities`, with the subscription slice resolved when asked. |
-| `catalog.performer` | `backend.store.catalog.performer` | One box performer's profile fields, as the sync stored them. |
 | `backup.create` | `backend.ops.backup.create` | Snapshot the plugin's SQLite into `assets/` and answer the URL to download it. |
 | `backup.cleanup` | `backend.ops.backup.cleanup` | Delete that snapshot once the browser has it. |
 | `backup.target` | `backend.ops.backup.target` | Stash's backup directory (configured, else beside its database), or why it cannot be resolved. |
 | `backup.export` | `backend.ops.backup.export` | Write the snapshot straight into that directory; no browser involved. |
-| `catalog.refresh_owned` | `backend.ops.owned.refresh` | Rebuild the mirror from Stash's scene links. |
 | `catalog.remove` | `backend.store.catalog.remove` | Remove catalog rows (used by tests and cleanup tools). |
 | `catalog.replace_owned` | `backend.store.catalog.replace_owned` |  |
 | `downloader.categories` | `backend.ops.push.categories` | The provider’s categories (name + save path) and default path, for the download-policy editor. |
@@ -60,9 +58,7 @@ in one of them, and when an op is missing from this file.
 | `downloads.list` | `backend.ops.downloads.list_rows` |  |
 | `downloads.reset_import` | `backend.ops.downloads.reset_import` | Hands a stuck `importing` row back without waiting for the heartbeat. |
 | `entities.list` | `backend.ops.entities.list_states` | The states on record, refreshed first when Stash can be read. |
-| `entities.refresh` | `backend.ops.entities.refresh` | Rebuild `entity_states` from the custom fields in Stash's database. |
 | `image.ensure` | `backend.store.images.ensure` |  |
-| `image.reconcile` | `backend.store.images.reconcile` | Drop ledger rows whose file is gone and files nothing references. |
 | `scrapers.check` | `backend.ops.scrapers.check_rules` | Reach each media host from the Stash host, one HEAD apiece. |
 | `scrapers.list` | `backend.ops.scrapers.list_rules` | The ordered rules with their media, policy, hosts and probe URL. |
 | `shots.cache` | `backend.store.shot_cache.ensure` | Localizes the URLs; the answer is `{files, errors, evicted}`. |
