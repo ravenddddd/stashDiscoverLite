@@ -164,6 +164,8 @@ function StateMark(props: {
 
 export function PerformerCard(props: {
   performer: PerformerCardData;
+  /** The grid's fitted width for this card; absent outside a grid. */
+  cardWidth?: number;
   /**
    * The card's real destination, for a middle click or a modified click. The
    * plain click still runs `onOpen` (the page's own view).
@@ -267,6 +269,7 @@ export function PerformerCard(props: {
     <div className="sdl-performer-tile">
       <GridCard
         className="performer-card"
+        width={props.cardWidth}
         url={props.url || "#"}
         title={<PerformerCardTitle name={name} />}
         pretitleIcon={

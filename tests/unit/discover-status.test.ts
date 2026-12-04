@@ -6,12 +6,7 @@ import * as React from "react";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { pageState } from "@/features/discover/state";
-import {
-  errText,
-  prefetchLimit,
-  StateBox,
-} from "@/features/discover/ui/status";
-import { useRowTrim } from "@/features/discover/ui/row-trim";
+import { errText, StateBox } from "@/features/discover/ui/status";
 
 beforeEach(() => {
   setLocale("");
@@ -80,68 +75,5 @@ describe("errText", () => {
   it("follows the UI language", () => {
     setLocale("zh-CN");
     expect(errText({ sdlKind: "auth" })).toBe("鉴权失败：请检查该源的 API Key");
-  });
-});
-
-describe("prefetchLimit", () => {
-  it("estimates columns from the content width", () => {
-    pageState.refs.content = null; // 1200px → 7 columns
-    expect(prefetchLimit(2)).toBe(2 * 7 + 2);
-    pageState.refs.content = { clientWidth: 400 } as HTMLElement;
-    expect(prefetchLimit(1)).toBe(1 * 3 + 2);
-  });
-});
-
-describe("useRowTrim", () => {
-  /** jsdom has no layout: `offsetTop` reads the attribute instead. */
-  function Trimmed(props: { rows: number }): unknown {
-    const ref = useRowTrim(props.rows);
-    return React.createElement(
-      "div",
-      { ref },
-      [0, 0, 0, 10, 10, 10, 20, 20, 20].map((top, index) =>
-        React.createElement("div", {
-          key: index,
-          "data-top": String(top),
-        })
-      )
-    );
-  }
-
-  beforeEach(() => {
-    Object.defineProperty(HTMLElement.prototype, "offsetTop", {
-      configurable: true,
-      get(this: HTMLElement) {
-        return Number(this.getAttribute("data-top") || 0);
-      },
-    });
-  });
-
-  afterEach(() => {
-    Reflect.deleteProperty(HTMLElement.prototype, "offsetTop");
-  });
-
-  it("keeps the requested number of layout rows", () => {
-    const container = render(
-      React.createElement(Trimmed, { rows: 2 })
-    ).container;
-    const children = [
-      ...container.firstElementChild!.children,
-    ] as HTMLElement[];
-    expect(
-      children.filter((child) => child.style.display !== "none")
-    ).toHaveLength(6);
-  });
-
-  it("leaves a grid that already fits", () => {
-    const container = render(
-      React.createElement(Trimmed, { rows: 3 })
-    ).container;
-    const children = [
-      ...container.firstElementChild!.children,
-    ] as HTMLElement[];
-    expect(children.every((child) => child.style.display !== "none")).toBe(
-      true
-    );
   });
 });

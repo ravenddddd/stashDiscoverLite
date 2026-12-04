@@ -22,6 +22,7 @@ import {
 import { t } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
 import type { SceneCardView } from "./scene-card-view";
+import { useGridCardWidth } from "./card-width";
 import { React } from "./react";
 import { HoverPopover } from "@/native/HoverPopover";
 import { PerformerTagRow } from "./performer-tag-row";
@@ -386,6 +387,9 @@ function CardPopovers(props: {
 export function SceneCard(props: SceneCardProps): unknown {
   const view = props.view;
   const className = `scene-card zoom-${view.zoom} sdl-scene-card`;
+  // A grid hands every card its fitted width; outside one (the modal) the
+  // card keeps the stylesheet's width.
+  const gridWidth = useGridCardWidth();
 
   const upcomingMark = view.previewBadge ? t("card.preview") : null;
   const ribbonKind = view.ribbonKind;
@@ -402,6 +406,7 @@ export function SceneCard(props: SceneCardProps): unknown {
     <GridCard
       className={className}
       thumbnailSectionClassName="video-section"
+      width={gridWidth}
       url={props.url || "#"}
       title={view.title || t("card.untitled")}
       image={

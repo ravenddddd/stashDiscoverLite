@@ -10,9 +10,15 @@
 import { PerformerCard } from "@/native/PerformerCard";
 import { PartnersPopoverButton } from "./partners-popover";
 import { prefetchImages } from "@/lib/image-cache";
+import {
+  CardWidthContext,
+  PERFORMER_ZOOM_WIDTHS,
+  useCardWidth,
+  useContainerDimensions,
+  useGridCardWidth,
+} from "@/ui/card-width";
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
-import { useRowTrim } from "./row-trim";
 
 export interface MiniCardOptions {
   name?: string;
@@ -52,8 +58,10 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
   React.useEffect(() => {
     if (props.image?.startsWith("http")) prefetchImages([props.image]);
   }, [props.image]);
+  const cardWidth = useGridCardWidth();
   return (
     <PerformerCard
+      cardWidth={cardWidth}
       performer={{
         name: props.name,
         image: props.image,
@@ -90,28 +98,31 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
   );
 }
 
-/** A grid of performer cards; `rows` trims it to the configured height. */
+/** A grid of performer cards, sized by the native width formula. */
 export function MiniGrid(props: {
-  rows?: number | null;
   cards: MiniCardOptions[];
-  /** Native performer zoom level; omitted for the overview's module rows. */
+  /** Native performer zoom level. */
   zoom?: number;
 }): unknown {
-  const trim = useRowTrim(props.rows);
+  const [nodeRef, dimension] = useContainerDimensions();
+  const zoom = props.zoom ?? 0;
+  const width = useCardWidth(dimension.width, zoom, PERFORMER_ZOOM_WIDTHS);
   return (
     <div
       className={
         "sdl-dp-grid mini" + (props.zoom === undefined ? "" : " sdl-perf-grid")
       }
-      data-zoom={props.zoom === undefined ? undefined : String(props.zoom)}
-      ref={trim}
+      data-zoom={String(zoom)}
+      ref={nodeRef}
     >
-      {props.cards.map((card, index) => (
-        <MiniPerfCard
-          key={card.stashId || `${card.name || "card"}:${index}`}
-          {...card}
-        />
-      ))}
+      <CardWidthContext.Provider value={width}>
+        {props.cards.map((card, index) => (
+          <MiniPerfCard
+            key={card.stashId || `${card.name || "card"}:${index}`}
+            {...card}
+          />
+        ))}
+      </CardWidthContext.Provider>
     </div>
   );
 }

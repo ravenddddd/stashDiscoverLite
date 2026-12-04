@@ -12,24 +12,44 @@
 import type { ListPager } from "./pager";
 import { Pagination, PaginationIndex } from "@/native/Pagination";
 import { SidebarPane, SidebarPaneContent } from "@/native/Sidebar";
-import { layoutCardGrid } from "./grid";
+import {
+  CardWidthContext,
+  SCENE_ZOOM_WIDTHS,
+  useCardWidth,
+  useContainerDimensions,
+} from "@/ui/card-width";
 import { React } from "@/ui/react";
 import { StatePanel } from "./state";
 
 export function SceneGrid(props: {
   zoom?: number;
   className?: string;
-  /** Render the zoom layout after the cards land. */
+  /** The list's own handle on the grid (the dialog measures its cards). */
   gridRef?: (element: HTMLDivElement | null) => void;
   children?: unknown;
 }): unknown {
+  // The width every card in this grid shares: native's own formula, measured
+  // on the grid itself and recomputed when the grid or the zoom changes.
+  const [nodeRef, dimension] = useContainerDimensions();
+  const zoom = props.zoom ?? 0;
+  const width = useCardWidth(dimension.width, zoom, SCENE_ZOOM_WIDTHS);
+  const gridRef = props.gridRef;
+  const setRef = React.useCallback(
+    (element: HTMLDivElement | null): void => {
+      nodeRef.current = element;
+      gridRef?.(element);
+    },
+    [nodeRef, gridRef]
+  );
   return (
     <div
       className={`sdl-card-grid${props.className ? ` ${props.className}` : ""}`}
-      data-zoom={String(props.zoom ?? 0)}
-      ref={props.gridRef}
+      data-zoom={String(zoom)}
+      ref={setRef}
     >
-      {props.children}
+      <CardWidthContext.Provider value={width}>
+        {props.children}
+      </CardWidthContext.Provider>
     </div>
   );
 }
@@ -141,20 +161,6 @@ export function SceneListView(props: {
     return () => {
       if (typeof unregister === "function") unregister();
     };
-  }, []);
-
-  // Native sizes each card with an inline width, and the pass that writes it
-  // has to run after the cards land: a new page brings cards with no width,
-  // and a filter or a zoom change resizes the ones already there. Running it
-  // after every render is what the tab's publish callback and the scene feed
-  // views' effects each did by hand.
-  React.useLayoutEffect(() => {
-    layoutCardGrid();
-  });
-  React.useEffect(() => {
-    const relayout = () => layoutCardGrid();
-    window.addEventListener("resize", relayout);
-    return () => window.removeEventListener("resize", relayout);
   }, []);
 
   const content = (

@@ -48,6 +48,17 @@ export interface ReactLike {
     element: Record<string, unknown>,
     props?: Record<string, unknown> | null
   ): unknown;
+  /** A context, for one value a subtree shares (the grid's card width). */
+  createContext<T>(defaultValue: T): ContextLike<T>;
+  useContext<T>(context: ContextLike<T>): T;
+}
+
+/**
+ * A context, as far as the plugin uses one. The Provider is a component at
+ * runtime; typing it as a function is what JSX needs to accept it.
+ */
+export interface ContextLike<T> {
+  Provider: (props: { value: T; children?: unknown }) => unknown;
 }
 
 export interface ReactDOMClientLike {

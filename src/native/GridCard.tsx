@@ -6,9 +6,9 @@
  *
  * Adaptations: the drag/move/resize layer is left out (the plugin does not
  * reorder cards); the router Link is an anchor; an `onClick` hook lets the
- * plugin open its own modal instead of navigating. The width fitting is
- * dropped: every grid the plugin draws is a CSS grid, so its track sizes the
- * card. The structure itself —
+ * plugin open its own modal instead of navigating. The fitted `width` arrives
+ * from the grid (`ui/card-width`), as it does natively; a card outside a grid
+ * carries none. The structure itself —
  * Card > Controls + .video-section.thumbnail-section > link > image + overlays,
  * then .card-section > link > title + details, then popovers — is native.
  */
@@ -24,6 +24,8 @@ export interface GridCardProps {
   /** Shown before the title, e.g. the performer's gender icon. */
   pretitleIcon?: unknown;
   image: unknown;
+  /** The grid's fitted width for this card; absent outside a grid. */
+  width?: number;
   details?: unknown;
   overlays?: unknown;
   popovers?: unknown;
@@ -75,6 +77,7 @@ export function GridCard(props: GridCardProps): unknown {
     <Card
       ref={props.elementRef}
       className={`${props.className ?? ""} grid-card`.trim()}
+      style={props.width ? { width: `${props.width}px` } : undefined}
     >
       <div
         className={`${props.thumbnailSectionClassName ?? ""} thumbnail-section`.trim()}

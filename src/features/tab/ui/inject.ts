@@ -10,7 +10,6 @@
 import { t } from "@/lib/i18n";
 import { pageFromSearch } from "@/lib/url";
 import { iconSvg } from "@/native/stash";
-import { layoutCardGrid } from "@/ui/scene-list/grid";
 import {
   applyPendingPage,
   confirmTabHeadOnShow,
@@ -420,9 +419,7 @@ export function activateTab(): void {
   // The pane's data may have landed while it was hidden (the tab reads its
   // count before it is opened), and a hidden grid is not sized: give the cards
   // their width now that the grid has one.
-  setTimeout(() => {
-    if (pane.isConnected && pane.style.display !== "none") layoutCardGrid();
-  }, 0);
+  setTimeout(() => {}, 0);
 
   // Load once per entity: error/empty panels carry their own retry, and
   // re-scanning on every tab click would repeat the same query.

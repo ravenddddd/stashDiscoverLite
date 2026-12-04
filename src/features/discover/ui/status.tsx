@@ -1,25 +1,6 @@
 /**
- * The small pieces every view shows: an empty / loading / error panel, the
- * card-prefetch estimate, the post-render row trim, and the words for a
- * source failure.
+ * The small pieces every view shows: the loading / error / empty panel and
+ * the words for a source failure.
  */
-import { pageState } from "../state";
-
 export { errText } from "@/lib/errors";
 export { StatePanel as StateBox } from "@/ui/scene-list/state";
-
-/**
- * How many cards to build before the row trim runs.
- *
- * Deliberately optimistic: the estimate uses the narrowest plausible card
- * (180px) so a layout that fits one more column does not end up one card short.
- * The real row count comes from `trimRows` after layout.
- */
-export function prefetchLimit(rows: number): number {
-  const width =
-    pageState.refs.content?.clientWidth ??
-    pageState.refs.page?.clientWidth ??
-    1200;
-  const columns = Math.max(1, Math.ceil(width / 180));
-  return rows * columns + 2;
-}

@@ -1148,18 +1148,14 @@ body.modal-open .Lightbox { z-index: 1075; }
 }
 .sdl-dp-sec > .sdl-dp-grid { width: 100%; }
 .sdl-dp-grid { margin-top: 4px; }
+/* The performer grid is native's card row: flex, each card carrying the
+   width the grid computed for it (see `ui/card-width`). */
 .sdl-dp-grid.mini {
-  display: grid;
-  /* Smaller than the library's performer grid on purpose: the page shows
-     several performer modules at once, and 200px tracks land on seven or
-     eight columns at desktop widths. */
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
 }
-/* The card is Stash's performer card; the grid track sizes it, not the card's
-   own fixed width. */
-.sdl-dp-grid.mini .performer-card { width: auto; }
-.sdl-dp-grid.mini .grid-card { margin: 0; }
+.sdl-dp-grid.mini .grid-card { margin: 5px; }
 /* A broken portrait (the source CDN is down) otherwise collapses to the alt
    text; the box keeps the native 2:3 frame. */
 .sdl-dp-grid.mini .thumbnail-section { aspect-ratio: 2 / 3; }
@@ -1228,7 +1224,6 @@ body.modal-open .Lightbox { z-index: 1075; }
 /* The ignore action in the scene modal and the performer panel: one look. */
 .sdl-ban-btn .sdl-dp-banico { display: inline-flex; }
 .sdl-ban-btn .sdl-dp-banico svg { width: 13px; height: 13px; }
-@media (max-width: 576px) {.sdl-dp-grid.mini { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }}
 /* The settings page, on Stash's Settings layout (Settings/styles.scss):
    `setting-section` > `Card` > `setting` rows. */
 .sdl-dp-settings {

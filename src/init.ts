@@ -37,7 +37,6 @@ import {
   toggleIgnoreScene,
   toggleWantScene,
 } from "@/features/tab/actions";
-import { layoutCardGrid } from "@/ui/scene-list/grid";
 import { setTabDataRenderer } from "./features/tab/data/runtime";
 import { ensureTabInjected } from "@/features/tab/ui/inject";
 import { renderTabContent } from "@/features/tab/ui/render";
@@ -229,11 +228,8 @@ export function installPlugin(): void {
         setTimeout(ensureTabInjected, 1000);
       }
     });
-    let _resizeTimer: ReturnType<typeof setTimeout> | undefined;
     window.addEventListener("resize", () => {
       syncStickyEnv();
-      clearTimeout(_resizeTimer);
-      _resizeTimer = setTimeout(layoutCardGrid, 150);
     });
     // On rotation Stash moves the nav bar from the bottom to the top (or
     // back), and a resize event does not always follow; measure once more.
