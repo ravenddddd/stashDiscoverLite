@@ -307,7 +307,6 @@ export function PluginSettingsSection(): unknown {
                   </Button>
                 </Tip>
               </span>
-              <span className="sdl-dp-setting-sep" aria-hidden="true" />
               <span className="sdl-dp-setting-pair">
                 <span className="sdl-dp-setting-state">
                   {t(`state.${sceneDefault}`)}
@@ -327,7 +326,6 @@ export function PluginSettingsSection(): unknown {
                   </Button>
                 </Tip>
               </span>
-              <span className="sdl-dp-setting-sep" aria-hidden="true" />
               <span className="sdl-dp-setting-pair">
                 <span className="sdl-dp-setting-state">{ownedLabel}</span>
                 <Tip label={ownedLabel}>
@@ -366,7 +364,6 @@ export function PluginSettingsSection(): unknown {
                   }}
                 />
               </span>
-              <span className="sdl-dp-setting-sep" aria-hidden="true" />
               <span className="sdl-dp-setting-pair">
                 <span className="sdl-dp-setting-state">
                   {t(
@@ -383,7 +380,6 @@ export function PluginSettingsSection(): unknown {
                   }}
                 />
               </span>
-              <span className="sdl-dp-setting-sep" aria-hidden="true" />
               <span className="sdl-dp-setting-pair">
                 <span className="sdl-dp-setting-state">
                   {t(

@@ -985,20 +985,13 @@ body.modal-open .Lightbox { z-index: 1075; }
 .sdl-dp-page *::after {
   box-sizing: border-box;
 }
-/*
- * Stash renders a plugin page inside its own `<main class="main
- * container-fluid">`, whose 15px side padding (Bootstrap 4) insets everything
- * below it — a filter column can never reach the viewport edge from in there.
- * A filtered view steps out of that padding and spans the width, the way a
- * native list page does; every block inside it carries its own gutter (the
- * head and the list content, below). Views without a filter column keep the
- * centred 1600px column.
- */
-/* The host's container padding is removed once, for this page only, so the
- * page can own its gutters: the head and the content pad themselves, and a
- * view with a filter column hands its left edge to the column. Every view then
- * starts from the same place, instead of a filtered one stepping out of a
- * padding the others still sit inside. */
+/* Stash renders a plugin page inside its own `<main class="main
+ * container-fluid">`, whose 15px side padding insets everything below it — a
+ * filter column could never reach the viewport edge from in there. The host's
+ * padding is removed once, for this page only, so the page can own its
+ * gutters: the head and the content pad themselves, and a view with a filter
+ * column hands its left edge to the column. Every view then starts from the
+ * same place. */
 .main.container-fluid:has(> .sdl-dp-page) {
   padding-left: 0;
   padding-right: 0;
@@ -1015,14 +1008,6 @@ body.modal-open .Lightbox { z-index: 1075; }
   flex-direction: column;
   gap: 1.1rem;
   min-height: 60vh;
-}
-/* The native `.nav-tabs` centres its row with `margin: auto`, written for
-   block flow. In this flex column the vertical half of that auto also takes
-   the page's free space, so the row slides down whenever the content is short
-   — a loading panel, a sparse view. Keep the horizontal centring, pin the
-   top: the row stays where it is while the content below grows. */
-.sdl-dp-page > .nav-tabs {
-  margin-top: 0;
 }
 /* Stash's theme gives a hovered tab `border-bottom: 2px solid white` and no
    border at rest, so the row is two pixels taller while the pointer is on it
@@ -1116,7 +1101,6 @@ body.modal-open .Lightbox { z-index: 1075; }
   min-height: 0;
 }
 .sdl-nav-item { position: relative; }
-.sdl-dp-sec > .sdl-dp-grid { width: 100%; }
 .sdl-dp-grid { margin-top: 4px; }
 /* The performer grid is native's card row: flex, each card carrying the
    width the grid computed for it (see `ui/card-width`). */
@@ -1615,30 +1599,22 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
 }
 
 /* One control beside another in a settings row: the state word and its
-   button, separated from the next pair. */
+   button. */
 .sdl-dp-setting-pair {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   justify-content: flex-end;
 }
-/* The defaults rows: four fixed columns, so the scene row's four switches
-   fit and the performer row's first three still line up with them. */
+/* The defaults rows: three fixed columns, so the controls line up between the
+   scene row and the performer row. */
 .sdl-dp-setting-grid {
   display: grid;
-  /* Three pairs on each defaults row: the scene window/state/library, the
-     performer gender/trans/library. */
   grid-template-columns: repeat(3, 160px);
   gap: 0;
 }
 .sdl-dp-setting-grid .sdl-dp-setting-pair {
   padding: 0 10px;
-}
-.sdl-dp-setting-grid .sdl-dp-setting-pair + .sdl-dp-setting-pair {
-  border-left: 1px solid var(--sdl-sx-line);
-}
-.sdl-dp-setting-grid .sdl-dp-setting-sep {
-  display: none;
 }
 @media (max-width: 760px) {
   .sdl-dp-setting-grid {
@@ -1651,11 +1627,6 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   .sdl-dp-setting-grid .sdl-dp-setting-pair {
     padding: 0;
     width: 100%;
-  }
-  .sdl-dp-setting-grid .sdl-dp-setting-pair + .sdl-dp-setting-pair {
-    border-left: 0;
-    border-top: 1px solid var(--sdl-sx-line);
-    padding-top: 6px;
   }
 }
 
@@ -1838,13 +1809,6 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
     font-size: 10px;
   }
 .sdl-dp-head { gap: 6px; }
-.sdl-dp-title,
-.sdl-dp-title:active,
-.sdl-dp-title:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
-    border-radius: 6px;
-  }
 .sdl-dp-page .sdl-card-grid .studio-overlay {
     top: 4px;
     right: 4px;
