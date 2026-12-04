@@ -315,8 +315,8 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
     def test_sync_keeps_every_box_when_no_list_was_saved(self):
-        # An install that predates the source list keeps the old behavior —
-        # every configured box is on — so the filter cannot silently stop it.
+        # With no saved list every configured box is on, so nothing is
+        # filtered out before the settings page is ever opened.
         result = self.run_task(
             tasks.sync,
             subscriptions=[

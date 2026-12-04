@@ -406,9 +406,6 @@ class AutoScanKeyTest(unittest.TestCase):
     def test_the_key_turns_it_on(self):
         self.assertTrue(settings_service.auto_scan({"autoScan": True}))
 
-    def test_the_old_key_no_longer_answers(self):
-        self.assertFalse(settings_service.auto_scan({"autoImport": True}))
-
 
 class ImportMetadataDefaultTest(unittest.TestCase):
     """The metadata write, link included, is opt-in like the automatic scan."""

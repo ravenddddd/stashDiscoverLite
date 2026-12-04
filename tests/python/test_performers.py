@@ -556,8 +556,7 @@ class PerformerListTest(unittest.TestCase):
         self.assertEqual([row["id"] for row in result["scenes"]], ["s1"])
 
     def test_co_starred_scenes_read_the_scene_criteria(self):
-        # The tab sends the same released/scene-state criteria the lists do,
-        # not the retired request flags.
+        # The tab sends the same released/scene-state criteria the lists do.
         self.upsert(
             scene("s1", days_ago(1), ["p1", "p2"]),
             scene("s2", days_ahead(3), ["p1", "p2"]),
