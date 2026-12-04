@@ -1116,7 +1116,6 @@ body.modal-open .Lightbox { z-index: 1075; }
   min-height: 0;
 }
 .sdl-nav-item { position: relative; }
-.sdl-dp-page .sdl-card-grid .scene-card { margin: 0; }
 .sdl-dp-sec > .sdl-dp-grid { width: 100%; }
 .sdl-dp-grid { margin-top: 4px; }
 /* The performer grid is native's card row: flex, each card carrying the
