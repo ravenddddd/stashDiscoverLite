@@ -22,6 +22,7 @@ import {
 } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
+import { sceneModalBody, setSceneModalBody } from "./modal-body";
 import { useCarousel } from "../carousel-state";
 import { runSceneAction, SceneActions } from "./actions";
 import { SceneModalBody } from "./body";
@@ -149,10 +150,7 @@ interface NavPlacement {
  * Where the outside arrows go, or null when the dialog leaves no side room.
  * The buttons are React; this only returns the values it renders with.
  */
-function measureSceneModalNav(): NavPlacement | null {
-  const dialog = document.querySelector<HTMLElement>(
-    ".sdl-scene-modal .modal-dialog"
-  );
+function measureSceneModalNav(dialog: Element | null): NavPlacement | null {
   if (!dialog) return null;
 
   const rect = dialog.getBoundingClientRect();
@@ -210,9 +208,7 @@ function stepImage(direction: 1 | -1): void {
 
 /** The element the dialog scrolls: the body, or the content around it. */
 function scrollHost(): HTMLElement | null {
-  const body = document.querySelector<HTMLElement>(
-    ".sdl-scene-modal .modal-body"
-  );
+  const body = sceneModalBody();
   if (body && body.scrollHeight > body.clientHeight + 1) return body;
   const content = body?.closest<HTMLElement>(".modal-content") ?? null;
   return content && content.scrollHeight > content.clientHeight + 1
@@ -275,9 +271,7 @@ export function SceneModal(): unknown {
   // the new content is already in place when this runs.
   React.useEffect(() => {
     if (!snapshot.open) return;
-    const scroller = document.querySelector<HTMLElement>(
-      ".sdl-scene-modal .modal-body"
-    );
+    const scroller = sceneModalBody();
     if (scroller) scroller.scrollTop = 0;
   }, [snapshot.seq, snapshot.open]);
 
@@ -289,11 +283,12 @@ export function SceneModal(): unknown {
       setNavPlacement(null);
       return;
     }
-    const measure = () => setNavPlacement(measureSceneModalNav());
+    const dialog =
+      sceneModalBody()?.closest<HTMLElement>(".modal-dialog") ?? null;
+    const modal = dialog?.closest<HTMLElement>(".sdl-scene-modal") ?? null;
+    const measure = () => setNavPlacement(measureSceneModalNav(dialog));
     measure();
 
-    const modal = document.querySelector<HTMLElement>(".sdl-scene-modal");
-    const dialog = modal?.querySelector<HTMLElement>(".modal-dialog") ?? null;
     const observer =
       dialog && typeof ResizeObserver !== "undefined"
         ? new ResizeObserver(measure)
@@ -318,9 +313,8 @@ export function SceneModal(): unknown {
   // holding a ref across renders.
   React.useEffect(() => {
     if (!snapshot.open) return;
-    const modal = document.querySelector<HTMLElement>(".sdl-scene-modal");
-    const body = modal?.querySelector<HTMLElement>(".modal-body");
-    if (!modal || !body) return;
+    const body = sceneModalBody();
+    if (!body) return;
 
     // Swipe on the body navigates scenes; the carousel owns swipes that start
     // on its hero.
@@ -498,9 +492,18 @@ export function SceneModal(): unknown {
             <span className="sdl-modal-title-text">{snapshot.nav.title}</span>
           </ModalTitle>
         </ModalHeader>
-        <ModalBody className="sdl-modal-body">
-          <SceneModalBody key={String(snapshot.seq)} />
-        </ModalBody>
+        {React.createElement(
+          ModalBody,
+          {
+            className: "sdl-modal-body",
+            // The only way to hand React's element to the module-level
+            // scroll helpers without looking it up by class per key press.
+            ref: (element: HTMLDivElement | null) => {
+              setSceneModalBody(element);
+            },
+          },
+          React.createElement(SceneModalBody, { key: String(snapshot.seq) })
+        )}
         <ModalFooter>
           {/* Keyed per scene: the row's want/ignore buttons start from the
               scene they are looking at, so moving to the next one re-reads

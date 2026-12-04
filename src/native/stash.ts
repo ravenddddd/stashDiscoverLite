@@ -229,7 +229,7 @@ export const FormSwitch = bootstrapChild("Form", "Switch");
 export const FormCheck = bootstrapChild("Form", "Check");
 export const Modal = bootstrapComponent("Modal");
 export const ModalHeader = bootstrapChild("Modal", "Header");
-export const ModalBody = bootstrapChild("Modal", "Body");
+export const ModalBody = forwardChild("Modal", "Body");
 export const ModalFooter = bootstrapChild("Modal", "Footer");
 export const ModalTitle = bootstrapChild("Modal", "Title");
 

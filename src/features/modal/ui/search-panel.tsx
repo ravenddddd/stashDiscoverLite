@@ -99,6 +99,7 @@ import {
   useModalSearch,
 } from "../search-state";
 import { type DownloadRow, listDownloads, sceneKeyOf } from "@/api/downloads";
+import { sceneModalBody } from "./modal-body";
 
 interface SearchResults {
   items: SearchResource[];
@@ -121,7 +122,7 @@ export function setSearchPanelHandlers(next: SearchPanelHandlers): void {
 }
 
 function modalBody(): HTMLElement | null {
-  return document.querySelector<HTMLElement>(".sdl-scene-modal .modal-body");
+  return sceneModalBody();
 }
 
 /** The search section is the last one, so its status has to be scrolled to. */

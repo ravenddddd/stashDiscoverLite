@@ -416,11 +416,6 @@ export function activateTab(): void {
 
   syncDiscoverUrl(true);
 
-  // The pane's data may have landed while it was hidden (the tab reads its
-  // count before it is opened), and a hidden grid is not sized: give the cards
-  // their width now that the grid has one.
-  setTimeout(() => {}, 0);
-
   // Load once per entity: error/empty panels carry their own retry, and
   // re-scanning on every tab click would repeat the same query.
   if (!_state.loadInitiated) {
