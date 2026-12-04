@@ -89,7 +89,6 @@ body.sdl-modal-metrics.modal-open {
   flex-wrap: wrap;
   justify-content: center;
   margin: 0 auto;
-  max-width: 2250px;
   /* An empty result must not collapse the pane against the pager. Native tabs
      keep height because the filter sidebar does; the tab has no sidebar, so a
      floor stands in for it. */
@@ -2231,6 +2230,15 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 .sdl-dp-content {
   padding-left: 2rem;
   padding-right: 2rem;
+}
+
+/* Native's card row trades the container's gutter for negative margins, so
+   the grid measures the full window and fits the same number of columns as
+   Stash's own lists. Our gutter is 2rem, so the grid cancels it. */
+.sdl-dp-page .sdl-card-grid,
+.sdl-dp-page .sdl-dp-grid {
+  margin-left: -2rem;
+  margin-right: -2rem;
 }
 
 .sdl-dp-content:has(> .sdl-filter-pane) {
