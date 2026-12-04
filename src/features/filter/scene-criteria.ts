@@ -26,7 +26,8 @@ import { criteriaFromSearch, criteriaValuesOf } from "./host";
 export interface SceneCriteriaDefaults {
   /** Show pre-orders (the setting answered). */
   includeUpcoming: boolean;
-  sceneState: SceneStateFilter;
+  /** Null means the list applies no state filter (every state shows). */
+  sceneState: SceneStateFilter | null;
   cacheOnly: boolean;
   /** Include scenes the library already owns (the setting answered). */
   showOwned: boolean;
@@ -74,7 +75,10 @@ export function seedSceneCriteria(
       defaults.includeUpcoming ? [] : ["released"]
     );
   }
-  if (criteriaValuesOf(next, "scene_state") === undefined) {
+  if (
+    defaults.sceneState !== null &&
+    criteriaValuesOf(next, "scene_state") === undefined
+  ) {
     next = setSceneStateValues(next, [defaults.sceneState]);
   }
   // The performer list carries its own "library" criterion (local/remote

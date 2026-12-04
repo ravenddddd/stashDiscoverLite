@@ -21,6 +21,7 @@ import {
   setSceneStateValues,
 } from "@/features/filter/criteria";
 import {
+  criteriaSeeded,
   readSceneCriteria,
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
@@ -173,7 +174,7 @@ export async function loadMissingScenes(): Promise<void> {
     _state.criteria = film.criteriaQueryParams();
     const read = readSceneCriteria(film, defaults, true);
     _state.releasedOnly = !read.includeUpcoming;
-    _state.sceneState = read.sceneState ?? "normal";
+    _state.sceneState = read.sceneState;
     _state.cacheOnly = read.cacheOnly;
     _state.includeOwned = read.includeOwned;
     // The address carries the criteria once they are seeded; a reload or a
@@ -533,6 +534,9 @@ export function syncSceneStateFromCriteria(): void {
     { criteria: _state.criteria },
     FilmListFilterOptions
   );
+  // A deep link that names no criteria is a fresh list: the saved defaults
+  // answer. Only an address with criteria (or the cleared marker) is the
+  // reader's own, and there an absent entry is the widest answer.
   const read = readSceneCriteria(
     film,
     {
@@ -541,12 +545,10 @@ export function syncSceneStateFromCriteria(): void {
       cacheOnly: _state.cacheOnly,
       showOwned: _state.includeOwned,
     },
-    true
+    criteriaSeeded(_state.criteria)
   );
   _state.releasedOnly = !read.includeUpcoming;
-  if (read.states?.length && read.sceneState) {
-    _state.sceneState = read.sceneState;
-  }
+  _state.sceneState = read.sceneState;
   _state.cacheOnly = read.cacheOnly;
   _state.includeOwned = read.includeOwned;
 }
@@ -692,7 +694,7 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
     true
   );
   _state.releasedOnly = !read.includeUpcoming;
-  _state.sceneState = read.sceneState ?? _state.sceneState;
+  _state.sceneState = read.sceneState;
   _state.cacheOnly = read.cacheOnly;
   _state.includeOwned = read.includeOwned;
   forgetListEnd();

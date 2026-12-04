@@ -129,8 +129,8 @@ export function FilteredToolbar(props: {
    * own. The caller owns the count and the dialog it opens.
    */
   filterButton?: unknown;
-  /** The tri-state scene filter: normal, wanted or ignored. */
-  sceneState?: SceneStateFilter;
+  /** The tri-state scene filter; null means no state filter is applied. */
+  sceneState?: SceneStateFilter | null;
   onSceneState?(next: SceneStateFilter): void;
   /** The entity's source switch, drawn after the page size. */
   sourceSwitch?: unknown;

@@ -27,14 +27,14 @@ import { seedSceneCriteria } from "@/features/filter/scene-criteria";
 export function seedEntityCriteriaModel(
   model: ListFilterModel,
   includeUpcoming: boolean,
-  sceneState: string,
+  sceneState: string | null,
   showOwned = false
 ): ListFilterModel {
   return seedSceneCriteria(
     model,
     {
       includeUpcoming,
-      sceneState: sceneState as SceneStateFilter,
+      sceneState: sceneState as SceneStateFilter | null,
       cacheOnly: false,
       showOwned,
     },

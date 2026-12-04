@@ -61,8 +61,11 @@ export interface SessionState {
    * (the same shape the Discover scenes lists send).
    */
   criteria: string[];
-  /** The scene state the criteria name (normal, wanted, ignored). */
-  sceneState: SceneStateFilter;
+  /**
+   * The scene state the criteria name (normal, wanted, ignored), or null
+   * when the list applies no state filter and every state shows.
+   */
+  sceneState: SceneStateFilter | null;
   /** Hide scenes that are not released yet (the toolbar toggle). */
   releasedOnly: boolean;
   /** Cache-only in use (config/list-preferences). */

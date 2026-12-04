@@ -332,6 +332,8 @@ function kindOfItem(item: EntityWorkItem): "wanted" | "ignored" | null {
  * next read, and the card has to leave now for the click to feel landed.
  */
 function matchesState(item: EntityWorkItem): boolean {
+  // No criterion is every state, which the server has already applied.
+  if (_state.sceneState === null) return true;
   const kind = kindOfItem(item);
   if (_state.sceneState === "wanted") return kind === "wanted";
   if (_state.sceneState === "ignored") return kind === "ignored";
@@ -356,7 +358,10 @@ export function missingTotal(): number {
   // store-only read (search, criteria, the cache switch, a stored-rows sort)
   // is the same question: it never asks the source, so its reach is the rows
   // it matched in the store.
-  if (_state.sceneState !== "normal" || _state.tabStoreOnly) {
+  if (
+    (_state.sceneState !== null && _state.sceneState !== "normal") ||
+    _state.tabStoreOnly
+  ) {
     return _state.filteredCount;
   }
   // Both library halves: the source's own count is the reach; subtracting

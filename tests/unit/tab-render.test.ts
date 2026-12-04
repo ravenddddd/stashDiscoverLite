@@ -490,6 +490,15 @@ describe("the pane", () => {
     expect(setSceneState).toHaveBeenCalledWith("wanted");
   });
 
+  it("hides the state button when no state filter applies", () => {
+    mountPane();
+    sessionState.sceneState = null;
+    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
+
+    expect(container.querySelector("[data-sdl-state-toggle]")).toBeNull();
+  });
+
   it("shows the catalog-read error and retries", () => {
     mountPane();
     sessionState.viewState = "fatal";

@@ -37,8 +37,8 @@ export interface ToolbarView {
   includeOwned: boolean;
   /** Cache-only: the list reads the stored rows and no source. */
   cacheOnly: boolean;
-  /** The tri-state scene filter: normal, wanted or ignored. */
-  sceneState: SceneStateFilter;
+  /** The tri-state scene filter; null means every state shows. */
+  sceneState: SceneStateFilter | null;
   /** The sources this entity is linked to, when there is a choice. */
   sourceOptions: EntitySource[];
   /** The source the tab is reading now. */

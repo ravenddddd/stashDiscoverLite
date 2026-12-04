@@ -78,7 +78,8 @@ export function subscriptionSince(): string | null | undefined {
  */
 export function usePanelFilters(): {
   includeUpcoming: boolean;
-  sceneState: SceneStateFilter;
+  /** Null means the list applies no state filter. */
+  sceneState: SceneStateFilter | null;
   includeOwned: boolean;
   ready: boolean;
 } {
@@ -127,7 +128,7 @@ export function usePanelFilters(): {
   // is not its control (these lists are local reads).
   return {
     includeUpcoming: read.includeUpcoming,
-    sceneState: read.sceneState ?? defaults.sceneState,
+    sceneState: read.sceneState,
     includeOwned: read.includeOwned,
     ready,
   };
@@ -211,7 +212,7 @@ export function useEntityWorks(input: {
    */
   stashIds?: string[];
   includeUpcoming: boolean;
-  sceneState: SceneStateFilter;
+  sceneState: SceneStateFilter | null;
   /** Include rows the library already owns. */
   includeOwned: boolean;
   /** The settings have landed: the filters are final. */

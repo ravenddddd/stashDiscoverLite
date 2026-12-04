@@ -66,6 +66,13 @@ describe("seedSceneCriteria", () => {
     expect(criteriaValuesOf(both, "library")).toBeUndefined();
   });
 
+  it("leaves the state out when the defaults have none", () => {
+    const empty = { ...defaults, sceneState: null };
+    const seeded = seedSceneCriteria(model(), empty);
+    expect(criteriaValuesOf(seeded, "scene_state")).toBeUndefined();
+    expect(readSceneCriteria(seeded, empty, true).sceneState).toBeNull();
+  });
+
   it("can leave the cache scope alone", () => {
     const seeded = seedSceneCriteria(model(), defaults, { cache: false });
     expect(criteriaValuesOf(seeded, "cache")).toBeUndefined();

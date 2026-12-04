@@ -75,8 +75,8 @@ export function defaultPerformerFilter(
  * draws the switch shows it on and disabled while the scene filter names one
  * of those two states.
  */
-export function cacheOnlyForced(sceneState: SceneStateFilter): boolean {
-  return sceneState !== "normal";
+export function cacheOnlyForced(sceneState: SceneStateFilter | null): boolean {
+  return sceneState !== null && sceneState !== "normal";
 }
 
 /** The default layer: the `cachedOnly` setting, however it was stored. */
