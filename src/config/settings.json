@@ -16,6 +16,15 @@
         { "type": "performer.trending", "rows": 1 }
       ]
     },
+    "cardRibbon": {
+      "type": "json",
+      "default": [
+        { "kind": "preview", "enabled": true },
+        { "kind": "wanted", "enabled": true },
+        { "kind": "ignored", "enabled": true },
+        { "kind": "owned", "enabled": true }
+      ]
+    },
 
     "autoScan": { "type": "bool", "default": false },
     "importMetadata": { "type": "bool", "default": false },

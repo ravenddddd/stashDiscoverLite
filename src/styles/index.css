@@ -1204,6 +1204,17 @@ body.modal-open .Lightbox { z-index: 1075; }
      through the way the native banners' do. */
   background: rgba(87, 58, 174, 0.9);
 }
+/* The reader's own marks and the library's fact, in the same band: want is
+   the star's blue, ignore the struck eye's red, owned the box mark's slate. */
+.sdl-card-ribbon-wanted {
+  background: rgba(37, 99, 235, 0.9);
+}
+.sdl-card-ribbon-ignored {
+  background: rgba(185, 28, 28, 0.9);
+}
+.sdl-card-ribbon-owned {
+  background: rgba(71, 85, 105, 0.9);
+}
 .sdl-performer-sub {
   white-space: nowrap;
   overflow: hidden;
@@ -2390,6 +2401,23 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   color: var(--sdl-sx-text);
   display: inline-flex;
   flex: 0 0 auto;
+}
+/* The card-ribbon dialog's rows: the same shell as the overview's. */
+.sdl-ribbon-list { display: flex; flex-direction: column; gap: 6px; }
+.sdl-ribbon-row {
+  align-items: center;
+  border: 1px solid var(--sdl-sx-line);
+  border-radius: 6px;
+  display: flex;
+  gap: 10px;
+  padding: 6px 10px;
+}
+.sdl-ribbon-who {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-width: 0;
 }
 .sdl-overview-remove { align-items: center; display: inline-flex; }
 .sdl-overview-add { margin-right: auto; }

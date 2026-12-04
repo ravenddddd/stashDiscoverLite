@@ -9,6 +9,7 @@
  * The card is prop-driven: each page builds a `SceneCardView`
  * (`features/tab/data/scene-card-view.ts`) and passes its own open handler.
  */
+import { RIBBON_LABEL } from "@/config/card-ribbon";
 import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
 import { lookupStudios } from "@/data/studio-links";
 import { lookupTags, type LocalTag } from "@/data/tag-links";
@@ -387,6 +388,7 @@ export function SceneCard(props: SceneCardProps): unknown {
   const className = `scene-card zoom-${view.zoom} sdl-scene-card`;
 
   const upcomingMark = view.previewBadge ? t("card.preview") : null;
+  const ribbonKind = view.ribbonKind;
 
   return (
     <GridCard
@@ -406,12 +408,14 @@ export function SceneCard(props: SceneCardProps): unknown {
       }
       overlays={
         <>
-          {upcomingMark ? (
+          {ribbonKind ? (
             // Stash's corner ribbon, the shape its rating banner is drawn
-            // with: the preview's own badge was a fifth visual language over
-            // a cover that native gives two.
-            <div className="rating-banner sdl-card-ribbon sdl-card-ribbon-preview">
-              {upcomingMark}
+            // with; the kind says the word and the colour.
+            <div
+              className={`rating-banner sdl-card-ribbon sdl-card-ribbon-${ribbonKind}`}
+              data-sdl-ribbon={ribbonKind}
+            >
+              {t(RIBBON_LABEL[ribbonKind])}
             </div>
           ) : null}
           <StudioLine view={view} endpoint={props.endpoint} />

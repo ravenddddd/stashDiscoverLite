@@ -58,6 +58,7 @@ import { Select } from "./controls";
 import { useSettingsForm } from "./form";
 import { reloadDatasets } from "./shared";
 import { OverviewLayoutSetting } from "../overview/layout-dialog";
+import { CardRibbonSetting } from "../cards/ribbon-dialog";
 
 export function PluginSettingsSection(): unknown {
   const { settings, loaded, save, note } = useSettingsForm();
@@ -215,241 +216,254 @@ export function PluginSettingsSection(): unknown {
   const currentAfter = after ?? parseAfterDecision(settings.modalAfter);
 
   return (
-    <SettingSection heading={t("dp.settings.plugin")}>
-      {/* The sources are a list, not one row's control: the order and the
+    <>
+      <SettingSection heading={t("dp.settings.plugin")}>
+        {/* The sources are a list, not one row's control: the order and the
           switches together decide what every read uses. The add button opens
           Stash's own metadata-providers tab; the stash-box section carries
           `id="stash-boxes"`, which the browser's fragment scrolling honours. */}
-      <div className="setting sdl-setting-block">
-        <div>
-          <h3>{t("dp.settings.source")}</h3>
-          <div className="sub-heading">{t("dp.settings.sourceHint")}</div>
-        </div>
-        <div className="sdl-source-actions">
-          <Button
-            variant="secondary"
-            className="sdl-source-refresh"
-            disabled={refreshingAll || refreshing.size > 0}
-            onClick={() => {
-              void recheck();
-            }}
-          >
-            <Icon
-              icon={faRotate}
-              className={refreshingAll ? "spinning" : undefined}
-            />
-            {t("dp.settings.sourceRefresh")}
-          </Button>
-          {/* A router link drawn as a button (Stash's LinkContainer shape):
+        <div className="setting sdl-setting-block">
+          <div>
+            <h3>{t("dp.settings.source")}</h3>
+            <div className="sub-heading">{t("dp.settings.sourceHint")}</div>
+          </div>
+          <div className="sdl-source-actions">
+            <Button
+              variant="secondary"
+              className="sdl-source-refresh"
+              disabled={refreshingAll || refreshing.size > 0}
+              onClick={() => {
+                void recheck();
+              }}
+            >
+              <Icon
+                icon={faRotate}
+                className={refreshingAll ? "spinning" : undefined}
+              />
+              {t("dp.settings.sourceRefresh")}
+            </Button>
+            {/* A router link drawn as a button (Stash's LinkContainer shape):
               the click stays in this tab and in the SPA. */}
-          <RouterLink
-            to="/settings?tab=metadata-providers#stash-boxes"
-            className="btn btn-primary"
-          >
-            <FormattedMessage id="actions.add" />
-          </RouterLink>
+            <RouterLink
+              to="/settings?tab=metadata-providers#stash-boxes"
+              className="btn btn-primary"
+            >
+              <FormattedMessage id="actions.add" />
+            </RouterLink>
+          </div>
         </div>
-      </div>
-      {boxesReady ? (
-        <SourceOrderList
-          boxes={
-            sourceRows ?? ((discoverBridge().boxes?.() ?? []) as BoxLike[])
-          }
-          value={settings.sources}
-          counts={sourceCounts}
-          ignored={ignoredCounts}
-          busy={busyEndpoints}
-          onRefreshSource={(endpoint) => {
-            void recheck(endpoint);
-          }}
-          onChange={(next) => {
-            save("sources", JSON.stringify(next));
+        {boxesReady ? (
+          <SourceOrderList
+            boxes={
+              sourceRows ?? ((discoverBridge().boxes?.() ?? []) as BoxLike[])
+            }
+            value={settings.sources}
+            counts={sourceCounts}
+            ignored={ignoredCounts}
+            busy={busyEndpoints}
+            onRefreshSource={(endpoint) => {
+              void recheck(endpoint);
+            }}
+            onChange={(next) => {
+              save("sources", JSON.stringify(next));
+              reloadDatasets();
+            }}
+          />
+        ) : null}
+
+        {/* The favourites importer writes subscriptions, so it is a row under
+          the source list it feeds, not a section of its own. */}
+        <ImportFavoritesSection
+          onDone={(result: ImportFavoritesResult) => {
+            discoverBridge().toast?.(
+              result.skipped
+                ? t("dp.favorites.doneSkipped", {
+                    n: result.subscribed,
+                    skipped: result.skipped,
+                  })
+                : t("dp.favorites.done", { n: result.subscribed })
+            );
             reloadDatasets();
           }}
         />
-      ) : null}
 
-      {/* The favourites importer writes subscriptions, so it is a row under
-          the source list it feeds, not a section of its own. */}
-      <ImportFavoritesSection
-        onDone={(result: ImportFavoritesResult) => {
-          discoverBridge().toast?.(
-            result.skipped
-              ? t("dp.favorites.doneSkipped", {
-                  n: result.subscribed,
-                  skipped: result.skipped,
-                })
-              : t("dp.favorites.done", { n: result.subscribed })
-          );
-          reloadDatasets();
-        }}
-      />
-
-      <Setting heading={t("dp.settings.sceneDefaults")}>
-        {/* One row of scene defaults: the unreleased toggle, the read source
+        <Setting heading={t("dp.settings.sceneDefaults")}>
+          {/* One row of scene defaults: the unreleased toggle, the read source
             and the scene filter's default state. */}
-        {loaded ? (
-          <span className="sdl-dp-setting-controls sdl-dp-setting-grid">
-            <span className="sdl-dp-setting-pair">
-              <span className="sdl-dp-setting-state">{upcomingLabel}</span>
-              <Button
-                variant={releasedOnly ? "primary" : "secondary"}
-                className="sdl-toggle-btn"
-                data-sdl-released-toggle=""
-                aria-pressed={releasedOnly}
-                aria-label={upcomingLabel}
-                onClick={() => {
-                  save("includeUpcoming", !includeUpcoming);
-                  reloadDatasets();
-                }}
-              >
-                <Icon icon={faCalendarCheck} />
-              </Button>
-            </span>
-            <span className="sdl-dp-setting-sep" aria-hidden="true" />
-            <span className="sdl-dp-setting-pair">
-              <span className="sdl-dp-setting-state">{cacheLabel}</span>
-              <Button
-                variant={cacheOn ? "primary" : "secondary"}
-                className="sdl-toggle-btn"
-                data-sdl-cache-toggle=""
-                aria-pressed={cacheOn}
-                aria-label={t("dp.settings.readingAria", {
-                  state: cacheLabel,
-                })}
-                disabled={cacheForced}
-                onClick={() => {
-                  save("cachedOnly", !cacheDefault);
-                  reloadDatasets();
-                }}
-              >
-                <Icon icon={faHardDrive} />
-              </Button>
-            </span>
-            <span className="sdl-dp-setting-sep" aria-hidden="true" />
-            <span className="sdl-dp-setting-pair">
-              <span className="sdl-dp-setting-state">
-                {t(`state.${sceneDefault}`)}
+          {loaded ? (
+            <span className="sdl-dp-setting-controls sdl-dp-setting-grid">
+              <span className="sdl-dp-setting-pair">
+                <span className="sdl-dp-setting-state">{upcomingLabel}</span>
+                <Button
+                  variant={releasedOnly ? "primary" : "secondary"}
+                  className="sdl-toggle-btn"
+                  data-sdl-released-toggle=""
+                  aria-pressed={releasedOnly}
+                  aria-label={upcomingLabel}
+                  onClick={() => {
+                    save("includeUpcoming", !includeUpcoming);
+                    reloadDatasets();
+                  }}
+                >
+                  <Icon icon={faCalendarCheck} />
+                </Button>
               </span>
-              <Button
-                variant={STATE_LOOK[sceneDefault].variant}
-                className="sdl-toggle-btn"
-                data-sdl-state-toggle={sceneDefault}
-                aria-label={t(`state.${sceneDefault}`)}
-                onClick={() => {
-                  save("sceneState", nextSceneState(sceneDefault));
-                  reloadDatasets();
-                }}
-              >
-                <Icon icon={STATE_LOOK[sceneDefault].icon} />
-              </Button>
+              <span className="sdl-dp-setting-sep" aria-hidden="true" />
+              <span className="sdl-dp-setting-pair">
+                <span className="sdl-dp-setting-state">{cacheLabel}</span>
+                <Button
+                  variant={cacheOn ? "primary" : "secondary"}
+                  className="sdl-toggle-btn"
+                  data-sdl-cache-toggle=""
+                  aria-pressed={cacheOn}
+                  aria-label={t("dp.settings.readingAria", {
+                    state: cacheLabel,
+                  })}
+                  disabled={cacheForced}
+                  onClick={() => {
+                    save("cachedOnly", !cacheDefault);
+                    reloadDatasets();
+                  }}
+                >
+                  <Icon icon={faHardDrive} />
+                </Button>
+              </span>
+              <span className="sdl-dp-setting-sep" aria-hidden="true" />
+              <span className="sdl-dp-setting-pair">
+                <span className="sdl-dp-setting-state">
+                  {t(`state.${sceneDefault}`)}
+                </span>
+                <Button
+                  variant={STATE_LOOK[sceneDefault].variant}
+                  className="sdl-toggle-btn"
+                  data-sdl-state-toggle={sceneDefault}
+                  aria-label={t(`state.${sceneDefault}`)}
+                  onClick={() => {
+                    save("sceneState", nextSceneState(sceneDefault));
+                    reloadDatasets();
+                  }}
+                >
+                  <Icon icon={STATE_LOOK[sceneDefault].icon} />
+                </Button>
+              </span>
+              <span className="sdl-dp-setting-sep" aria-hidden="true" />
+              <span className="sdl-dp-setting-pair">
+                <span className="sdl-dp-setting-state">{ownedLabel}</span>
+                <Button
+                  variant={ownedDefault ? "primary" : "secondary"}
+                  className="sdl-toggle-btn"
+                  data-sdl-owned-toggle=""
+                  aria-pressed={ownedDefault}
+                  aria-label={ownedLabel}
+                  onClick={() => {
+                    save("showOwned", !ownedDefault);
+                    reloadDatasets();
+                  }}
+                >
+                  <Icon icon={faBox} />
+                </Button>
+              </span>
             </span>
-            <span className="sdl-dp-setting-sep" aria-hidden="true" />
-            <span className="sdl-dp-setting-pair">
-              <span className="sdl-dp-setting-state">{ownedLabel}</span>
-              <Button
-                variant={ownedDefault ? "primary" : "secondary"}
-                className="sdl-toggle-btn"
-                data-sdl-owned-toggle=""
-                aria-pressed={ownedDefault}
-                aria-label={ownedLabel}
-                onClick={() => {
-                  save("showOwned", !ownedDefault);
-                  reloadDatasets();
-                }}
-              >
-                <Icon icon={faBox} />
-              </Button>
-            </span>
-          </span>
-        ) : null}
-      </Setting>
-      <Setting heading={t("dp.settings.performerDefaults")}>
-        {/* The performers page's two filters, one row: the gender bucket
+          ) : null}
+        </Setting>
+        <Setting heading={t("dp.settings.performerDefaults")}>
+          {/* The performers page's two filters, one row: the gender bucket
             and the other-genders switch, then the library switch. */}
-        {loaded ? (
-          <span className="sdl-dp-setting-controls sdl-dp-setting-grid">
-            <span className="sdl-dp-setting-pair">
-              <span className="sdl-dp-setting-state">
-                {genderLabel(perfFilter.gender)}
+          {loaded ? (
+            <span className="sdl-dp-setting-controls sdl-dp-setting-grid">
+              <span className="sdl-dp-setting-pair">
+                <span className="sdl-dp-setting-state">
+                  {genderLabel(perfFilter.gender)}
+                </span>
+                <PerformerGenderButton
+                  gender={perfFilter.gender}
+                  onSelect={(gender) => {
+                    save("perfGender", gender);
+                    reloadDatasets();
+                  }}
+                />
               </span>
-              <PerformerGenderButton
-                gender={perfFilter.gender}
-                onSelect={(gender) => {
-                  save("perfGender", gender);
-                  reloadDatasets();
-                }}
-              />
-            </span>
-            <span className="sdl-dp-setting-sep" aria-hidden="true" />
-            <span className="sdl-dp-setting-pair">
-              <span className="sdl-dp-setting-state">
-                {t(
-                  perfFilter.trans
-                    ? "dp.settings.trans.on"
-                    : "dp.settings.trans.off"
-                )}
+              <span className="sdl-dp-setting-sep" aria-hidden="true" />
+              <span className="sdl-dp-setting-pair">
+                <span className="sdl-dp-setting-state">
+                  {t(
+                    perfFilter.trans
+                      ? "dp.settings.trans.on"
+                      : "dp.settings.trans.off"
+                  )}
+                </span>
+                <PerformerTransButton
+                  trans={perfFilter.trans}
+                  onSelect={(trans) => {
+                    save("perfTrans", trans);
+                    reloadDatasets();
+                  }}
+                />
               </span>
-              <PerformerTransButton
-                trans={perfFilter.trans}
-                onSelect={(trans) => {
-                  save("perfTrans", trans);
-                  reloadDatasets();
-                }}
-              />
-            </span>
-            <span className="sdl-dp-setting-sep" aria-hidden="true" />
-            <span className="sdl-dp-setting-pair">
-              <span className="sdl-dp-setting-state">
-                {t(
-                  perfFilter.lib ? "dp.settings.lib.on" : "dp.settings.lib.off"
-                )}
+              <span className="sdl-dp-setting-sep" aria-hidden="true" />
+              <span className="sdl-dp-setting-pair">
+                <span className="sdl-dp-setting-state">
+                  {t(
+                    perfFilter.lib
+                      ? "dp.settings.lib.on"
+                      : "dp.settings.lib.off"
+                  )}
+                </span>
+                <PerformerLibraryButton
+                  lib={perfFilter.lib}
+                  onSelect={(lib) => {
+                    save("perfLib", lib);
+                    reloadDatasets();
+                  }}
+                />
               </span>
-              <PerformerLibraryButton
-                lib={perfFilter.lib}
-                onSelect={(lib) => {
-                  save("perfLib", lib);
-                  reloadDatasets();
-                }}
-              />
             </span>
-          </span>
-        ) : null}
-      </Setting>
-      {/* What the dialog does after a decision: a reading preference kept in
+          ) : null}
+        </Setting>
+        {/* What the dialog does after a decision: a reading preference kept in
           the plugin settings (config/modal-behavior), so it follows the
           reader to any browser. */}
-      <Setting
-        heading={t("dp.settings.modal")}
-        sub={t("dp.settings.modalHint")}
-      >
-        <Select
-          value={currentAfter}
-          options={[
-            ["close", t("dp.settings.modalClose")],
-            ["stay", t("dp.settings.modalStay")],
-            ["next", t("dp.settings.modalNext")],
-          ]}
-          onChange={(value) => {
-            const next = value as AfterDecision;
-            const previous = currentAfter;
-            setAfter(next);
-            setAfterDecision(next).catch(() => {
-              setAfter(previous);
-              console.warn("[SDL] modal preference not saved");
-            });
-            discoverBridge().reload?.();
+        <Setting
+          heading={t("dp.settings.modal")}
+          sub={t("dp.settings.modalHint")}
+        >
+          <Select
+            value={currentAfter}
+            options={[
+              ["close", t("dp.settings.modalClose")],
+              ["stay", t("dp.settings.modalStay")],
+              ["next", t("dp.settings.modalNext")],
+            ]}
+            onChange={(value) => {
+              const next = value as AfterDecision;
+              const previous = currentAfter;
+              setAfter(next);
+              setAfterDecision(next).catch(() => {
+                setAfter(previous);
+                console.warn("[SDL] modal preference not saved");
+              });
+              discoverBridge().reload?.();
+            }}
+          />
+        </Setting>
+        {/* Last row of the card: the overview's modules, edited in a dialog. */}
+        <OverviewLayoutSetting
+          raw={settings.overviewLayout}
+          onSave={(entries) => {
+            save("overviewLayout", JSON.stringify(entries));
           }}
         />
-      </Setting>
-      {/* Last row of the card: the overview's modules, edited in a dialog. */}
-      <OverviewLayoutSetting
-        raw={settings.overviewLayout}
-        onSave={(entries) => {
-          save("overviewLayout", JSON.stringify(entries));
-        }}
-      />
-      {note ? <Setting heading="">{note}</Setting> : null}
-    </SettingSection>
+        {note ? <Setting heading="">{note}</Setting> : null}
+      </SettingSection>
+      {/* What the scene card's one ribbon slot says, and in what order. */}
+      <SettingSection heading={t("dp.settings.cards")}>
+        <CardRibbonSetting
+          raw={settings.cardRibbon}
+          onSave={(entries) => {
+            save("cardRibbon", JSON.stringify(entries));
+          }}
+        />
+      </SettingSection>
+    </>
   );
 }

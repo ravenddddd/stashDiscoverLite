@@ -8,6 +8,7 @@
  * page and the pager counts "source total − owned"; once `Scan` has stored it
  * all, the page slice, the search and the sort are local.
  */
+import { currentRibbonKinds } from "@/config/card-ribbon";
 import { sceneKey } from "@/data/scenes";
 import { t } from "@/lib/i18n";
 import { kindOf } from "@/stores/decisions";
@@ -44,6 +45,7 @@ export function renderTabContent(): void {
   const knownPages = knownPageCount();
 
   const notice = sourceNoticeText();
+  const ribbon = currentRibbonKinds();
   const cards = pageItems.map((entry) => ({
     key: sceneKey(entry),
     item: entry,
@@ -56,6 +58,7 @@ export function renderTabContent(): void {
         String(entry.endpoint ?? ""),
         String(entry.scene?.id ?? "")
       ),
+      ribbon,
     }),
   }));
 

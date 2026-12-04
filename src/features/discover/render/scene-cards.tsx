@@ -8,6 +8,7 @@
  * the scene modal. The grid around it is the shared one, so a list and an
  * overview module lay their cards out the same way.
  */
+import { currentRibbonKinds } from "@/config/card-ribbon";
 import { React } from "@/ui/react";
 import { SceneCardHost } from "@/ui/scene-card-host";
 import { buildSceneCardView } from "@/ui/scene-card-view";
@@ -40,6 +41,7 @@ function viewFor(item: SceneItem) {
         String(item.endpoint ?? ""),
         String(item.scene.id ?? "")
       ),
+      ribbon: currentRibbonKinds(),
     }
   );
   return view;

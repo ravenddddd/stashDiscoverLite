@@ -6,6 +6,7 @@
  * the two cannot drift while the migration is in progress.
  */
 import type { BoxScene } from "@/api/box-types";
+import { DEFAULT_RIBBON_KINDS, type RibbonKind } from "@/config/card-ribbon";
 import { localDateStr } from "@/lib/dates";
 import { formatDuration } from "@/lib/format";
 
@@ -26,6 +27,11 @@ export interface SceneCardContext {
   decision?: "wanted" | "ignored" | null;
   /** The row is already in the library; it outranks a decision. */
   owned?: boolean;
+  /**
+   * The kinds that may paint the cover's ribbon, in the reader's order; the
+   * first one that applies wins. Absent keeps the default order.
+   */
+  ribbon?: readonly RibbonKind[];
   /** Injected in tests; defaults to today's local date. */
   today?: string;
 }
@@ -55,6 +61,11 @@ export interface SceneCardView {
   decision: "wanted" | "ignored" | null;
   /** In the library: the popover row says so with the box mark instead. */
   owned: boolean;
+  /**
+   * The status the cover's ribbon shows, or null when none applies; the
+   * popover still lists every mark either way.
+   */
+  ribbonKind: RibbonKind | null;
   /** Its place in the stored ranking, and the ranking's size; null off it. */
   trendRank: number | null;
   trendTotal: number | null;
@@ -82,6 +93,24 @@ export function buildSceneCardView(
       ? item.trendTotal
       : null;
 
+  const previewBadge = !!scene.release_date && scene.release_date > today;
+  // Owned outranks an intention, as it does in the catalog's own state: the
+  // card says "in the library", not what the reader once marked.
+  const decision: "wanted" | "ignored" | null = context.owned
+    ? null
+    : (context.decision ??
+      (context.showIgnored && context.ignored ? "ignored" : null));
+  // The cover's one ribbon slot: the first kind the reader's order allows.
+  const applies: Record<RibbonKind, boolean> = {
+    preview: previewBadge,
+    wanted: decision === "wanted",
+    ignored: decision === "ignored",
+    owned: context.owned === true,
+  };
+  const ribbonKind =
+    (context.ribbon ?? DEFAULT_RIBBON_KINDS).find((kind) => applies[kind]) ??
+    null;
+
   const performers: SceneCardPerformer[] = [];
   for (const entry of scene.performers ?? []) {
     const performer = entry?.performer;
@@ -108,14 +137,10 @@ export function buildSceneCardView(
       .map((tag) => ({ id: String(tag?.id ?? ""), name: tag?.name ?? "" }))
       .filter((tag) => Boolean(tag.id || tag.name)),
     images,
-    previewBadge: !!scene.release_date && scene.release_date > today,
-    // Owned outranks an intention, as it does in the catalog's own state:
-    // the card says "in the library", not what the reader once marked.
+    previewBadge,
     owned: context.owned === true,
-    decision: context.owned
-      ? null
-      : (context.decision ??
-        (context.showIgnored && context.ignored ? "ignored" : null)),
+    decision,
+    ribbonKind,
     trendRank,
     trendTotal,
   };

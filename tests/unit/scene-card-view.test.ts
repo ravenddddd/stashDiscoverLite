@@ -57,6 +57,7 @@ describe("buildSceneCardView", () => {
       owned: false,
       decision: null,
       previewBadge: false,
+      ribbonKind: null,
       trendRank: null,
       trendTotal: null,
     });
@@ -115,5 +116,48 @@ describe("buildSceneCardView", () => {
         context
       ).previewBadge
     ).toBe(false);
+  });
+
+  it("paints the first kind the reader's order allows", () => {
+    const upcoming = { scene: scene({ release_date: "2026-01-02" }) };
+    // Default order: a preview outranks a want.
+    expect(
+      buildSceneCardView(upcoming, { ...context, decision: "wanted" })
+        .ribbonKind
+    ).toBe("preview");
+    // The reader's order puts want first.
+    expect(
+      buildSceneCardView(upcoming, {
+        ...context,
+        decision: "wanted",
+        ribbon: ["wanted", "preview"],
+      }).ribbonKind
+    ).toBe("wanted");
+  });
+
+  it("skips a kind the reader switched off", () => {
+    const upcoming = { scene: scene({ release_date: "2026-01-02" }) };
+    expect(
+      buildSceneCardView(upcoming, {
+        ...context,
+        decision: "ignored",
+        ribbon: ["wanted"],
+      }).ribbonKind
+    ).toBeNull();
+  });
+
+  it("shows the library fact when no intention may wear the ribbon", () => {
+    // Owned clears the decision, so the owned kind is what applies.
+    expect(
+      buildSceneCardView(
+        { scene: scene({ release_date: "2026-01-02" }) },
+        {
+          ...context,
+          decision: "wanted",
+          owned: true,
+          ribbon: ["owned"],
+        }
+      ).ribbonKind
+    ).toBe("owned");
   });
 });
