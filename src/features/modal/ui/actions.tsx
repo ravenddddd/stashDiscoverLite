@@ -10,10 +10,17 @@
  * button here: the same link in two places just duplicated the action.
  */
 import { DECISION_EVENT } from "@/constants";
+import { isOwnedScene } from "@/data/scenes";
 import { t } from "@/lib/i18n";
+import { appUrl } from "@/lib/url";
 import { integrationsOf } from "@/config/integrations";
 import {
   Button,
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownToggle,
+  faArrowUpRightFromSquare,
   Icon,
   faEyeSlash,
   faMagnifyingGlass,
@@ -22,6 +29,8 @@ import {
 } from "@/native/stash";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { React } from "@/ui/react";
+import { modalState } from "../modal-state";
+import { useOwnedScenes, type LocalScene } from "./owned-scenes";
 import { setIndexerDown, useModalSearch } from "../search-state";
 
 export interface SceneActionHandlers {
@@ -49,8 +58,90 @@ export function setSceneActionHandlers(next: SceneActionHandlers): void {
  * two-press arming.
  */
 export function runSceneAction(action: "want" | "ignore"): void {
+  // An owned scene has no want/ignore action: the card and the dialog both
+  // leave the library's own state in charge.
+  if (isOwnedScene(modalState.modal)) return;
   if (action === "want") handlers?.want();
   else handlers?.ignore();
+}
+
+/** One local scene as the open-in-Stash menu names it. */
+function localSceneLabel(scene: LocalScene): string {
+  const name = scene.code || scene.title || `#${scene.id}`;
+  const parts = [name];
+  if (scene.height > 0) parts.push(`${scene.height}p`);
+  const size = sizeLabel(scene.size);
+  if (size) parts.push(size);
+  return parts.join(" · ");
+}
+
+function sizeLabel(bytes: number): string {
+  if (!bytes || bytes < 0) return "";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return `${value >= 10 || unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+}
+
+function openLocalScene(id: string): void {
+  if (!id) return;
+  window.open(
+    appUrl(`/scenes/${encodeURIComponent(id)}`),
+    "_blank",
+    "noopener,noreferrer"
+  );
+}
+
+/**
+ * "Open in Stash": one local record, or a menu when the same box id has
+ * several. The query is the only place the dialog learns their ids.
+ */
+function OpenLocalScene(props: { scenes: LocalScene[] }): unknown {
+  if (!props.scenes.length) return null;
+  const label = t("modal.openInStash");
+  if (props.scenes.length === 1) {
+    return (
+      <Button
+        variant="secondary"
+        className="sdl-open-stash-btn"
+        aria-label={label}
+        onClick={() => openLocalScene(props.scenes[0]?.id ?? "")}
+      >
+        <span className="sdl-dp-bico">
+          <Icon icon={faArrowUpRightFromSquare} />
+        </span>
+        <span className="sdl-dp-btxt" data-sdl-lbl="">
+          {label}
+        </span>
+      </Button>
+    );
+  }
+  return (
+    <Dropdown className="sdl-open-stash">
+      <DropdownToggle
+        variant="secondary"
+        id="sdl-open-stash-toggle"
+        title={label}
+        aria-label={label}
+      >
+        <Icon icon={faArrowUpRightFromSquare} />
+        <span className="sdl-dp-btxt" data-sdl-lbl="">
+          {label}
+        </span>
+      </DropdownToggle>
+      <DropdownMenu>
+        {props.scenes.map((scene) => (
+          <DropdownItem key={scene.id} onClick={() => openLocalScene(scene.id)}>
+            {localSceneLabel(scene)}
+          </DropdownItem>
+        ))}
+      </DropdownMenu>
+    </Dropdown>
+  );
 }
 
 /**
@@ -182,6 +273,10 @@ function WantButton(): unknown {
 }
 
 export function SceneActions(): unknown {
+  // An owned scene is a library fact: the acquisition half of the row has
+  // nothing to do, and the way out is Stash's own page.
+  const owned = isOwnedScene(modalState.modal);
+  const { scenes } = useOwnedScenes(owned ? modalState.modal : null);
   const searching = useModalSearch((state) => state.loading);
   const [refreshing, setRefreshing] = React.useState(false);
 
@@ -229,23 +324,31 @@ export function SceneActions(): unknown {
         </span>
       </Button>
 
-      {showSearch ? (
-        <Button
-          variant="primary"
-          disabled={searching}
-          onClick={() => handlers?.search()}
-        >
-          <span className="sdl-dp-bico">
-            <Icon icon={faMagnifyingGlass} />
-          </span>
-          <span className="sdl-dp-btxt" data-sdl-lbl="">
-            {searching ? t("search.searching") : t("search.searchResources")}
-          </span>
-        </Button>
-      ) : null}
+      {owned ? (
+        <OpenLocalScene scenes={scenes} />
+      ) : (
+        <>
+          {showSearch ? (
+            <Button
+              variant="primary"
+              disabled={searching}
+              onClick={() => handlers?.search()}
+            >
+              <span className="sdl-dp-bico">
+                <Icon icon={faMagnifyingGlass} />
+              </span>
+              <span className="sdl-dp-btxt" data-sdl-lbl="">
+                {searching
+                  ? t("search.searching")
+                  : t("search.searchResources")}
+              </span>
+            </Button>
+          ) : null}
 
-      <WantButton />
-      <IgnoreButton />
+          <WantButton />
+          <IgnoreButton />
+        </>
+      )}
     </div>
   );
 }

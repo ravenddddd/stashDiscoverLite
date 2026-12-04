@@ -565,6 +565,7 @@
   "modal.nextScene": "下一條場景",
   "modal.previousScene": "上一條場景",
   "modal.refresh": "重新同步",
+  "modal.openInStash": "在 Stash 中開啟",
   "modal.refresh.unavailable": "沒有可重新整理的場景",
   "modal.refreshFailed": "重新整理失敗：{message}",
   "modal.refreshed": "場景已重新整理",

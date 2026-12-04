@@ -569,6 +569,7 @@
   "modal.nextScene": "Next scene",
   "modal.previousScene": "Previous scene",
   "modal.refresh": "Re-sync",
+  "modal.openInStash": "Open in Stash",
   "modal.refresh.unavailable": "Nothing to refresh",
   "modal.refreshFailed": "Refresh failed: {message}",
   "modal.refreshed": "Scene refreshed",

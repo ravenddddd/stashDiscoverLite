@@ -54,11 +54,21 @@ describe("buildSceneCardView", () => {
       ],
       tags: [{ id: "t1", name: "Tag" }],
       images: ["https://img/1.jpg"],
+      owned: false,
       decision: null,
       previewBadge: false,
       trendRank: null,
       trendTotal: null,
     });
+  });
+
+  it("lets an owned row outrank its raw decision", () => {
+    const view = buildSceneCardView(
+      { scene: scene() },
+      { ...context, decision: "wanted", owned: true }
+    );
+    expect(view.owned).toBe(true);
+    expect(view.decision).toBeNull();
   });
 
   it("keeps the stored ranking's place when the item has one", () => {

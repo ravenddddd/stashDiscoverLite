@@ -29,6 +29,7 @@ import {
   Button,
   ButtonGroup,
   Icon,
+  faBox,
   faCalendarDays,
   faCloud,
   faEyeSlash,
@@ -151,7 +152,9 @@ function CardPopovers(props: {
     !view.tags.length &&
     !view.performers.length &&
     !props.upcoming &&
-    !view.trendRank
+    !view.trendRank &&
+    !view.owned &&
+    !view.decision
   ) {
     return null;
   }
@@ -297,6 +300,17 @@ function CardPopovers(props: {
               <span>{performers.length}</span>
             </Button>
           </HoverPopover>
+        ) : null}
+        {view.owned ? (
+          // The library's own mark. It replaces the decision icons: a scene
+          // already in the library is not waiting on a want/ignore.
+          <div className="sdl-card-decision">
+            <Tip label={t("dp.filter.owned")} placement="bottom">
+              <Button className="minimal" aria-label={t("dp.filter.owned")}>
+                <Icon icon={faBox} />
+              </Button>
+            </Tip>
+          </div>
         ) : null}
         {view.trendRank ? (
           // The stored ranking's place, on every card the ranking holds —

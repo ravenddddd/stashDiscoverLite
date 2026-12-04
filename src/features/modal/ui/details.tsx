@@ -21,7 +21,7 @@ import { groupSceneUrls } from "../link-groups";
 import { PerformerCard } from "@/native/PerformerCard";
 import { StashIdPill } from "@/native/StashIdPill";
 import { StudioCard } from "@/native/StudioCard";
-import { Badge, Icon, faCloud, faEyeSlash, faRss } from "@/native/stash";
+import { Badge, Icon, faBox, faCloud, faEyeSlash, faRss } from "@/native/stash";
 import { React } from "@/ui/react";
 import { create } from "zustand";
 import {
@@ -102,6 +102,8 @@ interface DetailItem {
   boxName?: string;
   /** The source, for links back to its tag pages. */
   endpoint?: string;
+  /** owned | wanted | ignored | none, from the catalog row. */
+  state?: string;
 }
 
 interface DetailsState {
@@ -316,6 +318,8 @@ export function ModalDetails(): unknown {
   }>({ endpoint: "", byId: EMPTY_STUDIOS });
   const scene = current.scene;
   const endpoint = String(current.item.endpoint ?? "");
+  // The row's display state; an owned scene leaves its raw decision alone.
+  const owned = current.item.state === "owned";
   // One read of the session's states; the dialog lists several entities and
   // must not ask the server once per row (see `useKnownEntityStates`).
   const knownStates = useKnownEntityStates();
@@ -439,6 +443,13 @@ export function ModalDetails(): unknown {
 
   return (
     <div className="sdl-detail-rows">
+      {owned ? (
+        <div className="sdl-detail-row">
+          <Badge variant="secondary" className="sdl-owned-badge">
+            <Icon icon={faBox} /> {t("dp.filter.owned")}
+          </Badge>
+        </div>
+      ) : null}
       <div className="sdl-detail-row">
         <div className="detail-group sdl-detail-group">
           {/* The five cells below always render, empty or not: the grid keeps

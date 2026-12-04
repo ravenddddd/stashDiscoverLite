@@ -17,7 +17,11 @@ import { DiscoverSceneCard } from "@/features/discover/render/scene-cards";
 
 const repaint = vi.fn();
 
-function item(id: string, overrides: Record<string, unknown> = {}) {
+function item(
+  id: string,
+  overrides: Record<string, unknown> = {},
+  state?: string
+) {
   return {
     endpoint: "https://javstash.org/graphql",
     scene: {
@@ -29,6 +33,7 @@ function item(id: string, overrides: Record<string, unknown> = {}) {
       ...overrides,
     },
     images: [{ url: "a.jpg" }],
+    state,
   };
 }
 
@@ -83,6 +88,15 @@ describe("DiscoverSceneCard", () => {
     expect(
       (element as HTMLElement & { __sdlItem?: unknown }).__sdlItem
     ).toBeDefined();
+  });
+
+  it("marks an in-library scene with the box, not a decision", () => {
+    const grid = card(item("a", {}, "owned"));
+    const element = grid.querySelector(".sdl-scene-card") as HTMLElement;
+    const mark = element.querySelector(
+      ".sdl-card-decision button"
+    ) as HTMLElement;
+    expect(mark?.getAttribute("aria-label")).toBe("In library");
   });
 
   it("marks an unreleased scene with the preview ribbon", () => {

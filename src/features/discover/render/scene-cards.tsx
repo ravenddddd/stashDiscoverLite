@@ -23,6 +23,8 @@ export interface SceneItem {
     [key: string]: unknown;
   };
   hasLocalPerformer?: boolean;
+  /** owned | wanted | ignored | none, from the catalog read. */
+  state?: string;
   [key: string]: unknown;
 }
 
@@ -33,6 +35,7 @@ function viewFor(item: SceneItem) {
       zoom: 0,
       showIgnored: false,
       ignored: false,
+      owned: item.state === "owned",
       decision: kindOf(
         String(item.endpoint ?? ""),
         String(item.scene.id ?? "")

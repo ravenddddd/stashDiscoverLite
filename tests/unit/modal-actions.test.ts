@@ -2,13 +2,33 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  runSceneAction,
   SceneActions,
   setSceneActionHandlers,
 } from "@/features/modal/ui/actions";
+import { modalState } from "@/features/modal/modal-state";
 import {
   openModalSearch,
   requestModalSearch,
 } from "@/features/modal/search-state";
+
+vi.mock("@/features/modal/ui/owned-scenes", () => ({
+  useOwnedScenes: () => ({
+    scenes: [
+      {
+        id: "local-1",
+        title: "Local",
+        code: "LOC-001",
+        organized: false,
+        updatedAt: "",
+        size: 1024,
+        height: 1080,
+        path: "/library/local.mp4",
+      },
+    ],
+    loading: false,
+  }),
+}));
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
@@ -51,6 +71,7 @@ function button(selector: string): HTMLButtonElement {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers();
+  modalState.modal = null;
   (
     globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
@@ -196,6 +217,37 @@ describe("the scene action row", () => {
     expect(ignore).toHaveBeenCalledTimes(2);
     expect(ban.textContent).toContain("Ignore");
     expect(ban.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("replaces want/ignore with the local scene for an owned item", () => {
+    cleanup();
+    modalState.modal = {
+      state: "owned",
+      endpoint: "https://javstash.org/graphql",
+      scene: { id: "s1" },
+    };
+    act(() => {
+      render(React.createElement(SceneActions));
+    });
+    // The refresh and the way out stay; the acquisition actions do not.
+    expect(document.querySelector(".sdl-refresh-btn")).not.toBeNull();
+    expect(document.querySelector(".sdl-want-btn")).toBeNull();
+    expect(document.querySelector(".sdl-ban-btn")).toBeNull();
+    expect(document.querySelector(".sdl-open-stash-btn")).not.toBeNull();
+  });
+
+  it("ignores the want/ignore shortcuts for an owned scene", () => {
+    modalState.modal = {
+      state: "owned",
+      endpoint: "https://javstash.org/graphql",
+      scene: { id: "s1" },
+    };
+    act(() => {
+      runSceneAction("want");
+      runSceneAction("ignore");
+    });
+    expect(want).not.toHaveBeenCalled();
+    expect(ignore).not.toHaveBeenCalled();
   });
 
   it("disarms without confirming after four seconds", () => {

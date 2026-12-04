@@ -51,6 +51,7 @@ export function renderTabContent(): void {
       zoom: _state.zoom,
       showIgnored: _state.sceneState === "ignored",
       ignored: isItemIgnored(entry),
+      owned: entry.state === "owned",
       decision: kindOf(
         String(entry.endpoint ?? ""),
         String(entry.scene?.id ?? "")

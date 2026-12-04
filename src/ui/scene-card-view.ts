@@ -24,6 +24,8 @@ export interface SceneCardContext {
   ignored: boolean;
   /** This session's decision for the scene, if it has one. */
   decision?: "wanted" | "ignored" | null;
+  /** The row is already in the library; it outranks a decision. */
+  owned?: boolean;
   /** Injected in tests; defaults to today's local date. */
   today?: string;
 }
@@ -51,6 +53,8 @@ export interface SceneCardView {
   previewBadge: boolean;
   /** Wanted or ignored: the card's popover row says so with an icon. */
   decision: "wanted" | "ignored" | null;
+  /** In the library: the popover row says so with the box mark instead. */
+  owned: boolean;
   /** Its place in the stored ranking, and the ranking's size; null off it. */
   trendRank: number | null;
   trendTotal: number | null;
@@ -105,9 +109,13 @@ export function buildSceneCardView(
       .filter((tag) => Boolean(tag.id || tag.name)),
     images,
     previewBadge: !!scene.release_date && scene.release_date > today,
-    decision:
-      context.decision ??
-      (context.showIgnored && context.ignored ? "ignored" : null),
+    // Owned outranks an intention, as it does in the catalog's own state:
+    // the card says "in the library", not what the reader once marked.
+    owned: context.owned === true,
+    decision: context.owned
+      ? null
+      : (context.decision ??
+        (context.showIgnored && context.ignored ? "ignored" : null)),
     trendRank,
     trendTotal,
   };
