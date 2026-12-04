@@ -547,27 +547,6 @@ export class MultiStringCriterion extends ModifierCriterion<string[]> {
   }
 }
 
-export class OptionCriterionOption extends ModifierCriterionOption {
-  constructor(options: {
-    messageID: string;
-    type: CriterionType;
-    values: Option[];
-    ownLabel?: string;
-    optionLabels?: Record<string, string>;
-  }) {
-    super({
-      messageID: options.messageID,
-      type: options.type,
-      modifierOptions: [],
-      defaultModifier: CriterionModifier.Equals,
-      options: options.values,
-      ownLabel: options.ownLabel,
-      optionLabels: options.optionLabels,
-      makeCriterion: (o) => new OptionCriterion(o as ModifierCriterionOption),
-    });
-  }
-}
-
 /** A fixed list of named values (the library's missing/owned, say). */
 export class OptionCriterion extends StringCriterion {
   protected getLabelValue(_intl: Intl) {

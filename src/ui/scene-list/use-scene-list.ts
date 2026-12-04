@@ -25,7 +25,6 @@ export interface SceneListWindow {
   rowsOnPage?: number;
   loading?: boolean;
   error?: string | null;
-  empty?: string;
   /**
    * Move to a page: write the number where the list keeps it (the address,
    * the controller) and read that window.
@@ -53,7 +52,6 @@ export interface SceneListHandles {
     jumpPages?: number;
     loading?: boolean;
     error?: string | null;
-    empty?: string;
     turn: ListTurn;
     registerPager: typeof registerListPager;
     onPage(page: number): void;
@@ -84,7 +82,6 @@ export function useSceneList(window: SceneListWindow): SceneListHandles {
       jumpPages: window.jumpPages,
       loading: window.loading,
       error: window.error,
-      empty: window.empty,
       turn,
       registerPager: registerListPager,
       onPage: (next) => {

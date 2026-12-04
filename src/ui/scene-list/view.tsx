@@ -82,13 +82,6 @@ export function SceneListView(props: {
   /** A read failed: the panel replaces the grid, with a Retry. */
   error?: string | null;
   onRetry?: () => void;
-  /**
-   * The list is empty and the reader deserves a sentence. Undefined keeps the
-   * bare empty grid the tab deliberately shows.
-   */
-  empty?: string;
-  /** A note under the index (native's `metadataByline`). */
-  byline?: unknown;
   onPage(page: number): void;
   /** The dialog's page edges; absent when the list does not offer them. */
   turn?: ListTurn;
@@ -156,7 +149,6 @@ export function SceneListView(props: {
           currentPage={props.page}
           totalItems={props.total}
           rowCount={props.rowsOnPage}
-          metadataByline={props.byline}
           totalIsApproximate={props.totalIsApproximate}
           approximateMarker={props.approximateMarker}
           approximateTitle={props.approximateTitle}
@@ -170,8 +162,6 @@ export function SceneListView(props: {
         <StatePanel kind="error" message={props.error} retry={props.onRetry} />
       ) : props.loading ? (
         <StatePanel kind="loading" />
-      ) : props.total === 0 && props.empty ? (
-        <StatePanel kind="empty" message={props.empty} />
       ) : (
         props.children
       )}
