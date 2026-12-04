@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
-import { cleanup, render as renderTree } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render as renderTree,
+} from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/features/discover/context";
 import { installReactDom } from "./helpers/react-dom";
@@ -120,6 +124,24 @@ describe("the scene-feed view", () => {
     expect(content.querySelector(".sdl-dp-modes")?.textContent).toContain(
       "Search"
     );
+  });
+
+  it("opens the filter dialog on a list with no rows", () => {
+    // The shell swaps its children for the empty panel, so a dialog rendered
+    // among those children could not open until some later render brought
+    // them back — clicking the filter button looked like a dead control, and
+    // the dialog appeared after switching to another list.
+    pageState.criteria = [];
+    pageState.d = { subscribed: { items: [], complete: true, count: 0 } };
+    const content = renderTree(
+      React.createElement(SceneFeedView, { view: "subscribed" })
+    ).container;
+    expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
+    expect(content.querySelector(".sdl-filter-dialog")).toBeNull();
+
+    fireEvent.click(content.querySelector(".sdl-filter-button") as Element);
+
+    expect(content.querySelector(".sdl-filter-dialog")).not.toBeNull();
   });
 
   it("pages the list from the server's count", () => {

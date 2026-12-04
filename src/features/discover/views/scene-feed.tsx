@@ -523,8 +523,11 @@ function SceneFeedList(props: {
             />
           ))}
         </SceneGrid>
-        {filterKit.dialog}
       </SceneListView>
+      {/* Outside the list: the shell drops its children while a read runs or
+          the list is empty, and a dialog waiting on that render would open
+          late — or never. */}
+      {filterKit.dialog}
     </>
   );
 }

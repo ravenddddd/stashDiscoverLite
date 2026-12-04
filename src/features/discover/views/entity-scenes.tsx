@@ -123,72 +123,80 @@ export function FilterScenes(props: {
   });
 
   return (
-    <SceneListView
-      {...list.viewProps}
-      tags={filterKit.tags}
-      sidebar={filterKit.sidebar}
-      sidebarOpen={filterKit.sidebarOpen}
-      onToggleSidebar={() => filterKit.setSidebarOpen(!filterKit.sidebarOpen)}
-      toolbar={
-        <FilteredToolbar
-          filterButton={filterKit.button}
-          search={pageState.search}
-          onSearch={(value) => pageActions().setSearch?.(value)}
-          sortBy={choice.key}
-          sortOptions={sortOptions(pageState.view)}
-          onSortBy={(key) => {
-            const next = key as SortKey;
-            pageActions().setSort?.(next, defaultDirFor(next));
-          }}
-          onReshuffleSort={() => pageActions().setSort?.("random", choice.dir)}
-          sortDirection={choice.dir}
-          onSortDirection={(direction) =>
-            pageActions().setSort?.(choice.key, direction)
-          }
-          perPage={perPage}
-          onPerPage={(size) => {
-            // The pager restarts at page 1; the next render reads it at the
-            // new size (the read is keyed by the page size).
-            setPageSize(size);
-            setPerPageState(size);
-            pageActions().setPage?.(1);
-          }}
-          zoom={list.zoom}
-          onZoom={list.setZoom}
-          // These rows are the catalog's stored read: the list never asks a
-          // source, so the switch is a statement.
-          cacheOnlyLocked
-          releasedOnly={props.releasedOnly}
-          onReleasedOnly={props.onReleasedOnly}
-          includeOwned={includeOwnedOf(filterModel)}
-          onIncludeOwned={(on) =>
-            pageActions().setFilter?.(setIncludeOwned(filterModel, on))
-          }
-          sceneState={props.sceneState ?? undefined}
-          onSceneState={props.onSceneState}
-          extra={props.extra}
-          sourceSwitch={props.sourceSwitch}
-        />
-      }
-    >
-      <SceneGrid
-        zoom={list.zoom}
-        className="sdl-native-grid"
-        gridRef={(element) => {
-          list.gridRef.current = element;
-        }}
-      >
-        {items.map((item, index) => (
-          <DiscoverSceneCard
-            key={`${String((item as { endpoint?: string }).endpoint)}:${String(
-              (item as { scene?: { id?: string | number } }).scene?.id ?? index
-            )}`}
-            item={item as unknown as SceneItem}
+    <>
+      <SceneListView
+        {...list.viewProps}
+        tags={filterKit.tags}
+        sidebar={filterKit.sidebar}
+        sidebarOpen={filterKit.sidebarOpen}
+        onToggleSidebar={() => filterKit.setSidebarOpen(!filterKit.sidebarOpen)}
+        toolbar={
+          <FilteredToolbar
+            filterButton={filterKit.button}
+            search={pageState.search}
+            onSearch={(value) => pageActions().setSearch?.(value)}
+            sortBy={choice.key}
+            sortOptions={sortOptions(pageState.view)}
+            onSortBy={(key) => {
+              const next = key as SortKey;
+              pageActions().setSort?.(next, defaultDirFor(next));
+            }}
+            onReshuffleSort={() =>
+              pageActions().setSort?.("random", choice.dir)
+            }
+            sortDirection={choice.dir}
+            onSortDirection={(direction) =>
+              pageActions().setSort?.(choice.key, direction)
+            }
+            perPage={perPage}
+            onPerPage={(size) => {
+              // The pager restarts at page 1; the next render reads it at the
+              // new size (the read is keyed by the page size).
+              setPageSize(size);
+              setPerPageState(size);
+              pageActions().setPage?.(1);
+            }}
+            zoom={list.zoom}
+            onZoom={list.setZoom}
+            // These rows are the catalog's stored read: the list never asks a
+            // source, so the switch is a statement.
+            cacheOnlyLocked
+            releasedOnly={props.releasedOnly}
+            onReleasedOnly={props.onReleasedOnly}
+            includeOwned={includeOwnedOf(filterModel)}
+            onIncludeOwned={(on) =>
+              pageActions().setFilter?.(setIncludeOwned(filterModel, on))
+            }
+            sceneState={props.sceneState ?? undefined}
+            onSceneState={props.onSceneState}
+            extra={props.extra}
+            sourceSwitch={props.sourceSwitch}
           />
-        ))}
-      </SceneGrid>
+        }
+      >
+        <SceneGrid
+          zoom={list.zoom}
+          className="sdl-native-grid"
+          gridRef={(element) => {
+            list.gridRef.current = element;
+          }}
+        >
+          {items.map((item, index) => (
+            <DiscoverSceneCard
+              key={`${String((item as { endpoint?: string }).endpoint)}:${String(
+                (item as { scene?: { id?: string | number } }).scene?.id ??
+                  index
+              )}`}
+              item={item as unknown as SceneItem}
+            />
+          ))}
+        </SceneGrid>
+      </SceneListView>
+      {/* Outside the list: the shell drops its children while a read runs or
+          the list is empty, and a dialog waiting on that render would open
+          late — or never. */}
       {filterKit.dialog}
-    </SceneListView>
+    </>
   );
 }
 

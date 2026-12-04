@@ -162,36 +162,41 @@ export function TabPane(): unknown {
   if (notice) return <SourceNotice title={notice} hint={hint} />;
 
   return (
-    <SceneListView
-      {...list.viewProps}
-      toolbar={<TabToolbar filterButton={kit.button} />}
-      tags={kit.tags}
-      sidebar={kit.sidebar}
-      sidebarOpen={kit.sidebarOpen}
-      onToggleSidebar={() => kit.setSidebarOpen(!kit.sidebarOpen)}
-      onRetry={retryLoad}
-      // The source's count is only a reach until the whole list is stored;
-      // without an owned count the read's own count is the honest reach. An
-      // empty list is a fact, not an estimate.
-      totalIsApproximate={
-        footer.total > 0 && (!footer.complete || footer.ownedUnreadable)
-      }
-      approximateTitle={t("dp.pager.approximate")}
-      totalNote={
-        footer.ownedUnreadable ? (
-          <span
-            className="sdl-total-unknown"
-            title={t("tab.ownedUnknown")}
-            aria-label={t("tab.ownedUnknown")}
-          >
-            ?
-          </span>
-        ) : null
-      }
-    >
-      <SceneGrid gridRef={list.gridRef} />
+    <>
+      <SceneListView
+        {...list.viewProps}
+        toolbar={<TabToolbar filterButton={kit.button} />}
+        tags={kit.tags}
+        sidebar={kit.sidebar}
+        sidebarOpen={kit.sidebarOpen}
+        onToggleSidebar={() => kit.setSidebarOpen(!kit.sidebarOpen)}
+        onRetry={retryLoad}
+        // The source's count is only a reach until the whole list is stored;
+        // without an owned count the read's own count is the honest reach. An
+        // empty list is a fact, not an estimate.
+        totalIsApproximate={
+          footer.total > 0 && (!footer.complete || footer.ownedUnreadable)
+        }
+        approximateTitle={t("dp.pager.approximate")}
+        totalNote={
+          footer.ownedUnreadable ? (
+            <span
+              className="sdl-total-unknown"
+              title={t("tab.ownedUnknown")}
+              aria-label={t("tab.ownedUnknown")}
+            >
+              ?
+            </span>
+          ) : null
+        }
+      >
+        <SceneGrid gridRef={list.gridRef} />
+      </SceneListView>
+      {/* Outside the list: the shell drops its children while a read runs or
+          the list is empty, and a dialog waiting on that render would open
+          late — or never. */}
       {kit.dialog}
-    </SceneListView>
+    </>
   );
 }
 
