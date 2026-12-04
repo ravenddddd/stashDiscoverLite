@@ -121,7 +121,6 @@ function CardRibbonDialog(props: {
         <ModalTitle>{t("dp.settings.cardRibbon")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <p>{t("dp.settings.cardRibbonIntro")}</p>
         <div className="sdl-drag-list sdl-ribbon-list is-stacked" ref={hostRef}>
           {entries.map((entry) => (
             <div
