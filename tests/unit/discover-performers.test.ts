@@ -252,7 +252,7 @@ describe("renderPerformers", () => {
     );
   });
 
-  it("explains a source with no trending list", () => {
+  it("draws no message for a source with no trending list", () => {
     pageState.perfSource = "hot";
     pageState.d = {
       performers: {
@@ -264,7 +264,9 @@ describe("renderPerformers", () => {
       },
     };
     const content = renderTree(React.createElement(PerformersView)).container;
-    expect(content.textContent).toContain("no trending performers list");
+    // An empty list is drawn as an empty grid, the way Stash draws its own.
+    expect(content.querySelector(".sdl-dp-state")).toBeNull();
+    expect(content.querySelectorAll(".performer-card")).toHaveLength(0);
   });
 
   it("shows the country of a co-star", () => {

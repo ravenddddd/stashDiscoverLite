@@ -402,24 +402,6 @@ export function PerformersView(): unknown {
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const page = Math.min(Math.max(1, state.page), totalPages);
-  // A filter that keeps fewer genders than the whole set, or the dialog's
-  // criteria, is why an empty list is empty; say that instead of "nothing new
-  // on this source".
-  const filtered =
-    filter.gender !== "both" ||
-    filter.trans === false ||
-    filter.lib === false ||
-    state.criteria.length > 0;
-  const emptyMessage =
-    filtered && total === 0
-      ? t("dp.performers.empty.filtered")
-      : source === "local"
-        ? t("dp.performers.empty.new")
-        : source === "hot"
-          ? t("dp.performers.empty.noHot")
-          : source === "cached"
-            ? t("dp.performers.empty.cached")
-            : t("dp.performers.empty.none");
   const serverError = errors.performers;
 
   const changePage = (next: number): void => {
@@ -447,11 +429,7 @@ export function PerformersView(): unknown {
         onRetry={() => retryDataset("performers")}
         onPage={changePage}
       >
-        {cards.length ? (
-          <MiniGrid cards={cards} zoom={zoom} />
-        ) : (
-          <StateBox kind="empty" message={emptyMessage} />
-        )}
+        <MiniGrid cards={cards} zoom={zoom} />
       </SceneListView>
       {filterKit.dialog}
     </>

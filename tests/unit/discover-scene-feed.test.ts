@@ -136,7 +136,7 @@ describe("the scene-feed view", () => {
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
-    expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
+    expect(content.querySelector(".sdl-dp-state")).toBeNull();
     expect(content.querySelector(".sdl-filter-dialog")).toBeNull();
 
     fireEvent.click(content.querySelector(".sdl-filter-button") as Element);
@@ -206,34 +206,6 @@ describe("the scene-feed view", () => {
     expect(
       plain.querySelector(".sort-by-select")?.querySelectorAll("button")
     ).toHaveLength(2);
-  });
-
-  it("reports an empty search, and an empty window differently", () => {
-    // The search runs in the store, so the view is told whether the rows it
-    // got are an empty result or an empty list.
-    pageState.search = "nothing-matches";
-    // A store read answers the whole filtered list: an empty count is a list
-    // with nothing in it, not a page of a longer one.
-    pageState.d = {
-      subscribed: {
-        items: [],
-        count: 0,
-        total: 0,
-        stored: 0,
-        complete: true,
-        exhaustive: true,
-      },
-    };
-    const searched = renderTree(
-      React.createElement(SceneFeedView, { view: "subscribed" })
-    ).container;
-    expect(searched.textContent).toContain("No matching scenes");
-
-    pageState.search = "";
-    const empty = renderTree(
-      React.createElement(SceneFeedView, { view: "subscribed" })
-    ).container;
-    expect(empty.textContent).toContain("Nothing here yet");
   });
 
   it("draws the window a streamed read answered, uncut", () => {
@@ -522,7 +494,6 @@ describe("the scene-feed view", () => {
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
-    expect(content.textContent).toContain("Nothing here yet");
     expect(content.querySelector(".sdl-tab-footer .sdl-pager")).toBeNull();
   });
 });

@@ -307,7 +307,6 @@ function SceneFeedList(props: {
     jumpPages,
     loading: busy,
     error: error ? errText(error) : null,
-    empty: state.search ? t("dp.sceneFeed.noMatch") : t("dp.state.empty"),
     turnTo: (next) => {
       // The number is named in the address (`?p=`), so a reload or a link
       // opens this page; the rows follow when the read lands.

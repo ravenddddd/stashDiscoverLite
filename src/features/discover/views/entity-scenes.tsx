@@ -112,7 +112,6 @@ export function FilterScenes(props: {
     jumpPages: reach.jumpPages,
     loading: busy,
     error: props.error ?? null,
-    empty: t("dp.state.empty"),
     turnTo: (next) => props.onPage(next),
     repaint: () => pageActions().render(),
     owns: (anchor) => {
