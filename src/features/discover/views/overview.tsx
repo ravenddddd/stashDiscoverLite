@@ -162,7 +162,9 @@ function SubscribedScenes(props: { rows: number }): unknown {
           error={errors.subscribed}
           retry={() => retryDataset("subscribed")}
         />
-      ) : items.length ? (
+      ) : !items.length ? (
+        <EmptyBody message={t("dp.state.empty")} />
+      ) : (
         <SceneGrid
           className="sdl-dp-grid sdl-module-grid"
           gridRef={(element) => {
@@ -176,7 +178,7 @@ function SubscribedScenes(props: { rows: number }): unknown {
             />
           ))}
         </SceneGrid>
-      ) : null}
+      )}
     </Section>
   );
 }
