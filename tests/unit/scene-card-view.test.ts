@@ -146,6 +146,16 @@ describe("buildSceneCardView", () => {
     ).toBeNull();
   });
 
+  it("offers the ranking's place as a ribbon kind", () => {
+    const ranked = { scene: scene(), trendRank: 12, trendTotal: 200 };
+    // Nothing else applies, so the default order falls through to the rank.
+    expect(buildSceneCardView(ranked, context).ribbonKind).toBe("rank");
+    // A state outranks it in the default order.
+    expect(
+      buildSceneCardView(ranked, { ...context, decision: "wanted" }).ribbonKind
+    ).toBe("wanted");
+  });
+
   it("shows the library fact when no intention may wear the ribbon", () => {
     // Owned clears the decision, so the owned kind is what applies.
     expect(

@@ -28,8 +28,9 @@ describe("parseCardRibbon", () => {
       { kind: "owned", enabled: false },
       { kind: "wanted", enabled: true },
       { kind: "preview", enabled: true },
-      // The kind the stored list predates is appended switched on.
+      // The kinds the stored list predates are appended switched on.
       { kind: "ignored", enabled: true },
+      { kind: "rank", enabled: true },
     ]);
   });
 
@@ -45,6 +46,7 @@ describe("parseCardRibbon", () => {
       { kind: "wanted", enabled: true },
       { kind: "ignored", enabled: true },
       { kind: "owned", enabled: true },
+      { kind: "rank", enabled: true },
     ]);
   });
 
@@ -53,6 +55,7 @@ describe("parseCardRibbon", () => {
       "preview",
       "wanted",
       "owned",
+      "rank",
     ]);
   });
 });

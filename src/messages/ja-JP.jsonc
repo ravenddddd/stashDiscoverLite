@@ -8,6 +8,8 @@
   "backend.missing.readme": "セットアップ手順",
   "card.ignored": "無視済み",
   "card.preview": "予告",
+  "card.trending": "人気",
+  "card.trendingRank": "人気 #{rank}",
   "card.rating": "評価",
   "card.trendRank": "人気ランキング {rank} / {total}",
   "card.untitled": "無題",

@@ -106,6 +106,8 @@ export function buildSceneCardView(
     wanted: decision === "wanted",
     ignored: decision === "ignored",
     owned: context.owned === true,
+    // The ranking's place wears the same corner the performers' does.
+    rank: trendRank !== null,
   };
   const ribbonKind =
     (context.ribbon ?? DEFAULT_RIBBON_KINDS).find((kind) => applies[kind]) ??

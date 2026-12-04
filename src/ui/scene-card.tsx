@@ -389,6 +389,14 @@ export function SceneCard(props: SceneCardProps): unknown {
 
   const upcomingMark = view.previewBadge ? t("card.preview") : null;
   const ribbonKind = view.ribbonKind;
+  // The ranking wears its number, the way the performers' rank ribbon does;
+  // the other kinds wear their name.
+  const ribbonText =
+    ribbonKind === "rank"
+      ? t("card.trendingRank", { rank: view.trendRank ?? "" })
+      : ribbonKind
+        ? t(RIBBON_LABEL[ribbonKind])
+        : "";
 
   return (
     <GridCard
@@ -415,7 +423,7 @@ export function SceneCard(props: SceneCardProps): unknown {
               className={`rating-banner sdl-card-ribbon sdl-card-ribbon-${ribbonKind}`}
               data-sdl-ribbon={ribbonKind}
             >
-              {t(RIBBON_LABEL[ribbonKind])}
+              {ribbonText}
             </div>
           ) : null}
           <StudioLine view={view} endpoint={props.endpoint} />

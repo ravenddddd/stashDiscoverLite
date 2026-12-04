@@ -88,6 +88,6 @@ describe("CardRibbonSetting", () => {
     ]);
     expect(
       rowsOf(container).map((row) => row.getAttribute("data-kind"))
-    ).toEqual(["ignored", "preview", "wanted", "owned"]);
+    ).toEqual(["ignored", "preview", "wanted", "owned", "rank"]);
   });
 });

@@ -130,6 +130,12 @@ function CardRibbonDialog(props: {
                 ⠿
               </span>
               <span className="sdl-ribbon-who">
+                {/* The colour the kind wears on the card, so the row says
+                    which tone the reader is ordering. */}
+                <span
+                  className={`sdl-ribbon-swatch sdl-card-ribbon-${entry.kind}`}
+                  aria-hidden="true"
+                />
                 <span className="sdl-ribbon-name">
                   {t(RIBBON_LABEL[entry.kind])}
                 </span>

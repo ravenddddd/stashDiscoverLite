@@ -15,7 +15,13 @@
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { settingDefault } from "@/config/settings-registry";
 
-export const RIBBON_KINDS = ["preview", "wanted", "ignored", "owned"] as const;
+export const RIBBON_KINDS = [
+  "preview",
+  "wanted",
+  "ignored",
+  "owned",
+  "rank",
+] as const;
 
 export type RibbonKind = (typeof RIBBON_KINDS)[number];
 
@@ -30,6 +36,7 @@ export const RIBBON_LABEL: Record<RibbonKind, string> = {
   wanted: "modal.wanted",
   ignored: "card.ignored",
   owned: "dp.filter.owned",
+  rank: "card.trending",
 };
 
 export const DEFAULT_CARD_RIBBON: readonly RibbonEntry[] = settingDefault(

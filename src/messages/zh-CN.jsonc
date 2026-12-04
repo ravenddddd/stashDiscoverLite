@@ -8,6 +8,8 @@
   "backend.missing.readme": "安装说明",
   "card.ignored": "已忽略",
   "card.preview": "预告",
+  "card.trending": "热门",
+  "card.trendingRank": "热门 #{rank}",
   "card.rating": "评分",
   "card.trendRank": "热门排名 {rank} / {total}",
   "card.untitled": "无标题",

@@ -8,6 +8,8 @@
   "backend.missing.readme": "Setup guide",
   "card.ignored": "Ignored",
   "card.preview": "Preview",
+  "card.trending": "Trending",
+  "card.trendingRank": "Trending #{rank}",
   "card.rating": "Rating",
   "card.trendRank": "Trending rank {rank} / {total}",
   "card.untitled": "Untitled",

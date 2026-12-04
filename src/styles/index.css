@@ -1194,7 +1194,8 @@ body.modal-open .Lightbox { z-index: 1075; }
   background: color-mix(in srgb, #f472b6 58%, #000);
 }
 .sdl-card-ribbon-rank {
-  background: color-mix(in srgb, #fb923c 62%, #000);
+  /* The hot lists' place: red enough to read apart from the orange it was. */
+  background: color-mix(in srgb, #ef4444 62%, #000);
 }
 /* The scene card's preview/countdown: the pill's purple, darkened the way the
    other ribbons are — a bright hue over a cover reads as a sticker rather than
@@ -1205,12 +1206,13 @@ body.modal-open .Lightbox { z-index: 1075; }
   background: rgba(87, 58, 174, 0.9);
 }
 /* The reader's own marks and the library's fact, in the same band: want is
-   the star's blue, ignore the struck eye's red, owned the box mark's slate. */
+   the star's blue, ignore the warning yellow its toggle wears, owned the box
+   mark's slate. The ranking keeps `.sdl-card-ribbon-rank` above. */
 .sdl-card-ribbon-wanted {
   background: rgba(37, 99, 235, 0.9);
 }
 .sdl-card-ribbon-ignored {
-  background: rgba(185, 28, 28, 0.9);
+  background: rgba(202, 138, 4, 0.92);
 }
 .sdl-card-ribbon-owned {
   background: rgba(71, 85, 105, 0.9);
@@ -2418,6 +2420,13 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   flex: 1 1 auto;
   gap: 8px;
   min-width: 0;
+}
+/* The kind's colour, as the ribbon wears it on the card. */
+.sdl-ribbon-swatch {
+  border-radius: 3px;
+  flex: 0 0 auto;
+  height: 14px;
+  width: 14px;
 }
 .sdl-overview-remove { align-items: center; display: inline-flex; }
 .sdl-overview-add { margin-right: auto; }

@@ -22,7 +22,8 @@
         { "kind": "preview", "enabled": true },
         { "kind": "wanted", "enabled": true },
         { "kind": "ignored", "enabled": true },
-        { "kind": "owned", "enabled": true }
+        { "kind": "owned", "enabled": true },
+        { "kind": "rank", "enabled": true }
       ]
     },
 
