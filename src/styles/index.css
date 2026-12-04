@@ -2522,10 +2522,10 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 
 /* The overview's rows are Stash's own slick carousel — the core layout, the
    arrows and the dot strip all ship in the main stylesheet, so nothing here
-   repeats them. Only the card's width inside a slide is ours: these cards
-   carry no native zoom class, and a slide with no width shows nothing. */
-.sdl-dp-carousel .slick-slide .card { width: 300px; }
-@media (max-width: 576px) {
-  .sdl-dp-carousel .slick-slide .card { width: 20rem; }
-  .sdl-dp-carousel .slick-slide .performer-card.card { width: 16rem; }
+   repeats them. A slide has no intrinsic width, so a desktop card needs one:
+   this is the plugin's counterpart of the native front page's own
+   `.recommendation-row .card.zoom-1` width. The mobile widths are already in
+   that stylesheet (`.slick-list .scene-card.card`, `.performer-card.card`). */
+@media (min-width: 577px) {
+  .sdl-dp-carousel .slick-slide .card { width: 300px; }
 }
