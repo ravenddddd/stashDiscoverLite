@@ -110,7 +110,7 @@ import sqlite3
 
 from ..core.urls import redact_source
 
-SCHEMA_VERSION = 48
+SCHEMA_VERSION = 49
 
 _TABLES = (
     "scenes",
@@ -433,7 +433,12 @@ CREATE TABLE IF NOT EXISTS downloads (
   group_id TEXT NOT NULL DEFAULT '',
   group_name TEXT NOT NULL DEFAULT '',
   tag_ids TEXT NOT NULL DEFAULT '[]',
-  claim_tag TEXT NOT NULL DEFAULT ''
+  claim_tag TEXT NOT NULL DEFAULT '',
+  external_id TEXT NOT NULL DEFAULT '',
+  queue_id TEXT NOT NULL DEFAULT '',
+  command_id TEXT NOT NULL DEFAULT '',
+  track_upgrades INTEGER NOT NULL DEFAULT 0,
+  upgraded_at INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID;
 """
 
@@ -910,6 +915,28 @@ def _migrate_v47(conn):
     return None
 
 
+def _migrate_v49(conn):
+    """v49 gives the download ledger the fields a Whisparr row needs.
+
+    A row handed to Whisparr carries its movie id, the queue entry and search
+    command it is watching, and whether upgrades are still tracked. `_create`
+    builds the fresh table with them; an existing one is altered in place.
+    """
+    _create(conn)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(downloads)")}
+    for name, ddl in (
+        ("external_id", "TEXT NOT NULL DEFAULT ''"),
+        ("queue_id", "TEXT NOT NULL DEFAULT ''"),
+        ("command_id", "TEXT NOT NULL DEFAULT ''"),
+        ("track_upgrades", "INTEGER NOT NULL DEFAULT 0"),
+        ("upgraded_at", "INTEGER NOT NULL DEFAULT 0"),
+    ):
+        if name not in columns:
+            conn.execute(
+                "ALTER TABLE downloads ADD COLUMN {} {}".format(name, ddl)
+            )
+
+
 def _migrate_v48(conn):
     """v48 gives `source_caps` the failed-probe count and retry clock.
 
@@ -1072,6 +1099,7 @@ MIGRATIONS = (
     (46, _migrate_v46),
     (47, _migrate_v47),
     (48, _migrate_v48),
+    (49, _migrate_v49),
 )
 
 

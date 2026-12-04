@@ -68,6 +68,15 @@ const STATUS_KEYS: Record<string, string> = {
   untracked: "dp.dl.status.untracked",
   unknown: "dp.dl.status.unknown",
   error: "dp.dl.status.error",
+  // Whisparr's own states read the same where they overlap; the rest are the
+  // *arr service's half of the wait.
+  waiting_release: "dp.whisparr.waitingRelease",
+  requested: "dp.whisparr.requested",
+  searching: "dp.whisparr.searching",
+  import_pending: "dp.whisparr.importPending",
+  blocked: "dp.whisparr.blocked",
+  no_release: "dp.whisparr.noRelease",
+  cancelled: "dp.whisparr.cancelled",
 };
 
 function statusVariant(row: DownloadRow): string {
@@ -191,6 +200,7 @@ function importWarnings(row: DownloadRow): string[] {
 
 /** The provider's name as a reader knows it, not the settings slug. */
 function providerName(provider: string): string {
+  if (provider === "whisparr") return "Whisparr";
   return downloaderName(provider) || t("dp.dl.unknownProvider");
 }
 
@@ -381,7 +391,9 @@ function Row(props: {
         ) : null}
       </div>
       <div className="sdl-dl-actions">
-        {row.status === "downloading" && tracked ? (
+        {row.status === "downloading" &&
+        tracked &&
+        row.provider !== "whisparr" ? (
           <IconButton
             icon={isPaused(row) ? faPlay : faPause}
             title={isPaused(row) ? t("dp.dl.resume") : t("dp.dl.pause")}
@@ -415,11 +427,13 @@ function Row(props: {
           title={t("dp.dl.stopTracking")}
           onClick={removeTracking}
         />
-        <IconButton
-          icon={faTrashCan}
-          title={t("dp.dl.remove")}
-          onClick={() => props.onRemove(row)}
-        />
+        {row.provider !== "whisparr" ? (
+          <IconButton
+            icon={faTrashCan}
+            title={t("dp.dl.remove")}
+            onClick={() => props.onRemove(row)}
+          />
+        ) : null}
       </div>
     </div>
   );

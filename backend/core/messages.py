@@ -81,6 +81,9 @@ PARAMS = {
     "whisparr.mappingMissingPath": ("path",),
     "whisparr.mappingNotLibrary": ("path",),
     "whisparr.ready": ("host", "version"),
+    "whisparr.sceneMissing": (),
+    "whisparr.notStashdb": (),
+    "whisparr.movieMissing": (),
     # Connection test: Transmission.
     "transmission.missing": (),
     "transmission.ready": ("host", "version"),

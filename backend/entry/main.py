@@ -42,6 +42,7 @@ MODES = {
     "test_indexer": ("backend.ops.diagnostics", "indexer_check"),
     "test_downloader": ("backend.ops.diagnostics", "downloader_check"),
     "test_whisparr": ("backend.ops.whisparr", "test"),
+    "push_whisparr": ("backend.ops.whisparr", "push"),
     "indexers": ("backend.ops.jackett_ops", "indexers"),
     "caps": ("backend.ops.jackett_ops", "caps"),
     "store": (None, "_store"),

@@ -126,3 +126,57 @@ def root_folders(cfg, timeout=DEFAULT_TIMEOUT):
 def health(cfg, timeout=DEFAULT_TIMEOUT):
     """`GET /health`: Whisparr's own warnings, shown but never blocking."""
     return _list(cfg, "/health", timeout=timeout)
+
+
+def movie_by_stash_id(cfg, stash_id, timeout=DEFAULT_TIMEOUT):
+    """The movie Whisparr already holds for a StashDB scene, or None."""
+    wanted = urllib.parse.quote(str(stash_id or "").strip(), safe="")
+    if not wanted:
+        return None
+    movies = _list(cfg, "/movie?stashId=" + wanted, timeout=timeout)
+    return movies[0] if movies else None
+
+
+def movie(cfg, movie_id, timeout=DEFAULT_TIMEOUT):
+    """One movie by its Whisparr id."""
+    wanted = urllib.parse.quote(str(movie_id or "").strip(), safe="")
+    if not wanted:
+        return None
+    data = call(cfg, "GET", "/movie/" + wanted, timeout=timeout)
+    return data if isinstance(data, dict) else None
+
+
+def add_movie(cfg, payload, timeout=DEFAULT_TIMEOUT):
+    """`POST /movie`: add the scene by its StashDB id. Returns the new movie."""
+    data = call(cfg, "POST", "/movie", payload, timeout=timeout)
+    if not isinstance(data, dict):
+        raise PluginError("whisparr.badResponse", status=200)
+    return data
+
+
+def search_movie(cfg, movie_id, timeout=DEFAULT_TIMEOUT):
+    """`POST /command` MoviesSearch: the explicit search a retry also uses."""
+    return call(
+        cfg,
+        "POST",
+        "/command",
+        {"name": "MoviesSearch", "movieIds": [movie_id]},
+        timeout=timeout,
+    )
+
+
+def movie_file(movie):
+    """The movie's imported file path (Whisparr's namespace), or None."""
+    found = (movie or {}).get("movieFile")
+    if not isinstance(found, dict):
+        return None
+    path = str(found.get("path") or "").strip()
+    return path or None
+
+
+def require_enabled(cfg):
+    """A push needs the switch on and a complete endpoint pair."""
+    if not enabled(cfg):
+        raise PluginError("whisparr.disabled")
+    if not configured(cfg):
+        raise PluginError("whisparr.notConfigured")

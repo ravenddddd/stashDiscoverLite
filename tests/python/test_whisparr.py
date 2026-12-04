@@ -20,6 +20,7 @@ from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import whisparr as whisparr_ops  # noqa: E402
 from backend.services import importer  # noqa: E402
 from backend.services import whisparr as whisparr_service  # noqa: E402
+from backend.store import db, downloads, schema  # noqa: E402
 
 ENDPOINT = "http://whisparr.test:6969"
 
@@ -51,13 +52,18 @@ def respond(table):
 
 
 class FakeCtx:
-    def __init__(self, config=None, args=None, stash=None):
+    def __init__(self, config=None, args=None, stash=None, plugin_dir=""):
         self.config = config or {}
         self.args = args or {}
         self.stash = stash
+        self.plugin_dir = plugin_dir
 
     def raw_arg(self, key, default=None):
         return self.args.get(key, default)
+
+    def arg(self, key, default=""):
+        value = self.args.get(key, default)
+        return default if value is None else value
 
 
 def ctx_for(folder, **overrides):
@@ -238,3 +244,208 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(
             result["hint"]["code"], "whisparr.keyRejectedHint"
         )
+
+
+class PushTest(unittest.TestCase):
+    """Handing a scene over: the movie, the search and the ledger row."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.conn = db.connect(db.db_path(self.folder.name))
+        self.addCleanup(self.conn.close)
+        schema.ensure_schema(self.conn)
+        self.requests = []
+
+    def config(self, **overrides):
+        cfg = {
+            "whisparrUrl": ENDPOINT,
+            "whisparrApiKey": "k",
+            "whisparrEnabled": True,
+            "whisparrQualityProfileId": "1",
+            "whisparrRootFolder": "/stash/archived",
+            "whisparrStashPath": "/data/Downloads/archived",
+        }
+        cfg.update(overrides)
+        return cfg
+
+    def ctx(self, **overrides):
+        args = {
+            "endpoint": "https://stashdb.org/graphql",
+            "scene_id": "01a2",
+            "title": "A scene",
+            "code": "ABC-1",
+        }
+        args.update(overrides)
+        return FakeCtx(
+            config=self.config(),
+            args=args,
+            stash=None,
+            plugin_dir=self.folder.name,
+        )
+
+    def router(self, movie=None):
+        def request(url, method="GET", data=None, headers=None, timeout=30):
+            self.requests.append((method, url, data))
+            path = url.split("/api/v3", 1)[1]
+            if path.startswith("/movie?stashId="):
+                return 200, json.dumps([movie] if movie else []), {}
+            if method == "POST" and path == "/movie":
+                return 201, json.dumps({"id": 42, "title": "A scene"}), {}
+            if method == "POST" and path == "/command":
+                return 201, json.dumps({"id": 7}), {}
+            if path == "/system/status":
+                return 200, json.dumps({"version": "3.6.6"}), {}
+            return 404, "", {}
+
+        return request
+
+    def run_push(self, **ctx_args):
+        ctx = self.ctx(**ctx_args)
+        with mock.patch.object(
+            whisparr_service.net, "request", side_effect=self.router()
+        ):
+            return whisparr_ops.push(ctx)
+
+    def row(self, key="https://stashdb.org/graphql:01a2"):
+        return downloads.get(self.conn, key)
+
+    def test_a_new_scene_is_added_searched_and_recorded(self):
+        result = self.run_push()
+        self.assertEqual(result["state"], "requested")
+        self.assertEqual(result["movie_id"], "42")
+        add = next(
+            data
+            for method, url, data in self.requests
+            if method == "POST" and url.endswith("/api/v3/movie")
+        )
+        payload = json.loads(add)
+        self.assertEqual(payload["foreignId"], "01a2")
+        self.assertEqual(payload["qualityProfileId"], 1)
+        self.assertEqual(payload["rootFolderPath"], "/stash/archived")
+        self.assertTrue(payload["monitored"])
+        command = next(
+            data
+            for method, url, data in self.requests
+            if method == "POST" and url.endswith("/api/v3/command")
+        )
+        self.assertEqual(
+            json.loads(command), {"name": "MoviesSearch", "movieIds": [42]}
+        )
+        row = self.row()
+        self.assertEqual(row["provider"], "whisparr")
+        self.assertEqual(row["status"], "requested")
+        self.assertEqual(row["external_id"], "42")
+        self.assertEqual(row["command_id"], "7")
+        self.assertEqual(row["track_upgrades"], 1)
+        # The import maps Whisparr's root onto the Stash spelling.
+        self.assertEqual(row["path_from"], "/stash/archived")
+        self.assertEqual(row["path_to"], "/data/Downloads/archived")
+
+    def test_an_existing_movie_without_a_file_is_reused_and_searched(self):
+        movie = {"id": 9, "hasFile": False}
+        ctx = self.ctx()
+        with mock.patch.object(
+            whisparr_service.net,
+            "request",
+            side_effect=self.router(movie=movie),
+        ):
+            result = whisparr_ops.push(ctx)
+        self.assertEqual(result["movie_id"], "9")
+        self.assertFalse(
+            any(
+                method == "POST" and url.endswith("/api/v3/movie")
+                for method, url, _data in self.requests
+            )
+        )
+        self.assertTrue(
+            any(
+                method == "POST" and url.endswith("/api/v3/command")
+                for method, url, _data in self.requests
+            )
+        )
+        self.assertEqual(self.row()["external_id"], "9")
+
+    def test_an_existing_file_waits_for_the_import(self):
+        movie = {
+            "id": 9,
+            "hasFile": True,
+            "movieFile": {"path": "/stash/archived/A scene.mkv"},
+        }
+        ctx = self.ctx()
+        with mock.patch.object(
+            whisparr_service.net,
+            "request",
+            side_effect=self.router(movie=movie),
+        ):
+            result = whisparr_ops.push(ctx)
+        self.assertEqual(result["state"], "done")
+        self.assertFalse(
+            any(
+                method == "POST" and url.endswith("/api/v3/command")
+                for method, url, _data in self.requests
+            )
+        )
+        row = self.row()
+        self.assertEqual(row["status"], "done")
+        self.assertEqual(row["content_path"], "/stash/archived/A scene.mkv")
+        self.assertEqual(row["external_id"], "9")
+
+    def test_a_non_stashdb_endpoint_is_refused_before_any_request(self):
+        ctx = self.ctx(endpoint="https://javstash.org/graphql")
+        with mock.patch.object(whisparr_service.net, "request") as request:
+            with self.assertRaises(PluginError) as caught:
+                whisparr_ops.push(ctx)
+        request.assert_not_called()
+        self.assertEqual(caught.exception.code, "whisparr.notStashdb")
+        self.assertIsNone(self.row("https://javstash.org/graphql:01a2"))
+
+    def test_a_direct_download_blocks_the_push(self):
+        downloads.record(
+            self.conn,
+            "https://stashdb.org/graphql:01a2",
+            "qbittorrent",
+            "http://qb",
+            "A scene",
+            "/downloads",
+            status="downloading",
+        )
+        with self.assertRaises(PluginError) as caught:
+            self.run_push()
+        self.assertEqual(caught.exception.code, "push.alreadyDownloading")
+
+    def test_a_whisparr_row_answers_its_state_instead_of_pushing_again(self):
+        downloads.record(
+            self.conn,
+            "https://stashdb.org/graphql:01a2",
+            "whisparr",
+            ENDPOINT,
+            "A scene",
+            "/stash/archived",
+            status="downloading",
+            external_id="9",
+            track_upgrades=True,
+        )
+        with mock.patch.object(whisparr_service.net, "request") as request:
+            result = whisparr_ops.push(self.ctx())
+        request.assert_not_called()
+        self.assertEqual(result["state"], "downloading")
+        self.assertEqual(result["movie_id"], "9")
+
+    def test_the_switch_and_the_configuration_gate_the_push(self):
+        with self.assertRaises(PluginError) as caught:
+            whisparr_ops.push(FakeCtx(config=self.config(whisparrEnabled=False)))
+        self.assertEqual(caught.exception.code, "whisparr.disabled")
+        with self.assertRaises(PluginError) as caught:
+            whisparr_ops.push(FakeCtx(config={}))
+        self.assertEqual(caught.exception.code, "whisparr.disabled")
+
+    def test_the_saved_choices_are_required(self):
+        for key, code in (
+            ("whisparrQualityProfileId", "whisparr.noProfile"),
+            ("whisparrRootFolder", "whisparr.noRootFolder"),
+            ("whisparrStashPath", "whisparr.mappingMissing"),
+        ):
+            with self.assertRaises(PluginError) as caught:
+                whisparr_ops.push(FakeCtx(config=self.config(**{key: ""})))
+            self.assertEqual(caught.exception.code, code)

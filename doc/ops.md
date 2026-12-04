@@ -15,6 +15,7 @@ in one of them, and when an op is missing from this file.
 | `indexers` | `backend.ops.jackett_ops.indexers` |
 | `path_probe` | `backend.ops.path_probe.run` |
 | `push_download` | `backend.ops.push.run` |
+| `push_whisparr` | `backend.ops.whisparr.push` |
 | `search` | `backend.ops.search.run` |
 | `store` | `backend/entry/main.py::_store` |
 | `task` | `backend.ops.tasks.run` |

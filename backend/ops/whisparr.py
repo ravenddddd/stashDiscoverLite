@@ -13,11 +13,14 @@ edited is what the reader expects to be tested.
 
 import os
 import time
+import urllib.parse
 
+from ..core import settings as settings_service
 from ..core.errors import PluginError
 from ..core.messages import message
-from ..services import importer
+from ..services import downloader, downloads_poll, importer, profiles
 from ..services import whisparr as whisparr_service
+from ..store import db, downloads, fields, schema
 
 DEFAULT_TIMEOUT = 8
 
@@ -158,3 +161,175 @@ def test(ctx):
         "whisparr.ready", host=whisparr_service.host(cfg), version=version
     )
     return result
+
+
+def _saved(cfg):
+    return {
+        "profile": str(cfg.get("whisparrQualityProfileId") or "").strip(),
+        "root": str(cfg.get("whisparrRootFolder") or "").strip(),
+        "stash_path": str(cfg.get("whisparrStashPath") or "").strip(),
+    }
+
+
+def is_stashdb(endpoint):
+    """Whisparr v3 identifies a scene by its StashDB id, nothing else."""
+    try:
+        host = urllib.parse.urlparse(str(endpoint or "")).hostname or ""
+    except ValueError:
+        return False
+    return host.lower() == "stashdb.org"
+
+
+def _policy(cfg, endpoint, root, stash_path):
+    """The import half of the policy, with the Whisparr path mapping on top.
+
+    The downloader policy supplies the group and tags an import writes; its
+    own path pair belongs to the downloader namespace, so the Whisparr root →
+    Stash mapping replaces it. Without a configured downloader there are no
+    policies to read, and the import is a plain scan/metadata import.
+    """
+    chosen = {}
+    provider = downloader.chosen(cfg)
+    if provider in downloader.SPECS:
+        try:
+            chosen = profiles.resolve(cfg, endpoint, None, provider)[0]
+        except PluginError:
+            chosen = {}
+    policy = profiles.row_policy(chosen, "") if chosen else {}
+    policy["pathFrom"] = root
+    policy["pathTo"] = stash_path
+    return policy
+
+
+def _title(ctx, scene_id):
+    title = str(ctx.arg("title", "") or "").strip()
+    code = str(ctx.arg("code", "") or "").strip()
+    return title or code or str(scene_id)
+
+
+def push(ctx):
+    """Hand one StashDB scene to Whisparr and write its ledger row."""
+    cfg = ctx.config or {}
+    whisparr_service.require_enabled(cfg)
+    saved = _saved(cfg)
+    if not saved["profile"]:
+        raise PluginError("whisparr.noProfile")
+    if not saved["root"]:
+        raise PluginError("whisparr.noRootFolder")
+    if not saved["stash_path"]:
+        raise PluginError("whisparr.mappingMissing")
+
+    endpoint = str(ctx.arg("endpoint", "") or "").strip()
+    scene_id = str(ctx.arg("scene_id", "") or "").strip()
+    if not endpoint or not scene_id:
+        raise PluginError("whisparr.sceneMissing")
+    if not is_stashdb(endpoint):
+        raise PluginError("whisparr.notStashdb")
+
+    scene_key = fields.stash_key(endpoint, scene_id)
+    title = _title(ctx, scene_id)
+    conn = db.connect(db.db_path(ctx.plugin_dir))
+    try:
+        schema.ensure_schema(conn)
+        active = downloads.active(conn, scene_key)
+        if active is not None:
+            if active["provider"] == "whisparr":
+                return {
+                    "mode": "push_whisparr",
+                    "state": active["status"],
+                    "movie_id": active["external_id"],
+                    "tracked": True,
+                }
+            raise PluginError(
+                "push.alreadyDownloading", status=active["status"]
+            )
+
+        policy = _policy(cfg, endpoint, saved["root"], saved["stash_path"])
+        movie = whisparr_service.movie_by_stash_id(cfg, scene_id)
+        if movie and whisparr_service.movie_file(movie):
+            # Whisparr already imported it; only the Stash side is left.
+            movie_id = str(movie.get("id") or "")
+            status = "importing" if settings_service.auto_scan(cfg) else "done"
+            downloads.record(
+                conn,
+                scene_key,
+                "whisparr",
+                whisparr_service.base_url(cfg),
+                title,
+                saved["root"],
+                status=status,
+                policy=policy,
+                external_id=movie_id,
+                track_upgrades=True,
+            )
+            downloads.update(
+                conn,
+                scene_key,
+                {
+                    "content_path": whisparr_service.movie_file(movie),
+                    "status": status,
+                },
+            )
+            downloads_poll.wake(ctx.plugin_dir)
+            return {
+                "mode": "push_whisparr",
+                "state": status,
+                "movie_id": movie_id,
+                "tracked": True,
+            }
+
+        if movie:
+            movie_id = str(movie.get("id") or "")
+        else:
+            added = whisparr_service.add_movie(
+                cfg,
+                {
+                    "title": title,
+                    "foreignId": scene_id,
+                    "qualityProfileId": _profile_id(saved["profile"]),
+                    "rootFolderPath": saved["root"],
+                    "monitored": True,
+                    "addOptions": {"searchForMovie": False},
+                },
+            )
+            movie_id = str(added.get("id") or "")
+        if not movie_id:
+            raise PluginError("whisparr.movieMissing")
+        command = whisparr_service.search_movie(
+            cfg, _profile_id(movie_id)
+        )
+        command_id = ""
+        if isinstance(command, dict):
+            command_id = str(command.get("id") or "")
+
+        downloads.record(
+            conn,
+            scene_key,
+            "whisparr",
+            whisparr_service.base_url(cfg),
+            title,
+            saved["root"],
+            status="requested",
+            policy=policy,
+            external_id=movie_id,
+            track_upgrades=True,
+        )
+        if command_id:
+            downloads.update(conn, scene_key, {"command_id": command_id})
+        downloads_poll.wake(ctx.plugin_dir)
+        return {
+            "mode": "push_whisparr",
+            "state": "requested",
+            "movie_id": movie_id,
+            "tracked": True,
+        }
+    finally:
+        conn.close()
+
+
+def _profile_id(value):
+    text = str(value or "").strip()
+    try:
+        return int(text)
+    except ValueError:
+        return text

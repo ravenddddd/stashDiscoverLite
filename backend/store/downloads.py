@@ -25,17 +25,26 @@ STATUSES = (
     "error",
     "untracked",
     "unknown",
+    # Whisparr rows: the *arr service leads, the plugin watches.
+    "waiting_release",
+    "requested",
+    "searching",
+    "import_pending",
+    "blocked",
+    "no_release",
+    "cancelled",
 )
 
 # A row in one of these does not block a new push: the download failed or the
 # torrent disappeared, and the reader is allowed to try again.
-RETRYABLE = ("error", "unknown")
+RETRYABLE = ("error", "unknown", "cancelled")
 
 _COLUMNS = (
     "scene_key, provider, source, title, save_path, torrent_hash, torrent_id,"
     " status, state, progress, dlspeed, eta, content_path, error, warnings,"
     " added_at, checked_at, completed_at, imported_at, local_id, profile,"
-    " path_from, path_to, group_id, group_name, tag_ids, claim_tag"
+    " path_from, path_to, group_id, group_name, tag_ids, claim_tag,"
+    " external_id, queue_id, command_id, track_upgrades, upgraded_at"
 )
 
 
@@ -79,6 +88,8 @@ def record(
     torrent_id="",
     status="untracked",
     policy=None,
+    external_id="",
+    track_upgrades=False,
 ):
     """Writes a fresh push: the new attempt's state, not the old row's.
 
@@ -109,6 +120,8 @@ def record(
         "group_name": str(policy.get("groupName") or ""),
         "tag_ids": str(policy.get("tagIds") or "[]"),
         "claim_tag": str(policy.get("claimTag") or ""),
+        "external_id": str(external_id or ""),
+        "track_upgrades": 1 if track_upgrades else 0,
     }
     columns = list(values)
     updates = [
@@ -127,6 +140,9 @@ def record(
         "completed_at = 0",
         "imported_at = 0",
         "local_id = ''",
+        "queue_id = ''",
+        "command_id = ''",
+        "upgraded_at = 0",
     ]
     with conn:
         conn.execute(
@@ -170,6 +186,11 @@ def update(conn, scene_key, values):
             "group_name",
             "tag_ids",
             "claim_tag",
+            "external_id",
+            "queue_id",
+            "command_id",
+            "track_upgrades",
+            "upgraded_at",
         )
     }
     if not allowed:

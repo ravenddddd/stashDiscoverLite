@@ -27,6 +27,7 @@ import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { React } from "@/ui/react";
 import { modalState } from "../modal-state";
 import { LocalSceneSelect } from "./local-scene-select";
+import { WhisparrAction } from "./whisparr-action";
 import { useOwnedScenes, type LocalScene } from "./owned-scenes";
 import { setIndexerDown, useModalSearch } from "../search-state";
 
@@ -300,6 +301,7 @@ export function SceneActions(): unknown {
             </Button>
           ) : null}
 
+          <WhisparrAction />
           <WantButton />
           <IgnoreButton />
         </>

@@ -52,3 +52,26 @@ export function whisparrCheck(input: {
     stash_path: input.stashPath,
   });
 }
+
+export interface WhisparrPushResult {
+  /** The ledger status after the push (requested / done / the row's state). */
+  state: string;
+  movie_id?: string;
+  tracked?: boolean;
+}
+
+/** Hand one StashDB scene to Whisparr: add or reuse the movie, then search. */
+export function whisparrPush(input: {
+  endpoint: string;
+  sceneId: string;
+  title: string;
+  code: string;
+}): Promise<WhisparrPushResult> {
+  return runPluginOp<WhisparrPushResult>({
+    mode: "push_whisparr",
+    endpoint: input.endpoint,
+    scene_id: input.sceneId,
+    title: input.title,
+    code: input.code,
+  });
+}

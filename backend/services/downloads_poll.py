@@ -301,10 +301,13 @@ def refresh(conn, cfg, stash=None, running=None):
     # A crashed import is not a row to watch: it is a row to un-stick, so the
     # manual button can try again.
     unstick_imports(conn, now, running)
+    # A Whisparr row is watched by its own poller: the downloader providers
+    # here would answer "unknown", which is retryable, and a heartbeat could
+    # then lift the scene's lock mid-download.
     rows = [
         row
         for row in downloads.listing(conn)
-        if row["status"] in WATCHED
+        if row["status"] in WATCHED and row["provider"] != "whisparr"
     ]
     if not rows:
         return False
