@@ -1,4 +1,4 @@
-import type { StashBox } from "@/config/boxes";
+import type { StashBox } from "@/data/source-rows";
 import type { SceneStateFilter } from "@/config/scene-state";
 import type { SortKey } from "@/config/sort";
 import type { EntitySource } from "@/config/source-order";

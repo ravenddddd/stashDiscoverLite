@@ -11,7 +11,7 @@
 import { catalogScenes, catalogStream } from "@/api/catalog";
 import { performerScenes } from "@/api/performers";
 import type { BoxScene } from "@/api/box-types";
-import type { StashBox } from "@/config/boxes";
+import type { StashBox } from "@/data/source-rows";
 import type { CatalogListRow, SceneState } from "@/data/catalog-rows";
 import { catalogRowToScene } from "@/data/catalog-scene";
 

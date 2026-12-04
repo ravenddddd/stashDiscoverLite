@@ -7,7 +7,7 @@
  * (src/features/discover/nav.tsx) import `Page` straight from `./page`.
  */
 import { callGQL } from "@/api/stash";
-import { getStashBoxes } from "@/config/boxes";
+import { getStashBoxes } from "@/data/source-rows";
 import { readPluginSettings } from "@/config/plugin-settings";
 import { PLUGIN_VERSION, SCENE_SAVED_EVENT } from "@/constants";
 import { recentCutoffDate } from "@/lib/dates";

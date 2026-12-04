@@ -4,7 +4,7 @@ import {
   clearSessionSource,
   sessionSource,
   setSessionSource,
-} from "@/config/session-source";
+} from "@/stores/session-source";
 
 afterEach(() => {
   sessionStorage.clear();

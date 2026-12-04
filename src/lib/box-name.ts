@@ -5,7 +5,7 @@ import { hostWithPort } from "@/lib/box-url";
  *
  * The name Stash's configuration carries is the one to show: `StashBox.name`
  * is non-null there, and a reader who renamed their box sees that name
- * everywhere. `config/boxes.ts` hands the list over with `setBoxNames` as soon
+ * everywhere. `data/source-rows.ts` hands the list over with `setBoxNames` as soon
  * as it loads — the direction keeps this module a leaf, which both the tab and
  * the Discover page can import without dragging the data layer along.
  *
@@ -17,7 +17,7 @@ import { hostWithPort } from "@/lib/box-url";
 const configured: Record<string, string> = {};
 
 /**
- * Records the configured boxes' names. Called by `config/boxes.ts` when the
+ * Records the configured boxes' names. Called by `data/source-rows.ts` when the
  * list is read, and with an empty list when the cache is reset.
  */
 export function setBoxNames(

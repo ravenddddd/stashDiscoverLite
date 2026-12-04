@@ -16,7 +16,7 @@ import {
   defaultPerformerDir,
   performerSortOptions,
   type PerformerSortKey,
-} from "@/config/performer-route";
+} from "@/features/discover/address/performer-route";
 import type { SceneStateFilter } from "@/config/scene-state";
 import {
   defaultPerformerFilter,

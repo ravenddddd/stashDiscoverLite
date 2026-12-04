@@ -20,7 +20,7 @@
  * (skip rules, query method) have no meaning here and are not shown.
  */
 import { callGQL } from "@/api/stash";
-import { getSourceRows } from "@/config/boxes";
+import { getSourceRows } from "@/data/source-rows";
 import { t, tn } from "@/lib/i18n";
 import {
   Button,

@@ -8,7 +8,7 @@ import {
   withPerformerModeParam,
   withPerformerSeedParam,
   withPerformerSortParams,
-} from "@/config/performer-route";
+} from "@/features/discover/address/performer-route";
 
 describe("performerSourceFromSearch", () => {
   it("reads the three lists", () => {

@@ -12,7 +12,7 @@
  */
 import { refreshBoxScene, catalogScene, sceneShots } from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
-import { getStashBoxes } from "@/config/boxes";
+import { getStashBoxes } from "@/data/source-rows";
 import { catalogDetailToScene } from "@/data/catalog-scene";
 import { modalState } from "./modal-state";
 import { dedupeUrls } from "@/lib/format";

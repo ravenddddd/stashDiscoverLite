@@ -11,14 +11,14 @@
  * The component reads the boxes and the settings itself, like the head's
  * picker: the toolbar is drawn before a dataset has answered.
  */
-import { getStashBoxes } from "@/config/boxes";
+import { getStashBoxes } from "@/data/source-rows";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import {
   firstEnabledSource,
   orderedSources,
   type SourceBox,
 } from "@/config/source-order";
-import { sessionSource } from "@/config/session-source";
+import { sessionSource } from "@/stores/session-source";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { SourceSwitch } from "@/ui/source-switch";
 import { React } from "@/ui/react";

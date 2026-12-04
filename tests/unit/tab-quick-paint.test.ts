@@ -32,7 +32,7 @@ vi.mock("@/features/tab/data/local", () => ({
   loadLocalPerformer: mocks.performer,
 }));
 
-vi.mock("@/config/boxes", () => ({
+vi.mock("@/data/source-rows", () => ({
   getStashBoxes: () => mocks.getStashBoxes(),
 }));
 

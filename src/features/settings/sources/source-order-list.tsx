@@ -18,7 +18,7 @@ import {
   type SourceBox,
   type SourceEntry,
 } from "@/config/source-order";
-import { clearSessionSource, sessionSource } from "@/config/session-source";
+import { clearSessionSource, sessionSource } from "@/stores/session-source";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { type EntityKind } from "@/features/entity/entity-state-api";
 import { entityStateListUrl } from "@/features/entity/native-list-link";

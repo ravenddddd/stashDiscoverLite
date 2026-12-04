@@ -5,7 +5,7 @@ import {
   getStashBoxes,
   refreshSource,
   resetStashBoxesCache,
-} from "@/config/boxes";
+} from "@/data/source-rows";
 
 vi.mock("@/api/plugin-op", () => ({ runPluginOp: vi.fn() }));
 const mockRunPluginOp = vi.mocked(runPluginOp);

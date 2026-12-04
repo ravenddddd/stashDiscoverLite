@@ -16,7 +16,7 @@ import { installReactDom } from "./helpers/react-dom";
 const boxesApi = vi.hoisted(() => ({
   boxes: [] as Array<{ endpoint: string; name: string; api_key?: string }>,
 }));
-vi.mock("@/config/boxes", () => ({
+vi.mock("@/data/source-rows", () => ({
   getStashBoxes: () => Promise.resolve(boxesApi.boxes),
 }));
 

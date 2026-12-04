@@ -52,7 +52,7 @@ import type {
   PerformerSortDir,
   PerformerSortKey,
   PerformerSource,
-} from "@/config/performer-route";
+} from "@/features/discover/address/performer-route";
 import {
   defaultSortFor,
   randomSeed,

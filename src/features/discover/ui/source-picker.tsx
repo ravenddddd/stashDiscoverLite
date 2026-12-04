@@ -3,7 +3,7 @@
  * Which source this tab reads from, when it is not the first one in the
  * settings' order.
  *
- * The pick is a session fact (`config/session-source.ts`): it holds for this
+ * The pick is a session fact (`stores/session-source.ts`): it holds for this
  * tab across reloads and leaves the settings — and other tabs — alone. The
  * button names that pick; the address's own source is the list's page layer,
  * named by the switch in each view's toolbar, and changing it leaves this
@@ -14,14 +14,14 @@
  * handed the page's dataset answer: the head is drawn on views that load no
  * data (the settings view), and the source it names must not blink out there.
  */
-import { getStashBoxes } from "@/config/boxes";
+import { getStashBoxes } from "@/data/source-rows";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import {
   firstEnabledSource,
   orderedSources,
   type SourceBox,
 } from "@/config/source-order";
-import { sessionSource, setSessionSource } from "@/config/session-source";
+import { sessionSource, setSessionSource } from "@/stores/session-source";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
 import { Tip } from "@/ui/tip";

@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { act, cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { resetStashBoxesCache } from "@/config/boxes";
+import { resetStashBoxesCache } from "@/data/source-rows";
 import { installReactDom } from "./helpers/react-dom";
 
 const api = vi.hoisted(() => ({

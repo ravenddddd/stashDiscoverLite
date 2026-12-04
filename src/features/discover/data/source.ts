@@ -6,7 +6,7 @@
  * a refresh or a save invalidates them, because the ownership map is exactly
  * what a save changes.
  */
-import type { BoxLike } from "@/config/boxes";
+import type { BoxLike } from "@/data/source-rows";
 import { hostWithPort } from "@/lib/box-url";
 import { firstEnabledSource } from "@/config/source-order";
 import { linkedPerformers } from "@/api/performers";
@@ -130,4 +130,4 @@ export function boxesOf(boxes: readonly BoxLike[]): Box[] {
 }
 
 // Re-exported: this module's callers have always imported it from here.
-export type { BoxLike } from "@/config/boxes";
+export type { BoxLike } from "@/data/source-rows";

@@ -24,7 +24,7 @@ import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { Button, FormControl } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
-import type { BoxLike } from "@/config/boxes";
+import type { BoxLike } from "@/data/source-rows";
 import { discoverBridge } from "@/stores/discover-bridge";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { Setting, SettingSection } from "./fields/setting-section";

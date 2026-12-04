@@ -26,7 +26,7 @@ import { MultiSelect, type MultiOption } from "@/ui/multi-select";
 import { probeDownloadPath, type PathProbeResult } from "@/api/path-probe";
 import { callGQL } from "@/api/stash";
 import { downloaderCategories } from "@/api/catalog";
-import { getStashBoxes } from "@/config/boxes";
+import { getStashBoxes } from "@/data/source-rows";
 import {
   BUILTIN_ID,
   downloadProfiles,

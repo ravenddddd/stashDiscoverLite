@@ -102,7 +102,7 @@ vi.mock("@/api/stats", () => {
   };
 });
 
-vi.mock("@/config/boxes", () => ({
+vi.mock("@/data/source-rows", () => ({
   getStashBoxes: () =>
     Promise.resolve([
       { name: "JavStash", endpoint: "https://javstash.org/graphql" },

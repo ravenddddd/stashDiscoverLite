@@ -45,10 +45,14 @@ import {
   setAfterDecision,
 } from "@/config/modal-behavior";
 import { readSubscriptionCounts, type SourceCounts } from "@/api/subscriptions";
-import { getSourceRows, refreshSource, type SourceRow } from "@/config/boxes";
+import {
+  getSourceRows,
+  refreshSource,
+  type SourceRow,
+} from "@/data/source-rows";
 import { setBoxNames } from "@/lib/box-name";
 import { discoverBridge } from "@/stores/discover-bridge";
-import type { BoxLike } from "@/config/boxes";
+import type { BoxLike } from "@/data/source-rows";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { Select } from "./controls";
 import { useSettingsForm } from "./form";

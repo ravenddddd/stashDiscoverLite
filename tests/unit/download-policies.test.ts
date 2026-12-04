@@ -53,7 +53,7 @@ vi.mock("@/features/settings/sections/form", () => ({
 vi.mock("@/api/stash", () => ({
   callGQL: () => Promise.resolve({}),
 }));
-vi.mock("@/config/boxes", () => ({
+vi.mock("@/data/source-rows", () => ({
   getStashBoxes: () => Promise.resolve([]),
 }));
 

@@ -14,7 +14,7 @@ import {
   type PerformerSortDir,
   type PerformerSortKey,
   type PerformerSource,
-} from "@/config/performer-route";
+} from "@/features/discover/address/performer-route";
 import { searchFromSearch } from "@/config/search";
 import {
   defaultSortFor,

@@ -5,7 +5,7 @@
  * (what the source lists, what the library already owns) and one page; deeper
  * pages are fetched on demand and stored, so paging back is local.
  */
-import { type StashBox, getStashBoxes } from "@/config/boxes";
+import { type StashBox, getStashBoxes } from "@/data/source-rows";
 import {
   effectiveCacheOnly,
   effectiveIncludeUpcoming,
@@ -45,7 +45,7 @@ import {
   readPluginSettings,
 } from "@/config/plugin-settings";
 import { entitySources, pickEntitySource } from "@/config/source-order";
-import { sessionSource } from "@/config/session-source";
+import { sessionSource } from "@/stores/session-source";
 import { t } from "@/lib/i18n";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { runPluginTask, scanScope, catalogLatest } from "@/api/catalog";

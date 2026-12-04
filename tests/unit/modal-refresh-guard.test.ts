@@ -28,7 +28,7 @@ vi.mock("@/api/catalog", () => ({
   sceneShots: (...args: unknown[]) => api.sceneShots(...args),
 }));
 
-vi.mock("@/config/boxes", () => ({
+vi.mock("@/data/source-rows", () => ({
   getStashBoxes: () => Promise.resolve([{ endpoint: ENDPOINT }]),
   boxKey: () => "key",
 }));

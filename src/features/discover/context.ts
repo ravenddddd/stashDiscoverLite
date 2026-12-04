@@ -12,7 +12,7 @@ import type {
   PerformerSortDir,
   PerformerSortKey,
   PerformerSource,
-} from "@/config/performer-route";
+} from "@/features/discover/address/performer-route";
 import type { PerformerGender } from "@/config/performer-filter";
 
 export interface PageActions {

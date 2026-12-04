@@ -4,7 +4,7 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { moveSource } from "@/config/source-order";
-import { sessionSource, setSessionSource } from "@/config/session-source";
+import { sessionSource, setSessionSource } from "@/stores/session-source";
 import { SourceOrderList } from "@/features/settings/sources/source-order-list";
 import { t } from "@/lib/i18n";
 import { installOverlayStubs } from "./helpers/overlay-stubs";

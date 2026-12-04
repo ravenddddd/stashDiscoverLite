@@ -37,7 +37,7 @@ import {
   effectiveShowOwned,
 } from "@/config/list-preferences";
 import type { SceneStateFilter } from "@/config/scene-state";
-import { sessionSource } from "@/config/session-source";
+import { sessionSource } from "@/stores/session-source";
 import {
   type BoxLike,
   boxesOf,

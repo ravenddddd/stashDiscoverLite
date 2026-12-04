@@ -2,7 +2,7 @@ import type {
   PerformerSortDir,
   PerformerSortKey,
   PerformerSource,
-} from "@/config/performer-route";
+} from "@/features/discover/address/performer-route";
 import type { SortDir, SortKey } from "@/config/sort";
 
 /** The dataset cache, errors and loading marks live in `pageState`. */

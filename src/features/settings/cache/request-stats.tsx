@@ -15,7 +15,7 @@
  */
 import DatePicker from "react-datepicker";
 import { readRequestStats, type RequestStats } from "@/api/stats";
-import { getStashBoxes } from "@/config/boxes";
+import { getStashBoxes } from "@/data/source-rows";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { formatDate, t } from "@/lib/i18n";
 import { LoadingIndicator } from "@/native/LoadingIndicator";

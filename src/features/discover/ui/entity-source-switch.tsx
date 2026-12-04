@@ -7,7 +7,7 @@
  * included: on a single-source entity it names the source the page reads,
  * which the cards below otherwise leave implicit.
  */
-import { getStashBoxes } from "@/config/boxes";
+import { getStashBoxes } from "@/data/source-rows";
 import {
   entitySources,
   type EntitySource,
