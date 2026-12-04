@@ -14,7 +14,6 @@ import {
 import type { SceneStateFilter } from "@/config/scene-state";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
-  setCachedOnly,
   setIncludeOwned as setLibraryIncludeOwned,
   setReleasedValues,
   setSceneStateValues,
@@ -562,33 +561,10 @@ function writeSceneCriteria(
 }
 
 /**
- * The toolbar's cache-only toggle: the `cache` criterion, forgotten with the
- * page.
- *
- * A different data scope is a different list, so the read restarts at page 1.
- */
-export async function setCacheOnly(value: boolean): Promise<void> {
-  if (_state.cacheOnly === value) return;
-  _state.cacheOnly = value;
-  writeSceneCriteria((model) => setCachedOnly(model, value));
-  forgetListEnd();
-  _state.currentPage = 1;
-  syncPageUrl();
-  requestTabRepaint();
-  try {
-    await queuePageRead(1);
-  } catch (error) {
-    console.error("[SDL] cache-only toggle failed:", error);
-    _state.loadError = (error as Error | null)?.message ?? String(error);
-  }
-  requestTabRepaint();
-}
-
-/**
  * The library half of the list: both halves, or the missing half only.
  *
  * The criterion is the page layer and the stored read; a change restarts at
- * page 1 and the address follows (see `setCacheOnly`).
+ * page 1 and the address follows.
  */
 export async function setIncludeOwned(value: boolean): Promise<void> {
   if (_state.includeOwned === value) return;

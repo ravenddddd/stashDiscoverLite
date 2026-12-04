@@ -3,7 +3,6 @@ import {
   INDEXER_IDS,
   INDEXER_SPECS,
   indexerKeys,
-  indexerName,
   indexerSpec,
 } from "@/config/indexers";
 
@@ -42,7 +41,6 @@ describe("the indexer descriptor table", () => {
 
   it("reads an unknown id as unknown and the name keeps the id", () => {
     expect(indexerSpec("nzbget")).toBeUndefined();
-    expect(indexerName("nzbget")).toBe("nzbget");
     // An unknown id falls back to Jackett only where a pair is unavoidable.
     expect(indexerKeys("nzbget")).toEqual({
       url: "jackettUrl",

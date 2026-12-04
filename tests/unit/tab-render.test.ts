@@ -377,9 +377,8 @@ describe("the pane", () => {
     sessionState.searchQuery = "abc";
     renderTabContent();
     renderUI(React.createElement(TabPane, null));
-    // The stored-rows read is implied by the search; the toolbar says nothing
-    // about it, and the box stays usable for the next term.
-    expect(container.querySelector("[data-sdl-cache-toggle]")).toBeNull();
+    // The stored-rows read is implied by the search; the box stays usable for
+    // the next term.
     expect(
       container
         .querySelector(

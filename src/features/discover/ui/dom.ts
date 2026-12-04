@@ -44,27 +44,6 @@ function shuffleRank(key: string, seed: number): number {
 }
 
 /**
- * The text a search matches against. Tags are included because the performer
- * tab's Discover already matched them — the same word must not give different
- * results in the two places.
- */
-export function itemHaystack(item: DiscoverItemLike): string {
-  const scene = item.scene || {};
-  return [
-    scene.title,
-    scene.code,
-    scene.details,
-    scene.studio?.name,
-    (scene.performers || []).map((entry) => entry?.performer?.name).join(" "),
-    (scene.tags || []).map((tag) => tag?.name).join(" "),
-    item.boxName,
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-}
-
-/**
  * The list in the chosen order (config/sort).
  *
  * `hot` keeps the order it was given: that is the ranking's own order. The

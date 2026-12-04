@@ -82,13 +82,6 @@ export function searchQueries(
   return out;
 }
 
-/** `{ q, kind }`, or null when the scene has nothing worth searching. */
-export function searchQueryFor(
-  scene: QueryScene | null | undefined
-): SearchQuery | null {
-  return searchQueries(scene)[0] ?? null;
-}
-
 /** The kind of an accepted query, or "" when the user edited it. */
 export function searchKindOf(
   candidates: readonly SearchQuery[],

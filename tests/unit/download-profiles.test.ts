@@ -8,7 +8,6 @@ import {
   builtinProfile,
   downloadProfiles,
   profileRecord,
-  profileTags,
   resolveDownloadProfile,
   showChooserFor,
   storedDownloadProfiles,
@@ -163,12 +162,6 @@ describe("download profiles", () => {
     expect(downloadProfiles({})).toEqual([]);
     expect(builtinProfile({})).toBeNull();
     expect(downloadProfiles({ downloaderType: "deluge" })).toEqual([]);
-  });
-
-  it("splits the qB tag text and trims blanks", () => {
-    expect(
-      profileTags({ ...builtinProfile(settings([]))!, tags: "sdl, hentai , " })
-    ).toEqual(["sdl", "hentai"]);
   });
 
   it("treats unreadable stored JSON as no policies", () => {

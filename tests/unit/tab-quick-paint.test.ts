@@ -72,7 +72,6 @@ import {
   invalidateTabLoads,
   loadMissingScenes,
   refreshTab,
-  setCacheOnly,
   setReleasedOnly,
   setSearchQuery,
 } from "@/features/tab/controller";
@@ -220,8 +219,8 @@ describe("the retry beside a failed refresh", () => {
 
 describe("a list-changing action", () => {
   it("forgets where the old list ended", async () => {
-    // A ceiling is a fact about the filters that proved it; a search, the
-    // released toggle or the cache switch builds a different list.
+    // A ceiling is a fact about the filters that proved it; a search or the
+    // released toggle builds a different list.
     sessionState.performerId = "1";
     sessionState.tabActive = false;
     sessionState.tabStoredWhole = false;
@@ -235,10 +234,6 @@ describe("a list-changing action", () => {
 
     sessionState.tabCeiling = 575;
     await setSearchQuery("abc");
-    expect(sessionState.tabCeiling).toBeNull();
-
-    sessionState.tabCeiling = 575;
-    await setCacheOnly(true);
     expect(sessionState.tabCeiling).toBeNull();
   });
 });

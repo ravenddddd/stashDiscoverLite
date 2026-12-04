@@ -88,8 +88,8 @@ describe("missingTotal", () => {
   });
 
   it("a store-only read's reach is the rows it matched", () => {
-    // A search, criteria or the cache switch never asks the source; the
-    // source's count minus owned says nothing about that list.
+    // A search or criteria never asks the source; the source's count minus
+    // owned says nothing about that list.
     sessionState.tabOwnedKnown = true;
     sessionState.tabTotal = 1194;
     sessionState.tabOwned = 96;

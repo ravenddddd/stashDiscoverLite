@@ -1,7 +1,7 @@
 /**
  * Scene-list decisions that do not need the DOM or the session object.
  *
- * All four were inline in `main.ts` and read `_state` directly; taking the
+ * All three were inline in `main.ts` and read `_state` directly; taking the
  * values as arguments is what makes them testable without a Stash instance.
  */
 
@@ -39,54 +39,6 @@ export function sortMissingScenes<T extends SceneItemLike>(
       : right.localeCompare(left);
   });
   return items;
-}
-
-/**
- * True when the last dated scene on a page already lies outside the window.
- *
- * Box pages arrive in the fetch direction, so once the boundary date is past
- * the cutoff every later page is past it too — paging on only wastes requests.
- */
-export function isBoxPageOutOfWindow(
-  scenes: readonly SceneItemLike[],
-  options: {
-    sortDir: SceneSortDirection;
-    recentCutoff: string | null;
-  }
-): boolean {
-  for (let i = scenes.length - 1; i >= 0; i--) {
-    const releaseDate = scenes[i]?.scene.release_date;
-    if (!releaseDate) continue;
-    if (options.sortDir === "ASC") {
-    }
-    return !!options.recentCutoff && releaseDate < options.recentCutoff;
-  }
-  return false;
-}
-
-/** `<endpoint>:<scene id>`, the key a box scene is owned by. */
-export function sceneOwnershipKey(item: SceneItemLike): string {
-  return `${String(item.endpoint ?? "").toLowerCase()}:${String(
-    item.scene.id ?? ""
-  ).toLowerCase()}`;
-}
-
-/**
- * True when the library already has this scene, by box id or by scene code.
- *
- * The code key is what catches the same release imported from a different
- * source, where the ids cannot match.
- */
-export function isSceneOwned(
-  item: SceneItemLike,
-  owned: Record<string, unknown>
-): boolean {
-  if (owned[sceneOwnershipKey(item)]) return true;
-  const code = item.scene.code;
-  if (code) {
-    return !!owned[`code:${String(code).trim().toLowerCase()}`];
-  }
-  return false;
 }
 
 /**

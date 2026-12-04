@@ -70,10 +70,6 @@ export function indexerSpec(id: unknown): IndexerSpec | undefined {
   return INDEXER_SPECS.find((spec) => spec.id === key);
 }
 
-export function indexerName(id: string): string {
-  return indexerSpec(id)?.name ?? id;
-}
-
 /** The `(url, key)` pair of one indexer; an unknown id reads as Jackett. */
 export function indexerKeys(type: string): {
   url: SettingKey;

@@ -154,18 +154,6 @@ describe("renderSettings", () => {
     expect(text).not.toContain("Scan all subscriptions");
   });
 
-  it("keeps the stored-rows scope out of the defaults", async () => {
-    // A decision view, a search or a stored sort decides the scope on its own;
-    // there is no saved cache answer, so the row offers no switch for it.
-    stubSettings({ sceneState: "wanted" });
-    const content = await renderLoaded();
-    expect(
-      settingRow(content, "Scene defaults")?.querySelector(
-        "[data-sdl-cache-toggle]"
-      )
-    ).toBeNull();
-  });
-
   it("keeps the integration fields hidden while their control is off", async () => {
     const content = await renderLoaded();
     const headings = [...content.querySelectorAll("h3")].map((node) =>

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
- * The overview layout dialog: the list, the rows field, the add picker and the
- * delete button. Every change saves at once, so the assertions read the last
- * value handed to `onSave`.
+ * The overview layout dialog: the list, the add picker and the delete button.
+ * Every change saves at once, so the assertions read the last value handed to
+ * `onSave`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.

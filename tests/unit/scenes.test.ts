@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  isBoxPageOutOfWindow,
-  isSceneOwned,
-  sceneOwnershipKey,
-  sceneKey,
-  sortMissingScenes,
-  type SceneItemLike,
-} from "@/data/scenes";
+import { sceneKey, sortMissingScenes, type SceneItemLike } from "@/data/scenes";
 
 function item(
   id: string,
@@ -48,82 +41,6 @@ describe("sortMissingScenes", () => {
     expect(
       sortMissingScenes(items, "DESC").map((entry) => entry.scene.id)
     ).toEqual(["a", "b"]);
-  });
-});
-
-describe("isBoxPageOutOfWindow", () => {
-  const direction = { recentCutoff: "2024-01-01" };
-
-  it("stops a descending page whose oldest item is past the recent cutoff", () => {
-    expect(
-      isBoxPageOutOfWindow([item("a", "2024-06-01"), item("b", "2023-01-01")], {
-        sortDir: "DESC",
-        ...direction,
-      })
-    ).toBe(true);
-  });
-
-  it("keeps a descending page whose oldest item is still inside", () => {
-    expect(
-      isBoxPageOutOfWindow([item("a", "2025-06-01"), item("b", "2024-06-01")], {
-        sortDir: "DESC",
-        ...direction,
-      })
-    ).toBe(false);
-  });
-
-  it("is false when the limit is unlimited or the page has no dates", () => {
-    expect(
-      isBoxPageOutOfWindow([item("a", "1900-01-01")], {
-        sortDir: "DESC",
-        recentCutoff: null,
-      })
-    ).toBe(false);
-    expect(
-      isBoxPageOutOfWindow([item("a", "")], {
-        sortDir: "DESC",
-        ...direction,
-      })
-    ).toBe(false);
-    expect(isBoxPageOutOfWindow([], { sortDir: "DESC", ...direction })).toBe(
-      false
-    );
-  });
-});
-
-describe("sceneOwnershipKey", () => {
-  it("lower-cases both halves", () => {
-    expect(
-      sceneOwnershipKey({
-        endpoint: "HTTPS://StashDB.org/graphql",
-        scene: { id: "ABC" },
-      })
-    ).toBe("https://stashdb.org/graphql:abc");
-  });
-});
-
-describe("isSceneOwned", () => {
-  const entry = item("abc", "2024-01-01");
-
-  it("recognises a scene by its box id", () => {
-    expect(
-      isSceneOwned(entry, { "https://stashdb.org/graphql:abc": true })
-    ).toBe(true);
-  });
-
-  it("recognises a scene imported from another source by its code", () => {
-    expect(
-      isSceneOwned(
-        { ...entry, scene: { id: "abc", code: " ABC-123 " } },
-        {
-          "code:abc-123": true,
-        }
-      )
-    ).toBe(true);
-  });
-
-  it("is false when neither key is present", () => {
-    expect(isSceneOwned(entry, {})).toBe(false);
   });
 });
 

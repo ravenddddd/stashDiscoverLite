@@ -1494,34 +1494,6 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   flex: 0 0 auto;
   width: 8rem;
 }
-/* Import path mapping: one row of field + browse + test, then the answers. */
-.sdl-import-path {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-}
-.sdl-import-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: nowrap;
-  justify-content: flex-end;
-  max-width: 100%;
-}
-.sdl-import-target {
-  font-size: 13px;
-  font-weight: 500;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* The buttons keep their own width; the path gives way instead. */
-.sdl-import-row .btn {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
 .sdl-path-picker .sdl-path-input {
   margin-bottom: 8px;
 }

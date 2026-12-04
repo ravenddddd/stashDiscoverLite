@@ -257,11 +257,3 @@ export function resolveDownloadProfile(
   }
   return { profile: all[0] as DownloadProfile, reason: "default" };
 }
-
-/** The policy's own tags, without the machine tag the push may add. */
-export function profileTags(profile: DownloadProfile): string[] {
-  return profile.tags
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter(Boolean);
-}

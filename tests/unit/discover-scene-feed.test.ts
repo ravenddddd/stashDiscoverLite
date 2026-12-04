@@ -168,20 +168,6 @@ describe("the scene-feed view", () => {
     expect(content.textContent).toContain("214");
   });
 
-  it("offers no cache switch on any feed", () => {
-    // A stored read is implied by the view, a search or a sort; the scope is
-    // not a reader's control on any of these lists.
-    for (const view of ["subscribed", "cached", "newest", "trending"]) {
-      pageState.d = {
-        [view]: { items: [scene(1)], count: 1, total: 1, stored: 1 },
-      };
-      const content = renderTree(
-        React.createElement(SceneFeedView, { view })
-      ).container;
-      expect(content.querySelector("[data-sdl-cache-toggle]")).toBeNull();
-    }
-  });
-
   it("offers the reshuffle button only while the sort is random", () => {
     pageState.d = {
       newest: { items: [scene(1)], count: 1, total: 1, stored: 1 },

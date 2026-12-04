@@ -120,13 +120,6 @@ describe("the entity pages' list", () => {
     expect(window.location.search).toBe("");
   });
 
-  it("offers no cache switch: its rows come from the catalog", () => {
-    // The entity pages read the stored catalog (`useEntityWorks`); the
-    // stored-rows scope is a fact of the surface, not a reader's control.
-    const content = renderTree(list(pageOf(items(3)))).container;
-    expect(content.querySelector("[data-sdl-cache-toggle]")).toBeNull();
-  });
-
   it("drops a page past the end from the address", () => {
     // A stale link (or a filter that shrank the list) cannot leave the page
     // number saying something the list has no rows for.

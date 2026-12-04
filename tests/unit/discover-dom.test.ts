@@ -1,37 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
-import { itemHaystack, sortItems } from "@/features/discover/ui/dom";
+import { sortItems } from "@/features/discover/ui/dom";
 
 beforeEach(() => setLocale(""));
 afterEach(() => {
   vi.useRealTimers();
   setLocale("");
-});
-
-describe("itemHaystack", () => {
-  it("matches title, code, studio, performers and tags", () => {
-    const haystack = itemHaystack({
-      scene: {
-        title: "A Title",
-        code: "ABC-123",
-        studio: { name: "DAHLIA" },
-        performers: [{ performer: { name: "Yua" } }],
-        tags: [{ name: "Drama" }],
-      },
-      boxName: "JavStash",
-    });
-    for (const word of [
-      "a title",
-      "abc-123",
-      "dahlia",
-      "yua",
-      "drama",
-      "javstash",
-    ]) {
-      expect(haystack).toContain(word);
-    }
-  });
 });
 
 describe("sortItems", () => {

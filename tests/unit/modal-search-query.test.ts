@@ -3,7 +3,6 @@ import {
   queryDate,
   searchKindOf,
   searchQueries,
-  searchQueryFor,
 } from "@/features/modal/search-query";
 
 describe("queryDate", () => {
@@ -19,56 +18,6 @@ describe("queryDate", () => {
     expect(queryDate({ release_date: "soon" })).toBeNull();
     expect(queryDate({})).toBeNull();
     expect(queryDate(null)).toBeNull();
-  });
-});
-
-describe("searchQueryFor", () => {
-  it("uses a code-shaped code first", () => {
-    expect(
-      searchQueryFor({
-        code: "SSIS-001",
-        title: "A title",
-        release_date: "2026-11-04",
-        performers: [{ performer: { name: "Jane", gender: "FEMALE" } }],
-      })
-    ).toEqual({ q: "SSIS-001", kind: "code" });
-  });
-
-  it("uses the code even when it does not look like a catalogue number", () => {
-    expect(
-      searchQueryFor({
-        code: "site.example-6097",
-        title: "A title",
-        release_date: "2026-11-04",
-        performers: [{ performer: { name: "Jane Doe", gender: "FEMALE" } }],
-      })
-    ).toEqual({ q: "site.example-6097", kind: "code" });
-  });
-
-  it("puts a CJK name in a date query too", () => {
-    expect(
-      searchQueryFor({
-        title: "A title",
-        release_date: "2026-11-04",
-        performers: [{ performer: { name: "北岡果林", gender: "FEMALE" } }],
-      })
-    ).toEqual({ q: "26 11 04", kind: "date" });
-  });
-
-  it("falls back to the title, then to the raw code", () => {
-    expect(searchQueryFor({ title: "Title only" })).toEqual({
-      q: "Title only",
-      kind: "title",
-    });
-    expect(searchQueryFor({ code: "not-a-code" })).toEqual({
-      q: "not-a-code",
-      kind: "code",
-    });
-  });
-
-  it("returns null for a scene with nothing to search", () => {
-    expect(searchQueryFor({})).toBeNull();
-    expect(searchQueryFor(null)).toBeNull();
   });
 });
 
