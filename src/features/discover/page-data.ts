@@ -28,6 +28,7 @@ import {
 } from "./state";
 import { overviewDataKeys } from "@/config/overview-layout";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
+import { OVERVIEW_LIMIT } from "@/config/overview-layout";
 
 interface DatasetOptions {
   force?: boolean;
@@ -99,6 +100,11 @@ function windowFor(key: string): {
   limit?: number;
 } {
   if (!PAGED_DATASETS.has(key)) return { page: 1 };
+  // The overview's modules are native front-page rows: one carousel window of
+  // 25 cards each, whatever page size the list views are set to.
+  if (state.view === "overview") {
+    return { page: 1, offset: 0, limit: OVERVIEW_LIMIT };
+  }
   const limit = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
   // Only the list on screen is the page the reader turned to: an overview
   // module or an entity header reads the first window, whatever page the

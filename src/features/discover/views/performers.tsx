@@ -39,7 +39,7 @@ import {
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
 import { PerformerFilterButtons } from "@/ui/performer-filter-buttons";
-import { errText, StateBox } from "../ui/status";
+import { errText } from "../ui/status";
 import { Tabs } from "../ui/tabs";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { SceneListView } from "@/ui/scene-list";

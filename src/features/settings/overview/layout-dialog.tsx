@@ -23,7 +23,6 @@ import {
   faPlayCircle,
   faTrashCan,
   faUser,
-  FormControl,
   Icon,
   Modal,
   ModalBody,
@@ -33,9 +32,6 @@ import {
 } from "@/native/stash";
 import Sortable from "sortablejs";
 import {
-  clampRows,
-  MAX_ROWS,
-  MIN_ROWS,
   moveOverviewEntry,
   OVERVIEW_GROUP,
   OVERVIEW_LABEL,
@@ -75,35 +71,6 @@ export function OverviewLayoutSetting(props: {
         />
       ) : null}
     </>
-  );
-}
-
-/** The row's number field: typed freely, committed on blur, clamped there. */
-function RowsInput(props: {
-  value: number;
-  onChange(rows: number): void;
-}): unknown {
-  const [text, setText] = React.useState(String(props.value));
-  React.useEffect(() => {
-    setText(String(props.value));
-  }, [props.value]);
-  return (
-    <FormControl
-      type="number"
-      className="input-control sdl-overview-rows"
-      min={MIN_ROWS}
-      max={MAX_ROWS}
-      aria-label={t("dp.settings.overviewRows")}
-      value={text}
-      onChange={(event: Event) => {
-        setText((event.target as HTMLInputElement).value);
-      }}
-      onBlur={() => {
-        const next = clampRows(text);
-        setText(String(next));
-        props.onChange(next);
-      }}
-    />
   );
 }
 
@@ -207,19 +174,6 @@ function OverviewLayoutDialog(props: {
                     {t(OVERVIEW_LABEL[entry.type])}
                   </span>
                 </span>
-                <RowsInput
-                  value={entry.rows}
-                  onChange={(rows) => {
-                    if (rows === entry.rows) return;
-                    commit(
-                      latest.current.map((candidate) =>
-                        candidate.type === entry.type
-                          ? { ...candidate, rows }
-                          : candidate
-                      )
-                    );
-                  }}
-                />
                 <Button
                   variant="secondary"
                   className="sdl-overview-remove"
@@ -261,7 +215,7 @@ function OverviewLayoutDialog(props: {
                   key={type}
                   eventKey={type}
                   onSelect={() => {
-                    commit([...latest.current, { type, rows: MIN_ROWS }]);
+                    commit([...latest.current, { type }]);
                   }}
                 >
                   <span className="sdl-overview-add-item">

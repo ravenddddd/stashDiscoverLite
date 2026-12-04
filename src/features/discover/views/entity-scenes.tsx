@@ -14,7 +14,6 @@
 import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
 import type { SceneStateFilter } from "@/config/scene-state";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
-import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { pageSize, pageState, setPageSize } from "../state";

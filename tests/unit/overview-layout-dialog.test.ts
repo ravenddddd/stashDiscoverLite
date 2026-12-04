@@ -106,16 +106,6 @@ describe("OverviewLayoutSetting", () => {
         (item) => item.textContent === "Co-stars"
       ) as Element
     );
-    expect(lastSave()).toEqual([{ type: "performer.costars", rows: 1 }]);
-  });
-
-  it("clamps the rows field on blur", () => {
-    const container = open();
-    const input = firstRow(container).querySelector(
-      ".sdl-overview-rows"
-    ) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: "9" } });
-    fireEvent.blur(input);
-    expect(lastSave()[0]).toEqual({ type: "scene.subscribed", rows: 3 });
+    expect(lastSave()).toEqual([{ type: "performer.costars" }]);
   });
 });

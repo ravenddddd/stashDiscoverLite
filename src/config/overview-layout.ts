@@ -1,18 +1,23 @@
 /**
- * The overview's layout: which modules it shows, in what order, and how tall.
+ * The overview's layout: which modules it shows, in what order.
  *
- * One entry is a module type and a row count. A type appears at most once —
- * two "Trending" sections would answer the same question twice — so the dialog
- * only offers the types the layout does not have yet.
+ * One entry is a module type. A type appears at most once — two "Trending"
+ * sections would answer the same question twice — so the dialog only offers
+ * the types the layout does not have yet. There is no row count: native
+ * Stash's front page draws each module as a carousel of one window's cards,
+ * and the carousel's pages do the paging. Entries an older build saved carry
+ * a `rows` field; it is ignored.
  *
- * The layout lives in the plugin settings under `overviewLayout` as a JSON
- * string, the shape `sources` and `scraperBackend` use: the settings map itself
- * is flat. A missing or unreadable value is the default layout; an array the
- * reader wrote is trusted after its entries are checked — unknown types and
- * repeats are dropped, and a row count lands between one and three. An empty
- * array is an answer too: the reader emptied the overview on purpose.
+ * The layout lives in the plugin settings under `overviewLayout` as JSON, the
+ * shape `sources` and `scraperBackend` use. A missing or unreadable value is
+ * the default layout; an array the reader wrote is trusted after its entries
+ * are checked — unknown types and repeats are dropped. An empty array is an
+ * answer too: the reader emptied the overview on purpose.
  */
 import { settingDefault } from "@/config/settings-registry";
+
+/** One row's window: native Stash's front page reads 25 cards per row. */
+export const OVERVIEW_LIMIT = 25;
 
 export const OVERVIEW_TYPES = [
   "scene.subscribed",
@@ -27,8 +32,6 @@ export type OverviewType = (typeof OVERVIEW_TYPES)[number];
 
 export interface OverviewEntry {
   type: OverviewType;
-  /** Rows of cards the module shows; the reader edits this in the dialog. */
-  rows: number;
 }
 
 /** The group a type belongs to, for the dialog's tag and the labels. */
@@ -77,9 +80,6 @@ const DATASET_ORDER = [
   "localStars",
 ];
 
-export const MIN_ROWS = 1;
-export const MAX_ROWS = 3;
-
 /**
  * The layout a reader who never opened the dialog gets.
  *
@@ -96,13 +96,6 @@ export function isOverviewType(value: unknown): value is OverviewType {
 
 function defaultEntries(): OverviewEntry[] {
   return DEFAULT_OVERVIEW.map((entry) => ({ ...entry }));
-}
-
-/** A stored row count, between one and three; anything else is one row. */
-export function clampRows(value: unknown): number {
-  const rows = Number(value);
-  if (!Number.isFinite(rows)) return MIN_ROWS;
-  return Math.min(MAX_ROWS, Math.max(MIN_ROWS, Math.round(rows)));
 }
 
 /**
@@ -123,11 +116,13 @@ export function parseOverviewLayout(raw: unknown): OverviewEntry[] {
   const seen = new Set<string>();
   const out: OverviewEntry[] = [];
   for (const item of data) {
-    const entry = item as { type?: unknown; rows?: unknown } | null;
-    const type = entry?.type;
+    // A string is the terse form a hand-written value may use; an object is
+    // what the dialog saves (and what older builds saved, with `rows`).
+    const entry = item as { type?: unknown } | string | null;
+    const type = typeof entry === "string" ? entry : entry?.type;
     if (!isOverviewType(type) || seen.has(type)) continue;
     seen.add(type);
-    out.push({ type, rows: clampRows(entry?.rows) });
+    out.push({ type });
   }
   return out;
 }

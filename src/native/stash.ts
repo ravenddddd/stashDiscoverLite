@@ -25,6 +25,8 @@ interface Libraries {
   Apollo?: Record<string, unknown>;
   /** react-select, which Stash's own dropdowns in the bulk dialogs are drawn with. */
   ReactSelect?: Record<string, unknown>;
+  /** Stash's slick carousel (`@ant-design/react-slick`), the front page's rows. */
+  ReactSlick?: Record<string, unknown>;
 }
 
 interface PluginApiLike {
@@ -54,6 +56,27 @@ function pluginApi(): PluginApiLike | undefined {
 
 function libraries(): Libraries | undefined {
   return pluginApi()?.libraries;
+}
+
+/**
+ * Stash's slick carousel, the component the native front page draws its
+ * recommendation rows with. Lazy like everything here: a Stash that predates
+ * the library draws nothing rather than failing.
+ */
+/** The carousel component, or null on a Stash that does not expose it. */
+export function slickSlider():
+  | ((props: Record<string, unknown>) => unknown)
+  | null {
+  const Slider = libraries()?.ReactSlick?.default;
+  return typeof Slider === "function"
+    ? (Slider as (props: Record<string, unknown>) => unknown)
+    : null;
+}
+
+export function SlickSlider(props: Record<string, unknown>): unknown {
+  const Slider = slickSlider();
+  if (!Slider) return null;
+  return React.createElement(Slider, props);
 }
 
 /** The patch API, or undefined on a Stash that does not offer it. */

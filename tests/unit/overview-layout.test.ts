@@ -2,8 +2,6 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_OVERVIEW,
-  MAX_ROWS,
-  MIN_ROWS,
   moveOverviewEntry,
   overviewDataKeys,
   parseOverviewLayout,
@@ -16,20 +14,18 @@ describe("parseOverviewLayout", () => {
     }
   });
 
-  it("keeps the reader's order and clamps the row count", () => {
+  it("keeps the reader's order and drops the old row count", () => {
     const layout = parseOverviewLayout(
       JSON.stringify([
         { type: "performer.costars", rows: 9 },
         { type: "scene.latest", rows: 0 },
-        { type: "scene.trending", rows: "2" },
-        { type: "performer.trending", rows: "wide" },
+        { type: "scene.trending" },
       ])
     );
     expect(layout).toEqual([
-      { type: "performer.costars", rows: MAX_ROWS },
-      { type: "scene.latest", rows: MIN_ROWS },
-      { type: "scene.trending", rows: 2 },
-      { type: "performer.trending", rows: MIN_ROWS },
+      { type: "performer.costars" },
+      { type: "scene.latest" },
+      { type: "scene.trending" },
     ]);
   });
 
@@ -39,7 +35,7 @@ describe("parseOverviewLayout", () => {
       { type: "scene.latest", rows: 3 },
       { type: "scene.hot-new", rows: 2 },
     ]);
-    expect(layout).toEqual([{ type: "scene.latest", rows: 1 }]);
+    expect(layout).toEqual([{ type: "scene.latest" }]);
   });
 
   it("treats an empty list as the reader's answer, not as a mistake", () => {

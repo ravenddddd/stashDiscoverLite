@@ -1,15 +1,12 @@
 /**
  * The overview: the modules the reader kept, in the reader's order.
  *
- * The layout — which modules, in what order, how many rows each takes — is a
- * plugin setting (`config/overview-layout`), edited from the settings page.
- * Each module is a section with a heading, an optional "more" that opens the
- * matching view, and a body that is either a panel (loading / error / empty)
- * or a grid of cards.
- *
- * Only the grid's visible rows are trimmed: `prefetchLimit` builds enough
- * cards for the widest plausible layout, and `useRowTrim` hides the rest once
- * the real column count is known.
+ * The layout — which modules, in what order — is a plugin setting
+ * (`config/overview-layout`), edited from the settings page. Each module is a
+ * section with a heading, an optional "more" that opens the matching view,
+ * and a body that is either a panel (loading / error / empty) or one window
+ * of cards in Stash's own carousel, the way the native front page draws its
+ * recommendation rows.
  */
 import { t } from "@/lib/i18n";
 import { appUrl, discoverPerformerPath } from "@/lib/url";
@@ -24,13 +21,12 @@ import {
 } from "@/config/overview-layout";
 import { pageActions } from "../context";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
-import { SceneGrid } from "@/ui/scene-list";
 import { pageState as state } from "../state";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 
-import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
-import { useRowTrim } from "../ui/row-trim";
-import { errText, prefetchLimit, StateBox } from "../ui/status";
+import type { MiniCardOptions } from "../ui/mini-card";
+import { CardCarousel, PerformerCarousel } from "../ui/carousel";
+import { errText, StateBox } from "../ui/status";
 
 // ─── Small pieces ─────────────────────────────────────────────────────────
 
@@ -144,11 +140,10 @@ function moreFor(
 }
 
 /** The subscription feed's scenes: every new work from what is subscribed. */
-function SubscribedScenes(props: { rows: number }): unknown {
-  const trim = useRowTrim(props.rows);
+function SubscribedScenes(): unknown {
   const data = state.d.subscribed as SubscribedData | undefined;
   const errors = state.err as Record<string, unknown>;
-  const items = (data?.items || []).slice(0, prefetchLimit(props.rows));
+  const items = (data?.items || []) as unknown as SceneItem[];
   return (
     <Section
       mod="scene.subscribed"
@@ -165,30 +160,24 @@ function SubscribedScenes(props: { rows: number }): unknown {
       ) : !items.length ? (
         <EmptyBody message={t("dp.state.empty")} />
       ) : (
-        <SceneGrid
-          className="sdl-dp-grid sdl-module-grid"
-          gridRef={(element) => {
-            trim.current = element;
-          }}
-        >
-          {(items as unknown as SceneItem[]).map((item, index) => (
+        <CardCarousel count={items.length}>
+          {items.map((item, index) => (
             <DiscoverSceneCard
               key={`${String(item.endpoint)}:${String(item.scene?.id ?? index)}`}
               item={item}
             />
           ))}
-        </SceneGrid>
+        </CardCarousel>
       )}
     </Section>
   );
 }
 
 /** The source's own newest list. */
-function LatestScenes(props: { rows: number }): unknown {
-  const trim = useRowTrim(props.rows);
+function LatestScenes(): unknown {
   const data = state.d.newest as NewestData | undefined;
   const errors = state.err as Record<string, unknown>;
-  const items = (data?.items || []).slice(0, prefetchLimit(props.rows));
+  const items = (data?.items || []) as unknown as SceneItem[];
   return (
     <Section
       mod="scene.latest"
@@ -205,30 +194,24 @@ function LatestScenes(props: { rows: number }): unknown {
       ) : !items.length ? (
         <EmptyBody message={t("dp.overview.empty.noUnowned")} />
       ) : (
-        <SceneGrid
-          className="sdl-dp-grid sdl-module-grid"
-          gridRef={(element) => {
-            trim.current = element;
-          }}
-        >
-          {(items as unknown as SceneItem[]).map((item, index) => (
+        <CardCarousel count={items.length}>
+          {items.map((item, index) => (
             <DiscoverSceneCard
               key={`${String(item.endpoint)}:${String(item.scene?.id ?? index)}`}
               item={item}
             />
           ))}
-        </SceneGrid>
+        </CardCarousel>
       )}
     </Section>
   );
 }
 
 /** The source's trending list. */
-function TrendingScenes(props: { rows: number }): unknown {
-  const trim = useRowTrim(props.rows);
+function TrendingScenes(): unknown {
   const data = state.d.trending as TrendingData | undefined;
   const errors = state.err as Record<string, unknown>;
-  const items = (data?.items || []).slice(0, prefetchLimit(props.rows));
+  const items = (data?.items || []) as unknown as SceneItem[];
   return (
     <Section
       mod="scene.trending"
@@ -245,26 +228,21 @@ function TrendingScenes(props: { rows: number }): unknown {
       ) : !items.length ? (
         <EmptyBody message={t("dp.overview.empty.emptyList")} />
       ) : (
-        <SceneGrid
-          className="sdl-dp-grid sdl-module-grid"
-          gridRef={(element) => {
-            trim.current = element;
-          }}
-        >
-          {(items as unknown as SceneItem[]).map((item, index) => (
+        <CardCarousel count={items.length}>
+          {items.map((item, index) => (
             <DiscoverSceneCard
               key={`${String(item.endpoint)}:${String(item.scene?.id ?? index)}`}
               item={item}
             />
           ))}
-        </SceneGrid>
+        </CardCarousel>
       )}
     </Section>
   );
 }
 
 /** The subscription feed's performers that have something new. */
-function RecentPerformers(props: { rows: number }): unknown {
+function RecentPerformers(): unknown {
   // The same `performers.list mode=local` the performers page's first tab
   // draws, at a module's height.
   const data = state.d.localStars as PerformersListData | undefined;
@@ -292,58 +270,56 @@ function RecentPerformers(props: { rows: number }): unknown {
       />
     );
   } else {
-    const cards: MiniCardOptions[] = rows
-      .slice(0, prefetchLimit(props.rows))
-      .map((row) => {
-        noteImage(row.image, row.imageLocal);
-        return {
-          name: row.name,
-          image: row.image ?? undefined,
-          stashId: row.id,
-          href: appUrl(
-            discoverPerformerPath(row.id, data.source.endpoint, "recent")
-          ),
-          gender: row.gender,
-          birthDate: row.birthDate,
-          country: row.country,
-          sub: subLatest(row.newest || ""),
-          badge: t("dp.overview.new", { n: row.sceneCount }),
-          badgeTone: "new",
-          // The count is the new works, and it opens the page that lists them
-          // (the performer's recent tab) rather than the library's whole list.
-          sceneCount: row.sceneCount,
-          sceneCountUrl: discoverPerformerPath(
-            row.id,
-            data.source.endpoint,
-            "recent"
-          ),
-          sceneCountTitle: t("dp.card.newWorks", { n: row.sceneCount }),
-          localId: row.localId,
-          // The local list is the library's own performers, so the card is in
-          // the library by definition; the state is what it marks.
-          inLibrary: true,
-          state: row.state,
-          onOpen: () => {
-            // The group only carries who this is; the panel loads the works
-            // itself, and lands on the recent tab this card counted.
-            pageActions().openPerfFilter(
-              {
-                performer: {
-                  stashId: row.id,
-                  localId: row.localId,
-                  name: row.name,
-                  image: row.image ?? undefined,
-                },
-                items: [],
-                newest: row.newest,
-                endpoint: data.source.endpoint,
+    const cards: MiniCardOptions[] = rows.map((row) => {
+      noteImage(row.image, row.imageLocal);
+      return {
+        name: row.name,
+        image: row.image ?? undefined,
+        stashId: row.id,
+        href: appUrl(
+          discoverPerformerPath(row.id, data.source.endpoint, "recent")
+        ),
+        gender: row.gender,
+        birthDate: row.birthDate,
+        country: row.country,
+        sub: subLatest(row.newest || ""),
+        badge: t("dp.overview.new", { n: row.sceneCount }),
+        badgeTone: "new",
+        // The count is the new works, and it opens the page that lists them
+        // (the performer's recent tab) rather than the library's whole list.
+        sceneCount: row.sceneCount,
+        sceneCountUrl: discoverPerformerPath(
+          row.id,
+          data.source.endpoint,
+          "recent"
+        ),
+        sceneCountTitle: t("dp.card.newWorks", { n: row.sceneCount }),
+        localId: row.localId,
+        // The local list is the library's own performers, so the card is in
+        // the library by definition; the state is what it marks.
+        inLibrary: true,
+        state: row.state,
+        onOpen: () => {
+          // The group only carries who this is; the panel loads the works
+          // itself, and lands on the recent tab this card counted.
+          pageActions().openPerfFilter(
+            {
+              performer: {
+                stashId: row.id,
+                localId: row.localId,
+                name: row.name,
+                image: row.image ?? undefined,
               },
-              "recent"
-            );
-          },
-        };
-      });
-    body = <MiniGrid rows={props.rows} cards={cards} />;
+              items: [],
+              newest: row.newest,
+              endpoint: data.source.endpoint,
+            },
+            "recent"
+          );
+        },
+      };
+    });
+    body = <PerformerCarousel cards={cards} />;
   }
   return (
     <Section
@@ -367,7 +343,7 @@ function RecentPerformers(props: { rows: number }): unknown {
 }
 
 /** Performers who co-star with the followed ones across the cached scenes. */
-function CoStarPerformers(props: { rows: number }): unknown {
+function CoStarPerformers(): unknown {
   const data = state.d.coStars as PerformersListData | undefined;
   const errors = state.err as Record<string, unknown>;
   let body: unknown;
@@ -379,53 +355,47 @@ function CoStarPerformers(props: { rows: number }): unknown {
       />
     );
   } else {
-    const cards: MiniCardOptions[] = data.performers
-      .slice(0, prefetchLimit(props.rows))
-      .map((row) => {
-        noteImage(row.image, row.imageLocal);
-        return {
-          name: row.name,
-          image: row.image ?? undefined,
-          stashId: row.id,
-          href: appUrl(discoverPerformerPath(row.id, data.source.endpoint)),
-          gender: row.gender,
-          birthDate: row.birthDate,
-          country: row.country,
-          partners: row.coWith.map((entry) => ({
-            name: entry.name,
-            image: entry.image || undefined,
-            href: discoverPerformerPath(
-              entry.id,
-              data.source.endpoint,
-              "recent"
-            ),
-          })),
-          badge: t("dp.overview.coStar"),
-          badgeTone: "co",
-          sceneCount: row.sceneCount,
-          sceneCountTitle: t("dp.card.coScenes", { n: row.sceneCount }),
-          // The cloud says "not in the library"; the default library switch
-          // decides whether library co-stars can appear here at all.
-          inLibrary: row.inLibrary,
-          onOpen: () => {
-            pageActions().openPerformer({
-              src: "co",
-              endpoint: data.source.endpoint,
-              stashId: row.id,
-              name: row.name,
-              image: row.image ?? undefined,
-              scenes: row.sceneCount,
-              items: [],
-              coWith: row.coWith.map((entry) => ({
-                name: entry.name,
-                n: entry.count,
-              })),
-            });
-          },
-        };
-      });
+    const cards: MiniCardOptions[] = data.performers.map((row) => {
+      noteImage(row.image, row.imageLocal);
+      return {
+        name: row.name,
+        image: row.image ?? undefined,
+        stashId: row.id,
+        href: appUrl(discoverPerformerPath(row.id, data.source.endpoint)),
+        gender: row.gender,
+        birthDate: row.birthDate,
+        country: row.country,
+        partners: row.coWith.map((entry) => ({
+          name: entry.name,
+          image: entry.image || undefined,
+          href: discoverPerformerPath(entry.id, data.source.endpoint, "recent"),
+        })),
+        badge: t("dp.overview.coStar"),
+        badgeTone: "co",
+        sceneCount: row.sceneCount,
+        sceneCountTitle: t("dp.card.coScenes", { n: row.sceneCount }),
+        // The cloud says "not in the library"; the default library switch
+        // decides whether library co-stars can appear here at all.
+        inLibrary: row.inLibrary,
+        onOpen: () => {
+          pageActions().openPerformer({
+            src: "co",
+            endpoint: data.source.endpoint,
+            stashId: row.id,
+            name: row.name,
+            image: row.image ?? undefined,
+            scenes: row.sceneCount,
+            items: [],
+            coWith: row.coWith.map((entry) => ({
+              name: entry.name,
+              n: entry.count,
+            })),
+          });
+        },
+      };
+    });
     body = cards.length ? (
-      <MiniGrid rows={props.rows} cards={cards} />
+      <PerformerCarousel cards={cards} />
     ) : (
       <StateBox kind="empty" message={t("dp.overview.empty.noCostars")} />
     );
@@ -449,7 +419,7 @@ function CoStarPerformers(props: { rows: number }): unknown {
 }
 
 /** The source's own trending performers, as the store ranked them. */
-function TrendingPerformers(props: { rows: number }): unknown {
+function TrendingPerformers(): unknown {
   const data = state.d.hotStars as PerformersListData | undefined;
   const errors = state.err as Record<string, unknown>;
   let body: unknown;
@@ -461,42 +431,38 @@ function TrendingPerformers(props: { rows: number }): unknown {
       />
     );
   } else {
-    const cards: MiniCardOptions[] = data.performers
-      .slice(0, prefetchLimit(props.rows))
-      .map((row) => {
-        noteImage(row.image, row.imageLocal);
-        return {
-          name: row.name,
-          image: row.image ?? undefined,
-          stashId: row.id,
-          href: appUrl(discoverPerformerPath(row.id, data.source.endpoint)),
-          gender: row.gender,
-          birthDate: row.birthDate,
-          country: row.country,
-          badge: row.rank
-            ? t("dp.overview.rank", { rank: row.rank })
-            : undefined,
-          badgeTone: "rank" as const,
-          sceneCount: row.sceneCount,
-          sceneCountTitle: t("dp.card.trendingScenes", {
-            n: row.sceneCount,
-          }),
-          inLibrary: row.inLibrary,
-          onOpen: () => {
-            pageActions().openPerformer({
-              src: "hot",
-              endpoint: data.source.endpoint,
-              stashId: row.id,
-              name: row.name,
-              image: row.image ?? undefined,
-              sceneCount: row.sceneCount,
-              rank: row.rank ?? undefined,
-            });
-          },
-        };
-      });
+    const cards: MiniCardOptions[] = data.performers.map((row) => {
+      noteImage(row.image, row.imageLocal);
+      return {
+        name: row.name,
+        image: row.image ?? undefined,
+        stashId: row.id,
+        href: appUrl(discoverPerformerPath(row.id, data.source.endpoint)),
+        gender: row.gender,
+        birthDate: row.birthDate,
+        country: row.country,
+        badge: row.rank ? t("dp.overview.rank", { rank: row.rank }) : undefined,
+        badgeTone: "rank" as const,
+        sceneCount: row.sceneCount,
+        sceneCountTitle: t("dp.card.trendingScenes", {
+          n: row.sceneCount,
+        }),
+        inLibrary: row.inLibrary,
+        onOpen: () => {
+          pageActions().openPerformer({
+            src: "hot",
+            endpoint: data.source.endpoint,
+            stashId: row.id,
+            name: row.name,
+            image: row.image ?? undefined,
+            sceneCount: row.sceneCount,
+            rank: row.rank ?? undefined,
+          });
+        },
+      };
+    });
     body = cards.length ? (
-      <MiniGrid rows={props.rows} cards={cards} />
+      <PerformerCarousel cards={cards} />
     ) : (
       <StateBox kind="empty" message={t("dp.overview.empty.noHotPerformers")} />
     );
@@ -520,10 +486,7 @@ function TrendingPerformers(props: { rows: number }): unknown {
 }
 
 /** The module registry: the layout names a type, this draws it. */
-const MODULE_BODIES: Record<
-  OverviewType,
-  (props: { rows: number }) => unknown
-> = {
+const MODULE_BODIES: Record<OverviewType, () => unknown> = {
   "scene.subscribed": SubscribedScenes,
   "scene.latest": LatestScenes,
   "scene.trending": TrendingScenes,
@@ -545,7 +508,7 @@ export function OverviewView(): unknown {
     <>
       {layout.map((entry) => {
         const Body = MODULE_BODIES[entry.type];
-        return <Body key={entry.type} rows={entry.rows} />;
+        return <Body key={entry.type} />;
       })}
     </>
   );

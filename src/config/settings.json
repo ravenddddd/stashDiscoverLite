@@ -8,12 +8,12 @@
     "overviewLayout": {
       "type": "json",
       "default": [
-        { "type": "scene.subscribed", "rows": 1 },
-        { "type": "scene.latest", "rows": 1 },
-        { "type": "scene.trending", "rows": 1 },
-        { "type": "performer.recent", "rows": 1 },
-        { "type": "performer.costars", "rows": 1 },
-        { "type": "performer.trending", "rows": 1 }
+        { "type": "scene.subscribed" },
+        { "type": "scene.latest" },
+        { "type": "scene.trending" },
+        { "type": "performer.recent" },
+        { "type": "performer.costars" },
+        { "type": "performer.trending" }
       ]
     },
     "cardRibbon": {
