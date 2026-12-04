@@ -22,8 +22,6 @@ import {
 import { sessionState as _state } from "@/features/tab/state/session";
 import { publishTabView } from "@/features/tab/state/tab-view";
 
-let cardsRevision = 0;
-
 /**
  * Publishes what the pane should show. An empty catalog is a legitimate
  * content state: the toolbar, the "0-0 of 0" index and an empty grid.
@@ -73,10 +71,8 @@ export function renderTabContent(): void {
       sortDir: _state.sortDir,
       perPage: _state.perPage,
       zoom: _state.zoom,
-      complete: _state.tabStoredWhole,
       releasedOnly: _state.releasedOnly,
       includeOwned: _state.includeOwned,
-      cacheOnly: _state.cacheOnly,
       sceneState: _state.sceneState,
       sourceOptions: _state.sourceOptions,
       sourceEndpoint: _state.sourceEndpoint,
@@ -105,7 +101,6 @@ export function renderTabContent(): void {
       visible: true,
       cards,
       zoom: _state.zoom,
-      revision: ++cardsRevision,
     },
     // A failed read leaves the strip up — including a page that could not be
     // fetched, which otherwise looked like a click that did nothing.

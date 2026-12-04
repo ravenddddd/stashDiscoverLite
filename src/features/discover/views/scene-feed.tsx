@@ -442,7 +442,7 @@ function SceneFeedList(props: {
           pageActions().ensureData([props.view]);
         }}
       >
-        <SceneGrid zoom={list.zoom} className="sdl-native-grid">
+        <SceneGrid zoom={list.zoom}>
           {rows.map((item, index) => (
             <DiscoverSceneCard
               key={`${String(

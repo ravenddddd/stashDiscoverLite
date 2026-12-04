@@ -152,7 +152,7 @@ function OverviewLayoutDialog(props: {
       <ModalBody>
         <p>{t("dp.settings.overviewIntro")}</p>
         {entries.length ? (
-          <div className="sdl-drag-list sdl-overview-list" ref={hostRef}>
+          <div className="sdl-drag-list" ref={hostRef}>
             {entries.map((entry) => (
               <div
                 className="sdl-drag-row sdl-overview-row"
@@ -166,11 +166,11 @@ function OverviewLayoutDialog(props: {
                 >
                   <Icon icon={faGripVertical} />
                 </span>
-                <span className="sdl-drag-who sdl-overview-who">
+                <span className="sdl-drag-who">
                   {/* The two kinds, drawn with the nav's own pair: the scenes
                       tab's play mark and the performers tab's person. */}
                   <KindMark type={entry.type} />
-                  <span className="sdl-drag-name sdl-overview-name">
+                  <span className="sdl-drag-name">
                     {t(OVERVIEW_LABEL[entry.type])}
                   </span>
                 </span>

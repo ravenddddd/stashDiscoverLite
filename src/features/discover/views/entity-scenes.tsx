@@ -162,7 +162,7 @@ export function FilterScenes(props: {
           />
         }
       >
-        <SceneGrid zoom={list.zoom} className="sdl-native-grid">
+        <SceneGrid zoom={list.zoom}>
           {items.map((item, index) => (
             <DiscoverSceneCard
               key={`${String((item as { endpoint?: string }).endpoint)}:${String(

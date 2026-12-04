@@ -1116,35 +1116,7 @@ body.modal-open .Lightbox { z-index: 1075; }
   min-height: 0;
 }
 .sdl-nav-item { position: relative; }
-.sdl-dp-page { --sdl-card-min: 210px; }
-.sdl-dp-page .sdl-card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--sdl-card-min, 210px), 1fr));
-  gap: 10px;
-}
-
 .sdl-dp-page .sdl-card-grid .scene-card { margin: 0; }
-/* The overview's modules are rows, not a browsable grid: five across reads as
-   one, where auto-fill gave six or seven depending on the window. Narrower
-   screens step down rather than squeeze. */
-.sdl-dp-page .sdl-card-grid.sdl-module-grid {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-@media (max-width: 1200px) {
-  .sdl-dp-page .sdl-card-grid.sdl-module-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-@media (max-width: 900px) {
-  .sdl-dp-page .sdl-card-grid.sdl-module-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (max-width: 600px) {
-  .sdl-dp-page .sdl-card-grid.sdl-module-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 .sdl-dp-sec > .sdl-dp-grid { width: 100%; }
 .sdl-dp-grid { margin-top: 4px; }
 /* The performer grid is native's card row: flex, each card carrying the
@@ -1842,13 +1814,6 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
     padding-left: max(8px, env(safe-area-inset-left));
     padding-right: max(8px, env(safe-area-inset-right));
   }
-.sdl-dp-page { --sdl-card-min: 155px; }
-  .sdl-dp-page .sdl-card-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));   /* middle width = 2 columns */
-    column-gap: 6px;
-    row-gap: 10px;
-  }
 .sdl-dp-page .sdl-card-grid .card-section-title {
     font-size: 12px;
     line-height: 1.3;
@@ -1987,18 +1952,6 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
 button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 
 
-/*
- * The performer page's scene list follows Stash's own grid
- * (`SceneCardGrid`): a centred flex row of cards whose width comes from the
- * zoom level, not the page's CSS grid tracks.
- */
-/* Card widths come from the native fit (inline style); this only cancels the
- * page's CSS grid so the row lays out as Stash's `row` does. */
-.sdl-dp-page .sdl-card-grid.sdl-native-grid {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-}
 /*
  * The state section in Stash's list sidebars (features/entity/state-filter-*).
  *
@@ -2424,7 +2377,6 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   display: block;
   font-size: 0.8rem;
 }
-.sdl-overview-rows { width: 72px; }
 
 /* The kind, as an icon: the scenes tab's play mark or the performers' person. */
 .sdl-overview-kind {

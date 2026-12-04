@@ -171,7 +171,7 @@ export function SearchPane(props: {
     body = <StateBox kind="empty" message={t("dp.search.noMatch")} />;
   } else {
     body = (
-      <SceneGrid zoom={list.zoom} className="sdl-native-grid">
+      <SceneGrid zoom={list.zoom}>
         {slice.map((item, index) => (
           <DiscoverSceneCard
             key={`${String((item as { endpoint?: string }).endpoint)}:${String(

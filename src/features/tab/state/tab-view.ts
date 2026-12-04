@@ -28,15 +28,10 @@ export interface ToolbarView {
   sortDir: SortDirection;
   perPage: number;
   zoom: number;
-  /** The whole list is stored: search and sort are unlocked. */
-  /** The stored pages cover the source's list (the cache switch says so). */
-  complete: boolean;
   /** "Released only" is on: scenes that are not out yet are hidden. */
   releasedOnly: boolean;
   /** The list includes scenes the library already owns. */
   includeOwned: boolean;
-  /** Cache-only: the list reads the stored rows and no source. */
-  cacheOnly: boolean;
   /** The tri-state scene filter; null means every state shows. */
   sceneState: SceneStateFilter | null;
   /** The sources this entity is linked to, when there is a choice. */
@@ -71,7 +66,6 @@ export interface CardsView {
   visible: boolean;
   cards: CardEntry[];
   zoom: number;
-  revision: number;
 }
 
 export interface TabViewState {
@@ -120,16 +114,14 @@ export const useTabView = create<TabViewStore>((set) => ({
     sortDir: "DESC",
     perPage: 40,
     zoom: 1,
-    complete: false,
     releasedOnly: true,
     includeOwned: false,
-    cacheOnly: false,
     sceneState: "normal",
     sourceOptions: [],
     sourceEndpoint: "",
   },
   footer: EMPTY_FOOTER,
-  cards: { visible: false, cards: [], zoom: 1, revision: 0 },
+  cards: { visible: false, cards: [], zoom: 1 },
   errorText: "",
   sourceNotice: "",
   sourceNoticeHint: "",
@@ -157,7 +149,6 @@ export function publishTabView(
 // ─── Handlers the DOM side still owns ─────────────────────────────────────
 
 export interface TabViewHandlers {
-  /** A card click opens the scene modal. */
   /** A card was clicked; the scene dialog opens it. */
   onCard(item: unknown): void;
 }
