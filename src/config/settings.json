@@ -22,6 +22,7 @@
     "importGenerate": { "type": "bool", "default": false },
     "syncEnabled": { "type": "bool", "default": true },
     "cachedOnly": { "type": "bool", "default": false },
+    "showOwned": { "type": "bool", "default": false },
     "includeUpcoming": { "type": "bool", "default": false },
     "perfTrans": { "type": "bool", "default": true },
     "perfLib": { "type": "bool", "default": false },

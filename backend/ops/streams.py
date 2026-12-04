@@ -369,7 +369,11 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     quick = payload.get("quick") is True
     wants_owned = criteria_filter.owned_requested(payload.get("criteria"))
     owned_state = None
-    if not quick and (payload.get("missing_only") is True or wants_owned):
+    if not quick and (
+        payload.get("missing_only") is True
+        or payload.get("include_owned") is True
+        or wants_owned
+    ):
         owned_state = owned.refresh(
             conn,
             {

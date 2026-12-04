@@ -20,7 +20,7 @@ import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { useSceneFilter } from "@/features/filter";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
-import { cacheOnlyForced } from "@/config/cache-preference";
+import { cacheOnlyForced } from "@/config/list-preferences";
 import { tabSortImplied } from "../data/sources";
 import {
   applySceneFilter,

@@ -273,7 +273,9 @@ describe("getDiscoverData", () => {
       subscribedOnly: true,
       since: "since-30",
       missingOnly: true,
+      includeOwned: false,
       criteria: {
+        library: { value: ["missing"], modifier: "INCLUDES" },
         released: { value: ["released"], modifier: "INCLUDES" },
         scene_state: { value: ["normal"], modifier: "INCLUDES" },
       },
@@ -315,11 +317,17 @@ describe("getTrendingData", () => {
       offset: 0,
       limit: 30,
       missingOnly: true,
+      includeOwned: false,
       criteria: {
+        library: { value: ["missing"], modifier: "INCLUDES" },
         released: { value: ["released"], modifier: "INCLUDES" },
         scene_state: { value: ["normal"], modifier: "INCLUDES" },
       },
       quick: false,
+      sort: undefined,
+      direction: undefined,
+      seed: undefined,
+      q: undefined,
     });
     expect(result.items.map((item) => item.hasLocalPerformer)).toEqual([
       true,
@@ -358,11 +366,17 @@ describe("getLatestData", () => {
       offset: 0,
       limit: 30,
       missingOnly: true,
+      includeOwned: false,
       criteria: {
+        library: { value: ["missing"], modifier: "INCLUDES" },
         released: { value: ["released"], modifier: "INCLUDES" },
         scene_state: { value: ["normal"], modifier: "INCLUDES" },
       },
       quick: false,
+      sort: undefined,
+      direction: undefined,
+      seed: undefined,
+      q: undefined,
     });
     expect(result.items).toHaveLength(1);
   });

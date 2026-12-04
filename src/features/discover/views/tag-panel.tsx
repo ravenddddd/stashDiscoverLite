@@ -132,6 +132,7 @@ export function TagFilterView(): unknown {
     stashIds: worksStashIds,
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
+    includeOwned: filters.includeOwned,
     ready: filters.ready,
     active: activeTab === "scenes",
   });
@@ -142,6 +143,7 @@ export function TagFilterView(): unknown {
     stashIds: worksStashIds,
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
+    includeOwned: filters.includeOwned,
     ready: filters.ready,
     active: activeTab === "recent",
     since: since,

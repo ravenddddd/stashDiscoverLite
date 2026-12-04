@@ -95,6 +95,8 @@
   "dp.filter.cache": "Cache",
   "dp.filter.missing": "Not in library",
   "dp.filter.owned": "In library",
+  "dp.owned.shown": "Show in-library scenes",
+  "dp.owned.hidden": "Hide in-library scenes",
   "dp.filter.notInLibrary": "Not in library",
   "dp.card.newWorks": "{n} new works",
   "dp.card.cachedScenes": "{n} cached scenes",

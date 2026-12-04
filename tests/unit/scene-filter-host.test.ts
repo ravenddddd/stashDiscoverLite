@@ -37,4 +37,20 @@ describe("filterNeedsCache", () => {
     });
     expect(filterNeedsCache({ criteria: [released, studio] })).toBe(true);
   });
+
+  it("answers the missing-only library half from the source", () => {
+    // The source page can skip owned rows while it fills; asking for owned
+    // rows is a local question and reads the store.
+    const library = (values: string[]): string =>
+      JSON.stringify({
+        type: "library",
+        modifier: "INCLUDES",
+        value: values,
+      });
+    expect(filterNeedsCache({ criteria: [library(["missing"])] })).toBe(false);
+    expect(filterNeedsCache({ criteria: [library(["owned"])] })).toBe(true);
+    expect(
+      filterNeedsCache({ criteria: [library(["missing", "owned"])] })
+    ).toBe(true);
+  });
 });

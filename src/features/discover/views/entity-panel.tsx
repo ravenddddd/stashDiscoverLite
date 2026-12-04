@@ -25,8 +25,11 @@ import {
   pluginSettingsSnapshot,
   readPluginSettings,
 } from "@/config/plugin-settings";
-import { effectiveCacheOnly } from "@/config/cache-preference";
-import { effectiveIncludeUpcoming } from "@/config/released-preference";
+import {
+  effectiveCacheOnly,
+  effectiveIncludeUpcoming,
+  effectiveShowOwned,
+} from "@/config/list-preferences";
 import {
   effectiveSceneState,
   type SceneStateFilter,
@@ -72,12 +75,13 @@ export function subscriptionSince(): string | null | undefined {
  * The two filters the pages read, and whether the settings that answer for
  * them have landed. Both are criteria: an address that names them answers
  * directly, and only an address without them falls back to the session pick
- * and the setting (config/released-preference, config/scene-state). The seed
+ * and the setting (config/list-preferences, config/scene-state). The seed
  * runs here, once the settings are in, so the address carries them too.
  */
 export function usePanelFilters(): {
   includeUpcoming: boolean;
   sceneState: SceneStateFilter;
+  includeOwned: boolean;
   ready: boolean;
 } {
   const [settings, setSettings] = React.useState<Record<
@@ -117,6 +121,7 @@ export function usePanelFilters(): {
     includeUpcoming: effectiveIncludeUpcoming(null, settings),
     sceneState: effectiveSceneState(null, settings),
     cacheOnly: effectiveCacheOnly(null, settings),
+    showOwned: effectiveShowOwned(settings),
   };
   const seeded = criteriaSeeded(state.criteria, window.location.search);
   const read = readSceneCriteria(model, defaults, seeded);
@@ -125,6 +130,7 @@ export function usePanelFilters(): {
   return {
     includeUpcoming: read.includeUpcoming,
     sceneState: read.sceneState ?? defaults.sceneState,
+    includeOwned: read.includeOwned,
     ready,
   };
 }
@@ -208,6 +214,8 @@ export function useEntityWorks(input: {
   stashIds?: string[];
   includeUpcoming: boolean;
   sceneState: SceneStateFilter;
+  /** Include rows the library already owns. */
+  includeOwned: boolean;
   /** The settings have landed: the filters are final. */
   ready: boolean;
   /** The tab is on screen: only it follows the pager. */
@@ -217,8 +225,15 @@ export function useEntityWorks(input: {
   /** The subscription window's cutoff, for the recent tab. */
   since?: string | null;
 }): EntityWorksRead {
-  const { endpoint, entity, target, includeUpcoming, sceneState, ready } =
-    input;
+  const {
+    endpoint,
+    entity,
+    target,
+    includeUpcoming,
+    sceneState,
+    includeOwned,
+    ready,
+  } = input;
   // A reader's local entity carries every source link; without one (a deep
   // link the library never saw, or a profile still loading) the address's id
   // is the whole list.
@@ -251,6 +266,7 @@ export function useEntityWorks(input: {
     stashKey,
     since ?? "",
     coStarred ? "co" : "all",
+    includeOwned ? "owned" : "missing",
     criteriaKey,
     sort,
     direction,
@@ -279,7 +295,12 @@ export function useEntityWorks(input: {
           FilmListFilterOptions
         );
         if (!criteriaSeeded(state.criteria, window.location.search)) {
-          model = seedEntityCriteriaModel(model, includeUpcoming, sceneState);
+          model = seedEntityCriteriaModel(
+            model,
+            includeUpcoming,
+            sceneState,
+            includeOwned
+          );
         }
         const read = {
           box: {
@@ -297,6 +318,7 @@ export function useEntityWorks(input: {
           seed: seed,
           q: query || undefined,
           criteria: model.makeFilter(),
+          includeOwned,
         };
         const result = coStarred
           ? await loadCoStarsPage(read)
@@ -318,6 +340,7 @@ export function useEntityWorks(input: {
       direction,
       endpoint,
       entity,
+      includeOwned,
       includeUpcoming,
       key,
       perPage,

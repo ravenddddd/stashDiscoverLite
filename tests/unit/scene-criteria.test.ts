@@ -16,6 +16,7 @@ const defaults = {
   includeUpcoming: false,
   sceneState: "normal" as const,
   cacheOnly: true,
+  showOwned: false,
 };
 
 function model(criteria: string[] = []) {
@@ -54,6 +55,17 @@ describe("seedSceneCriteria", () => {
     expect(criteriaValuesOf(seeded, "released")).toBeUndefined();
   });
 
+  it("seeds the missing half by default, and both when showing owned", () => {
+    expect(
+      criteriaValuesOf(seedSceneCriteria(model(), defaults), "library")
+    ).toEqual(["missing"]);
+    const both = seedSceneCriteria(model(), {
+      ...defaults,
+      showOwned: true,
+    });
+    expect(criteriaValuesOf(both, "library")).toBeUndefined();
+  });
+
   it("can leave the cache scope alone", () => {
     const seeded = seedSceneCriteria(model(), defaults, { cache: false });
     expect(criteriaValuesOf(seeded, "cache")).toBeUndefined();
@@ -77,6 +89,16 @@ describe("readSceneCriteria", () => {
     expect(read.includeUpcoming).toBe(false);
     expect(read.sceneState).toBe("normal");
     expect(read.cacheOnly).toBe(true);
+    expect(read.includeOwned).toBe(false);
+  });
+
+  it("reads the saved library answer for a fresh list", () => {
+    const read = readSceneCriteria(
+      model(),
+      { ...defaults, showOwned: true },
+      false
+    );
+    expect(read.includeOwned).toBe(true);
   });
 
   it("reads an absent entry as the widest answer once seeded", () => {

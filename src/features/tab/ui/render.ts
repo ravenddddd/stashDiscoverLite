@@ -72,6 +72,7 @@ export function renderTabContent(): void {
       zoom: _state.zoom,
       complete: _state.tabStoredWhole,
       releasedOnly: _state.releasedOnly,
+      includeOwned: _state.includeOwned,
       cacheOnly: _state.cacheOnly,
       sceneState: _state.sceneState,
       sourceOptions: _state.sourceOptions,

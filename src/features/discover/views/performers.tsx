@@ -21,8 +21,11 @@ import {
   effectiveSceneState,
   type SceneStateFilter,
 } from "@/config/scene-state";
-import { effectiveCacheOnly } from "@/config/cache-preference";
-import { effectiveIncludeUpcoming } from "@/config/released-preference";
+import {
+  effectiveCacheOnly,
+  effectiveIncludeUpcoming,
+  effectiveShowOwned,
+} from "@/config/list-preferences";
 import {
   defaultPerformerFilter,
   type PerformerFilter,
@@ -276,6 +279,7 @@ export function PerformersView(): unknown {
     includeUpcoming: effectiveIncludeUpcoming(null, settings),
     sceneState: effectiveSceneState(null, settings),
     cacheOnly: effectiveCacheOnly(null, settings),
+    showOwned: effectiveShowOwned(settings),
   };
   // The scenes page's filter stack, with the performer criterion set. The
   // toolbar's quick buttons read and write the same criteria as the dialog
@@ -343,7 +347,10 @@ export function PerformersView(): unknown {
     }
     // The window and the state come from the same seed every list uses (the
     // performers list carries no cache criterion of its own).
-    next = seedSceneCriteria(next, sceneDefaults, { cache: false });
+    next = seedSceneCriteria(next, sceneDefaults, {
+      cache: false,
+      library: false,
+    });
     if (next !== filterModel) applyFilter(next);
     // The model is the render's own; the seed runs once when settings land.
   }, [settings]);

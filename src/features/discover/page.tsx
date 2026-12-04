@@ -27,7 +27,10 @@ import { syncIfDue } from "./data/live";
 import { seedEntityCriteriaValues } from "./data/entity-criteria";
 import { defaultPerformerCriteria } from "@/features/filter/performer-model";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
-import { effectiveIncludeUpcoming } from "@/config/released-preference";
+import {
+  effectiveIncludeUpcoming,
+  effectiveShowOwned,
+} from "@/config/list-preferences";
 import {
   effectiveSceneState,
   type SceneStateFilter,
@@ -740,7 +743,8 @@ export function seedEntityCriteria(): void {
   const next = seedEntityCriteriaValues(
     _dp.criteria,
     effectiveIncludeUpcoming(null, settings),
-    effectiveSceneState(null, settings)
+    effectiveSceneState(null, settings),
+    effectiveShowOwned(settings)
   );
   if (
     next.length === _dp.criteria.length &&

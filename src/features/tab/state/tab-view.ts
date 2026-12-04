@@ -33,6 +33,8 @@ export interface ToolbarView {
   complete: boolean;
   /** "Released only" is on: scenes that are not out yet are hidden. */
   releasedOnly: boolean;
+  /** The list includes scenes the library already owns. */
+  includeOwned: boolean;
   /** Cache-only: the list reads the stored rows and no source. */
   cacheOnly: boolean;
   /** The tri-state scene filter: normal, wanted or ignored. */
@@ -120,6 +122,7 @@ export const useTabView = create<TabViewStore>((set) => ({
     zoom: 1,
     complete: false,
     releasedOnly: true,
+    includeOwned: false,
     cacheOnly: false,
     sceneState: "normal",
     sourceOptions: [],

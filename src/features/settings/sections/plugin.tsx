@@ -8,7 +8,7 @@
  * route, which ships them with the stylesheets this page copies.
  */
 import { settingBool } from "@/config/settings-registry";
-import { cacheOnlyForced } from "@/config/cache-preference";
+import { cacheOnlyForced } from "@/config/list-preferences";
 import { defaultSceneState, nextSceneState } from "@/config/scene-state";
 import { defaultPerformerFilter } from "@/config/performer-filter";
 import { STATE_LOOK } from "@/ui/state-filter-button";
@@ -22,6 +22,7 @@ import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import {
   Button,
+  faBox,
   faCalendarCheck,
   faHardDrive,
   faRotate,
@@ -196,6 +197,8 @@ export function PluginSettingsSection(): unknown {
   const sceneDefault = defaultSceneState(settings);
   const perfFilter = defaultPerformerFilter(settings);
   const cacheDefault = settingBool(settings, "cachedOnly");
+  const ownedDefault = settingBool(settings, "showOwned");
+  const ownedLabel = t(ownedDefault ? "dp.owned.shown" : "dp.owned.hidden");
   // A wanted or ignored default makes every list read the decisions, so the
   // switch is on and disabled. The label names what the list reads either way;
   // the disabled state is what says it was not the reader's pick.
@@ -284,7 +287,8 @@ export function PluginSettingsSection(): unknown {
               <span className="sdl-dp-setting-state">{upcomingLabel}</span>
               <Button
                 variant={releasedOnly ? "primary" : "secondary"}
-                className="sdl-released-session"
+                className="sdl-toggle-btn"
+                data-sdl-released-toggle=""
                 aria-pressed={releasedOnly}
                 aria-label={upcomingLabel}
                 onClick={() => {
@@ -300,7 +304,8 @@ export function PluginSettingsSection(): unknown {
               <span className="sdl-dp-setting-state">{cacheLabel}</span>
               <Button
                 variant={cacheOn ? "primary" : "secondary"}
-                className="sdl-cache-toggle"
+                className="sdl-toggle-btn"
+                data-sdl-cache-toggle=""
                 aria-pressed={cacheOn}
                 aria-label={t("dp.settings.readingAria", {
                   state: cacheLabel,
@@ -321,7 +326,8 @@ export function PluginSettingsSection(): unknown {
               </span>
               <Button
                 variant={STATE_LOOK[sceneDefault].variant}
-                className="sdl-state-toggle"
+                className="sdl-toggle-btn"
+                data-sdl-state-toggle={sceneDefault}
                 aria-label={t(`state.${sceneDefault}`)}
                 onClick={() => {
                   save("sceneState", nextSceneState(sceneDefault));
@@ -329,6 +335,23 @@ export function PluginSettingsSection(): unknown {
                 }}
               >
                 <Icon icon={STATE_LOOK[sceneDefault].icon} />
+              </Button>
+            </span>
+            <span className="sdl-dp-setting-sep" aria-hidden="true" />
+            <span className="sdl-dp-setting-pair">
+              <span className="sdl-dp-setting-state">{ownedLabel}</span>
+              <Button
+                variant={ownedDefault ? "primary" : "secondary"}
+                className="sdl-toggle-btn"
+                data-sdl-owned-toggle=""
+                aria-pressed={ownedDefault}
+                aria-label={ownedLabel}
+                onClick={() => {
+                  save("showOwned", !ownedDefault);
+                  reloadDatasets();
+                }}
+              >
+                <Icon icon={faBox} />
               </Button>
             </span>
           </span>

@@ -181,6 +181,7 @@ export async function loadTabPage(
     q: _state.searchQuery || undefined,
     criteria: tabCriteria(),
     quick: quick || storedTurn,
+    includeOwned: _state.includeOwned,
   });
   // The entity or source changed while this read was in flight: its rows
   // belong to the old tab and must not be painted into the new one.
@@ -290,6 +291,7 @@ export async function confirmTabHead(): Promise<boolean> {
     seed: _state.sortSeed,
     q: _state.searchQuery || undefined,
     criteria: tabCriteria(),
+    includeOwned: _state.includeOwned,
   });
   if (!result.refreshed) return false;
   // The head moved: everything the counters say came with it.
@@ -356,6 +358,17 @@ export function missingTotal(): number {
   // it matched in the store.
   if (_state.sceneState !== "normal" || _state.tabStoreOnly) {
     return _state.filteredCount;
+  }
+  // Both library halves: the source's own count is the reach; subtracting
+  // owned would hide the rows this list now shows.
+  if (_state.includeOwned) {
+    let base = Math.max(_state.tabTotal, _state.filteredCount);
+    if (typeof _state.tabReach === "number" && _state.tabReach > 0) {
+      base = Math.min(base, Math.max(_state.tabReach, _state.filteredCount));
+    }
+    return _state.tabCeiling === null
+      ? base
+      : Math.min(base, _state.tabCeiling);
   }
   // Without an owned count the source's total says nothing about this list:
   // `total - 0` would read as "the library owns nothing" and turn a one-row

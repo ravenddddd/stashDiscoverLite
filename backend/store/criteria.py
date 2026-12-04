@@ -320,28 +320,37 @@ def clauses(criteria, endpoint="s.endpoint", scene_id="s.box_scene_id"):
     return parts, params
 
 
+def _library_values(entry):
+    """The halves a library criterion names; empty is both."""
+    value = entry.get("value")
+    if isinstance(value, list):
+        return [str(item) for item in value if str(item or "").strip()]
+    text = str(value or "").strip()
+    return [text] if text else []
+
+
 def _library_clause(entry):
     owned = "EXISTS (SELECT 1 FROM owned_keys o WHERE o.key = s.stash_key)"
     missing = "NOT " + owned
-    value = str(entry.get("value") or "")
-    if value == "owned":
+    values = _library_values(entry)
+    if values == ["owned"]:
         return owned, []
-    if value == "missing":
+    if values == ["missing"]:
         return missing, []
+    # Both halves, or neither picked: no filter.
     return "1", []
 
 
 def owned_requested(criteria):
-    """Whether the request asks about owned rows, which the mirror must know.
-
-    The mirror is refreshed by a "missing only" read; a filter that includes
-    owned rows asks the same question from the other side, so the caller
-    refreshes before it runs.
-    """
+    """Whether the request asks about the library halves, which the mirror
+    must know. A library criterion names at least one half; an include-owned
+    flag asks for both from the other side (see `ops/store.py`)."""
     if not isinstance(criteria, dict):
         return False
     entry = criteria.get("library")
-    return isinstance(entry, dict) and str(entry.get("value") or "") == "owned"
+    if not isinstance(entry, dict):
+        return False
+    return bool(_library_values(entry))
 
 RELEASE_STATES = ("released", "upcoming")
 DECISION_STATES = ("normal", "wanted", "ignored")

@@ -27,7 +27,8 @@ import { seedSceneCriteria } from "@/features/filter/scene-criteria";
 export function seedEntityCriteriaModel(
   model: ListFilterModel,
   includeUpcoming: boolean,
-  sceneState: string
+  sceneState: string,
+  showOwned = false
 ): ListFilterModel {
   return seedSceneCriteria(
     model,
@@ -35,6 +36,7 @@ export function seedEntityCriteriaModel(
       includeUpcoming,
       sceneState: sceneState as SceneStateFilter,
       cacheOnly: false,
+      showOwned,
     },
     { cache: false }
   );
@@ -44,11 +46,13 @@ export function seedEntityCriteriaModel(
 export function seedEntityCriteriaValues(
   criteria: readonly string[],
   includeUpcoming: boolean,
-  sceneState: string
+  sceneState: string,
+  showOwned = false
 ): string[] {
   return seedEntityCriteriaModel(
     filterFromPage({ criteria }, FilmListFilterOptions),
     includeUpcoming,
-    sceneState
+    sceneState,
+    showOwned
   ).criteriaQueryParams();
 }

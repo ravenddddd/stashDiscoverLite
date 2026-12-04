@@ -6,7 +6,7 @@
  *
  * `date` descending is the source's own order for the newest list; `hot` is
  * the ranking's. Every other key orders stored rows, so choosing one makes the
- * list read the cache (config/cache-preference derives that), and flipping the
+ * list read the cache (config/list-preferences derives that), and flipping the
  * date direction does the same: a source list is newest-first only.
  *
  * `random` keeps a seed while the list is on screen. Without one, every page

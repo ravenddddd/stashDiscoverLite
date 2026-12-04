@@ -91,6 +91,8 @@
   "dp.filter.cache": "快取",
   "dp.filter.missing": "未入庫",
   "dp.filter.owned": "已入庫",
+  "dp.owned.shown": "顯示已入庫",
+  "dp.owned.hidden": "隱藏已入庫",
   "dp.filter.notInLibrary": "不在庫中",
   "dp.card.newWorks": "{n} 部新作",
   "dp.card.cachedScenes": "{n} 部已快取短片",

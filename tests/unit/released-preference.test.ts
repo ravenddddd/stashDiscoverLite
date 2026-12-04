@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   defaultIncludeUpcoming,
   effectiveIncludeUpcoming,
-} from "@/config/released-preference";
+} from "@/config/list-preferences";
 
 describe("the released filter's layers", () => {
   it("falls back to the setting", () => {

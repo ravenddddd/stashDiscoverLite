@@ -280,6 +280,33 @@ class CriteriaTest(unittest.TestCase):
             self.ids({"library": {"modifier": "EQUALS", "value": "owned"}}),
             ["a1"],
         )
+        # The multi-value form the sidebar/dialog writes: one half only, or
+        # both (no filter).
+        self.assertEqual(
+            self.ids(
+                {"library": {"modifier": "INCLUDES", "value": ["missing"]}}
+            ),
+            ["a2"],
+        )
+        self.assertEqual(
+            self.ids({"library": {"modifier": "INCLUDES", "value": ["owned"]}}),
+            ["a1"],
+        )
+        self.assertEqual(
+            self.ids(
+                {
+                    "library": {
+                        "modifier": "INCLUDES",
+                        "value": ["missing", "owned"],
+                    }
+                }
+            ),
+            ["a1", "a2"],
+        )
+        self.assertEqual(
+            self.ids({"library": {"modifier": "INCLUDES", "value": []}}),
+            ["a1", "a2"],
+        )
 
     def test_criteria_combine_as_an_and(self):
         self.upsert(

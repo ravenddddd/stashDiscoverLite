@@ -14,7 +14,9 @@ import type { SceneStateFilter } from "@/config/scene-state";
 import type { ListFilterModel } from "@/native/filter/filter";
 import {
   cachedOnlyOf,
+  libraryValuesOf,
   setCachedOnly,
+  setLibraryValues,
   setReleasedValues,
   setSceneStateValues,
 } from "./criteria";
@@ -26,6 +28,8 @@ export interface SceneCriteriaDefaults {
   includeUpcoming: boolean;
   sceneState: SceneStateFilter;
   cacheOnly: boolean;
+  /** Include scenes the library already owns (the setting answered). */
+  showOwned: boolean;
 }
 
 /** What a list's criteria say, with the defaults answering for a fresh list. */
@@ -38,6 +42,9 @@ export interface SceneCriteriaValues {
   /** The state the toolbar shows, or null when no state filter is applied. */
   sceneState: SceneStateFilter | null;
   cacheOnly: boolean;
+  /** The library halves the list shows; undefined is both. */
+  library: string[] | undefined;
+  includeOwned: boolean;
 }
 
 /**
@@ -58,7 +65,7 @@ export function criteriaSeeded(
 export function seedSceneCriteria(
   model: ListFilterModel,
   defaults: SceneCriteriaDefaults,
-  options: { cache?: boolean } = {}
+  options: { cache?: boolean; library?: boolean } = {}
 ): ListFilterModel {
   let next = model;
   if (criteriaValuesOf(next, "released") === undefined) {
@@ -69,6 +76,14 @@ export function seedSceneCriteria(
   }
   if (criteriaValuesOf(next, "scene_state") === undefined) {
     next = setSceneStateValues(next, [defaults.sceneState]);
+  }
+  // The performer list carries its own "library" criterion (local/remote
+  // performers), so that surface leaves this one alone.
+  if (
+    options.library !== false &&
+    criteriaValuesOf(next, "library") === undefined
+  ) {
+    next = setLibraryValues(next, defaults.showOwned ? [] : ["missing"]);
   }
   if (
     options.cache !== false &&
@@ -108,11 +123,22 @@ export function readSceneCriteria(
       : seeded
         ? false
         : defaults.cacheOnly;
+  const library = libraryValuesOf(model);
+  // An absent library criterion is both halves once the list is its own; a
+  // fresh list before seeding follows the saved answer.
+  const includeOwned =
+    criteriaValuesOf(model, "library") !== undefined
+      ? !(library.length === 1 && library[0] === "missing")
+      : seeded
+        ? true
+        : defaults.showOwned;
   return {
     released,
     states,
     includeUpcoming: window,
     sceneState: state,
     cacheOnly: cache,
+    library: criteriaValuesOf(model, "library"),
+    includeOwned,
   };
 }

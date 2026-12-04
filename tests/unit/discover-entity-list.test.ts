@@ -125,7 +125,7 @@ describe("the entity pages' list", () => {
     // cache switch is on and disabled rather than offering a live read.
     const content = renderTree(list(pageOf(items(3)))).container;
     const toggle = content.querySelector(
-      ".sdl-cache-toggle"
+      "[data-sdl-cache-toggle]"
     ) as HTMLButtonElement | null;
     expect(toggle).not.toBeNull();
     expect(toggle?.disabled).toBe(true);

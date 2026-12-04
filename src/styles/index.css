@@ -47,13 +47,10 @@ body.sdl-modal-metrics.modal-open {
   width: 100%;
   min-width: 64px;
 }
-/* The released-only toggles are icon-only: square, at the row's control
-   height, so they read as one more control and not as a stray glyph. */
-.sdl-released-toggle,
-.sdl-released-session,
-.sdl-state-toggle,
-.sdl-cache-toggle,
-.sdl-perf-toggle {
+/* Every icon-only filter toggle: square, at the row's control height, so
+   they read as one more control and not as a stray glyph. The per-surface
+   classes stay for selectors; the shape lives here. */
+.sdl-toggle-btn {
   width: 34px;
   min-width: 34px;
   height: 34px;
@@ -62,11 +59,7 @@ body.sdl-modal-metrics.modal-open {
   align-items: center;
   justify-content: center;
 }
-.sdl-released-toggle svg,
-.sdl-released-session svg,
-.sdl-state-toggle svg,
-.sdl-cache-toggle svg,
-.sdl-perf-toggle svg { width: 14px; height: 14px; }
+.sdl-toggle-btn svg { width: 14px; height: 14px; }
 /* A locked cache switch keeps the tooltip alive: disabled buttons eat the
    pointer events the overlay would listen for. */
 .sdl-locked-toggle { display: inline-flex; }
@@ -1649,11 +1642,11 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   gap: 6px;
   justify-content: flex-end;
 }
-/* The defaults rows: three fixed columns, so the buttons line up between
-   "Scene defaults" and "Performer defaults". */
+/* The defaults rows: four fixed columns, so the scene row's four switches
+   fit and the performer row's first three still line up with them. */
 .sdl-dp-setting-grid {
   display: grid;
-  grid-template-columns: repeat(3, 160px);
+  grid-template-columns: repeat(4, 160px);
   gap: 0;
 }
 .sdl-dp-setting-grid .sdl-dp-setting-pair {

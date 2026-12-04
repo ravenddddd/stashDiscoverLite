@@ -65,8 +65,10 @@ export interface SessionState {
   sceneState: SceneStateFilter;
   /** Hide scenes that are not released yet (the toolbar toggle). */
   releasedOnly: boolean;
-  /** Cache-only in use (config/cache-preference). */
+  /** Cache-only in use (config/list-preferences). */
   cacheOnly: boolean;
+  /** The list includes scenes the library already owns. */
+  includeOwned: boolean;
   // sources
   queryBoxes: StashBox[];
   /** One source per tab, and every id that source links this entity to. */
@@ -153,6 +155,7 @@ export const sessionState: SessionState = {
   sceneState: "normal",
   releasedOnly: true,
   cacheOnly: false,
+  includeOwned: false,
   queryBoxes: [],
   boxStashIds: {},
   pageEndpoint: null,

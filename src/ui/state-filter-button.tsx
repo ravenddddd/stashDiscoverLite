@@ -43,7 +43,7 @@ export function StateFilterButton(props: {
     <OverlayTrigger overlay={<Tooltip id="sdl-state-tooltip">{label}</Tooltip>}>
       <Button
         variant={look.variant}
-        className="sdl-state-toggle"
+        className="sdl-toggle-btn"
         data-sdl-state-toggle={props.state}
         aria-label={label}
         onClick={() => props.onSelect(nextSceneState(props.state))}

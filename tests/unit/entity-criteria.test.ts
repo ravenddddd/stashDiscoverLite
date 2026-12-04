@@ -78,7 +78,7 @@ describe("an entity page's criteria", () => {
     });
   });
 
-  it("returns the address unchanged when both entries are already named", () => {
+  it("returns the address unchanged when every entry is already named", () => {
     const model = filterFromPage(
       {
         criteria: [
@@ -90,6 +90,11 @@ describe("an entity page's criteria", () => {
           encode({
             type: "scene_state",
             value: ["normal"],
+            modifier: "INCLUDES",
+          }),
+          encode({
+            type: "library",
+            value: ["missing"],
             modifier: "INCLUDES",
           }),
         ],

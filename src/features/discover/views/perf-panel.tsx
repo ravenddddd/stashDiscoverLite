@@ -369,6 +369,7 @@ export function PerfFilterView(): unknown {
     stashIds: worksStashIds,
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
+    includeOwned: filters.includeOwned,
     ready: filters.ready,
     active: activeTab === "scenes",
   });
@@ -379,6 +380,7 @@ export function PerfFilterView(): unknown {
     stashIds: worksStashIds,
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
+    includeOwned: filters.includeOwned,
     ready: filters.ready,
     active: activeTab === "recent",
     since: since,
@@ -391,6 +393,7 @@ export function PerfFilterView(): unknown {
     target: stashId,
     includeUpcoming: filters.includeUpcoming,
     sceneState: filters.sceneState,
+    includeOwned: filters.includeOwned,
     ready: filters.ready,
     active: activeTab === "costars",
     coStarred: true,

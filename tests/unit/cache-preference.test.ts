@@ -3,7 +3,7 @@ import {
   cacheOnlyForced,
   defaultCacheOnly,
   effectiveCacheOnly,
-} from "@/config/cache-preference";
+} from "@/config/list-preferences";
 
 describe("cacheOnlyForced", () => {
   it("forces cache-only for the two decision views", () => {

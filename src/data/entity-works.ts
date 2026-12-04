@@ -106,6 +106,8 @@ export interface EntityWorksInput {
   since?: string;
   /** The first paint: answer from the stored rows only, no source walk. */
   quick?: boolean;
+  /** Include rows the library already owns (the library criterion's halves). */
+  includeOwned?: boolean;
 }
 
 /** The ids filter `catalog.scenes` takes for one entity kind. */
@@ -130,7 +132,8 @@ export async function loadEntityWorksPage(
     stream: entityStream(input.entityType, input.stashIds),
     offset: input.offset,
     limit: input.limit,
-    missingOnly: true,
+    missingOnly: input.includeOwned !== true,
+    includeOwned: input.includeOwned === true,
     sort: input.sort,
     direction: input.direction,
     seed: input.seed,
@@ -178,7 +181,8 @@ export async function loadStoredWorksPage(
     endpoint: input.box.endpoint,
     ...idFilter(input.entityType, input.stashIds),
     since: input.since,
-    missingOnly: true,
+    missingOnly: input.includeOwned !== true,
+    includeOwned: input.includeOwned === true,
     sort: input.sort,
     direction: input.direction,
     seed: input.seed,

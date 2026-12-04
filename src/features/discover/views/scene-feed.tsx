@@ -13,8 +13,12 @@
  * missing?"), different window — so it now lives only on the studio page.
  */
 import { readPluginSettings } from "@/config/plugin-settings";
-import { cacheOnlyForced, effectiveCacheOnly } from "@/config/cache-preference";
-import { effectiveIncludeUpcoming } from "@/config/released-preference";
+import {
+  cacheOnlyForced,
+  effectiveCacheOnly,
+  effectiveIncludeUpcoming,
+  effectiveShowOwned,
+} from "@/config/list-preferences";
 import { effectiveSceneState } from "@/config/scene-state";
 import {
   defaultDirFor,
@@ -43,7 +47,9 @@ import { pageState } from "@/features/discover/state";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
+  includeOwnedOf,
   setCachedOnly,
+  setIncludeOwned,
   setReleasedValues,
   setSceneStateValues,
 } from "@/features/filter/criteria";
@@ -131,7 +137,7 @@ function SceneFeedList(props: {
     ? (state.d[props.view] as SceneFeedData | undefined)
     : undefined;
   // The released switch: the page's own choice, then this tab's, then the
-  // setting (config/released-preference). It mirrors what the dataset read
+  // setting (config/list-preferences). It mirrors what the dataset read
   // used, because the toolbar writes the page layer and the read follows it.
   const [settings, setSettings] = React.useState<Record<
     string,
@@ -154,6 +160,7 @@ function SceneFeedList(props: {
     includeUpcoming: effectiveIncludeUpcoming(null, settings),
     sceneState: effectiveSceneState(null, settings),
     cacheOnly: effectiveCacheOnly(null, settings),
+    showOwned: effectiveShowOwned(settings),
   };
 
   // The window and the scene state are criteria on these lists; the session
@@ -469,6 +476,10 @@ function SceneFeedList(props: {
               applyFilter(
                 setReleasedValues(filterModel, only ? ["released"] : [])
               )
+            }
+            includeOwned={includeOwnedOf(filterModel)}
+            onIncludeOwned={(on) =>
+              applyFilter(setIncludeOwned(filterModel, on))
             }
             sceneState={quickSceneState ?? undefined}
             onSceneState={(next) =>

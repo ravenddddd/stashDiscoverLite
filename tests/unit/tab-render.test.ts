@@ -51,11 +51,13 @@ const setSceneState = vi.fn();
 const retryLoad = vi.fn();
 const setReleasedOnly = vi.fn();
 const setCacheOnly = vi.fn();
+const setIncludeOwned = vi.fn();
 vi.mock("@/features/tab/controller", () => ({
   setSceneState: (...args: unknown[]) => setSceneState(...args),
   retryLoad: () => retryLoad(),
   setReleasedOnly: (...args: unknown[]) => setReleasedOnly(...args),
   setCacheOnly: (...args: unknown[]) => setCacheOnly(...args),
+  setIncludeOwned: (...args: unknown[]) => setIncludeOwned(...args),
   setSearchQuery: vi.fn(),
   setZoom: vi.fn(),
   goToPage: vi.fn(),
@@ -418,6 +420,21 @@ describe("the pane", () => {
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     toggle.click();
     expect(setReleasedOnly).toHaveBeenCalledWith(false);
+  });
+
+  it("toggles the library half from the toolbar", () => {
+    mountPane();
+    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
+
+    const toggle = container.querySelector(
+      "[data-sdl-owned-toggle]"
+    ) as HTMLElement;
+    expect(toggle).not.toBeNull();
+    // The missing half by default: owned rows are out.
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    toggle.click();
+    expect(setIncludeOwned).toHaveBeenCalledWith(true);
   });
 
   it("toggles cache-only from the toolbar", () => {

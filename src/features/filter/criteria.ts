@@ -63,6 +63,35 @@ export function setSceneStateValues(
   return setMultiValues(model, "scene_state", values);
 }
 
+/** The library values: missing, owned, or both when none is picked. */
+export function libraryValuesOf(model: ListFilterModel): string[] {
+  return multiValuesOf(model, "library");
+}
+
+export function setLibraryValues(
+  model: ListFilterModel,
+  values: string[]
+): ListFilterModel {
+  return setMultiValues(model, "library", values);
+}
+
+/**
+ * Whether owned rows are in the list. Only an explicit "missing" excludes
+ * them; no criterion is both, as the sidebar's checkboxes read it.
+ */
+export function includeOwnedOf(model: ListFilterModel): boolean {
+  const values = libraryValuesOf(model);
+  return !(values.length === 1 && values[0] === "missing");
+}
+
+/** The quick toggle: on is both halves, off is the missing half only. */
+export function setIncludeOwned(
+  model: ListFilterModel,
+  include: boolean
+): ListFilterModel {
+  return setLibraryValues(model, include ? [] : ["missing"]);
+}
+
 /** Whether the model asks for the stored rows only. */
 export function cachedOnlyOf(model: ListFilterModel): boolean {
   return multiValuesOf(model, "cache").includes("cached");

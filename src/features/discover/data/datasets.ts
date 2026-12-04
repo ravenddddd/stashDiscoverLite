@@ -29,8 +29,11 @@ import {
 } from "@/features/filter/scene-criteria";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { performerFilterInput } from "@/features/filter/performer-model";
-import { effectiveIncludeUpcoming } from "@/config/released-preference";
-import { effectiveCacheOnly } from "@/config/cache-preference";
+import {
+  effectiveCacheOnly,
+  effectiveIncludeUpcoming,
+  effectiveShowOwned,
+} from "@/config/list-preferences";
 import { defaultPerformerFilter } from "@/config/performer-filter";
 import {
   effectiveSceneState,
@@ -191,8 +194,10 @@ interface DiscoverBase {
   includeUpcoming: boolean;
   /** The tri-state scene filter: normal, wanted or ignored. */
   sceneState: SceneStateFilter;
-  /** The lists read the stored rows only (config/cache-preference). */
+  /** The lists read the stored rows only (config/list-preferences). */
   cacheOnly: boolean;
+  /** The list includes scenes the library already owns. */
+  includeOwned: boolean;
   /** The filter dialog's criteria; asking for one forces a stored-row read. */
   criteria: Record<string, unknown> | undefined;
 }
@@ -323,6 +328,7 @@ export function resolveBase(): Promise<DiscoverBase> {
       includeUpcoming: effectiveIncludeUpcoming(null, yml),
       sceneState: effectiveSceneState(null, yml),
       cacheOnly: effectiveCacheOnly(null, yml),
+      showOwned: effectiveShowOwned(yml),
     };
     const seeded = criteriaSeeded(pageState.criteria);
     let film = filterFromPage(
@@ -355,6 +361,7 @@ export function resolveBase(): Promise<DiscoverBase> {
       sceneState: read.sceneState ?? "normal",
       criteria: film.criteria.length ? film.makeFilter() : {},
       cacheOnly: cacheOnly,
+      includeOwned: read.includeOwned,
     };
   });
 }
@@ -416,7 +423,8 @@ export function getDiscoverData(
       // field); the page never supplies the ids.
       subscribedOnly: true,
       since: base.since ?? undefined,
-      missingOnly: true,
+      missingOnly: !base.includeOwned,
+      includeOwned: base.includeOwned,
       q: opts.q || undefined,
       // The list's criteria carry the window, the state and the cache
       // scope; the dialog's own criteria ride along.
@@ -473,9 +481,10 @@ function getStreamData(
         stream,
         offset,
         limit,
-        // Every list the page draws is a list of what the library lacks; the
-        // server answers from its ownership mirror (owned keys).
-        missingOnly: true,
+        // The default list is what the library lacks; including owned rows
+        // turns the mirror's other half on.
+        missingOnly: !base.includeOwned,
+        includeOwned: base.includeOwned,
         criteria: base.criteria,
         // A quick read is answered from stored rows only; the server skips
         // the mirrors and the head walk for it.
@@ -552,7 +561,8 @@ export function getCachedData(
       linkedFor(opts, () => requireDeps().loadLinked([source.endpoint])),
       catalogScenes({
         endpoint: source.endpoint,
-        missingOnly: true,
+        missingOnly: !base.includeOwned,
+        includeOwned: base.includeOwned,
         q: opts.q || undefined,
         sort: opts.sort || "date",
         direction: opts.direction || "desc",

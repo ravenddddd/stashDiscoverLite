@@ -66,6 +66,7 @@ def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
     owned_state = None
     if not quick and (
         payload.get("missing_only") is True
+        or payload.get("include_owned") is True
         or criteria_filter.owned_requested(payload.get("criteria"))
     ):
         owned_state = owned.refresh(conn, payload, plugin_dir, stash=stash)

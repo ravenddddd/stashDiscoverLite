@@ -7,7 +7,7 @@
  * filters: switching views drops it. It is never saved to the settings.
  *
  * A source has no search, so a searched list reads stored rows. The read
- * modules derive "cache only" from this (see `config/cache-preference`); the
+ * modules derive "cache only" from this (see `config/list-preferences`); the
  * toolbar's switch states that as its lock reason.
  */
 import { withParam } from "@/lib/url";

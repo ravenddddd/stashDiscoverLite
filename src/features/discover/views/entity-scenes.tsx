@@ -19,6 +19,7 @@ import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { pageSize, pageState, setPageSize } from "../state";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
+import { includeOwnedOf, setIncludeOwned } from "@/features/filter/criteria";
 import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
@@ -159,6 +160,10 @@ export function FilterScenes(props: {
           cacheOnlyLocked
           releasedOnly={props.releasedOnly}
           onReleasedOnly={props.onReleasedOnly}
+          includeOwned={includeOwnedOf(filterModel)}
+          onIncludeOwned={(on) =>
+            pageActions().setFilter?.(setIncludeOwned(filterModel, on))
+          }
           sceneState={props.sceneState ?? undefined}
           onSceneState={props.onSceneState}
           extra={props.extra}

@@ -6,8 +6,11 @@
  * pages are fetched on demand and stored, so paging back is local.
  */
 import { type StashBox, getStashBoxes } from "@/config/boxes";
-import { effectiveCacheOnly } from "@/config/cache-preference";
-import { effectiveIncludeUpcoming } from "@/config/released-preference";
+import {
+  effectiveCacheOnly,
+  effectiveIncludeUpcoming,
+  effectiveShowOwned,
+} from "@/config/list-preferences";
 import {
   effectiveSceneState,
   type SceneStateFilter,
@@ -15,6 +18,7 @@ import {
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
   setCachedOnly,
+  setIncludeOwned as setLibraryIncludeOwned,
   setReleasedValues,
   setSceneStateValues,
 } from "@/features/filter/criteria";
@@ -161,6 +165,7 @@ export async function loadMissingScenes(): Promise<void> {
       includeUpcoming: effectiveIncludeUpcoming(null, settings),
       sceneState: effectiveSceneState(null, settings),
       cacheOnly: effectiveCacheOnly(null, settings),
+      showOwned: effectiveShowOwned(settings),
     };
     let film = filterFromPage(
       { criteria: _state.criteria },
@@ -172,6 +177,7 @@ export async function loadMissingScenes(): Promise<void> {
     _state.releasedOnly = !read.includeUpcoming;
     _state.sceneState = read.sceneState ?? "normal";
     _state.cacheOnly = read.cacheOnly;
+    _state.includeOwned = read.includeOwned;
     // The address carries the criteria once they are seeded; a reload or a
     // shared link then opens the same list.
     if (_state.tabActive) syncPageUrl();
@@ -517,6 +523,7 @@ export function seedSceneCriteriaFromSession(): void {
       includeUpcoming: !_state.releasedOnly,
       sceneState: _state.sceneState,
       cacheOnly: _state.cacheOnly,
+      showOwned: _state.includeOwned,
     }
   );
   _state.criteria = model.criteriaQueryParams();
@@ -534,6 +541,7 @@ export function syncSceneStateFromCriteria(): void {
       includeUpcoming: false,
       sceneState: _state.sceneState,
       cacheOnly: _state.cacheOnly,
+      showOwned: _state.includeOwned,
     },
     true
   );
@@ -542,6 +550,7 @@ export function syncSceneStateFromCriteria(): void {
     _state.sceneState = read.sceneState;
   }
   _state.cacheOnly = read.cacheOnly;
+  _state.includeOwned = read.includeOwned;
 }
 
 /** Rewrite the list's window/state/cache criteria, keeping the dialog's. */
@@ -574,6 +583,33 @@ export async function setCacheOnly(value: boolean): Promise<void> {
     await queuePageRead(1);
   } catch (error) {
     console.error("[SDL] cache-only toggle failed:", error);
+    _state.loadError = (error as Error | null)?.message ?? String(error);
+  }
+  requestTabRepaint();
+}
+
+/**
+ * The library half of the list: both halves, or the missing half only.
+ *
+ * The criterion is the page layer and the stored read; a change restarts at
+ * page 1 and the address follows (see `setCacheOnly`).
+ */
+export async function setIncludeOwned(value: boolean): Promise<void> {
+  if (_state.includeOwned === value) return;
+  const model = setLibraryIncludeOwned(
+    filterFromPage({ criteria: _state.criteria }, FilmListFilterOptions),
+    value
+  );
+  _state.criteria = model.criteriaQueryParams();
+  _state.includeOwned = value;
+  forgetListEnd();
+  _state.currentPage = 1;
+  syncPageUrl();
+  requestTabRepaint();
+  try {
+    await queuePageRead(1);
+  } catch (error) {
+    console.error("[SDL] library filter failed:", error);
     _state.loadError = (error as Error | null)?.message ?? String(error);
   }
   requestTabRepaint();
@@ -653,12 +689,14 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
       includeUpcoming: false,
       sceneState: _state.sceneState,
       cacheOnly: false,
+      showOwned: _state.includeOwned,
     },
     true
   );
   _state.releasedOnly = !read.includeUpcoming;
   _state.sceneState = read.sceneState ?? _state.sceneState;
   _state.cacheOnly = read.cacheOnly;
+  _state.includeOwned = read.includeOwned;
   forgetListEnd();
   _state.currentPage = 1;
   syncPageUrl();

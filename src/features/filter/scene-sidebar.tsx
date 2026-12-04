@@ -29,8 +29,10 @@ import { withoutSelection } from "./selection";
 import { loadFilterEntities } from "@/data/filter-entities";
 import {
   Button,
+  faBox,
   faCalendarCheck,
   faCalendarXmark,
+  faCloud,
   faHardDrive,
   faSatelliteDish,
   Icon,
@@ -622,7 +624,7 @@ function DurationSection(props: {
  * list share the section over their own option sets.
  */
 function MultiOptionSection(props: {
-  type: "released" | "scene_state" | "cache";
+  type: "released" | "scene_state" | "cache" | "library";
   sectionID: string;
   filter: ListFilterModel;
   setFilter: (filter: ListFilterModel) => void;
@@ -643,6 +645,9 @@ function MultiOptionSection(props: {
       return value === "released" ? faCalendarCheck : faCalendarXmark;
     }
     if (props.type === "cache") return faHardDrive;
+    if (props.type === "library") {
+      return value === "owned" ? faBox : faCloud;
+    }
     return STATE_LOOK[value as keyof typeof STATE_LOOK].icon;
   };
   const toOption = (value: string): Option => ({
@@ -709,6 +714,14 @@ export function CacheSection(props: {
   return <MultiOptionSection type="cache" sectionID="cache" {...props} />;
 }
 
+/** The library half: owned, missing, or both when neither is picked. */
+export function LibrarySection(props: {
+  filter: ListFilterModel;
+  setFilter: (filter: ListFilterModel) => void;
+}): unknown {
+  return <MultiOptionSection type="library" sectionID="library" {...props} />;
+}
+
 export function SceneFilterHeader(props: {
   filter: ListFilterModel;
   setFilter: (filter: ListFilterModel) => void;
@@ -763,6 +776,7 @@ export function SceneFilterSections(props: {
             filter={props.filter}
             setFilter={props.setFilter}
           />
+          <LibrarySection filter={props.filter} setFilter={props.setFilter} />
           {props.hideCache ? null : (
             <CacheSection filter={props.filter} setFilter={props.setFilter} />
           )}

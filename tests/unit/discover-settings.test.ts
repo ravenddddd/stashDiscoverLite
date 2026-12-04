@@ -160,7 +160,7 @@ describe("renderSettings", () => {
     stubSettings({ sceneState: "wanted" });
     const content = await renderLoaded();
     const locked = settingRow(content, "Scene defaults")?.querySelector(
-      ".sdl-cache-toggle"
+      "[data-sdl-cache-toggle]"
     ) as HTMLButtonElement;
     expect(locked.disabled).toBe(true);
     expect(locked.className).toContain("btn-primary");
@@ -177,7 +177,7 @@ describe("renderSettings", () => {
     stubSettings({});
     const plain = await renderLoaded();
     const live = settingRow(plain, "Scene defaults")?.querySelector(
-      ".sdl-cache-toggle"
+      "[data-sdl-cache-toggle]"
     ) as HTMLButtonElement;
     expect(live.disabled).toBe(false);
     expect(live.className).toContain("btn-secondary");

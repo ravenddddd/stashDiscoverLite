@@ -130,6 +130,18 @@ function criterionType(entry: unknown): string {
   return String((entry as { type?: unknown } | null)?.type ?? "");
 }
 
+/** A criterion's values, from the model object or its address encoding. */
+function criterionValues(entry: unknown): unknown {
+  if (typeof entry === "string") {
+    try {
+      return (JSON.parse(entry) as { value?: unknown }).value;
+    } catch {
+      return undefined;
+    }
+  }
+  return (entry as { value?: unknown } | null)?.value;
+}
+
 export function filterNeedsCache(model: {
   criteria: readonly unknown[];
 }): boolean {
@@ -137,6 +149,17 @@ export function filterNeedsCache(model: {
     // The bare `c=` marker is not a criterion (it says the list was
     // cleared), so it must not make the list a stored-rows read.
     if (entry === "") return false;
-    return !LIST_OWN_TYPES.has(criterionType(entry));
+    const type = criterionType(entry);
+    // "Missing only" is still answered while the server fills a source page;
+    // asking for owned rows is not, so that half reads the store.
+    if (type === "library") {
+      const values = criterionValues(entry);
+      return !(
+        Array.isArray(values) &&
+        values.length === 1 &&
+        values[0] === "missing"
+      );
+    }
+    return !LIST_OWN_TYPES.has(type);
   });
 }

@@ -26,6 +26,7 @@ import {
   scanEntity,
   scanLatest,
   setCacheOnly,
+  setIncludeOwned,
   setReleasedOnly,
   setSceneState,
   setSearchQuery,
@@ -33,7 +34,7 @@ import {
   setSource,
   setZoom,
 } from "../controller";
-import { cacheOnlyForced } from "@/config/cache-preference";
+import { cacheOnlyForced } from "@/config/list-preferences";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { tabSortImplied } from "../data/sources";
 import { sessionState as _state } from "@/features/tab/state/session";
@@ -98,6 +99,8 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
       onZoom={setZoom}
       releasedOnly={state.releasedOnly}
       onReleasedOnly={(on) => void setReleasedOnly(on)}
+      includeOwned={state.includeOwned}
+      onIncludeOwned={(on) => void setIncludeOwned(on)}
       // The page layer, like the released and scene filters: the read
       // restarts at page 1 when it changes.
       cacheOnly={

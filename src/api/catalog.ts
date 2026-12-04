@@ -37,6 +37,8 @@ export interface CatalogScenesQuery {
   since?: string;
   /** Stored rows the library already owns are skipped. */
   missingOnly?: boolean;
+  /** Refresh the ownership mirror and mark rows the library owns. */
+  includeOwned?: boolean;
   /** date (default), marked, duration, studio or code. */
   sort?: string;
   /** asc or desc (default). */
@@ -79,6 +81,7 @@ export async function catalogScenes(
       subscribed_only: query.subscribedOnly === true,
       since: query.since,
       missing_only: query.missingOnly === true,
+      include_owned: query.includeOwned === true,
       sort: query.sort,
       direction: query.direction,
       seed: query.seed,
@@ -98,6 +101,8 @@ export interface CatalogStreamQuery {
   offset?: number;
   limit?: number;
   missingOnly?: boolean;
+  /** Refresh the ownership mirror and mark rows the library owns. */
+  includeOwned?: boolean;
   /** A stored-rows order (`cachedOnly` reads only); date is the default. */
   sort?: string;
   direction?: "asc" | "desc";
@@ -202,6 +207,7 @@ export async function catalogStream(
       offset: query.offset,
       limit: query.limit,
       missing_only: query.missingOnly === true,
+      include_owned: query.includeOwned === true,
       sort: query.sort,
       direction: query.direction,
       seed: query.seed,

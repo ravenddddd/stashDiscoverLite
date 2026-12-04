@@ -91,6 +91,8 @@
   "dp.filter.cache": "キャッシュ",
   "dp.filter.missing": "未登録",
   "dp.filter.owned": "登録済み",
+  "dp.owned.shown": "ライブラリ内を表示",
+  "dp.owned.hidden": "ライブラリ内を非表示",
   "dp.filter.notInLibrary": "ライブラリにない",
   "dp.card.newWorks": "新作 {n} 本",
   "dp.card.cachedScenes": "キャッシュ済みシーン {n} 件",

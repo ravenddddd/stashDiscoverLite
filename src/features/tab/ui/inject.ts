@@ -167,6 +167,7 @@ export function resetTabInjection(): void {
   _state.releasedOnly = true;
   // The cache-only switch is page-layer too, through the criteria.
   _state.cacheOnly = false;
+  _state.includeOwned = false;
   // The old number belongs to the entity we are leaving; the next page shows
   // its own only once the read answers (the injection paints nothing until
   // then). Cleared here rather than left on screen for the new page.

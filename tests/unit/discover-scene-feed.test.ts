@@ -155,7 +155,7 @@ describe("the scene-feed view", () => {
       React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
     const locked = subscribed.querySelector(
-      ".sdl-cache-toggle"
+      "[data-sdl-cache-toggle]"
     ) as HTMLButtonElement | null;
     expect(locked).not.toBeNull();
     expect(locked?.disabled).toBe(true);
@@ -167,7 +167,7 @@ describe("the scene-feed view", () => {
       React.createElement(SceneFeedView, { view: "cached" })
     ).container;
     expect(
-      (cachedView.querySelector(".sdl-cache-toggle") as HTMLButtonElement)
+      (cachedView.querySelector("[data-sdl-cache-toggle]") as HTMLButtonElement)
         .disabled
     ).toBe(true);
 
@@ -179,7 +179,7 @@ describe("the scene-feed view", () => {
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     const live = newest.querySelector(
-      ".sdl-cache-toggle"
+      "[data-sdl-cache-toggle]"
     ) as HTMLButtonElement | null;
     expect(live).not.toBeNull();
     expect(live?.disabled).toBe(false);
@@ -197,7 +197,8 @@ describe("the scene-feed view", () => {
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     expect(
-      (wanted.querySelector(".sdl-cache-toggle") as HTMLButtonElement).disabled
+      (wanted.querySelector("[data-sdl-cache-toggle]") as HTMLButtonElement)
+        .disabled
     ).toBe(true);
     pageState.criteria = [];
   });
@@ -214,7 +215,7 @@ describe("the scene-feed view", () => {
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     const toggle = sorted.querySelector(
-      ".sdl-cache-toggle"
+      "[data-sdl-cache-toggle]"
     ) as HTMLButtonElement;
     expect(toggle.disabled).toBe(true);
     expect(toggle.className).toContain("btn-primary");
@@ -228,7 +229,7 @@ describe("the scene-feed view", () => {
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     expect(
-      (reversed.querySelector(".sdl-cache-toggle") as HTMLButtonElement)
+      (reversed.querySelector("[data-sdl-cache-toggle]") as HTMLButtonElement)
         .disabled
     ).toBe(true);
     pageState.sortDir = "desc";
@@ -244,7 +245,7 @@ describe("the scene-feed view", () => {
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     const toggle = content.querySelector(
-      ".sdl-cache-toggle"
+      "[data-sdl-cache-toggle]"
     ) as HTMLButtonElement;
     expect(toggle.disabled).toBe(true);
     expect(toggle.getAttribute("aria-label")).toBe(
@@ -296,7 +297,7 @@ describe("the scene-feed view", () => {
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
     const toggle = capped.querySelector(
-      ".sdl-cache-toggle"
+      "[data-sdl-cache-toggle]"
     ) as HTMLButtonElement;
     expect(toggle.disabled).toBe(true);
     expect(toggle.getAttribute("aria-label")).toBe(
@@ -317,7 +318,7 @@ describe("the scene-feed view", () => {
     ).container;
     expect(
       (
-        whole.querySelector(".sdl-cache-toggle") as HTMLButtonElement
+        whole.querySelector("[data-sdl-cache-toggle]") as HTMLButtonElement
       ).getAttribute("aria-label")
     ).toBe("Stored whole: this list no longer reads the source");
   });

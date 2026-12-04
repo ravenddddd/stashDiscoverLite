@@ -47,7 +47,7 @@ export function PerformerGenderButton(props: {
     >
       <Button
         variant={props.gender === "both" ? "primary" : "secondary"}
-        className="sdl-perf-toggle"
+        className="sdl-toggle-btn"
         data-sdl-perf-gender={props.gender}
         aria-pressed={props.gender !== "both"}
         aria-label={label}
@@ -72,7 +72,7 @@ export function PerformerTransButton(props: {
     >
       <Button
         variant={props.trans ? "primary" : "secondary"}
-        className="sdl-perf-toggle"
+        className="sdl-toggle-btn"
         data-sdl-perf-trans={props.trans ? "1" : "0"}
         aria-pressed={props.trans}
         aria-label={label}
@@ -104,7 +104,7 @@ export function PerformerLibraryButton(props: {
         <span className="sdl-locked-toggle">
           <Button
             variant="primary"
-            className="sdl-perf-toggle"
+            className="sdl-toggle-btn"
             data-sdl-perf-lib="1"
             aria-pressed={true}
             aria-label={label}
@@ -116,7 +116,7 @@ export function PerformerLibraryButton(props: {
       ) : (
         <Button
           variant={props.lib ? "primary" : "secondary"}
-          className="sdl-perf-toggle"
+          className="sdl-toggle-btn"
           data-sdl-perf-lib={props.lib ? "1" : "0"}
           aria-pressed={props.lib}
           aria-label={label}

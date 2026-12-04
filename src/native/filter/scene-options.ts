@@ -17,7 +17,6 @@ import {
   ModifierCriterionOption,
   MultiStringCriterion,
   ObjectsCriterionOption,
-  OptionCriterionOption,
 } from "./criterion";
 import { ListFilterOptions } from "./filter-options";
 import { CriterionModifier } from "./types";
@@ -102,16 +101,26 @@ export const TagsCriterionOption = new ObjectsCriterionOption(
   true
 );
 
-/** Whether the library already holds the scene. Stash has no such criterion. */
-export const LibraryCriterionOption = new OptionCriterionOption({
-  messageID: "organized",
-  type: "library",
-  values: ["missing", "owned"],
+/**
+ * Whether the library already holds the scene. A set like the release window:
+ * empty (neither picked) is both, one picked is that half only. Stash has no
+ * such criterion.
+ */
+export const LIBRARY_VALUES = ["missing", "owned"] as const;
+
+export const LibraryCriterionOption = new ModifierCriterionOption({
+  messageID: "dp.filter.library",
   ownLabel: "dp.filter.library",
+  type: "library",
+  modifierOptions: [CriterionModifier.Includes],
+  defaultModifier: CriterionModifier.Includes,
+  options: [...LIBRARY_VALUES],
   optionLabels: {
     missing: "dp.filter.missing",
     owned: "dp.filter.owned",
   },
+  makeCriterion: (option) =>
+    new MultiStringCriterion(option as ModifierCriterionOption),
 });
 
 const criterionOptions = [
