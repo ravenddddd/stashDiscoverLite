@@ -7,6 +7,10 @@
  * change writes the whole list at once (a JSON value under `cardRibbon`, see
  * `config/card-ribbon`), the way the overview layout does.
  *
+ * Rows are Stash's settings rows — a heading, a sentence, the control — and
+ * the preview above them is the real card component, so the corner shown is
+ * the corner the grid will draw, not a redrawn sample.
+ *
  * The list is SortableJS on the grip only, the same shape the source order and
  * the overview layout use: the row's switch must stay clickable, so the rest
  * of the row does not drag.
@@ -15,7 +19,9 @@ import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import {
   Button,
+  faGripVertical,
   FormSwitch,
+  Icon,
   Modal,
   ModalBody,
   ModalFooter,
@@ -27,6 +33,7 @@ import {
   moveRibbonEntry,
   parseCardRibbon,
   RIBBON_LABEL,
+  RIBBON_SUB,
   type RibbonEntry,
 } from "@/config/card-ribbon";
 import { Setting } from "../fields/setting-section";
@@ -115,29 +122,32 @@ function CardRibbonDialog(props: {
       </ModalHeader>
       <ModalBody>
         <p>{t("dp.settings.cardRibbonIntro")}</p>
-        <div className="sdl-ribbon-list" ref={hostRef}>
+        <div className="sdl-drag-list sdl-ribbon-list is-stacked" ref={hostRef}>
           {entries.map((entry) => (
             <div
-              className="sdl-ribbon-row"
+              className="sdl-drag-row sdl-ribbon-row"
               key={entry.kind}
               data-kind={entry.kind}
             >
               <span
-                className="sdl-source-grip sdl-ribbon-grip"
+                className="sdl-drag-grip sdl-ribbon-grip"
                 title={t("dp.settings.cardRibbonDrag")}
                 aria-hidden="true"
               >
-                ⠿
+                <Icon icon={faGripVertical} />
               </span>
-              <span className="sdl-ribbon-who">
-                {/* The colour the kind wears on the card, so the row says
-                    which tone the reader is ordering. */}
-                <span
-                  className={`sdl-ribbon-swatch sdl-card-ribbon-${entry.kind}`}
-                  aria-hidden="true"
-                />
-                <span className="sdl-ribbon-name">
+              {/* The colour the kind wears on the card, so the row says
+                  which tone the reader is ordering. */}
+              <span
+                className={`sdl-ribbon-swatch sdl-card-ribbon-${entry.kind}`}
+                aria-hidden="true"
+              />
+              <span className="sdl-drag-who sdl-ribbon-who">
+                <span className="sdl-drag-name sdl-ribbon-name">
                   {t(RIBBON_LABEL[entry.kind])}
+                </span>
+                <span className="sdl-ribbon-sub">
+                  {t(RIBBON_SUB[entry.kind])}
                 </span>
               </span>
               <FormSwitch

@@ -19,6 +19,7 @@ import {
   DropdownItem,
   DropdownMenu,
   DropdownToggle,
+  faGripVertical,
   faPlayCircle,
   faTrashCan,
   faUser,
@@ -184,25 +185,25 @@ function OverviewLayoutDialog(props: {
       <ModalBody>
         <p>{t("dp.settings.overviewIntro")}</p>
         {entries.length ? (
-          <div className="sdl-overview-list" ref={hostRef}>
+          <div className="sdl-drag-list sdl-overview-list" ref={hostRef}>
             {entries.map((entry) => (
               <div
-                className="sdl-overview-row"
+                className="sdl-drag-row sdl-overview-row"
                 key={entry.type}
                 data-type={entry.type}
               >
                 <span
-                  className="sdl-source-grip sdl-overview-grip"
+                  className="sdl-drag-grip sdl-overview-grip"
                   title={t("dp.settings.overviewDrag")}
                   aria-hidden="true"
                 >
-                  ⠿
+                  <Icon icon={faGripVertical} />
                 </span>
-                <span className="sdl-overview-who">
+                <span className="sdl-drag-who sdl-overview-who">
                   {/* The two kinds, drawn with the nav's own pair: the scenes
                       tab's play mark and the performers tab's person. */}
                   <KindMark type={entry.type} />
-                  <span className="sdl-overview-name">
+                  <span className="sdl-drag-name sdl-overview-name">
                     {t(OVERVIEW_LABEL[entry.type])}
                   </span>
                 </span>

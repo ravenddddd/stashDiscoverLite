@@ -387,6 +387,7 @@ export const faThumbtack = iconDefinition("faThumbtack");
 export const faSliders = iconDefinition("faSliders");
 export const faCalendar = iconDefinition("faCalendar");
 export const faList = iconDefinition("faList");
+export const faGripVertical = iconDefinition("faGripVertical");
 export const faSquare = iconDefinition("faSquare");
 export const faTags = iconDefinition("faTags");
 export const faThLarge = iconDefinition("faThLarge");

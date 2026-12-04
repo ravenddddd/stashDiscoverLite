@@ -39,6 +39,15 @@ export const RIBBON_LABEL: Record<RibbonKind, string> = {
   rank: "card.trending",
 };
 
+/** One line under each name in the dialog, in Stash's settings-row shape. */
+export const RIBBON_SUB: Record<RibbonKind, string> = {
+  preview: "dp.settings.cardRibbonSub.preview",
+  wanted: "dp.settings.cardRibbonSub.wanted",
+  ignored: "dp.settings.cardRibbonSub.ignored",
+  owned: "dp.settings.cardRibbonSub.owned",
+  rank: "dp.settings.cardRibbonSub.rank",
+};
+
 export const DEFAULT_CARD_RIBBON: readonly RibbonEntry[] = settingDefault(
   "cardRibbon"
 ) as RibbonEntry[];
