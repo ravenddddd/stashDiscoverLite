@@ -56,6 +56,7 @@ import { Select } from "./controls";
 import { useSettingsForm } from "./form";
 import { reloadDatasets } from "./shared";
 import { OverviewLayoutSetting } from "../overview/layout-dialog";
+import { Tip } from "@/ui/tip";
 import { CardRibbonSetting } from "../cards/ribbon-dialog";
 
 export function PluginSettingsSection(): unknown {
@@ -290,54 +291,60 @@ export function PluginSettingsSection(): unknown {
             <span className="sdl-dp-setting-controls sdl-dp-setting-grid">
               <span className="sdl-dp-setting-pair">
                 <span className="sdl-dp-setting-state">{upcomingLabel}</span>
-                <Button
-                  variant={releasedOnly ? "primary" : "secondary"}
-                  className="sdl-toggle-btn"
-                  data-sdl-released-toggle=""
-                  aria-pressed={releasedOnly}
-                  aria-label={upcomingLabel}
-                  onClick={() => {
-                    save("includeUpcoming", !includeUpcoming);
-                    reloadDatasets();
-                  }}
-                >
-                  <Icon icon={faCalendarCheck} />
-                </Button>
+                <Tip label={upcomingLabel}>
+                  <Button
+                    variant={releasedOnly ? "primary" : "secondary"}
+                    className="sdl-toggle-btn"
+                    data-sdl-released-toggle=""
+                    aria-pressed={releasedOnly}
+                    aria-label={upcomingLabel}
+                    onClick={() => {
+                      save("includeUpcoming", !includeUpcoming);
+                      reloadDatasets();
+                    }}
+                  >
+                    <Icon icon={faCalendarCheck} />
+                  </Button>
+                </Tip>
               </span>
               <span className="sdl-dp-setting-sep" aria-hidden="true" />
               <span className="sdl-dp-setting-pair">
                 <span className="sdl-dp-setting-state">
                   {t(`state.${sceneDefault}`)}
                 </span>
-                <Button
-                  variant={STATE_LOOK[sceneDefault].variant}
-                  className="sdl-toggle-btn"
-                  data-sdl-state-toggle={sceneDefault}
-                  aria-label={t(`state.${sceneDefault}`)}
-                  onClick={() => {
-                    save("sceneState", nextSceneState(sceneDefault));
-                    reloadDatasets();
-                  }}
-                >
-                  <Icon icon={STATE_LOOK[sceneDefault].icon} />
-                </Button>
+                <Tip label={t(`state.${sceneDefault}`)}>
+                  <Button
+                    variant={STATE_LOOK[sceneDefault].variant}
+                    className="sdl-toggle-btn"
+                    data-sdl-state-toggle={sceneDefault}
+                    aria-label={t(`state.${sceneDefault}`)}
+                    onClick={() => {
+                      save("sceneState", nextSceneState(sceneDefault));
+                      reloadDatasets();
+                    }}
+                  >
+                    <Icon icon={STATE_LOOK[sceneDefault].icon} />
+                  </Button>
+                </Tip>
               </span>
               <span className="sdl-dp-setting-sep" aria-hidden="true" />
               <span className="sdl-dp-setting-pair">
                 <span className="sdl-dp-setting-state">{ownedLabel}</span>
-                <Button
-                  variant={ownedDefault ? "primary" : "secondary"}
-                  className="sdl-toggle-btn"
-                  data-sdl-owned-toggle=""
-                  aria-pressed={ownedDefault}
-                  aria-label={ownedLabel}
-                  onClick={() => {
-                    save("showOwned", !ownedDefault);
-                    reloadDatasets();
-                  }}
-                >
-                  <Icon icon={faBox} />
-                </Button>
+                <Tip label={ownedLabel}>
+                  <Button
+                    variant={ownedDefault ? "primary" : "secondary"}
+                    className="sdl-toggle-btn"
+                    data-sdl-owned-toggle=""
+                    aria-pressed={ownedDefault}
+                    aria-label={ownedLabel}
+                    onClick={() => {
+                      save("showOwned", !ownedDefault);
+                      reloadDatasets();
+                    }}
+                  >
+                    <Icon icon={faBox} />
+                  </Button>
+                </Tip>
               </span>
             </span>
           ) : null}

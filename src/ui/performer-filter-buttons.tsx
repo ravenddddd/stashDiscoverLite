@@ -24,9 +24,8 @@ import {
   faVenus,
   faVenusMars,
   Icon,
-  OverlayTrigger,
-  Tooltip,
 } from "@/native/stash";
+import { Tip } from "@/ui/tip";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 
@@ -42,9 +41,7 @@ export function PerformerGenderButton(props: {
 }): unknown {
   const label = genderLabel(props.gender);
   return (
-    <OverlayTrigger
-      overlay={<Tooltip id="sdl-perf-gender-tip">{label}</Tooltip>}
-    >
+    <Tip label={label}>
       <Button
         variant={props.gender === "both" ? "primary" : "secondary"}
         className="sdl-toggle-btn"
@@ -55,7 +52,7 @@ export function PerformerGenderButton(props: {
       >
         <Icon icon={GENDER_ICON[props.gender]} />
       </Button>
-    </OverlayTrigger>
+    </Tip>
   );
 }
 
@@ -64,12 +61,10 @@ export function PerformerTransButton(props: {
   onSelect(trans: boolean): void;
 }): unknown {
   const label = t(
-    props.trans ? "dp.perfFilter.trans.on" : "dp.perfFilter.trans.off"
+    props.trans ? "dp.settings.trans.on" : "dp.settings.trans.off"
   );
   return (
-    <OverlayTrigger
-      overlay={<Tooltip id="sdl-perf-trans-tip">{label}</Tooltip>}
-    >
+    <Tip label={label}>
       <Button
         variant={props.trans ? "primary" : "secondary"}
         className="sdl-toggle-btn"
@@ -80,7 +75,7 @@ export function PerformerTransButton(props: {
       >
         <Icon icon={faTransgender} />
       </Button>
-    </OverlayTrigger>
+    </Tip>
   );
 }
 
@@ -93,11 +88,11 @@ export function PerformerLibraryButton(props: {
     props.locked
       ? "dp.perfFilter.lib.locked"
       : props.lib
-        ? "dp.perfFilter.lib.on"
-        : "dp.perfFilter.lib.off"
+        ? "dp.settings.lib.on"
+        : "dp.settings.lib.off"
   );
   return (
-    <OverlayTrigger overlay={<Tooltip id="sdl-perf-lib-tip">{label}</Tooltip>}>
+    <Tip label={label}>
       {props.locked ? (
         // A disabled Bootstrap button swallows pointer events, so the tooltip
         // hangs on this wrapper instead of the button itself.
@@ -125,7 +120,7 @@ export function PerformerLibraryButton(props: {
           <Icon icon={faBox} />
         </Button>
       )}
-    </OverlayTrigger>
+    </Tip>
   );
 }
 
