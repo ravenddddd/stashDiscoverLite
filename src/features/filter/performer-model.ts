@@ -211,7 +211,6 @@ export class StatusCriterion extends Criterion {
   public fromDecodedParams(input: unknown): void {
     const decoded = (input ?? {}) as {
       modifier?: unknown;
-      value?: unknown;
       included?: unknown;
       excluded?: unknown;
     };
@@ -224,12 +223,6 @@ export class StatusCriterion extends Criterion {
             )
         : [];
     const included = values(decoded.included);
-    // The criterion used to be one option value; a link saved then still
-    // names the state it filtered on.
-    const legacy = decoded.value;
-    if (!included.length && (legacy === "subscribed" || legacy === "ignored")) {
-      included.push(legacy);
-    }
     this.selection = {
       modifier:
         decoded.modifier === "any" || decoded.modifier === "none"

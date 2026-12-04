@@ -5,10 +5,6 @@
  * JSON string under `sources`. An entry names an endpoint; the display name
  * always comes from Stash's own configuration, so a renamed box keeps its new
  * name without touching this value.
- *
- * `preferredBox` is the v20 shape — one endpoint — and is only read to
- * migrate: an install that predates the list keeps its chosen source at the
- * front, with the rest after it.
  */
 export interface SourceEntry {
   endpoint: string;
@@ -64,9 +60,8 @@ export function parseSourceOrder(raw: unknown): SourceEntry[] | null {
  * the order does not mention is appended **off**: the list is the reader's
  * statement of which sources the plugin may use, so a box that was added in
  * Stash is not silently switched on behind their back — the settings page
- * shows it with its switch off, and one click enables it. The legacy fallback
- * (an install that never saved the setting) passes `appendEnabled`, because
- * there is no list yet to be authoritative.
+ * shows it with its switch off, and one click enables it. With no saved list
+ * yet, every box starts on: there is nothing authoritative to append against.
  */
 export function reconcileSources(
   saved: SourceEntry[] | null | undefined,
@@ -90,43 +85,14 @@ export function reconcileSources(
   return out;
 }
 
-/** The list the page should show: the stored one, the v20 choice, or none. */
+/** The list the page should show: the stored one, or every box on. */
 export function savedSources(
   settings: Record<string, unknown> | null | undefined,
   boxes: readonly SourceBox[]
 ): SourceEntry[] {
   const stored = parseSourceOrder(settings?.sources);
   if (stored) return reconcileSources(stored, boxes);
-
-  // v20: one endpoint, or a fragment of one. Put it first, keep the rest.
-  // With no saved list there is nothing authoritative yet, so every box stays
-  // on — the pre-list behavior an upgrade must not silently change.
-  const legacy = String(settings?.preferredBox ?? "")
-    .trim()
-    .toLowerCase();
-  if (legacy) {
-    const found = boxes.find(
-      (box) =>
-        String(box.endpoint).toLowerCase().includes(legacy) ||
-        String(box.name ?? "")
-          .toLowerCase()
-          .includes(legacy)
-    );
-    if (found) {
-      const rest = boxes.filter((box) => box !== found);
-      return reconcileSources(
-        [
-          { endpoint: String(found.endpoint), enabled: true },
-          ...rest.map((box) => ({
-            endpoint: String(box.endpoint),
-            enabled: true,
-          })),
-        ],
-        boxes,
-        true
-      );
-    }
-  }
+  // No saved list yet: nothing is authoritative, so every box stays on.
   return reconcileSources(null, boxes, true);
 }
 

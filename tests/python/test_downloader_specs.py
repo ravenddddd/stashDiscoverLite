@@ -19,8 +19,6 @@ FAKE = {
     "url_key": "qbittorrentUrl",
     "user_key": "qbittorrentUsername",
     "password_key": "qbittorrentPassword",
-    "import_from_key": "qbittorrentImportFrom",
-    "import_to_key": "qbittorrentImportTo",
     "location": "directory",
     "label_field": "labels",
     "caps": {

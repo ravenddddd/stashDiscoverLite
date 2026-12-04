@@ -5,8 +5,7 @@
  * sections would answer the same question twice — so the dialog only offers
  * the types the layout does not have yet. There is no row count: native
  * Stash's front page draws each module as a carousel of one window's cards,
- * and the carousel's pages do the paging. Entries an older build saved carry
- * a `rows` field; it is ignored.
+ * and the carousel's pages do the paging.
  *
  * The layout lives in the plugin settings under `overviewLayout` as JSON, the
  * shape `sources` and `scraperBackend` use. A missing or unreadable value is
@@ -116,10 +115,7 @@ export function parseOverviewLayout(raw: unknown): OverviewEntry[] {
   const seen = new Set<string>();
   const out: OverviewEntry[] = [];
   for (const item of data) {
-    // A string is the terse form a hand-written value may use; an object is
-    // what the dialog saves (and what older builds saved, with `rows`).
-    const entry = item as { type?: unknown } | string | null;
-    const type = typeof entry === "string" ? entry : entry?.type;
+    const type = (item as { type?: unknown } | null)?.type;
     if (!isOverviewType(type) || seen.has(type)) continue;
     seen.add(type);
     out.push({ type });

@@ -1,9 +1,8 @@
 /**
  * The performers page's backend requests.
  *
- * `performers.scenes` takes the scene filter as criteria now, built by the
- * caller; these tests pin that the op passes it through and sends none of the
- * retired request flags.
+ * `performers.scenes` takes the scene filter as criteria, built by the
+ * caller; these tests pin that the op passes it through.
  */
 import { describe, expect, it, vi } from "vitest";
 
@@ -21,7 +20,7 @@ function payload(): Record<string, unknown> {
 }
 
 describe("performerScenes", () => {
-  it("sends the caller's criteria and none of the retired flags", async () => {
+  it("sends the caller's criteria through", async () => {
     runPluginOp.mockResolvedValue({ count: 0, scenes: [] });
     const criteria = {
       released: { value: ["released", "upcoming"], modifier: "INCLUDES" },
@@ -36,10 +35,6 @@ describe("performerScenes", () => {
     const sent = payload();
     expect(sent.criteria).toEqual(criteria);
     expect(sent.performer_id).toBe("p1");
-    // The retired request flags are not sent any more.
-    expect(sent).not.toHaveProperty("include_upcoming");
-    expect(sent).not.toHaveProperty("only_wanted");
-    expect(sent).not.toHaveProperty("exclude_wanted");
   });
 
   it("defaults to an empty criteria dict", async () => {

@@ -11,11 +11,7 @@ if str(ROOT) not in sys.path:
 
 from backend.services import profiles  # noqa: E402
 
-CFG = {
-    "downloaderType": "qbittorrent",
-    "qbittorrentImportFrom": "/downloads",
-    "qbittorrentImportTo": "data",
-}
+CFG = {"downloaderType": "qbittorrent"}
 SOURCE = "https://javstash.org/graphql"
 
 
@@ -112,8 +108,6 @@ class ProfilesTest(unittest.TestCase):
     def test_the_two_downloaders_policies_do_not_mix(self):
         cfg = {
             "downloaderType": "transmission",
-            "transmissionImportFrom": "/t-dl",
-            "transmissionImportTo": "t-data",
             "downloadProfiles": json.dumps(
                 [
                     {

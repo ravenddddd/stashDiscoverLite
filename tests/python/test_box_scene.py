@@ -20,6 +20,11 @@ from backend.store import db, schema, source_caps  # noqa: E402
 
 ENDPOINT = "https://box.test/graphql"
 
+
+class FakeStash:
+    def stash_boxes(self):
+        return [{"endpoint": ENDPOINT, "api_key": "k"}]
+
 DETAIL = {
     "id": "sc1",
     "code": "ABC-001",
@@ -73,8 +78,8 @@ class RefreshSceneTest(unittest.TestCase):
     def run_op(self, payload=None):
         return box_scene.refresh_scene(
             self.conn,
-            payload
-            or {"endpoint": ENDPOINT, "api_key": "k", "scene_id": "sc1"},
+            payload or {"endpoint": ENDPOINT, "scene_id": "sc1"},
+            stash=FakeStash(),
         )
 
     def test_it_stores_the_scene_and_returns_the_card_row(self):

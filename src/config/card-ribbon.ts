@@ -9,7 +9,7 @@
  *
  * The list lives in the plugin settings under `cardRibbon` as JSON, the shape
  * `overviewLayout` uses. A missing or unreadable value is the default; a kind
- * the saved list predates is appended switched on, so a new kind reaches
+ * missing from a saved list is appended switched on, so a new kind reaches
  * readers who never reopen the dialog.
  */
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";

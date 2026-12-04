@@ -2,10 +2,9 @@
  * The named download policies a push resolves to.
  *
  * The stored value is the `downloadProfiles` setting: one JSON array of
- * records. The built-in "default" is not stored — it is derived from the old
- * per-provider import-path pair, so an install that predates policies keeps
- * its mapping. The backend resolves the same way; this side only decides what
- * the settings dialog and the push dialog show and send.
+ * records. The built-in "default" starts empty and becomes a record once the
+ * reader edits it. The backend resolves the same way; this side only decides
+ * what the settings dialog and the push dialog show and send.
  */
 import {
   settingJson,
@@ -147,9 +146,8 @@ export function builtinProfile(
 /**
  * Every policy, the default first.
  *
- * The default is stored like any other policy once it has been edited; before
- * that it is derived from the old import-path pair, so an install that
- * predates policies keeps its mapping.
+ * The default is stored like any other policy once it has been edited; until
+ * then the empty fallback is what an unclaimed source uses.
  */
 export function downloadProfiles(
   settings: Record<string, unknown> | null
@@ -168,26 +166,17 @@ export function downloadProfiles(
 /**
  * Whether the push button shows its policy arrow, for one downloader.
  *
- * Stored as a map so the two downloaders keep their own answer; a value from
- * before it was a map (a bare true/false) applies to both.
+ * Stored as a map so the two downloaders keep their own answer; unset reads
+ * as showing the arrow.
  */
 export function showChooserFor(
   settings: Record<string, unknown> | null,
   provider: string
 ): boolean {
   const raw = settingJson<unknown>(settings, "downloadShowChooser");
-  if (raw && typeof raw === "object") {
-    const value = (raw as Record<string, unknown>)[provider];
-    if (typeof value === "boolean") return value;
-    if (typeof value === "string") return value.trim().toLowerCase() === "true";
-    return true;
-  }
-  if (typeof raw === "boolean") return raw;
-  if (typeof raw === "string") {
-    const text = raw.trim().toLowerCase();
-    if (text) return text === "true" || text === "1" || text === "on";
-  }
-  return true;
+  if (!raw || typeof raw !== "object") return true;
+  const value = (raw as Record<string, unknown>)[provider];
+  return typeof value === "boolean" ? value : true;
 }
 
 /** The same map with one downloader's answer replaced. */
@@ -197,8 +186,8 @@ export function withShowChooser(
   on: boolean
 ): Record<string, boolean> {
   const raw = settingJson<unknown>(settings, "downloadShowChooser");
-  // Seed every known provider from the current answer (a legacy bare boolean
-  // applied to both), then replace the one being edited.
+  // Seed every known provider from the current answer, then replace the one
+  // being edited.
   const map: Record<string, boolean> =
     raw && typeof raw === "object"
       ? { ...(raw as Record<string, boolean>) }

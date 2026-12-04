@@ -32,6 +32,7 @@ class DaemonRunTest(unittest.TestCase):
     def runtime(self, **overrides):
         runtime = {
             "plugin_dir": self.dir,
+            "role": "sync",
             "version": "1.2.3",
             "interval_seconds": 1,
             "control": os.path.join(self.dir, "stop.flag"),

@@ -21,9 +21,9 @@ export interface Source {
 /**
  * The selected box: the first enabled source in the settings' order.
  *
- * The order lives in the `sources` list (schema: `config/source-order.ts`);
- * an install that still only has v20's `preferredBox` migrates to that list
- * on read, so this picks the same box it always did.
+ * The order lives in the `sources` list (see `config/source-order.ts`); the
+ * caller's own pick, when it names one, moves that source to the front for
+ * this read.
  */
 export function resolveSource(
   boxes: readonly BoxLike[],

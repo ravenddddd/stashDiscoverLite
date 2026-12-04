@@ -78,7 +78,6 @@ DISPATCH_KEY = "dispatch"
 # when `Sync` runs, the media worker polls the downloader and imports. They
 # share this code because the process shape is the same — runtime file, control
 # file, version check — but neither depends on the other.
-ROLE_SYNC = "sync"
 ROLE_MEDIA = "media"
 
 # The download ledger has its own clock: seconds while a torrent is moving,
@@ -415,9 +414,7 @@ def run(runtime_path, sleep=time.sleep):
     with open(runtime_path, "r", encoding="utf-8") as handle:
         runtime = json.load(handle)
     plugin_dir = runtime["plugin_dir"]
-    # An old runtime file predates the split and was written for the one
-    # process; it is the sync role by definition.
-    role = str(runtime.get("role") or ROLE_SYNC)
+    role = str(runtime["role"])
     interval = int(runtime.get("interval_seconds") or DEFAULT_INTERVAL)
     control = runtime.get("control") or ""
     # Check for stop and for an upgrade every few seconds, not once per

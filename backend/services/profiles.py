@@ -6,11 +6,8 @@ library-path mapping, and the import actions (a Stash group and Stash tags).
 A source names the policy it uses in the policy's own `sources` list, so the
 mapping is edited where the policy is; a source belongs to at most one policy.
 
-The built-in default policy exists so every push resolves to something: it
-carries the old per-provider import-path pair (before this existed, that pair
-was the only mapping) and is what an unclaimed source uses. That fallback is
-compatibility code and is deleted before the release, together with the two
-old settings keys.
+The built-in default policy exists so every push resolves to something: an
+unclaimed source uses it, and it is the row the editor always keeps.
 """
 
 import json

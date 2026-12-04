@@ -34,25 +34,30 @@ describe("hostWithPort", () => {
 });
 
 describe("resolveSource", () => {
-  it("resolves the endpoint preference", () => {
-    expect(
-      resolveSource(boxes, {
-        preferredBox: "https://javstash.org/graphql",
-      })
-    ).toEqual({
-      name: "JavStash",
-      endpoint: "https://javstash.org/graphql",
-      host: "javstash.org",
-    });
+  const order = (endpoint: string) => ({
+    sources: JSON.stringify([{ endpoint, enabled: true }]),
   });
 
-  it("accepts a name or an endpoint fragment", () => {
-    expect(resolveSource(boxes, { preferredBox: "JavStash" })?.endpoint).toBe(
-      "https://javstash.org/graphql"
+  it("reads the settings' order", () => {
+    expect(resolveSource(boxes, order("https://javstash.org/graphql"))).toEqual(
+      {
+        name: "JavStash",
+        endpoint: "https://javstash.org/graphql",
+        host: "javstash.org",
+      }
     );
-    expect(resolveSource(boxes, { preferredBox: "javstash" })?.endpoint).toBe(
-      "https://javstash.org/graphql"
-    );
+  });
+
+  it("moves the caller's pick to the front", () => {
+    const both = {
+      sources: JSON.stringify([
+        { endpoint: "https://stashdb.org/graphql", enabled: true },
+        { endpoint: "https://javstash.org/graphql", enabled: true },
+      ]),
+    };
+    expect(
+      resolveSource(boxes, both, "https://javstash.org/graphql")?.endpoint
+    ).toBe("https://javstash.org/graphql");
   });
 
   it("falls back to the first box, and to nothing", () => {

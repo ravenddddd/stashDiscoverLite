@@ -20,15 +20,13 @@ def refresh_scene(conn, payload, plugin_dir=None, stash=None):
     scene_id = str(payload.get("scene_id") or "").strip()
     if not scene_id:
         raise ValueError("box.refresh_scene needs a scene id")
-    api_key = str(payload.get("api_key") or "").strip()
-    box = {"endpoint": endpoint.lower(), "api_key": api_key}
+    api_key = ""
     if stash is not None:
-        # The page no longer receives keys; an older caller may still send
-        # one, and the endpoint is enough to resolve it here.
+        # The page sends no key; the server resolves the source's own.
         configured = sources.boxes_from({}, stash).get(endpoint.lower())
         if configured:
-            box = configured
-            api_key = api_key or str(configured.get("api_key") or "").strip()
+            api_key = str(configured.get("api_key") or "").strip()
+    box = {"endpoint": endpoint.lower(), "api_key": api_key}
 
     cap = capabilities.ensure(conn, endpoint, box)
     if not cap or cap["status"] != capabilities.SUPPORTED:

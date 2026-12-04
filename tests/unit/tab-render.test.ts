@@ -130,7 +130,6 @@ beforeEach(() => {
     performerStashIds: [],
     droppedByWindow: 0,
     preferredFallback: false,
-    preferredBoxLabel: "",
     perPage: 40,
     currentPage: 1,
     sortDir: "DESC",

@@ -14,11 +14,11 @@ describe("parseOverviewLayout", () => {
     }
   });
 
-  it("keeps the reader's order and drops the old row count", () => {
+  it("keeps the reader's order", () => {
     const layout = parseOverviewLayout(
       JSON.stringify([
-        { type: "performer.costars", rows: 9 },
-        { type: "scene.latest", rows: 0 },
+        { type: "performer.costars" },
+        { type: "scene.latest" },
         { type: "scene.trending" },
       ])
     );
@@ -32,8 +32,8 @@ describe("parseOverviewLayout", () => {
   it("drops a type it does not know, and a repeat of one it kept", () => {
     const layout = parseOverviewLayout([
       { type: "scene.latest" },
-      { type: "scene.latest", rows: 3 },
-      { type: "scene.hot-new", rows: 2 },
+      { type: "scene.latest" },
+      { type: "scene.hot-new" },
     ]);
     expect(layout).toEqual([{ type: "scene.latest" }]);
   });
@@ -67,13 +67,13 @@ describe("moveOverviewEntry", () => {
 describe("overviewDataKeys", () => {
   it("asks only for the datasets the modules on screen read", () => {
     expect(
-      overviewDataKeys(JSON.stringify([{ type: "scene.trending", rows: 1 }]))
+      overviewDataKeys(JSON.stringify([{ type: "scene.trending" }]))
     ).toEqual(["trending"]);
     expect(
       overviewDataKeys(
         JSON.stringify([
-          { type: "performer.costars", rows: 1 },
-          { type: "scene.latest", rows: 1 },
+          { type: "performer.costars" },
+          { type: "scene.latest" },
         ])
       )
     ).toEqual(["newest", "coStars"]);

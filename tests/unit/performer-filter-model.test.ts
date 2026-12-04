@@ -226,19 +226,6 @@ describe("the performer filter model", () => {
     });
   });
 
-  it("reads a status criterion saved before the selection shape", () => {
-    const legacy = [
-      JSON.stringify({
-        type: "status",
-        modifier: "EQUALS",
-        value: "subscribed",
-      }),
-    ];
-    expect(performerFilterInput(legacy)).toEqual({
-      status: { modifier: "", value: ["subscribed"], excluded: [] },
-    });
-  });
-
   it("maps the quick buttons' bucket to the gender criterion", () => {
     expect(genderValuesOf("female", false)).toEqual(["Female"]);
     expect(genderValuesOf("male", true)).toEqual(["Male", "Transgender Male"]);

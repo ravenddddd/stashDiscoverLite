@@ -38,10 +38,10 @@ _RULES: dict = {}
 # the entry points set it before any rule is read (`set_chain`).
 _CHAIN = {"order": [], "disabled": set()}
 # The media scope (`mediaScope`): all, shots, trailers or off. Unset means
-# all, so an install that predates the setting keeps scraping.
+# all.
 _MEDIA_SCOPE = "all"
 # How shots are delivered (`shotsRoute`): auto with a direct or cache bias,
-# or one route only. Unset means the historic behaviour: probe, then cache.
+# or one route only. Unset probes, then caches.
 _SHOTS_ROUTE = "prefer-direct"
 _ROUTES = ("prefer-direct", "prefer-cache", "direct", "cache")
 

@@ -95,19 +95,6 @@ describe("savedSources", () => {
     ]);
   });
 
-  it("migrates a v20 preferredBox to the front", () => {
-    expect(
-      savedSources({ preferredBox: "https://stashdb.org/graphql" }, BOXES)
-    ).toEqual([
-      { endpoint: "https://stashdb.org/graphql", enabled: true },
-      { endpoint: "https://javstash.org/graphql", enabled: true },
-    ]);
-    // A box name worked in v20 too.
-    expect(savedSources({ preferredBox: "JAVStash" }, BOXES)[0]?.endpoint).toBe(
-      "https://javstash.org/graphql"
-    );
-  });
-
   it("starts with every configured box enabled", () => {
     expect(savedSources({}, BOXES)).toEqual([
       { endpoint: "https://javstash.org/graphql", enabled: true },

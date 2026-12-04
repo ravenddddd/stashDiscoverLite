@@ -86,10 +86,6 @@ describe("download profiles", () => {
       qbittorrent: true,
       transmission: true,
     });
-    // A value from before the map was a map applies to both.
-    const legacy = { ...settings([]), downloadShowChooser: "false" };
-    expect(showChooserFor(legacy, "qbittorrent")).toBe(false);
-    expect(showChooserFor(legacy, "transmission")).toBe(false);
   });
 
   it("round-trips a record with its provider", () => {

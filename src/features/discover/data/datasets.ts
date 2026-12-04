@@ -791,8 +791,7 @@ export function getPerformersData(
       // The criteria (the dialog's, the sidebar's and the quick buttons')
       // are the store's to apply, before it counts and pages the list. An
       // empty object still says "this read is criteria-driven", so the store
-      // applies the natural release window and scene state instead of the
-      // retired request flags.
+      // applies the natural release window and scene state.
       criteria: criteria ?? {},
     }).then((result) => performersResult(base, result));
   });

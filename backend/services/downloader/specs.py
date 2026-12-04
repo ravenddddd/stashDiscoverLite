@@ -26,8 +26,6 @@ SPECS = {
         "url_key": "qbittorrentUrl",
         "user_key": "qbittorrentUsername",
         "password_key": "qbittorrentPassword",
-        "import_from_key": "qbittorrentImportFrom",
-        "import_to_key": "qbittorrentImportTo",
         "location": "category",
         "label_field": "tags",
         "caps": {
@@ -47,8 +45,6 @@ SPECS = {
         "url_key": "transmissionUrl",
         "user_key": "transmissionUsername",
         "password_key": "transmissionPassword",
-        "import_from_key": "transmissionImportFrom",
-        "import_to_key": "transmissionImportTo",
         "location": "directory",
         "label_field": "labels",
         "caps": {

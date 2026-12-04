@@ -51,18 +51,6 @@ describe("parseAddress", () => {
     expect(address.criteria).toEqual(["one", "two"]);
   });
 
-  it("does not read the retired cache and window parameters", () => {
-    // The window, the scene state and the cache scope are criteria now
-    // (`c=`); a stale address names no criterion, not a filter.
-    const address = parseAddress(
-      "/plugins/stashDiscoverLite/scenes",
-      "?cached=1&upcoming=1&state=wanted"
-    );
-
-    expect(address.criteria).toEqual([]);
-    expect(address.view).toBe("subscribed");
-  });
-
   it("reads an entity page's id, tab and source", () => {
     const address = parseAddress(
       "/plugins/stashDiscoverLite/performer/abc/recent",

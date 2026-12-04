@@ -17,8 +17,7 @@ def _stored_sources(cfg):
     """The saved `sources` list as endpoint → enabled, or None when unset.
 
     The setting is one JSON string (`[{endpoint, enabled}]`). A missing,
-    unreadable or empty list means "never saved": the install predates the
-    list, or predates the plugin's own settings page.
+    unreadable or empty list means "not saved yet".
     """
     raw = str((cfg or {}).get("sources") or "").strip()
     if not raw:
@@ -43,9 +42,8 @@ def source_states(cfg, boxes):
     """endpoint → (listed, enabled), as the settings page draws them.
 
     A saved list is authoritative: an endpoint it does not mention is off.
-    An install that never saved a list keeps the old behavior — every
-    configured box on — so adding the list to the backend does not silently
-    stop an existing sync.
+    With no saved list every configured box is on, so a fresh install syncs
+    before the settings page is ever opened.
     """
     stored = _stored_sources(cfg)
     out = {}

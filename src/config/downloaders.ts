@@ -16,8 +16,6 @@ export interface DownloaderSpec {
   urlKey: SettingKey;
   userKey: SettingKey;
   passKey: SettingKey;
-  importFromKey: SettingKey;
-  importToKey: SettingKey;
   /** Where a push is placed: a category, or a directory with a per-scene folder. */
   location: "category" | "directory";
   /** What the free labels are called on the client. */
@@ -43,8 +41,6 @@ const QBITTORRENT: DownloaderSpec = {
   urlKey: "qbittorrentUrl",
   userKey: "qbittorrentUsername",
   passKey: "qbittorrentPassword",
-  importFromKey: "qbittorrentImportFrom",
-  importToKey: "qbittorrentImportTo",
   location: "category",
   labelField: "tags",
   caps: {
@@ -65,8 +61,6 @@ const TRANSMISSION: DownloaderSpec = {
   urlKey: "transmissionUrl",
   userKey: "transmissionUsername",
   passKey: "transmissionPassword",
-  importFromKey: "transmissionImportFrom",
-  importToKey: "transmissionImportTo",
   location: "directory",
   labelField: "labels",
   caps: {
@@ -107,8 +101,6 @@ export function downloaderKeys(id: string):
       url: SettingKey;
       user: SettingKey;
       pass: SettingKey;
-      importFrom: SettingKey;
-      importTo: SettingKey;
     }
   | undefined {
   const spec = downloaderSpec(id);
@@ -117,7 +109,5 @@ export function downloaderKeys(id: string):
     url: spec.urlKey,
     user: spec.userKey,
     pass: spec.passKey,
-    importFrom: spec.importFromKey,
-    importTo: spec.importToKey,
   };
 }

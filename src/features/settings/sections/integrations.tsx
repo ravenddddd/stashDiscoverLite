@@ -5,8 +5,7 @@
  *
  * Each is one row whose control is a select — the provider, or off — and the
  * fields below it follow that choice. Unset reads as "on when it was
- * configured", so an install that predates the select keeps working without a
- * migration, and a fresh one starts off.
+ * configured", and off otherwise.
  */
 import { INDEXER_SPECS, indexerKeys, indexerSpec } from "@/config/indexers";
 import {
@@ -33,10 +32,7 @@ import { useSettingsForm } from "./form";
 export function IntegrationSettingsSection(): unknown {
   const { settings, loaded, save, saveMany, note } = useSettingsForm();
   const text = (key: SettingKey): string => settingText(settings, key);
-  /**
-   * The two integration switches: unset means "on when it was configured", so
-   * an install that predates the switch keeps working without a migration.
-   */
+  /** The two integration switches: unset means "on when it was configured". */
   const enabled = (key: SettingKey, fallback: boolean): boolean =>
     settingFlag(settings[key], fallback);
   // The indexer's provider and its values. Each provider keeps its own pair,

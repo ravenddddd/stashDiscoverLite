@@ -113,12 +113,8 @@
     "qbittorrentUrl": { "type": "string", "default": "" },
     "qbittorrentUsername": { "type": "string", "default": "" },
     "qbittorrentPassword": { "type": "string", "default": "", "secret": true },
-    "qbittorrentImportFrom": { "type": "string", "default": "" },
-    "qbittorrentImportTo": { "type": "string", "default": "" },
     "transmissionUrl": { "type": "string", "default": "" },
     "transmissionUsername": { "type": "string", "default": "" },
-    "transmissionPassword": { "type": "string", "default": "", "secret": true },
-    "transmissionImportFrom": { "type": "string", "default": "" },
-    "transmissionImportTo": { "type": "string", "default": "" }
+    "transmissionPassword": { "type": "string", "default": "", "secret": true }
   }
 }
