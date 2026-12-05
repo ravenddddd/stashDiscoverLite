@@ -641,16 +641,10 @@
   "sdl.settings.stats.caller.studio": "Studio page",
   "sdl.settings.stats.caller.sync": "Background sync",
   "sdl.settings.stats.caller.tag": "Tag page",
+  "sdl.settings.stats.chart.rate": "Requests per {unit}",
   // The bar strip's rate heading, peak unit and bar tooltip.
-  "sdl.settings.stats.chart.rate.day": "Requests per day",
-  "sdl.settings.stats.chart.rate.hour": "Requests per hour",
-  "sdl.settings.stats.chart.rate.month": "Requests per month",
-  "sdl.settings.stats.chart.rate.week": "Requests per week",
   "sdl.settings.stats.chart.tip": "Time: {when}\nRequests: {count}",
-  "sdl.settings.stats.chart.unit.day": "/ day",
-  "sdl.settings.stats.chart.unit.hour": "/ hour",
-  "sdl.settings.stats.chart.unit.month": "/ month",
-  "sdl.settings.stats.chart.unit.week": "/ week",
+  "sdl.settings.stats.chart.unit": "/ {unit}",
   // The three request tables' column headers.
   "sdl.settings.stats.column.avgDuration": "Avg time",
   "sdl.settings.stats.column.avgPerPage": "Avg page size",

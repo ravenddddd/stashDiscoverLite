@@ -17,7 +17,7 @@ import DatePicker from "react-datepicker";
 import { readRequestStats, type RequestStats } from "@/api/stats";
 import { getStashBoxes } from "@/data/source-rows";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { formatDate, t } from "@/lib/i18n";
+import { formatDate, getLocale, resolveLocale, t } from "@/lib/i18n";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
 import {
   Button,
@@ -74,22 +74,29 @@ const CALLER_LABEL_KEYS: Record<string, string> = {
   import: "sdl.settings.stats.caller.import",
 };
 
-/** The unit a range's peak is counted in. */
-const PER_UNIT: Record<string, string> = {
-  hour: "sdl.settings.stats.chart.unit.hour",
-  day: "sdl.settings.stats.chart.unit.day",
-  week: "sdl.settings.stats.chart.unit.week",
-  month: "sdl.settings.stats.chart.unit.month",
+/** The date-time field a bucket's peak is counted in. */
+const UNIT_FIELD: Record<string, "hour" | "day" | "weekOfYear" | "month"> = {
+  hour: "hour",
+  day: "day",
+  week: "weekOfYear",
+  month: "month",
 };
+
+/** The bucket's unit name in the interface language, from Intl itself. */
+function unitName(bucket: string): string {
+  const field = UNIT_FIELD[bucket] ?? "hour";
+  try {
+    return (
+      new Intl.DisplayNames([resolveLocale(getLocale())], {
+        type: "dateTimeField",
+      }).of(field) ?? bucket
+    );
+  } catch {
+    return bucket || "hour";
+  }
+}
 
 /** The bar strip's own heading for each unit. */
-const REQUESTS_PER: Record<string, string> = {
-  hour: "sdl.settings.stats.chart.rate.hour",
-  day: "sdl.settings.stats.chart.rate.day",
-  week: "sdl.settings.stats.chart.rate.week",
-  month: "sdl.settings.stats.chart.rate.month",
-};
-
 function labelOf(map: Record<string, string>, raw: string): string {
   const key = map[raw] ?? map[raw.toLowerCase()];
   return key ? t(key) : raw || "—";
@@ -258,11 +265,12 @@ export function RequestStatsSection(): unknown {
   }
 
   const current = stats.summary;
-  const perUnit =
-    PER_UNIT[stats.bucket] ?? "sdl.settings.stats.chart.unit.hour";
-  const perRequests =
-    REQUESTS_PER[stats.bucket] ?? "sdl.settings.stats.chart.rate.hour";
-  const peakUnit = t(perUnit);
+  const rateHeading = t("sdl.settings.stats.chart.rate", {
+    unit: unitName(stats.bucket),
+  });
+  const peakUnit = t("sdl.settings.stats.chart.unit", {
+    unit: unitName(stats.bucket),
+  });
 
   const metrics = [
     [t("sdl.settings.stats.metric.requests"), countText(current.requests)],
@@ -372,7 +380,7 @@ export function RequestStatsSection(): unknown {
       <div className="setting">
         <div>
           <h3>{barsHeading}</h3>
-          <div className="sub-heading">{t(perRequests)}</div>
+          <div className="sub-heading">{rateHeading}</div>
         </div>
         <div>
           <Bars counts={counts} labels={barLabels} from={from} to={to} />

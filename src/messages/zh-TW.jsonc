@@ -637,16 +637,10 @@
   "sdl.settings.stats.caller.studio": "工作室詳情頁",
   "sdl.settings.stats.caller.sync": "後台同步",
   "sdl.settings.stats.caller.tag": "標籤詳情頁",
+  "sdl.settings.stats.chart.rate": "每{unit}請求數",
   // The bar strip's rate heading, peak unit and bar tooltip.
-  "sdl.settings.stats.chart.rate.day": "每天請求數",
-  "sdl.settings.stats.chart.rate.hour": "每小時請求數",
-  "sdl.settings.stats.chart.rate.month": "每月請求數",
-  "sdl.settings.stats.chart.rate.week": "每週請求數",
   "sdl.settings.stats.chart.tip": "時間：{when}\n請求：{count}",
-  "sdl.settings.stats.chart.unit.day": "/ 天",
-  "sdl.settings.stats.chart.unit.hour": "/ 小時",
-  "sdl.settings.stats.chart.unit.month": "/ 月",
-  "sdl.settings.stats.chart.unit.week": "/ 週",
+  "sdl.settings.stats.chart.unit": "/ {unit}",
   // The three request tables' column headers.
   "sdl.settings.stats.column.avgDuration": "平均耗時",
   "sdl.settings.stats.column.avgPerPage": "平均每頁",
