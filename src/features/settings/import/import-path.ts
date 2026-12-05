@@ -25,10 +25,13 @@ export function resultText(
 ): { text: string; ok: boolean } | null {
   if (result.ok && result.warning === "not_in_library") {
     return {
-      text: t("sdl.settings.integrations.path.failure.notInLibrary", {
-        path: result.stash_path ?? "",
-        stashes: (result.stashes ?? []).join(" / ") || "—",
-      }),
+      text: t(
+        "sdl.settings.integrations.downloader.policies.path.failure.notInLibrary",
+        {
+          path: result.stash_path ?? "",
+          stashes: (result.stashes ?? []).join(" / ") || "—",
+        }
+      ),
       ok: false,
     };
   }
@@ -43,28 +46,40 @@ export function resultText(
       // from Stash's side. The picker gives a fresh pick a real listing, so
       // these only answer for a saved pair whose folder has since gone.
       return {
-        text: t("sdl.settings.integrations.path.failure.unusable", { path }),
+        text: t(
+          "sdl.settings.integrations.downloader.policies.path.failure.unusable",
+          { path }
+        ),
         ok: false,
       };
     case "no_write":
       return {
-        text: t("sdl.settings.integrations.path.failure.noWrite", { path }),
+        text: t(
+          "sdl.settings.integrations.downloader.policies.path.failure.noWrite",
+          { path }
+        ),
         ok: false,
       };
     case "not_visible":
       return {
-        text: t("sdl.settings.integrations.path.failure.notVisible", {
-          name: downloaderLabel(result),
-          from: result.downloader_path ?? "",
-          path,
-        }),
+        text: t(
+          "sdl.settings.integrations.downloader.policies.path.failure.notVisible",
+          {
+            name: downloaderLabel(result),
+            from: result.downloader_path ?? "",
+            path,
+          }
+        ),
         ok: false,
       };
     case "no_downloader_path":
       return {
-        text: t("sdl.settings.integrations.path.failure.noDownloaderPath", {
-          name: downloaderLabel(result),
-        }),
+        text: t(
+          "sdl.settings.integrations.downloader.policies.path.failure.noDownloaderPath",
+          {
+            name: downloaderLabel(result),
+          }
+        ),
         ok: false,
       };
     case "not_configured":
@@ -72,9 +87,12 @@ export function resultText(
       // The settings know no downloader, or the one they name does not
       // answer; either way this probe could not read it.
       return {
-        text: t("sdl.settings.integrations.path.failure.unreachable", {
-          name: downloaderLabel(result),
-        }),
+        text: t(
+          "sdl.settings.integrations.downloader.policies.path.failure.unreachable",
+          {
+            name: downloaderLabel(result),
+          }
+        ),
         ok: false,
       };
     }

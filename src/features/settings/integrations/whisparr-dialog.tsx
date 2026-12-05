@@ -386,7 +386,7 @@ export function WhisparrDialog(props: {
                       size="sm"
                       onClick={() => setPicking(index)}
                     >
-                      {t("dp.download.mappingBrowse")}
+                      {t("sdl.settings.integrations.general.browse")}
                     </Button>
                     <span className="sdl-dialog-default">
                       {index === 0 ? (
@@ -492,7 +492,7 @@ export function WhisparrDialog(props: {
               });
             }}
           >
-            {t("dp.download.save")}
+            {t("sdl.settings.integrations.general.save")}
           </Button>
         </ModalFooter>
       </Modal>

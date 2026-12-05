@@ -315,7 +315,7 @@ export function DownloaderDialog(props: {
             props.onSave(patch);
           }}
         >
-          {t("dp.download.save")}
+          {t("sdl.settings.integrations.general.save")}
         </Button>
       </ModalFooter>
     </Modal>

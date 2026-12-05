@@ -205,7 +205,7 @@ export function IndexerDialog(props: {
             });
           }}
         >
-          {t("dp.download.save")}
+          {t("sdl.settings.integrations.general.save")}
         </Button>
       </ModalFooter>
     </Modal>

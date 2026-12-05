@@ -9,7 +9,7 @@
  * mirrors the old per-provider mapping row above, and is what a source with
  * no policy falls back to.
  */
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import {
   Button,
   FormControl,
@@ -59,6 +59,10 @@ const GROUPS_QUERY =
   "query{findGroups(filter:{per_page:-1}){groups{id name date front_image_path studio{name}}}}";
 const TAGS_QUERY = "query{findTags(filter:{per_page:-1}){tags{id name}}}";
 
+// qBittorrent grew the sequential and first/last switches in this release.
+const SEQUENTIAL_VERSION: [number, number, number] = [4, 1, 0];
+const SEQUENTIAL_TEXT = SEQUENTIAL_VERSION.join(".");
+
 function copies(list: readonly DownloadProfile[]): DownloadProfile[] {
   return list.map((profile) => ({
     ...profile,
@@ -73,15 +77,15 @@ export function DownloadPoliciesSetting(): unknown {
   return (
     <>
       <Setting
-        heading={t("dp.download.policies")}
-        sub={t("dp.download.policiesHint")}
+        heading={t("sdl.settings.integrations.downloader.policies")}
+        sub={t("sdl.settings.integrations.downloader.policies.hint")}
       >
         <Button
           variant="secondary"
           disabled={!loaded}
           onClick={() => setOpen(true)}
         >
-          {t("dp.download.edit")}
+          {t("sdl.settings.integrations.downloader.policies.action.edit")}
         </Button>
       </Setting>
       {open ? (
@@ -161,7 +165,15 @@ function DownloadPoliciesDialog(props: {
   const providerName = spec?.name ?? provider;
   // The sequential switches are qBittorrent 4.1.0+ features; an unknown
   // version is not a reason to take them away.
-  const versionOk = !categoryLocation || versionAtLeast(version, [4, 1, 0]);
+  const versionOk =
+    !categoryLocation || versionAtLeast(version, SEQUENTIAL_VERSION);
+  // The switches' tooltip names the provider and the release that added them.
+  const versionTip = versionOk
+    ? ""
+    : t("sdl.settings.integrations.downloader.policies.needsVersion", {
+        name: providerName,
+        version: SEQUENTIAL_TEXT,
+      });
 
   React.useEffect(() => {
     let live = true;
@@ -227,17 +239,14 @@ function DownloadPoliciesDialog(props: {
     );
   };
 
-  const owners = (endpoint: string): string | undefined => {
-    const holder = draft.find(
+  /** Whether another policy already claims this source. */
+  const takenByOther = (endpoint: string): boolean =>
+    draft.some(
       (profile) =>
         !profile.builtin &&
         profile.id !== current?.id &&
         profile.sources.includes(endpoint)
     );
-    return holder
-      ? t("dp.download.sourceTaken", { name: holder.name })
-      : undefined;
-  };
 
   const categoryPathFor = (category: string): string => {
     if (!category) return defaultPath;
@@ -337,12 +346,10 @@ function DownloadPoliciesDialog(props: {
       aria-label={failureText || undefined}
     >
       {failed
-        ? t("dp.download.mappingFailed")
+        ? t("sdl.settings.integrations.general.check.fail")
         : tested?.ok
-          ? tested.tested === false
-            ? t("dp.download.mappingSkipped")
-            : t("dp.download.mappingSaved")
-          : t("dp.download.mappingUntested")}
+          ? t("sdl.settings.integrations.general.check.ok")
+          : t("sdl.settings.integrations.general.statusUntested")}
     </span>
   );
 
@@ -371,7 +378,9 @@ function DownloadPoliciesDialog(props: {
       >
         <ModalHeader closeButton closeLabel={t("dp.download.close")}>
           <ModalTitle>
-            {t("dp.download.title", { provider: providerName })}
+            {t("sdl.settings.integrations.downloader.policies.title", {
+              provider: providerName,
+            })}
           </ModalTitle>
         </ModalHeader>
         <ModalBody>
@@ -397,7 +406,11 @@ function DownloadPoliciesDialog(props: {
                       : profile.name}
                   </span>
                   {profile.builtin ? (
-                    <small>{t("dp.download.builtin")}</small>
+                    <small>
+                      {t(
+                        "sdl.settings.integrations.downloader.policies.builtin"
+                      )}
+                    </small>
                   ) : null}
                 </button>
               ))}
@@ -408,7 +421,9 @@ function DownloadPoliciesDialog(props: {
                   const id = `p${Date.now().toString(36)}`;
                   const next: DownloadProfile = {
                     id,
-                    name: t("dp.download.newProfile"),
+                    name: t(
+                      "sdl.settings.integrations.downloader.policies.action.new"
+                    ),
                     builtin: false,
                     provider,
                     category: "",
@@ -429,7 +444,8 @@ function DownloadPoliciesDialog(props: {
                   setProbe(null);
                 }}
               >
-                ＋ {t("dp.download.newProfile")}
+                ＋{" "}
+                {t("sdl.settings.integrations.downloader.policies.action.new")}
               </button>
             </div>
 
@@ -455,13 +471,13 @@ function DownloadPoliciesDialog(props: {
                   </div>
                   {current.builtin ? null : (
                     <div className="sdl-dialog-field">
-                      <label>{t("dp.download.sources")}</label>
+                      <label>{tn("config.tasks.identify.sources")}</label>
                       <MultiSelect
                         options={sourceOptions}
                         value={current.sources}
                         onChange={(next) => update({ sources: next })}
                         placeholder={t("dp.download.sourcesPick")}
-                        disabledHint={owners}
+                        excluded={takenByOther}
                         portalTarget={menuHost}
                       />
                     </div>
@@ -518,8 +534,12 @@ function DownloadPoliciesDialog(props: {
                       value={current.tags}
                       placeholder={
                         spec?.labelField === "labels"
-                          ? t("dp.download.labelsFieldHint")
-                          : t("dp.download.tagsFieldHint")
+                          ? t(
+                              "sdl.settings.integrations.downloader.policies.labelsField.hint"
+                            )
+                          : t(
+                              "sdl.settings.integrations.downloader.policies.tagsField.hint"
+                            )
                       }
                       onChange={(event: Event) =>
                         update({
@@ -540,11 +560,7 @@ function DownloadPoliciesDialog(props: {
                         {t("dp.download.startNow")}
                       </label>
                       <label>
-                        <Tip
-                          label={
-                            versionOk ? "" : t("dp.download.needsQbVersion")
-                          }
-                        >
+                        <Tip label={versionTip}>
                           <Switch
                             id="sdl-dp-seq"
                             checked={current.sequential}
@@ -556,11 +572,7 @@ function DownloadPoliciesDialog(props: {
                       </label>
                       {categoryLocation ? (
                         <label>
-                          <Tip
-                            label={
-                              versionOk ? "" : t("dp.download.needsQbVersion")
-                            }
-                          >
+                          <Tip label={versionTip}>
                             <Switch
                               id="sdl-dp-first"
                               checked={current.firstLast}
@@ -607,7 +619,7 @@ function DownloadPoliciesDialog(props: {
                           {testing ? (
                             <Spinner animation="border" size="sm" />
                           ) : (
-                            t("dp.download.mappingTest")
+                            t("sdl.settings.general.connectionTest")
                           )}
                         </Button>
                         <Button
@@ -615,7 +627,7 @@ function DownloadPoliciesDialog(props: {
                           size="sm"
                           onClick={() => setPicking(true)}
                         >
-                          {t("dp.download.mappingBrowse")}
+                          {t("sdl.settings.integrations.general.browse")}
                         </Button>
                       </div>
                     </div>
@@ -668,7 +680,7 @@ function DownloadPoliciesDialog(props: {
                 setSelected(draft[0]?.id ?? BUILTIN_ID);
               }}
             >
-              {t("dp.download.delete")}
+              {t("sdl.settings.integrations.downloader.policies.action.delete")}
             </Button>
           ) : null}
           <Button variant="secondary" onClick={props.onClose}>
@@ -677,13 +689,19 @@ function DownloadPoliciesDialog(props: {
           <Button
             variant="primary"
             disabled={!mappingReady || !editorReady}
-            title={mappingReady ? undefined : t("dp.download.saveNeedsTest")}
+            title={
+              mappingReady
+                ? undefined
+                : t(
+                    "sdl.settings.integrations.downloader.policies.saveNeedsTest"
+                  )
+            }
             onClick={() => {
               props.onSaveProfiles(draft);
               props.onClose();
             }}
           >
-            {t("dp.download.save")}
+            {t("sdl.settings.integrations.general.save")}
           </Button>
         </ModalFooter>
       </Modal>
@@ -711,14 +729,19 @@ function DownloadPoliciesDialog(props: {
             onHide={() => setAsking(false)}
           >
             <ModalTitle>
-              {t("sdl.settings.integrations.path.testTitle")}
+              {t(
+                "sdl.settings.integrations.downloader.policies.path.testTitle"
+              )}
             </ModalTitle>
           </ModalHeader>
           <ModalBody>
             <p>
-              {t("sdl.settings.integrations.path.testNote", {
-                name: providerName,
-              })}
+              {t(
+                "sdl.settings.integrations.downloader.policies.path.testNote",
+                {
+                  name: providerName,
+                }
+              )}
             </p>
           </ModalBody>
           <ModalFooter>
@@ -732,7 +755,7 @@ function DownloadPoliciesDialog(props: {
                 runProbe(mappingFrom, current?.pathTo ?? "", true);
               }}
             >
-              {t("sdl.settings.integrations.path.testSkip")}
+              {t("sdl.settings.integrations.downloader.policies.path.testSkip")}
             </Button>
             {/* A provider with no directory listing has nothing to read the
                 marker back with, so the unverified pair is the only way out. */}

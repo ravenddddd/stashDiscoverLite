@@ -48,8 +48,8 @@ export function MultiSelect(props: {
   value: readonly string[];
   onChange(next: string[]): void;
   placeholder?: string;
-  /** Why an option cannot be picked here; undefined means pickable. */
-  disabledHint?(id: string): string | undefined;
+  /** Whether another record owns the option; it is left out of the list. */
+  excluded?(id: string): boolean;
   /** At most this many values; a new pick replaces the oldest. */
   limit?: number;
   /**
@@ -65,7 +65,7 @@ export function MultiSelect(props: {
   // An option another record owns is not offered at all, the way a native
   // picker only lists what this record may pick.
   const options: SelectOption[] = props.options
-    .filter((option) => !props.disabledHint?.(option.id))
+    .filter((option) => !props.excluded?.(option.id))
     .map((option) => ({
       value: option.id,
       label: option.name,
@@ -96,9 +96,9 @@ export function MultiSelect(props: {
           apply(selected);
         }}
       >
-        {props.options.map((option) => (
-          <option key={option.id} value={option.id}>
-            {option.name}
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
           </option>
         ))}
       </FormControl>

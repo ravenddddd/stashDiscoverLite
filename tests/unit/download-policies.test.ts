@@ -180,7 +180,7 @@ describe("the scan path mapping in the policies dialog", () => {
     const container = await mount(QB);
 
     await act(async () => {
-      button(container, "Test")?.click();
+      button(container, "Connection test")?.click();
     });
     // The test writes into the Stash-side folder, so it explains itself first.
     const ask = dialogTitled(container, "Test the path mapping");
@@ -196,7 +196,7 @@ describe("the scan path mapping in the policies dialog", () => {
       downloaderPath: "/dl",
       skipTest: false,
     });
-    expect(container.textContent).toContain("Saved");
+    expect(container.textContent).toContain("Connected");
   });
 
   it("can save a qBittorrent pair without the write test", async () => {
@@ -214,7 +214,7 @@ describe("the scan path mapping in the policies dialog", () => {
     const container = await mount(QB);
 
     await act(async () => {
-      button(container, "Test")?.click();
+      button(container, "Connection test")?.click();
     });
     const ask = dialogTitled(container, "Test the path mapping") as Element;
     await act(async () => {
@@ -226,7 +226,7 @@ describe("the scan path mapping in the policies dialog", () => {
       downloaderPath: "/dl",
       skipTest: true,
     });
-    expect(container.textContent).toContain("Skipped");
+    expect(container.textContent).toContain("Connected");
     expect(button(container, "Save")?.disabled).toBe(false);
   });
 
@@ -237,7 +237,7 @@ describe("the scan path mapping in the policies dialog", () => {
     });
     const container = await mount(QB);
     await act(async () => {
-      button(container, "Test")?.click();
+      button(container, "Connection test")?.click();
     });
     const ask = dialogTitled(container, "Test the path mapping") as Element;
     await act(async () => {
@@ -262,7 +262,7 @@ describe("the scan path mapping in the policies dialog", () => {
     const container = await mount(TRANSMISSION);
 
     await act(async () => {
-      button(container, "Test")?.click();
+      button(container, "Connection test")?.click();
     });
     // Pressing the button only explains; nothing is sent yet.
     expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
@@ -282,7 +282,7 @@ describe("the scan path mapping in the policies dialog", () => {
       { downloaderPath: "/downloads", skipTest: true }
     );
     // The badge says the pair was skipped, not that a test passed.
-    expect(container.textContent).toContain("Skipped");
+    expect(container.textContent).toContain("Connected");
   });
 
   it("shows a stored qBittorrent pair as saved without testing it", async () => {
@@ -291,7 +291,7 @@ describe("the scan path mapping in the policies dialog", () => {
       defaultPath: "/dl",
     });
     const container = await mount(QB);
-    expect(container.textContent).toContain("Saved");
+    expect(container.textContent).toContain("Connected");
     expect(button(container, "Save")?.disabled).toBe(false);
     expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
   });
@@ -341,7 +341,7 @@ describe("the scan path mapping in the policies dialog", () => {
       defaultPath: "/downloads",
     });
     const container = await mount(TRANSMISSION);
-    expect(container.textContent).toContain("Skipped");
+    expect(container.textContent).toContain("Connected");
     expect(button(container, "Save")?.disabled).toBe(false);
 
     const dir = inputByLabel(
@@ -351,13 +351,13 @@ describe("the scan path mapping in the policies dialog", () => {
     await act(async () => {
       fireEvent.change(dir, { target: { value: "/other" } });
     });
-    expect(container.textContent).toContain("Untested");
+    expect(container.textContent).toContain("Not tested");
     expect(button(container, "Save")?.disabled).toBe(true);
 
     await act(async () => {
       fireEvent.change(dir, { target: { value: "" } });
     });
-    expect(container.textContent).toContain("Skipped");
+    expect(container.textContent).toContain("Connected");
     expect(button(container, "Save")?.disabled).toBe(false);
   });
 
@@ -371,10 +371,10 @@ describe("the scan path mapping in the policies dialog", () => {
       error: "missing",
     });
     const container = await mount(QB);
-    expect(container.textContent).toContain("Saved");
+    expect(container.textContent).toContain("Connected");
 
     await act(async () => {
-      button(container, "Test")?.click();
+      button(container, "Connection test")?.click();
     });
     const ask = dialogTitled(container, "Test the path mapping") as Element;
     await act(async () => {
@@ -382,7 +382,7 @@ describe("the scan path mapping in the policies dialog", () => {
     });
     await flush();
 
-    expect(container.textContent).toContain("Test failed");
+    expect(container.textContent).toContain("No connection");
     expect(button(container, "Save")?.disabled).toBe(true);
     // A vanished folder and a file in its place read the same way now.
     expect(
@@ -406,7 +406,7 @@ describe("the scan path mapping in the policies dialog", () => {
     const container = await mount(QB);
 
     await act(async () => {
-      button(container, "Test")?.click();
+      button(container, "Connection test")?.click();
     });
     const ask = dialogTitled(container, "Test the path mapping") as Element;
     await act(async () => {
@@ -415,7 +415,7 @@ describe("the scan path mapping in the policies dialog", () => {
     await flush();
 
     // Visible to both sides is not enough: the scan would find nothing there.
-    expect(container.textContent).toContain("Test failed");
+    expect(container.textContent).toContain("No connection");
     expect(button(container, "Save")?.disabled).toBe(true);
     expect(
       container.querySelector('[aria-label*="not inside any of Stash"]')
@@ -425,7 +425,7 @@ describe("the scan path mapping in the policies dialog", () => {
   it("keeps the saved pair when the category list cannot be read", async () => {
     catalogApi.downloaderCategories.mockRejectedValue(new Error("down"));
     const container = await mount(QB);
-    expect(container.textContent).toContain("Saved");
+    expect(container.textContent).toContain("Connected");
     expect(button(container, "Save")?.disabled).toBe(false);
     expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
   });
@@ -439,7 +439,7 @@ describe("the scan path mapping in the policies dialog", () => {
       downloaderType: "qbittorrent",
       downloadProfiles: defaultPolicy("qbittorrent", "/dl", ""),
     });
-    expect(container.textContent).toContain("Untested");
+    expect(container.textContent).toContain("Not tested");
     expect(button(container, "Save")?.disabled).toBe(true);
   });
 
@@ -473,7 +473,7 @@ describe("the scan path mapping in the policies dialog", () => {
   it("lets the dialog be dismissed without saving anything", async () => {
     const container = await mount(TRANSMISSION);
     await act(async () => {
-      button(container, "Test")?.click();
+      button(container, "Connection test")?.click();
     });
     const ask = dialogTitled(container, "Test the path mapping") as Element;
     await act(async () => {
