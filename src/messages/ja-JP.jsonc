@@ -224,8 +224,6 @@
   "dp.overview.newest": "最新",
   "dp.overview.rank": "#{rank}",
   "dp.overview.scenes": "{n} 本",
-  "dp.owned.hidden": "ライブラリ内の作品を非表示",
-  "dp.owned.shown": "ライブラリ内の作品を表示",
   "dp.pager.approximate": "合計は概算です",
   "dp.pager.cached": "{cached} 件取得済み",
   "dp.pager.confirmed": "{age}に更新",
@@ -380,6 +378,8 @@
   "sdl.filter.performer.trans.on": "その他の性別を含む",
   "sdl.filter.scene.cache": "キャッシュ",
   "sdl.filter.scene.cache.cached": "キャッシュ",
+  "sdl.filter.scene.owned.hidden": "ライブラリ内の作品を非表示",
+  "sdl.filter.scene.owned.shown": "ライブラリ内の作品を表示",
   "sdl.filter.scene.release": "公開状態",
   "sdl.filter.scene.release.hidden": "未発売シーンを非表示",
   "sdl.filter.scene.release.released": "発売済みのシーン",
@@ -401,8 +401,7 @@
   "sdl.settings.browsing.cardRibbon.sub.rank": "ランキングに載っている作品。",
   "sdl.settings.browsing.cardRibbon.sub.wanted": "ウォッチ中にした作品。",
   // The two defaults rows. Their controls draw their labels from the filters
-  // they mirror: sdl.filter.scene.state.*, sdl.filter.scene.release.*,
-  // sdl.filter.performer.* and dp.owned.*.
+  // they mirror: sdl.filter.scene.* and sdl.filter.performer.*.
   "sdl.settings.browsing.defaults.performer": "出演者の既定",
   "sdl.settings.browsing.defaults.scene": "シーンの既定",
   // The overview module layout editor. The module names it lists come from

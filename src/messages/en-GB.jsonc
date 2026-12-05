@@ -228,8 +228,6 @@
   "dp.overview.newest": "newest",
   "dp.overview.rank": "#{rank}",
   "dp.overview.scenes": "{n} scenes",
-  "dp.owned.hidden": "Hide in-library scenes",
-  "dp.owned.shown": "Show in-library scenes",
   "dp.pager.approximate": "Total is approximate",
   "dp.pager.cached": "{cached} fetched",
   "dp.pager.confirmed": "refreshed {age}",
@@ -384,6 +382,8 @@
   "sdl.filter.performer.trans.on": "Other genders",
   "sdl.filter.scene.cache": "Cache",
   "sdl.filter.scene.cache.cached": "Cached",
+  "sdl.filter.scene.owned.hidden": "Hide in-library scenes",
+  "sdl.filter.scene.owned.shown": "Show in-library scenes",
   "sdl.filter.scene.release": "Release status",
   "sdl.filter.scene.release.hidden": "Hide unreleased scenes",
   "sdl.filter.scene.release.released": "Released scenes",
@@ -405,8 +405,7 @@
   "sdl.settings.browsing.cardRibbon.sub.rank": "A scene on the ranking.",
   "sdl.settings.browsing.cardRibbon.sub.wanted": "A scene you marked as wanted.",
   // The two defaults rows. Their controls draw their labels from the filters
-  // they mirror: sdl.filter.scene.state.*, sdl.filter.scene.release.*,
-  // sdl.filter.performer.* and dp.owned.*.
+  // they mirror: sdl.filter.scene.* and sdl.filter.performer.*.
   "sdl.settings.browsing.defaults.performer": "Performer defaults",
   "sdl.settings.browsing.defaults.scene": "Scene defaults",
   // The overview module layout editor. The module names it lists come from

@@ -224,8 +224,6 @@
   "dp.overview.newest": "最新",
   "dp.overview.rank": "#{rank}",
   "dp.overview.scenes": "{n} 部",
-  "dp.owned.hidden": "隐藏已入库短片",
-  "dp.owned.shown": "显示已入库短片",
   "dp.pager.approximate": "总数为近似值",
   "dp.pager.cached": "已抓取 {cached} 部",
   "dp.pager.confirmed": "{age}刷新",
@@ -380,6 +378,8 @@
   "sdl.filter.performer.trans.on": "含其他性别",
   "sdl.filter.scene.cache": "缓存",
   "sdl.filter.scene.cache.cached": "已缓存",
+  "sdl.filter.scene.owned.hidden": "隐藏已入库短片",
+  "sdl.filter.scene.owned.shown": "显示已入库短片",
   "sdl.filter.scene.release": "发布状态",
   "sdl.filter.scene.release.hidden": "隐藏未发售短片",
   "sdl.filter.scene.release.released": "已发售短片",
@@ -401,8 +401,7 @@
   "sdl.settings.browsing.cardRibbon.sub.rank": "在排行榜上的影片。",
   "sdl.settings.browsing.cardRibbon.sub.wanted": "标记为想看的影片。",
   // The two defaults rows. Their controls draw their labels from the filters
-  // they mirror: sdl.filter.scene.state.*, sdl.filter.scene.release.*,
-  // sdl.filter.performer.* and dp.owned.*.
+  // they mirror: sdl.filter.scene.* and sdl.filter.performer.*.
   "sdl.settings.browsing.defaults.performer": "演员默认",
   "sdl.settings.browsing.defaults.scene": "场景默认",
   // The overview module layout editor. The module names it lists come from

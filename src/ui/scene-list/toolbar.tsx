@@ -173,7 +173,9 @@ export function FilteredToolbar(props: {
     ? t("sdl.filter.scene.release.hidden")
     : t("sdl.filter.scene.release.shown");
   const ownedLabel = t(
-    props.includeOwned ? "dp.owned.shown" : "dp.owned.hidden"
+    props.includeOwned
+      ? "sdl.filter.scene.owned.shown"
+      : "sdl.filter.scene.owned.hidden"
   );
 
   return (

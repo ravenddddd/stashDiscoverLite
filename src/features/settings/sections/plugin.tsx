@@ -206,7 +206,11 @@ export function PluginSettingsSection(): unknown {
   const sceneDefault = defaultSceneState(settings);
   const perfFilter = defaultPerformerFilter(settings);
   const ownedDefault = settingBool(settings, "showOwned");
-  const ownedLabel = t(ownedDefault ? "dp.owned.shown" : "dp.owned.hidden");
+  const ownedLabel = t(
+    ownedDefault
+      ? "sdl.filter.scene.owned.shown"
+      : "sdl.filter.scene.owned.hidden"
+  );
   const currentAfter = after ?? parseAfterDecision(settings.modalAfter);
 
   return (
