@@ -18,11 +18,6 @@ export interface WhisparrRootFolder {
   freeSpace?: number | null;
 }
 
-export interface WhisparrHealth {
-  type: string;
-  message: string;
-}
-
 export interface WhisparrCheck {
   state: "ok" | "fail";
   /** A message object (`{code, params}`), as the backend builds it. */
@@ -32,7 +27,6 @@ export interface WhisparrCheck {
   version?: string;
   quality_profiles?: WhisparrProfile[];
   root_folders?: WhisparrRootFolder[];
-  health?: WhisparrHealth[];
   mapping?: { path?: string; exists?: boolean; in_library?: boolean };
 }
 

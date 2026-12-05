@@ -50,7 +50,6 @@ const OK = {
   version: "3.6.6",
   quality_profiles: [{ id: 1, name: "HD" }],
   root_folders: [{ path: "/data/whisparr" }],
-  health: [],
   mapping: { path: "/data", exists: true, in_library: true },
 };
 

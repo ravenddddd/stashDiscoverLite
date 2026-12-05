@@ -303,7 +303,6 @@
   "dp.settings.whisparrMapping": "Stash-side path",
   "dp.settings.whisparrMappingHint": "Where Stash sees Whisparr's root folder. It must be inside a Stash library path.",
   "dp.settings.whisparrCheck": "Connection",
-  "dp.settings.whisparrHealth": "Whisparr reports",
   "dp.settings.whisparrNoProfiles": "No quality profiles — create one in Whisparr first",
   "dp.settings.whisparrNoRoots": "No root folders — create one in Whisparr first",
   "dp.settings.whisparrChoose": "Select…",

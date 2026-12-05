@@ -299,7 +299,6 @@
   "dp.settings.whisparrMapping": "Stash 侧路径",
   "dp.settings.whisparrMappingHint": "Stash 看到 Whisparr 根目录的位置，必须在 Stash 的库路径内。",
   "dp.settings.whisparrCheck": "连接",
-  "dp.settings.whisparrHealth": "Whisparr 报告",
   "dp.settings.whisparrNoProfiles": "没有质量配置——请先在 Whisparr 中创建一个",
   "dp.settings.whisparrNoRoots": "没有根目录——请先在 Whisparr 中创建一个",
   "dp.settings.whisparrChoose": "请选择…",

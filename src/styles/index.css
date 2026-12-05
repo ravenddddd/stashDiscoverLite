@@ -1605,14 +1605,6 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
 .sdl-dp-whisparr-mapping .input-control {
   width: min(22rem, 55vw);
 }
-/* Whisparr's own health list, under its connection row. */
-.sdl-dp-whisparr-health {
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--sdl-sx-text);
-  text-align: right;
-}
-
 /* The settings statistics: a native heading row, label/value grids, the bare
    bar strip, the collapsible details and the scraper page's table look. */
 .sdl-setting-head {

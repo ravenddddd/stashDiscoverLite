@@ -123,11 +123,6 @@ def root_folders(cfg, timeout=DEFAULT_TIMEOUT):
     return _list(cfg, "/rootfolder", timeout=timeout)
 
 
-def health(cfg, timeout=DEFAULT_TIMEOUT):
-    """`GET /health`: Whisparr's own warnings, shown but never blocking."""
-    return _list(cfg, "/health", timeout=timeout)
-
-
 def movie_by_stash_id(cfg, stash_id, timeout=DEFAULT_TIMEOUT):
     """The movie Whisparr already holds for a StashDB scene, or None."""
     wanted = urllib.parse.quote(str(stash_id or "").strip(), safe="")

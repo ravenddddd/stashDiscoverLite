@@ -137,7 +137,6 @@ export function WhisparrSettings(): unknown {
     ? check.quality_profiles
     : [];
   const roots = Array.isArray(check?.root_folders) ? check.root_folders : [];
-  const health = Array.isArray(check?.health) ? check.health : [];
   const detail = [serverText(check?.detail), serverText(check?.hint)]
     .filter(Boolean)
     .join(" · ");
@@ -257,15 +256,6 @@ export function WhisparrSettings(): unknown {
               </Button>
             </span>
           </Setting>
-          {health.length ? (
-            <Setting heading={t("dp.settings.whisparrHealth")}>
-              <div className="sdl-dp-whisparr-health">
-                {health.slice(0, 5).map((entry, index) => (
-                  <div key={`${entry.type}-${index}`}>{entry.message}</div>
-                ))}
-              </div>
-            </Setting>
-          ) : null}
         </>
       ) : null}
       {note ? <Setting heading="">{note}</Setting> : null}

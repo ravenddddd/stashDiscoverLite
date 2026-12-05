@@ -299,7 +299,6 @@
   "dp.settings.whisparrMapping": "Stash 側のパス",
   "dp.settings.whisparrMappingHint": "Stash から見た Whisparr のルートフォルダ。Stash のライブラリパス内である必要があります。",
   "dp.settings.whisparrCheck": "接続",
-  "dp.settings.whisparrHealth": "Whisparr からの報告",
   "dp.settings.whisparrNoProfiles": "品質プロファイルがありません。Whisparr で作成してください",
   "dp.settings.whisparrNoRoots": "ルートフォルダがありません。Whisparr で作成してください",
   "dp.settings.whisparrChoose": "選択…",

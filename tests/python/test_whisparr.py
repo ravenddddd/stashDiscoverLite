@@ -2,7 +2,7 @@
 
 The check is also the settings card's options source, so these cases cover
 both what it accepts (version, root folder, mapping) and what it passes back
-(profiles, root folders, health).
+(profiles and root folders).
 """
 
 import json
@@ -34,7 +34,6 @@ def routes(extra=None):
             [{"id": 1, "name": "HD"}, {"id": 2, "name": "4K"}],
         ),
         "/rootfolder": (200, [{"path": "/data/whisparr", "freeSpace": 123}]),
-        "/health": (200, []),
     }
     base.update(extra or {})
     return base
@@ -213,26 +212,6 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(
             outside["detail"]["code"], "whisparr.mappingNotLibrary"
         )
-
-    def test_an_unreadable_health_list_does_not_fail_the_check(self):
-        result = self.run_check(
-            routes({"/health": (500, "boom")})
-        )
-        self.assertEqual(result["state"], "ok")
-        self.assertEqual(result["health"], [])
-
-    def test_health_warnings_are_shown(self):
-        result = self.run_check(
-            routes(
-                {
-                    "/health": (
-                        200,
-                        [{"type": "warning", "message": "No indexers"}],
-                    )
-                }
-            )
-        )
-        self.assertEqual(result["health"][0]["message"], "No indexers")
 
     def test_a_key_rejection_is_a_failure_with_a_hint(self):
         result = self.run_check(

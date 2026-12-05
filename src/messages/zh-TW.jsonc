@@ -299,7 +299,6 @@
   "dp.settings.whisparrMapping": "Stash 端路徑",
   "dp.settings.whisparrMappingHint": "Stash 看到 Whisparr 根目錄的位置，必須在 Stash 的媒體庫路徑內。",
   "dp.settings.whisparrCheck": "連線",
-  "dp.settings.whisparrHealth": "Whisparr 回報",
   "dp.settings.whisparrNoProfiles": "沒有品質設定——請先在 Whisparr 中建立一個",
   "dp.settings.whisparrNoRoots": "沒有根目錄——請先在 Whisparr 中建立一個",
   "dp.settings.whisparrChoose": "請選擇…",

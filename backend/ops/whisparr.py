@@ -77,7 +77,6 @@ def test(ctx):
         "version": "",
         "quality_profiles": [],
         "root_folders": [],
-        "health": [],
         "mapping": _mapping(ctx, values["stash_path"]),
     }
     if not values["url"] or not values["key"]:
@@ -93,12 +92,6 @@ def test(ctx):
     except PluginError as exc:
         result["detail"], result["hint"] = _message(exc)
         return result
-    try:
-        # Whisparr's own warnings are shown, never a reason to fail the check.
-        health = whisparr_service.health(cfg, timeout=timeout)
-    except Exception:  # noqa: BLE001 - an unreadable health list is not fatal
-        health = []
-
     version = str(system.get("version") or "")
     result["version"] = version
     result["quality_profiles"] = [
@@ -109,14 +102,6 @@ def test(ctx):
         {"path": str(entry.get("path") or ""), "freeSpace": entry.get("freeSpace")}
         for entry in roots
     ]
-    result["health"] = [
-        {
-            "type": str(entry.get("type") or ""),
-            "message": str(entry.get("message") or ""),
-        }
-        for entry in health
-    ]
-
     if not version.startswith("3."):
         result["detail"] = message(
             "whisparr.versionUnsupported", version=version or "?"
