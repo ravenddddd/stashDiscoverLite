@@ -8,14 +8,21 @@ vi.mock("@/api/indexers", () => ({
 
 const settings = vi.hoisted(() => ({
   value: {} as Record<string, unknown>,
+  listeners: new Set<() => void>(),
 }));
 const writePluginSetting = vi.hoisted(() =>
   vi.fn(async (key: string, value: unknown) => {
     settings.value = { ...settings.value, [key]: value };
+    for (const listener of settings.listeners) listener();
   })
 );
 vi.mock("@/config/plugin-settings", () => ({
   readPluginSettings: async () => settings.value,
+  pluginSettingsSnapshot: () => settings.value,
+  subscribePluginSettings: (listener: () => void) => {
+    settings.listeners.add(listener);
+    return () => settings.listeners.delete(listener);
+  },
   writePluginSetting: (...args: [string, unknown]) =>
     writePluginSetting(...args),
 }));

@@ -94,6 +94,32 @@ class CategoriesTest(unittest.TestCase):
         self.assertEqual(result["defaultPath"], "/downloads")
 
 
+class TokenAuthTest(unittest.TestCase):
+    def test_a_token_is_a_bearer_header_without_login(self):
+        with mock.patch.object(qbittorrent, "_login") as login, mock.patch.object(
+            qbittorrent.net, "request", return_value=(200, "[]", {})
+        ) as request:
+            qbittorrent.statuses(
+                "http://qb:8080", "u", "p", token="qbt_abc123"
+            )
+        login.assert_not_called()
+        self.assertEqual(
+            request.call_args.kwargs["headers"]["Authorization"],
+            "Bearer qbt_abc123",
+        )
+        self.assertNotIn("Cookie", request.call_args.kwargs["headers"])
+
+    def test_credentials_still_use_the_session_cookie(self):
+        with mock.patch.object(
+            qbittorrent, "_login", return_value="SID=1"
+        ) as login, mock.patch.object(
+            qbittorrent.net, "request", return_value=(200, "[]", {})
+        ) as request:
+            qbittorrent.statuses("http://qb:8080", "u", "p")
+        login.assert_called_once_with("http://qb:8080", "u", "p")
+        self.assertEqual(request.call_args.kwargs["headers"], {"Cookie": "SID=1"})
+
+
 class VersionTest(unittest.TestCase):
     def test_the_application_version_is_read_and_trimmed(self):
         with mock.patch.object(

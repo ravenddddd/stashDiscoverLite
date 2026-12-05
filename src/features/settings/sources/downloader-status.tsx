@@ -10,12 +10,14 @@
  *
  * qBittorrent bans an IP after repeated failed logins, so the row starts
  * paused there; Transmission carries no such risk but uses the same
- * manual-reset shape so the switch rows read alike.
+ * manual-reset shape so the switch rows read alike. The manual test now lives
+ * in the settings dialog, which arms this row's check on success; a row
+ * without its own test button reads an unarmed check as failed.
  */
 import { downloaderCheck } from "@/api/downloader";
 import { downloaderSpec } from "@/config/downloaders";
 import { t } from "@/lib/i18n";
-import { autoFingerprint } from "./auto-check";
+import { autoFingerprint, downloaderFingerprintParts } from "./auto-check";
 import { ConnectionStatus } from "./connection-status";
 import { useAutoCheck } from "./use-auto-check";
 import { React } from "@/ui/react";
@@ -28,11 +30,26 @@ export function DownloaderStatus(props: {
   password: string;
   /** The integration switch, after its "configured means on" fallback. */
   on: boolean;
+  /** qBittorrent's auth choice and key; ignored by the other providers. */
+  authMode?: string;
+  token?: string;
+  /** Whether this surface draws the manual test button (the row does not). */
+  manual?: boolean;
 }): unknown {
   const spec = downloaderSpec(props.type);
+  // The auth pair only exists on qBittorrent; a surface that does not know
+  // them keeps the four-value fingerprint the row used before.
+  const values = downloaderFingerprintParts(
+    props.type,
+    props.url,
+    props.username,
+    props.password,
+    props.authMode,
+    props.token
+  );
   const { armed, settle } = useAutoCheck(
     spec?.id ?? props.type,
-    autoFingerprint([props.type, props.url, props.username, props.password])
+    autoFingerprint(values)
   );
   const missingCode =
     spec?.id === "transmission" ? "transmission.missing" : "downloader.missing";
@@ -43,15 +60,15 @@ export function DownloaderStatus(props: {
       enabled={props.on}
       ready={!!spec && !!props.url.trim()}
       missingDetail={{ code: missingCode }}
-      cacheKey={[props.type, props.url, props.username, props.password].join(
-        "\n"
-      )}
+      cacheKey={values.join("\n")}
       check={() =>
         downloaderCheck({
           type: props.type,
           url: props.url,
           username: props.username,
           password: props.password,
+          ...(props.authMode ? { authMode: props.authMode } : {}),
+          ...(props.token ? { token: props.token } : {}),
         })
       }
       labels={{
@@ -60,8 +77,13 @@ export function DownloaderStatus(props: {
         fail: t("dp.settings.checkFail"),
       }}
       auto={armed}
-      manualLabel={t("dp.settings.checkNow")}
-      pausedLabel={t("dp.settings.checkPaused")}
+      manualLabel={
+        props.manual === false ? undefined : t("dp.settings.checkNow")
+      }
+      pausedLabel={
+        props.manual === false ? undefined : t("dp.settings.checkPaused")
+      }
+      failWhenPaused={props.manual === false}
       onResult={settle}
       className="sdl-dp-downloader-state"
     />

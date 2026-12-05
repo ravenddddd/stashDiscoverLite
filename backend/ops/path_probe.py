@@ -50,6 +50,7 @@ def run(ctx):
         return _failure("not_configured", provider=provider)
     if not url:
         return _failure("not_configured", provider=provider)
+    key = downloader.token(cfg)
 
     # A profile carries the downloader-side path (its category's save path);
     # the old settings row leaves it blank and uses the default save path.
@@ -58,9 +59,13 @@ def run(ctx):
     ).strip()
     if not downloader_path:
         try:
-            downloader_path = downloader.provider_module(
-                provider
-            ).default_save_path(url, username, password)
+            downloader_path = downloader.with_token(
+                downloader.provider_module(provider).default_save_path,
+                url,
+                username,
+                password,
+                token=key,
+            )
         except Exception as exc:  # noqa: BLE001 - the answer says why
             return _failure(
                 "unreachable", provider=provider, detail=str(exc)[:200]
@@ -111,8 +116,13 @@ def run(ctx):
         entries = None
         for attempt in range(LIST_ATTEMPTS):
             try:
-                entries = downloader.provider_module(provider).list_directory(
-                    url, username, password, downloader_path
+                entries = downloader.with_token(
+                    downloader.provider_module(provider).list_directory,
+                    url,
+                    username,
+                    password,
+                    downloader_path,
+                    token=key,
                 )
                 break
             except Exception as exc:  # noqa: BLE001

@@ -180,9 +180,9 @@ export function WhisparrDialog(props: {
   const badge = testing
     ? { variant: "info", text: t("dp.settings.checkChecking") }
     : !check
-      ? { variant: "secondary", text: t("dp.settings.whisparrStatusUntested") }
+      ? { variant: "secondary", text: t("dp.settings.statusUntested") }
       : stale
-        ? { variant: "warning", text: t("dp.settings.whisparrStatusUntested") }
+        ? { variant: "warning", text: t("dp.settings.statusUntested") }
         : check.state === "ok"
           ? { variant: "success", text: t("dp.settings.whisparrStatusOk") }
           : { variant: "danger", text: t("dp.settings.checkFail") };

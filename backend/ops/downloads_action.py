@@ -42,13 +42,22 @@ def run(ctx):
         torrent = str(row["torrent_hash"] or row["torrent_id"] or "").strip()
         if not torrent:
             raise PluginError("downloads.actionUntracked")
+        token = downloader.provider_token(ctx.config, provider)
 
         if action == "remove":
-            module.remove(*endpoint, [torrent], delete_files=delete_files)
+            downloader.with_token(
+                module.remove,
+                *endpoint,
+                [torrent],
+                delete_files=delete_files,
+                token=token,
+            )
             downloads.clear(conn, scene_key)
             return {"action": action, "removed": True}
 
-        getattr(module, action)(*endpoint, [torrent])
+        downloader.with_token(
+            getattr(module, action), *endpoint, [torrent], token=token
+        )
         downloads.update(
             conn,
             scene_key,

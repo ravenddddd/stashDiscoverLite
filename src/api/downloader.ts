@@ -11,6 +11,8 @@ export interface DownloaderCheck {
   /** A message object (`{code, params}`) or a third-party body, as-is. */
   detail?: ServerText;
   hint?: ServerText;
+  /** qBittorrent's application version, when the probe could read it. */
+  version?: string;
   checked_at?: number;
 }
 
@@ -19,6 +21,8 @@ export function downloaderCheck(input: {
   url: string;
   username: string;
   password: string;
+  authMode?: string;
+  token?: string;
   timeout?: number;
 }): Promise<DownloaderCheck> {
   return runPluginOp<DownloaderCheck>({
@@ -27,6 +31,8 @@ export function downloaderCheck(input: {
     url: input.url,
     username: input.username,
     password: input.password,
+    auth_mode: input.authMode,
+    token: input.token,
     timeout: input.timeout,
   });
 }

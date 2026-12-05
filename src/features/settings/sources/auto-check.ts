@@ -44,6 +44,24 @@ export function autoFingerprint(parts: readonly string[]): string {
   return (hash >>> 0).toString(36);
 }
 
+/**
+ * The values a downloader's check depends on, in one order. The row and the
+ * settings dialog both arm the same breaker, so they must hash the same list.
+ */
+export function downloaderFingerprintParts(
+  type: string,
+  url: string,
+  username: string,
+  password: string,
+  authMode?: string,
+  token?: string
+): string[] {
+  const parts = [type, url, username, password];
+  if (authMode) parts.push(authMode);
+  if (token) parts.push(token);
+  return parts;
+}
+
 /** The stored state, or null when the key is absent or malformed. */
 export function readAutoCheck(
   settings: Record<string, unknown> | null | undefined,

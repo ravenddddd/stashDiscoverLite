@@ -8,14 +8,21 @@ vi.mock("@/api/downloader", () => ({
 
 const settings = vi.hoisted(() => ({
   value: {} as Record<string, unknown>,
+  listeners: new Set<() => void>(),
 }));
 const writePluginSetting = vi.hoisted(() =>
   vi.fn(async (key: string, value: unknown) => {
     settings.value = { ...settings.value, [key]: value };
+    for (const listener of settings.listeners) listener();
   })
 );
 vi.mock("@/config/plugin-settings", () => ({
   readPluginSettings: async () => settings.value,
+  pluginSettingsSnapshot: () => settings.value,
+  subscribePluginSettings: (listener: () => void) => {
+    settings.listeners.add(listener);
+    return () => settings.listeners.delete(listener);
+  },
   writePluginSetting: (...args: [string, unknown]) =>
     writePluginSetting(...args),
 }));
@@ -61,7 +68,14 @@ const FAIL = {
   detail: { code: "common.unreachable", params: { host: "qb:8080" } },
 };
 
-const props = {
+const props: {
+  type: string;
+  url: string;
+  username: string;
+  password: string;
+  on: boolean;
+  manual?: boolean;
+} = {
   type: "qbittorrent",
   url: "http://qb:8080",
   username: "u",
@@ -126,6 +140,18 @@ describe("the downloader switch row's check", () => {
   it("draws nothing while the integration is off", () => {
     const view = mount({ on: false });
     expect(view.container.textContent).toBe("");
+    expect(downloaderCheck).not.toHaveBeenCalled();
+  });
+
+  it("reads a disarmed check as failed when it has no test button", async () => {
+    downloaderCheck.mockResolvedValue(OK);
+    const view = mount({ manual: false });
+
+    await settle();
+    await advance();
+
+    expect(badge(view)).toBe("No connection");
+    expect(button(view)).toBeNull();
     expect(downloaderCheck).not.toHaveBeenCalled();
   });
 

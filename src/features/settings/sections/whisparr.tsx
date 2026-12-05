@@ -88,7 +88,7 @@ export function WhisparrSettings(): unknown {
     : !check
       ? {
           variant: "secondary",
-          text: t("dp.settings.whisparrStatusUntested"),
+          text: t("dp.settings.statusUntested"),
           tip: "",
         }
       : check.state === "ok"

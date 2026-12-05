@@ -36,6 +36,10 @@ __all__ = [
     "spec_for",
     "stopped",
     "torrent_hash_from_source",
+    "auth_mode",
+    "provider_token",
+    "token",
+    "with_token",
 ]
 
 
@@ -80,9 +84,46 @@ def push(cfg, source, savepath="", options=None):
     labels and keeps the per-scene folder.
     """
     url, username, password = endpoint(cfg)
-    return provider(cfg).push(
-        url, username, password, source, savepath, options
+    return with_token(
+        provider(cfg).push,
+        url,
+        username,
+        password,
+        source,
+        savepath,
+        options,
+        token=token(cfg),
     )
+
+
+def auth_mode(cfg):
+    """The selected downloader's auth mode; only qBittorrent has a choice."""
+    return str((cfg or {}).get("qbittorrentAuthMode") or "credential").strip().lower()
+
+
+def provider_token(cfg, name):
+    """The API key a named provider uses, or "" when it signs in by cookie."""
+    if str(name or "").strip().lower() != "qbittorrent":
+        return ""
+    if auth_mode(cfg) != "token":
+        return ""
+    return str((cfg or {}).get("qbittorrentToken") or "").strip()
+
+
+def token(cfg):
+    """The selected provider's API key, or ""."""
+    return provider_token(cfg, name(cfg))
+
+
+def with_token(call, *args, token="", **kwargs):
+    """Call a provider function with an API key only when it has one.
+
+    Transmission signs in with Basic auth and has no key; passing an empty
+    argument there would be noise, so the call stays two-argument.
+    """
+    if token:
+        kwargs["token"] = token
+    return call(*args, **kwargs)
 
 
 def categories(cfg):
@@ -90,17 +131,24 @@ def categories(cfg):
     found = spec_for(cfg)
     url, username, password = endpoint(cfg)
     module = provider(cfg)
+    key = token(cfg)
     if not found["caps"]["categories"]:
         result = {
             "categories": [],
-            "defaultPath": module.default_save_path(url, username, password),
+            "defaultPath": with_token(
+                module.default_save_path, url, username, password, token=key
+            ),
         }
     else:
-        result = module.categories(url, username, password)
+        result = with_token(
+            module.categories, url, username, password, token=key
+        )
     reader = getattr(module, "version", None)
     if reader is not None:
         try:
-            result["version"] = reader(url, username, password)
+            result["version"] = with_token(
+                reader, url, username, password, token=key
+            )
         except Exception:  # noqa: BLE001 - the version only gates two switches
             result["version"] = ""
     return result
@@ -155,7 +203,13 @@ def default_save_path(cfg):
     """The configured provider's default save path, or "" when unreadable."""
     url, username, password = endpoint(cfg)
     try:
-        return provider(cfg).default_save_path(url, username, password)
+        return with_token(
+            provider(cfg).default_save_path,
+            url,
+            username,
+            password,
+            token=token(cfg),
+        )
     except Exception:
         return ""
 

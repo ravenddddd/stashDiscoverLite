@@ -53,21 +53,28 @@ def _login(base_url, username, password):
     )
 
 
-def statuses(base_url, username, password, hashes=None):
+def _auth_headers(base_url, username, password, token=""):
+    """The auth the request carries: an API key, or a session cookie."""
+    if token:
+        return {"Authorization": "Bearer " + token}
+    return {"Cookie": _login(base_url, username, password)}
+
+
+def statuses(base_url, username, password, hashes=None, token=""):
     """The torrents' current state, one dict each (`/torrents/info`).
 
     `hashes` narrows the answer to the torrents the ledger tracks; without it
     the whole list comes back, which is what an untracked row needs to be
     claimed by save path or name.
     """
-    cookie = _login(base_url, username, password)
+    headers = _auth_headers(base_url, username, password, token)
     query = ""
     wanted = [str(item) for item in (hashes or []) if str(item or "").strip()]
     if wanted:
         query = "?hashes=" + "|".join(wanted)
     status, body, _ = net.request(
         f"{base_url}/api/v2/torrents/info{query}",
-        headers={"Cookie": cookie},
+        headers=headers,
         timeout=15,
     )
     if status != 200:
@@ -79,7 +86,7 @@ def statuses(base_url, username, password, hashes=None):
     return [item for item in data or [] if isinstance(item, dict)]
 
 
-def list_directory(base_url, username, password, path):
+def list_directory(base_url, username, password, path, token=""):
     """The entries under a folder, as the client sees them.
 
     qBittorrent exposes this for its own save-path picker; it is the only way
@@ -87,11 +94,11 @@ def list_directory(base_url, username, password, path):
     needs exactly that. Older builds (and some reverse proxies) may not have
     the endpoint at all.
     """
-    cookie = _login(base_url, username, password)
+    headers = _auth_headers(base_url, username, password, token)
     query = urllib.parse.urlencode({"dirPath": path, "mode": "all"})
     status, body, _ = net.request(
         f"{base_url}/api/v2/app/getDirectoryContent?{query}",
-        headers={"Cookie": cookie},
+        headers=headers,
         timeout=15,
     )
     if status == 404:
@@ -105,17 +112,17 @@ def list_directory(base_url, username, password, path):
     return [str(item) for item in data or [] if isinstance(item, str)]
 
 
-def default_save_path(base_url, username, password):
+def default_save_path(base_url, username, password, token=""):
     """The instance's default save path, or "" when it cannot be read.
 
     The push uses it as the base of the per-scene folder; a failure here only
     costs the exact save-path match, not the push.
     """
     try:
-        cookie = _login(base_url, username, password)
+        headers = _auth_headers(base_url, username, password, token)
         status, body, _ = net.request(
             f"{base_url}/api/v2/app/preferences",
-            headers={"Cookie": cookie},
+            headers=headers,
             timeout=10,
         )
         data = json.loads(body) if status == 200 else None
@@ -124,21 +131,21 @@ def default_save_path(base_url, username, password):
         return ""
 
 
-def _control(base_url, username, password, paths, form):
+def _control(base_url, username, password, paths, form, token=""):
     """One torrents call, trying each path qBittorrent has named it by.
 
     qBittorrent 5 renamed pause/resume to stop/start; 4.x only knows the old
     names, so the first 404 moves on to the next. Any other failure is the
     client's answer and is reported as it came.
     """
-    cookie = _login(base_url, username, password)
+    headers = _auth_headers(base_url, username, password, token)
     status, body = 0, ""
     for path in paths:
         status, body, _ = net.request(
             f"{base_url}/api/v2/torrents/{path}",
             method="POST",
             data=form,
-            headers={"Cookie": cookie},
+            headers=headers,
             timeout=15,
         )
         if status == 200:
@@ -148,27 +155,37 @@ def _control(base_url, username, password, paths, form):
     raise PluginError("qb.actionFailed", status=status, detail=(body or "")[:100])
 
 
-def pause(base_url, username, password, hashes):
+def pause(base_url, username, password, hashes, token=""):
     return _control(
-        base_url, username, password, ("stop", "pause"), _hashes_form(hashes)
+        base_url,
+        username,
+        password,
+        ("stop", "pause"),
+        _hashes_form(hashes),
+        token,
     )
 
 
-def resume(base_url, username, password, hashes):
+def resume(base_url, username, password, hashes, token=""):
     return _control(
-        base_url, username, password, ("start", "resume"), _hashes_form(hashes)
+        base_url,
+        username,
+        password,
+        ("start", "resume"),
+        _hashes_form(hashes),
+        token,
     )
 
 
-def remove(base_url, username, password, hashes, delete_files=False):
+def remove(base_url, username, password, hashes, delete_files=False, token=""):
     form = _hashes_form(hashes)
     form["deleteFiles"] = "true" if delete_files else "false"
-    cookie = _login(base_url, username, password)
+    headers = _auth_headers(base_url, username, password, token)
     status, body, _ = net.request(
         f"{base_url}/api/v2/torrents/delete",
         method="POST",
         data=form,
-        headers={"Cookie": cookie},
+        headers=headers,
         timeout=15,
     )
     if status != 200:
@@ -216,7 +233,7 @@ def _added(status, body):
     return accepted, added
 
 
-def push(base_url, username, password, source, savepath="", options=None):
+def push(base_url, username, password, source, savepath="", options=None, token=""):
     """Add one torrent; raises PluginError unless qBittorrent accepted it.
 
     `options` is the resolved download policy's qB half: the category (the
@@ -227,7 +244,7 @@ def push(base_url, username, password, source, savepath="", options=None):
     leave it to the caller to find the torrent afterwards.
     """
     options = options or {}
-    cookie = _login(base_url, username, password)
+    headers = _auth_headers(base_url, username, password, token)
 
     form_data = {"urls": source, "autoTMM": "true"}
     category = str(options.get("category") or "").strip()
@@ -254,7 +271,7 @@ def push(base_url, username, password, source, savepath="", options=None):
         f"{base_url}/api/v2/torrents/add",
         method="POST",
         data=form_data,
-        headers={"Cookie": cookie},
+        headers=headers,
         timeout=15,
     )
     accepted, added = _added(status, body)
@@ -266,32 +283,32 @@ def push(base_url, username, password, source, savepath="", options=None):
     return {"hash": added}
 
 
-def version(base_url, username, password):
+def version(base_url, username, password, token=""):
     """The instance's application version, e.g. "v4.6.2"; "" if unreadable.
 
     The policy editor reads it to decide whether the sequential-download
     switches exist on this build; an unknown version leaves them enabled.
     """
-    cookie = _login(base_url, username, password)
+    headers = _auth_headers(base_url, username, password, token)
     status, body, _ = net.request(
         f"{base_url}/api/v2/app/version",
-        headers={"Cookie": cookie},
+        headers=headers,
         timeout=10,
     )
     return body.strip() if status == 200 else ""
 
 
-def categories(base_url, username, password):
+def categories(base_url, username, password, token=""):
     """The instance's categories: [{name, savePath}], and its default path.
 
     qBittorrent keeps a category's download path; the profile editor reads
     this to show where the files will land. A category may carry an empty
     path, in which case the default save path is what autoTMM uses.
     """
-    cookie = _login(base_url, username, password)
+    headers = _auth_headers(base_url, username, password, token)
     status, body, _ = net.request(
         f"{base_url}/api/v2/torrents/categories",
-        headers={"Cookie": cookie},
+        headers=headers,
         timeout=10,
     )
     rows = []
@@ -315,20 +332,20 @@ def categories(base_url, username, password):
     }
 
 
-def remove_tags(base_url, username, password, hashes, tags):
+def remove_tags(base_url, username, password, hashes, tags, token=""):
     """Removes tags from the named torrents; the tags stay in qB's list until
     no torrent uses them."""
     names = [str(tag) for tag in (tags or []) if str(tag or "").strip()]
     if not hashes or not names:
         return False
-    cookie = _login(base_url, username, password)
+    headers = _auth_headers(base_url, username, password, token)
     form = _hashes_form(hashes)
     form["tags"] = ",".join(names)
     status, _body, _ = net.request(
         f"{base_url}/api/v2/torrents/removeTags",
         method="POST",
         data=form,
-        headers={"Cookie": cookie},
+        headers=headers,
         timeout=10,
     )
     return 200 <= status < 300

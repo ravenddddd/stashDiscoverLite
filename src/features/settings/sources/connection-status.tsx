@@ -128,6 +128,8 @@ export function ConnectionStatus(props: {
   manualLabel?: string;
   /** The badge's word while automatic checks wait for a manual test. */
   pausedLabel?: string;
+  /** Draw the paused state as a failure (a row without its own test button). */
+  failWhenPaused?: boolean;
   /** Every answer, and whether the reader asked for it. */
   onResult?(result: ConnectionResult, manual: boolean): void;
   className?: string;
@@ -244,16 +246,21 @@ export function ConnectionStatus(props: {
 
   if (!props.enabled) return null;
 
+  const paused = phase === "paused" && props.failWhenPaused !== true;
   const label =
     phase === "checking"
       ? props.labels.checking
       : phase === "ok"
         ? props.labels.ok
-        : phase === "paused"
+        : paused
           ? (props.pausedLabel ?? t("dp.settings.checkPaused"))
           : props.labels.fail;
   const variant =
-    phase === "ok" ? "success" : phase === "fail" ? "danger" : "secondary";
+    phase === "ok"
+      ? "success"
+      : phase === "fail" || (phase === "paused" && !paused)
+        ? "danger"
+        : "secondary";
   const title = result
     ? [serverText(result.detail), serverText(result.hint)]
         .filter(Boolean)

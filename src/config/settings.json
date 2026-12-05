@@ -109,6 +109,12 @@
     "qbittorrentUrl": { "type": "string", "default": "" },
     "qbittorrentUsername": { "type": "string", "default": "" },
     "qbittorrentPassword": { "type": "string", "default": "", "secret": true },
+    "qbittorrentAuthMode": {
+      "type": "string",
+      "default": "credential",
+      "values": ["credential", "token"]
+    },
+    "qbittorrentToken": { "type": "string", "default": "", "secret": true },
     "transmissionUrl": { "type": "string", "default": "" },
     "transmissionUsername": { "type": "string", "default": "" },
     "transmissionPassword": { "type": "string", "default": "", "secret": true },

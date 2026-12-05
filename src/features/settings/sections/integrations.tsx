@@ -21,11 +21,13 @@ import {
   settingValue,
 } from "@/config/settings-registry";
 import { t } from "@/lib/i18n";
+import { Button } from "@/native/stash";
 import { React } from "@/ui/react";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { IndexerStatus } from "../sources/indexer-status";
 import { DownloaderStatus } from "../sources/downloader-status";
 import { DownloadPoliciesSetting } from "../download-policies";
+import { DownloaderDialog } from "../downloader-dialog";
 import { Select, TextSetting } from "./controls";
 import { useSettingsForm } from "./form";
 import { WhisparrSettings } from "./whisparr";
@@ -60,9 +62,16 @@ export function IntegrationSettingsSection(): unknown {
   const downloaderUrl = downloader ? text(downloader.url) : "";
   const downloaderUsername = downloader ? text(downloader.user) : "";
   const downloaderPassword = downloader ? text(downloader.pass) : "";
+  const downloaderAuthMode =
+    downloaderKind === "qbittorrent"
+      ? text("qbittorrentAuthMode") || "credential"
+      : "credential";
+  const downloaderToken =
+    downloaderKind === "qbittorrent" ? text("qbittorrentToken") : "";
   const downloaderOn = (): boolean =>
     !!downloaderSpecFound &&
     enabled("downloaderEnabled", Boolean(downloaderUrl.trim()));
+  const [downloaderOpen, setDownloaderOpen] = React.useState(false);
 
   return (
     <SettingSection heading={t("dp.settings.integrations")}>
@@ -120,7 +129,7 @@ export function IntegrationSettingsSection(): unknown {
       ) : null}
       <Setting
         heading={t("dp.settings.downloader")}
-        sub={t("dp.settings.downloaderHint")}
+        sub={t("dp.settings.downloader.hint")}
       >
         {loaded ? (
           <span className="sdl-dp-setting-controls">
@@ -128,9 +137,25 @@ export function IntegrationSettingsSection(): unknown {
               url={downloaderUrl}
               username={downloaderUsername}
               password={downloaderPassword}
+              authMode={
+                downloaderKind === "qbittorrent"
+                  ? downloaderAuthMode
+                  : undefined
+              }
+              token={
+                downloaderKind === "qbittorrent" ? downloaderToken : undefined
+              }
               type={downloaderKind}
               on={downloaderOn()}
+              manual={false}
             />
+            <Button
+              variant="secondary"
+              disabled={!downloaderSpecFound}
+              onClick={() => setDownloaderOpen(true)}
+            >
+              {t("dp.settings.downloader.settings")}
+            </Button>
             {/* Same shape as the indexer's: the provider is the switch, and
                 off keeps the stored pair for the next time it is on. */}
             <Select
@@ -152,28 +177,16 @@ export function IntegrationSettingsSection(): unknown {
           </span>
         ) : null}
       </Setting>
-      {loaded && downloaderOn() ? (
-        <>
-          <Setting heading={t("dp.settings.downloaderUrl")}>
-            <TextSetting
-              value={downloaderUrl}
-              onApply={(next) => downloader && save(downloader.url, next)}
-            />
-          </Setting>
-          <Setting heading={t("dp.settings.downloaderUser")}>
-            <TextSetting
-              value={downloaderUsername}
-              onApply={(next) => downloader && save(downloader.user, next)}
-            />
-          </Setting>
-          <Setting heading={t("dp.settings.downloaderPass")}>
-            <TextSetting
-              value={downloaderPassword}
-              secret
-              onApply={(next) => downloader && save(downloader.pass, next)}
-            />
-          </Setting>
-        </>
+      {downloaderOpen && loaded && downloaderSpecFound ? (
+        <DownloaderDialog
+          settings={settings}
+          kind={downloaderKind}
+          onClose={() => setDownloaderOpen(false)}
+          onSave={(patch) => {
+            saveMany(patch);
+            setDownloaderOpen(false);
+          }}
+        />
       ) : null}
       {/* Both policy rows (the chooser switch and "Download policies…") are
           part of the downloader's own configuration; with it switched off

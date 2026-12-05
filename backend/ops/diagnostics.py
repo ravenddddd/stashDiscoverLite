@@ -177,19 +177,45 @@ def prowlarr_probe(url, key, timeout=8):
     )
 
 
-def qbittorrent_probe(url, user, password, timeout=8):
+def qbittorrent_probe(url, user, password, timeout=8, token=""):
     """The qBittorrent WebUI login check, shared by the manual and auto tests.
 
-    `(ok, detail, hint)`. The login follows the WebUI API across the versions
-    the docs name: qBittorrent >= 5.0 answers the login with 200 "Ok." or, on
-    5.3+, 204 with an empty body; both carry the session cookie (SID, then
-    QBT_SID_<port>). Only one side of the auth is supported here: username and
-    password. The API-key scheme (5.2+) is deliberately not tried.
+    `(ok, detail, hint)`. Credentials follow the cookie login across versions;
+    an API key (5.2+) is stateless and is sent as `Authorization: Bearer`.
     """
     url = (url or "").strip().rstrip("/")
     if not url:
         return False, message("downloader.missing"), None
     host = _host_of(url)
+    if token:
+        status, body, _ = net.request(
+            f"{url}/api/v2/app/version",
+            headers={"Authorization": "Bearer " + token},
+            timeout=timeout,
+        )
+        if status in (401, 403):
+            return (
+                False,
+                message("qb.loginRefused", status=status),
+                message("qb.loginRefusedHint"),
+            )
+        if status == 0:
+            return (
+                False,
+                message("common.unreachable", host=host),
+                _body_hint(body),
+            )
+        if status != 200:
+            return (
+                False,
+                message("qb.loginFailed", status=status, detail=body[:100]),
+                None,
+            )
+        return (
+            True,
+            message("qb.ready", host=host, version=body.strip() or "?"),
+            None,
+        )
     status, body, headers = net.request(
         f"{url}/api/v2/auth/login", method="POST",
         data={"username": user, "password": password}, timeout=timeout,
@@ -225,7 +251,7 @@ def qbittorrent_probe(url, user, password, timeout=8):
     return True, message("qb.ready", host=host, version=version), None
 
 
-def transmission_probe(url, user, password, timeout=8):
+def transmission_probe(url, user, password, timeout=8, token=""):
     """Transmission's `session-get`, shared by the manual and auto tests.
 
     `(ok, detail, hint)`. The RPC handshake happens inside `transmission.call`;
@@ -355,6 +381,7 @@ def downloader_check(ctx):
     kind = pick("type", "downloaderType", "qbittorrent").strip().lower()
     found = downloader_specs.SPECS.get(kind)
     timeout = _timeout(ctx.raw_arg("timeout", 8))
+    token = ""
     if not kind:
         ok, detail, hint = False, message("downloader.notConfigured"), None
     elif found is None:
@@ -369,16 +396,31 @@ def downloader_check(ctx):
             "transmission": transmission_probe,
         }
         probe = probes[found["probe"]]
+        token = ""
+        if kind == "qbittorrent" and (
+            pick("auth_mode", "qbittorrentAuthMode", "credential")
+            .strip()
+            .lower()
+            == "token"
+        ):
+            token = pick("token", "qbittorrentToken").strip()
         ok, detail, hint = probe(
             pick("url", found["url_key"]),
             pick("username", found["user_key"]),
             pick("password", found["password_key"]),
             timeout=timeout,
+            token=token,
         )
+    # The probe already read the version as part of its answer; do not ask a
+    # second time (and do not make a token-only setup depend on a login).
+    version = ""
+    if kind == "qbittorrent" and ok and isinstance(detail, dict):
+        version = str(((detail.get("params") or {}).get("version") or ""))
     return {
         "mode": "test_downloader",
         "state": "ok" if ok else "fail",
         "detail": detail,
         "hint": hint,
+        "version": version,
         "checked_at": int(time.time() * 1000),
     }

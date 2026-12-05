@@ -401,6 +401,23 @@ class QbittorrentCheckTest(unittest.TestCase):
         self.assertIn("/api/v2/auth/login", request.call_args_list[0][0][0])
         self.assertIn("/api/v2/app/version", request.call_args_list[1][0][0])
 
+    def test_an_api_key_skips_the_login_and_carries_the_version(self):
+        from backend.ops import diagnostics
+
+        responses = [(200, "v5.2.0", {}), (200, "v5.2.0", {})]
+        ctx = self.Ctx({"auth_mode": "token", "token": "qbt_abc123"})
+        with mock.patch.object(
+            diagnostics.net, "request", side_effect=responses
+        ) as request:
+            result = diagnostics.downloader_check(ctx)
+        self.assertEqual(result["state"], "ok")
+        self.assertEqual(result["version"], "v5.2.0")
+        first = request.call_args_list[0]
+        self.assertNotIn("/api/v2/auth/login", first[0][0])
+        self.assertEqual(
+            first.kwargs["headers"]["Authorization"], "Bearer qbt_abc123"
+        )
+
     def test_a_refused_login_is_a_failure(self):
         from backend.ops import diagnostics
 

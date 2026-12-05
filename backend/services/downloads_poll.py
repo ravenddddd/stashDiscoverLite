@@ -330,9 +330,20 @@ def refresh(conn, cfg, stash=None, running=None):
             continue
         hashes = [row["torrent_hash"] for row in group if row["torrent_hash"]]
         untracked = [row for row in group if not row["torrent_hash"]]
+        token = downloader.provider_token(cfg, provider)
         try:
-            tracked = module.statuses(*endpoint, hashes) if hashes else []
-            recent = module.statuses(*endpoint) if untracked else []
+            tracked = (
+                downloader.with_token(
+                    module.statuses, *endpoint, hashes, token=token
+                )
+                if hashes
+                else []
+            )
+            recent = (
+                downloader.with_token(module.statuses, *endpoint, token=token)
+                if untracked
+                else []
+            )
         except Exception as exc:  # a provider down is not a ledger change
             log.warn("downloads: {} poll failed: {}".format(provider, exc))
             continue

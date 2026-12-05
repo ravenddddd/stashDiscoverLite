@@ -37,6 +37,7 @@ import {
 } from "@/config/download-profiles";
 import { downloaderSpec } from "@/config/downloaders";
 import { settingText, settingValue } from "@/config/settings-registry";
+import { versionAtLeast } from "@/lib/versions";
 import { PathPicker } from "./sources/path-picker";
 import { resultText } from "./import/import-path";
 import { Tip } from "@/ui/tip";
@@ -57,23 +58,6 @@ interface GroupRow {
 const GROUPS_QUERY =
   "query{findGroups(filter:{per_page:-1}){groups{id name date front_image_path studio{name}}}}";
 const TAGS_QUERY = "query{findTags(filter:{per_page:-1}){tags{id name}}}";
-
-/** Whether a "v4.1.0"-style answer reaches `want`; unknown reads as yes. */
-function versionAtLeast(
-  version: string,
-  want: [number, number, number]
-): boolean {
-  const match = /^v?(\d+)\.(\d+)(?:\.(\d+))?/i.exec(version.trim());
-  if (!match) return true;
-  const have = [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)];
-  for (let index = 0; index < want.length; index += 1) {
-    const current = have[index] ?? 0;
-    const target = want[index] ?? 0;
-    if (current > target) return true;
-    if (current < target) return false;
-  }
-  return true;
-}
 
 function copies(list: readonly DownloadProfile[]): DownloadProfile[] {
   return list.map((profile) => ({

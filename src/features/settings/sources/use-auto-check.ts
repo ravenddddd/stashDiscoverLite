@@ -3,10 +3,11 @@
  *
  * A manual success arms the automatic check for exactly these values; any
  * failure disarms it. The rules are in `auto-check.ts`; this hook joins them
- * to React and to the plugin settings store.
+ * to React and to the plugin settings store. The store subscription matters:
+ * the settings dialog can arm the breaker for the values it just tested, and
+ * the row must see that without a reload.
  */
-import { readPluginSettings } from "@/config/plugin-settings";
-import { React } from "@/ui/react";
+import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { autoCheckKey, isAutoArmed, setAutoArmed } from "./auto-check";
 import type { ConnectionResult } from "./connection-status";
 
@@ -18,27 +19,11 @@ export interface AutoCheck {
 }
 
 export function useAutoCheck(id: string, fingerprint: string): AutoCheck {
+  const settings = usePluginSettings();
   const key = autoCheckKey(id);
-  const [armed, setArmed] = React.useState(false);
-
-  // The values are the question: a change (or a new visit) re-reads whether
-  // this exact configuration was armed.
-  React.useEffect(() => {
-    let alive = true;
-    readPluginSettings()
-      .then((settings) => {
-        if (alive) setArmed(isAutoArmed(settings, key, fingerprint));
-      })
-      .catch(() => {
-        if (alive) setArmed(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [key, fingerprint]);
+  const armed = isAutoArmed(settings, key, fingerprint);
 
   const remember = (next: boolean): void => {
-    setArmed(next);
     void setAutoArmed(key, next, fingerprint).catch(() => {
       // A failed write only means the next visit asks for a manual test again.
     });
