@@ -53,6 +53,7 @@ import {
 import { React } from "@/ui/react";
 import Sortable from "sortablejs";
 import { Setting, SettingSection } from "./fields/setting-section";
+import { checkState, routeOf, type Check, type Route } from "./scrapers-state";
 
 const KINDS = ["shots", "trailer"] as const;
 type Kind = (typeof KINDS)[number];
@@ -156,6 +157,26 @@ function CheckBadge(props: {
   );
 }
 
+const CHECK_WORD: Record<Check, string> = {
+  checking: "sdl.settings.scrapers.state.checking",
+  reachable: "sdl.settings.scrapers.state.reachable",
+  blocked: "sdl.settings.scrapers.state.blocked",
+  unchecked: "sdl.settings.scrapers.state.unchecked",
+};
+
+const CHECK_VARIANT: Record<Check, string> = {
+  checking: "info",
+  reachable: "success",
+  blocked: "danger",
+  unchecked: "secondary",
+};
+
+const ROUTE_WORD: Record<Route, string> = {
+  browser: "sdl.settings.scrapers.policy.browser",
+  cache: "sdl.settings.scrapers.policy.server",
+  unavailable: "sdl.settings.scrapers.policy.unavailable",
+};
+
 function mediaLine(
   kind: Kind,
   ruleId: string,
@@ -219,59 +240,20 @@ function mediaLine(
   // in the page at all).
   const cacheRoute = route === "cache" || route === "prefer-cache";
   const directRoute = auto && route === "direct";
-  const blocked = verdict !== undefined && !verdict.ok;
-  const server = !auto || cacheRoute || (!directRoute && blocked);
-  // Forced direct has no cache to fall back to, so a blocked browser is the
-  // end of that route; otherwise the backend's own answer decides.
-  const unavailable = server
-    ? backendVerdict !== undefined && !backendVerdict.ok
-    : directRoute && blocked;
-  // An auto host whose browser check has not run has no route to name yet:
-  // the next scraped image settles it. Claiming "browser direct" beside an
-  // unchecked browser column reads as two answers that disagree.
-  const policy = t(
-    unavailable
-      ? "sdl.settings.scrapers.policy.unavailable"
-      : server
-        ? "sdl.settings.scrapers.policy.server"
-        : directRoute || verdict
-          ? "sdl.settings.scrapers.policy.browser"
-          : "sdl.settings.scrapers.policy.unavailable"
-  );
-  // Checking outranks the stored answer: during a run the old verdict is
-  // still there, but the cell must say what it is doing now.
-  const status = browserBusy
-    ? t("sdl.settings.scrapers.state.checking")
-    : verdict
-      ? t(
-          verdict.ok
-            ? "sdl.settings.scrapers.state.reachable"
-            : "sdl.settings.scrapers.state.blocked"
-        )
-      : t("sdl.settings.scrapers.state.unchecked");
-  const variant = browserBusy
-    ? "info"
-    : verdict
-      ? verdict.ok
-        ? "success"
-        : "danger"
-      : "secondary";
-  const backendStatus = backendBusy
-    ? t("sdl.settings.scrapers.state.checking")
-    : backendVerdict
-      ? t(
-          backendVerdict.ok
-            ? "sdl.settings.scrapers.state.reachable"
-            : "sdl.settings.scrapers.state.blocked"
-        )
-      : t("sdl.settings.scrapers.state.unchecked");
-  const backendVariant = backendBusy
-    ? "info"
-    : backendVerdict
-      ? backendVerdict.ok
-        ? "success"
-        : "danger"
-      : "secondary";
+  const chainRoute = routeOf({
+    auto,
+    cacheRoute,
+    directRoute,
+    verdict,
+    backendVerdict,
+  });
+  const policy = t(ROUTE_WORD[chainRoute]);
+  const browserCheck = checkState(browserBusy, verdict);
+  const backendCheck = checkState(backendBusy, backendVerdict);
+  const status = t(CHECK_WORD[browserCheck]);
+  const variant = CHECK_VARIANT[browserCheck];
+  const backendStatus = t(CHECK_WORD[backendCheck]);
+  const backendVariant = CHECK_VARIANT[backendCheck];
   // Why a failure failed, as far as each probe can tell. The server keeps the
   // exception text; a status alone is still worth showing ("HTTP 403").
   const browserReason =
