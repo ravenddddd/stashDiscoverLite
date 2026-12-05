@@ -376,7 +376,7 @@ export function WhisparrDialog(props: {
                     </span>
                     <Button
                       variant="secondary"
-                      size="sm"
+                      className="minimal"
                       title={t("dp.settings.whisparrRemove")}
                       aria-label={t("dp.settings.whisparrRemove")}
                       onClick={() =>
