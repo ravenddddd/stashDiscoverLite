@@ -481,7 +481,6 @@
   "sdl.settings.database.vacuumHint": "Rewrites the file so freed pages return to the disk. It blocks writes and needs free space about the size of the database.",
   "sdl.settings.general.clear": "Clear",
   "sdl.settings.general.done": "Done",
-  "sdl.settings.general.dragToReorder": "Drag to reorder",
   "sdl.settings.general.edit": "Edit…",
   "sdl.settings.general.entry": "Settings",
   "sdl.settings.general.failed": "Failed: {message}",

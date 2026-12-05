@@ -648,11 +648,7 @@ export function ScraperChainSection(): unknown {
               >
                 {/* The same grip as the source order list; SortableJS drags
                     the row and the new order is saved. */}
-                <span
-                  className="sdl-source-grip"
-                  title={t("sdl.settings.general.dragToReorder")}
-                  aria-hidden="true"
-                >
+                <span className="sdl-source-grip" aria-hidden="true">
                   ⠿
                 </span>
                 <span className="sdl-source-who">

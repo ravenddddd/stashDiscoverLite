@@ -303,11 +303,7 @@ export function SourceOrderList(props: {
             key={entry.endpoint}
             data-endpoint={entry.endpoint}
           >
-            <span
-              className="sdl-source-grip"
-              title={t("sdl.settings.general.dragToReorder")}
-              aria-hidden="true"
-            >
+            <span className="sdl-source-grip" aria-hidden="true">
               ⠿
             </span>
             <span className="sdl-source-who">

@@ -477,7 +477,6 @@
   "sdl.settings.database.vacuumHint": "重寫資料庫檔案，把空閒頁歸還磁碟。會阻塞寫入，且需要約等於資料庫大小的剩餘空間。",
   "sdl.settings.general.clear": "清空",
   "sdl.settings.general.done": "完成",
-  "sdl.settings.general.dragToReorder": "拖曳排序",
   "sdl.settings.general.edit": "編輯…",
   "sdl.settings.general.entry": "設定",
   "sdl.settings.general.failed": "失敗：{message}",

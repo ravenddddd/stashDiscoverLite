@@ -175,7 +175,6 @@ describe("ScraperChainSection", () => {
     // The source list's grip, styled for the future drag; one per rule.
     const grips = container.querySelectorAll(".sdl-source-grip");
     expect(grips).toHaveLength(2);
-    expect(grips[0]?.getAttribute("title")).toBe("Drag to reorder");
     // The test owns the list: the button comes first, then the column header,
     // whose labels name the aligned columns.
     const markup = container.innerHTML;

@@ -477,7 +477,6 @@
   "sdl.settings.database.vacuumHint": "ファイルを書き直して空きページをディスクへ返します。書き込みを止め、DB と同程度の空き容量が必要です。",
   "sdl.settings.general.clear": "クリア",
   "sdl.settings.general.done": "完了",
-  "sdl.settings.general.dragToReorder": "ドラッグして並べ替え",
   "sdl.settings.general.edit": "編集…",
   "sdl.settings.general.entry": "設定",
   "sdl.settings.general.failed": "失敗: {message}",

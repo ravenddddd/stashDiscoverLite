@@ -159,7 +159,6 @@ function OverviewLayoutDialog(props: {
               >
                 <span
                   className="sdl-drag-grip sdl-overview-grip"
-                  title={t("sdl.settings.general.dragToReorder")}
                   aria-hidden="true"
                 >
                   <Icon icon={faGripVertical} />
