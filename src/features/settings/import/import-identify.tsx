@@ -565,7 +565,7 @@ export function ImportIdentifySetting(): unknown {
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        {t("dp.settings.general.view")}
+        {t("sdl.settings.general.view")}
       </Button>
       {open ? <IdentifyOptionsDialog onClose={() => setOpen(false)} /> : null}
     </>

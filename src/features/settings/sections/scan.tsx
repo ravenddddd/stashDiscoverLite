@@ -96,13 +96,13 @@ export function ScanSettingsSection(): unknown {
   const { settings, save, note } = useSettingsForm();
 
   return (
-    <SettingSection heading={t("dp.settings.section.scan")}>
+    <SettingSection heading={t("sdl.settings.section.scan")}>
       {/* The worker is the first row of the card, not a card of its own: the
           rows below are what it makes happen. */}
       <MediaWorkerRow />
       <Setting
-        heading={t("dp.settings.autoScan")}
-        sub={t("dp.settings.autoScanHint")}
+        heading={t("sdl.settings.scan.autoScan")}
+        sub={t("sdl.settings.scan.autoScanHint")}
       >
         <span className="sdl-dp-setting-controls">
           <ScanOptionsSetting />
@@ -114,8 +114,8 @@ export function ScanSettingsSection(): unknown {
         </span>
       </Setting>
       <Setting
-        heading={t("dp.settings.importMetadata")}
-        sub={t("dp.settings.importMetadataHint")}
+        heading={t("sdl.settings.scan.importMetadata")}
+        sub={t("sdl.settings.scan.importMetadataHint")}
       >
         <span className="sdl-dp-setting-controls">
           {/* The identify options are this row's policy: they say what the
@@ -129,8 +129,8 @@ export function ScanSettingsSection(): unknown {
         </span>
       </Setting>
       <Setting
-        heading={t("dp.settings.importGenerate")}
-        sub={t("dp.settings.importGenerateHint")}
+        heading={t("sdl.settings.scan.importGenerate")}
+        sub={t("sdl.settings.scan.importGenerateHint")}
       >
         <span className="sdl-dp-setting-controls">
           <GenerateOptionsSetting />

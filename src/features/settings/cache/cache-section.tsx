@@ -28,8 +28,13 @@ export function CacheSection(): unknown {
 
   return (
     <SettingSection
-      heading={t("dp.settings.section.cache")}
-      action={<StatsRefresh label={t("dp.images.refresh")} onClick={refresh} />}
+      heading={t("sdl.settings.section.cache")}
+      action={
+        <StatsRefresh
+          label={t("sdl.settings.general.refresh")}
+          onClick={refresh}
+        />
+      }
     >
       <Tabs
         id="sdl-cache-tabs"
@@ -39,13 +44,16 @@ export function CacheSection(): unknown {
         mountOnEnter
         unmountOnExit
       >
-        <Tab eventKey="images" title={t("dp.images.heading")}>
+        <Tab eventKey="images" title={t("sdl.settings.cache.images.heading")}>
           <ImageCacheBody tick={tick} refresh={refresh} />
         </Tab>
-        <Tab eventKey="shots" title={t("dp.media.shotsHeading")}>
+        <Tab eventKey="shots" title={t("sdl.settings.cache.shotsHeading")}>
           <MediaCachePool pool="shots" tick={tick} refresh={refresh} />
         </Tab>
-        <Tab eventKey="trailers" title={t("dp.media.trailersHeading")}>
+        <Tab
+          eventKey="trailers"
+          title={t("sdl.settings.cache.trailersHeading")}
+        >
           <MediaCachePool pool="trailers" tick={tick} refresh={refresh} />
         </Tab>
       </Tabs>

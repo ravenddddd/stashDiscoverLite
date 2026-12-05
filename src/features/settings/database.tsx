@@ -90,13 +90,18 @@ export function DatabaseSection(): unknown {
     setBusy(label);
     work
       .then(() => {
-        toast(t("dp.db.done"));
+        toast(t("sdl.settings.database.done"));
         refresh();
       })
       .catch((error: unknown) => {
-        toast(t("dp.db.failed", { message: pluginErrorMessage(error) }), {
-          variant: "danger",
-        });
+        toast(
+          t("sdl.settings.database.failed", {
+            message: pluginErrorMessage(error),
+          }),
+          {
+            variant: "danger",
+          }
+        );
       })
       .finally(() => {
         setBusy("");
@@ -122,10 +127,10 @@ export function DatabaseSection(): unknown {
     );
   };
 
-  const heading = t("dp.settings.section.database");
+  const heading = t("sdl.settings.section.database");
   const refreshControl = (
     <StatsRefresh
-      label={t("dp.db.refresh")}
+      label={t("sdl.settings.general.refresh")}
       disabled={loading || busy !== ""}
       onClick={refresh}
     />
@@ -137,7 +142,7 @@ export function DatabaseSection(): unknown {
         {loading ? (
           <LoadingIndicator />
         ) : (
-          <Setting heading={t("dp.db.unavailable")}>
+          <Setting heading={t("sdl.settings.database.unavailable")}>
             <span />
           </Setting>
         )}
@@ -149,37 +154,48 @@ export function DatabaseSection(): unknown {
     <SettingSection heading={heading} action={refreshControl}>
       <div className="setting">
         <Metrics>
-          <Metric label={t("dp.db.file")} value={sizeText(stats.file_bytes)} />
-          <Metric label={t("dp.db.wal")} value={sizeText(stats.wal_bytes)} />
           <Metric
-            label={t("dp.db.reclaimable")}
+            label={t("sdl.settings.database.file")}
+            value={sizeText(stats.file_bytes)}
+          />
+          <Metric
+            label={t("sdl.settings.database.wal")}
+            value={sizeText(stats.wal_bytes)}
+          />
+          <Metric
+            label={t("sdl.settings.database.reclaimable")}
             value={sizeText(stats.free_bytes)}
-            title={t("dp.db.reclaimableHint")}
+            title={t("sdl.settings.database.reclaimableHint")}
           />
           <Metric
-            label={t("dp.db.diskFree")}
+            label={t("sdl.settings.database.diskFree")}
             value={sizeText(stats.disk_free_bytes)}
-            title={t("dp.db.diskFreeHint")}
+            title={t("sdl.settings.database.diskFreeHint")}
           />
           <Metric
-            label={t("dp.db.pages")}
+            label={t("sdl.settings.database.pages")}
             value={countText(stats.page_count)}
           />
-          <Metric label={t("dp.db.journal")} value={stats.journal_mode} />
           <Metric
-            label={t("dp.db.check")}
+            label={t("sdl.settings.database.journal")}
+            value={stats.journal_mode}
+          />
+          <Metric
+            label={t("sdl.settings.database.check")}
             value={
-              stats.healthy ? t("dp.db.checkOk") : stats.quick_check.join("; ")
+              stats.healthy
+                ? t("sdl.settings.database.checkOk")
+                : stats.quick_check.join("; ")
             }
           />
           <Metric
-            label={t("dp.db.schema")}
+            label={t("sdl.settings.database.schema")}
             value={
               stats.schema_ok
                 ? String(stats.schema_version)
                 : `${stats.schema_version} ≠ ${stats.schema_expected}`
             }
-            title={t("dp.db.schemaHint")}
+            title={t("sdl.settings.database.schemaHint")}
             link={
               SCHEMA_DOC_URL
                 ? { href: SCHEMA_DOC_URL, title: "doc/schema.md" }
@@ -190,21 +206,24 @@ export function DatabaseSection(): unknown {
       </div>
 
       {stats.free_bytes > VACUUM_MIN_FREE_BYTES ? (
-        <Setting heading={t("dp.db.vacuum")} sub={t("dp.db.vacuumHint")}>
+        <Setting
+          heading={t("sdl.settings.database.vacuum")}
+          sub={t("sdl.settings.database.vacuumHint")}
+        >
           <Button
             variant="danger"
             disabled={busy !== ""}
             onClick={() => setConfirm("vacuum")}
           >
-            {t("dp.db.vacuum")}
+            {t("sdl.settings.database.vacuum")}
           </Button>
         </Setting>
       ) : null}
 
       {endpoints.length ? (
         <Setting
-          heading={t("dp.db.clearCatalog")}
-          sub={t("dp.db.clearCatalogHint")}
+          heading={t("sdl.settings.database.clearCatalog")}
+          sub={t("sdl.settings.database.clearCatalogHint")}
         >
           <span className="sdl-dp-setting-controls">
             <FormControl
@@ -227,7 +246,7 @@ export function DatabaseSection(): unknown {
               disabled={busy !== "" || !chosen}
               onClick={() => setConfirm("catalog")}
             >
-              {t("dp.db.clear")}
+              {t("sdl.settings.database.clear")}
             </Button>
           </span>
         </Setting>
@@ -237,13 +256,16 @@ export function DatabaseSection(): unknown {
       <BackupDbSetting />
       {/* The plugin's own field on Stash's records, cleared by a task. */}
       <ClearFieldsSetting />
-      <Setting heading={t("dp.db.reset")} sub={t("dp.db.resetHint")}>
+      <Setting
+        heading={t("sdl.settings.database.reset")}
+        sub={t("sdl.settings.database.resetHint")}
+      >
         <Button
           variant="danger"
           disabled={busy !== ""}
           onClick={() => setConfirm("reset")}
         >
-          {t("dp.db.reset")}
+          {t("sdl.settings.database.reset")}
         </Button>
       </Setting>
 
@@ -251,10 +273,10 @@ export function DatabaseSection(): unknown {
         <ConfirmDialog
           title={t(
             confirm === "vacuum"
-              ? "dp.db.vacuum"
+              ? "sdl.settings.database.vacuum"
               : confirm === "catalog"
-                ? "dp.db.clearCatalog"
-                : "dp.db.reset"
+                ? "sdl.settings.database.clearCatalog"
+                : "sdl.settings.database.reset"
           )}
           busy={busy !== ""}
           disabled={confirm === "reset" && resetWord.trim() !== "RESET"}
@@ -262,16 +284,25 @@ export function DatabaseSection(): unknown {
             const action = confirm;
             const close = () => setConfirm(null);
             if (action === "vacuum") {
-              run(t("dp.db.vacuum"), runDatabaseMaintenance("vacuum"), close);
+              run(
+                t("sdl.settings.database.vacuum"),
+                runDatabaseMaintenance("vacuum"),
+                close
+              );
             } else if (action === "catalog") {
               clear(
-                t("dp.db.clearCatalog"),
+                t("sdl.settings.database.clearCatalog"),
                 "catalog",
                 { endpoint: chosen },
                 close
               );
             } else {
-              clear(t("dp.db.reset"), "all", { confirm: "RESET" }, close);
+              clear(
+                t("sdl.settings.database.reset"),
+                "all",
+                { confirm: "RESET" },
+                close
+              );
             }
           }}
           onClose={() => setConfirm(null)}
@@ -279,10 +310,10 @@ export function DatabaseSection(): unknown {
           <p>
             {t(
               confirm === "vacuum"
-                ? "dp.db.vacuumHint"
+                ? "sdl.settings.database.vacuumHint"
                 : confirm === "catalog"
-                  ? "dp.db.clearCatalogHint"
-                  : "dp.db.resetHint"
+                  ? "sdl.settings.database.clearCatalogHint"
+                  : "sdl.settings.database.resetHint"
             )}
           </p>
           {confirm === "catalog" && chosen ? (
@@ -292,7 +323,7 @@ export function DatabaseSection(): unknown {
             <FormControl
               className="input-control sdl-db-reset-word"
               type="text"
-              placeholder={t("dp.db.resetWord")}
+              placeholder={t("sdl.settings.database.resetWord")}
               value={resetWord}
               onChange={(event: Event) => {
                 setResetWord((event.target as HTMLInputElement).value);

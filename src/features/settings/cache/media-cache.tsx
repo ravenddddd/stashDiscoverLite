@@ -104,7 +104,7 @@ export function MediaCachePool(props: {
         props.refresh();
       })
       .catch(() => {
-        setNote(t("dp.settings.general.saveFailed"));
+        setNote(t("sdl.settings.general.saveFailed"));
         props.refresh();
       });
   };
@@ -113,13 +113,18 @@ export function MediaCachePool(props: {
     setClearing(true);
     clearDatabase({ what: pool })
       .then(() => {
-        toast(t("dp.db.done"));
+        toast(t("sdl.settings.database.done"));
         props.refresh();
       })
       .catch((error: unknown) => {
-        toast(t("dp.db.failed", { message: pluginErrorMessage(error) }), {
-          variant: "danger",
-        });
+        toast(
+          t("sdl.settings.database.failed", {
+            message: pluginErrorMessage(error),
+          }),
+          {
+            variant: "danger",
+          }
+        );
         props.refresh();
       })
       .finally(() => {
@@ -133,8 +138,8 @@ export function MediaCachePool(props: {
   const budgetRow =
     budgetMb === null ? null : (
       <Setting
-        heading={t("dp.images.budgetMb")}
-        sub={note || t("dp.media.budgetHint")}
+        heading={t("sdl.settings.cache.images.budgetMb")}
+        sub={note || t("sdl.settings.cache.budgetHint")}
       >
         <NumberInput value={String(budgetMb)} onApply={saveBudget} unit="MB" />
       </Setting>
@@ -147,7 +152,9 @@ export function MediaCachePool(props: {
           <LoadingIndicator />
         ) : (
           <div className="sdl-stats-empty">
-            <span className="sdl-stats-none">{t("dp.images.unavailable")}</span>
+            <span className="sdl-stats-none">
+              {t("sdl.settings.cache.images.unavailable")}
+            </span>
           </div>
         )}
         {budgetRow}
@@ -165,29 +172,32 @@ export function MediaCachePool(props: {
     <>
       <div className="setting">
         <Metrics>
-          <Metric label={t("dp.images.files")} value={countText(data.files)} />
           <Metric
-            label={t("dp.images.failed")}
+            label={t("sdl.settings.cache.images.files")}
+            value={countText(data.files)}
+          />
+          <Metric
+            label={t("sdl.settings.cache.images.failed")}
             value={countText(data.failed)}
           />
           <Metric
-            label={t("dp.images.avgSize")}
+            label={t("sdl.settings.cache.images.avgSize")}
             value={sizeText(data.avg_bytes)}
           />
           <Metric
-            label={t("dp.images.fetchedCount")}
+            label={t("sdl.settings.cache.images.fetchedCount")}
             value={countText(data.fetched_day)}
           />
           <Metric
-            label={t("dp.images.fetchedSize")}
+            label={t("sdl.settings.cache.images.fetchedSize")}
             value={sizeText(data.fetched_bytes_day)}
           />
           <Metric
-            label={t("dp.images.accessedDay")}
+            label={t("sdl.settings.cache.images.accessedDay")}
             value={countText(data.accessed_day)}
           />
           <Metric
-            label={t("dp.images.oldestLabel")}
+            label={t("sdl.settings.cache.images.oldestLabel")}
             value={dateText(data.oldest_access)}
           />
         </Metrics>
@@ -195,16 +205,18 @@ export function MediaCachePool(props: {
 
       <div className="setting">
         <div>
-          <h3>{t("dp.images.usage")}</h3>
+          <h3>{t("sdl.settings.cache.images.usage")}</h3>
           <div className="sub-heading">
-            {t("dp.images.used")} {sizeText(data.bytes)} /{" "}
-            {t("dp.images.budget")} {sizeText(data.budget_bytes)}
+            {t("sdl.settings.cache.images.used")} {sizeText(data.bytes)} /{" "}
+            {t("sdl.settings.cache.images.budget")}{" "}
+            {sizeText(data.budget_bytes)}
           </div>
         </div>
         <div className="sdl-cache-usage">
           <ProgressBar now={percent} />
           <div className="sdl-cache-remaining">
-            {percent}% · {t("dp.images.remaining")} {sizeText(remaining)}
+            {percent}% · {t("sdl.settings.cache.images.remaining")}{" "}
+            {sizeText(remaining)}
           </div>
         </div>
       </div>
@@ -212,26 +224,35 @@ export function MediaCachePool(props: {
       {budgetRow}
 
       <Setting
-        heading={t("dp.images.clearHeading")}
-        sub={note || t("dp.images.clearHint", { files: countText(data.files) })}
+        heading={t("sdl.settings.cache.images.clearHeading")}
+        sub={
+          note ||
+          t("sdl.settings.cache.images.clearHint", {
+            files: countText(data.files),
+          })
+        }
       >
         <Button
           variant="danger"
           disabled={loading || clearing || data.files === 0}
           onClick={() => setConfirm(true)}
         >
-          {t("dp.images.clear")}
+          {t("sdl.settings.cache.images.clear")}
         </Button>
       </Setting>
 
       {confirm ? (
         <ConfirmDialog
-          title={t("dp.images.clearHeading")}
+          title={t("sdl.settings.cache.images.clearHeading")}
           busy={clearing}
           onConfirm={clearPool}
           onClose={() => setConfirm(false)}
         >
-          <p>{t("dp.images.clearHint", { files: countText(data.files) })}</p>
+          <p>
+            {t("sdl.settings.cache.images.clearHint", {
+              files: countText(data.files),
+            })}
+          </p>
         </ConfirmDialog>
       ) : null}
     </>

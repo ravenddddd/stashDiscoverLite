@@ -179,10 +179,12 @@ function mediaLine(
     return (
       <span className="sdl-scraper-line" key={kind}>
         <span className="sdl-scraper-cell sdl-scraper-kind">
-          {t(`dp.settings.scraper.${kind}`)}
+          {t(`sdl.settings.scrapers.${kind}`)}
         </span>
         <span className="sdl-scraper-cell">
-          <Badge variant="secondary">{t("dp.settings.scraper.mediaOff")}</Badge>
+          <Badge variant="secondary">
+            {t("sdl.settings.scrapers.mediaOff")}
+          </Badge>
         </span>
         {[0, 1, 2].map((cell) => (
           <span className="sdl-scraper-cell" key={cell}>
@@ -207,7 +209,7 @@ function mediaLine(
   const backendKey = `${ruleId}:${kind}:backend`;
   const browserTarget =
     auto && host && shots?.sample ? { host, sample: shots.sample } : undefined;
-  const testLabel = t("dp.settings.scraper.testButton");
+  const testLabel = t("sdl.settings.scrapers.testButton");
   // The reader's route is a layer over the rule: it can send every auto
   // gallery through the cache, or straight to the source, whatever the
   // browser check found. `always` still wins over both (the media cannot load
@@ -226,33 +228,33 @@ function mediaLine(
   // unchecked browser column reads as two answers that disagree.
   const policy = t(
     unavailable
-      ? "dp.settings.scraper.unavailable"
+      ? "sdl.settings.scrapers.unavailable"
       : server
-        ? "dp.settings.scraper.server"
+        ? "sdl.settings.scrapers.server"
         : directRoute || verdict
-          ? "dp.settings.scraper.browser"
-          : "dp.settings.scraper.auto"
+          ? "sdl.settings.scrapers.browser"
+          : "sdl.settings.scrapers.auto"
   );
   const status = verdict
     ? t(
         verdict.ok
-          ? "dp.settings.scraper.reachable"
-          : "dp.settings.scraper.blocked"
+          ? "sdl.settings.scrapers.reachable"
+          : "sdl.settings.scrapers.blocked"
       )
     : checking
-      ? t("dp.settings.scraper.checking")
-      : t("dp.settings.scraper.unchecked");
+      ? t("sdl.settings.scrapers.checking")
+      : t("sdl.settings.scrapers.unchecked");
   const variant =
     auto && verdict ? (verdict.ok ? "success" : "danger") : "secondary";
   const backendStatus = backendVerdict
     ? t(
         backendVerdict.ok
-          ? "dp.settings.scraper.reachable"
-          : "dp.settings.scraper.blocked"
+          ? "sdl.settings.scrapers.reachable"
+          : "sdl.settings.scrapers.blocked"
       )
     : checking
-      ? t("dp.settings.scraper.checking")
-      : t("dp.settings.scraper.unchecked");
+      ? t("sdl.settings.scrapers.checking")
+      : t("sdl.settings.scrapers.unchecked");
   const backendVariant = backendVerdict
     ? backendVerdict.ok
       ? "success"
@@ -261,7 +263,7 @@ function mediaLine(
   // Why a failure failed, as far as each probe can tell. The server keeps the
   // exception text; a status alone is still worth showing ("HTTP 403").
   const browserReason =
-    verdict && !verdict.ok ? t("dp.settings.scraper.blockedBrowser") : "";
+    verdict && !verdict.ok ? t("sdl.settings.scrapers.blockedBrowser") : "";
   const backendReason =
     backendVerdict && !backendVerdict.ok
       ? backendVerdict.detail?.trim() ||
@@ -276,7 +278,7 @@ function mediaLine(
   return (
     <span className="sdl-scraper-line" key={kind}>
       <span className="sdl-scraper-cell sdl-scraper-kind">
-        {t(`dp.settings.scraper.${kind}`)}
+        {t(`sdl.settings.scrapers.${kind}`)}
       </span>
       <span className="sdl-scraper-cell">
         <Badge variant={unavailable ? "secondary" : "info"}>{policy}</Badge>
@@ -511,14 +513,14 @@ export function ScraperChainSection(): unknown {
 
   return (
     <SettingSection
-      heading={t("dp.settings.section.scrapers")}
-      sub={t("dp.settings.section.scrapersHint")}
+      heading={t("sdl.settings.section.scrapers")}
+      sub={t("sdl.settings.section.scrapersHint")}
     >
       {/* The scope: off means no scraper request at all, and no probes in
           this section; shots/trailers only keep one side. */}
       <Setting
-        heading={t("dp.settings.scraper.mediaScope")}
-        sub={t("dp.settings.scraper.mediaScopeHint")}
+        heading={t("sdl.settings.scrapers.mediaScope")}
+        sub={t("sdl.settings.scrapers.mediaScopeHint")}
       >
         {rules === null ? null : (
           <FormControl
@@ -536,18 +538,20 @@ export function ScraperChainSection(): unknown {
               });
             }}
           >
-            <option value="all">{t("dp.settings.scraper.mediaAll")}</option>
-            <option value="shots">{t("dp.settings.scraper.mediaShots")}</option>
-            <option value="trailers">
-              {t("dp.settings.scraper.mediaTrailers")}
+            <option value="all">{t("sdl.settings.scrapers.mediaAll")}</option>
+            <option value="shots">
+              {t("sdl.settings.scrapers.mediaShots")}
             </option>
-            <option value="off">{t("dp.settings.scraper.mediaOff")}</option>
+            <option value="trailers">
+              {t("sdl.settings.scrapers.mediaTrailers")}
+            </option>
+            <option value="off">{t("sdl.settings.scrapers.mediaOff")}</option>
           </FormControl>
         )}
       </Setting>
       <Setting
-        heading={t("dp.settings.scraper.route")}
-        sub={t("dp.settings.scraper.routeHint")}
+        heading={t("sdl.settings.scrapers.route")}
+        sub={t("sdl.settings.scrapers.routeHint")}
       >
         {rules === null ? null : (
           <FormControl
@@ -568,23 +572,25 @@ export function ScraperChainSection(): unknown {
             }}
           >
             <option value="prefer-direct">
-              {t("dp.settings.scraper.routePreferDirect")}
+              {t("sdl.settings.scrapers.routePreferDirect")}
             </option>
             <option value="prefer-cache">
-              {t("dp.settings.scraper.routePreferCache")}
+              {t("sdl.settings.scrapers.routePreferCache")}
             </option>
             <option value="direct">
-              {t("dp.settings.scraper.routeDirect")}
+              {t("sdl.settings.scrapers.routeDirect")}
             </option>
-            <option value="cache">{t("dp.settings.scraper.routeCache")}</option>
+            <option value="cache">
+              {t("sdl.settings.scrapers.routeCache")}
+            </option>
           </FormControl>
         )}
       </Setting>
       {/* The test owns the list below it: the button checks the chain, the
           header names the columns, and the rows are the answer. */}
       <Setting
-        heading={t("dp.settings.scraper.testButton")}
-        sub={t("dp.settings.scraper.testHint")}
+        heading={t("sdl.settings.scrapers.testButton")}
+        sub={t("sdl.settings.scrapers.testHint")}
       >
         <Button
           variant="secondary"
@@ -608,25 +614,25 @@ export function ScraperChainSection(): unknown {
           }}
         >
           {checking
-            ? t("dp.settings.scraper.checking")
-            : t("dp.settings.scraper.testButton")}
+            ? t("sdl.settings.scrapers.checking")
+            : t("sdl.settings.scrapers.testButton")}
         </Button>
       </Setting>
       {rules === null ? null : rules.length === 0 ? (
-        <p className="sdl-source-empty">{t("dp.settings.scraper.empty")}</p>
+        <p className="sdl-source-empty">{t("sdl.settings.scrapers.empty")}</p>
       ) : (
         <div className="sdl-scraper-block">
           <div className="sdl-scraper-head">
             <span className="sdl-scraper-head-rule">
-              {t("dp.settings.scraper.rule")}
+              {t("sdl.settings.scrapers.rule")}
             </span>
             <span className="sdl-scraper-head-right">
               <span className="sdl-scraper-head-grid">
-                <span>{t("dp.settings.scraper.media")}</span>
-                <span>{t("dp.settings.scraper.policy")}</span>
-                <span>{t("dp.settings.scraper.frontend")}</span>
-                <span>{t("dp.settings.scraper.backend")}</span>
-                <span>{t("dp.settings.scraper.checked")}</span>
+                <span>{t("sdl.settings.scrapers.media")}</span>
+                <span>{t("sdl.settings.scrapers.policy")}</span>
+                <span>{t("sdl.settings.scrapers.frontend")}</span>
+                <span>{t("sdl.settings.scrapers.backend")}</span>
+                <span>{t("sdl.settings.scrapers.checked")}</span>
               </span>
               <span className="sdl-scraper-head-toggle" aria-hidden="true" />
             </span>
@@ -644,7 +650,7 @@ export function ScraperChainSection(): unknown {
                     the row and the new order is saved. */}
                 <span
                   className="sdl-source-grip"
-                  title={t("dp.settings.general.dragToReorder")}
+                  title={t("sdl.settings.general.dragToReorder")}
                   aria-hidden="true"
                 >
                   ⠿
@@ -698,8 +704,8 @@ export function ScraperChainSection(): unknown {
       {/* How the trailer the chain fetched behaves in the scene dialog. These
           sit last because they are about playback, not about fetching. */}
       <Setting
-        heading={t("dp.settings.trailerAutoplay")}
-        sub={t("dp.settings.trailerAutoplayHint")}
+        heading={t("sdl.settings.scrapers.trailerAutoplay")}
+        sub={t("sdl.settings.scrapers.trailerAutoplayHint")}
       >
         <FormSwitch
           id="sdl-trailer-autoplay"
@@ -718,8 +724,8 @@ export function ScraperChainSection(): unknown {
         />
       </Setting>
       <Setting
-        heading={t("dp.settings.trailerMuted")}
-        sub={t("dp.settings.trailerMutedHint")}
+        heading={t("sdl.settings.scrapers.trailerMuted")}
+        sub={t("sdl.settings.scrapers.trailerMutedHint")}
       >
         <FormSwitch
           id="sdl-trailer-muted"

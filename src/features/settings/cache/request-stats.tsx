@@ -49,43 +49,43 @@ type WindowId = "day" | "week" | "custom";
 
 /** The raw identifier behind each translated label; unknown ones show raw. */
 const OP_LABEL_KEYS: Record<string, string> = {
-  queryScenes: "dp.stats.op.queryScenes",
-  "queryScenes.count": "dp.stats.op.count",
-  searchScenes: "dp.stats.op.searchScenes",
-  findScene: "dp.stats.op.findScene",
-  findPerformer: "dp.stats.op.findPerformer",
-  findPerformers: "dp.stats.op.findPerformers",
-  findStudio: "dp.stats.op.findStudio",
-  findTag: "dp.stats.op.findTag",
-  version: "dp.stats.op.version",
+  queryScenes: "sdl.settings.stats.op.queryScenes",
+  "queryScenes.count": "sdl.settings.stats.op.count",
+  searchScenes: "sdl.settings.stats.op.searchScenes",
+  findScene: "sdl.settings.stats.op.findScene",
+  findPerformer: "sdl.settings.stats.op.findPerformer",
+  findPerformers: "sdl.settings.stats.op.findPerformers",
+  findStudio: "sdl.settings.stats.op.findStudio",
+  findTag: "sdl.settings.stats.op.findTag",
+  version: "sdl.settings.stats.op.version",
 };
 
 const CALLER_LABEL_KEYS: Record<string, string> = {
-  "catalog.stream": "dp.stats.caller.stream",
-  "catalog.latest": "dp.stats.caller.latest",
-  "box.profile": "dp.stats.caller.profile",
-  "box.studio": "dp.stats.caller.studio",
-  "box.tag": "dp.stats.caller.tag",
-  "box.refresh_scene": "dp.stats.caller.refresh",
-  "sources.list": "dp.stats.caller.sources",
-  "task sync": "dp.stats.caller.sync",
-  "task scan": "dp.stats.caller.scan",
+  "catalog.stream": "sdl.settings.stats.caller.stream",
+  "catalog.latest": "sdl.settings.stats.caller.latest",
+  "box.profile": "sdl.settings.stats.caller.profile",
+  "box.studio": "sdl.settings.stats.caller.studio",
+  "box.tag": "sdl.settings.stats.caller.tag",
+  "box.refresh_scene": "sdl.settings.stats.caller.refresh",
+  "sources.list": "sdl.settings.stats.caller.sources",
+  "task sync": "sdl.settings.stats.caller.sync",
+  "task scan": "sdl.settings.stats.caller.scan",
 };
 
 /** The unit a range's peak is counted in. */
 const PER_UNIT: Record<string, string> = {
-  hour: "dp.stats.unit.hour",
-  day: "dp.stats.unit.day",
-  week: "dp.stats.unit.week",
-  month: "dp.stats.unit.month",
+  hour: "sdl.settings.stats.unit.hour",
+  day: "sdl.settings.stats.unit.day",
+  week: "sdl.settings.stats.unit.week",
+  month: "sdl.settings.stats.unit.month",
 };
 
 /** The bar strip's own heading for each unit. */
 const REQUESTS_PER: Record<string, string> = {
-  hour: "dp.stats.requestsPerHour",
-  day: "dp.stats.requestsPerDay",
-  week: "dp.stats.requestsPerWeek",
-  month: "dp.stats.requestsPerMonth",
+  hour: "sdl.settings.stats.requestsPerHour",
+  day: "sdl.settings.stats.requestsPerDay",
+  week: "sdl.settings.stats.requestsPerWeek",
+  month: "sdl.settings.stats.requestsPerMonth",
 };
 
 function labelOf(map: Record<string, string>, raw: string): string {
@@ -136,7 +136,7 @@ function MissingRow(props: { columns: number }): unknown {
   return (
     <tr>
       <td colSpan={props.columns} className="sdl-stats-none">
-        {t("dp.stats.noRows")}
+        {t("sdl.settings.stats.noRows")}
       </td>
     </tr>
   );
@@ -230,10 +230,10 @@ export function RequestStatsSection(): unknown {
   const nameOf = (endpoint: string): string =>
     names[endpoint] || boxNameForEndpoint(endpoint);
 
-  const heading = t("dp.settings.section.stats");
+  const heading = t("sdl.settings.section.stats");
   const refreshControl = (
     <StatsRefresh
-      label={t("dp.stats.refresh")}
+      label={t("sdl.settings.general.refresh")}
       disabled={loading}
       onClick={refresh}
     />
@@ -246,7 +246,9 @@ export function RequestStatsSection(): unknown {
           <LoadingIndicator />
         ) : (
           <div className="sdl-stats-empty">
-            <span className="sdl-stats-none">{t("dp.stats.unavailable")}</span>
+            <span className="sdl-stats-none">
+              {t("sdl.settings.stats.unavailable")}
+            </span>
           </div>
         )}
       </SettingSection>
@@ -254,24 +256,28 @@ export function RequestStatsSection(): unknown {
   }
 
   const current = stats.summary;
-  const perUnit = PER_UNIT[stats.bucket] ?? "dp.stats.unit.hour";
-  const perRequests = REQUESTS_PER[stats.bucket] ?? "dp.stats.requestsPerHour";
+  const perUnit = PER_UNIT[stats.bucket] ?? "sdl.settings.stats.unit.hour";
+  const perRequests =
+    REQUESTS_PER[stats.bucket] ?? "sdl.settings.stats.requestsPerHour";
   const peakUnit = t(perUnit);
 
   const metrics = [
-    [t("dp.stats.requests"), countText(current.requests)],
-    [t("dp.stats.errors"), countText(current.errors)],
-    [t("dp.stats.retries"), countText(current.retries)],
-    [t("dp.stats.ratelimit"), countText(current.ratelimit)],
-    [t("dp.stats.avgDuration"), durationText(current.avg_duration_ms)],
-    [t("dp.stats.returned"), countText(current.returned)],
-    [t("dp.stats.bytes"), sizeText(current.bytes)],
-    [t("dp.stats.peak"), `${countText(current.busiest)} ${peakUnit}`],
+    [t("sdl.settings.stats.requests"), countText(current.requests)],
+    [t("sdl.settings.stats.errors"), countText(current.errors)],
+    [t("sdl.settings.stats.retries"), countText(current.retries)],
+    [t("sdl.settings.stats.ratelimit"), countText(current.ratelimit)],
+    [
+      t("sdl.settings.stats.avgDuration"),
+      durationText(current.avg_duration_ms),
+    ],
+    [t("sdl.settings.stats.returned"), countText(current.returned)],
+    [t("sdl.settings.stats.bytes"), sizeText(current.bytes)],
+    [t("sdl.settings.stats.peak"), `${countText(current.busiest)} ${peakUnit}`],
   ] as const;
 
   const counts = stats.buckets.map((bucket) => bucket.requests);
   const barLabels = stats.buckets.map((bucket) =>
-    t("dp.stats.barTip", {
+    t("sdl.settings.stats.barTip", {
       when: bucketLabel(
         bucket.at,
         stats.bucket === "hour",
@@ -285,8 +291,8 @@ export function RequestStatsSection(): unknown {
     window === "custom" && custom
       ? `${bucketLabel(custom.from, false)} – ${bucketLabel(custom.to, false)}`
       : window === "week"
-        ? t("dp.stats.daily")
-        : t("dp.stats.hourly");
+        ? t("sdl.settings.stats.daily")
+        : t("sdl.settings.stats.hourly");
   const from = bucketLabel(stats.from, withTime);
   const to = bucketLabel(stats.to, withTime);
 
@@ -320,8 +326,8 @@ export function RequestStatsSection(): unknown {
                 variant={window === "custom" ? "primary" : "secondary"}
                 size="sm"
                 className="sdl-stats-calendar"
-                aria-label={t("dp.stats.customRange")}
-                title={t("dp.stats.customRange")}
+                aria-label={t("sdl.settings.stats.customRange")}
+                title={t("sdl.settings.stats.customRange")}
               >
                 <Icon icon={faCalendar} />
               </Button>
@@ -336,7 +342,7 @@ export function RequestStatsSection(): unknown {
               setWindow("day");
             }}
           >
-            {t("dp.stats.day")}
+            {t("sdl.settings.stats.day")}
           </Button>
           <Button
             variant={window === "week" ? "primary" : "secondary"}
@@ -347,7 +353,7 @@ export function RequestStatsSection(): unknown {
               setWindow("week");
             }}
           >
-            {t("dp.stats.week")}
+            {t("sdl.settings.stats.week")}
           </Button>
         </ButtonGroup>
         <Metrics>
@@ -372,12 +378,12 @@ export function RequestStatsSection(): unknown {
         onClick={() => setDetails((open) => !open)}
       >
         <div>
-          <h3>{t("dp.stats.details")}</h3>
+          <h3>{t("sdl.settings.stats.details")}</h3>
         </div>
         <Button
           className="minimal sdl-stats-caret"
           aria-expanded={details}
-          aria-label={t("dp.stats.details")}
+          aria-label={t("sdl.settings.stats.details")}
           onClick={(event: { stopPropagation(): void }) => {
             event.stopPropagation();
             setDetails((open) => !open);
@@ -391,11 +397,11 @@ export function RequestStatsSection(): unknown {
         <div className="sdl-collapsible">
           <Table
             head={[
-              t("dp.stats.source"),
-              t("dp.stats.requests"),
-              t("dp.stats.errors"),
-              t("dp.stats.avgDuration"),
-              t("dp.stats.returned"),
+              t("sdl.settings.stats.source"),
+              t("sdl.settings.stats.requests"),
+              t("sdl.settings.stats.errors"),
+              t("sdl.settings.stats.avgDuration"),
+              t("sdl.settings.stats.returned"),
             ]}
           >
             {stats.by_endpoint.length === 0 ? (
@@ -415,12 +421,12 @@ export function RequestStatsSection(): unknown {
 
           <Table
             head={[
-              t("dp.stats.op"),
-              t("dp.stats.requests"),
-              t("dp.stats.errors"),
-              t("dp.stats.avgPerPage"),
-              t("dp.stats.avgReturned"),
-              t("dp.stats.avgDuration"),
+              t("sdl.settings.stats.op"),
+              t("sdl.settings.stats.requests"),
+              t("sdl.settings.stats.errors"),
+              t("sdl.settings.stats.avgPerPage"),
+              t("sdl.settings.stats.avgReturned"),
+              t("sdl.settings.stats.avgDuration"),
             ]}
           >
             {stats.by_op.length === 0 ? (
@@ -451,10 +457,10 @@ export function RequestStatsSection(): unknown {
 
           <Table
             head={[
-              t("dp.stats.caller"),
-              t("dp.stats.requests"),
-              t("dp.stats.errors"),
-              t("dp.stats.returned"),
+              t("sdl.settings.stats.caller"),
+              t("sdl.settings.stats.requests"),
+              t("sdl.settings.stats.errors"),
+              t("sdl.settings.stats.returned"),
             ]}
           >
             {stats.by_caller.length === 0 ? (

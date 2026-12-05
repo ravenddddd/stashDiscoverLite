@@ -229,15 +229,15 @@ function MediaOptionsDialog(props: { kind: Kind; onClose(): void }): unknown {
         <ModalTitle>
           {t(
             props.kind === "scan"
-              ? "dp.media.scanTitle"
-              : "dp.media.generateTitle"
+              ? "sdl.settings.scan.scanTitle"
+              : "sdl.settings.scan.generateTitle"
           )}
         </ModalTitle>
       </ModalHeader>
       <ModalBody>
         {failed ? (
           <div className="sdl-identify-error">
-            {t("dp.media.loadFailed")}
+            {t("sdl.settings.scan.loadFailed")}
             <Button size="sm" variant="secondary" onClick={load}>
               {t("dp.state.retry")}
             </Button>
@@ -270,7 +270,7 @@ function MediaOptionsDialog(props: { kind: Kind; onClose(): void }): unknown {
         )}
       </ModalBody>
       <ModalFooter className="sdl-identify-footer">
-        <span>{t("dp.media.optionsNote", { task })}</span>
+        <span>{t("sdl.settings.scan.optionsNote", { task })}</span>
       </ModalFooter>
     </Modal>
   );
@@ -281,7 +281,7 @@ function OptionsSetting(props: { kind: Kind }): unknown {
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        {t("dp.settings.general.view")}
+        {t("sdl.settings.general.view")}
       </Button>
       {open ? (
         <MediaOptionsDialog kind={props.kind} onClose={() => setOpen(false)} />

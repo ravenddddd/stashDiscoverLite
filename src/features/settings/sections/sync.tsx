@@ -192,8 +192,8 @@ export function SyncSection(): unknown {
 
   return (
     <SettingSection
-      heading={t("dp.settings.section.sync")}
-      sub={t("dp.settings.section.syncHint")}
+      heading={t("sdl.settings.section.sync")}
+      sub={t("sdl.settings.section.syncHint")}
     >
       <Setting
         heading={t("dp.sync.lastSync")}
@@ -209,8 +209,8 @@ export function SyncSection(): unknown {
         <span>{ageText(lastSync ? Date.now() - lastSync : null)}</span>
       </Setting>
       <Setting
-        heading={t("dp.settings.window")}
-        sub={t("dp.settings.windowHint")}
+        heading={t("sdl.settings.sync.window")}
+        sub={t("sdl.settings.sync.windowHint")}
       >
         <NumberInput
           value={String(rangeDays)}

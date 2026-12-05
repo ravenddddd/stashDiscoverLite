@@ -72,15 +72,15 @@ export function ClearFieldsSetting(): unknown {
   return (
     <>
       <Setting
-        heading={t("dp.db.clearFields")}
-        sub={t("dp.db.clearFieldsHint")}
+        heading={t("sdl.settings.database.clearFields")}
+        sub={t("sdl.settings.database.clearFieldsHint")}
       >
         <Button
           variant="danger"
           className="sdl-clear-fields-open"
           onClick={() => setOpen(true)}
         >
-          {t("dp.db.clearFieldsOpen")}
+          {t("sdl.settings.database.clearFieldsOpen")}
         </Button>
       </Setting>
       {open ? <ClearFieldsDialog onClose={() => setOpen(false)} /> : null}
@@ -126,7 +126,7 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
       })
       .catch((cause: unknown) => {
         setError(
-          t("dp.db.clearFieldsFailed", {
+          t("sdl.settings.database.clearFieldsFailed", {
             message: pluginErrorMessage(cause),
           })
         );
@@ -144,13 +144,15 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
       className="sdl-clear-fields-modal"
     >
       <ModalHeader closeButton closeLabel={t("modal.close")}>
-        <ModalTitle>{t("dp.db.clearFields")}</ModalTitle>
+        <ModalTitle>{t("sdl.settings.database.clearFields")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <p>{t("dp.db.clearFieldsIntro")}</p>
+        <p>{t("sdl.settings.database.clearFieldsIntro")}</p>
         {countError ? (
           <p className="text-danger">
-            {t("dp.db.clearFieldsCountsFailed", { message: countError })}
+            {t("sdl.settings.database.clearFieldsCountsFailed", {
+              message: countError,
+            })}
           </p>
         ) : null}
         {/* One row per record kind, in Stash's own dialog shape: the label
@@ -161,7 +163,7 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
             <CountRow label={tn("performers")} count={counts?.performers} />
             <CountRow label={tn("studios")} count={counts?.studios} />
             <CountRow label={tn("tags")} count={counts?.tags} />
-            <Setting heading={t("dp.db.clearFieldsDryRun")}>
+            <Setting heading={t("sdl.settings.database.clearFieldsDryRun")}>
               <FormSwitch
                 id="sdl-clear-fields-dry-run"
                 checked={dryRun}
@@ -178,10 +180,10 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
           disabled={busy}
           onClick={() => props.onClose()}
         >
-          {t("dp.db.clearFieldsCancel")}
+          {t("sdl.settings.database.clearFieldsCancel")}
         </Button>
         <Button variant="danger" disabled={busy} onClick={start}>
-          {t("dp.db.clearFieldsStart")}
+          {t("sdl.settings.database.clearFieldsStart")}
         </Button>
       </ModalFooter>
     </Modal>

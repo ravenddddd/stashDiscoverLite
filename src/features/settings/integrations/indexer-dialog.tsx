@@ -108,14 +108,14 @@ export function IndexerDialog(props: {
           .join(" · ")
       : "";
   const badge = checking
-    ? { variant: "info", text: t("dp.settings.general.checkChecking") }
+    ? { variant: "info", text: t("sdl.settings.general.checkChecking") }
     : !check
-      ? { variant: "secondary", text: t("dp.settings.general.statusUntested") }
+      ? { variant: "secondary", text: t("sdl.settings.general.statusUntested") }
       : !tested
-        ? { variant: "warning", text: t("dp.settings.general.statusUntested") }
+        ? { variant: "warning", text: t("sdl.settings.general.statusUntested") }
         : check.state === "ok"
-          ? { variant: "success", text: t("dp.settings.general.checkOk") }
-          : { variant: "danger", text: t("dp.settings.general.checkFail") };
+          ? { variant: "success", text: t("sdl.settings.general.checkOk") }
+          : { variant: "danger", text: t("sdl.settings.general.checkFail") };
 
   return (
     <Modal show onHide={props.onClose} centered>
@@ -125,7 +125,9 @@ export function IndexerDialog(props: {
       <ModalBody>
         <div className="sdl-dialog-form">
           <div className="sdl-dialog-field">
-            <label htmlFor="sdl-idx-url">{t("dp.settings.indexer.url")}</label>
+            <label htmlFor="sdl-idx-url">
+              {t("sdl.settings.integrations.indexer.url")}
+            </label>
             <FormControl
               id="sdl-idx-url"
               className="input-control"
@@ -136,7 +138,9 @@ export function IndexerDialog(props: {
             />
           </div>
           <div className="sdl-dialog-field">
-            <label htmlFor="sdl-idx-key">{t("dp.settings.indexer.key")}</label>
+            <label htmlFor="sdl-idx-key">
+              {t("sdl.settings.integrations.indexer.key")}
+            </label>
             <FormControl
               id="sdl-idx-key"
               className="input-control"
@@ -164,7 +168,7 @@ export function IndexerDialog(props: {
             {checking ? (
               <Spinner animation="border" size="sm" />
             ) : (
-              t("dp.settings.general.checkNow")
+              t("sdl.settings.general.checkNow")
             )}
           </Button>
         </span>
@@ -174,7 +178,7 @@ export function IndexerDialog(props: {
         <Button
           variant="primary"
           disabled={!canSave}
-          title={canSave ? undefined : t("dp.settings.general.saveNeedsTest")}
+          title={canSave ? undefined : t("sdl.settings.general.saveNeedsTest")}
           onClick={() => {
             props.onSave({
               [keys.url]: url.trim(),

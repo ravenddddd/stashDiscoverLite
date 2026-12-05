@@ -131,7 +131,7 @@ describe("SourceOrderList", () => {
     const dot = row?.querySelector(".sdl-source-dot");
     expect(dot?.className).toContain("sdl-source-dot-unsupported");
     expect(dot?.getAttribute("title")).toContain(
-      t("dp.settings.sourceUnsupported")
+      t("sdl.settings.plugin.sourceUnsupported")
     );
     expect(dot?.getAttribute("title")).toContain("Cannot query field");
     expect(
@@ -165,7 +165,9 @@ describe("SourceOrderList", () => {
     expect(
       (row?.querySelector("input") as HTMLInputElement | null)?.disabled
     ).toBe(false);
-    expect(row?.textContent).toContain(t("dp.settings.sourceUnavailable"));
+    expect(row?.textContent).toContain(
+      t("sdl.settings.plugin.sourceUnavailable")
+    );
 
     (dot as HTMLButtonElement).click();
     expect(refresh).toHaveBeenCalledWith("https://stashdb.org/graphql");
@@ -193,7 +195,7 @@ describe("SourceOrderList", () => {
     expect(dot?.getAttribute("title")).toContain("v0.10.3");
     expect(dot?.getAttribute("title")).toContain("OFFICIAL");
     expect(dot?.getAttribute("title")).not.toContain(
-      t("dp.settings.sourceRefresh")
+      t("sdl.settings.plugin.sourceRefresh")
     );
     expect(
       (row?.querySelector("input") as HTMLInputElement | null)?.disabled
@@ -252,7 +254,7 @@ describe("SourceOrderList", () => {
       studio
         ?.querySelector(".sdl-source-count-ignored")
         ?.getAttribute("aria-label")
-    ).toBe(t("dp.settings.countIgnoredStudios"));
+    ).toBe(t("sdl.settings.plugin.countIgnoredStudios"));
 
     // The tooltip says what the pair means without a `title` attribute.
     expect(first?.hasAttribute("title")).toBe(false);
@@ -261,8 +263,8 @@ describe("SourceOrderList", () => {
         (tip) => tip.textContent
       )[0]
     ).toBe(
-      `${t("dp.settings.countPerformers")} 12 · ${t(
-        "dp.settings.countIgnoredPerformers"
+      `${t("sdl.settings.plugin.countPerformers")} 12 · ${t(
+        "sdl.settings.plugin.countIgnoredPerformers"
       )} 1`
     );
 

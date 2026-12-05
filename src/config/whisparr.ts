@@ -85,18 +85,20 @@ export function whisparrCheckTip(
   check: WhisparrCheck | null,
   stale: boolean
 ): string {
-  if (stale) return t("dp.settings.whisparr.tipDirty");
+  if (stale) return t("sdl.settings.integrations.whisparr.tipDirty");
   if (!check) return "";
   if (check.state === "ok") {
-    return t("dp.settings.general.versionTip", {
-      name: t("dp.settings.whisparr"),
+    return t("sdl.settings.general.versionTip", {
+      name: t("sdl.settings.integrations.whisparr"),
       version: check.version ?? "",
     });
   }
   const reason = [serverText(check.detail), serverText(check.hint)]
     .filter(Boolean)
     .join(" · ");
-  return reason ? t("dp.settings.whisparr.tipReason", { reason }) : "";
+  return reason
+    ? t("sdl.settings.integrations.whisparr.tipReason", { reason })
+    : "";
 }
 
 /** Whisparr v3's scene id is a StashDB id; nothing else is eligible. */

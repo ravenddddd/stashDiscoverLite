@@ -83,10 +83,10 @@ export function IntegrationSettingsSection(): unknown {
   const [downloaderOpen, setDownloaderOpen] = React.useState(false);
 
   return (
-    <SettingSection heading={t("dp.settings.section.integrations")}>
+    <SettingSection heading={t("sdl.settings.section.integrations")}>
       <Setting
-        heading={t("dp.settings.indexer")}
-        sub={t("dp.settings.indexer.hint")}
+        heading={t("sdl.settings.integrations.indexer")}
+        sub={t("sdl.settings.integrations.indexer.hint")}
       >
         {loaded ? (
           <span className="sdl-dp-setting-controls">
@@ -108,7 +108,7 @@ export function IntegrationSettingsSection(): unknown {
               disabled={!indexerSpec(indexerType)}
               onClick={() => setIndexerOpen(true)}
             >
-              {t("dp.settings.general.settings")}
+              {t("sdl.settings.general.settings")}
             </Button>
             {/* One control for the whole integration: which provider, or off.
                 The stored provider survives an "off", so turning it back on
@@ -117,7 +117,7 @@ export function IntegrationSettingsSection(): unknown {
             <Select
               value={indexerOn() ? indexerType : "off"}
               options={[
-                ["off", t("dp.settings.integrationOff")],
+                ["off", t("sdl.settings.integrations.off")],
                 ...INDEXER_SPECS.map(
                   (spec) => [spec.id, spec.name] as [string, string]
                 ),
@@ -146,8 +146,8 @@ export function IntegrationSettingsSection(): unknown {
         />
       ) : null}
       <Setting
-        heading={t("dp.settings.downloader")}
-        sub={t("dp.settings.downloader.hint")}
+        heading={t("sdl.settings.integrations.downloader")}
+        sub={t("sdl.settings.integrations.downloader.hint")}
       >
         {loaded ? (
           <span className="sdl-dp-setting-controls">
@@ -178,14 +178,14 @@ export function IntegrationSettingsSection(): unknown {
               disabled={!downloaderSpecFound}
               onClick={() => setDownloaderOpen(true)}
             >
-              {t("dp.settings.general.settings")}
+              {t("sdl.settings.general.settings")}
             </Button>
             {/* Same shape as the indexer's: the provider is the switch, and
                 off keeps the stored pair for the next time it is on. */}
             <Select
               value={downloaderOn() ? downloaderKind : "off"}
               options={[
-                ["off", t("dp.settings.integrationOff")],
+                ["off", t("sdl.settings.integrations.off")],
                 ...DOWNLOADER_SPECS.map(
                   (spec) => [spec.id, spec.name] as [string, string]
                 ),

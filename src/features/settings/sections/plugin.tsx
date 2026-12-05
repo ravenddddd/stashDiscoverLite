@@ -209,15 +209,17 @@ export function PluginSettingsSection(): unknown {
 
   return (
     <>
-      <SettingSection heading={t("dp.settings.section.plugin")}>
+      <SettingSection heading={t("sdl.settings.section.plugin")}>
         {/* The sources are a list, not one row's control: the order and the
           switches together decide what every read uses. The add button opens
           Stash's own metadata-providers tab; the stash-box section carries
           `id="stash-boxes"`, which the browser's fragment scrolling honours. */}
         <div className="setting sdl-setting-block">
           <div>
-            <h3>{t("dp.settings.source")}</h3>
-            <div className="sub-heading">{t("dp.settings.sourceHint")}</div>
+            <h3>{t("sdl.settings.plugin.source")}</h3>
+            <div className="sub-heading">
+              {t("sdl.settings.plugin.sourceHint")}
+            </div>
           </div>
           <div className="sdl-source-actions">
             <Button
@@ -232,7 +234,7 @@ export function PluginSettingsSection(): unknown {
                 icon={faRotate}
                 className={refreshingAll ? "spinning" : undefined}
               />
-              {t("dp.settings.sourceRefresh")}
+              {t("sdl.settings.plugin.sourceRefresh")}
             </Button>
             {/* A router link drawn as a button (Stash's LinkContainer shape):
               the click stays in this tab and in the SPA. */}
@@ -283,8 +285,8 @@ export function PluginSettingsSection(): unknown {
       </SettingSection>
       {/* How the plugin reads: the lists' opening filters, what a mark does,
           and the two layouts the pages draw from. */}
-      <SettingSection heading={t("dp.settings.section.browsing")}>
-        <Setting heading={t("dp.settings.sceneDefaults")}>
+      <SettingSection heading={t("sdl.settings.section.browsing")}>
+        <Setting heading={t("sdl.settings.browsing.sceneDefaults")}>
           {/* One row of scene defaults: the unreleased toggle, the read source
             and the scene filter's default state. */}
           {loaded ? (
@@ -347,7 +349,7 @@ export function PluginSettingsSection(): unknown {
             </span>
           ) : null}
         </Setting>
-        <Setting heading={t("dp.settings.performerDefaults")}>
+        <Setting heading={t("sdl.settings.browsing.performerDefaults")}>
           {/* The performers page's two filters, one row: the gender bucket
             and the other-genders switch, then the library switch. */}
           {loaded ? (
@@ -368,8 +370,8 @@ export function PluginSettingsSection(): unknown {
                 <span className="sdl-dp-setting-state">
                   {t(
                     perfFilter.trans
-                      ? "dp.settings.trans.on"
-                      : "dp.settings.trans.off"
+                      ? "sdl.settings.browsing.trans.on"
+                      : "sdl.settings.browsing.trans.off"
                   )}
                 </span>
                 <PerformerTransButton
@@ -384,8 +386,8 @@ export function PluginSettingsSection(): unknown {
                 <span className="sdl-dp-setting-state">
                   {t(
                     perfFilter.lib
-                      ? "dp.settings.lib.on"
-                      : "dp.settings.lib.off"
+                      ? "sdl.settings.browsing.lib.on"
+                      : "sdl.settings.browsing.lib.off"
                   )}
                 </span>
                 <PerformerLibraryButton
@@ -403,15 +405,15 @@ export function PluginSettingsSection(): unknown {
           the plugin settings (config/modal-behavior), so it follows the
           reader to any browser. */}
         <Setting
-          heading={t("dp.settings.modal")}
-          sub={t("dp.settings.modalHint")}
+          heading={t("sdl.settings.plugin.modal")}
+          sub={t("sdl.settings.plugin.modalHint")}
         >
           <Select
             value={currentAfter}
             options={[
-              ["close", t("dp.settings.modalClose")],
-              ["stay", t("dp.settings.modalStay")],
-              ["next", t("dp.settings.modalNext")],
+              ["close", t("sdl.settings.plugin.modalClose")],
+              ["stay", t("sdl.settings.plugin.modalStay")],
+              ["next", t("sdl.settings.plugin.modalNext")],
             ]}
             onChange={(value) => {
               const next = value as AfterDecision;

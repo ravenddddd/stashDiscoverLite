@@ -107,7 +107,7 @@ export function useSettingsForm(): SettingsForm {
         .catch(() => {
           // Put the stored value back; the write changed nothing.
           clearPending(keys, id);
-          setNote(t("dp.settings.general.saveFailed"));
+          setNote(t("sdl.settings.general.saveFailed"));
         });
     },
     [clearPending]

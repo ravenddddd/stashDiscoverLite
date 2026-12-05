@@ -48,15 +48,15 @@ export function CardRibbonSetting(props: {
   return (
     <>
       <Setting
-        heading={t("dp.settings.cardRibbon")}
-        sub={t("dp.settings.cardRibbonHint")}
+        heading={t("sdl.settings.browsing.cardRibbon")}
+        sub={t("sdl.settings.browsing.cardRibbonHint")}
       >
         <Button
           variant="secondary"
           className="sdl-card-ribbon-open"
           onClick={() => setOpen(true)}
         >
-          {t("dp.settings.cardRibbonEdit")}
+          {t("sdl.settings.general.edit")}
         </Button>
       </Setting>
       {open ? (
@@ -118,7 +118,7 @@ function CardRibbonDialog(props: {
       size="lg"
     >
       <ModalHeader closeButton closeLabel={t("modal.close")}>
-        <ModalTitle>{t("dp.settings.cardRibbon")}</ModalTitle>
+        <ModalTitle>{t("sdl.settings.browsing.cardRibbon")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
         <div className="sdl-drag-list is-stacked" ref={hostRef}>
@@ -130,7 +130,7 @@ function CardRibbonDialog(props: {
             >
               <span
                 className="sdl-drag-grip sdl-ribbon-grip"
-                title={t("dp.settings.cardRibbonDrag")}
+                title={t("sdl.settings.browsing.cardRibbonDrag")}
                 aria-hidden="true"
               >
                 <Icon icon={faGripVertical} />
@@ -168,7 +168,7 @@ function CardRibbonDialog(props: {
       </ModalBody>
       <ModalFooter>
         <Button variant="primary" onClick={props.onClose}>
-          {t("dp.settings.general.done")}
+          {t("sdl.settings.general.done")}
         </Button>
       </ModalFooter>
     </Modal>

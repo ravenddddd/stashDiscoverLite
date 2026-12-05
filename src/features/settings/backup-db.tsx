@@ -48,13 +48,16 @@ export function BackupDbSetting(): unknown {
   const [open, setOpen] = React.useState(false);
   return (
     <>
-      <Setting heading={t("dp.db.backup")} sub={t("dp.db.backupHint")}>
+      <Setting
+        heading={t("sdl.settings.database.backup")}
+        sub={t("sdl.settings.database.backupHint")}
+      >
         <Button
           variant="secondary"
           className="sdl-backup-open"
           onClick={() => setOpen(true)}
         >
-          {t("dp.db.backupOpen")}
+          {t("sdl.settings.database.backupOpen")}
         </Button>
       </Setting>
       {open ? <BackupDialog onClose={() => setOpen(false)} /> : null}
@@ -113,17 +116,19 @@ function BackupDialog(props: { onClose(): void }): unknown {
       .then((value) => {
         if (!value?.file) throw new Error("no file");
         setExported(
-          t("dp.db.backupExported", {
+          t("sdl.settings.database.backupExported", {
             file: value.file,
             size: sizeText(value.bytes),
           })
         );
-        toast(t("dp.db.backupExportedToast", { file: value.file }));
+        toast(
+          t("sdl.settings.database.backupExportedToast", { file: value.file })
+        );
       })
       .catch((cause: unknown) => {
         const message = pluginErrorMessage(cause);
-        setError(t("dp.db.backupFailed", { message }));
-        toast(t("dp.db.backupFailed", { message }), "danger");
+        setError(t("sdl.settings.database.backupFailed", { message }));
+        toast(t("sdl.settings.database.backupFailed", { message }), "danger");
       })
       .finally(() => setBusy(false));
   };
@@ -148,8 +153,8 @@ function BackupDialog(props: { onClose(): void }): unknown {
       })
       .catch((cause: unknown) => {
         const message = pluginErrorMessage(cause);
-        setError(t("dp.db.backupFailed", { message }));
-        toast(t("dp.db.backupFailed", { message }), "danger");
+        setError(t("sdl.settings.database.backupFailed", { message }));
+        toast(t("sdl.settings.database.backupFailed", { message }), "danger");
       })
       .finally(() => setBusy(false));
   };
@@ -162,22 +167,24 @@ function BackupDialog(props: { onClose(): void }): unknown {
       className="sdl-backup-modal"
     >
       <ModalHeader closeButton closeLabel={t("modal.close")}>
-        <ModalTitle>{t("dp.db.backup")}</ModalTitle>
+        <ModalTitle>{t("sdl.settings.database.backup")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <p>{t("dp.db.backupIntro")}</p>
+        <p>{t("sdl.settings.database.backupIntro")}</p>
         {target === null ? null : target.ok ? (
           <p className="sdl-backup-target">
-            {t("dp.db.backupTarget", { dir: target.dir })}
+            {t("sdl.settings.database.backupTarget", { dir: target.dir })}
           </p>
         ) : (
           <p className="text-danger">
-            {t("dp.db.backupTargetUnknown")} {target.detail}
+            {t("sdl.settings.database.backupTargetUnknown")} {target.detail}
           </p>
         )}
         {exported ? <p className="sdl-backup-exported">{exported}</p> : null}
         {downloaded ? (
-          <p className="sdl-backup-done">{t("dp.db.backupDone")}</p>
+          <p className="sdl-backup-done">
+            {t("sdl.settings.database.backupDone")}
+          </p>
         ) : null}
         {error ? <p className="text-danger">{error}</p> : null}
       </ModalBody>
@@ -188,7 +195,7 @@ function BackupDialog(props: { onClose(): void }): unknown {
           disabled={busy || !target?.ok}
           onClick={exportToDirectory}
         >
-          {t("dp.db.backupExport")}
+          {t("sdl.settings.database.backupExport")}
         </Button>
         <Button
           variant="secondary"
@@ -196,10 +203,10 @@ function BackupDialog(props: { onClose(): void }): unknown {
           disabled={busy || downloaded}
           onClick={download}
         >
-          {t("dp.db.backupDownload")}
+          {t("sdl.settings.database.backupDownload")}
         </Button>
         <Button variant="secondary" onClick={() => props.onClose()}>
-          {t("dp.db.backupClose")}
+          {t("sdl.settings.database.backupClose")}
         </Button>
       </ModalFooter>
     </Modal>

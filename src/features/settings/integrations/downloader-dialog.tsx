@@ -156,14 +156,14 @@ export function DownloaderDialog(props: {
           .join(" · ")
       : "";
   const badge = checking
-    ? { variant: "info", text: t("dp.settings.general.checkChecking") }
+    ? { variant: "info", text: t("sdl.settings.general.checkChecking") }
     : !check
-      ? { variant: "secondary", text: t("dp.settings.general.statusUntested") }
+      ? { variant: "secondary", text: t("sdl.settings.general.statusUntested") }
       : !tested
-        ? { variant: "warning", text: t("dp.settings.general.statusUntested") }
+        ? { variant: "warning", text: t("sdl.settings.general.statusUntested") }
         : check.state === "ok"
-          ? { variant: "success", text: t("dp.settings.general.checkOk") }
-          : { variant: "danger", text: t("dp.settings.general.checkFail") };
+          ? { variant: "success", text: t("sdl.settings.general.checkOk") }
+          : { variant: "danger", text: t("sdl.settings.general.checkFail") };
 
   return (
     <Modal show onHide={props.onClose} centered>
@@ -174,7 +174,7 @@ export function DownloaderDialog(props: {
         <div className="sdl-dialog-form">
           <div className="sdl-dialog-field">
             <label htmlFor="sdl-dl-url">
-              {t("dp.settings.downloader.url")}
+              {t("sdl.settings.integrations.downloader.url")}
             </label>
             <FormControl
               id="sdl-dl-url"
@@ -188,7 +188,7 @@ export function DownloaderDialog(props: {
           {showAuth ? (
             <div className="sdl-dialog-field">
               <label htmlFor="sdl-dl-auth">
-                {t("dp.settings.downloader.auth")}
+                {t("sdl.settings.integrations.downloader.auth")}
               </label>
               <FormControl
                 id="sdl-dl-auth"
@@ -200,10 +200,10 @@ export function DownloaderDialog(props: {
                 }
               >
                 <option value="credential">
-                  {t("dp.settings.downloader.authCredentials")}
+                  {t("sdl.settings.integrations.downloader.authCredentials")}
                 </option>
                 <option value="token">
-                  {t("dp.settings.downloader.authToken")}
+                  {t("sdl.settings.integrations.downloader.authToken")}
                 </option>
               </FormControl>
             </div>
@@ -211,7 +211,7 @@ export function DownloaderDialog(props: {
           {useToken ? (
             <div className="sdl-dialog-field">
               <label htmlFor="sdl-dl-token">
-                {t("dp.settings.downloader.authToken")}
+                {t("sdl.settings.integrations.downloader.authToken")}
               </label>
               <FormControl
                 id="sdl-dl-token"
@@ -227,7 +227,7 @@ export function DownloaderDialog(props: {
             <>
               <div className="sdl-dialog-field">
                 <label htmlFor="sdl-dl-user">
-                  {t("dp.settings.downloader.user")}
+                  {t("sdl.settings.integrations.downloader.user")}
                 </label>
                 <FormControl
                   id="sdl-dl-user"
@@ -240,7 +240,7 @@ export function DownloaderDialog(props: {
               </div>
               <div className="sdl-dialog-field">
                 <label htmlFor="sdl-dl-pass">
-                  {t("dp.settings.downloader.pass")}
+                  {t("sdl.settings.integrations.downloader.pass")}
                 </label>
                 <FormControl
                   id="sdl-dl-pass"
@@ -271,7 +271,7 @@ export function DownloaderDialog(props: {
             {checking ? (
               <Spinner animation="border" size="sm" />
             ) : (
-              t("dp.settings.general.checkNow")
+              t("sdl.settings.general.checkNow")
             )}
           </Button>
         </span>
@@ -281,7 +281,7 @@ export function DownloaderDialog(props: {
         <Button
           variant="primary"
           disabled={!canSave}
-          title={canSave ? undefined : t("dp.settings.general.saveNeedsTest")}
+          title={canSave ? undefined : t("sdl.settings.general.saveNeedsTest")}
           onClick={() => {
             if (!keys) return;
             const patch: Record<string, unknown> = {

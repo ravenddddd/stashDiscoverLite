@@ -96,7 +96,7 @@ export function ImageCacheBody(props: {
     writePluginSetting("imageCacheMb", settingNumberValue("imageCacheMb", next))
       .then(props.refresh)
       .catch(() => {
-        setNote(t("dp.settings.general.saveFailed"));
+        setNote(t("sdl.settings.general.saveFailed"));
         props.refresh();
       });
   };
@@ -111,13 +111,18 @@ export function ImageCacheBody(props: {
     setClearing(true);
     clearDatabase({ what: "images" })
       .then(() => {
-        toast(t("dp.db.done"));
+        toast(t("sdl.settings.database.done"));
         props.refresh();
       })
       .catch((error: unknown) => {
-        toast(t("dp.db.failed", { message: pluginErrorMessage(error) }), {
-          variant: "danger",
-        });
+        toast(
+          t("sdl.settings.database.failed", {
+            message: pluginErrorMessage(error),
+          }),
+          {
+            variant: "danger",
+          }
+        );
         props.refresh();
       })
       .finally(() => {
@@ -138,7 +143,7 @@ export function ImageCacheBody(props: {
     writePluginSetting("imageCacheEnabled", on)
       .then(props.refresh)
       .catch(() => {
-        setNote(t("dp.settings.general.saveFailed"));
+        setNote(t("sdl.settings.general.saveFailed"));
         setEnabled(!on);
         setImageCacheEnabled(!on);
       });
@@ -149,8 +154,8 @@ export function ImageCacheBody(props: {
   const budgetRow =
     budgetMb === null ? null : (
       <Setting
-        heading={t("dp.images.budgetMb")}
-        sub={note || t("dp.settings.imageCacheHint")}
+        heading={t("sdl.settings.cache.images.budgetMb")}
+        sub={note || t("sdl.settings.cache.imageHint")}
       >
         <NumberInput value={String(budgetMb)} onApply={saveBudget} unit="MB" />
       </Setting>
@@ -163,7 +168,9 @@ export function ImageCacheBody(props: {
           <LoadingIndicator />
         ) : (
           <div className="sdl-stats-empty">
-            <span className="sdl-stats-none">{t("dp.images.unavailable")}</span>
+            <span className="sdl-stats-none">
+              {t("sdl.settings.cache.images.unavailable")}
+            </span>
           </div>
         )}
         {budgetRow}
@@ -179,7 +186,10 @@ export function ImageCacheBody(props: {
 
   return (
     <>
-      <Setting heading={t("dp.images.enable")} sub={t("dp.images.enableHint")}>
+      <Setting
+        heading={t("sdl.settings.cache.images.enable")}
+        sub={t("sdl.settings.cache.images.enableHint")}
+      >
         <FormSwitch
           id="sdl-image-cache-enabled"
           checked={enabled}
@@ -189,33 +199,40 @@ export function ImageCacheBody(props: {
 
       <div className="setting">
         <Metrics>
-          <Metric label={t("dp.images.files")} value={countText(stats.files)} />
           <Metric
-            label={t("dp.images.missing")}
-            value={enabled ? countText(stats.missing) : t("dp.images.paused")}
+            label={t("sdl.settings.cache.images.files")}
+            value={countText(stats.files)}
           />
           <Metric
-            label={t("dp.images.failed")}
+            label={t("sdl.settings.cache.images.missing")}
+            value={
+              enabled
+                ? countText(stats.missing)
+                : t("sdl.settings.cache.images.paused")
+            }
+          />
+          <Metric
+            label={t("sdl.settings.cache.images.failed")}
             value={countText(stats.failed)}
           />
           <Metric
-            label={t("dp.images.avgSize")}
+            label={t("sdl.settings.cache.images.avgSize")}
             value={sizeText(stats.avg_bytes)}
           />
           <Metric
-            label={t("dp.images.fetchedCount")}
+            label={t("sdl.settings.cache.images.fetchedCount")}
             value={countText(stats.fetched_day)}
           />
           <Metric
-            label={t("dp.images.fetchedSize")}
+            label={t("sdl.settings.cache.images.fetchedSize")}
             value={sizeText(stats.fetched_bytes_day)}
           />
           <Metric
-            label={t("dp.images.accessedDay")}
+            label={t("sdl.settings.cache.images.accessedDay")}
             value={countText(stats.accessed_day)}
           />
           <Metric
-            label={t("dp.images.oldestLabel")}
+            label={t("sdl.settings.cache.images.oldestLabel")}
             value={dateText(stats.oldest_access)}
           />
         </Metrics>
@@ -223,16 +240,18 @@ export function ImageCacheBody(props: {
 
       <div className="setting">
         <div>
-          <h3>{t("dp.images.usage")}</h3>
+          <h3>{t("sdl.settings.cache.images.usage")}</h3>
           <div className="sub-heading">
-            {t("dp.images.used")} {sizeText(stats.bytes)} /{" "}
-            {t("dp.images.budget")} {sizeText(stats.budget_bytes)}
+            {t("sdl.settings.cache.images.used")} {sizeText(stats.bytes)} /{" "}
+            {t("sdl.settings.cache.images.budget")}{" "}
+            {sizeText(stats.budget_bytes)}
           </div>
         </div>
         <div className="sdl-cache-usage">
           <ProgressBar now={percent} />
           <div className="sdl-cache-remaining">
-            {percent}% · {t("dp.images.remaining")} {sizeText(remaining)}
+            {percent}% · {t("sdl.settings.cache.images.remaining")}{" "}
+            {sizeText(remaining)}
           </div>
         </div>
       </div>
@@ -240,9 +259,12 @@ export function ImageCacheBody(props: {
       {budgetRow}
 
       <Setting
-        heading={t("dp.images.clearHeading")}
+        heading={t("sdl.settings.cache.images.clearHeading")}
         sub={
-          note || t("dp.images.clearHint", { files: countText(stats.files) })
+          note ||
+          t("sdl.settings.cache.images.clearHint", {
+            files: countText(stats.files),
+          })
         }
       >
         <Button
@@ -250,18 +272,22 @@ export function ImageCacheBody(props: {
           disabled={loading || clearing || stats.files === 0}
           onClick={() => setConfirmOpen(true)}
         >
-          {t("dp.images.clear")}
+          {t("sdl.settings.cache.images.clear")}
         </Button>
       </Setting>
 
       {confirmOpen ? (
         <ConfirmDialog
-          title={t("dp.images.clearHeading")}
+          title={t("sdl.settings.cache.images.clearHeading")}
           busy={clearing}
           onConfirm={clearCache}
           onClose={() => setConfirmOpen(false)}
         >
-          <p>{t("dp.images.clearHint", { files: countText(stats.files) })}</p>
+          <p>
+            {t("sdl.settings.cache.images.clearHint", {
+              files: countText(stats.files),
+            })}
+          </p>
         </ConfirmDialog>
       ) : null}
     </>

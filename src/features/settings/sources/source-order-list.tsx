@@ -84,15 +84,16 @@ function firstUsableEndpoint(
 /** The one-word state at the top of the tooltip. */
 function statusLabel(box: SourceBox | undefined): string {
   const status = statusTone(box?.status);
-  if (status === "ok") return t("dp.settings.sourceConnected");
-  if (status === "unsupported") return t("dp.settings.sourceUnsupported");
-  if (status === "error") return t("dp.settings.sourceProbeError");
-  return t("dp.settings.sourceUnknown");
+  if (status === "ok") return t("sdl.settings.plugin.sourceConnected");
+  if (status === "unsupported")
+    return t("sdl.settings.plugin.sourceUnsupported");
+  if (status === "error") return t("sdl.settings.plugin.sourceProbeError");
+  return t("sdl.settings.plugin.sourceUnknown");
 }
 
 /** One `label: value` line, with the locale's own separator. */
 function tipLine(label: string, value: string): string {
-  return t("dp.settings.sourceTipLine", { label, value });
+  return t("sdl.settings.plugin.sourceTipLine", { label, value });
 }
 
 /**
@@ -101,19 +102,21 @@ function tipLine(label: string, value: string): string {
  */
 function statusTip(box: SourceBox | undefined): string {
   const status = statusTone(box?.status);
-  const lines = [tipLine(t("dp.settings.sourceStatus"), statusLabel(box))];
+  const lines = [
+    tipLine(t("sdl.settings.plugin.sourceStatus"), statusLabel(box)),
+  ];
   if (status === "ok") {
     const version = String(box?.version ?? "").trim();
     const build = String(box?.build_type ?? "").trim();
     if (version) {
-      lines.push(tipLine(t("dp.settings.sourceVersion"), version));
+      lines.push(tipLine(t("sdl.settings.plugin.sourceVersion"), version));
     }
-    if (build) lines.push(tipLine(t("dp.settings.sourceBuild"), build));
+    if (build) lines.push(tipLine(t("sdl.settings.plugin.sourceBuild"), build));
   } else if (status === "unsupported" || status === "error") {
     const detail = String(box?.detail ?? "").trim();
     const short = detail.length > 200 ? detail.slice(0, 200) + "…" : detail;
     if (short) {
-      lines.push(tipLine(t("dp.settings.sourceReason"), short));
+      lines.push(tipLine(t("sdl.settings.plugin.sourceReason"), short));
     }
   }
   return lines.join("\n");
@@ -260,7 +263,9 @@ export function SourceOrderList(props: {
 
   if (!list.length) {
     return (
-      <div className="sdl-source-empty">{t("dp.settings.sourceEmpty")}</div>
+      <div className="sdl-source-empty">
+        {t("sdl.settings.plugin.sourceEmpty")}
+      </div>
     );
   }
 
@@ -300,7 +305,7 @@ export function SourceOrderList(props: {
           >
             <span
               className="sdl-source-grip"
-              title={t("dp.settings.general.dragToReorder")}
+              title={t("sdl.settings.general.dragToReorder")}
               aria-hidden="true"
             >
               ⠿
@@ -320,19 +325,19 @@ export function SourceOrderList(props: {
                 <span className="sdl-source-name">{name}</span>
                 {blocked ? (
                   <Badge pill variant="warning" className="sdl-source-badge">
-                    {t("dp.settings.sourceUnavailable")}
+                    {t("sdl.settings.plugin.sourceUnavailable")}
                   </Badge>
                 ) : null}
                 {entry.endpoint === firstEnabled ? (
                   <Badge pill variant="secondary" className="sdl-source-badge">
-                    {t("dp.settings.sourceDefault")}
+                    {t("sdl.settings.plugin.sourceDefault")}
                   </Badge>
                 ) : null}
                 {picked &&
                 entry.endpoint === picked &&
                 entry.endpoint !== firstEnabled ? (
                   <Badge pill variant="info" className="sdl-source-badge">
-                    {t("dp.settings.sourceSession")}
+                    {t("sdl.settings.plugin.sourceSession")}
                   </Badge>
                 ) : null}
               </span>
@@ -345,8 +350,8 @@ export function SourceOrderList(props: {
                 icon={faUser}
                 subscribed={countsFor.performers}
                 ignored={ignoredFor.performers}
-                label={t("dp.settings.countPerformers")}
-                ignoredLabel={t("dp.settings.countIgnoredPerformers")}
+                label={t("sdl.settings.plugin.countPerformers")}
+                ignoredLabel={t("sdl.settings.plugin.countIgnoredPerformers")}
               />
               <Count
                 kind="studio"
@@ -354,8 +359,8 @@ export function SourceOrderList(props: {
                 icon={faVideo}
                 subscribed={countsFor.studios}
                 ignored={ignoredFor.studios}
-                label={t("dp.settings.countStudios")}
-                ignoredLabel={t("dp.settings.countIgnoredStudios")}
+                label={t("sdl.settings.plugin.countStudios")}
+                ignoredLabel={t("sdl.settings.plugin.countIgnoredStudios")}
               />
               <Count
                 kind="tag"
@@ -363,8 +368,8 @@ export function SourceOrderList(props: {
                 icon={faTags}
                 subscribed={countsFor.tags}
                 ignored={ignoredFor.tags}
-                label={t("dp.settings.countTags")}
-                ignoredLabel={t("dp.settings.countIgnoredTags")}
+                label={t("sdl.settings.plugin.countTags")}
+                ignoredLabel={t("sdl.settings.plugin.countIgnoredTags")}
               />
             </span>
             <FormSwitch

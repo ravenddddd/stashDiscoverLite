@@ -52,15 +52,15 @@ export function OverviewLayoutSetting(props: {
   return (
     <>
       <Setting
-        heading={t("dp.settings.overviewLayout")}
-        sub={t("dp.settings.overviewLayoutHint")}
+        heading={t("sdl.settings.browsing.overviewLayout")}
+        sub={t("sdl.settings.browsing.overviewLayoutHint")}
       >
         <Button
           variant="secondary"
           className="sdl-overview-open"
           onClick={() => setOpen(true)}
         >
-          {t("dp.settings.overviewEdit")}
+          {t("sdl.settings.general.edit")}
         </Button>
       </Setting>
       {open ? (
@@ -84,8 +84,8 @@ function KindMark(props: { type: OverviewType }): unknown {
       className="sdl-overview-kind"
       aria-label={t(
         OVERVIEW_GROUP[props.type] === "scene"
-          ? "dp.settings.overviewScene"
-          : "dp.settings.overviewPerformer"
+          ? "sdl.settings.browsing.overviewScene"
+          : "sdl.settings.browsing.overviewPerformer"
       )}
     >
       <Icon
@@ -147,10 +147,10 @@ function OverviewLayoutDialog(props: {
       size="lg"
     >
       <ModalHeader closeButton closeLabel={t("modal.close")}>
-        <ModalTitle>{t("dp.settings.overviewLayout")}</ModalTitle>
+        <ModalTitle>{t("sdl.settings.browsing.overviewLayout")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <p>{t("dp.settings.overviewIntro")}</p>
+        <p>{t("sdl.settings.browsing.overviewIntro")}</p>
         {entries.length ? (
           <div className="sdl-drag-list" ref={hostRef}>
             {entries.map((entry) => (
@@ -161,7 +161,7 @@ function OverviewLayoutDialog(props: {
               >
                 <span
                   className="sdl-drag-grip sdl-overview-grip"
-                  title={t("dp.settings.general.dragToReorder")}
+                  title={t("sdl.settings.general.dragToReorder")}
                   aria-hidden="true"
                 >
                   <Icon icon={faGripVertical} />
@@ -177,7 +177,7 @@ function OverviewLayoutDialog(props: {
                 <Button
                   variant="secondary"
                   className="sdl-overview-remove"
-                  aria-label={t("dp.settings.overviewRemove", {
+                  aria-label={t("sdl.settings.browsing.overviewRemove", {
                     name: t(OVERVIEW_LABEL[entry.type]),
                   })}
                   onClick={() => {
@@ -194,7 +194,9 @@ function OverviewLayoutDialog(props: {
             ))}
           </div>
         ) : (
-          <p className="text-muted">{t("dp.settings.overviewEmpty")}</p>
+          <p className="text-muted">
+            {t("sdl.settings.browsing.overviewEmpty")}
+          </p>
         )}
       </ModalBody>
       <ModalFooter>
@@ -207,7 +209,7 @@ function OverviewLayoutDialog(props: {
               id="sdl-overview-add-toggle"
               disabled={!unused.length}
             >
-              {t("dp.settings.overviewAdd")}
+              {t("sdl.settings.browsing.overviewAdd")}
             </DropdownToggle>
             <DropdownMenu>
               {unused.map((type) => (
@@ -229,7 +231,7 @@ function OverviewLayoutDialog(props: {
         </span>
         <span className="sdl-overview-actions">
           <Button variant="primary" onClick={props.onClose}>
-            {t("dp.settings.general.done")}
+            {t("sdl.settings.general.done")}
           </Button>
         </span>
       </ModalFooter>
