@@ -19,11 +19,11 @@ function fakeBridge(useIntl: () => unknown): {
 } {
   const effects: Effect[] = [];
   const React = {
-    createElement: (
-      type: unknown,
-      props: unknown,
-      ...children: unknown[]
-    ) => ({ type, props, children }),
+    createElement: (type: unknown, props: unknown, ...children: unknown[]) => ({
+      type,
+      props,
+      children,
+    }),
     Fragment: "fragment",
     useEffect: (run: () => void, deps: unknown[]) => {
       effects.push({ run, deps });

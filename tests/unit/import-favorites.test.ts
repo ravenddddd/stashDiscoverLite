@@ -21,12 +21,13 @@ import * as React from "react";
 import { setLocale, setNativeFormatter } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import {
+  favoriteDoneText,
   favoriteSummary,
   fetchFavorites,
   ImportFavoritesDialog,
   planFavorites,
   subscribeFavorites,
-} from "@/features/entity/import-favorites";
+} from "@/features/settings/import/favorites";
 
 const { callGQL, refreshEntityStates } = vi.hoisted(() => ({
   callGQL: vi.fn(),
@@ -46,8 +47,11 @@ beforeEach(() => {
   setNativeFormatter((descriptor) => {
     const labels: Record<string, string> = {
       performer: "Performer",
+      performers: "Performers",
       studio: "Studio",
+      studios: "Studios",
       tag: "Tag",
+      tags: "Tags",
     };
     return labels[descriptor.id] ?? descriptor.id;
   });
@@ -88,9 +92,7 @@ describe("favoriteSummary", () => {
       ignored: 1,
       subscribed: 1,
     });
-    expect(text).toContain("3 favourited");
-    expect(text).toContain("1 ignored, skipped");
-    expect(text).toContain("1 already subscribed");
+    expect(text).toContain("3 favourited: 1 ignored, 1 already subscribed");
   });
 });
 
@@ -181,15 +183,19 @@ describe("the dialog", () => {
     // The performer row says what the action will do with its three.
     const row = await screen.findByText("Performer");
     const summary = row.closest(".setting")?.querySelector(".sub-heading");
-    expect(summary?.textContent).toContain("3 favourited");
-    expect(summary?.textContent).toContain("1 ignored, skipped");
-    expect(summary?.textContent).toContain("1 already subscribed");
+    expect(summary?.textContent).toContain(
+      "3 favourited: 1 ignored, 1 already subscribed"
+    );
 
     const confirm = screen.getByRole("button", { name: "Subscribe 2" });
     fireEvent.click(confirm);
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(onDone).toHaveBeenCalledWith({ subscribed: 2, skipped: 1 });
+    expect(onDone).toHaveBeenCalledWith({
+      subscribed: 2,
+      skipped: 1,
+      byKind: { performer: 1, studio: 1, tag: 0 },
+    });
     expect(onClose).toHaveBeenCalled();
     expect(refreshEntityStates).toHaveBeenCalled();
 
@@ -227,7 +233,20 @@ describe("the dialog", () => {
       expect(onDone).toHaveBeenCalledWith({
         subscribed: 1,
         skipped: 0,
+        byKind: { performer: 0, studio: 1, tag: 0 },
       })
     );
+  });
+});
+
+describe("the done toast", () => {
+  it("names each kind that got a row, and leaves the empty ones out", () => {
+    expect(
+      favoriteDoneText({
+        subscribed: 3,
+        skipped: 0,
+        byKind: { performer: 2, studio: 1, tag: 0 },
+      })
+    ).toBe("Subscribed 2 Performers, 1 Studio");
   });
 });

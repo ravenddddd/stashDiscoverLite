@@ -33,9 +33,10 @@ import {
 } from "@/native/stash";
 import { SourceOrderList } from "../sources/source-order-list";
 import {
+  favoriteDoneText,
   ImportFavoritesSection,
   type ImportFavoritesResult,
-} from "@/features/entity/import-favorites";
+} from "@/features/settings/import/favorites";
 import { entityStates } from "@/api/entities";
 import {
   type AfterDecision,
@@ -275,14 +276,7 @@ export function PluginSettingsSection(): unknown {
           the source list it feeds, not a section of its own. */}
         <ImportFavoritesSection
           onDone={(result: ImportFavoritesResult) => {
-            discoverBridge().toast?.(
-              result.skipped
-                ? t("dp.favorites.doneSkipped", {
-                    n: result.subscribed,
-                    skipped: result.skipped,
-                  })
-                : t("dp.favorites.done", { n: result.subscribed })
-            );
+            discoverBridge().toast?.(favoriteDoneText(result));
             reloadDatasets();
           }}
         />

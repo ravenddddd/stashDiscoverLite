@@ -36,8 +36,8 @@ import {
   type EntityState,
   STATE_FIELD,
   writeState,
-} from "./entity-state-api";
-import { refreshEntityStates } from "./entity-state-store";
+} from "@/features/entity/entity-state-api";
+import { refreshEntityStates } from "@/features/entity/entity-state-store";
 
 /** One favourite, as Stash answers for the list. */
 export interface FavoriteRow {
@@ -184,17 +184,52 @@ export async function subscribeFavorites(
 export interface ImportFavoritesResult {
   subscribed: number;
   skipped: number;
+  /** How many of each kind were subscribed, for the result toast. */
+  byKind: Record<EntityKind, number>;
+}
+
+/** The names Stash gives each kind, singular and plural. */
+const KIND_NAMES: Record<EntityKind, { one: string; many: string }> = {
+  performer: { one: "performer", many: "performers" },
+  studio: { one: "studio", many: "studios" },
+  tag: { one: "tag", many: "tags" },
+};
+
+/** The completed import, one clause per kind that actually got a row. */
+export function favoriteDoneText(result: ImportFavoritesResult): string {
+  const parts = KINDS.filter((kind) => result.byKind[kind] > 0).map((kind) => {
+    const n = result.byKind[kind];
+    return t("sdl.settings.plugin.favorites.done.item", {
+      name: tn(n === 1 ? KIND_NAMES[kind].one : KIND_NAMES[kind].many),
+      n,
+    });
+  });
+  return t("sdl.settings.plugin.favorites.done", {
+    parts: parts.join(t("sdl.settings.plugin.favorites.done.joiner")),
+  });
 }
 
 /** One count line: what the kind holds, and what the action makes of it. */
 export function favoriteSummary(plan: FavoritePlan): string {
   const total = plan.subscribe.length + plan.ignored + plan.subscribed;
-  if (!total) return t("dp.favorites.none");
-  const parts = [t("dp.favorites.count", { n: total })];
-  if (plan.ignored) parts.push(t("dp.favorites.ignored", { n: plan.ignored }));
+  if (!total) return t("sdl.settings.plugin.favorites.summary.none");
+  if (plan.ignored && plan.subscribed)
+    return t("sdl.settings.plugin.favorites.summary.both", {
+      n: total,
+      ignored: plan.ignored,
+      already: plan.subscribed,
+    });
+  if (plan.ignored)
+    return t("sdl.settings.plugin.favorites.summary.ignored", {
+      n: total,
+      ignored: plan.ignored,
+    });
   if (plan.subscribed)
-    parts.push(t("dp.favorites.already", { n: plan.subscribed }));
-  return parts.join(" · ");
+    return t("sdl.settings.plugin.favorites.summary.already", {
+      n: total,
+      already: plan.subscribed,
+    });
+  return t("sdl.settings.plugin.favorites.summary", { n: total });
 }
 
 function KindRow(props: {
@@ -287,6 +322,11 @@ export function ImportFavoritesDialog(props: {
     setError("");
     let subscribed = 0;
     let skipped = 0;
+    const byKind: Record<EntityKind, number> = {
+      performer: 0,
+      studio: 0,
+      tag: 0,
+    };
     const jobs: Array<Promise<void>> = [];
     for (const kind of KINDS) {
       if (!chosen[kind]) continue;
@@ -296,13 +336,14 @@ export function ImportFavoritesDialog(props: {
       jobs.push(
         subscribeFavorites(kind, plan.subscribe).then(() => {
           subscribed += plan.subscribe.length;
+          byKind[kind] = plan.subscribe.length;
         })
       );
     }
     Promise.all(jobs)
       .then(() => {
         void refreshEntityStates();
-        props.onDone({ subscribed, skipped });
+        props.onDone({ subscribed, skipped, byKind });
         props.onClose();
       })
       .catch((cause: unknown) => {
@@ -317,14 +358,14 @@ export function ImportFavoritesDialog(props: {
     <Modal show onHide={props.onClose} keyboard className="sdl-favorites-modal">
       <ModalHeader closeButton closeLabel={t("modal.close")}>
         <ModalTitle>
-          <Icon icon={faRss} /> {t("dp.favorites.title")}
+          <Icon icon={faRss} /> {t("sdl.settings.plugin.favorites")}
         </ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <p>{t("dp.favorites.intro")}</p>
+        <p>{t("sdl.settings.plugin.favorites.intro")}</p>
         {loadError ? (
           <p className="text-danger">
-            {t("dp.favorites.loadFailed", { message: loadError })}
+            {t("sdl.settings.general.failed", { message: loadError })}
           </p>
         ) : plans ? (
           <div className="setting-section">
@@ -360,13 +401,13 @@ export function ImportFavoritesDialog(props: {
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" disabled={busy} onClick={props.onClose}>
-          {t("dp.favorites.cancel")}
+          {tn("actions.cancel")}
         </Button>
         <Button variant="primary" disabled={busy || total === 0} onClick={run}>
           {busy ? (
             <Spinner animation="border" size="sm" role="status" />
           ) : (
-            t("dp.favorites.confirm", { n: total })
+            t("sdl.settings.plugin.favorites.confirm", { n: total })
           )}
         </Button>
       </ModalFooter>
@@ -387,8 +428,10 @@ export function ImportFavoritesSection(props: {
   return (
     <div className="setting sdl-setting-block">
       <div>
-        <h3>{t("dp.favorites.setting")}</h3>
-        <div className="sub-heading">{t("dp.favorites.hint")}</div>
+        <h3>{t("sdl.settings.plugin.favorites")}</h3>
+        <div className="sub-heading">
+          {t("sdl.settings.plugin.favorites.hint")}
+        </div>
       </div>
       <div>
         <Button
@@ -396,7 +439,7 @@ export function ImportFavoritesSection(props: {
           className="sdl-favorites-open"
           onClick={() => setOpen(true)}
         >
-          <Icon icon={faRss} /> {t("dp.favorites.open")}
+          <Icon icon={faRss} /> {tn("actions.import")}
         </Button>
       </div>
       {open ? (
