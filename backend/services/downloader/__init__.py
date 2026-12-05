@@ -31,6 +31,8 @@ __all__ = [
     "provider_module",
     "push",
     "remove_tags",
+    "delete_tags",
+    "cleanup_claim_tags",
     "scene_folder",
     "spec",
     "spec_for",
@@ -171,6 +173,62 @@ def remove_tags(cfg, provider_name, hashes, tags):
         return remove(url, username, password, hashes, tags)
     except Exception:
         return False
+
+
+def delete_tags(cfg, provider_name, tags):
+    """Deletes tag definitions on a provider that keeps them; best effort."""
+    name_key = str(provider_name or "").strip().lower()
+    found = SPECS.get(name_key)
+    if not found:
+        return False
+    values = provider_endpoint(cfg, name_key)
+    module = provider_module(name_key)
+    if values is None or module is None:
+        return False
+    delete = getattr(module, "delete_tags", None)
+    if delete is None:
+        return False
+    url, username, password = values
+    try:
+        return with_token(
+            delete,
+            url,
+            username,
+            password,
+            tags,
+            token=provider_token(cfg, name_key),
+        )
+    except Exception:
+        return False
+
+
+def cleanup_claim_tags(cfg, provider_name=None):
+    """Deletes a provider's leftover claim tags; returns the names that went."""
+    selected = str(provider_name or name(cfg)).strip().lower()
+    found = SPECS.get(selected)
+    if not found or not found.get("claims_by_tag"):
+        return []
+    values = provider_endpoint(cfg, selected)
+    module = provider_module(selected)
+    if values is None or module is None:
+        return []
+    cleanup = getattr(module, "cleanup_claim_tags", None)
+    if cleanup is None:
+        return []
+    url, username, password = values
+    try:
+        return list(
+            with_token(
+                cleanup,
+                url,
+                username,
+                password,
+                token=provider_token(cfg, selected),
+            )
+            or []
+        )
+    except Exception:
+        return []
 
 
 def provider_endpoint(cfg, name):

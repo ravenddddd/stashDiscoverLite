@@ -318,6 +318,14 @@ def poll_downloads(runtime):
         with _imports_lock:
             running = set(_imports_running)
         downloads_poll.unstick_imports(conn, running=running)
+        # A canceled push can leave its claim tag in qB's global tag list.
+        # The settings read behind it is Stash call, so it happens at most
+        # once an hour, not on every pass.
+        if downloads_poll.claim_cleanup_due():
+            try:
+                downloads_poll.sweep_claim_tags(ctx.stash.config(), conn)
+            except Exception:  # noqa: BLE001 - cleanup must not stop the loop
+                pass
         rows = ledger.listing(conn)
         moving = False
         # The settings read is a Stash call: skip it (and every provider) when

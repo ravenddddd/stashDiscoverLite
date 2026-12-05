@@ -1,5 +1,6 @@
 """The qBittorrent add call: what a resolved policy puts on the wire."""
 
+import json
 import pathlib
 import sys
 import unittest
@@ -162,3 +163,56 @@ class VersionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ClaimTagCleanupTest(unittest.TestCase):
+    def test_delete_tags_posts_the_names(self):
+        with mock.patch.object(
+            qbittorrent, "_auth_headers", return_value={}
+        ), mock.patch.object(
+            qbittorrent.net, "request", return_value=(200, "", {})
+        ) as request:
+            self.assertTrue(
+                qbittorrent.delete_tags(
+                    "http://qb:8080", "u", "p", ["sdl-abc12345"]
+                )
+            )
+        self.assertTrue(
+            request.call_args.args[0].endswith("/torrents/deleteTags")
+        )
+        self.assertEqual(
+            request.call_args.kwargs["data"], {"tags": "sdl-abc12345"}
+        )
+
+    def test_cleanup_deletes_only_unused_claim_tags(self):
+        answers = [
+            (200, json.dumps(["sdl-aaaaaaaa", "sdl-bbbbbbbb", "keep"]), {}),
+            (200, json.dumps([{"tags": "sdl-bbbbbbbb"}, {"tags": ""}]), {}),
+            (200, "", {}),
+        ]
+        with mock.patch.object(
+            qbittorrent, "_auth_headers", return_value={}
+        ), mock.patch.object(
+            qbittorrent.net,
+            "request",
+            side_effect=lambda *_args, **_kwargs: answers.pop(0),
+        ) as request:
+            cleaned = qbittorrent.cleanup_claim_tags("http://qb:8080", "u", "p")
+        # sdl-bbbbbbbb is still worn by a torrent; keep is not ours.
+        self.assertEqual(cleaned, ["sdl-aaaaaaaa"])
+        self.assertTrue(
+            request.call_args.args[0].endswith("/torrents/deleteTags")
+        )
+        self.assertEqual(
+            request.call_args.kwargs["data"], {"tags": "sdl-aaaaaaaa"}
+        )
+
+    def test_cleanup_is_quiet_on_an_older_qbittorrent(self):
+        # No global tag list: the call answers 404 and nothing is owed.
+        with mock.patch.object(
+            qbittorrent, "_auth_headers", return_value={}
+        ), mock.patch.object(
+            qbittorrent.net, "request", return_value=(404, "", {})
+        ):
+            self.assertEqual(
+                qbittorrent.cleanup_claim_tags("http://qb:8080", "u", "p"), []
+            )

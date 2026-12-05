@@ -349,3 +349,74 @@ def remove_tags(base_url, username, password, hashes, tags, token=""):
         timeout=10,
     )
     return 200 <= status < 300
+
+
+def delete_tags(base_url, username, password, tags, token=""):
+    """Deletes tag definitions from qB's global tag list (4.6+).
+
+    On 4.6 and later a tag is its own object: removing it from a torrent
+    leaves the name in the tag menu. Older versions have no such list, so
+    their answer is a 404 and the caller treats it as "nothing to delete".
+    """
+    names = [str(tag) for tag in (tags or []) if str(tag or "").strip()]
+    if not names:
+        return False
+    headers = _auth_headers(base_url, username, password, token)
+    status, _body, _ = net.request(
+        f"{base_url}/api/v2/torrents/deleteTags",
+        method="POST",
+        data={"tags": ",".join(names)},
+        headers=headers,
+        timeout=10,
+    )
+    return 200 <= status < 300
+
+
+# The per-scene tag a hashless push uses to find its torrent again.
+CLAIM_TAG = re.compile(r"^sdl-[0-9a-f]{8}$")
+
+
+def cleanup_claim_tags(base_url, username, password, token=""):
+    """Deletes claim tags qB still lists but no torrent carries.
+
+    The tag menu keeps a claim tag after its torrent is gone or the tag was
+    removed. Only this plugin's per-scene names match, and a name any
+    torrent still uses is left alone. Returns the names it deleted.
+    """
+    headers = _auth_headers(base_url, username, password, token)
+    status, body, _ = net.request(
+        f"{base_url}/api/v2/torrents/tags", headers=headers, timeout=10
+    )
+    if not 200 <= status < 300:
+        return []
+    try:
+        names = json.loads(body or "[]")
+    except ValueError:
+        return []
+    candidates = [
+        str(name) for name in names or [] if CLAIM_TAG.match(str(name))
+    ]
+    if not candidates:
+        return []
+    status, body, _ = net.request(
+        f"{base_url}/api/v2/torrents/info", headers=headers, timeout=20
+    )
+    if not 200 <= status < 300:
+        return []
+    try:
+        torrents = json.loads(body or "[]")
+    except ValueError:
+        return []
+    used = set()
+    for entry in torrents or []:
+        for tag in str((entry or {}).get("tags") or "").split(","):
+            if tag.strip():
+                used.add(tag.strip())
+    stale = [name for name in candidates if name not in used]
+    if not stale:
+        return []
+    return (
+        stale
+        if delete_tags(base_url, username, password, stale, token=token)
+        else []
+    )

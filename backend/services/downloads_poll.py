@@ -28,6 +28,53 @@ WATCHED = ("downloading", "untracked")
 # row `importing`; past this window the row is handed back to the reader.
 IMPORT_STALE_MS = 15 * 60 * 1000
 
+# Leftover claim tags are swept at most this often per provider: the tag menu
+# is cosmetic, and a sweep is two calls to the client.
+CLEANUP_INTERVAL_MS = 60 * 60 * 1000
+_last_sweep = 0
+
+
+def claim_cleanup_due(now=None):
+    """Whether the claim-tag sweep's interval has passed.
+
+    Read before `stash.config()`, so an idle heartbeat does not pay for that
+    Stash call on every pass.
+    """
+    at = db.now_ms() if now is None else now
+    # Zero is "never swept", not "swept at the epoch".
+    return _last_sweep == 0 or at - _last_sweep >= CLEANUP_INTERVAL_MS
+
+
+def sweep_claim_tags(cfg, conn=None, now=None):
+    """Deletes claim tags the selected downloader still lists but nothing uses.
+
+    qB 4.6 keeps tag definitions after the torrent that wore them is gone, so
+    a canceled push leaves its `sdl-…` name behind. The heartbeat calls this
+    when `claim_cleanup_due` says so; the interval keeps an idle plugin from
+    asking the client more than once an hour.
+
+    A ledger row naming a deleted tag loses that value too: the claim can no
+    longer find anything, while the save-folder and name fallbacks still can.
+    """
+    global _last_sweep
+    at = db.now_ms() if now is None else now
+    _last_sweep = at
+    provider = str(downloader.name(cfg) or "").strip().lower()
+    if not provider:
+        return 0
+    cleaned = downloader.cleanup_claim_tags(cfg, provider)
+    if not cleaned:
+        return 0
+    log.info(
+        "claim tag cleanup: {} removed from {}".format(len(cleaned), provider)
+    )
+    if conn is not None:
+        wanted = set(cleaned)
+        for row in downloads.listing(conn):
+            if str(row.get("claim_tag") or "") in wanted:
+                downloads.update(conn, row["scene_key"], {"claim_tag": ""})
+    return len(cleaned)
+
 # qBittorrent's torrent states. The client spells them mixed-case
 # (`stalledUP`, `missingFiles`); the comparison lowercases the answer, so the
 # sets are lower-case too — a mixed-case set silently matched neither and a
@@ -279,8 +326,9 @@ def unstick_imports(conn, now=None, running=None):
 def _release_claim(conn, cfg, provider, row, extracted):
     """Drops the claim tag once the row has a hash again.
 
-    The tag only exists to claim an untracked push; leaving it in qB is
-    harmless, so a failed removal just waits for the next tick.
+    The tag only exists to claim an untracked push. Removing it from the
+    torrent is not the end on qB 4.6+: tags are a global list there, so the
+    definition is deleted too, or the name would sit in the tag menu forever.
     """
     claim = str(row.get("claim_tag") or "")
     torrent_hash = str(extracted.get("hash") or "")
@@ -288,6 +336,7 @@ def _release_claim(conn, cfg, provider, row, extracted):
         return
     if downloader.remove_tags(cfg, provider, [torrent_hash], [claim]):
         downloads.update(conn, row["scene_key"], {"claim_tag": ""})
+        downloader.delete_tags(cfg, provider, [claim])
 
 
 def refresh(conn, cfg, stash=None, running=None):

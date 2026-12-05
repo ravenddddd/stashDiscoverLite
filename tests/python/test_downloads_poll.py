@@ -23,9 +23,14 @@ class FakeProvider:
         self.items = list(items)
         self.calls = []
         self.tag_calls = []
+        self.deleted_tags = []
 
     def remove_tags(self, _url, _user, _password, hashes, tags):
         self.tag_calls.append((list(hashes), list(tags)))
+        return True
+
+    def delete_tags(self, _url, _user, _password, tags):
+        self.deleted_tags.append(list(tags))
         return True
 
     def statuses(self, _url, _user, _password, hashes=None):
@@ -153,6 +158,8 @@ class PollTest(unittest.TestCase):
         self.assertEqual(row["torrent_hash"], "hash9")
         self.assertEqual(row["claim_tag"], "")
         self.assertEqual(provider.tag_calls, [(["hash9"], ["sdl-abc123"])])
+        # qB keeps the tag definition after it leaves the torrent.
+        self.assertEqual(provider.deleted_tags, [["sdl-abc123"]])
 
     def test_an_untracked_row_is_claimed_by_its_save_folder(self):
         self.seed(status="untracked", hash="")
@@ -460,3 +467,73 @@ class QbStateTest(unittest.TestCase):
             {"state": "downloading", "progress": 1.0}
         )
         self.assertEqual(values["status"], "done")
+
+class ClaimCleanupTest(unittest.TestCase):
+    def setUp(self):
+        downloads_poll._last_sweep = 0
+
+    def tearDown(self):
+        downloads_poll._last_sweep = 0
+
+    def test_the_sweep_runs_once_an_hour(self):
+        cfg = {"downloaderType": "qbittorrent", "qbittorrentUrl": "http://qb"}
+        with mock.patch.object(
+            downloader,
+            "cleanup_claim_tags",
+            return_value=["sdl-aaaaaaaa", "sdl-bbbbbbbb"],
+        ) as clean:
+            self.assertTrue(downloads_poll.claim_cleanup_due(now=1000))
+            self.assertEqual(
+                downloads_poll.sweep_claim_tags(cfg, now=1000), 2
+            )
+            self.assertFalse(
+                downloads_poll.claim_cleanup_due(
+                    now=1000 + downloads_poll.CLEANUP_INTERVAL_MS - 1
+                )
+            )
+            self.assertTrue(
+                downloads_poll.claim_cleanup_due(
+                    now=1000 + downloads_poll.CLEANUP_INTERVAL_MS
+                )
+            )
+        clean.assert_called_once()
+
+    def test_an_unconfigured_downloader_is_not_asked(self):
+        with mock.patch.object(downloader, "cleanup_claim_tags") as clean:
+            self.assertEqual(
+                downloads_poll.sweep_claim_tags({}, now=2000), 0
+            )
+        clean.assert_not_called()
+
+    def test_a_deleted_tag_leaves_the_ledger_row_without_a_claim(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        conn = db.connect(db.db_path(tmp.name))
+        self.addCleanup(conn.close)
+        schema.ensure_schema(conn)
+        downloads.record(
+            conn,
+            KEY,
+            "qbittorrent",
+            "magnet:?xt=abc",
+            "ABC-002",
+            "/downloads/sdl-ABC-002",
+            "",
+            "",
+            "untracked",
+            {"claimTag": "sdl-aaaaaaaa"},
+        )
+        cfg = {
+            "downloaderType": "qbittorrent",
+            "qbittorrentUrl": "http://qb",
+        }
+        with mock.patch.object(
+            downloader,
+            "cleanup_claim_tags",
+            return_value=["sdl-aaaaaaaa"],
+        ):
+            self.assertEqual(
+                downloads_poll.sweep_claim_tags(cfg, conn, now=3000), 1
+            )
+        row = downloads.get(conn, KEY)
+        self.assertEqual(row["claim_tag"], "")
