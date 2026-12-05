@@ -36,7 +36,7 @@ import zhTW from "../messages/zh-TW.jsonc";
 
 export const LOCALE_CHANGED_EVENT = "sdl:locale-changed";
 
-export type MessageParams = Record<string, string | number>;
+type MessageParams = Record<string, string | number>;
 
 const CATALOGS = {
   "en-GB": enGB as Record<string, string>,
@@ -46,7 +46,7 @@ const CATALOGS = {
 };
 
 /** The catalog names are the type; adding a file adds a locale. */
-export type Locale = keyof typeof CATALOGS;
+type Locale = keyof typeof CATALOGS;
 
 const LOCALE_CODES: ReadonlySet<string> = new Set(Object.keys(CATALOGS));
 
@@ -331,7 +331,7 @@ interface IntlLike {
 }
 
 /** react-intl's formatter, as the bridge hands it over. */
-export type NativeFormatter = (
+type NativeFormatter = (
   descriptor: { id: string; defaultMessage?: string },
   values?: MessageParams
 ) => string;

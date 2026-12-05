@@ -11,7 +11,7 @@
 import { PLUGIN_ID } from "@/constants";
 import { appUrl } from "@/lib/url";
 
-export type DefaultImageKind = "performer" | "studio" | "tag";
+type DefaultImageKind = "performer" | "studio" | "tag";
 
 export function defaultEntityImage(kind: DefaultImageKind): string {
   return appUrl(`/plugin/${PLUGIN_ID}/assets/${kind}.svg`);
