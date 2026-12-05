@@ -610,7 +610,7 @@
   "sdl.settings.stats.avgDuration": "Avg time",
   "sdl.settings.stats.avgPerPage": "Avg page size",
   "sdl.settings.stats.avgReturned": "Avg returned",
-  "sdl.settings.stats.barTip": "{when} · {count} requests",
+  "sdl.settings.stats.barTip": "Time: {when}\nRequests: {count}",
   "sdl.settings.stats.bytes": "Traffic",
   "sdl.settings.stats.caller": "Caller",
   "sdl.settings.stats.caller.latest": "New-release check",

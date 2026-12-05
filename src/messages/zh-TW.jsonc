@@ -606,7 +606,7 @@
   "sdl.settings.stats.avgDuration": "平均耗時",
   "sdl.settings.stats.avgPerPage": "平均每頁",
   "sdl.settings.stats.avgReturned": "平均返回",
-  "sdl.settings.stats.barTip": "{when} · {count} 次請求",
+  "sdl.settings.stats.barTip": "時間：{when}\n請求：{count}",
   "sdl.settings.stats.bytes": "流量",
   "sdl.settings.stats.caller": "觸發方",
   "sdl.settings.stats.caller.latest": "新作檢查",

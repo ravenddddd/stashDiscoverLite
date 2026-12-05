@@ -1746,6 +1746,8 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   font-size: 0.72rem;
   color: var(--sdl-sx-text);
 }
+/* The bar tooltip is a two-line card: the bucket's time, then its count. */
+.sdl-stats-bar-tip .tooltip-inner { white-space: pre-line; }
 .sdl-stats-details { cursor: pointer; user-select: none; }
 .sdl-stats-caret {
   color: var(--sdl-sx-text);

@@ -103,7 +103,7 @@ export function Bars(props: {
           );
           const label = props.labels?.[index];
           return label ? (
-            <Tip key={index} label={label}>
+            <Tip key={index} label={label} tooltipClassName="sdl-stats-bar-tip">
               {bar}
             </Tip>
           ) : (
