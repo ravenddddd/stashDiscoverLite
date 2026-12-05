@@ -71,12 +71,18 @@ describe("message keys", () => {
     ];
     const corpus = source.map(([, text]) => text).join("\n");
     const prefixes = new Set<string>();
+    // A message family's prefix ends with the dot before the interpolated
+    // segment. An element id such as `id: `s${index}`` is not one: without
+    // this guard a bare "s" would mark every key starting with s as used.
+    const addPrefix = (prefix: string): void => {
+      if (prefix.endsWith(".")) prefixes.add(prefix);
+    };
     for (const [, text] of source) {
       for (const match of text.matchAll(/t\(\s*`([^`$]*)\$\{/g)) {
-        prefixes.add(match[1] ?? "");
+        addPrefix(match[1] ?? "");
       }
       for (const match of text.matchAll(/id:\s*`([^`$]*)\$\{/g)) {
-        prefixes.add(match[1] ?? "");
+        addPrefix(match[1] ?? "");
       }
     }
     const unused = Object.keys(enCatalog).filter(

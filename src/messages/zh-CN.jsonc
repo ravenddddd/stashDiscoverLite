@@ -610,7 +610,6 @@
   // request_log.configure labelled it (backend/entry/main.py for store and
   // task calls, daemon.py for the download import). request-stats.tsx maps
   // the ids to these labels; an unknown id is shown as-is.
-  "sdl.settings.stats.caller": "触发方",
   "sdl.settings.stats.caller.catalogSearch": "目录搜索",
   "sdl.settings.stats.caller.import": "下载导入",
   "sdl.settings.stats.caller.latest": "新作检查",
@@ -659,7 +658,6 @@
   // ids are the op= values backend/services/box.py passes to the request
   // log (queryScenes, findScene, version, ...; "graphql" is the default);
   // request-stats.tsx maps them to these labels.
-  "sdl.settings.stats.op": "操作",
   "sdl.settings.stats.op.count": "场景计数",
   "sdl.settings.stats.op.findPerformer": "演员资料",
   "sdl.settings.stats.op.findPerformers": "演员资料（批量）",
