@@ -606,8 +606,10 @@
   "sdl.settings.section.stats": "ソースへのリクエスト",
   "sdl.settings.section.sync": "購読の同期",
   "sdl.settings.section.sync.hint": "購読している出演者・スタジオ・タグの最近の内容だけを更新します。購読がなければ何も取得しません。",
-  "sdl.settings.stats.avgPerPage": "平均ページサイズ",
-  "sdl.settings.stats.avgReturned": "平均取得数",
+  // The Caller column: the process that made the stash-box request, as
+  // request_log.configure labelled it (backend/entry/main.py for store and
+  // task calls, daemon.py for the download import). request-stats.tsx maps
+  // the ids to these labels; an unknown id is shown as-is.
   "sdl.settings.stats.caller": "呼び出し元",
   "sdl.settings.stats.caller.catalogSearch": "カタログ検索",
   "sdl.settings.stats.caller.import": "ダウンロード取り込み",
@@ -620,6 +622,7 @@
   "sdl.settings.stats.caller.studio": "スタジオページ",
   "sdl.settings.stats.caller.sync": "バックグラウンド同期",
   "sdl.settings.stats.caller.tag": "タグページ",
+  // The bar strip's rate heading, peak unit and bar tooltip.
   "sdl.settings.stats.chart.rate.day": "1日あたりのリクエスト",
   "sdl.settings.stats.chart.rate.hour": "1時間あたりのリクエスト",
   "sdl.settings.stats.chart.rate.month": "1ヶ月あたりのリクエスト",
@@ -629,6 +632,7 @@
   "sdl.settings.stats.chart.unit.hour": "/ 時間",
   "sdl.settings.stats.chart.unit.month": "/ 月",
   "sdl.settings.stats.chart.unit.week": "/ 週",
+  // The three request tables' column headers.
   "sdl.settings.stats.column.avgDuration": "平均時間",
   "sdl.settings.stats.column.avgPerPage": "平均ページサイズ",
   "sdl.settings.stats.column.avgReturned": "平均取得数",
@@ -637,10 +641,12 @@
   "sdl.settings.stats.column.op": "操作",
   "sdl.settings.stats.column.requests": "リクエスト",
   "sdl.settings.stats.column.returned": "取得したエンティティ",
+  // The stats card's controls: calendar, range buttons, details toggle.
   "sdl.settings.stats.control.customRange": "カスタム範囲",
   "sdl.settings.stats.control.daily": "直近7日",
   "sdl.settings.stats.control.details": "リクエスト詳細",
   "sdl.settings.stats.control.hourly": "直近24時間",
+  // The summary tiles above the bar chart.
   "sdl.settings.stats.metric.avgDuration": "平均時間",
   "sdl.settings.stats.metric.bytes": "通信量",
   "sdl.settings.stats.metric.errors": "失敗",
@@ -649,6 +655,10 @@
   "sdl.settings.stats.metric.requests": "リクエスト",
   "sdl.settings.stats.metric.retries": "リトライ",
   "sdl.settings.stats.metric.returned": "取得したエンティティ",
+  // The Operation column: the stash-box operation each attempt ran. The
+  // ids are the op= values backend/services/box.py passes to the request
+  // log (queryScenes, findScene, version, ...; "graphql" is the default);
+  // request-stats.tsx maps them to these labels.
   "sdl.settings.stats.op": "操作",
   "sdl.settings.stats.op.count": "シーン件数",
   "sdl.settings.stats.op.findPerformer": "出演者情報",
@@ -659,6 +669,7 @@
   "sdl.settings.stats.op.queryScenes": "シーン一覧",
   "sdl.settings.stats.op.searchScenes": "ソース検索",
   "sdl.settings.stats.op.version": "バージョン確認",
+  // The stats card's empty and error states.
   "sdl.settings.stats.state.noRows": "まだ記録がありません",
   "sdl.settings.stats.state.unavailable": "統計を利用できません",
   "sdl.settings.sync.window": "直近の範囲",

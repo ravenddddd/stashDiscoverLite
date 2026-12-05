@@ -610,8 +610,10 @@
   "sdl.settings.section.stats": "Source requests",
   "sdl.settings.section.sync": "Subscription sync",
   "sdl.settings.section.sync.hint": "Refreshes only the performers, studios and tags you subscribe to; with no subscriptions it crawls nothing.",
-  "sdl.settings.stats.avgPerPage": "Avg page size",
-  "sdl.settings.stats.avgReturned": "Avg returned",
+  // The Caller column: the process that made the stash-box request, as
+  // request_log.configure labelled it (backend/entry/main.py for store and
+  // task calls, daemon.py for the download import). request-stats.tsx maps
+  // the ids to these labels; an unknown id is shown as-is.
   "sdl.settings.stats.caller": "Caller",
   "sdl.settings.stats.caller.catalogSearch": "Catalog search",
   "sdl.settings.stats.caller.import": "Download import",
@@ -624,6 +626,7 @@
   "sdl.settings.stats.caller.studio": "Studio page",
   "sdl.settings.stats.caller.sync": "Background sync",
   "sdl.settings.stats.caller.tag": "Tag page",
+  // The bar strip's rate heading, peak unit and bar tooltip.
   "sdl.settings.stats.chart.rate.day": "Requests per day",
   "sdl.settings.stats.chart.rate.hour": "Requests per hour",
   "sdl.settings.stats.chart.rate.month": "Requests per month",
@@ -633,6 +636,7 @@
   "sdl.settings.stats.chart.unit.hour": "/ hour",
   "sdl.settings.stats.chart.unit.month": "/ month",
   "sdl.settings.stats.chart.unit.week": "/ week",
+  // The three request tables' column headers.
   "sdl.settings.stats.column.avgDuration": "Avg time",
   "sdl.settings.stats.column.avgPerPage": "Avg page size",
   "sdl.settings.stats.column.avgReturned": "Avg returned",
@@ -641,10 +645,12 @@
   "sdl.settings.stats.column.op": "Operation",
   "sdl.settings.stats.column.requests": "Requests",
   "sdl.settings.stats.column.returned": "Entities fetched",
+  // The stats card's controls: calendar, range buttons, details toggle.
   "sdl.settings.stats.control.customRange": "Custom range",
   "sdl.settings.stats.control.daily": "Last 7 days",
   "sdl.settings.stats.control.details": "Request details",
   "sdl.settings.stats.control.hourly": "Last 24 hours",
+  // The summary tiles above the bar chart.
   "sdl.settings.stats.metric.avgDuration": "Avg time",
   "sdl.settings.stats.metric.bytes": "Traffic",
   "sdl.settings.stats.metric.errors": "Failed",
@@ -653,6 +659,10 @@
   "sdl.settings.stats.metric.requests": "Requests",
   "sdl.settings.stats.metric.retries": "Retries",
   "sdl.settings.stats.metric.returned": "Entities fetched",
+  // The Operation column: the stash-box operation each attempt ran. The
+  // ids are the op= values backend/services/box.py passes to the request
+  // log (queryScenes, findScene, version, ...; "graphql" is the default);
+  // request-stats.tsx maps them to these labels.
   "sdl.settings.stats.op": "Operation",
   "sdl.settings.stats.op.count": "Scene count",
   "sdl.settings.stats.op.findPerformer": "Performer profile",
@@ -663,6 +673,7 @@
   "sdl.settings.stats.op.queryScenes": "Scenes page",
   "sdl.settings.stats.op.searchScenes": "Source search",
   "sdl.settings.stats.op.version": "Version check",
+  // The stats card's empty and error states.
   "sdl.settings.stats.state.noRows": "Nothing recorded yet",
   "sdl.settings.stats.state.unavailable": "Statistics unavailable",
   "sdl.settings.sync.window": "Recent range",

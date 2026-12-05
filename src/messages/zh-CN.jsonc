@@ -606,8 +606,10 @@
   "sdl.settings.section.stats": "数据源请求",
   "sdl.settings.section.sync": "订阅同步",
   "sdl.settings.section.sync.hint": "只刷新你订阅的演员、工作室和标签的近期内容；没有订阅时不会抓取。",
-  "sdl.settings.stats.avgPerPage": "平均每页",
-  "sdl.settings.stats.avgReturned": "平均返回",
+  // The Caller column: the process that made the stash-box request, as
+  // request_log.configure labelled it (backend/entry/main.py for store and
+  // task calls, daemon.py for the download import). request-stats.tsx maps
+  // the ids to these labels; an unknown id is shown as-is.
   "sdl.settings.stats.caller": "触发方",
   "sdl.settings.stats.caller.catalogSearch": "目录搜索",
   "sdl.settings.stats.caller.import": "下载导入",
@@ -620,6 +622,7 @@
   "sdl.settings.stats.caller.studio": "工作室详情页",
   "sdl.settings.stats.caller.sync": "后台同步",
   "sdl.settings.stats.caller.tag": "标签详情页",
+  // The bar strip's rate heading, peak unit and bar tooltip.
   "sdl.settings.stats.chart.rate.day": "每天请求数",
   "sdl.settings.stats.chart.rate.hour": "每小时请求数",
   "sdl.settings.stats.chart.rate.month": "每月请求数",
@@ -629,6 +632,7 @@
   "sdl.settings.stats.chart.unit.hour": "/ 小时",
   "sdl.settings.stats.chart.unit.month": "/ 月",
   "sdl.settings.stats.chart.unit.week": "/ 周",
+  // The three request tables' column headers.
   "sdl.settings.stats.column.avgDuration": "平均耗时",
   "sdl.settings.stats.column.avgPerPage": "平均每页",
   "sdl.settings.stats.column.avgReturned": "平均返回",
@@ -637,10 +641,12 @@
   "sdl.settings.stats.column.op": "操作",
   "sdl.settings.stats.column.requests": "请求",
   "sdl.settings.stats.column.returned": "拉取实体",
+  // The stats card's controls: calendar, range buttons, details toggle.
   "sdl.settings.stats.control.customRange": "自定义区间",
   "sdl.settings.stats.control.daily": "近 7 天",
   "sdl.settings.stats.control.details": "请求明细",
   "sdl.settings.stats.control.hourly": "近 24 小时",
+  // The summary tiles above the bar chart.
   "sdl.settings.stats.metric.avgDuration": "平均耗时",
   "sdl.settings.stats.metric.bytes": "流量",
   "sdl.settings.stats.metric.errors": "失败",
@@ -649,6 +655,10 @@
   "sdl.settings.stats.metric.requests": "请求",
   "sdl.settings.stats.metric.retries": "重试",
   "sdl.settings.stats.metric.returned": "拉取实体",
+  // The Operation column: the stash-box operation each attempt ran. The
+  // ids are the op= values backend/services/box.py passes to the request
+  // log (queryScenes, findScene, version, ...; "graphql" is the default);
+  // request-stats.tsx maps them to these labels.
   "sdl.settings.stats.op": "操作",
   "sdl.settings.stats.op.count": "场景计数",
   "sdl.settings.stats.op.findPerformer": "演员资料",
@@ -659,6 +669,7 @@
   "sdl.settings.stats.op.queryScenes": "场景翻页",
   "sdl.settings.stats.op.searchScenes": "源站搜索",
   "sdl.settings.stats.op.version": "版本检查",
+  // The stats card's empty and error states.
   "sdl.settings.stats.state.noRows": "还没有记录",
   "sdl.settings.stats.state.unavailable": "统计暂不可用",
   "sdl.settings.sync.window": "近期范围",
