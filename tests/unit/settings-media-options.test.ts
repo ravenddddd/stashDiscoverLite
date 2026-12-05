@@ -65,6 +65,8 @@ function read(index: number): [string, string] {
  * dialogs ask for are here; the labels are Stash's own English.
  */
 const NATIVE: Record<string, string> = {
+  settings: "Settings",
+  "config.categories.tasks": "Tasks",
   "config.tasks.generate_video_covers_during_scan": "Generate scene covers",
   "config.tasks.generate_video_previews_during_scan": "Generate previews",
   "config.tasks.generate_previews_during_scan":

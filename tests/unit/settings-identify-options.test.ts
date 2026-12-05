@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, render as renderTree } from "@testing-library/react";
-import { setLocale } from "@/lib/i18n";
+import { setLocale, setNativeFormatter } from "@/lib/i18n";
 import { resetStashBoxesCache } from "@/data/source-rows";
 import { installReactDom } from "./helpers/react-dom";
 
@@ -31,6 +31,15 @@ vi.mock("@/api/plugin-op", () => ({
 vi.mock("@/ui/toast", () => ({ toast: vi.fn() }));
 
 import { ImportIdentifySetting } from "@/features/settings/import/import-identify";
+
+/**
+ * Stash's catalogs, as the bridge would hand them over: the one label the
+ * dialog composes into "Use default (…)". Everything else falls back to the
+ * id, which the dialog then replaces with its English fallback word.
+ */
+const NATIVE: Record<string, string> = {
+  "actions.use_default": "Use default",
+};
 
 const ENDPOINT = "https://stashdb.org/graphql";
 const BOXES = [
@@ -127,6 +136,7 @@ function rows(): HTMLTableRowElement[] {
 beforeEach(() => {
   setLocale("");
   installReactDom();
+  setNativeFormatter(({ id }) => NATIVE[id] ?? id);
   resetStashBoxesCache();
   api.callGQL.mockReset();
   api.callGQL.mockImplementation((query: unknown) =>
@@ -138,6 +148,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  setNativeFormatter(null);
 });
 
 describe("the import options dialog", () => {

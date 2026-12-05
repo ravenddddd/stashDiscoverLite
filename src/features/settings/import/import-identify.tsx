@@ -116,12 +116,6 @@ const FIELD_WORDS: Record<string, { id: string; fallback: string }> = {
   tags: { id: "tags", fallback: "Tags" },
   stash_ids: { id: "stash_ids", fallback: "Stash IDs" },
 };
-// Two labels have no Stash message; ours has to be read when it is drawn,
-// because the catalog is chosen after this module loads.
-const LAZY_FIELD_WORDS: Record<string, string> = {
-  production_date: "dp.identify.field.production_date",
-  stash_ids: "dp.identify.field.stash_ids",
-};
 const GENDERS = [
   "FEMALE",
   "MALE",
@@ -295,12 +289,14 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
     value ? yes : no;
   const inheritLabel = (inherited?: string): string =>
     inherited
-      ? t("dp.identify.useDefaultWith", { value: inherited })
-      : t("dp.identify.useDefault");
+      ? t("sdl.settings.scan.metadata.identify.useDefaultWith", {
+          base: tn("actions.use_default"),
+          value: inherited,
+        })
+      : tn("actions.use_default");
   const fieldLabel = (field: string): string => {
     const words = FIELD_WORDS[field] ?? { id: field, fallback: field };
-    const lazy = LAZY_FIELD_WORDS[field];
-    return nativeWord(words.id, lazy ? t(lazy) : words.fallback);
+    return nativeWord(words.id, words.fallback);
   };
   const genderLabel = (gender: string): string =>
     nativeWord(`gender_types.${gender}`, GENDER_WORDS[gender] ?? gender);
@@ -317,7 +313,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
           <td className="sdl-identify-value">
             {appendOnly ? (
               <span className="sdl-identify-append">
-                {t("dp.identify.appendOnly")}
+                {t("sdl.settings.scan.metadata.identify.appendOnly")}
               </span>
             ) : (
               strategyWord(entry.strategy)
@@ -349,7 +345,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
           <td className="sdl-identify-value">
             {appendOnly ? (
               <span className="sdl-identify-append">
-                {t("dp.identify.appendOnly")}
+                {t("sdl.settings.scan.metadata.identify.appendOnly")}
               </span>
             ) : saved ? (
               // Stash is field-level first-wins: an entry here shadows the
@@ -359,7 +355,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
                 strategyWord(strategyOf(saved.strategy))
               ) : (
                 <span className="sdl-identify-unset">
-                  {t("dp.identify.unsetWith", {
+                  {t("sdl.settings.scan.metadata.identify.unsetWith", {
                     value: strategyWord("MERGE"),
                   })}
                 </span>
@@ -375,7 +371,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
               saved ? (
                 saved.createMissing == null ? (
                   <span className="sdl-identify-unset">
-                    {t("dp.identify.unsetWith", {
+                    {t("sdl.settings.scan.metadata.identify.unsetWith", {
                       value: booleanWord(false),
                     })}
                   </span>
@@ -413,7 +409,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
     return (
       <>
         <tr>
-          <td>{t("dp.identify.genders")}</td>
+          <td>{tn("config.tasks.identify.performer_genders")}</td>
           {raw
             ? cell(
                 genders === null
@@ -423,7 +419,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
             : cell(genderList(global?.performerGenders ?? []))}
         </tr>
         <tr>
-          <td>{t("dp.identify.setCover")}</td>
+          <td>{tn("config.tasks.identify.set_cover_images")}</td>
           {raw
             ? cell(
                 cover === null
@@ -433,7 +429,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
             : cell(booleanWord(global?.setCoverImage))}
         </tr>
         <tr>
-          <td>{t("dp.identify.setOrganized")}</td>
+          <td>{tn("config.tasks.identify.set_organized")}</td>
           {raw
             ? cell(
                 organized === null
@@ -447,9 +443,15 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
   }
 
   function renderSourceEditor(endpoint: string): unknown {
+    const box = state?.boxes.find((entry) => entry.endpoint === endpoint);
+    const sourceName = box?.name || endpoint;
     return (
       <>
-        <h5>{t("dp.identify.sectionDefaults")}</h5>
+        <h5>
+          {tn("config.tasks.identify.source_options", {
+            source: sourceName,
+          })}
+        </h5>
         <Table
           responsive
           size="sm"
@@ -457,19 +459,19 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
         >
           <thead>
             <tr>
-              <th>{t("dp.identify.option")}</th>
-              <th>{t("dp.identify.value")}</th>
+              <th>{t("sdl.settings.scan.options.option")}</th>
+              <th>{t("sdl.settings.scan.options.value")}</th>
             </tr>
           </thead>
           <tbody>{renderOptionRows(endpoint)}</tbody>
         </Table>
-        <h5>{t("dp.identify.sectionFields")}</h5>
+        <h5>{tn("config.tasks.identify.field_options")}</h5>
         <Table responsive size="sm" className="sdl-identify-table">
           <thead>
             <tr>
-              <th>{t("dp.identify.field")}</th>
-              <th>{t("dp.identify.strategy")}</th>
-              <th>{t("dp.identify.createMissing")}</th>
+              <th>{tn("config.tasks.identify.field")}</th>
+              <th>{tn("config.tasks.identify.strategy")}</th>
+              <th>{tn("config.tasks.identify.create_missing")}</th>
             </tr>
           </thead>
           <tbody>{renderSourceRows(endpoint)}</tbody>
@@ -481,7 +483,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
   function renderGlobalEditor(): unknown {
     return (
       <>
-        <h5>{t("dp.identify.sectionDefaults")}</h5>
+        <h5>{tn("config.tasks.identify.default_options")}</h5>
         <Table
           responsive
           size="sm"
@@ -489,19 +491,19 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
         >
           <thead>
             <tr>
-              <th>{t("dp.identify.option")}</th>
-              <th>{t("dp.identify.value")}</th>
+              <th>{t("sdl.settings.scan.options.option")}</th>
+              <th>{t("sdl.settings.scan.options.value")}</th>
             </tr>
           </thead>
           <tbody>{renderOptionRows(null)}</tbody>
         </Table>
-        <h5>{t("dp.identify.sectionFields")}</h5>
+        <h5>{tn("config.tasks.identify.field_options")}</h5>
         <Table responsive size="sm" className="sdl-identify-table">
           <thead>
             <tr>
-              <th>{t("dp.identify.field")}</th>
-              <th>{t("dp.identify.strategy")}</th>
-              <th>{t("dp.identify.createMissing")}</th>
+              <th>{tn("config.tasks.identify.field")}</th>
+              <th>{tn("config.tasks.identify.strategy")}</th>
+              <th>{tn("config.tasks.identify.create_missing")}</th>
             </tr>
           </thead>
           <tbody>{renderGlobalRows()}</tbody>
@@ -512,13 +514,15 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
 
   return (
     <Modal show onHide={props.onClose} size="lg" centered keyboard>
-      <ModalHeader closeButton closeLabel={t("dp.identify.close")}>
-        <ModalTitle>{t("dp.identify.title")}</ModalTitle>
+      <ModalHeader closeButton closeLabel={tn("actions.close")}>
+        <ModalTitle>{t("sdl.settings.scan.metadata.title")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
         {failed ? (
           <div className="sdl-identify-error">
-            {t("dp.identify.loadFailed")}
+            {t("sdl.settings.scan.options.loadFailed", {
+              task: tn("actions.identify"),
+            })}
             <Button size="sm" variant="secondary" onClick={load}>
               {t("dp.state.retry")}
             </Button>
@@ -529,10 +533,13 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
           <>
             <div className="sdl-identify-sources">
               <span className="sdl-identify-label">
-                {t("dp.identify.sources")}
+                {tn("config.tasks.identify.sources")}
               </span>
               {[
-                { key: "", label: t("dp.identify.sourceDefault") },
+                {
+                  key: "",
+                  label: t("sdl.settings.scan.metadata.identify.sourceDefault"),
+                },
                 ...(state.boxes ?? []).map((box) => ({
                   key: box.endpoint,
                   label: box.name || box.endpoint,
@@ -553,7 +560,13 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
         )}
       </ModalBody>
       <ModalFooter className="sdl-identify-footer">
-        <span>{t("dp.identify.note")}</span>
+        <span>
+          {t("sdl.settings.scan.options.note", {
+            task: tn("actions.identify"),
+            settings: tn("settings"),
+            tasks: tn("config.categories.tasks"),
+          })}
+        </span>
       </ModalFooter>
     </Modal>
   );

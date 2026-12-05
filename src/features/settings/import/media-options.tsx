@@ -225,19 +225,19 @@ function MediaOptionsDialog(props: { kind: Kind; onClose(): void }): unknown {
 
   return (
     <Modal show onHide={props.onClose} size="lg" centered keyboard>
-      <ModalHeader closeButton closeLabel={t("dp.identify.close")}>
+      <ModalHeader closeButton closeLabel={tn("actions.close")}>
         <ModalTitle>
           {t(
             props.kind === "scan"
-              ? "sdl.settings.scan.scanTitle"
-              : "sdl.settings.scan.generateTitle"
+              ? "sdl.settings.scan.autoScan.title"
+              : "sdl.settings.scan.generate.title"
           )}
         </ModalTitle>
       </ModalHeader>
       <ModalBody>
         {failed ? (
           <div className="sdl-identify-error">
-            {t("sdl.settings.scan.loadFailed")}
+            {t("sdl.settings.scan.options.loadFailed", { task })}
             <Button size="sm" variant="secondary" onClick={load}>
               {t("dp.state.retry")}
             </Button>
@@ -252,8 +252,8 @@ function MediaOptionsDialog(props: { kind: Kind; onClose(): void }): unknown {
           >
             <thead>
               <tr>
-                <th>{t("dp.identify.option")}</th>
-                <th>{t("dp.identify.value")}</th>
+                <th>{t("sdl.settings.scan.options.option")}</th>
+                <th>{t("sdl.settings.scan.options.value")}</th>
               </tr>
             </thead>
             <tbody>
@@ -270,7 +270,13 @@ function MediaOptionsDialog(props: { kind: Kind; onClose(): void }): unknown {
         )}
       </ModalBody>
       <ModalFooter className="sdl-identify-footer">
-        <span>{t("sdl.settings.scan.optionsNote", { task })}</span>
+        <span>
+          {t("sdl.settings.scan.options.note", {
+            task,
+            settings: tn("settings"),
+            tasks: tn("config.categories.tasks"),
+          })}
+        </span>
       </ModalFooter>
     </Modal>
   );

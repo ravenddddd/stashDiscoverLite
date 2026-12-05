@@ -70,7 +70,10 @@ function MediaWorkerRow(): unknown {
   };
 
   return (
-    <Setting heading={t("dp.scan.worker")} sub={t("dp.scan.workerHint")}>
+    <Setting
+      heading={t("sdl.settings.scan.worker")}
+      sub={t("sdl.settings.scan.worker.hint")}
+    >
       <span className="sdl-dp-setting-controls">
         <span className="sdl-dp-syncstate">
           {worker?.running
@@ -84,7 +87,7 @@ function MediaWorkerRow(): unknown {
             disabled={busy}
             onClick={restart}
           >
-            {t("dp.scan.workerRestart")}
+            {t("sdl.settings.scan.worker.restart")}
           </Button>
         )}
       </span>
@@ -102,7 +105,7 @@ export function ScanSettingsSection(): unknown {
       <MediaWorkerRow />
       <Setting
         heading={t("sdl.settings.scan.autoScan")}
-        sub={t("sdl.settings.scan.autoScanHint")}
+        sub={t("sdl.settings.scan.autoScan.hint")}
       >
         <span className="sdl-dp-setting-controls">
           <ScanOptionsSetting />
@@ -114,8 +117,8 @@ export function ScanSettingsSection(): unknown {
         </span>
       </Setting>
       <Setting
-        heading={t("sdl.settings.scan.importMetadata")}
-        sub={t("sdl.settings.scan.importMetadataHint")}
+        heading={t("sdl.settings.scan.metadata")}
+        sub={t("sdl.settings.scan.metadata.hint")}
       >
         <span className="sdl-dp-setting-controls">
           {/* The identify options are this row's policy: they say what the
@@ -129,8 +132,8 @@ export function ScanSettingsSection(): unknown {
         </span>
       </Setting>
       <Setting
-        heading={t("sdl.settings.scan.importGenerate")}
-        sub={t("sdl.settings.scan.importGenerateHint")}
+        heading={t("sdl.settings.scan.generate")}
+        sub={t("sdl.settings.scan.generate.hint")}
       >
         <span className="sdl-dp-setting-controls">
           <GenerateOptionsSetting />
