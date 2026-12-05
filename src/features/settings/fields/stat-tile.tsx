@@ -46,14 +46,15 @@ export function Metrics(props: { children?: unknown }): unknown {
 export function Metric(props: {
   label: string;
   value: string;
-  title?: string;
+  tip?: string;
 }): unknown {
-  return (
-    <span className="sdl-metric" title={props.title}>
+  const tile = (
+    <span className="sdl-metric">
       <span className="sdl-metric-label">{props.label}</span>
       <span className="sdl-metric-value">{props.value}</span>
     </span>
   );
+  return props.tip ? <Tip label={props.tip}>{tile}</Tip> : tile;
 }
 
 /** The bare bar strip: counts normalised to the tallest bar. */

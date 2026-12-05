@@ -57,6 +57,8 @@ beforeEach(() => {
       performers: "Performers",
       studios: "Studios",
       tags: "Tags",
+      "config.tasks.only_dry_run":
+        "Only perform a dry run. Don't remove anything",
     };
     return labels[descriptor.id] ?? descriptor.id;
   });
@@ -84,7 +86,7 @@ describe("the clear-fields dialog", () => {
     );
     // One button, whether the run is a rehearsal or a real clear.
     expect(container.textContent).toContain(
-      "Simulate only — do not delete anything"
+      "Only perform a dry run. Don't remove anything"
     );
     expect(
       [...container.querySelectorAll("button")].some(
@@ -132,7 +134,7 @@ describe("the clear-fields dialog", () => {
       confirm.click();
       for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
     });
-    expect(container.textContent).toContain("Could not queue it");
+    expect(container.textContent).toContain("Failed: ");
     expect(container.querySelector(".sdl-clear-fields-modal")).not.toBeNull();
   });
 });

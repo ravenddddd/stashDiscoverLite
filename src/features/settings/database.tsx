@@ -157,47 +157,45 @@ export function DatabaseSection(): unknown {
       <div className="setting">
         <Metrics>
           <Metric
-            label={t("sdl.settings.database.file")}
+            label={t("sdl.settings.database.metric.file")}
             value={sizeText(stats.file_bytes)}
           />
           <Metric
-            label={t("sdl.settings.database.wal")}
+            label={t("sdl.settings.database.metric.wal")}
             value={sizeText(stats.wal_bytes)}
           />
           <Metric
-            label={t("sdl.settings.database.reclaimable")}
+            label={t("sdl.settings.database.metric.reclaimable")}
             value={sizeText(stats.free_bytes)}
-            title={t("sdl.settings.database.reclaimableHint")}
           />
           <Metric
-            label={t("sdl.settings.database.diskFree")}
+            label={t("sdl.settings.database.metric.diskFree")}
             value={sizeText(stats.disk_free_bytes)}
-            title={t("sdl.settings.database.diskFreeHint")}
           />
           <Metric
-            label={t("sdl.settings.database.pages")}
+            label={t("sdl.settings.database.metric.pages")}
             value={countText(stats.page_count)}
           />
           <Metric
-            label={t("sdl.settings.database.journal")}
+            label={t("sdl.settings.database.metric.journal")}
             value={stats.journal_mode}
           />
           <Metric
-            label={t("sdl.settings.database.check")}
+            label={t("sdl.settings.database.metric.check")}
             value={
               stats.healthy
-                ? t("sdl.settings.database.checkOk")
+                ? t("sdl.settings.database.metric.checkOk")
                 : stats.quick_check.join("; ")
             }
           />
           <Metric
-            label={t("sdl.settings.database.schema")}
+            label={t("sdl.settings.database.metric.schema")}
             value={
               stats.schema_ok
                 ? String(stats.schema_version)
                 : `${stats.schema_version} ≠ ${stats.schema_expected}`
             }
-            title={t("sdl.settings.database.schemaHint")}
+            tip={t("sdl.settings.database.metric.schemaHint")}
           />
         </Metrics>
       </div>

@@ -73,14 +73,14 @@ export function ClearFieldsSetting(): unknown {
     <>
       <Setting
         heading={t("sdl.settings.database.clearFields")}
-        sub={t("sdl.settings.database.clearFieldsHint")}
+        sub={t("sdl.settings.database.clearFields.hint")}
       >
         <Button
           variant="danger"
           className="sdl-clear-fields-open"
           onClick={() => setOpen(true)}
         >
-          {t("sdl.settings.database.clearFieldsOpen")}
+          {t("sdl.settings.database.clearFields.open")}
         </Button>
       </Setting>
       {open ? <ClearFieldsDialog onClose={() => setOpen(false)} /> : null}
@@ -126,7 +126,7 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
       })
       .catch((cause: unknown) => {
         setError(
-          t("sdl.settings.database.clearFieldsFailed", {
+          t("sdl.settings.general.failed", {
             message: pluginErrorMessage(cause),
           })
         );
@@ -147,10 +147,10 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
         <ModalTitle>{t("sdl.settings.database.clearFields")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <p>{t("sdl.settings.database.clearFieldsIntro")}</p>
+        <p>{t("sdl.settings.database.clearFields.hint")}</p>
         {countError ? (
           <p className="text-danger">
-            {t("sdl.settings.database.clearFieldsCountsFailed", {
+            {t("sdl.settings.general.failed", {
               message: countError,
             })}
           </p>
@@ -163,7 +163,7 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
             <CountRow label={tn("performers")} count={counts?.performers} />
             <CountRow label={tn("studios")} count={counts?.studios} />
             <CountRow label={tn("tags")} count={counts?.tags} />
-            <Setting heading={t("sdl.settings.database.clearFieldsDryRun")}>
+            <Setting heading={tn("config.tasks.only_dry_run")}>
               <FormSwitch
                 id="sdl-clear-fields-dry-run"
                 checked={dryRun}
@@ -183,7 +183,7 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
           {t("dp.download.cancel")}
         </Button>
         <Button variant="danger" disabled={busy} onClick={start}>
-          {t("sdl.settings.database.clearFieldsStart")}
+          {t("sdl.settings.database.clearFields.start")}
         </Button>
       </ModalFooter>
     </Modal>

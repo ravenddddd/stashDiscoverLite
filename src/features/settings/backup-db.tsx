@@ -50,14 +50,14 @@ export function BackupDbSetting(): unknown {
     <>
       <Setting
         heading={t("sdl.settings.database.backup")}
-        sub={t("sdl.settings.database.backupHint")}
+        sub={t("sdl.settings.database.backup.hint")}
       >
         <Button
           variant="secondary"
           className="sdl-backup-open"
           onClick={() => setOpen(true)}
         >
-          {t("sdl.settings.database.backupOpen")}
+          {t("sdl.settings.database.backup.open")}
         </Button>
       </Setting>
       {open ? <BackupDialog onClose={() => setOpen(false)} /> : null}
@@ -115,20 +115,17 @@ function BackupDialog(props: { onClose(): void }): unknown {
     })
       .then((value) => {
         if (!value?.file) throw new Error("no file");
-        setExported(
-          t("sdl.settings.database.backupExported", {
-            file: value.file,
-            size: sizeText(value.bytes),
-          })
-        );
-        toast(
-          t("sdl.settings.database.backupExportedToast", { file: value.file })
-        );
+        const written = t("sdl.settings.database.backup.exported", {
+          file: value.file,
+          size: sizeText(value.bytes),
+        });
+        setExported(written);
+        toast(written);
       })
       .catch((cause: unknown) => {
         const message = pluginErrorMessage(cause);
-        setError(t("sdl.settings.database.backupFailed", { message }));
-        toast(t("sdl.settings.database.backupFailed", { message }), "danger");
+        setError(t("sdl.settings.general.failed", { message }));
+        toast(t("sdl.settings.general.failed", { message }), "danger");
       })
       .finally(() => setBusy(false));
   };
@@ -153,8 +150,8 @@ function BackupDialog(props: { onClose(): void }): unknown {
       })
       .catch((cause: unknown) => {
         const message = pluginErrorMessage(cause);
-        setError(t("sdl.settings.database.backupFailed", { message }));
-        toast(t("sdl.settings.database.backupFailed", { message }), "danger");
+        setError(t("sdl.settings.general.failed", { message }));
+        toast(t("sdl.settings.general.failed", { message }), "danger");
       })
       .finally(() => setBusy(false));
   };
@@ -170,22 +167,17 @@ function BackupDialog(props: { onClose(): void }): unknown {
         <ModalTitle>{t("sdl.settings.database.backup")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <p>{t("sdl.settings.database.backupIntro")}</p>
+        <p>{t("sdl.settings.database.backup.hint")}</p>
         {target === null ? null : target.ok ? (
           <p className="sdl-backup-target">
-            {t("sdl.settings.database.backupTarget", { dir: target.dir })}
+            {t("sdl.settings.database.backup.target", { dir: target.dir })}
           </p>
         ) : (
           <p className="text-danger">
-            {t("sdl.settings.database.backupTargetUnknown")} {target.detail}
+            {t("sdl.settings.database.backup.targetUnknown")} {target.detail}
           </p>
         )}
         {exported ? <p className="sdl-backup-exported">{exported}</p> : null}
-        {downloaded ? (
-          <p className="sdl-backup-done">
-            {t("sdl.settings.database.backupDone")}
-          </p>
-        ) : null}
         {error ? <p className="text-danger">{error}</p> : null}
       </ModalBody>
       <ModalFooter>
@@ -195,7 +187,7 @@ function BackupDialog(props: { onClose(): void }): unknown {
           disabled={busy || !target?.ok}
           onClick={exportToDirectory}
         >
-          {t("sdl.settings.database.backupExport")}
+          {t("sdl.settings.database.backup.export")}
         </Button>
         <Button
           variant="secondary"
@@ -203,7 +195,7 @@ function BackupDialog(props: { onClose(): void }): unknown {
           disabled={busy || downloaded}
           onClick={download}
         >
-          {t("sdl.settings.database.backupDownload")}
+          {t("sdl.settings.database.backup.download")}
         </Button>
         <Button variant="secondary" onClick={() => props.onClose()}>
           {t("dp.download.close")}

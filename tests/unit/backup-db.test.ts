@@ -73,7 +73,7 @@ async function open(): Promise<HTMLElement> {
 describe("the backup dialog", () => {
   it("touches nothing until an action is chosen", async () => {
     const container = await open();
-    expect(container.textContent).toContain("Writes to /backups");
+    expect(container.textContent).toContain("Stash backup directory: /backups");
     const ops = api.run.mock.calls.map(
       ([args]) => (args as { op?: string })?.op
     );
@@ -92,7 +92,7 @@ describe("the backup dialog", () => {
     expect(container.textContent).toContain(EXPORTED.file);
     expect(container.textContent).toContain("4 KB");
     expect(api.toast).toHaveBeenCalledWith(
-      `Backup written: ${EXPORTED.file}`,
+      `Backup written: ${EXPORTED.file} (4 KB)`,
       undefined
     );
   });
@@ -119,7 +119,6 @@ describe("the backup dialog", () => {
             SNAPSHOT.token
       )
     ).toBe(true);
-    expect(container.textContent).toContain("the temporary file is gone");
     expect(download.disabled).toBe(true);
   });
 
@@ -137,8 +136,8 @@ describe("the backup dialog", () => {
       ).click();
       for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
     });
-    expect(container.textContent).toContain("Could not export it: disk full");
-    expect(api.toast).toHaveBeenCalledWith("Could not export it: disk full", {
+    expect(container.textContent).toContain("Failed: disk full");
+    expect(api.toast).toHaveBeenCalledWith("Failed: disk full", {
       variant: "danger",
     });
   });
