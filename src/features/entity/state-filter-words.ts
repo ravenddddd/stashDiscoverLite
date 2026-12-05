@@ -36,7 +36,7 @@ interface StateCriterionLike extends FilterCriterion {
 function conditionWords(condition: CustomFieldCondition): string | null {
   if (!isStateCondition(condition)) return null;
 
-  const heading = t("state.heading");
+  const heading = t("sdl.filter.state");
   const values = (condition.value ?? [])
     .map((value) =>
       t(

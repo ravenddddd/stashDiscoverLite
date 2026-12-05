@@ -83,7 +83,7 @@ export function StatusSection(props: {
       sectionID="status"
       text={
         <>
-          <span>{t("state.heading")}</span>
+          <span>{t("sdl.filter.state")}</span>
           <Icon className="sdl-sidebar-mark" icon={faSatelliteDish} />
         </>
       }

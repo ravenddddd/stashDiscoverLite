@@ -38,7 +38,7 @@ export function StateFilterButton(props: {
   onSelect(next: SceneStateFilter): void;
 }): unknown {
   const look = STATE_LOOK[props.state];
-  const label = t(`state.${props.state}`);
+  const label = t(`sdl.filter.scene.state.${props.state}`);
   return (
     <OverlayTrigger overlay={<Tooltip id="sdl-state-tooltip">{label}</Tooltip>}>
       <Button

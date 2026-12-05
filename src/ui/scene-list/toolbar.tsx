@@ -170,8 +170,8 @@ export function FilteredToolbar(props: {
   // The released filter's word is its state, in every place it appears: the
   // toolbar button, the session button and the settings row.
   const releasedLabel = props.releasedOnly
-    ? t("released.hidden")
-    : t("released.shown");
+    ? t("sdl.filter.scene.release.hidden")
+    : t("sdl.filter.scene.release.shown");
   const ownedLabel = t(
     props.includeOwned ? "dp.owned.shown" : "dp.owned.hidden"
   );

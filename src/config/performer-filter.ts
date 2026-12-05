@@ -50,12 +50,12 @@ export function allowedGenders(filter: PerformerFilter): string[] {
 
 /** The words the gender control uses, in the badge and in the dialog chip. */
 export function genderLabel(gender: PerformerGender): string {
-  if (gender === "both") return t("dp.perfFilter.gender.both");
-  return t("dp.perfFilter.gender.only", {
+  if (gender === "both") return t("sdl.filter.performer.gender.both");
+  return t("sdl.filter.performer.gender.only", {
     name: t(
       gender === "female"
-        ? "dp.perfFilter.gender.female"
-        : "dp.perfFilter.gender.male"
+        ? "sdl.filter.performer.gender.female"
+        : "sdl.filter.performer.gender.male"
     ),
   });
 }

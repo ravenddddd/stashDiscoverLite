@@ -307,8 +307,11 @@ function CardPopovers(props: {
           // The library's own mark. It replaces the decision icons: a scene
           // already in the library is not waiting on a want/ignore.
           <div className="sdl-card-decision">
-            <Tip label={t("dp.filter.owned")} placement="bottom">
-              <Button className="minimal" aria-label={t("dp.filter.owned")}>
+            <Tip label={t("sdl.filter.library.owned")} placement="bottom">
+              <Button
+                className="minimal"
+                aria-label={t("sdl.filter.library.owned")}
+              >
                 <Icon icon={faBox} />
               </Button>
             </Tip>

@@ -37,15 +37,15 @@ export const CACHE_VALUES = ["cached"] as const;
  * sidebar all edit the one thing the request carries.
  */
 export const ReleasedCriterionOption = new ModifierCriterionOption({
-  messageID: "state.release",
-  ownLabel: "state.release",
+  messageID: "sdl.filter.scene.release",
+  ownLabel: "sdl.filter.scene.release",
   type: "released",
   modifierOptions: [CriterionModifier.Includes],
   defaultModifier: CriterionModifier.Includes,
   options: [...RELEASED_VALUES],
   optionLabels: {
-    released: "released.released",
-    upcoming: "released.upcoming",
+    released: "sdl.filter.scene.release.released",
+    upcoming: "sdl.filter.scene.release.upcoming",
   },
   makeCriterion: (option) =>
     new MultiStringCriterion(option as ModifierCriterionOption),
@@ -55,30 +55,30 @@ export const ReleasedCriterionOption = new ModifierCriterionOption({
 // decision view implies it), but it is not a reader's control — the lists
 // that read the store say so themselves, and every other list asks a source.
 export const CacheCriterionOption = new ModifierCriterionOption({
-  messageID: "dp.filter.cache",
-  ownLabel: "dp.filter.cache",
+  messageID: "sdl.filter.scene.cache",
+  ownLabel: "sdl.filter.scene.cache",
   type: "cache",
   hidden: true,
   modifierOptions: [CriterionModifier.Includes],
   defaultModifier: CriterionModifier.Includes,
   options: [...CACHE_VALUES],
-  optionLabels: { cached: "dp.cache.on" },
+  optionLabels: { cached: "sdl.filter.scene.cache.cached" },
   makeCriterion: (option) =>
     new MultiStringCriterion(option as ModifierCriterionOption),
 });
 
 export const SceneStateCriterionOption = new ModifierCriterionOption({
-  messageID: "state.sceneState",
-  ownLabel: "state.sceneState",
+  messageID: "sdl.filter.scene.state",
+  ownLabel: "sdl.filter.scene.state",
   type: "scene_state",
   modifierOptions: [CriterionModifier.Includes],
   defaultModifier: CriterionModifier.Includes,
   options: [...SCENE_STATE_VALUES],
   // The state button's own three words.
   optionLabels: {
-    normal: "state.normal",
-    wanted: "state.wanted",
-    ignored: "state.ignored",
+    normal: "sdl.filter.scene.state.normal",
+    wanted: "sdl.filter.scene.state.wanted",
+    ignored: "sdl.filter.scene.state.ignored",
   },
   makeCriterion: (option) =>
     new MultiStringCriterion(option as ModifierCriterionOption),
@@ -113,15 +113,15 @@ export const TagsCriterionOption = new ObjectsCriterionOption(
 export const LIBRARY_VALUES = ["missing", "owned"] as const;
 
 export const LibraryCriterionOption = new ModifierCriterionOption({
-  messageID: "dp.filter.library",
-  ownLabel: "dp.filter.library",
+  messageID: "sdl.filter.library",
+  ownLabel: "sdl.filter.library",
   type: "library",
   modifierOptions: [CriterionModifier.Includes],
   defaultModifier: CriterionModifier.Includes,
   options: [...LIBRARY_VALUES],
   optionLabels: {
-    missing: "dp.filter.missing",
-    owned: "dp.filter.owned",
+    missing: "sdl.filter.library.missing",
+    owned: "sdl.filter.library.owned",
   },
   makeCriterion: (option) =>
     new MultiStringCriterion(option as ModifierCriterionOption),

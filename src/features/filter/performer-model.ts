@@ -150,15 +150,15 @@ export const LIBRARY_VALUES = ["local", "remote"] as const;
 
 /** The library switch as the same kind of set: local, remote, or both. */
 export const PerformerLibraryCriterionOption = new ModifierCriterionOption({
-  messageID: "dp.filter.library",
-  ownLabel: "dp.filter.library",
+  messageID: "sdl.filter.library",
+  ownLabel: "sdl.filter.library",
   type: "library",
   modifierOptions: [CriterionModifier.Includes],
   defaultModifier: CriterionModifier.Includes,
   options: [...LIBRARY_VALUES],
   optionLabels: {
-    local: "dp.filter.owned",
-    remote: "dp.filter.missing",
+    local: "sdl.filter.library.owned",
+    remote: "sdl.filter.library.missing",
   },
   makeCriterion: (option) =>
     new MultiStringCriterion(option as ModifierCriterionOption),
@@ -244,8 +244,8 @@ export class StatusCriterion extends Criterion {
 
 export const StatusCriterionOption = new CriterionOption({
   type: "status",
-  messageID: "state.heading",
-  ownLabel: "state.heading",
+  messageID: "sdl.filter.state",
+  ownLabel: "sdl.filter.state",
   makeCriterion: (option) => new StatusCriterion(option),
 });
 

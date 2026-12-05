@@ -120,7 +120,7 @@ function StateSelect(props: {
   const options = [
     { value: "subscribed", label: t("sub.state.subscribe") },
     { value: "ignored", label: t("sub.state.ignore") },
-    { value: REMOVE, label: t("state.clear") },
+    { value: REMOVE, label: t("sdl.filter.state.clear") },
   ];
   const picked = props.choice
     ? (options.find((one) => one.value === props.choice) ?? null)
@@ -135,7 +135,7 @@ function StateSelect(props: {
       isSearchable: false,
       // The dialog scrolls; the menu has to escape it.
       menuPortalTarget: document.body,
-      placeholder: t("state.keep"),
+      placeholder: t("sdl.filter.state.keep"),
       value: picked,
       options,
       formatOptionLabel,
@@ -156,7 +156,7 @@ function StateSelect(props: {
         props.onChange((event.target as HTMLSelectElement).value as BulkChoice);
       }}
     >
-      <option value="">{t("state.keep")}</option>
+      <option value="">{t("sdl.filter.state.keep")}</option>
       {options.map((option) => (
         <option key={option.value} value={option.value}>
           {option.label}
@@ -175,7 +175,7 @@ function StateBulkRow(): unknown {
           column width is what lines every dialog's fields up. Without it the
           label shrinks to its text and the control slides left. */}
       <label className="col-form-label col-3" htmlFor={ROW_ID}>
-        {t("state.heading")}
+        {t("sdl.filter.state")}
       </label>
       <div className="col-9">
         <StateSelect

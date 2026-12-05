@@ -20,7 +20,7 @@ describe("the locale before the bridge runs", () => {
     vi.resetModules();
     const i18n = await import("@/lib/i18n");
     expect(i18n.getLocale()).toBe("zh-CN");
-    expect(i18n.t("state.heading")).toBe("状态");
+    expect(i18n.t("sdl.filter.state")).toBe("状态");
   });
 
   it("reads English when the page declares nothing", async () => {
@@ -28,7 +28,7 @@ describe("the locale before the bridge runs", () => {
     vi.resetModules();
     const i18n = await import("@/lib/i18n");
     expect(i18n.getLocale()).toBe("");
-    expect(i18n.t("state.heading")).toBe("State");
+    expect(i18n.t("sdl.filter.state")).toBe("State");
   });
 
   it("still lets the bridge take over", async () => {
@@ -36,6 +36,6 @@ describe("the locale before the bridge runs", () => {
     vi.resetModules();
     const i18n = await import("@/lib/i18n");
     i18n.setLocale("ja-JP");
-    expect(i18n.t("state.heading")).toBe("状態");
+    expect(i18n.t("sdl.filter.state")).toBe("状態");
   });
 });

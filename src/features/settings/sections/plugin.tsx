@@ -199,7 +199,9 @@ export function PluginSettingsSection(): unknown {
   const includeUpcoming = settingBool(settings, "includeUpcoming");
   const releasedOnly = !includeUpcoming;
   const upcomingLabel = t(
-    includeUpcoming ? "released.shown" : "released.hidden"
+    includeUpcoming
+      ? "sdl.filter.scene.release.shown"
+      : "sdl.filter.scene.release.hidden"
   );
   const sceneDefault = defaultSceneState(settings);
   const perfFilter = defaultPerformerFilter(settings);
@@ -311,14 +313,14 @@ export function PluginSettingsSection(): unknown {
               </span>
               <span className="sdl-dp-setting-pair">
                 <span className="sdl-dp-setting-state">
-                  {t(`state.${sceneDefault}`)}
+                  {t(`sdl.filter.scene.state.${sceneDefault}`)}
                 </span>
-                <Tip label={t(`state.${sceneDefault}`)}>
+                <Tip label={t(`sdl.filter.scene.state.${sceneDefault}`)}>
                   <Button
                     variant={STATE_LOOK[sceneDefault].variant}
                     className="sdl-toggle-btn"
                     data-sdl-state-toggle={sceneDefault}
-                    aria-label={t(`state.${sceneDefault}`)}
+                    aria-label={t(`sdl.filter.scene.state.${sceneDefault}`)}
                     onClick={() => {
                       save("sceneState", nextSceneState(sceneDefault));
                       reloadDatasets();
@@ -370,8 +372,8 @@ export function PluginSettingsSection(): unknown {
                 <span className="sdl-dp-setting-state">
                   {t(
                     perfFilter.trans
-                      ? "sdl.settings.browsing.trans.on"
-                      : "sdl.settings.browsing.trans.off"
+                      ? "sdl.filter.performer.trans.on"
+                      : "sdl.filter.performer.trans.off"
                   )}
                 </span>
                 <PerformerTransButton
@@ -386,8 +388,8 @@ export function PluginSettingsSection(): unknown {
                 <span className="sdl-dp-setting-state">
                   {t(
                     perfFilter.lib
-                      ? "sdl.settings.browsing.lib.on"
-                      : "sdl.settings.browsing.lib.off"
+                      ? "sdl.filter.performer.lib.on"
+                      : "sdl.filter.performer.lib.off"
                   )}
                 </span>
                 <PerformerLibraryButton

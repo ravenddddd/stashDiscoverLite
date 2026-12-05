@@ -35,7 +35,7 @@ export const RIBBON_LABEL: Record<RibbonKind, string> = {
   preview: "card.preview",
   wanted: "modal.wanted",
   ignored: "card.ignored",
-  owned: "dp.filter.owned",
+  owned: "sdl.filter.library.owned",
   rank: "card.trending",
 };
 

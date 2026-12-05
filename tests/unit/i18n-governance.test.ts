@@ -62,7 +62,7 @@ describe("message keys", () => {
   it("has no English entry the code never asks for", () => {
     // Keys are referenced three ways: `t("key")`, a key named in a config
     // object (`label: "dp.nav.latest"`), and a dynamic family
-    // (`` t(`state.${value}`) ``). The reverse check reads all three, so a
+    // (`` t(`sdl.filter.scene.state.${value}`) ``). The reverse check reads all three, so a
     // removed feature's strings do not linger in four catalogs.
     // The tests are part of the corpus: a key they exercise is not dead.
     const source = [

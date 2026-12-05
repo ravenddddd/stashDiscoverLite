@@ -56,7 +56,7 @@ export function stateValueLabel(value: unknown): string {
  * and follow the reader's locale.
  */
 export function stateSelectionLabel(selection: StateSelection): string {
-  const heading = t("state.heading");
+  const heading = t("sdl.filter.state");
   const names = (values: string[]): string =>
     values.map(stateValueLabel).join(", ");
 
@@ -115,7 +115,7 @@ function worded(raw: string): string | null {
     }
   );
 
-  return `${t("state.heading")} ${rest}`.trim();
+  return `${t("sdl.filter.state")} ${rest}`.trim();
 }
 
 /**
@@ -135,7 +135,7 @@ export function isStateChip(tag: Element): boolean {
   // A chip whose label already came from the criterion's own wording (see
   // state-filter-words) has neither the raw key nor this plugin's marker — its
   // first word is this field's heading, which no other criterion uses.
-  return value.toLowerCase().startsWith(t("state.heading").toLowerCase());
+  return value.toLowerCase().startsWith(t("sdl.filter.state").toLowerCase());
 }
 
 /**

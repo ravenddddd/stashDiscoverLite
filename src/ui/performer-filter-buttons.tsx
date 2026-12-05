@@ -62,8 +62,8 @@ export function PerformerTransButton(props: {
 }): unknown {
   const label = t(
     props.trans
-      ? "sdl.settings.browsing.trans.on"
-      : "sdl.settings.browsing.trans.off"
+      ? "sdl.filter.performer.trans.on"
+      : "sdl.filter.performer.trans.off"
   );
   return (
     <Tip label={label}>
@@ -88,10 +88,10 @@ export function PerformerLibraryButton(props: {
 }): unknown {
   const label = t(
     props.locked
-      ? "dp.perfFilter.lib.locked"
+      ? "sdl.filter.performer.lib.locked"
       : props.lib
-        ? "sdl.settings.browsing.lib.on"
-        : "sdl.settings.browsing.lib.off"
+        ? "sdl.filter.performer.lib.on"
+        : "sdl.filter.performer.lib.off"
   );
   return (
     <Tip label={label}>

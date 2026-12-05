@@ -62,7 +62,7 @@ export const STATE_CRITERION_TYPE = "sdl_state";
  * reachable.
  */
 function cardTitle(): string {
-  return t("state.heading");
+  return t("sdl.filter.state");
 }
 
 const CARD_SLOT_CLASS = "sdl-state-card-slot";
@@ -301,8 +301,8 @@ function buildChip(label: string): HTMLElement {
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "btn btn-secondary";
-  remove.setAttribute("aria-label", t("state.clear"));
-  remove.title = t("state.clear");
+  remove.setAttribute("aria-label", t("sdl.filter.state.clear"));
+  remove.title = t("sdl.filter.state.clear");
   const cross = iconSvg("faTimes");
   if (cross) {
     // A bare SVG has no size of its own (the tab's icon gets one from its
