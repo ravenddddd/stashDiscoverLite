@@ -513,8 +513,8 @@
   // integrations/indexer-dialog.tsx.
   "sdl.settings.integrations.indexer": "索引器",
   "sdl.settings.integrations.indexer.hint": "在场景弹窗里搜索下载来源。",
-  "sdl.settings.integrations.indexer.key": "索引器 API key",
-  "sdl.settings.integrations.indexer.url": "索引器 URL",
+  "sdl.settings.integrations.indexer.key": "索引器 API 密钥",
+  "sdl.settings.integrations.indexer.url": "索引器地址",
   // The Whisparr row and its editor: connection, quality profile, root
   // mappings, tags and import options. Drawn by sections/whisparr.tsx,
   // integrations/whisparr-dialog.tsx and the push chooser.
@@ -523,7 +523,7 @@
   "sdl.settings.integrations.whisparr.choose": "请选择…",
   "sdl.settings.integrations.whisparr.defaultTag": "默认",
   "sdl.settings.integrations.whisparr.hint": "由 Whisparr v3 搜索、下载并整理 StashDB 场景，插件负责导入 Stash。",
-  "sdl.settings.integrations.whisparr.key": "API Key",
+  "sdl.settings.integrations.whisparr.key": "API 密钥",
   "sdl.settings.integrations.whisparr.mapping": "Stash 侧路径",
   "sdl.settings.integrations.whisparr.movieTags": "Whisparr 标签",
   "sdl.settings.integrations.whisparr.profile": "质量配置",
