@@ -128,6 +128,11 @@ export function PathPicker(props: {
   );
   // A typed path outside a video-enabled library could never be scanned.
   const outside = Boolean(roots?.length && current && !inside(current, roots));
+  // Confirming proves the folder exists and is a directory: the listing is
+  // that proof, so a path that never answered one cannot be picked.
+  const ready = Boolean(
+    current && listing && trimmed(listing.path) === current && !outside
+  );
 
   return (
     <Modal show onHide={props.onClose} centered className="sdl-path-picker">
@@ -217,7 +222,7 @@ export function PathPicker(props: {
         </Button>
         <Button
           variant="success"
-          disabled={!current || outside}
+          disabled={!ready}
           onClick={() => props.onPick(current)}
         >
           {tn("actions.confirm")}

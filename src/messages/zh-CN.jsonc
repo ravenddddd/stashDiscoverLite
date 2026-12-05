@@ -136,9 +136,6 @@
   "dp.download.save": "保存",
   "dp.download.saveNeedsTest": "请先测试路径映射，或留空。",
   "dp.download.sequential": "顺序下载",
-  "dp.download.skipConfirm": "跳过测试并保存",
-  "dp.download.skipNote": "Transmission 没有目录列表接口，无法自动验证两边的目录是否相同。确认后将按填写的路径保存，导入会直接使用这组映射，不做验证。",
-  "dp.download.skipTitle": "跳过测试",
   "dp.download.sourceTaken": "已用于 {name}",
   "dp.download.sources": "数据源",
   "dp.download.sourcesPick": "选择数据源",
@@ -454,9 +451,7 @@
   "sdl.settings.integrations.indexer.key": "索引器 API 密钥",
   "sdl.settings.integrations.indexer.url": "索引器地址",
   // The path test: whether the downloader and Stash open the same folder.
-  "sdl.settings.integrations.path.failed": "测试失败：{detail}",
   "sdl.settings.integrations.path.missing": "Stash 看不到 {path}。",
-  "sdl.settings.integrations.path.needsPath": "先填 Stash 侧的目录。",
   "sdl.settings.integrations.path.noDownloaderPath": "读不到下载器的保存目录。",
   "sdl.settings.integrations.path.noWrite": "Stash 无法写入 {path}。",
   "sdl.settings.integrations.path.notConfigured": "先配置下载器地址。",
@@ -468,7 +463,6 @@
   "sdl.settings.integrations.path.testSkip": "无测试连接",
   "sdl.settings.integrations.path.testTitle": "测试路径映射",
   "sdl.settings.integrations.path.unreachable": "无法读取下载器：{detail}",
-  "sdl.settings.integrations.path.unsupported": "{provider} 没有目录列表接口，无法自动验证；请手动填写两边的路径。",
   // The folder picker: library roots and the folders under them.
   "sdl.settings.integrations.pick.error": "读取目录失败。",
   "sdl.settings.integrations.pick.noRoots": "没有启用视频的收藏库路径，请先在 Stash 的 {settings} → {library} 里添加一个。",

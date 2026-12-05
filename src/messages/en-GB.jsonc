@@ -140,9 +140,6 @@
   "dp.download.save": "Save",
   "dp.download.saveNeedsTest": "Test the path mapping first, or leave it empty.",
   "dp.download.sequential": "Sequential download",
-  "dp.download.skipConfirm": "Save without the test",
-  "dp.download.skipNote": "Transmission has no call to list a folder, so the test cannot compare the two sides. Confirming saves the pair as entered; the import will use it without verification.",
-  "dp.download.skipTitle": "Skip the test",
   "dp.download.sourceTaken": "used by {name}",
   "dp.download.sources": "Sources",
   "dp.download.sourcesPick": "Choose sources",
@@ -458,9 +455,7 @@
   "sdl.settings.integrations.indexer.key": "Indexer API key",
   "sdl.settings.integrations.indexer.url": "Indexer URL",
   // The path test: whether the downloader and Stash open the same folder.
-  "sdl.settings.integrations.path.failed": "The test failed: {detail}",
   "sdl.settings.integrations.path.missing": "Stash cannot see {path}.",
-  "sdl.settings.integrations.path.needsPath": "Fill in the folder on Stash's side first.",
   "sdl.settings.integrations.path.noDownloaderPath": "Could not read the downloader's save path.",
   "sdl.settings.integrations.path.noWrite": "Stash cannot write to {path}.",
   "sdl.settings.integrations.path.notConfigured": "Configure the downloader first.",
@@ -472,7 +467,6 @@
   "sdl.settings.integrations.path.testSkip": "Connect without the test",
   "sdl.settings.integrations.path.testTitle": "Test the path mapping",
   "sdl.settings.integrations.path.unreachable": "Could not read the downloader: {detail}",
-  "sdl.settings.integrations.path.unsupported": "{provider} has no directory listing, so this cannot be verified automatically; enter both paths by hand.",
   // The folder picker: library roots and the folders under them.
   "sdl.settings.integrations.pick.error": "Could not read the folder.",
   "sdl.settings.integrations.pick.noRoots": "No library path has videos enabled. Add one in Stash's {settings} → {library} first.",

@@ -51,15 +51,6 @@ export function resultText(
         }),
         ok: false,
       };
-    case "unsupported":
-      return {
-        text: t("sdl.settings.integrations.path.unsupported", {
-          provider: result.provider ?? "",
-        }),
-        ok: false,
-      };
-    case "needs_path":
-      return { text: t("sdl.settings.integrations.path.needsPath"), ok: false };
     case "not_configured":
       return {
         text: t("sdl.settings.integrations.path.notConfigured"),
@@ -79,8 +70,8 @@ export function resultText(
       };
     default:
       return {
-        text: t("sdl.settings.integrations.path.failed", {
-          detail: result.detail ?? "",
+        text: t("sdl.settings.general.failed", {
+          message: result.detail ?? "",
         }),
         ok: false,
       };

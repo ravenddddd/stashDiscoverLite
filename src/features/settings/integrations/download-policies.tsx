@@ -279,10 +279,15 @@ function DownloadPoliciesDialog(props: {
     (usingSavedMapping
       ? { ok: true, tested: spec?.caps.listDirectory === true }
       : null);
+  // A pair can pass the marker test and still be unusable: a folder outside
+  // every library path is visible to both sides but the scan would find
+  // nothing there. That warning is a failure for the row.
+  const notScannable =
+    tested?.ok === true && tested.warning === "not_in_library";
+  const failed = tested !== null && (!tested.ok || notScannable);
   // The failure's sentence is the badge's hint: the same wording the import
   // path setting uses, so one probe reads the same in both places.
-  const failureText =
-    tested && !tested.ok ? (resultText(tested)?.text ?? "") : "";
+  const failureText = failed ? (resultText(tested)?.text ?? "") : "";
 
   /**
    * Tests the pair. Taking the downloader path as an argument lets a category
@@ -318,25 +323,25 @@ function DownloadPoliciesDialog(props: {
   // mapping stores an import that cannot work.
   const mappingEmpty =
     !(current?.pathFrom ?? "").trim() && !(current?.pathTo ?? "").trim();
-  const mappingReady = mappingEmpty || tested?.ok === true;
+  const mappingReady = mappingEmpty || (tested?.ok === true && !notScannable);
 
   const stateBadge = (
     <span
       className={
-        tested?.ok
-          ? "badge bg-success"
-          : tested && !tested.ok
-            ? "badge bg-danger"
+        failed
+          ? "badge bg-danger"
+          : tested?.ok
+            ? "badge bg-success"
             : "badge bg-secondary"
       }
       aria-label={failureText || undefined}
     >
-      {tested?.ok
-        ? tested.tested === false
-          ? t("dp.download.mappingSkipped")
-          : t("dp.download.mappingSaved")
-        : tested && !tested.ok
-          ? t("dp.download.mappingFailed")
+      {failed
+        ? t("dp.download.mappingFailed")
+        : tested?.ok
+          ? tested.tested === false
+            ? t("dp.download.mappingSkipped")
+            : t("dp.download.mappingSaved")
           : t("dp.download.mappingUntested")}
     </span>
   );
@@ -693,40 +698,7 @@ function DownloadPoliciesDialog(props: {
           onClose={() => setPicking(false)}
         />
       ) : null}
-      {asking && !spec?.caps.listDirectory ? (
-        <Modal
-          show
-          onHide={() => setAsking(false)}
-          centered
-          className="sdl-download-policies"
-        >
-          <ModalHeader
-            closeButton
-            closeLabel={t("dp.download.close")}
-            onHide={() => setAsking(false)}
-          >
-            <ModalTitle>{t("dp.download.skipTitle")}</ModalTitle>
-          </ModalHeader>
-          <ModalBody>
-            <p>{t("dp.download.skipNote")}</p>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="secondary" onClick={() => setAsking(false)}>
-              {t("dp.download.cancel")}
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setAsking(false);
-                runProbe(mappingFrom, current?.pathTo ?? "", true);
-              }}
-            >
-              {t("dp.download.skipConfirm")}
-            </Button>
-          </ModalFooter>
-        </Modal>
-      ) : null}
-      {asking && spec?.caps.listDirectory ? (
+      {asking ? (
         <Modal
           show
           onHide={() => setAsking(false)}
@@ -758,15 +730,19 @@ function DownloadPoliciesDialog(props: {
             >
               {t("sdl.settings.integrations.path.testSkip")}
             </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setAsking(false);
-                runProbe();
-              }}
-            >
-              {t("sdl.settings.integrations.path.testRun")}
-            </Button>
+            {/* A provider with no directory listing has nothing to read the
+                marker back with, so the unverified pair is the only way out. */}
+            {spec?.caps.listDirectory ? (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setAsking(false);
+                  runProbe();
+                }}
+              >
+                {t("sdl.settings.integrations.path.testRun")}
+              </Button>
+            ) : null}
           </ModalFooter>
         </Modal>
       ) : null}

@@ -136,9 +136,6 @@
   "dp.download.save": "保存",
   "dp.download.saveNeedsTest": "パス対応をテストするか、空欄にしてください。",
   "dp.download.sequential": "順次ダウンロード",
-  "dp.download.skipConfirm": "テストを省略して保存",
-  "dp.download.skipNote": "Transmission にはフォルダ一覧の API がないため、両側が同じディレクトリかどうかを自動で確認できません。確認すると入力したパスのまま保存し、取り込みは検証なしでこの対応を使います。",
-  "dp.download.skipTitle": "テストを省略",
   "dp.download.sourceTaken": "{name} が使用中",
   "dp.download.sources": "データソース",
   "dp.download.sourcesPick": "データソースを選択",
@@ -454,9 +451,7 @@
   "sdl.settings.integrations.indexer.key": "インデクサーの API キー",
   "sdl.settings.integrations.indexer.url": "インデクサーの URL",
   // The path test: whether the downloader and Stash open the same folder.
-  "sdl.settings.integrations.path.failed": "テストに失敗しました：{detail}",
   "sdl.settings.integrations.path.missing": "Stash から {path} が見えません。",
-  "sdl.settings.integrations.path.needsPath": "先に Stash 側のフォルダを入力してください。",
   "sdl.settings.integrations.path.noDownloaderPath": "ダウンローダーの保存先を読み取れませんでした。",
   "sdl.settings.integrations.path.noWrite": "Stash は {path} に書き込めません。",
   "sdl.settings.integrations.path.notConfigured": "先にダウンローダーを設定してください。",
@@ -468,7 +463,6 @@
   "sdl.settings.integrations.path.testSkip": "テストなしで接続",
   "sdl.settings.integrations.path.testTitle": "パス対応をテスト",
   "sdl.settings.integrations.path.unreachable": "ダウンローダーを読み取れません：{detail}",
-  "sdl.settings.integrations.path.unsupported": "{provider} にはディレクトリ一覧の API がないため、自動では検証できません。両側のパスを手動で入力してください。",
   // The folder picker: library roots and the folders under them.
   "sdl.settings.integrations.pick.error": "フォルダを読み取れませんでした。",
   "sdl.settings.integrations.pick.noRoots": "動画が有効なライブラリパスがありません。先に Stash の {settings} → {library} で追加してください。",

@@ -266,11 +266,14 @@ describe("the scan path mapping in the policies dialog", () => {
     });
     // Pressing the button only explains; nothing is sent yet.
     expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
-    const ask = dialogTitled(container, "Skip the test");
+    const ask = dialogTitled(container, "Test the path mapping");
     expect(ask).not.toBeNull();
+    // No listing call means no verified option: the unverified pair is all
+    // this provider can offer.
+    expect(button(ask as Element, "Test")).toBeNull();
 
     await act(async () => {
-      button(ask as Element, "Save without the test")?.click();
+      button(ask as Element, "Connect without the test")?.click();
     });
     await flush();
 
@@ -383,6 +386,38 @@ describe("the scan path mapping in the policies dialog", () => {
     expect(button(container, "Save")?.disabled).toBe(true);
   });
 
+  it("treats a pair outside the library as a failure, not a pass", async () => {
+    catalogApi.downloaderCategories.mockResolvedValue({
+      categories: [],
+      defaultPath: "/dl",
+    });
+    probeApi.probeDownloadPath.mockResolvedValue({
+      ok: true,
+      tested: true,
+      warning: "not_in_library",
+      downloader_path: "/dl",
+      stash_path: "/download",
+      stashes: ["/data"],
+    });
+    const container = await mount(QB);
+
+    await act(async () => {
+      button(container, "Test")?.click();
+    });
+    const ask = dialogTitled(container, "Test the path mapping") as Element;
+    await act(async () => {
+      button(ask, "Test")?.click();
+    });
+    await flush();
+
+    // Visible to both sides is not enough: the scan would find nothing there.
+    expect(container.textContent).toContain("Test failed");
+    expect(button(container, "Save")?.disabled).toBe(true);
+    expect(
+      container.querySelector('[aria-label*="not inside any of Stash"]')
+    ).not.toBeNull();
+  });
+
   it("keeps the saved pair when the category list cannot be read", async () => {
     catalogApi.downloaderCategories.mockRejectedValue(new Error("down"));
     const container = await mount(QB);
@@ -436,11 +471,11 @@ describe("the scan path mapping in the policies dialog", () => {
     await act(async () => {
       button(container, "Test")?.click();
     });
-    const ask = dialogTitled(container, "Skip the test") as Element;
+    const ask = dialogTitled(container, "Test the path mapping") as Element;
     await act(async () => {
       button(ask, "Cancel")?.click();
     });
-    expect(dialogTitled(container, "Skip the test")).toBeNull();
+    expect(dialogTitled(container, "Test the path mapping")).toBeNull();
     expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
   });
 });
