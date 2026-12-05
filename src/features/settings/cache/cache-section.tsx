@@ -44,16 +44,13 @@ export function CacheSection(): unknown {
         mountOnEnter
         unmountOnExit
       >
-        <Tab eventKey="images" title={t("sdl.settings.cache.images.heading")}>
+        <Tab eventKey="images" title={t("sdl.settings.cache.media.images")}>
           <ImageCacheBody tick={tick} refresh={refresh} />
         </Tab>
-        <Tab eventKey="shots" title={t("sdl.settings.cache.shotsHeading")}>
+        <Tab eventKey="shots" title={t("sdl.settings.cache.media.shots")}>
           <MediaCachePool pool="shots" tick={tick} refresh={refresh} />
         </Tab>
-        <Tab
-          eventKey="trailers"
-          title={t("sdl.settings.cache.trailersHeading")}
-        >
+        <Tab eventKey="trailers" title={t("sdl.settings.cache.media.trailers")}>
           <MediaCachePool pool="trailers" tick={tick} refresh={refresh} />
         </Tab>
       </Tabs>
