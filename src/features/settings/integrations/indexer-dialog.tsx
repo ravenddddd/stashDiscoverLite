@@ -108,14 +108,29 @@ export function IndexerDialog(props: {
           .join(" · ")
       : "";
   const badge = checking
-    ? { variant: "info", text: t("sdl.settings.general.check.checking") }
+    ? {
+        variant: "info",
+        text: t("sdl.settings.integrations.general.check.checking"),
+      }
     : !check
-      ? { variant: "secondary", text: t("sdl.settings.general.statusUntested") }
+      ? {
+          variant: "secondary",
+          text: t("sdl.settings.integrations.general.statusUntested"),
+        }
       : !tested
-        ? { variant: "warning", text: t("sdl.settings.general.statusUntested") }
+        ? {
+            variant: "warning",
+            text: t("sdl.settings.integrations.general.statusUntested"),
+          }
         : check.state === "ok"
-          ? { variant: "success", text: t("sdl.settings.general.check.ok") }
-          : { variant: "danger", text: t("sdl.settings.general.check.fail") };
+          ? {
+              variant: "success",
+              text: t("sdl.settings.integrations.general.check.ok"),
+            }
+          : {
+              variant: "danger",
+              text: t("sdl.settings.integrations.general.check.fail"),
+            };
 
   return (
     <Modal show onHide={props.onClose} centered>
@@ -168,7 +183,7 @@ export function IndexerDialog(props: {
             {checking ? (
               <Spinner animation="border" size="sm" />
             ) : (
-              t("sdl.settings.general.check.now")
+              t("sdl.settings.integrations.general.check.now")
             )}
           </Button>
         </span>
@@ -178,7 +193,11 @@ export function IndexerDialog(props: {
         <Button
           variant="primary"
           disabled={!canSave}
-          title={canSave ? undefined : t("sdl.settings.general.saveNeedsTest")}
+          title={
+            canSave
+              ? undefined
+              : t("sdl.settings.integrations.general.saveNeedsTest")
+          }
           onClick={() => {
             props.onSave({
               [keys.url]: url.trim(),

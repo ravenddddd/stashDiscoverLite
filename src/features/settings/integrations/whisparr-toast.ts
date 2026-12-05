@@ -26,7 +26,7 @@ export function toastWhisparrFailure(
   toasted.add(key);
   try {
     discoverBridge().toast?.(
-      t("sdl.settings.general.check.failedToast", {
+      t("sdl.settings.integrations.general.check.failedToast", {
         name: t("sdl.settings.integrations.whisparr"),
         message: reason,
       }),

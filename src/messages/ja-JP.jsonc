@@ -477,12 +477,6 @@
   "sdl.settings.database.vacuum": "圧縮",
   "sdl.settings.database.vacuumHint": "ファイルを書き直して空きページをディスクへ返します。書き込みを止め、DB と同程度の空き容量が必要です。",
   "sdl.settings.database.wal": "WAL",
-  "sdl.settings.general.check.checking": "確認中",
-  "sdl.settings.general.check.fail": "接続できません",
-  "sdl.settings.general.check.failedToast": "接続確認に失敗しました：{name} · {message}",
-  "sdl.settings.general.check.now": "接続テスト",
-  "sdl.settings.general.check.ok": "接続済み",
-  "sdl.settings.general.check.paused": "自動チェック停止中 — 手動でテストしてください",
   "sdl.settings.general.clear": "クリア",
   "sdl.settings.general.done": "完了",
   "sdl.settings.general.dragToReorder": "ドラッグして並べ替え",
@@ -490,12 +484,12 @@
   "sdl.settings.general.entry": "設定",
   "sdl.settings.general.refresh": "更新",
   "sdl.settings.general.saveFailed": "保存できませんでした",
-  "sdl.settings.general.saveNeedsTest": "先に接続テストを成功させてください",
   "sdl.settings.general.settings": "設定…",
   "sdl.settings.general.source": "ソース",
-  "sdl.settings.general.statusUntested": "未テスト",
-  "sdl.settings.general.versionTip": "バージョン：{name} {version}",
   "sdl.settings.general.view": "表示…",
+  // The Downloader row and its editor: the client that carries pushed
+  // downloads, its credentials and the connection test. Drawn by
+  // sections/integrations.tsx and integrations/downloader-dialog.tsx.
   "sdl.settings.integrations.downloader": "ダウンローダー",
   "sdl.settings.integrations.downloader.auth": "認証方式",
   "sdl.settings.integrations.downloader.authCredentials": "ユーザー名とパスワード",
@@ -504,11 +498,26 @@
   "sdl.settings.integrations.downloader.pass": "ダウンローダーのパスワード",
   "sdl.settings.integrations.downloader.url": "ダウンローダー URL",
   "sdl.settings.integrations.downloader.user": "ダウンローダーのユーザー名",
+  // Shared integration labels.
+  "sdl.settings.integrations.general.check.checking": "確認中",
+  "sdl.settings.integrations.general.check.fail": "接続できません",
+  "sdl.settings.integrations.general.check.failedToast": "接続確認に失敗しました：{name} · {message}",
+  "sdl.settings.integrations.general.check.now": "接続テスト",
+  "sdl.settings.integrations.general.check.ok": "接続済み",
+  "sdl.settings.integrations.general.providerOff": "オフ",
+  "sdl.settings.integrations.general.saveNeedsTest": "先に接続テストを成功させてください",
+  "sdl.settings.integrations.general.statusUntested": "未テスト",
+  "sdl.settings.integrations.general.versionTip": "バージョン：{name} {version}",
+  // The Indexer row and its editor: the indexer that answers searches, its
+  // key and the connection test. Drawn by sections/integrations.tsx and
+  // integrations/indexer-dialog.tsx.
   "sdl.settings.integrations.indexer": "インデクサー",
   "sdl.settings.integrations.indexer.hint": "シーンモーダルからダウンロード元を検索します。",
   "sdl.settings.integrations.indexer.key": "インデクサーの API キー",
   "sdl.settings.integrations.indexer.url": "インデクサーの URL",
-  "sdl.settings.integrations.providerOff": "オフ",
+  // The Whisparr row and its editor: connection, quality profile, root
+  // mappings, tags and import options. Drawn by sections/whisparr.tsx,
+  // integrations/whisparr-dialog.tsx and the push chooser.
   "sdl.settings.integrations.whisparr": "Whisparr",
   "sdl.settings.integrations.whisparr.addRoot": "ルートフォルダーを追加",
   "sdl.settings.integrations.whisparr.choose": "選択…",

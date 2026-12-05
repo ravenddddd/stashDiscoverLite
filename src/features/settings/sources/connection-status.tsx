@@ -101,7 +101,10 @@ function toastFailure(
       .join(" · ") || "";
   try {
     discoverBridge().toast?.(
-      t("sdl.settings.general.check.failedToast", { name, message: reason }),
+      t("sdl.settings.integrations.general.check.failedToast", {
+        name,
+        message: reason,
+      }),
       { variant: "danger" }
     );
   } catch {
@@ -275,7 +278,7 @@ export function ConnectionStatus(props: {
   const title =
     result?.state === "ok"
       ? result.version
-        ? t("sdl.settings.general.versionTip", {
+        ? t("sdl.settings.integrations.general.versionTip", {
             name: props.name,
             version: result.version,
           })

@@ -88,7 +88,7 @@ export function whisparrCheckTip(
   if (stale) return t("sdl.settings.integrations.whisparr.tipDirty");
   if (!check) return "";
   if (check.state === "ok") {
-    return t("sdl.settings.general.versionTip", {
+    return t("sdl.settings.integrations.general.versionTip", {
       name: t("sdl.settings.integrations.whisparr"),
       version: check.version ?? "",
     });

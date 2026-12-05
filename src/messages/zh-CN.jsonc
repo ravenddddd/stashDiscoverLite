@@ -477,12 +477,6 @@
   "sdl.settings.database.vacuum": "压缩回收空间",
   "sdl.settings.database.vacuumHint": "重写数据库文件，把空闲页归还磁盘。会阻塞写入，且需要约等于库大小的剩余空间。",
   "sdl.settings.database.wal": "WAL",
-  "sdl.settings.general.check.checking": "检查中",
-  "sdl.settings.general.check.fail": "连接失败",
-  "sdl.settings.general.check.failedToast": "连接检查失败：{name} · {message}",
-  "sdl.settings.general.check.now": "连接测试",
-  "sdl.settings.general.check.ok": "已连接",
-  "sdl.settings.general.check.paused": "自动检查已暂停，请手动测试",
   "sdl.settings.general.clear": "清空",
   "sdl.settings.general.done": "完成",
   "sdl.settings.general.dragToReorder": "拖动排序",
@@ -490,12 +484,12 @@
   "sdl.settings.general.entry": "设置",
   "sdl.settings.general.refresh": "刷新",
   "sdl.settings.general.saveFailed": "保存失败",
-  "sdl.settings.general.saveNeedsTest": "需要先测试连接并通过",
   "sdl.settings.general.settings": "设置…",
   "sdl.settings.general.source": "数据源",
-  "sdl.settings.general.statusUntested": "未测试",
-  "sdl.settings.general.versionTip": "版本：{name} {version}",
   "sdl.settings.general.view": "查看…",
+  // The Downloader row and its editor: the client that carries pushed
+  // downloads, its credentials and the connection test. Drawn by
+  // sections/integrations.tsx and integrations/downloader-dialog.tsx.
   "sdl.settings.integrations.downloader": "下载器",
   "sdl.settings.integrations.downloader.auth": "认证方式",
   "sdl.settings.integrations.downloader.authCredentials": "用户名密码",
@@ -504,11 +498,26 @@
   "sdl.settings.integrations.downloader.pass": "下载器密码",
   "sdl.settings.integrations.downloader.url": "下载器地址",
   "sdl.settings.integrations.downloader.user": "下载器用户名",
+  // Shared integration labels.
+  "sdl.settings.integrations.general.check.checking": "检查中",
+  "sdl.settings.integrations.general.check.fail": "连接失败",
+  "sdl.settings.integrations.general.check.failedToast": "连接检查失败：{name} · {message}",
+  "sdl.settings.integrations.general.check.now": "连接测试",
+  "sdl.settings.integrations.general.check.ok": "已连接",
+  "sdl.settings.integrations.general.providerOff": "关闭",
+  "sdl.settings.integrations.general.saveNeedsTest": "需要先测试连接并通过",
+  "sdl.settings.integrations.general.statusUntested": "未测试",
+  "sdl.settings.integrations.general.versionTip": "版本：{name} {version}",
+  // The Indexer row and its editor: the indexer that answers searches, its
+  // key and the connection test. Drawn by sections/integrations.tsx and
+  // integrations/indexer-dialog.tsx.
   "sdl.settings.integrations.indexer": "索引器",
   "sdl.settings.integrations.indexer.hint": "在场景弹窗里搜索下载来源。",
   "sdl.settings.integrations.indexer.key": "索引器 API key",
   "sdl.settings.integrations.indexer.url": "索引器 URL",
-  "sdl.settings.integrations.providerOff": "关闭",
+  // The Whisparr row and its editor: connection, quality profile, root
+  // mappings, tags and import options. Drawn by sections/whisparr.tsx,
+  // integrations/whisparr-dialog.tsx and the push chooser.
   "sdl.settings.integrations.whisparr": "Whisparr",
   "sdl.settings.integrations.whisparr.addRoot": "添加根目录",
   "sdl.settings.integrations.whisparr.choose": "请选择…",

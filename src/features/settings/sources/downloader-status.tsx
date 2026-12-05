@@ -74,13 +74,15 @@ export function DownloaderStatus(props: {
         })
       }
       labels={{
-        checking: t("sdl.settings.general.check.checking"),
-        ok: t("sdl.settings.general.check.ok"),
-        fail: t("sdl.settings.general.check.fail"),
+        checking: t("sdl.settings.integrations.general.check.checking"),
+        ok: t("sdl.settings.integrations.general.check.ok"),
+        fail: t("sdl.settings.integrations.general.check.fail"),
       }}
       auto={armed}
       manualLabel={
-        props.manual === false ? undefined : t("sdl.settings.general.check.now")
+        props.manual === false
+          ? undefined
+          : t("sdl.settings.integrations.general.check.now")
       }
       pausedLabel={
         props.manual === false
