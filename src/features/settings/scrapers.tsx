@@ -36,12 +36,12 @@ import { moveRule, saveChain } from "@/config/scraper-chain";
 import { ageText } from "@/lib/age";
 import { t } from "@/lib/i18n";
 import {
-  freshHostVerdicts,
   hostnameOf,
   hostVerdict,
   testHost,
+  useHostVerdicts,
   type HostVerdict,
-} from "@/lib/scraper-network";
+} from "@/stores/scraper-network";
 import {
   Badge,
   Button,
@@ -320,9 +320,8 @@ function mediaLine(
 
 export function ScraperChainSection(): unknown {
   const [rules, setRules] = React.useState<ScraperRule[] | null>(null);
-  const [verdicts, setVerdicts] = React.useState<Record<string, HostVerdict>>(
-    {}
-  );
+  // The probes live in the store, so the dialog's answers appear here too.
+  const verdicts = useHostVerdicts((state) => state.hosts);
   const [backend, setBackend] = React.useState<BackendRecords>({});
   const [checking, setChecking] = React.useState(false);
   const [checkingKeys, setCheckingKeys] = React.useState<Set<string>>(
@@ -428,7 +427,6 @@ export function ScraperChainSection(): unknown {
         ),
         backendJob,
       ]);
-      setVerdicts(freshHostVerdicts());
       if (checked) applyBackend(checked, existing);
       setChecking(false);
     },
@@ -449,7 +447,6 @@ export function ScraperChainSection(): unknown {
     markChecking(key, true);
     try {
       await testHost(target.host, target.sample);
-      setVerdicts(freshHostVerdicts());
     } finally {
       markChecking(key, false);
     }
@@ -476,7 +473,6 @@ export function ScraperChainSection(): unknown {
       .then(([list, stored, settings]) => {
         if (!live) return;
         setRules(list);
-        setVerdicts(freshHostVerdicts());
         setBackend(stored);
         const scope = mediaScopeOf(settings);
         setMediaScope(scope);
@@ -487,7 +483,7 @@ export function ScraperChainSection(): unknown {
         });
         // Off: no probes and no HEADs for a feature that will not be used.
         if (!list.length || scope === "off") return;
-        // The browser answer is reused for a day; the backend is asked once
+        // The browser answers live for this tab; the backend is asked once
         // per host and kept until the reader presses the button.
         const frontend =
           scope === "shots" || scope === "all"

@@ -27,7 +27,7 @@ import {
   localImage,
   prefetchImages,
 } from "@/lib/image-cache";
-import { ensureHostVerdict, hostnameOf } from "@/lib/scraper-network";
+import { ensureHostVerdict, hostnameOf } from "@/stores/scraper-network";
 import { useCarousel } from "./carousel-state";
 import { localDateStr } from "@/lib/dates";
 import {

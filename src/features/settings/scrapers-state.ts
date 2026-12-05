@@ -7,7 +7,7 @@
  * small pure functions means the precedence rules live in one place instead
  * of being re-written in every ternary of the table.
  */
-import type { HostVerdict } from "@/lib/scraper-network";
+import type { HostVerdict } from "@/stores/scraper-network";
 
 /** What one check column says: being asked now, or the last answer. */
 export type Check = "checking" | "reachable" | "blocked" | "unchecked";

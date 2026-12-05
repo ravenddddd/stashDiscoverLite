@@ -107,22 +107,13 @@ vi.mock("@/config/scraper-backend", () => ({
   },
 }));
 
-const net = vi.hoisted(() => {
-  const store: Record<string, { ok: boolean; at: number }> = {};
-  return {
-    store,
-    testHost: vi.fn(async (host: string) => {
-      const verdict = { ok: true, at: Date.now() };
-      store[host] = verdict;
-      return verdict;
-    }),
-    freshHostVerdicts: () => ({ ...store }),
-    hostVerdict: (host: string) => store[host],
-    hostnameOf: (url: string) => new URL(url).hostname.toLowerCase(),
-  };
-});
+const probes = vi.hoisted(() => ({ image: vi.fn() }));
 
-vi.mock("@/lib/scraper-network", () => net);
+vi.mock("@/lib/media-probe", () => ({
+  probeImage: (...args: unknown[]) => probes.image(...args),
+}));
+
+import { clearHostVerdicts } from "@/stores/scraper-network";
 
 beforeEach(() => {
   setLocale("");
@@ -132,15 +123,11 @@ beforeEach(() => {
   chainApi.saveChain.mockClear();
   settingsApi.read = {};
   settingsApi.write.mockClear();
-  for (const key of Object.keys(net.store)) delete net.store[key];
-  net.testHost.mockClear();
+  clearHostVerdicts();
+  probes.image.mockReset();
   // The default answer: the browser can load every host. A test that needs
-  // the refused side overrides this one call.
-  net.testHost.mockImplementation(async (host: string) => {
-    const verdict = { ok: true, at: Date.now() };
-    net.store[host] = verdict;
-    return verdict;
-  });
+  // the refused side flips this one call.
+  probes.image.mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -188,7 +175,7 @@ describe("ScraperChainSection", () => {
     expect(text).toContain("Server cache");
     expect(text).toContain("Server check");
     // The one auto shot host was checked on mount; the always media was not.
-    expect(net.testHost).toHaveBeenCalledTimes(1);
+    expect(probes.image).toHaveBeenCalledTimes(1);
     expect(text).toContain("Reachable");
     expect(text).toContain("Blocked");
     expect(text).toContain("Server cache");
@@ -233,12 +220,8 @@ describe("ScraperChainSection", () => {
 
     // The browser's own failure names no cause: an <img> probe only learns
     // that the load failed, and the badge says so instead of guessing.
-    for (const key of Object.keys(net.store)) delete net.store[key];
-    net.testHost.mockImplementation(async (host: string) => {
-      const verdict = { ok: false, at: Date.now() };
-      net.store[host] = verdict;
-      return verdict;
-    });
+    clearHostVerdicts();
+    probes.image.mockResolvedValue(false);
     const refused = await mount();
     expect(
       [...refused.querySelectorAll(".stub-tooltip")].map(
@@ -276,7 +259,7 @@ describe("ScraperChainSection", () => {
       expect(text).toContain("Unavailable");
       expect(text).toContain("Not checked");
       expect(text).not.toContain("Browser direct");
-      expect(net.testHost).not.toHaveBeenCalled();
+      expect(probes.image).not.toHaveBeenCalled();
     } finally {
       rule.shots.sample = sample;
     }
@@ -295,11 +278,7 @@ describe("ScraperChainSection", () => {
 
   it("a forced-direct route with a blocked browser has no route left", async () => {
     settingsApi.read = { shotsRoute: "direct" };
-    net.testHost.mockImplementation(async (host: string) => {
-      const verdict = { ok: false, at: Date.now() };
-      net.store[host] = verdict;
-      return verdict;
-    });
+    probes.image.mockResolvedValue(false);
     const container = await mount();
     const line = container.querySelector(".sdl-scraper-row .sdl-scraper-line");
     expect(line?.textContent ?? "").toContain("Unavailable");
@@ -372,7 +351,7 @@ describe("ScraperChainSection", () => {
     const container = await mount();
 
     expect(api.scraperCheck).not.toHaveBeenCalled();
-    expect(net.testHost).not.toHaveBeenCalled();
+    expect(probes.image).not.toHaveBeenCalled();
     const button = [...container.querySelectorAll("button")].find((node) =>
       (node.textContent ?? "").includes("Connection test")
     );
@@ -383,7 +362,7 @@ describe("ScraperChainSection", () => {
     settingsApi.read = { mediaScope: "trailers" };
     await mount();
 
-    expect(net.testHost).not.toHaveBeenCalled();
+    expect(probes.image).not.toHaveBeenCalled();
     expect(api.scraperCheck).toHaveBeenCalledWith(["dmm.co.jp", "dt18.com"]);
   });
 
@@ -409,7 +388,7 @@ describe("ScraperChainSection", () => {
   it("re-tests one badge's side without running the whole chain", async () => {
     const container = await mount();
     api.scraperCheck.mockClear();
-    net.testHost.mockClear();
+    probes.image.mockClear();
     const line = container.querySelector(".sdl-scraper-row .sdl-scraper-line");
     const buttons = line?.querySelectorAll("button.sdl-scraper-test") ?? [];
     expect(buttons).toHaveLength(2);
@@ -418,10 +397,7 @@ describe("ScraperChainSection", () => {
       fireEvent.click(buttons[0] as HTMLButtonElement);
       for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
     });
-    expect(net.testHost).toHaveBeenCalledWith(
-      "pics.dmm.co.jp",
-      "https://pics.dmm.co.jp/a.jpg"
-    );
+    expect(probes.image).toHaveBeenCalledWith("https://pics.dmm.co.jp/a.jpg");
     expect(api.scraperCheck).not.toHaveBeenCalled();
 
     const refreshed =
@@ -448,7 +424,7 @@ describe("ScraperChainSection", () => {
       for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
     });
 
-    expect(net.testHost).toHaveBeenCalledTimes(2);
+    expect(probes.image).toHaveBeenCalledTimes(2);
     expect(api.scraperCheck).toHaveBeenCalledTimes(1);
     // The button checks every host of the enabled media.
     expect(api.scraperCheck.mock.calls[0]?.[0]).toEqual([

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { checkState, routeOf } from "@/features/settings/scrapers-state";
-import type { HostVerdict } from "@/lib/scraper-network";
+import type { HostVerdict } from "@/stores/scraper-network";
 
 const OK: HostVerdict = { ok: true, at: 1 };
 const BAD: HostVerdict = { ok: false, at: 1 };

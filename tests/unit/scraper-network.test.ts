@@ -8,17 +8,16 @@ vi.mock("@/lib/media-probe", () => ({
 }));
 
 import {
-  HOST_TTL_MS,
+  clearHostVerdicts,
   ensureHostVerdict,
-  freshHostVerdicts,
   hostnameOf,
   hostVerdict,
   rememberHost,
   testHost,
-} from "@/lib/scraper-network";
+} from "@/stores/scraper-network";
 
 beforeEach(() => {
-  localStorage.clear();
+  clearHostVerdicts();
   probes.image.mockReset();
 });
 
@@ -52,12 +51,15 @@ describe("the per-host scraper verdict", () => {
     expect(hostVerdict("dmm.co.jp")).toBeUndefined();
   });
 
-  it("ignores a verdict older than a day", () => {
-    rememberHost("dmm.co.jp", true, Date.now() - HOST_TTL_MS - 1);
-    expect(hostVerdict("dmm.co.jp")).toBeUndefined();
-    expect(freshHostVerdicts()).toEqual({});
+  it("remembers an answer without a probe", () => {
+    const verdict = rememberHost("dmm.co.jp", false, 42);
+    expect(verdict).toEqual({ ok: false, at: 42 });
+    expect(hostVerdict("dmm.co.jp")).toEqual({ ok: false, at: 42 });
+  });
 
-    rememberHost("dmm.co.jp", false);
-    expect(hostVerdict("dmm.co.jp")?.ok).toBe(false);
+  it("forgets the answers when the store is cleared", () => {
+    rememberHost("dmm.co.jp", true);
+    clearHostVerdicts();
+    expect(hostVerdict("dmm.co.jp")).toBeUndefined();
   });
 });

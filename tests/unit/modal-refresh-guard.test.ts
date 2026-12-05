@@ -47,7 +47,7 @@ vi.mock("@/lib/image-cache", () => ({
   prefetchImages: () => undefined,
 }));
 
-vi.mock("@/lib/scraper-network", () => ({
+vi.mock("@/stores/scraper-network", () => ({
   ensureHostVerdict: () => Promise.resolve(true),
   hostOf: () => "box.test",
 }));
