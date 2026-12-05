@@ -265,7 +265,7 @@ describe("ScraperChainSection", () => {
   it("names no route until the browser check has a sample", async () => {
     // Without a stored still there is nothing to probe, so the browser column
     // says "Not checked"; the route column must not claim "Browser direct"
-    // beside it.
+    // beside it, and an unprobed route is unusable rather than automatic.
     const rule = chain.rules[0]!;
     const sample = rule.shots.sample;
     rule.shots.sample = "";
@@ -273,7 +273,7 @@ describe("ScraperChainSection", () => {
       const container = await mount();
       const row = container.querySelector(".sdl-scraper-row");
       const text = row?.textContent ?? "";
-      expect(text).toContain("Automatic");
+      expect(text).toContain("Unavailable");
       expect(text).toContain("Not checked");
       expect(text).not.toContain("Browser direct");
       expect(net.testHost).not.toHaveBeenCalled();

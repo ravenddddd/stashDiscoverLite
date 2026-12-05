@@ -1434,6 +1434,9 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   color: var(--sdl-sx-text);
   font-size: 12px;
 }
+/* The route the chain actually takes: a word, not a badge, so the three
+   answers share one weight and colour. */
+.sdl-scraper-policy { font-size: 12px; }
 /* A column that does not apply to this media (a trailer has no browser pass). */
 .sdl-scraper-none { color: var(--sdl-sx-text); }
 /* When the backend's answer was taken: the value is kept, not re-probed. */
