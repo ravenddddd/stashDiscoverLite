@@ -12,11 +12,11 @@ import { formatRelativeTime, t } from "./i18n";
 
 export function ageText(ms: number | null | undefined): string {
   if (ms === null || ms === undefined || !Number.isFinite(ms)) {
-    return t("dp.sync.never");
+    return t("sdl.general.time.never");
   }
   // Floor, never round: "2 h ago" must not mean "two and a half".
   const minutes = Math.floor(Math.max(0, ms) / 60_000);
-  if (minutes < 1) return t("dp.sync.justNow");
+  if (minutes < 1) return t("sdl.general.time.justNow");
   if (minutes < 60) return formatRelativeTime(-minutes, "minute");
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return formatRelativeTime(-hours, "hour");

@@ -244,6 +244,31 @@ export function formatNumber(
   return new Intl.NumberFormat(resolveLocale(tag), options).format(value);
 }
 
+/**
+ * The unit word for a count, shaped by the locale's own rules: English
+ * singular and plural ("1 day", "30 days"), Chinese "天", Japanese "日".
+ *
+ * Only the unit part comes back, because the number is in an editable field
+ * beside it. `Intl.NumberFormat` is asked for the parts rather than
+ * `Intl.DisplayNames`, which would answer "day" for every count; and the
+ * locale is the resolved interface one, never the browser's default.
+ */
+export function unitWord(
+  value: number,
+  unit: Intl.NumberFormatOptions["unit"]
+): string {
+  try {
+    const parts = new Intl.NumberFormat(resolveLocale(locale), {
+      style: "unit",
+      unit,
+      unitDisplay: "long",
+    }).formatToParts(value);
+    return parts.find((part) => part.type === "unit")?.value ?? String(unit);
+  } catch {
+    return String(unit);
+  }
+}
+
 export function formatRelativeTime(
   value: number,
   unit: Intl.RelativeTimeFormatUnit,

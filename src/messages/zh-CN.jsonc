@@ -269,23 +269,7 @@
   "dp.state.openSettings": "打开设置",
   "dp.state.retry": "重试",
   "dp.studio.recent": "最近",
-  "dp.sync.enabled": "后台同步订阅",
-  "dp.sync.enabledHint": "开启时运行一个进程，在后台按同步间隔同步订阅。不影响打开 Stash 页面时自动执行的订阅同步。",
-  "dp.sync.forceSync": "立刻同步订阅",
-  "dp.sync.forceSyncButton": "同步",
-  "dp.sync.forceSyncHint": "忽视同步间隔，立刻同步所有订阅并刷新同步间隔。",
-  "dp.sync.justNow": "刚刚",
-  "dp.sync.lastSummary": "{requests} 次请求 · {rows} 条记录",
-  "dp.sync.lastSync": "上次同步",
-  "dp.sync.never": "从未",
-  "dp.sync.running": "运行中（PID {pid}）",
-  "dp.sync.saveFailed": "保存失败",
-  "dp.sync.stopped": "已停止",
-  "dp.sync.taskForceSync": "同步已加入 Stash 任务队列",
-  "dp.sync.working": "执行中…",
   "dp.tag.recent": "最近",
-  "dp.unit.days": "天",
-  "dp.unit.hours": "小时",
   "dp.whisparr.actionHint": "Whisparr 负责搜索、下载并整理 StashDB 短片，插件负责导入 Stash。",
   "dp.whisparr.blocked": "导入被阻断",
   "dp.whisparr.cancel": "取消",
@@ -367,6 +351,9 @@
   "sdl.filter.state": "状态",
   "sdl.filter.state.clear": "清除",
   "sdl.filter.state.keep": "保持不变",
+  // Relative ages shared by the settings page and the panel.
+  "sdl.general.time.justNow": "刚刚",
+  "sdl.general.time.never": "从未",
   // The card ribbon editor: the priority list and the label each status wears.
   "sdl.settings.browsing.cardRibbon": "卡片角标",
   "sdl.settings.browsing.cardRibbon.hint": "卡片角标显示短片状态。多个状态同时适用时，按优先级取第一个。",
@@ -464,6 +451,9 @@
   "sdl.settings.general.settings": "设置…",
   "sdl.settings.general.source": "数据源",
   "sdl.settings.general.view": "查看…",
+  // The background worker's state, shown by both the sync and scan cards.
+  "sdl.settings.general.worker.running": "运行中（PID {pid}）",
+  "sdl.settings.general.worker.stopped": "已停止",
   // The Downloader row and its editor: the client that carries pushed
   // downloads, its credentials and the connection test. Drawn by
   // sections/integrations.tsx and integrations/downloader-dialog.tsx.
@@ -672,8 +662,21 @@
   // The stats card's empty and error states.
   "sdl.settings.stats.state.noRows": "还没有记录",
   "sdl.settings.stats.state.unavailable": "统计暂不可用",
+  // The background process behind the switch, and its running state.
+  "sdl.settings.sync.enabled": "后台同步订阅",
+  "sdl.settings.sync.enabled.hint": "开启时运行一个进程，在后台按同步间隔同步订阅。不影响打开 Stash 页面时自动执行的订阅同步。",
+  // The manual trigger: queues a pass that ignores the interval.
+  "sdl.settings.sync.forceSync": "立刻同步订阅",
+  "sdl.settings.sync.forceSync.button": "同步",
+  "sdl.settings.sync.forceSync.hint": "忽视同步间隔，立刻同步所有订阅并刷新同步间隔。",
+  "sdl.settings.sync.forceSync.queued": "同步已加入 Stash 任务队列",
+  "sdl.settings.sync.forceSync.working": "执行中…",
+  // The last run: when it happened and what it covered.
+  "sdl.settings.sync.lastSync": "上次同步",
+  "sdl.settings.sync.lastSync.summary": "{requests} 次请求 · {rows} 条记录",
+  // The lookback window the sync and the lists share.
   "sdl.settings.sync.window": "近期范围",
-  "sdl.settings.sync.windowHint": "只同步和显示最近这么多天内发布的内容。",
+  "sdl.settings.sync.window.hint": "只同步和显示最近这么多天内发布的内容。",
   "search.advanced": "高级",
   "search.advanced.all": "全部",
   "search.advanced.categories": "分类",

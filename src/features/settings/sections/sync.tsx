@@ -17,7 +17,7 @@ import {
   settingNumber,
   settingNumberValue,
 } from "@/config/settings-registry";
-import { t } from "@/lib/i18n";
+import { t, unitWord } from "@/lib/i18n";
 import { ageText } from "@/lib/age";
 import { React } from "@/ui/react";
 import { Button } from "@/native/stash";
@@ -134,7 +134,7 @@ export function SyncSection(): unknown {
       .catch((error: unknown) => {
         // The write changed nothing; the stored value answers again, and the
         // caller must not act as though it had landed.
-        setNote(t("dp.sync.saveFailed"));
+        setNote(t("sdl.settings.general.saveFailed"));
         load();
         throw error;
       });
@@ -145,7 +145,7 @@ export function SyncSection(): unknown {
     setBusy("Sync");
     runPluginTask("Sync", { force: true })
       .then(() => {
-        const text = t("dp.sync.taskForceSync");
+        const text = t("sdl.settings.sync.forceSync.queued");
         setNote(text);
         discoverBridge().toast?.(text);
       })
@@ -196,10 +196,10 @@ export function SyncSection(): unknown {
       sub={t("sdl.settings.section.sync.hint")}
     >
       <Setting
-        heading={t("dp.sync.lastSync")}
+        heading={t("sdl.settings.sync.lastSync")}
         sub={
           summary.groups
-            ? t("dp.sync.lastSummary", {
+            ? t("sdl.settings.sync.lastSync.summary", {
                 requests: summary.pages,
                 rows: summary.rows,
               })
@@ -210,7 +210,7 @@ export function SyncSection(): unknown {
       </Setting>
       <Setting
         heading={t("sdl.settings.sync.window")}
-        sub={t("sdl.settings.sync.windowHint")}
+        sub={t("sdl.settings.sync.window.hint")}
       >
         <NumberInput
           value={String(rangeDays)}
@@ -220,15 +220,20 @@ export function SyncSection(): unknown {
               settingNumberValue("recentDays", next)
             ).catch(() => undefined);
           }}
-          unit={t("dp.unit.days")}
+          unit={unitWord(rangeDays, "day")}
         />
       </Setting>
-      <Setting heading={t("dp.sync.enabled")} sub={t("dp.sync.enabledHint")}>
+      <Setting
+        heading={t("sdl.settings.sync.enabled")}
+        sub={t("sdl.settings.sync.enabled.hint")}
+      >
         <span className="sdl-dp-setting-controls sdl-sync-controls">
           <span className="sdl-dp-syncstate">
             {worker?.running
-              ? t("dp.sync.running", { pid: worker.pid ?? "?" })
-              : t("dp.sync.stopped")}
+              ? t("sdl.settings.general.worker.running", {
+                  pid: worker.pid ?? "?",
+                })
+              : t("sdl.settings.general.worker.stopped")}
           </span>
           <Switch
             id="sdl-dp-sync-enabled"
@@ -239,15 +244,19 @@ export function SyncSection(): unknown {
         </span>
       </Setting>
       <Setting
-        heading={t("dp.sync.forceSync")}
-        sub={busy ? t("dp.sync.working") : note || t("dp.sync.forceSyncHint")}
+        heading={t("sdl.settings.sync.forceSync")}
+        sub={
+          busy
+            ? t("sdl.settings.sync.forceSync.working")
+            : note || t("sdl.settings.sync.forceSync.hint")
+        }
       >
         <Button
           variant="primary"
           disabled={busy !== ""}
           onClick={dispatchForceSync}
         >
-          {t("dp.sync.forceSyncButton")}
+          {t("sdl.settings.sync.forceSync.button")}
         </Button>
       </Setting>
     </SettingSection>

@@ -15,7 +15,7 @@ import {
   writePluginSetting,
 } from "@/config/plugin-settings";
 import { settingNumber, settingNumberValue } from "@/config/settings-registry";
-import { t } from "@/lib/i18n";
+import { t, unitWord } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { NumberInput } from "../fields/number-input";
@@ -57,7 +57,7 @@ export function RefreshSection(): unknown {
         <NumberInput
           value={String(number("recentRefreshHours"))}
           onApply={(next) => save("recentRefreshHours", next)}
-          unit={t("dp.unit.hours")}
+          unit={unitWord(number("recentRefreshHours"), "hour")}
         />
       </Setting>
       <Setting
@@ -67,7 +67,7 @@ export function RefreshSection(): unknown {
         <NumberInput
           value={String(number("entityRefreshHours"))}
           onApply={(next) => save("entityRefreshHours", next)}
-          unit={t("dp.unit.hours")}
+          unit={unitWord(number("entityRefreshHours"), "hour")}
         />
       </Setting>
     </SettingSection>

@@ -269,23 +269,7 @@
   "dp.state.openSettings": "設定を開く",
   "dp.state.retry": "再試行",
   "dp.studio.recent": "最近",
-  "dp.sync.enabled": "バックグラウンドで購読を同期",
-  "dp.sync.enabledHint": "オンにするとプロセスが常駐し、バックグラウンドで同期間隔ごとに購読を同期します。Stash のページを開いたときの購読同期には影響しません。",
-  "dp.sync.forceSync": "今すぐ同期",
-  "dp.sync.forceSyncButton": "同期",
-  "dp.sync.forceSyncHint": "同期間隔を無視して、すべての購読を今すぐ同期し、間隔をリセットします。",
-  "dp.sync.justNow": "たった今",
-  "dp.sync.lastSummary": "{requests} リクエスト · {rows} 件",
-  "dp.sync.lastSync": "前回の同期",
-  "dp.sync.never": "なし",
-  "dp.sync.running": "実行中（PID {pid}）",
-  "dp.sync.saveFailed": "保存できませんでした",
-  "dp.sync.stopped": "停止中",
-  "dp.sync.taskForceSync": "同期を Stash のタスクに追加しました",
-  "dp.sync.working": "実行中…",
   "dp.tag.recent": "最近",
-  "dp.unit.days": "日",
-  "dp.unit.hours": "時間",
   "dp.whisparr.actionHint": "Whisparr が StashDB のシーンを検索・ダウンロード・整理し、プラグインが Stash に取り込みます。",
   "dp.whisparr.blocked": "取り込みがブロック",
   "dp.whisparr.cancel": "キャンセル",
@@ -367,6 +351,9 @@
   "sdl.filter.state": "状態",
   "sdl.filter.state.clear": "クリア",
   "sdl.filter.state.keep": "変更しない",
+  // Relative ages shared by the settings page and the panel.
+  "sdl.general.time.justNow": "たった今",
+  "sdl.general.time.never": "なし",
   // The card ribbon editor: the priority list and the label each status wears.
   "sdl.settings.browsing.cardRibbon": "カードのリボン",
   "sdl.settings.browsing.cardRibbon.hint": "カードのリボンには作品の状態が表示されます。複数の状態が同時に当てはまる場合は、優先順位の高いものが表示されます。",
@@ -464,6 +451,9 @@
   "sdl.settings.general.settings": "設定…",
   "sdl.settings.general.source": "ソース",
   "sdl.settings.general.view": "表示…",
+  // The background worker's state, shown by both the sync and scan cards.
+  "sdl.settings.general.worker.running": "実行中（PID {pid}）",
+  "sdl.settings.general.worker.stopped": "停止中",
   // The Downloader row and its editor: the client that carries pushed
   // downloads, its credentials and the connection test. Drawn by
   // sections/integrations.tsx and integrations/downloader-dialog.tsx.
@@ -672,8 +662,21 @@
   // The stats card's empty and error states.
   "sdl.settings.stats.state.noRows": "まだ記録がありません",
   "sdl.settings.stats.state.unavailable": "統計を利用できません",
+  // The background process behind the switch, and its running state.
+  "sdl.settings.sync.enabled": "バックグラウンドで購読を同期",
+  "sdl.settings.sync.enabled.hint": "オンにするとプロセスが常駐し、バックグラウンドで同期間隔ごとに購読を同期します。Stash のページを開いたときの購読同期には影響しません。",
+  // The manual trigger: queues a pass that ignores the interval.
+  "sdl.settings.sync.forceSync": "今すぐ同期",
+  "sdl.settings.sync.forceSync.button": "同期",
+  "sdl.settings.sync.forceSync.hint": "同期間隔を無視して、すべての購読を今すぐ同期し、間隔をリセットします。",
+  "sdl.settings.sync.forceSync.queued": "同期を Stash のタスクに追加しました",
+  "sdl.settings.sync.forceSync.working": "実行中…",
+  // The last run: when it happened and what it covered.
+  "sdl.settings.sync.lastSync": "前回の同期",
+  "sdl.settings.sync.lastSync.summary": "{requests} リクエスト · {rows} 件",
+  // The lookback window the sync and the lists share.
   "sdl.settings.sync.window": "直近の範囲",
-  "sdl.settings.sync.windowHint": "この日数以内に公開された作品だけを同期・表示します。",
+  "sdl.settings.sync.window.hint": "この日数以内に公開された作品だけを同期・表示します。",
   "search.advanced": "詳細",
   "search.advanced.all": "すべて",
   "search.advanced.categories": "カテゴリ",

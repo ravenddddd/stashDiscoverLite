@@ -77,8 +77,10 @@ function MediaWorkerRow(): unknown {
       <span className="sdl-dp-setting-controls">
         <span className="sdl-dp-syncstate">
           {worker?.running
-            ? t("dp.sync.running", { pid: worker.pid ?? "?" })
-            : t("dp.sync.stopped")}
+            ? t("sdl.settings.general.worker.running", {
+                pid: worker.pid ?? "?",
+              })
+            : t("sdl.settings.general.worker.stopped")}
         </span>
         {worker?.running ? null : (
           <Button

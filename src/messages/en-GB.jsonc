@@ -273,23 +273,7 @@
   "dp.state.openSettings": "Open settings",
   "dp.state.retry": "Retry",
   "dp.studio.recent": "Recent",
-  "dp.sync.enabled": "Sync subscriptions in the background",
-  "dp.sync.enabledHint": "When on, a process runs and syncs subscriptions in the background at the sync interval. It does not affect the subscription sync that runs when you open a Stash page.",
-  "dp.sync.forceSync": "Sync now",
-  "dp.sync.forceSyncButton": "Sync",
-  "dp.sync.forceSyncHint": "Ignores the sync interval and syncs every subscription now, resetting the interval.",
-  "dp.sync.justNow": "just now",
-  "dp.sync.lastSummary": "{requests} requests · {rows} scenes",
-  "dp.sync.lastSync": "Last sync",
-  "dp.sync.never": "never",
-  "dp.sync.running": "Running (PID {pid})",
-  "dp.sync.saveFailed": "Could not save",
-  "dp.sync.stopped": "Stopped",
-  "dp.sync.taskForceSync": "Sync queued — progress is in Stash's task queue",
-  "dp.sync.working": "Working…",
   "dp.tag.recent": "Recent",
-  "dp.unit.days": "days",
-  "dp.unit.hours": "hours",
   "dp.whisparr.actionHint": "Whisparr searches, downloads and organizes the StashDB scene; the plugin imports it into Stash.",
   "dp.whisparr.blocked": "Import blocked",
   "dp.whisparr.cancel": "Cancel",
@@ -371,6 +355,9 @@
   "sdl.filter.state": "State",
   "sdl.filter.state.clear": "Clear",
   "sdl.filter.state.keep": "Leave unchanged",
+  // Relative ages shared by the settings page and the panel.
+  "sdl.general.time.justNow": "just now",
+  "sdl.general.time.never": "never",
   // The card ribbon editor: the priority list and the label each status wears.
   "sdl.settings.browsing.cardRibbon": "Card ribbon",
   "sdl.settings.browsing.cardRibbon.hint": "The card ribbon shows the scene's status. When several apply at once, the first in the list wins.",
@@ -468,6 +455,9 @@
   "sdl.settings.general.settings": "Settings…",
   "sdl.settings.general.source": "Data source",
   "sdl.settings.general.view": "View…",
+  // The background worker's state, shown by both the sync and scan cards.
+  "sdl.settings.general.worker.running": "Running (PID {pid})",
+  "sdl.settings.general.worker.stopped": "Stopped",
   // The Downloader row and its editor: the client that carries pushed
   // downloads, its credentials and the connection test. Drawn by
   // sections/integrations.tsx and integrations/downloader-dialog.tsx.
@@ -676,8 +666,21 @@
   // The stats card's empty and error states.
   "sdl.settings.stats.state.noRows": "Nothing recorded yet",
   "sdl.settings.stats.state.unavailable": "Statistics unavailable",
+  // The background process behind the switch, and its running state.
+  "sdl.settings.sync.enabled": "Sync subscriptions in the background",
+  "sdl.settings.sync.enabled.hint": "When on, a process runs and syncs subscriptions in the background at the sync interval. It does not affect the subscription sync that runs when you open a Stash page.",
+  // The manual trigger: queues a pass that ignores the interval.
+  "sdl.settings.sync.forceSync": "Sync now",
+  "sdl.settings.sync.forceSync.button": "Sync",
+  "sdl.settings.sync.forceSync.hint": "Ignores the sync interval and syncs every subscription now, resetting the interval.",
+  "sdl.settings.sync.forceSync.queued": "Sync queued — progress is in Stash's task queue",
+  "sdl.settings.sync.forceSync.working": "Working…",
+  // The last run: when it happened and what it covered.
+  "sdl.settings.sync.lastSync": "Last sync",
+  "sdl.settings.sync.lastSync.summary": "{requests} requests · {rows} scenes",
+  // The lookback window the sync and the lists share.
   "sdl.settings.sync.window": "Recent range",
-  "sdl.settings.sync.windowHint": "Only sync and show releases from this many days back.",
+  "sdl.settings.sync.window.hint": "Only sync and show releases from this many days back.",
   "search.advanced": "Advanced",
   "search.advanced.all": "All",
   "search.advanced.categories": "Categories",

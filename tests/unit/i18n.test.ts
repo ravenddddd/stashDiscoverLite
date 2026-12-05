@@ -13,6 +13,7 @@ import {
   setNativeFormatter,
   t,
   tn,
+  unitWord,
 } from "@/lib/i18n";
 
 /**
@@ -89,6 +90,15 @@ describe("formatting", () => {
     expect(t("search.loading", { provider: "Jackett", query: "abc" })).toBe(
       "Searching via Jackett: abc"
     );
+  });
+
+  it("names a unit the way the locale counts it", () => {
+    expect(unitWord(1, "day")).toBe("day");
+    expect(unitWord(30, "day")).toBe("days");
+    const previous = getLocale();
+    setLocale("zh-CN");
+    expect(unitWord(30, "day")).toBe("天");
+    setLocale(previous);
   });
 
   it("parses every catalog message", () => {
