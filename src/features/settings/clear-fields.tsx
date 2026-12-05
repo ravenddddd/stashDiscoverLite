@@ -180,7 +180,7 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
           disabled={busy}
           onClick={() => props.onClose()}
         >
-          {t("sdl.settings.database.clearFieldsCancel")}
+          {t("dp.download.cancel")}
         </Button>
         <Button variant="danger" disabled={busy} onClick={start}>
           {t("sdl.settings.database.clearFieldsStart")}

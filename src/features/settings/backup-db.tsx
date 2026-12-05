@@ -206,7 +206,7 @@ function BackupDialog(props: { onClose(): void }): unknown {
           {t("sdl.settings.database.backupDownload")}
         </Button>
         <Button variant="secondary" onClick={() => props.onClose()}>
-          {t("sdl.settings.database.backupClose")}
+          {t("dp.download.close")}
         </Button>
       </ModalFooter>
     </Modal>

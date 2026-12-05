@@ -113,12 +113,12 @@ export function MediaCachePool(props: {
     setClearing(true);
     clearDatabase({ what: pool })
       .then(() => {
-        toast(t("sdl.settings.database.done"));
+        toast(t("sdl.settings.general.done"));
         props.refresh();
       })
       .catch((error: unknown) => {
         toast(
-          t("sdl.settings.database.failed", {
+          t("sdl.settings.general.failed", {
             message: pluginErrorMessage(error),
           }),
           {
