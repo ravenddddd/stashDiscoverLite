@@ -17,7 +17,6 @@ import {
   type DatabaseStats,
 } from "@/api/maintenance";
 import { pluginErrorMessage } from "@/api/plugin-op";
-import { SCHEMA_DOC_URL } from "@/constants";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
@@ -199,11 +198,6 @@ export function DatabaseSection(): unknown {
                 : `${stats.schema_version} ≠ ${stats.schema_expected}`
             }
             title={t("sdl.settings.database.schemaHint")}
-            link={
-              SCHEMA_DOC_URL
-                ? { href: SCHEMA_DOC_URL, title: "doc/schema.md" }
-                : undefined
-            }
           />
         </Metrics>
       </div>

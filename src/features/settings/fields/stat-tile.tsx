@@ -4,12 +4,7 @@
  * render them: a label/value grid inside a `setting` row, a bare bar
  * strip, and a minimal icon button in the section head.
  */
-import {
-  Button,
-  faArrowUpRightFromSquare,
-  faRotate,
-  Icon,
-} from "@/native/stash";
+import { Button, faRotate, Icon } from "@/native/stash";
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 import { formatDate, formatNumber } from "@/lib/i18n";
@@ -52,26 +47,10 @@ export function Metric(props: {
   label: string;
   value: string;
   title?: string;
-  /** A documentation page, shown as a link icon beside the label. */
-  link?: { href: string; title: string };
 }): unknown {
   return (
     <span className="sdl-metric" title={props.title}>
-      <span className="sdl-metric-label">
-        {props.label}
-        {props.link ? (
-          <a
-            className="sdl-metric-link"
-            href={props.link.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={props.link.title}
-            aria-label={props.link.title}
-          >
-            <Icon icon={faArrowUpRightFromSquare} />
-          </a>
-        ) : null}
-      </span>
+      <span className="sdl-metric-label">{props.label}</span>
       <span className="sdl-metric-value">{props.value}</span>
     </span>
   );

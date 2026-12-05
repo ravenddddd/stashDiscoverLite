@@ -3,7 +3,6 @@
   "backend.missing.body": "Stash could not find Python 3. The plugin's backend depends on Python 3.",
   "backend.missing.path": "Stash's Python Path: {path}",
   "backend.missing.pathUnset": "Stash's Python Path is unset.",
-  "backend.missing.readme": "Setup guide",
   "backend.missing.settings": "Open Stash Settings",
   "backend.missing.title": "Plugin backend did not start",
   "card.ignored": "Ignored",

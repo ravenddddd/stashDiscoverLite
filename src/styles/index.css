@@ -1699,15 +1699,6 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   font-size: 0.9rem;
   letter-spacing: 0.02em;
 }
-.sdl-metric-link {
-  color: inherit;
-  opacity: 0.55;
-  font-size: 0.8em;
-}
-/* Stash's `.fa-icon { margin: 0 .4rem }` would put a blank gutter inside the
-   label; the flex gap already spaces this one icon. */
-.sdl-metric-link .fa-icon { margin: 0; }
-.sdl-metric-link:hover { opacity: 1; }
 /* The unit after a number field: plain text, not an input-group addon. It
    must not shrink or wrap — the row's flex width is decided by the field. */
 .sdl-number-input {

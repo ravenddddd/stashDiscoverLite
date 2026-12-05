@@ -3,7 +3,6 @@
   "backend.missing.body": "Stash 找不到 Python 3。外掛的後端部分依賴 Python 3。",
   "backend.missing.path": "Stash 的 Python Path：{path}",
   "backend.missing.pathUnset": "Stash 的 Python Path 未設定。",
-  "backend.missing.readme": "安裝說明",
   "backend.missing.settings": "開啟 Stash 設定",
   "backend.missing.title": "外掛後端沒有啟動",
   "card.ignored": "已忽略",

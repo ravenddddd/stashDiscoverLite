@@ -9,7 +9,6 @@
  * (Stash's settings, not the plugin's).
  */
 import { callGQL } from "@/api/stash";
-import { SETUP_DOC_URL } from "@/constants";
 import { t } from "@/lib/i18n";
 import { Button } from "@/native/stash";
 import { React } from "@/ui/react";
@@ -66,16 +65,6 @@ export function BackendMissing(): unknown {
           >
             {t("backend.missing.settings")}
           </a>
-          {SETUP_DOC_URL ? (
-            <a
-              className="btn btn-secondary btn-sm"
-              href={SETUP_DOC_URL}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t("backend.missing.readme")}
-            </a>
-          ) : null}
         </div>
       </StatePanel>
     </div>

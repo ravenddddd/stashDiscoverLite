@@ -3,7 +3,6 @@
   "backend.missing.body": "Stash が Python 3 を見つけられません。プラグインのバックエンドは Python 3 に依存しています。",
   "backend.missing.path": "Stash の Python Path: {path}",
   "backend.missing.pathUnset": "Stash の Python Path は未設定です。",
-  "backend.missing.readme": "セットアップ手順",
   "backend.missing.settings": "Stash の設定を開く",
   "backend.missing.title": "プラグインのバックエンドが起動しませんでした",
   "card.ignored": "無視済み",

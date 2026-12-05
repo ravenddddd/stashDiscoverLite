@@ -23,7 +23,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { load } from "js-yaml";
 import { parse, printParseErrorCode } from "jsonc-parser";
-import { repoFor } from "./tools/repo.mjs";
 
 const ROOT = import.meta.dirname;
 const SRC = path.join(ROOT, "src");
@@ -60,19 +59,6 @@ fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(path.join(DIST, "assets"), { recursive: true });
 
 /**
- * The repository this build reports.
- *
- * `origin` wins over the manifest's own `url`, so a fork's plugin card and
- * docs link point at the fork. Both come from one derivation: the url the
- * shipped manifest carries and the doc link the bundle embeds cannot drift.
- */
-const repo = repoFor(ROOT, manifest.url);
-if (!repo) {
-  console.error(`cannot resolve a repository url from ${MANIFEST}`);
-  process.exit(1);
-}
-
-/**
  * `.jsonc` message catalogs: strict JSON plus comments, so a string can say
  * where it came from. esbuild's JSON loader rejects the comments, so the file
  * is parsed here and handed over as a module.
@@ -102,7 +88,6 @@ const jsonc = {
 /** The options both scripts share. */
 const common = {
   bundle: true,
-  define: { __SDL_REPO__: JSON.stringify(repo) },
   // A plain script, not a module: Stash loads plugin files with a <script> tag,
   // so a module's top-level import/export would not parse there.
   format: "iife",
@@ -169,17 +154,8 @@ function copyPackage(from, to) {
 }
 
 copyPackage(path.join(ROOT, BACKEND_DIR), path.join(DIST, BACKEND_DIR));
-// The shipped manifest keeps the file's own text — comments, key order — and
-// only its `url:` line is replaced: what Stash shows as the project link is
-// the repository that built the plugin.
-if (!/^url:.*$/m.test(manifestText)) {
-  console.error(`${MANIFEST}: no url line to rewrite`);
-  process.exit(1);
-}
-fs.writeFileSync(
-  path.join(DIST, MANIFEST),
-  manifestText.replace(/^url:.*$/m, `url: ${repo}`)
-);
+// The shipped manifest keeps the file's own text — comments, key order, url.
+fs.writeFileSync(path.join(DIST, MANIFEST), manifestText);
 // The entry point imports the package above, so the two must ship together.
 fs.copyFileSync(path.join(ROOT, ENTRY), path.join(DIST, ENTRY));
 // The settings page's calendar is react-datepicker's own input; the library's

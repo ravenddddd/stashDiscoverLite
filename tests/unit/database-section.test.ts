@@ -170,16 +170,6 @@ describe("DatabaseSection", () => {
     expect(container.textContent).toContain("Database unavailable");
   });
 
-  it("links the schema version to its documentation", async () => {
-    const container = await mount();
-    const link = container.querySelector(
-      ".sdl-metric-link"
-    ) as HTMLAnchorElement | null;
-    expect(link).not.toBeNull();
-    expect(link?.getAttribute("href")).toContain("/doc/schema.md");
-    expect(link?.target).toBe("_blank");
-  });
-
   it("shows both versions when the file lags the code", async () => {
     readDatabaseStats.mockResolvedValue({
       ...stats,
