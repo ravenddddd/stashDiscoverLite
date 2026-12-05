@@ -609,6 +609,8 @@
   "sdl.settings.scrapers.trailerMutedHint": "オンでは予告は既定でミュートされます（シーンダイアログと Stash のライトボックスの両方）。プレーヤー自身の音量ボタンは使えます。",
   "sdl.settings.scrapers.unavailable": "利用不可",
   "sdl.settings.scrapers.unchecked": "未確認",
+  // The settings page's section headings, one per card; the .hint keys are
+  // their sub-headings.
   "sdl.settings.section.browsing": "閲覧",
   "sdl.settings.section.cache": "キャッシュ",
   "sdl.settings.section.database": "データベース",

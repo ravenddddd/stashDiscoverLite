@@ -613,6 +613,8 @@
   "sdl.settings.scrapers.trailerMutedHint": "On keeps every trailer muted by default, in the scene dialog and in Stash's image viewer; the player's own volume control still works.",
   "sdl.settings.scrapers.unavailable": "Unavailable",
   "sdl.settings.scrapers.unchecked": "Not checked",
+  // The settings page's section headings, one per card; the .hint keys are
+  // their sub-headings.
   "sdl.settings.section.browsing": "Browsing",
   "sdl.settings.section.cache": "Caches",
   "sdl.settings.section.database": "Database",

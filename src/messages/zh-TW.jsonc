@@ -609,6 +609,8 @@
   "sdl.settings.scrapers.trailerMutedHint": "開啟時預告預設靜音，短片彈窗和 Stash 的圖片檢視器裡都生效；播放器自己的音量按鈕仍然可用。",
   "sdl.settings.scrapers.unavailable": "不可用",
   "sdl.settings.scrapers.unchecked": "未檢測",
+  // The settings page's section headings, one per card; the .hint keys are
+  // their sub-headings.
   "sdl.settings.section.browsing": "瀏覽",
   "sdl.settings.section.cache": "快取",
   "sdl.settings.section.database": "資料庫",
