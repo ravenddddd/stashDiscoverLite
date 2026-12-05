@@ -188,7 +188,7 @@ describe("the scan path mapping in the policies dialog", () => {
     expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
 
     await act(async () => {
-      button(ask as Element, "Test")?.click();
+      button(ask as Element, "Connection test")?.click();
     });
     await flush();
 
@@ -270,7 +270,7 @@ describe("the scan path mapping in the policies dialog", () => {
     expect(ask).not.toBeNull();
     // No listing call means no verified option: the unverified pair is all
     // this provider can offer.
-    expect(button(ask as Element, "Test")).toBeNull();
+    expect(button(ask as Element, "Connection test")).toBeNull();
 
     await act(async () => {
       button(ask as Element, "Connect without the test")?.click();
@@ -378,12 +378,16 @@ describe("the scan path mapping in the policies dialog", () => {
     });
     const ask = dialogTitled(container, "Test the path mapping") as Element;
     await act(async () => {
-      button(ask, "Test")?.click();
+      button(ask, "Connection test")?.click();
     });
     await flush();
 
     expect(container.textContent).toContain("Test failed");
     expect(button(container, "Save")?.disabled).toBe(true);
+    // A vanished folder and a file in its place read the same way now.
+    expect(
+      container.querySelector('[aria-label*="cannot access"]')
+    ).not.toBeNull();
   });
 
   it("treats a pair outside the library as a failure, not a pass", async () => {
@@ -406,7 +410,7 @@ describe("the scan path mapping in the policies dialog", () => {
     });
     const ask = dialogTitled(container, "Test the path mapping") as Element;
     await act(async () => {
-      button(ask, "Test")?.click();
+      button(ask, "Connection test")?.click();
     });
     await flush();
 

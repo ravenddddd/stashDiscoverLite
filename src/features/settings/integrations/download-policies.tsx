@@ -703,7 +703,7 @@ function DownloadPoliciesDialog(props: {
           show
           onHide={() => setAsking(false)}
           centered
-          className="sdl-download-policies"
+          className="sdl-download-policies sdl-path-test"
         >
           <ModalHeader
             closeButton
@@ -715,7 +715,11 @@ function DownloadPoliciesDialog(props: {
             </ModalTitle>
           </ModalHeader>
           <ModalBody>
-            <p>{t("sdl.settings.integrations.path.testNote")}</p>
+            <p>
+              {t("sdl.settings.integrations.path.testNote", {
+                name: providerName,
+              })}
+            </p>
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={() => setAsking(false)}>
@@ -740,7 +744,7 @@ function DownloadPoliciesDialog(props: {
                   runProbe();
                 }}
               >
-                {t("sdl.settings.integrations.path.testRun")}
+                {t("sdl.settings.general.connectionTest")}
               </Button>
             ) : null}
           </ModalFooter>

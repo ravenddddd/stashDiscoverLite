@@ -2409,6 +2409,10 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 }
 /* The pane scrolls, not the dialog: the header and the footer stay put. */
 .sdl-download-policies .modal-body { padding: 0; }
+/* The path-test dialog draws no panes of its own; its note needs the
+   gutter the pane layout supplies in the main dialog. */
+.sdl-path-test .modal-body { padding: 14px; }
+.sdl-path-test .modal-body p { margin: 0; }
 .sdl-dp-hint { color: var(--sdl-muted); font-size: 12px; margin-top: 2px; }
 .sdl-dp-pane {
   display: grid; grid-template-columns: 200px 1fr;
