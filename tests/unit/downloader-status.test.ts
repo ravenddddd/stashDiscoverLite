@@ -163,7 +163,7 @@ describe("the downloader switch row's check", () => {
     await settle();
     await advance();
 
-    expect(badge(view)).toBe("Auto-check paused — test manually");
+    expect(badge(view)).toBe("No connection");
     expect(button(view)?.textContent).toBe("Connection test");
     expect(downloaderCheck).not.toHaveBeenCalled();
   });
@@ -249,7 +249,7 @@ describe("the downloader switch row's check", () => {
     await settle();
     await advance();
 
-    expect(badge(view)).toBe("Auto-check paused — test manually");
+    expect(badge(view)).toBe("No connection");
     expect(downloaderCheck).not.toHaveBeenCalled();
   });
 

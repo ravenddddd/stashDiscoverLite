@@ -72,12 +72,6 @@ export function IndexerStatus(props: {
           ? undefined
           : t("sdl.settings.integrations.general.check.now")
       }
-      pausedLabel={
-        props.manual === false
-          ? undefined
-          : t("sdl.settings.general.check.paused")
-      }
-      failWhenPaused={props.manual === false}
       onResult={(result, manual) => {
         settle(result, manual);
         props.onResult?.(result);
