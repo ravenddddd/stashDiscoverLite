@@ -472,7 +472,6 @@
   "sdl.settings.database.reclaimableHint": "削除で空いたページ。圧縮するとディスクに返されます。",
   "sdl.settings.database.reset": "すべてリセット",
   "sdl.settings.database.resetHint": "ウォッチ/無視の記録を含む全テーブルを削除します。RESET と入力するとボタンが有効になります。",
-  "sdl.settings.database.resetWord": "RESET",
   "sdl.settings.database.schema": "スキーマ",
   "sdl.settings.database.schemaHint": "プラグイン自身のテーブル構造のバージョンで、更新時に自動で移行されます。",
   "sdl.settings.database.unavailable": "データベースを利用できません",

@@ -41,6 +41,9 @@ import {
 /** Reclaiming a few pages is not worth a full rebuild; 50 MB is. */
 const VACUUM_MIN_FREE_BYTES = 50 * 1024 * 1024;
 
+/** The word the reader types before the destructive reset; never translated. */
+const RESET_WORD = "RESET";
+
 export function DatabaseSection(): unknown {
   const [stats, setStats] = React.useState<DatabaseStats | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -279,7 +282,7 @@ export function DatabaseSection(): unknown {
                 : "sdl.settings.database.reset"
           )}
           busy={busy !== ""}
-          disabled={confirm === "reset" && resetWord.trim() !== "RESET"}
+          disabled={confirm === "reset" && resetWord.trim() !== RESET_WORD}
           onConfirm={() => {
             const action = confirm;
             const close = () => setConfirm(null);
@@ -323,7 +326,7 @@ export function DatabaseSection(): unknown {
             <FormControl
               className="input-control sdl-db-reset-word"
               type="text"
-              placeholder={t("sdl.settings.database.resetWord")}
+              placeholder={RESET_WORD}
               value={resetWord}
               onChange={(event: Event) => {
                 setResetWord((event.target as HTMLInputElement).value);

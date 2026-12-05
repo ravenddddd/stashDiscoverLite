@@ -472,7 +472,6 @@
   "sdl.settings.database.reclaimableHint": "刪除列後留在檔案裡的空閒頁，壓縮後歸還磁碟。",
   "sdl.settings.database.reset": "完全重設",
   "sdl.settings.database.resetHint": "刪除所有資料表，包括想看/忽略記錄。輸入 RESET 才能啟用按鈕。",
-  "sdl.settings.database.resetWord": "RESET",
   "sdl.settings.database.schema": "結構版本",
   "sdl.settings.database.schemaHint": "外掛自己的資料表結構版本，隨外掛升級自動移轉。",
   "sdl.settings.database.unavailable": "資料庫不可用",

@@ -476,7 +476,6 @@
   "sdl.settings.database.reclaimableHint": "Pages freed by deletes; Compact returns them to the disk.",
   "sdl.settings.database.reset": "Reset everything",
   "sdl.settings.database.resetHint": "Drops every table, including the wanted/ignored decisions. Type RESET to enable the button.",
-  "sdl.settings.database.resetWord": "RESET",
   "sdl.settings.database.schema": "Schema",
   "sdl.settings.database.schemaHint": "The plugin's own table-structure version, migrated automatically when the plugin is upgraded.",
   "sdl.settings.database.unavailable": "Database unavailable",

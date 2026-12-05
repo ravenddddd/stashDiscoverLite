@@ -472,7 +472,6 @@
   "sdl.settings.database.reclaimableHint": "删除行后留在文件里的空闲页，压缩后归还磁盘。",
   "sdl.settings.database.reset": "完全重置",
   "sdl.settings.database.resetHint": "删除所有表，包括想看/忽略记录。输入 RESET 才能启用按钮。",
-  "sdl.settings.database.resetWord": "RESET",
   "sdl.settings.database.schema": "表结构版本",
   "sdl.settings.database.schemaHint": "插件自己的表结构版本，随插件升级自动迁移。",
   "sdl.settings.database.unavailable": "数据库不可用",
