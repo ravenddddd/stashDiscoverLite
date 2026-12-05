@@ -139,7 +139,7 @@ export function MediaCachePool(props: {
     budgetMb === null ? null : (
       <Setting
         heading={t("sdl.settings.cache.images.budgetMb")}
-        sub={note || t("sdl.settings.cache.budgetHint")}
+        sub={note || t("sdl.settings.cache.mediaBudgetHint")}
       >
         <NumberInput value={String(budgetMb)} onApply={saveBudget} unit="MB" />
       </Setting>
@@ -237,7 +237,7 @@ export function MediaCachePool(props: {
           disabled={loading || clearing || data.files === 0}
           onClick={() => setConfirm(true)}
         >
-          {t("sdl.settings.cache.images.clear")}
+          {t("sdl.settings.general.clear")}
         </Button>
       </Setting>
 

@@ -86,7 +86,7 @@ export function WhisparrSettings(): unknown {
   const badge = testing
     ? {
         variant: "info",
-        text: t("sdl.settings.general.checkChecking"),
+        text: t("sdl.settings.general.check.checking"),
         tip: "",
       }
     : !check
@@ -98,12 +98,12 @@ export function WhisparrSettings(): unknown {
       : check.state === "ok"
         ? {
             variant: "success",
-            text: t("sdl.settings.general.checkOk"),
+            text: t("sdl.settings.general.check.ok"),
             tip: whisparrCheckTip(check, false),
           }
         : {
             variant: "danger",
-            text: t("sdl.settings.general.checkFail"),
+            text: t("sdl.settings.general.check.fail"),
             tip: whisparrCheckTip(check, false),
           };
 

@@ -49,7 +49,7 @@ function SettingsLink(): unknown {
       className="btn btn-primary btn-sm"
     >
       <Icon icon={faCog} />
-      <span>{t("sdl.settings.open")}</span>
+      <span>{t("sdl.settings.general.entry")}</span>
     </RouterLink>
   );
 }

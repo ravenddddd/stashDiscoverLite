@@ -514,7 +514,7 @@ export function ScraperChainSection(): unknown {
   return (
     <SettingSection
       heading={t("sdl.settings.section.scrapers")}
-      sub={t("sdl.settings.section.scrapersHint")}
+      sub={t("sdl.settings.section.scrapers.hint")}
     >
       {/* The scope: off means no scraper request at all, and no probes in
           this section; shots/trailers only keep one side. */}
@@ -630,8 +630,8 @@ export function ScraperChainSection(): unknown {
               <span className="sdl-scraper-head-grid">
                 <span>{t("sdl.settings.scrapers.media")}</span>
                 <span>{t("sdl.settings.scrapers.policy")}</span>
-                <span>{t("sdl.settings.scrapers.frontend")}</span>
-                <span>{t("sdl.settings.scrapers.backend")}</span>
+                <span>{t("sdl.settings.scrapers.browser")}</span>
+                <span>{t("sdl.settings.scrapers.server")}</span>
                 <span>{t("sdl.settings.scrapers.checked")}</span>
               </span>
               <span className="sdl-scraper-head-toggle" aria-hidden="true" />

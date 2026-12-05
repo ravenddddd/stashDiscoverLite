@@ -193,7 +193,7 @@ export function SyncSection(): unknown {
   return (
     <SettingSection
       heading={t("sdl.settings.section.sync")}
-      sub={t("sdl.settings.section.syncHint")}
+      sub={t("sdl.settings.section.sync.hint")}
     >
       <Setting
         heading={t("dp.sync.lastSync")}

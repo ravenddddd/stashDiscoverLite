@@ -117,7 +117,7 @@ export function IntegrationSettingsSection(): unknown {
             <Select
               value={indexerOn() ? indexerType : "off"}
               options={[
-                ["off", t("sdl.settings.integrations.off")],
+                ["off", t("sdl.settings.integrations.providerOff")],
                 ...INDEXER_SPECS.map(
                   (spec) => [spec.id, spec.name] as [string, string]
                 ),
@@ -185,7 +185,7 @@ export function IntegrationSettingsSection(): unknown {
             <Select
               value={downloaderOn() ? downloaderKind : "off"}
               options={[
-                ["off", t("sdl.settings.integrations.off")],
+                ["off", t("sdl.settings.integrations.providerOff")],
                 ...DOWNLOADER_SPECS.map(
                   (spec) => [spec.id, spec.name] as [string, string]
                 ),

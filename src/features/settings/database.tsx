@@ -246,7 +246,7 @@ export function DatabaseSection(): unknown {
               disabled={busy !== "" || !chosen}
               onClick={() => setConfirm("catalog")}
             >
-              {t("sdl.settings.database.clear")}
+              {t("sdl.settings.general.clear")}
             </Button>
           </span>
         </Setting>

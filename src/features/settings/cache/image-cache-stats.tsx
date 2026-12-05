@@ -155,7 +155,7 @@ export function ImageCacheBody(props: {
     budgetMb === null ? null : (
       <Setting
         heading={t("sdl.settings.cache.images.budgetMb")}
-        sub={note || t("sdl.settings.cache.imageHint")}
+        sub={note || t("sdl.settings.cache.images.hint")}
       >
         <NumberInput value={String(budgetMb)} onApply={saveBudget} unit="MB" />
       </Setting>
@@ -272,7 +272,7 @@ export function ImageCacheBody(props: {
           disabled={loading || clearing || stats.files === 0}
           onClick={() => setConfirmOpen(true)}
         >
-          {t("sdl.settings.cache.images.clear")}
+          {t("sdl.settings.general.clear")}
         </Button>
       </Setting>
 

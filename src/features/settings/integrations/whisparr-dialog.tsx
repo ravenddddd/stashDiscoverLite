@@ -178,14 +178,14 @@ export function WhisparrDialog(props: {
   const tip = testing ? "" : whisparrCheckTip(check, stale);
 
   const badge = testing
-    ? { variant: "info", text: t("sdl.settings.general.checkChecking") }
+    ? { variant: "info", text: t("sdl.settings.general.check.checking") }
     : !check
       ? { variant: "secondary", text: t("sdl.settings.general.statusUntested") }
       : stale
         ? { variant: "warning", text: t("sdl.settings.general.statusUntested") }
         : check.state === "ok"
-          ? { variant: "success", text: t("sdl.settings.general.checkOk") }
-          : { variant: "danger", text: t("sdl.settings.general.checkFail") };
+          ? { variant: "success", text: t("sdl.settings.general.check.ok") }
+          : { variant: "danger", text: t("sdl.settings.general.check.fail") };
 
   const profileOptions = withPlaceholder(
     profiles.map((entry) => [String(entry.id), entry.name || String(entry.id)]),
@@ -444,7 +444,7 @@ export function WhisparrDialog(props: {
               {testing ? (
                 <Spinner animation="border" size="sm" />
               ) : (
-                t("sdl.settings.general.checkNow")
+                t("sdl.settings.general.check.now")
               )}
             </Button>
           </span>

@@ -87,7 +87,7 @@ describe("the settings card link", () => {
     const [manifest, link] = links;
     expect(link?.getAttribute("href")).toBe(`${DISCOVER_PATH}/settings`);
     expect(link?.className).toContain("btn btn-primary btn-sm");
-    expect(link?.textContent).toBe(t("sdl.settings.open"));
+    expect(link?.textContent).toBe(t("sdl.settings.general.entry"));
     // Between the manifest link and Enable/Disable.
     expect(container.children.item(0)).toBe(manifest);
     expect(container.children.item(1)).toBe(link);
