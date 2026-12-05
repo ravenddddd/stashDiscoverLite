@@ -26,7 +26,7 @@ export function toastWhisparrFailure(
   toasted.add(key);
   try {
     discoverBridge().toast?.(
-      t("dp.settings.checkFailedToast", {
+      t("dp.settings.general.checkFailedToast", {
         name: t("dp.settings.whisparr"),
         message: reason,
       }),

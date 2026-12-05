@@ -62,16 +62,16 @@ export function IndexerStatus(props: {
         })
       }
       labels={{
-        checking: t("dp.settings.checkChecking"),
-        ok: t("dp.settings.checkOk"),
-        fail: t("dp.settings.checkFail"),
+        checking: t("dp.settings.general.checkChecking"),
+        ok: t("dp.settings.general.checkOk"),
+        fail: t("dp.settings.general.checkFail"),
       }}
       auto={armed}
       manualLabel={
-        props.manual === false ? undefined : t("dp.settings.checkNow")
+        props.manual === false ? undefined : t("dp.settings.general.checkNow")
       }
       pausedLabel={
-        props.manual === false ? undefined : t("dp.settings.checkPaused")
+        props.manual === false ? undefined : t("dp.settings.general.checkPaused")
       }
       failWhenPaused={props.manual === false}
       onResult={(result, manual) => {

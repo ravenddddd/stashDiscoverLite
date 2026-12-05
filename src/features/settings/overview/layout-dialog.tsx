@@ -161,7 +161,7 @@ function OverviewLayoutDialog(props: {
               >
                 <span
                   className="sdl-drag-grip sdl-overview-grip"
-                  title={t("dp.settings.overviewDrag")}
+                  title={t("dp.settings.general.dragToReorder")}
                   aria-hidden="true"
                 >
                   <Icon icon={faGripVertical} />
@@ -229,7 +229,7 @@ function OverviewLayoutDialog(props: {
         </span>
         <span className="sdl-overview-actions">
           <Button variant="primary" onClick={props.onClose}>
-            {t("dp.settings.overviewDone")}
+            {t("dp.settings.general.done")}
           </Button>
         </span>
       </ModalFooter>

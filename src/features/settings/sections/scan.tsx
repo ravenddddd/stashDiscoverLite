@@ -96,7 +96,7 @@ export function ScanSettingsSection(): unknown {
   const { settings, save, note } = useSettingsForm();
 
   return (
-    <SettingSection heading={t("dp.settings.scanSection")}>
+    <SettingSection heading={t("dp.settings.section.scan")}>
       {/* The worker is the first row of the card, not a card of its own: the
           rows below are what it makes happen. */}
       <MediaWorkerRow />

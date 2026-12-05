@@ -96,7 +96,7 @@ export function ImageCacheBody(props: {
     writePluginSetting("imageCacheMb", settingNumberValue("imageCacheMb", next))
       .then(props.refresh)
       .catch(() => {
-        setNote(t("dp.settings.saveFailed"));
+        setNote(t("dp.settings.general.saveFailed"));
         props.refresh();
       });
   };
@@ -138,7 +138,7 @@ export function ImageCacheBody(props: {
     writePluginSetting("imageCacheEnabled", on)
       .then(props.refresh)
       .catch(() => {
-        setNote(t("dp.settings.saveFailed"));
+        setNote(t("dp.settings.general.saveFailed"));
         setEnabled(!on);
         setImageCacheEnabled(!on);
       });

@@ -101,7 +101,7 @@ function toastFailure(
       .join(" · ") || "";
   try {
     discoverBridge().toast?.(
-      t("dp.settings.checkFailedToast", { name, message: reason }),
+      t("dp.settings.general.checkFailedToast", { name, message: reason }),
       { variant: "danger" }
     );
   } catch {
@@ -256,7 +256,7 @@ export function ConnectionStatus(props: {
       : phase === "ok"
         ? props.labels.ok
         : paused
-          ? (props.pausedLabel ?? t("dp.settings.checkPaused"))
+          ? (props.pausedLabel ?? t("dp.settings.general.checkPaused"))
           : props.labels.fail;
   const variant =
     phase === "ok"

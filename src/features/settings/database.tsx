@@ -122,7 +122,7 @@ export function DatabaseSection(): unknown {
     );
   };
 
-  const heading = t("dp.db.heading");
+  const heading = t("dp.settings.section.database");
   const refreshControl = (
     <StatsRefresh
       label={t("dp.db.refresh")}

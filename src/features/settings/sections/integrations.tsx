@@ -83,7 +83,7 @@ export function IntegrationSettingsSection(): unknown {
   const [downloaderOpen, setDownloaderOpen] = React.useState(false);
 
   return (
-    <SettingSection heading={t("dp.settings.integrations")}>
+    <SettingSection heading={t("dp.settings.section.integrations")}>
       <Setting
         heading={t("dp.settings.indexer")}
         sub={t("dp.settings.indexer.hint")}
@@ -108,7 +108,7 @@ export function IntegrationSettingsSection(): unknown {
               disabled={!indexerSpec(indexerType)}
               onClick={() => setIndexerOpen(true)}
             >
-              {t("dp.settings.indexer.settings")}
+              {t("dp.settings.general.settings")}
             </Button>
             {/* One control for the whole integration: which provider, or off.
                 The stored provider survives an "off", so turning it back on
@@ -178,7 +178,7 @@ export function IntegrationSettingsSection(): unknown {
               disabled={!downloaderSpecFound}
               onClick={() => setDownloaderOpen(true)}
             >
-              {t("dp.settings.downloader.settings")}
+              {t("dp.settings.general.settings")}
             </Button>
             {/* Same shape as the indexer's: the provider is the switch, and
                 off keeps the stored pair for the next time it is on. */}

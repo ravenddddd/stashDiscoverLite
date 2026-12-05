@@ -300,7 +300,7 @@ export function SourceOrderList(props: {
           >
             <span
               className="sdl-source-grip"
-              title={t("dp.settings.sourceDrag")}
+              title={t("dp.settings.general.dragToReorder")}
               aria-hidden="true"
             >
               ⠿

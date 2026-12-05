@@ -17,7 +17,7 @@ export function toastCheckFailure(
   if (!reason) return;
   try {
     discoverBridge().toast?.(
-      t("dp.settings.checkFailedToast", { name, message: reason }),
+      t("dp.settings.general.checkFailedToast", { name, message: reason }),
       { variant: "danger" }
     );
   } catch {

@@ -85,7 +85,7 @@ export function whisparrCheckTip(
   check: WhisparrCheck | null,
   stale: boolean
 ): string {
-  if (stale) return t("dp.settings.whisparrTipDirty");
+  if (stale) return t("dp.settings.whisparr.tipDirty");
   if (!check) return "";
   if (check.state === "ok") {
     return t("dp.settings.general.versionTip", {
@@ -96,7 +96,7 @@ export function whisparrCheckTip(
   const reason = [serverText(check.detail), serverText(check.hint)]
     .filter(Boolean)
     .join(" · ");
-  return reason ? t("dp.settings.whisparrTipReason", { reason }) : "";
+  return reason ? t("dp.settings.whisparr.tipReason", { reason }) : "";
 }
 
 /** Whisparr v3's scene id is a StashDB id; nothing else is eligible. */

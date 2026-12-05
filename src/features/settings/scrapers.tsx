@@ -511,8 +511,8 @@ export function ScraperChainSection(): unknown {
 
   return (
     <SettingSection
-      heading={t("dp.settings.scrapers")}
-      sub={t("dp.settings.scrapersHint")}
+      heading={t("dp.settings.section.scrapers")}
+      sub={t("dp.settings.section.scrapersHint")}
     >
       {/* The scope: off means no scraper request at all, and no probes in
           this section; shots/trailers only keep one side. */}
@@ -644,7 +644,7 @@ export function ScraperChainSection(): unknown {
                     the row and the new order is saved. */}
                 <span
                   className="sdl-source-grip"
-                  title={t("dp.settings.scraper.drag")}
+                  title={t("dp.settings.general.dragToReorder")}
                   aria-hidden="true"
                 >
                   ⠿

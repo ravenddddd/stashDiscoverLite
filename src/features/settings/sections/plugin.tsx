@@ -209,7 +209,7 @@ export function PluginSettingsSection(): unknown {
 
   return (
     <>
-      <SettingSection heading={t("dp.settings.plugin")}>
+      <SettingSection heading={t("dp.settings.section.plugin")}>
         {/* The sources are a list, not one row's control: the order and the
           switches together decide what every read uses. The add button opens
           Stash's own metadata-providers tab; the stash-box section carries
@@ -283,7 +283,7 @@ export function PluginSettingsSection(): unknown {
       </SettingSection>
       {/* How the plugin reads: the lists' opening filters, what a mark does,
           and the two layouts the pages draw from. */}
-      <SettingSection heading={t("dp.settings.browsing")}>
+      <SettingSection heading={t("dp.settings.section.browsing")}>
         <Setting heading={t("dp.settings.sceneDefaults")}>
           {/* One row of scene defaults: the unreleased toggle, the read source
             and the scene filter's default state. */}

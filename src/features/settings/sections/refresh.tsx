@@ -49,7 +49,7 @@ export function RefreshSection(): unknown {
   };
 
   return (
-    <SettingSection heading={t("dp.refresh.heading")}>
+    <SettingSection heading={t("dp.settings.general.refresh")}>
       <Setting
         heading={t("dp.refresh.interval")}
         sub={t("dp.refresh.intervalHint")}

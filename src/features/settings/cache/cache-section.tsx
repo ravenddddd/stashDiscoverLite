@@ -28,7 +28,7 @@ export function CacheSection(): unknown {
 
   return (
     <SettingSection
-      heading={t("dp.cache.heading")}
+      heading={t("dp.settings.section.cache")}
       action={<StatsRefresh label={t("dp.images.refresh")} onClick={refresh} />}
     >
       <Tabs

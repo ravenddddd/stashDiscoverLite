@@ -104,7 +104,7 @@ export function MediaCachePool(props: {
         props.refresh();
       })
       .catch(() => {
-        setNote(t("dp.settings.saveFailed"));
+        setNote(t("dp.settings.general.saveFailed"));
         props.refresh();
       });
   };

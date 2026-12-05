@@ -168,7 +168,7 @@ function CardRibbonDialog(props: {
       </ModalBody>
       <ModalFooter>
         <Button variant="primary" onClick={props.onClose}>
-          {t("dp.settings.overviewDone")}
+          {t("dp.settings.general.done")}
         </Button>
       </ModalFooter>
     </Modal>

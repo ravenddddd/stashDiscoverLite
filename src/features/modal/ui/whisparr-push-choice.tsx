@@ -107,7 +107,7 @@ export function WhisparrPushChoice(props: {
       [
         String(index),
         index === 0
-          ? `${entry.root}（${t("dp.settings.whisparrDefaultTag")}）`
+          ? `${entry.root}（${t("dp.settings.whisparr.defaultTag")}）`
           : entry.root,
       ] as [string, string]
   );
@@ -136,7 +136,7 @@ export function WhisparrPushChoice(props: {
         <div ref={setMenuHost} className="sdl-dialog-form">
           <p className="sdl-dialog-hint">{t("dp.whisparr.pushHint")}</p>
           <div className="sdl-dialog-field">
-            <label>{t("dp.settings.whisparrRoot")}</label>
+            <label>{t("dp.settings.whisparr.root")}</label>
             <FormControl
               as="select"
               className="input-control"
@@ -153,7 +153,7 @@ export function WhisparrPushChoice(props: {
             </FormControl>
           </div>
           <div className="sdl-dialog-field">
-            <label>{t("dp.settings.whisparrProfile")}</label>
+            <label>{t("dp.settings.whisparr.profile")}</label>
             <FormControl
               as="select"
               className="input-control"
@@ -170,7 +170,7 @@ export function WhisparrPushChoice(props: {
             </FormControl>
           </div>
           <div className="sdl-dialog-field">
-            <label>{t("dp.settings.whisparrMovieTags")}</label>
+            <label>{t("dp.settings.whisparr.movieTags")}</label>
             <MultiSelect
               options={movieTagOptions}
               value={movieTags}

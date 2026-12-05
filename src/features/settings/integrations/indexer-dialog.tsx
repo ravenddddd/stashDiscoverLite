@@ -108,14 +108,14 @@ export function IndexerDialog(props: {
           .join(" · ")
       : "";
   const badge = checking
-    ? { variant: "info", text: t("dp.settings.checkChecking") }
+    ? { variant: "info", text: t("dp.settings.general.checkChecking") }
     : !check
-      ? { variant: "secondary", text: t("dp.settings.statusUntested") }
+      ? { variant: "secondary", text: t("dp.settings.general.statusUntested") }
       : !tested
-        ? { variant: "warning", text: t("dp.settings.statusUntested") }
+        ? { variant: "warning", text: t("dp.settings.general.statusUntested") }
         : check.state === "ok"
-          ? { variant: "success", text: t("dp.settings.checkOk") }
-          : { variant: "danger", text: t("dp.settings.checkFail") };
+          ? { variant: "success", text: t("dp.settings.general.checkOk") }
+          : { variant: "danger", text: t("dp.settings.general.checkFail") };
 
   return (
     <Modal show onHide={props.onClose} centered>
@@ -164,7 +164,7 @@ export function IndexerDialog(props: {
             {checking ? (
               <Spinner animation="border" size="sm" />
             ) : (
-              t("dp.settings.checkNow")
+              t("dp.settings.general.checkNow")
             )}
           </Button>
         </span>
@@ -174,7 +174,7 @@ export function IndexerDialog(props: {
         <Button
           variant="primary"
           disabled={!canSave}
-          title={canSave ? undefined : t("dp.settings.indexer.saveNeedsTest")}
+          title={canSave ? undefined : t("dp.settings.general.saveNeedsTest")}
           onClick={() => {
             props.onSave({
               [keys.url]: url.trim(),

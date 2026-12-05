@@ -84,22 +84,22 @@ export function WhisparrSettings(): unknown {
   }, [loaded, url, apiKey, profileId, rootsKey, run]);
 
   const badge = testing
-    ? { variant: "info", text: t("dp.settings.checkChecking"), tip: "" }
+    ? { variant: "info", text: t("dp.settings.general.checkChecking"), tip: "" }
     : !check
       ? {
           variant: "secondary",
-          text: t("dp.settings.statusUntested"),
+          text: t("dp.settings.general.statusUntested"),
           tip: "",
         }
       : check.state === "ok"
         ? {
             variant: "success",
-            text: t("dp.settings.whisparrStatusOk"),
+            text: t("dp.settings.general.checkOk"),
             tip: whisparrCheckTip(check, false),
           }
         : {
             variant: "danger",
-            text: t("dp.settings.checkFail"),
+            text: t("dp.settings.general.checkFail"),
             tip: whisparrCheckTip(check, false),
           };
 
@@ -107,7 +107,7 @@ export function WhisparrSettings(): unknown {
     ? badge
     : {
         variant: "secondary",
-        text: t("dp.settings.whisparrStatusOff"),
+        text: t("dp.settings.whisparr.statusOff"),
         tip: "",
       };
 
@@ -115,7 +115,7 @@ export function WhisparrSettings(): unknown {
     <>
       <Setting
         heading={t("dp.settings.whisparr")}
-        sub={t("dp.settings.whisparrHint")}
+        sub={t("dp.settings.whisparr.hint")}
       >
         {loaded ? (
           <span className="sdl-dp-setting-controls">
@@ -123,7 +123,7 @@ export function WhisparrSettings(): unknown {
               <Badge variant={status.variant}>{status.text}</Badge>
             </Tip>
             <Button variant="secondary" onClick={() => setOpen(true)}>
-              {t("dp.settings.whisparrEdit")}
+              {t("dp.settings.general.settings")}
             </Button>
             <Switch
               id="sdl-whisparr-enabled"

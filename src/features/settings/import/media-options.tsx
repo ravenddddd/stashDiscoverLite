@@ -281,7 +281,7 @@ function OptionsSetting(props: { kind: Kind }): unknown {
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        {t("dp.settings.optionsView")}
+        {t("dp.settings.general.view")}
       </Button>
       {open ? (
         <MediaOptionsDialog kind={props.kind} onClose={() => setOpen(false)} />

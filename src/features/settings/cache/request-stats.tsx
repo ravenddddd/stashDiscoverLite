@@ -230,7 +230,7 @@ export function RequestStatsSection(): unknown {
   const nameOf = (endpoint: string): string =>
     names[endpoint] || boxNameForEndpoint(endpoint);
 
-  const heading = t("dp.stats.heading");
+  const heading = t("dp.settings.section.stats");
   const refreshControl = (
     <StatsRefresh
       label={t("dp.stats.refresh")}
