@@ -528,6 +528,8 @@ export async function syncStatus(): Promise<SyncStatus> {
 export interface DownloadCategories {
   categories: Array<{ name: string; savePath: string }>;
   defaultPath: string;
+  /** qBittorrent's application version, when the provider reports one. */
+  version?: string;
 }
 
 export async function downloaderCategories(): Promise<DownloadCategories> {

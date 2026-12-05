@@ -54,6 +54,7 @@
   "dp.download.downloadDirHint": "留空則使用 Transmission 的預設下載目錄。",
   "dp.download.startNow": "立刻開始",
   "dp.download.sequential": "順序下載",
+  "dp.download.needsQbVersion": "需要 qBittorrent 4.1.0+",
   "dp.download.firstLast": "頭尾優先",
   "dp.download.mapping": "掃描路徑對應",
   "dp.download.mappingSaved": "已儲存",

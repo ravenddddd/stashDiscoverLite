@@ -266,6 +266,21 @@ def push(base_url, username, password, source, savepath="", options=None):
     return {"hash": added}
 
 
+def version(base_url, username, password):
+    """The instance's application version, e.g. "v4.6.2"; "" if unreadable.
+
+    The policy editor reads it to decide whether the sequential-download
+    switches exist on this build; an unknown version leaves them enabled.
+    """
+    cookie = _login(base_url, username, password)
+    status, body, _ = net.request(
+        f"{base_url}/api/v2/app/version",
+        headers={"Cookie": cookie},
+        timeout=10,
+    )
+    return body.strip() if status == 200 else ""
+
+
 def categories(base_url, username, password):
     """The instance's categories: [{name, savePath}], and its default path.
 

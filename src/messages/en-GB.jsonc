@@ -58,6 +58,7 @@
   "dp.download.downloadDirHint": "Empty uses Transmission's default download directory.",
   "dp.download.startNow": "Start immediately",
   "dp.download.sequential": "Sequential download",
+  "dp.download.needsQbVersion": "Requires qBittorrent 4.1.0+",
   "dp.download.firstLast": "First/last pieces first",
   "dp.download.mapping": "Scan path mapping",
   "dp.download.mappingSaved": "Saved",

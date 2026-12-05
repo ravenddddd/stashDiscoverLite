@@ -86,17 +86,24 @@ def push(cfg, source, savepath="", options=None):
 
 
 def categories(cfg):
-    """The provider's categories and default path, or an empty list."""
+    """The provider's categories, default path, and version where it has one."""
     found = spec_for(cfg)
     url, username, password = endpoint(cfg)
+    module = provider(cfg)
     if not found["caps"]["categories"]:
-        return {
+        result = {
             "categories": [],
-            "defaultPath": provider(cfg).default_save_path(
-                url, username, password
-            ),
+            "defaultPath": module.default_save_path(url, username, password),
         }
-    return provider(cfg).categories(url, username, password)
+    else:
+        result = module.categories(url, username, password)
+    reader = getattr(module, "version", None)
+    if reader is not None:
+        try:
+            result["version"] = reader(url, username, password)
+        except Exception:  # noqa: BLE001 - the version only gates two switches
+            result["version"] = ""
+    return result
 
 
 def remove_tags(cfg, provider_name, hashes, tags):

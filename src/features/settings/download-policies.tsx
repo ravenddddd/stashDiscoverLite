@@ -58,6 +58,23 @@ const GROUPS_QUERY =
   "query{findGroups(filter:{per_page:-1}){groups{id name date front_image_path studio{name}}}}";
 const TAGS_QUERY = "query{findTags(filter:{per_page:-1}){tags{id name}}}";
 
+/** Whether a "v4.1.0"-style answer reaches `want`; unknown reads as yes. */
+function versionAtLeast(
+  version: string,
+  want: [number, number, number]
+): boolean {
+  const match = /^v?(\d+)\.(\d+)(?:\.(\d+))?/i.exec(version.trim());
+  if (!match) return true;
+  const have = [Number(match[1]), Number(match[2]), Number(match[3] ?? 0)];
+  for (let index = 0; index < want.length; index += 1) {
+    const current = have[index] ?? 0;
+    const target = want[index] ?? 0;
+    if (current > target) return true;
+    if (current < target) return false;
+  }
+  return true;
+}
+
 function copies(list: readonly DownloadProfile[]): DownloadProfile[] {
   return list.map((profile) => ({
     ...profile,
@@ -130,6 +147,7 @@ function DownloadPoliciesDialog(props: {
     Array<{ name: string; savePath: string }>
   >([]);
   const [defaultPath, setDefaultPath] = React.useState("");
+  const [version, setVersion] = React.useState("");
   // The four picker reads below paint the editor only after all of them settle.
   // Otherwise the first frame shows "未分类", an empty source list and a saved
   // badge evaluated against a downloader path that has not arrived yet.
@@ -157,6 +175,9 @@ function DownloadPoliciesDialog(props: {
   const spec = downloaderSpec(provider);
   const categoryLocation = spec?.location === "category";
   const providerName = spec?.name ?? provider;
+  // The sequential switches are qBittorrent 4.1.0+ features; an unknown
+  // version is not a reason to take them away.
+  const versionOk = !categoryLocation || versionAtLeast(version, [4, 1, 0]);
 
   React.useEffect(() => {
     let live = true;
@@ -194,6 +215,7 @@ function DownloadPoliciesDialog(props: {
         if (!live) return;
         setCategories(data?.categories ?? []);
         setDefaultPath(String(data?.defaultPath ?? ""));
+        setVersion(String(data?.version ?? ""));
         setCategoriesRead(true);
         // A test made while the list was loading used the default path; its
         // answer says nothing about the category now on screen.
@@ -429,8 +451,8 @@ function DownloadPoliciesDialog(props: {
                 </div>
               ) : current ? (
                 <>
-                  <label className="sdl-dp-label">
-                    {t("dp.download.name")}
+                  <div className="sdl-dialog-field">
+                    <label>{t("dp.download.name")}</label>
                     <FormControl
                       className="input-control"
                       value={current.name}
@@ -441,25 +463,23 @@ function DownloadPoliciesDialog(props: {
                         })
                       }
                     />
-                  </label>
+                  </div>
                   {current.builtin ? null : (
-                    <label className="sdl-dp-label">
-                      {t("dp.download.sources")}
-                      <div className="sdl-dp-control">
-                        <MultiSelect
-                          options={sourceOptions}
-                          value={current.sources}
-                          onChange={(next) => update({ sources: next })}
-                          placeholder={t("dp.download.sourcesPick")}
-                          disabledHint={owners}
-                          portalTarget={menuHost}
-                        />
-                      </div>
-                    </label>
+                    <div className="sdl-dialog-field">
+                      <label>{t("dp.download.sources")}</label>
+                      <MultiSelect
+                        options={sourceOptions}
+                        value={current.sources}
+                        onChange={(next) => update({ sources: next })}
+                        placeholder={t("dp.download.sourcesPick")}
+                        disabledHint={owners}
+                        portalTarget={menuHost}
+                      />
+                    </div>
                   )}
                   {categoryLocation ? (
-                    <label className="sdl-dp-label">
-                      {t("dp.download.category")}
+                    <div className="sdl-dialog-field">
+                      <label>{t("dp.download.category")}</label>
                       <Select
                         value={current.category}
                         options={[
@@ -477,10 +497,10 @@ function DownloadPoliciesDialog(props: {
                           }
                         }}
                       />
-                    </label>
+                    </div>
                   ) : (
-                    <label className="sdl-dp-label">
-                      {t("dp.download.downloadDir")}
+                    <div className="sdl-dialog-field">
+                      <label>{t("dp.download.downloadDir")}</label>
                       <FormControl
                         className="input-control"
                         value={current.downloadDir}
@@ -496,12 +516,14 @@ function DownloadPoliciesDialog(props: {
                           setProbe(null);
                         }}
                       />
-                    </label>
+                    </div>
                   )}
-                  <label className="sdl-dp-label">
-                    {spec?.labelField === "labels"
-                      ? t("dp.download.labelsField")
-                      : t("dp.download.tagsField")}
+                  <div className="sdl-dialog-field">
+                    <label>
+                      {spec?.labelField === "labels"
+                        ? t("dp.download.labelsField")
+                        : t("dp.download.tagsField")}
+                    </label>
                     <FormControl
                       className="input-control"
                       value={current.tags}
@@ -516,107 +538,130 @@ function DownloadPoliciesDialog(props: {
                         })
                       }
                     />
-                  </label>
-                  <div className="sdl-dp-toggles">
-                    <label>
-                      <Switch
-                        id="sdl-dp-start"
-                        checked={current.startNow}
-                        onChange={(on) => update({ startNow: on })}
-                      />
-                      {t("dp.download.startNow")}
-                    </label>
-                    <label>
-                      <Switch
-                        id="sdl-dp-seq"
-                        checked={current.sequential}
-                        onChange={(on) => update({ sequential: on })}
-                      />
-                      {t("dp.download.sequential")}
-                    </label>
-                    {categoryLocation ? (
+                  </div>
+                  <div className="sdl-dialog-field">
+                    <label>{t("dp.download.previewFlags")}</label>
+                    <div className="sdl-dp-toggles">
                       <label>
                         <Switch
-                          id="sdl-dp-first"
-                          checked={current.firstLast}
-                          onChange={(on) => update({ firstLast: on })}
+                          id="sdl-dp-start"
+                          checked={current.startNow}
+                          onChange={(on) => update({ startNow: on })}
                         />
-                        {t("dp.download.firstLast")}
+                        {t("dp.download.startNow")}
                       </label>
-                    ) : null}
+                      <label>
+                        <Tip
+                          label={
+                            versionOk ? "" : t("dp.download.needsQbVersion")
+                          }
+                        >
+                          <Switch
+                            id="sdl-dp-seq"
+                            checked={current.sequential}
+                            disabled={!versionOk}
+                            onChange={(on) => update({ sequential: on })}
+                          />
+                        </Tip>
+                        {t("dp.download.sequential")}
+                      </label>
+                      {categoryLocation ? (
+                        <label>
+                          <Tip
+                            label={
+                              versionOk ? "" : t("dp.download.needsQbVersion")
+                            }
+                          >
+                            <Switch
+                              id="sdl-dp-first"
+                              checked={current.firstLast}
+                              disabled={!versionOk}
+                              onChange={(on) => update({ firstLast: on })}
+                            />
+                          </Tip>
+                          {t("dp.download.firstLast")}
+                        </label>
+                      ) : null}
+                    </div>
                   </div>
 
-                  <div className="sdl-dp-mapping">
-                    <div>
-                      <div className="sdl-dp-mapping-title">
-                        {t("dp.download.mapping")}
+                  <div className="sdl-dialog-field">
+                    <label>{t("dp.download.mapping")}</label>
+                    <div className="sdl-dp-mapping">
+                      <div className="sdl-dp-pair-inputs">
+                        <FormControl
+                          className="input-control"
+                          value={mappingFrom}
+                          placeholder="—"
+                          readOnly
+                        />
+                        <span className="text-muted">→</span>
+                        <FormControl
+                          className="input-control"
+                          value={current.pathTo}
+                          placeholder="—"
+                          readOnly
+                        />
+                      </div>
+                      <div className="sdl-dp-mapping-controls">
+                        {failureText ? (
+                          <Tip label={failureText}>{stateBadge}</Tip>
+                        ) : (
+                          stateBadge
+                        )}
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          disabled={testing || !current.pathTo || !pathsReady}
+                          onClick={() => setAsking(true)}
+                        >
+                          {testing ? (
+                            <Spinner animation="border" size="sm" />
+                          ) : (
+                            t("dp.download.mappingTest")
+                          )}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setPicking(true)}
+                        >
+                          {t("dp.download.mappingBrowse")}
+                        </Button>
                       </div>
                     </div>
-                    <div className="sdl-dp-mapping-controls">
-                      {failureText ? (
-                        <Tip label={failureText}>{stateBadge}</Tip>
-                      ) : (
-                        stateBadge
-                      )}
-                      <span className="sdl-dp-pair">
-                        {mappingFrom || "—"} → {current.pathTo || "—"}
-                      </span>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setPicking(true)}
-                      >
-                        {t("dp.download.mappingBrowse")}
-                      </Button>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        disabled={testing || !current.pathTo || !pathsReady}
-                        onClick={() => setAsking(true)}
-                      >
-                        {testing ? (
-                          <Spinner animation="border" size="sm" />
-                        ) : (
-                          t("dp.download.mappingTest")
-                        )}
-                      </Button>
-                    </div>
                   </div>
 
-                  <label className="sdl-dp-label">
-                    {t("dp.download.group")}
-                    <div className="sdl-dp-control">
-                      <MultiSelect
-                        options={groupOptions}
-                        value={
-                          draft[index]?.groupId ? [draft[index].groupId] : []
-                        }
-                        limit={1}
-                        portalTarget={menuHost}
-                        onChange={(next) => {
-                          const id = next[next.length - 1] ?? "";
-                          const found = groups.find((group) => group.id === id);
-                          update({
-                            groupId: id,
-                            groupName: found?.name ?? "",
-                          });
-                        }}
-                        placeholder={t("dp.download.groupPick")}
-                      />
-                    </div>
-                  </label>
-                  <label className="sdl-dp-label">
-                    {t("dp.download.importTags")}
-                    <div className="sdl-dp-control">
-                      <MultiSelect
-                        options={tagOptions}
-                        value={current.tagIds}
-                        onChange={(next) => update({ tagIds: next })}
-                        placeholder={t("dp.download.tagsPick")}
-                        portalTarget={menuHost}
-                      />
-                    </div>
-                  </label>
+                  <div className="sdl-dialog-field">
+                    <label>{t("dp.download.group")}</label>
+                    <MultiSelect
+                      options={groupOptions}
+                      value={
+                        draft[index]?.groupId ? [draft[index].groupId] : []
+                      }
+                      limit={1}
+                      portalTarget={menuHost}
+                      onChange={(next) => {
+                        const id = next[next.length - 1] ?? "";
+                        const found = groups.find((group) => group.id === id);
+                        update({
+                          groupId: id,
+                          groupName: found?.name ?? "",
+                        });
+                      }}
+                      placeholder={t("dp.download.groupPick")}
+                    />
+                  </div>
+                  <div className="sdl-dialog-field">
+                    <label>{t("dp.download.importTags")}</label>
+                    <MultiSelect
+                      options={tagOptions}
+                      value={current.tagIds}
+                      onChange={(next) => update({ tagIds: next })}
+                      placeholder={t("dp.download.tagsPick")}
+                      portalTarget={menuHost}
+                    />
+                  </div>
                 </>
               ) : null}
             </div>

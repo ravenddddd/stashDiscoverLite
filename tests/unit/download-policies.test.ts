@@ -29,8 +29,11 @@ vi.mock("@/api/path-probe", () => ({
 
 const catalogApi = vi.hoisted(() => ({
   downloaderCategories: vi.fn(
-    (): Promise<{ categories: unknown[]; defaultPath: string }> =>
-      Promise.resolve({ categories: [], defaultPath: "" })
+    (): Promise<{
+      categories: unknown[];
+      defaultPath: string;
+      version?: string;
+    }> => Promise.resolve({ categories: [], defaultPath: "" })
   ),
 }));
 vi.mock("@/api/catalog", () => ({
@@ -96,11 +99,11 @@ function inputByLabel(
   root: ParentNode,
   label: string
 ): HTMLInputElement | null {
-  const found = [...root.querySelectorAll("label.sdl-dp-label")].find((node) =>
-    node.textContent?.startsWith(label)
+  const field = [...root.querySelectorAll(".sdl-dialog-field")].find((node) =>
+    node.querySelector("label")?.textContent?.trim().startsWith(label)
   );
   return (
-    (found?.querySelector("input.input-control") as HTMLInputElement | null) ??
+    (field?.querySelector("input.input-control") as HTMLInputElement | null) ??
     null
   );
 }
@@ -288,6 +291,45 @@ describe("the scan path mapping in the policies dialog", () => {
     expect(container.textContent).toContain("Saved");
     expect(button(container, "Save")?.disabled).toBe(false);
     expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
+  });
+
+  it("disables the sequential switches on an older qBittorrent", async () => {
+    catalogApi.downloaderCategories.mockResolvedValue({
+      categories: [],
+      defaultPath: "/dl",
+      version: "v4.0.6",
+    });
+    const container = await mount(QB);
+    expect(
+      (container.querySelector("#sdl-dp-seq") as HTMLInputElement).disabled
+    ).toBe(true);
+    expect(
+      (container.querySelector("#sdl-dp-first") as HTMLInputElement).disabled
+    ).toBe(true);
+  });
+
+  it("keeps them on for 4.1+ or an unknown version", async () => {
+    catalogApi.downloaderCategories.mockResolvedValue({
+      categories: [],
+      defaultPath: "/dl",
+      version: "v4.6.2",
+    });
+    const container = await mount(QB);
+    expect(
+      (container.querySelector("#sdl-dp-seq") as HTMLInputElement).disabled
+    ).toBe(false);
+    expect(
+      (container.querySelector("#sdl-dp-first") as HTMLInputElement).disabled
+    ).toBe(false);
+
+    catalogApi.downloaderCategories.mockResolvedValue({
+      categories: [],
+      defaultPath: "/dl",
+    });
+    const unknown = await mount(QB);
+    expect(
+      (unknown.querySelector("#sdl-dp-seq") as HTMLInputElement).disabled
+    ).toBe(false);
   });
 
   it("keeps a stored Transmission pair saved until its directory changes", async () => {

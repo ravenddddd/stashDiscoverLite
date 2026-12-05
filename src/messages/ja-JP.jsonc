@@ -54,6 +54,7 @@
   "dp.download.downloadDirHint": "空欄なら Transmission の既定のダウンロード先を使います。",
   "dp.download.startNow": "すぐ開始",
   "dp.download.sequential": "順次ダウンロード",
+  "dp.download.needsQbVersion": "qBittorrent 4.1.0+ が必要です",
   "dp.download.firstLast": "先頭・末尾優先",
   "dp.download.mapping": "スキャンパス対応",
   "dp.download.mappingSaved": "保存済み",

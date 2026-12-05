@@ -1609,7 +1609,7 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
 /* A generic dialog form: label-left fields, section headers with an action,
    and a row list for repeatable records. Shared by the plugin's settings
    dialogs rather than owned by one of them. */
-.sdl-dialog-form { display: flex; flex-direction: column; gap: 12px; }
+.sdl-dialog-form { display: flex; flex-direction: column; gap: 16px; }
 .sdl-dialog-hint { margin: 0; color: var(--sdl-muted); font-size: 12.5px; }
 .sdl-dialog-field {
   display: grid; grid-template-columns: 128px 1fr; gap: 10px;
@@ -1630,7 +1630,8 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
 .sdl-dialog-row .input-control { width: 100%; }
 /* Bootstrap repaints a readonly form-control with its light disabled colour;
    Stash's dark inputs never do that, so keep the normal field background. */
-.sdl-dialog-row .input-control[readonly] {
+.sdl-dialog-row .input-control[readonly],
+.sdl-dp-pair-inputs .input-control[readonly] {
   background-color: var(--sdl-field-bg);
   opacity: 1;
 }
@@ -1638,10 +1639,21 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
 .sdl-dialog-tip .tooltip-inner { white-space: pre-line; }
 @media (max-width: 640px) {
   .sdl-dialog-field { grid-template-columns: 1fr; gap: 4px; }
-  .sdl-dialog-row { grid-template-columns: 1fr; gap: 6px; }
+  /* The root row keeps two full-width fields and puts the actions on one
+     line under them, instead of stacking every control. */
+  .sdl-dialog-row { grid-template-columns: 1fr auto auto; gap: 6px; }
   .sdl-dialog-row .sdl-source-grip,
   .sdl-dialog-row > .text-muted { display: none; }
-  .sdl-dialog-default { text-align: left; }
+  .sdl-dialog-row > .input-control { grid-column: 1 / -1; }
+  .sdl-dialog-row > button:nth-of-type(1) {
+    grid-column: 1; grid-row: 3; justify-self: start;
+  }
+  .sdl-dialog-row > .sdl-dialog-default {
+    grid-column: 2; grid-row: 3; justify-self: center;
+  }
+  .sdl-dialog-row > button:nth-of-type(2) {
+    grid-column: 3; grid-row: 3; justify-self: end;
+  }
 }
 /* The settings statistics: a native heading row, label/value grids, the bare
    bar strip, the collapsible details and the scraper page's table look. */
@@ -2426,22 +2438,44 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   background: transparent; color: var(--sdl-muted);
   font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
 }
-/* One source of vertical rhythm: the fields are a flex column and the label
-   and its control are a second one, both spaced by gap. */
+/* One source of vertical rhythm: the fields are a flex column, and each field
+   is the shared dialog's label-left grid. */
 .sdl-dp-editor {
-  display: flex; flex-direction: column; gap: 12px;
+  display: flex; flex-direction: column; gap: 16px;
   padding: 14px 16px; min-height: 0; overflow-y: auto;
 }
-.sdl-dp-label { display: flex; flex-direction: column; gap: 4px; }
-.sdl-dp-label .sdl-dp-hint { margin-top: 0; }
-/* react-select sits outside .input-control; the label's gap covers it. */
-.sdl-dp-control { display: flex; flex-direction: column; }
-.sdl-dp-toggles { display: flex; gap: 14px; }
-.sdl-dp-toggles label { display: flex; align-items: center; gap: 7px; margin: 0; }
-.sdl-dp-mapping {
-  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+.sdl-dp-toggles {
+  display: grid; grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr); gap: 14px; width: 100%;
 }
-.sdl-dp-mapping-controls { display: flex; align-items: center; gap: 8px; }
+.sdl-dp-toggles label { display: flex; align-items: center; gap: 7px; margin: 0; }
+.sdl-dp-mapping { display: flex; flex-direction: column; gap: 8px; }
+.sdl-dp-pair-inputs { display: flex; align-items: center; gap: 8px; }
+.sdl-dp-pair-inputs .input-control { flex: 1 1 0; min-width: 0; }
+.sdl-dp-mapping-controls {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  justify-content: flex-end;
+}
+/* Below the modal's large width the dialog is 500px wide, and a 200px list
+   leaves the editor too narrow for its fields; the list becomes a strip on
+   top and the editor keeps the full width. */
+@media (max-width: 991.98px) {
+  .sdl-dp-pane {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: clamp(320px, 72vh, 640px);
+  }
+  .sdl-dp-list {
+    display: flex; align-items: center; gap: 6px;
+    border-right: 0; border-bottom: 1px solid var(--sdl-line);
+    overflow-x: auto; overflow-y: hidden;
+  }
+  .sdl-dp-item { width: auto; flex: 0 0 auto; white-space: nowrap; }
+  .sdl-dp-item small { margin-left: 6px; }
+  .sdl-dp-new {
+    margin-top: 0; width: auto; flex: 0 0 auto; white-space: nowrap;
+  }
+}
 .sdl-dp-error { font-size: 12px; margin: -6px 0 12px; }
 .sdl-dp-preview { border: 1px solid var(--sdl-line); border-radius: 6px; margin-top: 12px; overflow: hidden; }
 .sdl-dp-preview-row { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 8px 12px; font-size: 12.5px; border-bottom: 1px solid var(--sdl-line); }
