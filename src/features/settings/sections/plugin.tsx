@@ -224,7 +224,7 @@ export function PluginSettingsSection(): unknown {
           <div>
             <h3>{t("sdl.settings.general.source")}</h3>
             <div className="sub-heading">
-              {t("sdl.settings.plugin.sourceHint")}
+              {t("sdl.settings.plugin.source.hint")}
             </div>
           </div>
           <div className="sdl-source-actions">
@@ -240,7 +240,7 @@ export function PluginSettingsSection(): unknown {
                 icon={faRotate}
                 className={refreshingAll ? "spinning" : undefined}
               />
-              {t("sdl.settings.plugin.sourceRefresh")}
+              {t("sdl.settings.plugin.source.refresh")}
             </Button>
             {/* A router link drawn as a button (Stash's LinkContainer shape):
               the click stays in this tab and in the SPA. */}
@@ -411,15 +411,15 @@ export function PluginSettingsSection(): unknown {
           the plugin settings (config/modal-behavior), so it follows the
           reader to any browser. */}
         <Setting
-          heading={t("sdl.settings.plugin.modal")}
-          sub={t("sdl.settings.plugin.modalHint")}
+          heading={t("sdl.settings.plugin.sceneDialog")}
+          sub={t("sdl.settings.plugin.sceneDialog.hint")}
         >
           <Select
             value={currentAfter}
             options={[
-              ["close", t("sdl.settings.plugin.modalClose")],
-              ["stay", t("sdl.settings.plugin.modalStay")],
-              ["next", t("sdl.settings.plugin.modalNext")],
+              ["close", t("sdl.settings.plugin.sceneDialog.close")],
+              ["stay", t("sdl.settings.plugin.sceneDialog.stay")],
+              ["next", t("sdl.settings.plugin.sceneDialog.next")],
             ]}
             onChange={(value) => {
               const next = value as AfterDecision;

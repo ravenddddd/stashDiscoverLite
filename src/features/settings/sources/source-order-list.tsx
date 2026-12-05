@@ -22,7 +22,7 @@ import { clearSessionSource, sessionSource } from "@/stores/session-source";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { type EntityKind } from "@/features/entity/entity-state-api";
 import { entityStateListUrl } from "@/features/entity/native-list-link";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import {
   Badge,
   faTags,
@@ -84,16 +84,17 @@ function firstUsableEndpoint(
 /** The one-word state at the top of the tooltip. */
 function statusLabel(box: SourceBox | undefined): string {
   const status = statusTone(box?.status);
-  if (status === "ok") return t("sdl.settings.plugin.sourceConnected");
+  if (status === "ok") return t("sdl.settings.plugin.source.state.connected");
   if (status === "unsupported")
-    return t("sdl.settings.plugin.sourceUnsupported");
-  if (status === "error") return t("sdl.settings.plugin.sourceProbeError");
-  return t("sdl.settings.plugin.sourceUnknown");
+    return t("sdl.settings.plugin.source.state.unsupported");
+  if (status === "error")
+    return t("sdl.settings.plugin.source.state.probeError");
+  return t("sdl.settings.plugin.source.state.unknown");
 }
 
 /** One `label: value` line, with the locale's own separator. */
 function tipLine(label: string, value: string): string {
-  return t("sdl.settings.plugin.sourceTipLine", { label, value });
+  return t("sdl.settings.plugin.source.tip", { label, value });
 }
 
 /**
@@ -103,20 +104,21 @@ function tipLine(label: string, value: string): string {
 function statusTip(box: SourceBox | undefined): string {
   const status = statusTone(box?.status);
   const lines = [
-    tipLine(t("sdl.settings.plugin.sourceStatus"), statusLabel(box)),
+    tipLine(t("sdl.settings.plugin.source.tip.status"), statusLabel(box)),
   ];
   if (status === "ok") {
     const version = String(box?.version ?? "").trim();
     const build = String(box?.build_type ?? "").trim();
     if (version) {
-      lines.push(tipLine(t("sdl.settings.plugin.sourceVersion"), version));
+      lines.push(tipLine(t("sdl.settings.plugin.source.tip.version"), version));
     }
-    if (build) lines.push(tipLine(t("sdl.settings.plugin.sourceBuild"), build));
+    if (build)
+      lines.push(tipLine(t("sdl.settings.plugin.source.tip.build"), build));
   } else if (status === "unsupported" || status === "error") {
     const detail = String(box?.detail ?? "").trim();
     const short = detail.length > 200 ? detail.slice(0, 200) + "…" : detail;
     if (short) {
-      lines.push(tipLine(t("sdl.settings.plugin.sourceReason"), short));
+      lines.push(tipLine(t("sdl.settings.plugin.source.tip.reason"), short));
     }
   }
   return lines.join("\n");
@@ -264,7 +266,7 @@ export function SourceOrderList(props: {
   if (!list.length) {
     return (
       <div className="sdl-source-empty">
-        {t("sdl.settings.plugin.sourceEmpty")}
+        {t("sdl.settings.plugin.source.empty")}
       </div>
     );
   }
@@ -321,19 +323,19 @@ export function SourceOrderList(props: {
                 <span className="sdl-source-name">{name}</span>
                 {blocked ? (
                   <Badge pill variant="warning" className="sdl-source-badge">
-                    {t("sdl.settings.plugin.sourceUnavailable")}
+                    {t("sdl.settings.plugin.source.state.unavailable")}
                   </Badge>
                 ) : null}
                 {entry.endpoint === firstEnabled ? (
                   <Badge pill variant="secondary" className="sdl-source-badge">
-                    {t("sdl.settings.plugin.sourceDefault")}
+                    {t("sdl.settings.plugin.source.badge.default")}
                   </Badge>
                 ) : null}
                 {picked &&
                 entry.endpoint === picked &&
                 entry.endpoint !== firstEnabled ? (
                   <Badge pill variant="info" className="sdl-source-badge">
-                    {t("sdl.settings.plugin.sourceSession")}
+                    {t("sdl.settings.plugin.source.badge.session")}
                   </Badge>
                 ) : null}
               </span>
@@ -346,8 +348,12 @@ export function SourceOrderList(props: {
                 icon={faUser}
                 subscribed={countsFor.performers}
                 ignored={ignoredFor.performers}
-                label={t("sdl.settings.plugin.countPerformers")}
-                ignoredLabel={t("sdl.settings.plugin.countIgnoredPerformers")}
+                label={t("sdl.settings.plugin.count.subscribed", {
+                  kind: tn("performers"),
+                })}
+                ignoredLabel={t("sdl.settings.plugin.count.ignored", {
+                  kind: tn("performers"),
+                })}
               />
               <Count
                 kind="studio"
@@ -355,8 +361,12 @@ export function SourceOrderList(props: {
                 icon={faVideo}
                 subscribed={countsFor.studios}
                 ignored={ignoredFor.studios}
-                label={t("sdl.settings.plugin.countStudios")}
-                ignoredLabel={t("sdl.settings.plugin.countIgnoredStudios")}
+                label={t("sdl.settings.plugin.count.subscribed", {
+                  kind: tn("studios"),
+                })}
+                ignoredLabel={t("sdl.settings.plugin.count.ignored", {
+                  kind: tn("studios"),
+                })}
               />
               <Count
                 kind="tag"
@@ -364,8 +374,12 @@ export function SourceOrderList(props: {
                 icon={faTags}
                 subscribed={countsFor.tags}
                 ignored={ignoredFor.tags}
-                label={t("sdl.settings.plugin.countTags")}
-                ignoredLabel={t("sdl.settings.plugin.countIgnoredTags")}
+                label={t("sdl.settings.plugin.count.subscribed", {
+                  kind: tn("tags"),
+                })}
+                ignoredLabel={t("sdl.settings.plugin.count.ignored", {
+                  kind: tn("tags"),
+                })}
               />
             </span>
             <FormSwitch
