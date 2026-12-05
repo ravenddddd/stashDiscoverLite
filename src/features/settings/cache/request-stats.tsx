@@ -74,18 +74,18 @@ const CALLER_LABEL_KEYS: Record<string, string> = {
 
 /** The unit a range's peak is counted in. */
 const PER_UNIT: Record<string, string> = {
-  hour: "sdl.settings.stats.unit.hour",
-  day: "sdl.settings.stats.unit.day",
-  week: "sdl.settings.stats.unit.week",
-  month: "sdl.settings.stats.unit.month",
+  hour: "sdl.settings.stats.chart.unit.hour",
+  day: "sdl.settings.stats.chart.unit.day",
+  week: "sdl.settings.stats.chart.unit.week",
+  month: "sdl.settings.stats.chart.unit.month",
 };
 
 /** The bar strip's own heading for each unit. */
 const REQUESTS_PER: Record<string, string> = {
-  hour: "sdl.settings.stats.requestsPerHour",
-  day: "sdl.settings.stats.requestsPerDay",
-  week: "sdl.settings.stats.requestsPerWeek",
-  month: "sdl.settings.stats.requestsPerMonth",
+  hour: "sdl.settings.stats.chart.rate.hour",
+  day: "sdl.settings.stats.chart.rate.day",
+  week: "sdl.settings.stats.chart.rate.week",
+  month: "sdl.settings.stats.chart.rate.month",
 };
 
 function labelOf(map: Record<string, string>, raw: string): string {
@@ -136,7 +136,7 @@ function MissingRow(props: { columns: number }): unknown {
   return (
     <tr>
       <td colSpan={props.columns} className="sdl-stats-none">
-        {t("sdl.settings.stats.noRows")}
+        {t("sdl.settings.stats.state.noRows")}
       </td>
     </tr>
   );
@@ -247,7 +247,7 @@ export function RequestStatsSection(): unknown {
         ) : (
           <div className="sdl-stats-empty">
             <span className="sdl-stats-none">
-              {t("sdl.settings.stats.unavailable")}
+              {t("sdl.settings.stats.state.unavailable")}
             </span>
           </div>
         )}
@@ -256,28 +256,32 @@ export function RequestStatsSection(): unknown {
   }
 
   const current = stats.summary;
-  const perUnit = PER_UNIT[stats.bucket] ?? "sdl.settings.stats.unit.hour";
+  const perUnit =
+    PER_UNIT[stats.bucket] ?? "sdl.settings.stats.chart.unit.hour";
   const perRequests =
-    REQUESTS_PER[stats.bucket] ?? "sdl.settings.stats.requestsPerHour";
+    REQUESTS_PER[stats.bucket] ?? "sdl.settings.stats.chart.rate.hour";
   const peakUnit = t(perUnit);
 
   const metrics = [
-    [t("sdl.settings.stats.requests"), countText(current.requests)],
-    [t("sdl.settings.stats.errors"), countText(current.errors)],
-    [t("sdl.settings.stats.retries"), countText(current.retries)],
-    [t("sdl.settings.stats.ratelimit"), countText(current.ratelimit)],
+    [t("sdl.settings.stats.metric.requests"), countText(current.requests)],
+    [t("sdl.settings.stats.metric.errors"), countText(current.errors)],
+    [t("sdl.settings.stats.metric.retries"), countText(current.retries)],
+    [t("sdl.settings.stats.metric.ratelimit"), countText(current.ratelimit)],
     [
-      t("sdl.settings.stats.avgDuration"),
+      t("sdl.settings.stats.metric.avgDuration"),
       durationText(current.avg_duration_ms),
     ],
-    [t("sdl.settings.stats.returned"), countText(current.returned)],
-    [t("sdl.settings.stats.bytes"), sizeText(current.bytes)],
-    [t("sdl.settings.stats.peak"), `${countText(current.busiest)} ${peakUnit}`],
+    [t("sdl.settings.stats.metric.returned"), countText(current.returned)],
+    [t("sdl.settings.stats.metric.bytes"), sizeText(current.bytes)],
+    [
+      t("sdl.settings.stats.metric.peak"),
+      `${countText(current.busiest)} ${peakUnit}`,
+    ],
   ] as const;
 
   const counts = stats.buckets.map((bucket) => bucket.requests);
   const barLabels = stats.buckets.map((bucket) =>
-    t("sdl.settings.stats.barTip", {
+    t("sdl.settings.stats.chart.tip", {
       when: bucketLabel(
         bucket.at,
         stats.bucket === "hour",
@@ -291,8 +295,8 @@ export function RequestStatsSection(): unknown {
     window === "custom" && custom
       ? `${bucketLabel(custom.from, false)} – ${bucketLabel(custom.to, false)}`
       : window === "week"
-        ? t("sdl.settings.stats.daily")
-        : t("sdl.settings.stats.hourly");
+        ? t("sdl.settings.stats.control.daily")
+        : t("sdl.settings.stats.control.hourly");
   const from = bucketLabel(stats.from, withTime);
   const to = bucketLabel(stats.to, withTime);
 
@@ -326,8 +330,8 @@ export function RequestStatsSection(): unknown {
                 variant={window === "custom" ? "primary" : "secondary"}
                 size="sm"
                 className="sdl-stats-calendar"
-                aria-label={t("sdl.settings.stats.customRange")}
-                title={t("sdl.settings.stats.customRange")}
+                aria-label={t("sdl.settings.stats.control.customRange")}
+                title={t("sdl.settings.stats.control.customRange")}
               >
                 <Icon icon={faCalendar} />
               </Button>
@@ -342,7 +346,7 @@ export function RequestStatsSection(): unknown {
               setWindow("day");
             }}
           >
-            {t("sdl.settings.stats.day")}
+            {t("sdl.settings.stats.control.hourly")}
           </Button>
           <Button
             variant={window === "week" ? "primary" : "secondary"}
@@ -353,7 +357,7 @@ export function RequestStatsSection(): unknown {
               setWindow("week");
             }}
           >
-            {t("sdl.settings.stats.week")}
+            {t("sdl.settings.stats.control.daily")}
           </Button>
         </ButtonGroup>
         <Metrics>
@@ -378,12 +382,12 @@ export function RequestStatsSection(): unknown {
         onClick={() => setDetails((open) => !open)}
       >
         <div>
-          <h3>{t("sdl.settings.stats.details")}</h3>
+          <h3>{t("sdl.settings.stats.control.details")}</h3>
         </div>
         <Button
           className="minimal sdl-stats-caret"
           aria-expanded={details}
-          aria-label={t("sdl.settings.stats.details")}
+          aria-label={t("sdl.settings.stats.control.details")}
           onClick={(event: { stopPropagation(): void }) => {
             event.stopPropagation();
             setDetails((open) => !open);
@@ -397,11 +401,11 @@ export function RequestStatsSection(): unknown {
         <div className="sdl-collapsible">
           <Table
             head={[
-              t("sdl.settings.stats.source"),
-              t("sdl.settings.stats.requests"),
-              t("sdl.settings.stats.errors"),
-              t("sdl.settings.stats.avgDuration"),
-              t("sdl.settings.stats.returned"),
+              t("sdl.settings.general.source"),
+              t("sdl.settings.stats.column.requests"),
+              t("sdl.settings.stats.column.errors"),
+              t("sdl.settings.stats.column.avgDuration"),
+              t("sdl.settings.stats.column.returned"),
             ]}
           >
             {stats.by_endpoint.length === 0 ? (
@@ -421,12 +425,12 @@ export function RequestStatsSection(): unknown {
 
           <Table
             head={[
-              t("sdl.settings.stats.op"),
-              t("sdl.settings.stats.requests"),
-              t("sdl.settings.stats.errors"),
-              t("sdl.settings.stats.avgPerPage"),
-              t("sdl.settings.stats.avgReturned"),
-              t("sdl.settings.stats.avgDuration"),
+              t("sdl.settings.stats.column.op"),
+              t("sdl.settings.stats.column.requests"),
+              t("sdl.settings.stats.column.errors"),
+              t("sdl.settings.stats.column.avgPerPage"),
+              t("sdl.settings.stats.column.avgReturned"),
+              t("sdl.settings.stats.column.avgDuration"),
             ]}
           >
             {stats.by_op.length === 0 ? (
@@ -457,10 +461,10 @@ export function RequestStatsSection(): unknown {
 
           <Table
             head={[
-              t("sdl.settings.stats.caller"),
-              t("sdl.settings.stats.requests"),
-              t("sdl.settings.stats.errors"),
-              t("sdl.settings.stats.returned"),
+              t("sdl.settings.stats.column.caller"),
+              t("sdl.settings.stats.column.requests"),
+              t("sdl.settings.stats.column.errors"),
+              t("sdl.settings.stats.column.returned"),
             ]}
           >
             {stats.by_caller.length === 0 ? (

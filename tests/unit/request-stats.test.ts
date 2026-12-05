@@ -164,7 +164,7 @@ describe("RequestStatsSection", () => {
   it("switches every number and the bars to the week", async () => {
     const container = await mount();
     const week = windowButtons(container)[1];
-    expect(week?.textContent).toBe("7 days");
+    expect(week?.textContent).toBe("Last 7 days");
     await act(async () => {
       week?.click();
       await Promise.resolve();

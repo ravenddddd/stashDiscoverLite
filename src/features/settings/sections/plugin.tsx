@@ -218,7 +218,7 @@ export function PluginSettingsSection(): unknown {
           `id="stash-boxes"`, which the browser's fragment scrolling honours. */}
         <div className="setting sdl-setting-block">
           <div>
-            <h3>{t("sdl.settings.plugin.source")}</h3>
+            <h3>{t("sdl.settings.general.source")}</h3>
             <div className="sub-heading">
               {t("sdl.settings.plugin.sourceHint")}
             </div>
