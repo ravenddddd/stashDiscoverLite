@@ -375,16 +375,21 @@ export function installIntlBridge(api = pluginApi()): void {
       const next = intl.locale ?? "";
       if (next && next !== locale) setLocale(next);
 
+      // Stash loads its catalog asynchronously, so a language change reaches
+      // the provider's locale before its messages do: the formatter, and
+      // every native string drawn from it, is one step behind until the
+      // import lands. The parts outside this tree repaint on this event, and
+      // their repaint has to wait for the messages as well as the tag — the
+      // formatter's identity changes exactly when they arrive.
+      const formatMessage = intl.formatMessage;
       React.useEffect(() => {
-        // Panels that render themselves outside this tree (the tab, the nav
-        // item) re-read the locale on this event. Deferred: at mount their
-        // effects attach after this one, and dispatching synchronously would
-        // fire before any listener exists.
+        // Deferred: at mount the listeners attach after this effect, and
+        // dispatching synchronously would fire before any of them exists.
         const timer = setTimeout(() => {
           window.dispatchEvent(new CustomEvent(LOCALE_CHANGED_EVENT));
         }, 0);
         return () => clearTimeout(timer);
-      }, [next]);
+      }, [next, formatMessage]);
       return null;
     }
 
