@@ -738,10 +738,12 @@ function DownloadPoliciesDialog(props: {
             closeLabel={t("dp.download.close")}
             onHide={() => setAsking(false)}
           >
-            <ModalTitle>{t("dp.path.testTitle")}</ModalTitle>
+            <ModalTitle>
+              {t("sdl.settings.integrations.path.testTitle")}
+            </ModalTitle>
           </ModalHeader>
           <ModalBody>
-            <p>{t("dp.path.testNote")}</p>
+            <p>{t("sdl.settings.integrations.path.testNote")}</p>
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={() => setAsking(false)}>
@@ -754,7 +756,7 @@ function DownloadPoliciesDialog(props: {
                 runProbe(mappingFrom, current?.pathTo ?? "", true);
               }}
             >
-              {t("dp.path.testSkip")}
+              {t("sdl.settings.integrations.path.testSkip")}
             </Button>
             <Button
               variant="primary"
@@ -763,7 +765,7 @@ function DownloadPoliciesDialog(props: {
                 runProbe();
               }}
             >
-              {t("dp.path.testRun")}
+              {t("sdl.settings.integrations.path.testRun")}
             </Button>
           </ModalFooter>
         </Modal>

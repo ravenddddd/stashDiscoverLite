@@ -51,8 +51,8 @@ export function RefreshSection(): unknown {
   return (
     <SettingSection heading={t("sdl.settings.general.refresh")}>
       <Setting
-        heading={t("dp.refresh.interval")}
-        sub={t("dp.refresh.intervalHint")}
+        heading={t("sdl.settings.refresh.interval")}
+        sub={t("sdl.settings.refresh.interval.hint")}
       >
         <NumberInput
           value={String(number("recentRefreshHours"))}
@@ -61,8 +61,8 @@ export function RefreshSection(): unknown {
         />
       </Setting>
       <Setting
-        heading={t("dp.refresh.entity")}
-        sub={t("dp.refresh.entityHint")}
+        heading={t("sdl.settings.refresh.entity")}
+        sub={t("sdl.settings.refresh.entity.hint")}
       >
         <NumberInput
           value={String(number("entityRefreshHours"))}

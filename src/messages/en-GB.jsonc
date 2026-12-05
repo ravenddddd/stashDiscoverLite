@@ -217,21 +217,6 @@
   "dp.panel.openFromPerformer": "Open from a performer card",
   "dp.panel.openFromStudio": "Open from a studio card",
   "dp.panel.openFromTag": "Open from a tag chip",
-  "dp.path.failed": "The test failed: {detail}",
-  "dp.path.missing": "Stash cannot see {path}.",
-  "dp.path.needsPath": "Fill in the folder on Stash's side first.",
-  "dp.path.noDownloaderPath": "Could not read the downloader's save path.",
-  "dp.path.noWrite": "Stash cannot write to {path}.",
-  "dp.path.notConfigured": "Configure the downloader first.",
-  "dp.path.notDir": "{path} is not a folder.",
-  "dp.path.notInLibrary": "Reachable, but {path} is not inside any of Stash's library paths ({stashes}), so the scan would find nothing. Enter the library path name instead.",
-  "dp.path.notVisible": "The test file was written to {path}, but the downloader does not see it in {from} — the two are not the same folder.",
-  "dp.path.testNote": "The test writes a temporary file into the folder picked on Stash's side, then asks the downloader to list its own save folder and looks for that file; seeing it back proves both sides opened the same directory, and the file is removed right after. If Stash cannot write to that folder, connect without the test and the pair is saved as given.",
-  "dp.path.testRun": "Test",
-  "dp.path.testSkip": "Connect without the test",
-  "dp.path.testTitle": "Test the path mapping",
-  "dp.path.unreachable": "Could not read the downloader: {detail}",
-  "dp.path.unsupported": "{provider} has no directory listing, so this cannot be verified automatically; enter both paths by hand.",
   "dp.perf.costars": "Co-starred",
   "dp.perf.recent": "Recent",
   "dp.performers.sort.default": "Default",
@@ -239,21 +224,6 @@
   "dp.performers.tab.co": "Co-starred",
   "dp.performers.tab.hot": "Trending",
   "dp.performers.tab.local": "Subscribed",
-  "dp.pick.cancel": "Cancel",
-  "dp.pick.choose": "Choose this folder",
-  "dp.pick.clear": "Clear",
-  "dp.pick.close": "Close",
-  "dp.pick.empty": "No subfolders",
-  "dp.pick.error": "Could not read the folder.",
-  "dp.pick.noRoots": "No library path has videos enabled. Add one in Stash's Settings → Library first.",
-  "dp.pick.outside": "That folder is not under a library path with videos enabled.",
-  "dp.pick.path": "Folder path",
-  "dp.pick.title": "Choose a folder",
-  "dp.pick.up": "Up",
-  "dp.refresh.entity": "Entity refresh interval",
-  "dp.refresh.entityHint": "Performer, studio and tag lists refresh once they are older than this.",
-  "dp.refresh.interval": "List refresh interval",
-  "dp.refresh.intervalHint": "The newest and trending lists and subscription groups refresh once they are older than this.",
   "dp.search.fetched": "{n} fetched",
   "dp.search.noMatch": "Nothing matched this search",
   "dp.search.prompt": "Type a title, code, performer or studio and press Enter",
@@ -402,7 +372,6 @@
   "sdl.settings.cache.metric.oldestAccess": "Last access",
   "sdl.settings.cache.metric.paused": "Paused",
   // Shown when the cache statistics cannot be read.
-  "sdl.settings.cache.unavailable": "Statistics unavailable",
   // The usage line: used against the limit, with what remains.
   "sdl.settings.cache.usage": "Cache usage",
   "sdl.settings.cache.usage.remaining": "{percent}% · Remaining {remaining}",
@@ -445,7 +414,10 @@
   // The compact action: rewrites the file so freed pages return to the disk.
   "sdl.settings.database.vacuum": "Compact",
   "sdl.settings.database.vacuumHint": "Rewrites the file so freed pages return to the disk. It blocks writes and needs free space about the size of the database.",
+  // Labels and worker state shared by more than one settings card.
+  "sdl.settings.general.checking": "Checking…",
   "sdl.settings.general.clear": "Clear",
+  "sdl.settings.general.connectionTest": "Connection test",
   "sdl.settings.general.done": "Done",
   "sdl.settings.general.edit": "Edit…",
   "sdl.settings.general.entry": "Settings",
@@ -454,6 +426,7 @@
   "sdl.settings.general.saveFailed": "Could not save",
   "sdl.settings.general.settings": "Settings…",
   "sdl.settings.general.source": "Data source",
+  "sdl.settings.general.statisticsUnavailable": "Statistics unavailable",
   "sdl.settings.general.view": "View…",
   // The background worker's state, shown by both the sync and scan cards.
   "sdl.settings.general.worker.running": "Running (PID {pid})",
@@ -470,12 +443,10 @@
   "sdl.settings.integrations.downloader.url": "Downloader URL",
   "sdl.settings.integrations.downloader.user": "Downloader username",
   // Shared integration labels.
-  "sdl.settings.integrations.general.check.checking": "Checking…",
   "sdl.settings.integrations.general.check.fail": "No connection",
   "sdl.settings.integrations.general.check.failedToast": "Connection check failed: {name} · {message}",
-  "sdl.settings.integrations.general.check.now": "Connection test",
   "sdl.settings.integrations.general.check.ok": "Connected",
-  "sdl.settings.integrations.general.providerOff": "Off",
+  "sdl.settings.integrations.general.off": "Off",
   "sdl.settings.integrations.general.saveNeedsTest": "Run a passing connection test first",
   "sdl.settings.integrations.general.statusUntested": "Not tested",
   "sdl.settings.integrations.general.versionTip": "Version: {name} {version}",
@@ -486,6 +457,26 @@
   "sdl.settings.integrations.indexer.hint": "Search download sources from the scene dialog.",
   "sdl.settings.integrations.indexer.key": "Indexer API key",
   "sdl.settings.integrations.indexer.url": "Indexer URL",
+  // The path test: whether the downloader and Stash open the same folder.
+  "sdl.settings.integrations.path.failed": "The test failed: {detail}",
+  "sdl.settings.integrations.path.missing": "Stash cannot see {path}.",
+  "sdl.settings.integrations.path.needsPath": "Fill in the folder on Stash's side first.",
+  "sdl.settings.integrations.path.noDownloaderPath": "Could not read the downloader's save path.",
+  "sdl.settings.integrations.path.noWrite": "Stash cannot write to {path}.",
+  "sdl.settings.integrations.path.notConfigured": "Configure the downloader first.",
+  "sdl.settings.integrations.path.notDir": "{path} is not a folder.",
+  "sdl.settings.integrations.path.notInLibrary": "Reachable, but {path} is not inside any of Stash's library paths ({stashes}), so the scan would find nothing. Enter the library path name instead.",
+  "sdl.settings.integrations.path.notVisible": "The test file was written to {path}, but the downloader does not see it in {from} — the two are not the same folder.",
+  "sdl.settings.integrations.path.testNote": "The test writes a temporary file into the folder picked on Stash's side, then asks the downloader to list its own save folder and looks for that file; seeing it back proves both sides opened the same directory, and the file is removed right after. If Stash cannot write to that folder, connect without the test and the pair is saved as given.",
+  "sdl.settings.integrations.path.testRun": "Test",
+  "sdl.settings.integrations.path.testSkip": "Connect without the test",
+  "sdl.settings.integrations.path.testTitle": "Test the path mapping",
+  "sdl.settings.integrations.path.unreachable": "Could not read the downloader: {detail}",
+  "sdl.settings.integrations.path.unsupported": "{provider} has no directory listing, so this cannot be verified automatically; enter both paths by hand.",
+  // The folder picker: library roots and the folders under them.
+  "sdl.settings.integrations.pick.error": "Could not read the folder.",
+  "sdl.settings.integrations.pick.noRoots": "No library path has videos enabled. Add one in Stash's {settings} → {library} first.",
+  "sdl.settings.integrations.pick.outside": "That folder is not under a library path with videos enabled.",
   // The Whisparr row and its editor: connection, quality profile, root
   // mappings, tags and import options. Drawn by sections/whisparr.tsx,
   // integrations/whisparr-dialog.tsx and the push chooser.
@@ -500,7 +491,6 @@
   "sdl.settings.integrations.whisparr.profile": "Quality profile",
   "sdl.settings.integrations.whisparr.remove": "Remove",
   "sdl.settings.integrations.whisparr.root": "Root folder",
-  "sdl.settings.integrations.whisparr.statusOff": "Off",
   "sdl.settings.integrations.whisparr.tipReason": "Reason: {reason}",
   "sdl.settings.integrations.whisparr.url": "Whisparr URL",
   // The subscribed and ignored counts beside the source list.
@@ -533,6 +523,12 @@
   "sdl.settings.plugin.source.tip.reason": "Reason",
   "sdl.settings.plugin.source.tip.status": "Status",
   "sdl.settings.plugin.source.tip.version": "Version",
+  // The refresh clock: how long a source list and an entity's filmography
+  // stay fresh.
+  "sdl.settings.refresh.entity": "Entity refresh interval",
+  "sdl.settings.refresh.entity.hint": "Performer, studio and tag lists refresh once they are older than this.",
+  "sdl.settings.refresh.interval": "List refresh interval",
+  "sdl.settings.refresh.interval.hint": "The newest and trending lists and subscription groups refresh once they are older than this.",
   // The scan that runs when a download finishes. The hint is adapted
   // from Stash's config.tasks.scan_for_content_desc (ui/v2.5/src/locales).
   "sdl.settings.scan.autoScan": "Scan finished downloads",
@@ -595,12 +591,9 @@
   // The words a rule's two check columns show.
   "sdl.settings.scrapers.state.blocked": "Blocked",
   "sdl.settings.scrapers.state.blockedBrowser": "The page could not load a sample image from this host.",
-  "sdl.settings.scrapers.state.checking": "Checking…",
   "sdl.settings.scrapers.state.reachable": "Reachable",
   "sdl.settings.scrapers.state.unchecked": "Not checked",
   // The connection test row and the table beneath it.
-  "sdl.settings.scrapers.test.button": "Connection test",
-  "sdl.settings.scrapers.test.checking": "Checking…",
   "sdl.settings.scrapers.test.empty": "No scraper rules are installed.",
   "sdl.settings.scrapers.test.hint": "Checks the rules' media hosts once from this browser and once from the Stash host.",
   // The settings page's section headings, one per card; the .hint keys are
@@ -673,7 +666,6 @@
   "sdl.settings.stats.op.version": "Version check",
   // The stats card's empty and error states.
   "sdl.settings.stats.state.noRows": "Nothing recorded yet",
-  "sdl.settings.stats.state.unavailable": "Statistics unavailable",
   // The background process behind the switch, and its running state.
   "sdl.settings.sync.enabled": "Sync subscriptions in the background",
   "sdl.settings.sync.enabled.hint": "When on, a process runs and syncs subscriptions in the background at the sync interval. It does not affect the subscription sync that runs when you open a Stash page.",

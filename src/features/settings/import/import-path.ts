@@ -16,7 +16,7 @@ export function resultText(
 ): { text: string; ok: boolean } | null {
   if (result.ok && result.warning === "not_in_library") {
     return {
-      text: t("dp.path.notInLibrary", {
+      text: t("sdl.settings.integrations.path.notInLibrary", {
         path: result.stash_path ?? "",
         stashes: (result.stashes ?? []).join(" / ") || "—",
       }),
@@ -29,14 +29,23 @@ export function resultText(
   const path = result.stash_path ?? "";
   switch (result.error) {
     case "missing":
-      return { text: t("dp.path.missing", { path }), ok: false };
+      return {
+        text: t("sdl.settings.integrations.path.missing", { path }),
+        ok: false,
+      };
     case "not_dir":
-      return { text: t("dp.path.notDir", { path }), ok: false };
+      return {
+        text: t("sdl.settings.integrations.path.notDir", { path }),
+        ok: false,
+      };
     case "no_write":
-      return { text: t("dp.path.noWrite", { path }), ok: false };
+      return {
+        text: t("sdl.settings.integrations.path.noWrite", { path }),
+        ok: false,
+      };
     case "not_visible":
       return {
-        text: t("dp.path.notVisible", {
+        text: t("sdl.settings.integrations.path.notVisible", {
           from: result.downloader_path ?? "",
           path,
         }),
@@ -44,23 +53,35 @@ export function resultText(
       };
     case "unsupported":
       return {
-        text: t("dp.path.unsupported", { provider: result.provider ?? "" }),
+        text: t("sdl.settings.integrations.path.unsupported", {
+          provider: result.provider ?? "",
+        }),
         ok: false,
       };
     case "needs_path":
-      return { text: t("dp.path.needsPath"), ok: false };
+      return { text: t("sdl.settings.integrations.path.needsPath"), ok: false };
     case "not_configured":
-      return { text: t("dp.path.notConfigured"), ok: false };
+      return {
+        text: t("sdl.settings.integrations.path.notConfigured"),
+        ok: false,
+      };
     case "no_downloader_path":
-      return { text: t("dp.path.noDownloaderPath"), ok: false };
+      return {
+        text: t("sdl.settings.integrations.path.noDownloaderPath"),
+        ok: false,
+      };
     case "unreachable":
       return {
-        text: t("dp.path.unreachable", { detail: result.detail ?? "" }),
+        text: t("sdl.settings.integrations.path.unreachable", {
+          detail: result.detail ?? "",
+        }),
         ok: false,
       };
     default:
       return {
-        text: t("dp.path.failed", { detail: result.detail ?? "" }),
+        text: t("sdl.settings.integrations.path.failed", {
+          detail: result.detail ?? "",
+        }),
         ok: false,
       };
   }

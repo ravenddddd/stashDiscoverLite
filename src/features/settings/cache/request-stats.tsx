@@ -256,7 +256,7 @@ export function RequestStatsSection(): unknown {
         ) : (
           <div className="sdl-stats-empty">
             <span className="sdl-stats-none">
-              {t("sdl.settings.stats.state.unavailable")}
+              {t("sdl.settings.general.statisticsUnavailable")}
             </span>
           </div>
         )}

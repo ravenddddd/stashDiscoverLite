@@ -180,7 +180,7 @@ export function WhisparrDialog(props: {
   const badge = testing
     ? {
         variant: "info",
-        text: t("sdl.settings.integrations.general.check.checking"),
+        text: t("sdl.settings.general.checking"),
       }
     : !check
       ? {
@@ -459,7 +459,7 @@ export function WhisparrDialog(props: {
               {testing ? (
                 <Spinner animation="border" size="sm" />
               ) : (
-                t("sdl.settings.integrations.general.check.now")
+                t("sdl.settings.general.connectionTest")
               )}
             </Button>
           </span>

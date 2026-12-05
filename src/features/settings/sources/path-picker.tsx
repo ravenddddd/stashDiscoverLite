@@ -58,12 +58,6 @@ function inside(path: string, roots: readonly string[]): boolean {
   );
 }
 
-/** A word from Stash's catalog, or ours as the fallback. */
-function nativeWord(id: string, fallback: string): string {
-  const text = tn(id);
-  return text && text !== id ? text : fallback;
-}
-
 export function PathPicker(props: {
   /** The folder to open at, when it is inside a library path. */
   start: string;
@@ -137,22 +131,24 @@ export function PathPicker(props: {
 
   return (
     <Modal show onHide={props.onClose} centered className="sdl-path-picker">
-      <ModalHeader closeButton closeLabel={t("dp.pick.close")}>
-        <ModalTitle>{t("dp.pick.title")}</ModalTitle>
+      <ModalHeader closeButton closeLabel={tn("actions.close")}>
+        <ModalTitle>{tn("actions.select_folders")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
         {roots === null ? (
           <Spinner animation="border" size="sm" role="status" />
         ) : !roots.length ? (
-          <div className="sdl-path-error">{t("dp.pick.noRoots")}</div>
+          <div className="sdl-path-error">
+            {t("sdl.settings.integrations.pick.noRoots", {
+              settings: tn("settings"),
+              library: tn("library"),
+            })}
+          </div>
         ) : (
           <>
             <FormControl
               className="btn-secondary sdl-path-input"
-              placeholder={nativeWord(
-                "setup.folder.file_path",
-                t("dp.pick.path")
-              )}
+              placeholder={tn("setup.folder.file_path")}
               value={draft}
               spellCheck={false}
               onChange={(event: Event) =>
@@ -174,9 +170,13 @@ export function PathPicker(props: {
               </div>
             ) : null}
             {outside ? (
-              <div className="sdl-path-error">{t("dp.pick.outside")}</div>
+              <div className="sdl-path-error">
+                {t("sdl.settings.integrations.pick.outside")}
+              </div>
             ) : failed ? (
-              <div className="sdl-path-error">{t("dp.pick.error")}</div>
+              <div className="sdl-path-error">
+                {t("sdl.settings.integrations.pick.error")}
+              </div>
             ) : !listing ? (
               <Spinner animation="border" size="sm" role="status" />
             ) : (
@@ -187,9 +187,7 @@ export function PathPicker(props: {
                       variant="link"
                       onClick={() => setDraft(trimmed(parent))}
                     >
-                      <span>
-                        {nativeWord("setup.folder.up_dir", t("dp.pick.up"))}
-                      </span>
+                      <span>{tn("setup.folder.up_dir")}</span>
                     </Button>
                   </li>
                 ) : null}
@@ -203,11 +201,6 @@ export function PathPicker(props: {
                     </Button>
                   </li>
                 ))}
-                {!listing.directories.length ? (
-                  <li className="folder-list-item sdl-path-empty">
-                    {t("dp.pick.empty")}
-                  </li>
-                ) : null}
               </ul>
             )}
           </>
@@ -217,17 +210,17 @@ export function PathPicker(props: {
         {/* An empty pick clears the mapping: a folder that was moved or
             unmounted should be removable without editing the plugin config. */}
         <Button variant="secondary" onClick={() => props.onPick("")}>
-          {t("dp.pick.clear")}
+          {tn("actions.clear")}
         </Button>
         <Button variant="secondary" onClick={props.onClose}>
-          {t("dp.pick.cancel")}
+          {tn("actions.cancel")}
         </Button>
         <Button
           variant="success"
           disabled={!current || outside}
           onClick={() => props.onPick(current)}
         >
-          {t("dp.pick.choose")}
+          {tn("actions.confirm")}
         </Button>
       </ModalFooter>
     </Modal>

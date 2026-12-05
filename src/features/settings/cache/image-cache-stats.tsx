@@ -167,7 +167,7 @@ export function ImageCacheBody(props: {
       <>
         <div className="sdl-stats-empty">
           <span className="sdl-stats-none">
-            {t("sdl.settings.cache.unavailable")}
+            {t("sdl.settings.general.statisticsUnavailable")}
           </span>
         </div>
         {budgetRow}

@@ -74,7 +74,7 @@ export function DownloaderStatus(props: {
         })
       }
       labels={{
-        checking: t("sdl.settings.integrations.general.check.checking"),
+        checking: t("sdl.settings.general.checking"),
         ok: t("sdl.settings.integrations.general.check.ok"),
         fail: t("sdl.settings.integrations.general.check.fail"),
       }}
@@ -82,7 +82,7 @@ export function DownloaderStatus(props: {
       manualLabel={
         props.manual === false
           ? undefined
-          : t("sdl.settings.integrations.general.check.now")
+          : t("sdl.settings.general.connectionTest")
       }
       onResult={(result, manual) => {
         settle(result, manual);

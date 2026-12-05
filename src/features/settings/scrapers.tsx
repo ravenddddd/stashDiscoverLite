@@ -158,7 +158,7 @@ function CheckBadge(props: {
 }
 
 const CHECK_WORD: Record<Check, string> = {
-  checking: "sdl.settings.scrapers.state.checking",
+  checking: "sdl.settings.general.checking",
   reachable: "sdl.settings.scrapers.state.reachable",
   blocked: "sdl.settings.scrapers.state.blocked",
   unchecked: "sdl.settings.scrapers.state.unchecked",
@@ -233,7 +233,7 @@ function mediaLine(
   const backendBusy = checking || checkingKeys.has(backendKey);
   const browserTarget =
     auto && host && shots?.sample ? { host, sample: shots.sample } : undefined;
-  const testLabel = t("sdl.settings.scrapers.test.button");
+  const testLabel = t("sdl.settings.general.connectionTest");
   // The reader's route is a layer over the rule: it can send every auto
   // gallery through the cache, or straight to the source, whatever the
   // browser check found. `always` still wins over both (the media cannot load
@@ -585,7 +585,7 @@ export function ScraperChainSection(): unknown {
       {/* The test owns the list below it: the button checks the chain, the
           header names the columns, and the rows are the answer. */}
       <Setting
-        heading={t("sdl.settings.scrapers.test.button")}
+        heading={t("sdl.settings.general.connectionTest")}
         sub={t("sdl.settings.scrapers.test.hint")}
       >
         <Button
@@ -610,8 +610,8 @@ export function ScraperChainSection(): unknown {
           }}
         >
           {checking
-            ? t("sdl.settings.scrapers.test.checking")
-            : t("sdl.settings.scrapers.test.button")}
+            ? t("sdl.settings.general.checking")
+            : t("sdl.settings.general.connectionTest")}
         </Button>
       </Setting>
       {rules === null ? null : rules.length === 0 ? (

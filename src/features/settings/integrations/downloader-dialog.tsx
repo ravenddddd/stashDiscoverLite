@@ -158,7 +158,7 @@ export function DownloaderDialog(props: {
   const badge = checking
     ? {
         variant: "info",
-        text: t("sdl.settings.integrations.general.check.checking"),
+        text: t("sdl.settings.general.checking"),
       }
     : !check
       ? {
@@ -286,7 +286,7 @@ export function DownloaderDialog(props: {
             {checking ? (
               <Spinner animation="border" size="sm" />
             ) : (
-              t("sdl.settings.integrations.general.check.now")
+              t("sdl.settings.general.connectionTest")
             )}
           </Button>
         </span>

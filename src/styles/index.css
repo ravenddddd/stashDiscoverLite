@@ -1510,7 +1510,6 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   gap: 6px;
   margin-bottom: 8px;
 }
-.sdl-path-picker .sdl-path-empty,
 .sdl-path-picker .sdl-path-error {
   font-size: 13px;
   opacity: 0.75;
