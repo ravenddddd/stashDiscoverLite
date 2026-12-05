@@ -38,6 +38,8 @@ import {
   FormCheck,
   faArrowUpRightFromSquare,
   faBan,
+  faBell,
+  faBellSlash,
   faDownload,
   faEye,
   faImage,
@@ -68,6 +70,12 @@ const CANCELLABLE = new Set([
   "no_release",
 ]);
 const RETRYABLE = new Set(["error", "cancelled"]);
+const WHISPARR_TOASTS: Record<string, string> = {
+  cancel: "dp.whisparr.cancelledToast",
+  retry: "dp.whisparr.retriedToast",
+  track: "dp.whisparr.trackedToast",
+  untrack: "dp.whisparr.untrackedToast",
+};
 
 /** Which filter a row belongs to; `untracked` is something to look at. */
 function bucket(row: DownloadRow): Exclude<Filter, "all"> {
@@ -306,17 +314,13 @@ function Row(props: {
   };
 
   const whisparr = row.provider === "whisparr";
-  const whisparrDo = (action: "cancel" | "retry"): void => {
+  const whisparrDo = (
+    action: "cancel" | "retry" | "track" | "untrack"
+  ): void => {
     setBusy(true);
     whisparrAct(row.scene_key, action)
       .then(() => {
-        toast(
-          t(
-            action === "cancel"
-              ? "dp.whisparr.cancelledToast"
-              : "dp.whisparr.retriedToast"
-          )
-        );
+        toast(t(WHISPARR_TOASTS[action] ?? "dp.whisparr.retriedToast"));
         props.onChanged();
       })
       .catch((error: unknown) =>
@@ -478,6 +482,18 @@ function Row(props: {
             title={t("dp.whisparr.retry")}
             disabled={busy}
             onClick={() => whisparrDo("retry")}
+          />
+        ) : null}
+        {whisparr && row.status === "imported" ? (
+          <IconButton
+            icon={row.track_upgrades ? faBellSlash : faBell}
+            title={
+              row.track_upgrades
+                ? t("dp.whisparr.untrack")
+                : t("dp.whisparr.track")
+            }
+            disabled={busy}
+            onClick={() => whisparrDo(row.track_upgrades ? "untrack" : "track")}
           />
         ) : null}
         {whisparr && row.external_id && whisparrBaseUrl(settings) ? (

@@ -45,7 +45,7 @@ _COLUMNS = (
     " added_at, checked_at, completed_at, imported_at, local_id, profile,"
     " path_from, path_to, group_id, group_name, tag_ids, claim_tag,"
     " external_id, queue_id, command_id, track_upgrades, upgraded_at,"
-    " quality, indexer"
+    " quality, indexer, external_path, external_size"
 )
 
 
@@ -146,6 +146,8 @@ def record(
         "upgraded_at = 0",
         "quality = ''",
         "indexer = ''",
+        "external_path = ''",
+        "external_size = 0",
     ]
     with conn:
         conn.execute(
@@ -196,6 +198,8 @@ def update(conn, scene_key, values):
             "upgraded_at",
             "quality",
             "indexer",
+            "external_path",
+            "external_size",
         )
     }
     if not allowed:

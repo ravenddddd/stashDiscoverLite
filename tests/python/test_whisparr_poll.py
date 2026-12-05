@@ -356,3 +356,214 @@ class ActionTest(TestBase):
         with self.assertRaises(PluginError) as caught:
             whisparr_ops.action(self.ctx("explode"))
         self.assertEqual(caught.exception.code, "whisparr.actionUnknown")
+
+
+class UpgradeStash:
+    """The Stash half of an upgrade: one old scene, one new file to scan."""
+
+    def __init__(self, folder, old_scene=True):
+        self.folder = folder
+        self.old_scene = old_scene
+        self.calls = []
+
+    def config(self):
+        return {
+            "whisparrUrl": ENDPOINT,
+            "whisparrApiKey": "k",
+            "whisparrEnabled": True,
+            "autoScan": False,
+        }
+
+    def graphql(self, query, variables=None):
+        self.calls.append((query, variables))
+        if "findScene" in query:
+            scene = None
+            if self.old_scene:
+                scene = {
+                    "id": "10",
+                    "files": [{"id": "11", "path": "/stash/archived/old.mkv"}],
+                }
+            return {"findScene": scene}
+        if "stashes" in query:
+            return {
+                "configuration": {"general": {"stashes": [{"path": self.folder}]}}
+            }
+        if "systemStatus" in query:
+            return {"systemStatus": {"workingDir": "/"}}
+        return {}
+
+
+class UpgradeTest(TestBase):
+    def setUp(self):
+        super().setUp()
+        self.root = self.folder.name.replace("\\", "/")
+        self.stash = UpgradeStash(self.root)
+        self.target = self.root + "/new.mkv"
+        self.old_target = self.root + "/old.mkv"
+
+    def imported_row(self, **extra):
+        self.scene()
+        self.row(status="imported", **extra)
+        downloads.update(
+            self.conn,
+            KEY,
+            {
+                "local_id": "10",
+                "external_path": "/stash/archived/old.mkv",
+                "external_size": 100,
+                "content_path": self.old_target,
+                "path_from": "/stash/archived",
+                "path_to": self.root,
+            },
+        )
+        return downloads.get(self.conn, KEY)
+
+    def upgrade_router(self):
+        movie = {
+            "id": 42,
+            "hasFile": True,
+            "movieFile": {"path": "/stash/archived/new.mkv", "size": 200},
+        }
+
+        def request(url, method="GET", data=None, headers=None, timeout=30):
+            path = url.split("/api/v3", 1)[1]
+            if path.startswith("/queue"):
+                return 200, json.dumps({"page": 1, "records": []}), {}
+            if path == "/movie":
+                return 200, json.dumps([movie]), {}
+            return 404, "", {}
+
+        return request
+
+    def new_file(self, path=None, content=b"x"):
+        path = path or self.target
+        with open(path, "wb") as handle:
+            handle.write(content)
+
+    def run_upgrade(self, scan=None, movie_exists=True):
+        scan = scan or {
+            "id": 20,
+            "files": [{"id": "22", "path": self.target}],
+        }
+        with mock.patch.object(
+            whisparr_service.net,
+            "request",
+            side_effect=self.upgrade_router(),
+        ), mock.patch.object(
+            whisparr_poll.importer, "scan_path", return_value=scan
+        ) as scan_call:
+            whisparr_poll.refresh(self.conn, self.stash)
+        return scan_call
+
+    def called(self, name):
+        return [
+            (query, variables)
+            for query, variables in self.stash.calls
+            if name in query
+        ]
+
+    def test_an_upgrade_is_moved_into_the_imported_scene(self):
+        self.imported_row()
+        self.new_file()
+        scan = self.run_upgrade()
+        scan.assert_called_once()
+        assign = self.called("sceneAssignFile")
+        self.assertEqual(
+            assign[0][1], {"input": {"scene_id": "10", "file_id": "22"}}
+        )
+        primary = self.called("sceneUpdate")
+        self.assertEqual(
+            primary[0][1], {"input": {"id": "10", "primary_file_id": "22"}}
+        )
+        destroy_scene = self.called("sceneDestroy")
+        self.assertEqual(destroy_scene[0][1]["input"]["id"], "20")
+        destroy_files = self.called("destroyFiles")
+        self.assertEqual(destroy_files[0][1], {"ids": ["11"]})
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["local_id"], "10")
+        self.assertEqual(row["external_path"], "/stash/archived/new.mkv")
+        self.assertEqual(row["external_size"], 200)
+        self.assertTrue(row["upgraded_at"] > 0)
+        self.assertEqual(row["warnings"], "[]")
+
+    def test_an_old_file_still_on_disk_is_kept(self):
+        self.imported_row()
+        self.new_file()
+        self.new_file(self.old_target)
+        self.run_upgrade()
+        self.assertEqual(self.called("destroyFiles"), [])
+        row = downloads.get(self.conn, KEY)
+        self.assertIn("old file still exists", row["warnings"])
+
+    def test_a_missing_scene_falls_back_to_a_normal_import(self):
+        self.imported_row()
+        self.new_file()
+        self.stash.old_scene = False
+        scan = self.run_upgrade()
+        scan.assert_not_called()
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "done")
+        self.assertEqual(row["content_path"], "/stash/archived/new.mkv")
+        self.assertEqual(row["external_path"], "/stash/archived/new.mkv")
+
+    def test_a_row_that_stopped_tracking_is_not_upgraded(self):
+        self.imported_row(track_upgrades=False)
+        self.new_file()
+        scan = self.run_upgrade()
+        scan.assert_not_called()
+        self.assertEqual(self.called("sceneAssignFile"), [])
+
+    def test_a_file_outside_the_library_is_a_warning(self):
+        self.imported_row()
+        self.new_file()
+        with mock.patch.object(
+            whisparr_poll.importer, "library_path", return_value=""
+        ):
+            self.run_upgrade()
+        row = downloads.get(self.conn, KEY)
+        self.assertIn("not inside a Stash library", row["warnings"])
+        self.assertEqual(self.called("sceneAssignFile"), [])
+
+
+class TrackingActionTest(TestBase):
+    def ctx(self, action="cancel"):
+        return FakeCtx(
+            config=Stash().config(),
+            args={"scene_key": KEY, "action": action},
+            plugin_dir=self.folder.name,
+        )
+
+    def run_action(self, action="cancel", queue=None, movies=None):
+        with mock.patch.object(
+            whisparr_service.net,
+            "request",
+            side_effect=self.router(queue, movies),
+        ):
+            return whisparr_ops.action(self.ctx(action))
+
+    def test_untrack_turns_monitoring_and_tracking_off(self):
+        self.scene()
+        self.row(status="imported")
+        result = self.run_action("untrack", movies=[{"id": 42}])
+        put = next(
+            data
+            for method, url, data in self.requests
+            if method == "PUT" and "/api/v3/movie/42" in url
+        )
+        self.assertFalse(json.loads(put)["monitored"])
+        self.assertFalse(result["track_upgrades"])
+        self.assertEqual(downloads.get(self.conn, KEY)["track_upgrades"], 0)
+
+    def test_track_restores_both(self):
+        self.scene()
+        self.row(status="imported")
+        downloads.update(self.conn, KEY, {"track_upgrades": 0})
+        result = self.run_action("track", movies=[{"id": 42}])
+        put = next(
+            data
+            for method, url, data in self.requests
+            if method == "PUT" and "/api/v3/movie/42" in url
+        )
+        self.assertTrue(json.loads(put)["monitored"])
+        self.assertTrue(result["track_upgrades"])
+        self.assertEqual(downloads.get(self.conn, KEY)["track_upgrades"], 1)

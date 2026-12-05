@@ -419,6 +419,8 @@ export const faArrowUpRightFromSquare = iconDefinition(
   "faArrowUpRightFromSquare"
 );
 export const faBan = iconDefinition("faBan");
+export const faBell = iconDefinition("faBell");
+export const faBellSlash = iconDefinition("faBellSlash");
 export const faFilter = iconDefinition("faFilter");
 export const faRotate = iconDefinition("faRotate");
 export const faLink = iconDefinition("faLink");

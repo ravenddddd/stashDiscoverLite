@@ -384,6 +384,24 @@ def action(ctx):
                 },
             )
             return {"mode": "whisparr_action", "state": "cancelled"}
+        if what in ("track", "untrack"):
+            if not movie_id:
+                raise PluginError("whisparr.movieMissing")
+            want = what == "track"
+            whisparr_service.set_monitored(cfg, _profile_id(movie_id), want)
+            downloads.update(
+                conn,
+                scene_key,
+                {
+                    "track_upgrades": 1 if want else 0,
+                    "checked_at": now,
+                },
+            )
+            return {
+                "mode": "whisparr_action",
+                "state": row["status"],
+                "track_upgrades": want,
+            }
         if what == "retry":
             if not movie_id:
                 raise PluginError("whisparr.movieMissing")

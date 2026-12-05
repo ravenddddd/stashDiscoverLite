@@ -76,7 +76,7 @@ export function whisparrPush(input: {
   });
 }
 
-export type WhisparrAction = "cancel" | "retry";
+export type WhisparrAction = "cancel" | "retry" | "track" | "untrack";
 
 /** Cancel or retry one Whisparr row (the downloads page's own controls). */
 export function whisparrAct(

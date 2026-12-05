@@ -373,6 +373,40 @@ describe("the downloads view", () => {
     expect(toastApi.toast).toHaveBeenCalled();
   });
 
+  it("stops and resumes upgrade tracking on an imported row", async () => {
+    api.rows = [
+      row({
+        provider: "whisparr",
+        status: "imported",
+        external_id: "9",
+        track_upgrades: 1,
+      }),
+    ];
+    const container = await mount();
+    await act(async () => {
+      button(container, "Stop tracking upgrades")?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(whisparrApi.act).toHaveBeenCalledWith(KEY, "untrack");
+
+    api.rows = [
+      row({
+        provider: "whisparr",
+        status: "imported",
+        external_id: "9",
+        track_upgrades: 0,
+      }),
+    ];
+    const again = await mount();
+    await act(async () => {
+      button(again, "Track upgrades")?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(whisparrApi.act).toHaveBeenCalledWith(KEY, "track");
+  });
+
   it("offers retry on a cancelled Whisparr row", async () => {
     api.rows = [
       row({ provider: "whisparr", status: "cancelled", external_id: "9" }),

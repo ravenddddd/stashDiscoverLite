@@ -110,7 +110,7 @@ import sqlite3
 
 from ..core.urls import redact_source
 
-SCHEMA_VERSION = 50
+SCHEMA_VERSION = 51
 
 _TABLES = (
     "scenes",
@@ -440,7 +440,9 @@ CREATE TABLE IF NOT EXISTS downloads (
   track_upgrades INTEGER NOT NULL DEFAULT 0,
   upgraded_at INTEGER NOT NULL DEFAULT 0,
   quality TEXT NOT NULL DEFAULT '',
-  indexer TEXT NOT NULL DEFAULT ''
+  indexer TEXT NOT NULL DEFAULT '',
+  external_path TEXT NOT NULL DEFAULT '',
+  external_size INTEGER NOT NULL DEFAULT 0
 ) WITHOUT ROWID;
 """
 
@@ -917,6 +919,24 @@ def _migrate_v47(conn):
     return None
 
 
+def _migrate_v51(conn):
+    """v51 keeps Whisparr's own file path on the row.
+
+    The importer overwrites `content_path` with Stash's spelling, so the watch
+    for a later upgrade needs the raw path and size Whisparr reports.
+    """
+    _create(conn)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(downloads)")}
+    for name, ddl in (
+        ("external_path", "TEXT NOT NULL DEFAULT ''"),
+        ("external_size", "INTEGER NOT NULL DEFAULT 0"),
+    ):
+        if name not in columns:
+            conn.execute(
+                "ALTER TABLE downloads ADD COLUMN {} {}".format(name, ddl)
+            )
+
+
 def _migrate_v50(conn):
     """v50 puts the release's quality and indexer on the download row.
 
@@ -1121,6 +1141,7 @@ MIGRATIONS = (
     (48, _migrate_v48),
     (49, _migrate_v49),
     (50, _migrate_v50),
+    (51, _migrate_v51),
 )
 
 

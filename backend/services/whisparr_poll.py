@@ -16,12 +16,14 @@ they are and the next tick tries again.
 
 import datetime
 import json
+import os
 import re
 
 from ..core import log
 from ..core import settings as settings_service
 from ..core.errors import PluginError
 from ..store import db, downloads
+from . import importer
 from . import whisparr as whisparr_service
 
 # Released but not imported after a day: the search found nothing (yet).
@@ -134,6 +136,181 @@ def _past_grace(release, added_at, now):
     return now > deadline
 
 
+FIND_SCENE = "query($id:ID!){findScene(id:$id){id files{id path}}}"
+ASSIGN_FILE = (
+    "mutation($input:AssignSceneFileInput!){sceneAssignFile(input:$input)}"
+)
+SET_PRIMARY = (
+    "mutation($input:SceneUpdateInput!){sceneUpdate(input:$input){id}}"
+)
+DESTROY_SCENE = (
+    "mutation($input:SceneDestroyInput!){sceneDestroy(input:$input)}"
+)
+DESTROY_FILES = "mutation($ids:[ID!]!){destroyFiles(ids:$ids)}"
+
+
+def _file_size(movie):
+    found = (movie or {}).get("movieFile")
+    if not isinstance(found, dict):
+        return 0
+    try:
+        return int(found.get("size") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _scene_files(stash, scene_id):
+    """The scene's files, or None when the scene is gone."""
+    try:
+        data = stash.graphql(FIND_SCENE, {"id": str(scene_id)}) or {}
+    except Exception:  # noqa: BLE001 - a failed read is "not known", not a crash
+        return None
+    scene = data.get("findScene")
+    if not isinstance(scene, dict):
+        return None
+    return [entry for entry in scene.get("files") or [] if isinstance(entry, dict)]
+
+
+def _upgrade(conn, stash, row, path, size, mapping, now, auto_scan):
+    """Move a file Whisparr upgraded into the scene the row imported.
+
+    The scene keeps its id and everything attached to it; only the file is
+    swapped. When the scene is gone the row falls back to a normal import;
+    when anything cannot be verified the row records the attempt and a
+    warning instead of retrying the same swap on every tick.
+    """
+    key = row["scene_key"]
+
+    def settle(reason):
+        values = {
+            "external_path": path,
+            "external_size": size,
+            "checked_at": now,
+            "warnings": json.dumps([reason], ensure_ascii=False),
+        }
+        downloads.update(conn, key, values)
+
+    target = importer.map_path(path, mapping)
+    if not target or not importer.library_path(target, importer.stash_paths(stash)):
+        settle("Whisparr's file is not inside a Stash library path")
+        return
+    info = importer.system_info(stash)
+    local = importer.filesystem_path(target, info.get("workingDir"))
+    if not local or not os.path.exists(local):
+        settle("Whisparr's file is not visible to Stash")
+        return
+
+    old_id = str(row.get("local_id") or "")
+    old_files = _scene_files(stash, old_id) if old_id else None
+    if old_files is None:
+        # The imported scene is gone: import the new file as a fresh one.
+        status = "importing" if auto_scan else "done"
+        downloads.update(
+            conn,
+            key,
+            {
+                "status": status,
+                "content_path": path,
+                "external_path": path,
+                "external_size": size,
+                "completed_at": now,
+                "checked_at": now,
+                "error": "",
+                "warnings": "[]",
+            },
+        )
+        return
+
+    scene = importer.scan_path(stash, target)
+    if not isinstance(scene, dict) or not scene.get("id"):
+        settle("the upgraded file did not produce a scene")
+        return
+    new_id = str(scene.get("id"))
+    if new_id == old_id:
+        # Stash matched the file to the same scene (a move, not a new one).
+        downloads.update(
+            conn,
+            key,
+            {
+                "content_path": target,
+                "external_path": path,
+                "external_size": size,
+                "upgraded_at": now,
+                "checked_at": now,
+                "warnings": "[]",
+            },
+        )
+        return
+    files = [f for f in scene.get("files") or [] if isinstance(f, dict)]
+    chosen = next(
+        (f for f in files if str(f.get("path") or "") == target),
+        files[0] if files else None,
+    )
+    if chosen is None or chosen.get("id") is None:
+        settle("the upgraded file could not be read back")
+        return
+    file_id = str(chosen["id"])
+    try:
+        stash.graphql(
+            ASSIGN_FILE,
+            {"input": {"scene_id": old_id, "file_id": file_id}},
+        )
+        stash.graphql(
+            SET_PRIMARY,
+            {"input": {"id": old_id, "primary_file_id": file_id}},
+        )
+        stash.graphql(
+            DESTROY_SCENE,
+            {
+                "input": {
+                    "id": new_id,
+                    "delete_file": False,
+                    "destroy_file_entry": False,
+                }
+            },
+        )
+    except Exception as exc:  # noqa: BLE001 - the row records it
+        settle("the upgrade could not be moved into the scene: " + str(exc)[:120])
+        return
+
+    warnings = []
+    for old in old_files:
+        old_file_id = str(old.get("id") or "")
+        if not old_file_id or old_file_id == file_id:
+            continue
+        old_path = str(old.get("path") or "")
+        mapped = importer.map_path(old_path, mapping)
+        on_disk = (
+            importer.filesystem_path(mapped, info.get("workingDir"))
+            if mapped
+            else ""
+        )
+        if on_disk and os.path.exists(on_disk):
+            warnings.append("the old file still exists: " + old_path)
+            continue
+        try:
+            stash.graphql(DESTROY_FILES, {"ids": [old_file_id]})
+        except Exception as exc:  # noqa: BLE001 - keep the entry, say why
+            warnings.append(
+                "the old file entry could not be removed: " + str(exc)[:80]
+            )
+    downloads.update(
+        conn,
+        key,
+        {
+            "content_path": target,
+            "external_path": path,
+            "external_size": size,
+            "upgraded_at": now,
+            "checked_at": now,
+            "warnings": json.dumps(warnings, ensure_ascii=False)
+            if warnings
+            else "[]",
+            "error": "",
+        },
+    )
+
+
 def refresh(conn, stash=None):
     """One pass over the Whisparr rows; returns whether any row is still moving."""
     rows = [
@@ -192,11 +369,48 @@ def refresh(conn, stash=None):
             continue
 
         path = whisparr_service.movie_file(movie)
+        size = _file_size(movie)
         if path:
-            if row["status"] in ("done", "importing", "imported"):
-                downloads.update(
-                    conn, row["scene_key"], {"checked_at": now}
+            if row["status"] == "imported":
+                baseline = str(row.get("external_path") or "")
+                changed = bool(
+                    baseline
+                    and (
+                        path != baseline
+                        or (
+                            size
+                            and row.get("external_size")
+                            and size != row.get("external_size")
+                        )
+                    )
                 )
+                if changed and row.get("track_upgrades"):
+                    _upgrade(
+                        conn,
+                        stash,
+                        row,
+                        path,
+                        size,
+                        (row.get("path_from"), row.get("path_to")),
+                        now,
+                        auto_scan,
+                    )
+                    moving = True
+                    continue
+                values = {"checked_at": now}
+                if not baseline:
+                    values.update(
+                        {"external_path": path, "external_size": size}
+                    )
+                downloads.update(conn, row["scene_key"], values)
+                continue
+            if row["status"] in ("done", "importing"):
+                values = {"checked_at": now}
+                if not row.get("external_path"):
+                    values.update(
+                        {"external_path": path, "external_size": size}
+                    )
+                downloads.update(conn, row["scene_key"], values)
                 moving = moving or row["status"] == "importing"
                 continue
             status = "importing" if auto_scan else "done"
@@ -206,6 +420,8 @@ def refresh(conn, stash=None):
                 {
                     "status": status,
                     "content_path": path,
+                    "external_path": path,
+                    "external_size": size,
                     "completed_at": now,
                     "checked_at": now,
                     "error": "",

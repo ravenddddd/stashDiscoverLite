@@ -366,6 +366,19 @@ def generate_flags(stash):
     return {flag: True for flag in GENERATE_FLAGS if node.get(flag) is True}
 
 
+def scan_path(stash, path):
+    """Scan one path and return the scene it answered for, or None.
+
+    The import runs this for the one file it chose; the Whisparr upgrade path
+    uses it for the file Whisparr replaced, so both go through Stash's own
+    scan settings and the same scene lookup.
+    """
+    target = str(path)
+    job_id = _scan(stash, [target], scan_flags(stash))
+    _wait_scan(stash, job_id)
+    return scene_for(scenes_under(stash, target), [target])
+
+
 def _scan(stash, paths, flags):
     payload = dict(flags)
     payload["paths"] = [str(path) for path in paths]
@@ -401,7 +414,7 @@ def _wait_scan(stash, job_id):
 SCENE_FIELDS = (
     "id title code details date production_date director urls organized "
     "studio{id} performers{id} tags{id} "
-    "stash_ids{endpoint stash_id updated_at} files{path duration size}"
+    "stash_ids{endpoint stash_id updated_at} files{id path duration size}"
 )
 
 
