@@ -146,17 +146,14 @@ export function MediaCachePool(props: {
     );
 
   if (!data) {
+    if (loading) return <LoadingIndicator />;
     return (
       <>
-        {loading ? (
-          <LoadingIndicator />
-        ) : (
-          <div className="sdl-stats-empty">
-            <span className="sdl-stats-none">
-              {t("sdl.settings.cache.unavailable")}
-            </span>
-          </div>
-        )}
+        <div className="sdl-stats-empty">
+          <span className="sdl-stats-none">
+            {t("sdl.settings.cache.unavailable")}
+          </span>
+        </div>
         {budgetRow}
       </>
     );
