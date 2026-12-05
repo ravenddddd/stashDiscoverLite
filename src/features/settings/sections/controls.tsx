@@ -1,3 +1,4 @@
+// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 import { React } from "@/ui/react";
 import { FormControl, FormSwitch } from "@/native/stash";
 
@@ -37,28 +38,6 @@ export function Switch(props: {
       checked={props.checked}
       disabled={props.disabled}
       onChange={() => props.onChange(!props.checked)}
-    />
-  );
-}
-
-export function TextSetting(props: {
-  value: string;
-  secret?: boolean;
-  onApply: (value: string) => void;
-}): unknown {
-  const [text, setText] = React.useState(props.value);
-  React.useEffect(() => {
-    setText(props.value);
-  }, [props.value]);
-  return (
-    <FormControl
-      className="input-control"
-      type={props.secret ? "password" : "text"}
-      value={text}
-      onChange={(event: Event) => {
-        setText((event.target as HTMLInputElement).value);
-      }}
-      onBlur={() => props.onApply(text.trim())}
     />
   );
 }
