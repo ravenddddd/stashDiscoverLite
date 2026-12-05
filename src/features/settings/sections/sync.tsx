@@ -191,7 +191,10 @@ export function SyncSection(): unknown {
   const rangeDays = storedDays > 0 ? storedDays : 30;
 
   return (
-    <SettingSection heading={t("dp.settings.section.sync")} sub={t("dp.settings.section.syncHint")}>
+    <SettingSection
+      heading={t("dp.settings.section.sync")}
+      sub={t("dp.settings.section.syncHint")}
+    >
       <Setting
         heading={t("dp.sync.lastSync")}
         sub={

@@ -11,8 +11,8 @@
   },
   "scripts": {
     "lint": "biome lint --error-on-warnings",
-    "format": "biome format --write",
-    "format:check": "biome format",
+    "format": "biome format --write && node tools/sort-messages.mjs",
+    "format:check": "biome format && node tools/sort-messages.mjs --check",
     "typecheck": "tsc --noEmit",
     "build": "node build.mjs",
     "test:unit": "vitest run",

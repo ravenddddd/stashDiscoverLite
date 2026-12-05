@@ -264,7 +264,9 @@ export function WhisparrDialog(props: {
         <ModalBody>
           <div ref={setMenuHost} className="sdl-dialog-form">
             <div className="sdl-dialog-field">
-              <label htmlFor="sdl-wr-url">{t("dp.settings.whisparr.url")}</label>
+              <label htmlFor="sdl-wr-url">
+                {t("dp.settings.whisparr.url")}
+              </label>
               <FormControl
                 id="sdl-wr-url"
                 className="input-control"
@@ -275,7 +277,9 @@ export function WhisparrDialog(props: {
               />
             </div>
             <div className="sdl-dialog-field">
-              <label htmlFor="sdl-wr-key">{t("dp.settings.whisparr.key")}</label>
+              <label htmlFor="sdl-wr-key">
+                {t("dp.settings.whisparr.key")}
+              </label>
               <FormControl
                 id="sdl-wr-key"
                 className="input-control"

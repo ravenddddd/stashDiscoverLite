@@ -281,9 +281,7 @@ export function DownloaderDialog(props: {
         <Button
           variant="primary"
           disabled={!canSave}
-          title={
-            canSave ? undefined : t("dp.settings.general.saveNeedsTest")
-          }
+          title={canSave ? undefined : t("dp.settings.general.saveNeedsTest")}
           onClick={() => {
             if (!keys) return;
             const patch: Record<string, unknown> = {

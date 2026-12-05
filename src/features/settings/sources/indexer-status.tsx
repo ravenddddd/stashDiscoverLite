@@ -71,7 +71,9 @@ export function IndexerStatus(props: {
         props.manual === false ? undefined : t("dp.settings.general.checkNow")
       }
       pausedLabel={
-        props.manual === false ? undefined : t("dp.settings.general.checkPaused")
+        props.manual === false
+          ? undefined
+          : t("dp.settings.general.checkPaused")
       }
       failWhenPaused={props.manual === false}
       onResult={(result, manual) => {
