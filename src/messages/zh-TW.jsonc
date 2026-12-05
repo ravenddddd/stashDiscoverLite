@@ -75,8 +75,6 @@
   "dp.download.labelsField": "標籤",
   "dp.download.labelsFieldHint": "逗號分隔，可留空；寫入下載器的標籤。",
   "dp.download.tagsPick": "選擇標籤",
-  "dp.download.showChooser": "下載時顯示策略選項",
-  "dp.download.showChooserHint": "關閉後下載按鈕旁的箭頭不再顯示。",
   "dp.download.pushTitle": "下載",
   "dp.download.pushHint": "選擇這次下載使用的策略。",
   "dp.download.download": "下載",

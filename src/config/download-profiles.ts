@@ -6,12 +6,8 @@
  * reader edits it. The backend resolves the same way; this side only decides
  * what the settings dialog and the push dialog show and send.
  */
-import {
-  settingJson,
-  settingText,
-  settingValue,
-} from "@/config/settings-registry";
-import { DOWNLOADER_IDS, downloaderSpec } from "./downloaders";
+import { settingText, settingValue } from "@/config/settings-registry";
+import { downloaderSpec } from "./downloaders";
 
 export const BUILTIN_ID = "default";
 
@@ -161,41 +157,6 @@ export function downloadProfiles(
   const base = saved ? { ...saved, builtin: true } : builtinProfile(settings);
   if (!base) return [];
   return [base, ...stored.filter((profile) => profile.id !== BUILTIN_ID)];
-}
-
-/**
- * Whether the push button shows its policy arrow, for one downloader.
- *
- * Stored as a map so the two downloaders keep their own answer; unset reads
- * as showing the arrow.
- */
-export function showChooserFor(
-  settings: Record<string, unknown> | null,
-  provider: string
-): boolean {
-  const raw = settingJson<unknown>(settings, "downloadShowChooser");
-  if (!raw || typeof raw !== "object") return true;
-  const value = (raw as Record<string, unknown>)[provider];
-  return typeof value === "boolean" ? value : true;
-}
-
-/** The same map with one downloader's answer replaced. */
-export function withShowChooser(
-  settings: Record<string, unknown> | null,
-  provider: string,
-  on: boolean
-): Record<string, boolean> {
-  const raw = settingJson<unknown>(settings, "downloadShowChooser");
-  // Seed every known provider from the current answer, then replace the one
-  // being edited.
-  const map: Record<string, boolean> =
-    raw && typeof raw === "object"
-      ? { ...(raw as Record<string, boolean>) }
-      : Object.fromEntries(
-          DOWNLOADER_IDS.map((id) => [id, showChooserFor(settings, id)])
-        );
-  map[provider] = on;
-  return map;
 }
 
 /** One policy as the JSON setting stores it. */

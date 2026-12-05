@@ -79,8 +79,6 @@
   "dp.download.labelsField": "Labels",
   "dp.download.labelsFieldHint": "Comma separated, optional; written as the client's labels.",
   "dp.download.tagsPick": "Choose tags",
-  "dp.download.showChooser": "Show policy options when downloading",
-  "dp.download.showChooserHint": "Off hides the arrow beside the download button.",
   "dp.download.pushTitle": "Download",
   "dp.download.pushHint": "The policy this download uses.",
   "dp.download.download": "Download",

@@ -75,8 +75,6 @@
   "dp.download.labelsField": "ラベル",
   "dp.download.labelsFieldHint": "カンマ区切り、空でも可。クライアントのラベルとして書き込みます。",
   "dp.download.tagsPick": "タグを選択",
-  "dp.download.showChooser": "ダウンロード時にポリシー選択を表示",
-  "dp.download.showChooserHint": "オフにするとダウンロードボタン横の矢印が消えます。",
   "dp.download.pushTitle": "ダウンロード",
   "dp.download.pushHint": "このダウンロードで使うポリシー。",
   "dp.download.download": "ダウンロード",

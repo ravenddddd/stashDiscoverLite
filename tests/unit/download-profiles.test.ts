@@ -9,9 +9,7 @@ import {
   downloadProfiles,
   profileRecord,
   resolveDownloadProfile,
-  showChooserFor,
   storedDownloadProfiles,
-  withShowChooser,
 } from "@/config/download-profiles";
 
 const SOURCE = "https://javstash.org/graphql";
@@ -70,22 +68,6 @@ describe("download profiles", () => {
       resolveDownloadProfile({ ...map, downloaderType: "qbittorrent" }, SOURCE)
         .profile?.id
     ).toBe("qb");
-  });
-
-  it("keeps the chooser switch per downloader", () => {
-    const map = {
-      ...settings([]),
-      downloadShowChooser: JSON.stringify({
-        qbittorrent: true,
-        transmission: false,
-      }),
-    };
-    expect(showChooserFor(map, "qbittorrent")).toBe(true);
-    expect(showChooserFor(map, "transmission")).toBe(false);
-    expect(withShowChooser(map, "transmission", true)).toEqual({
-      qbittorrent: true,
-      transmission: true,
-    });
   });
 
   it("round-trips a record with its provider", () => {

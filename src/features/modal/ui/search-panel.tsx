@@ -34,7 +34,6 @@ import {
   downloadProfiles,
   providerOf,
   resolveDownloadProfile,
-  showChooserFor,
 } from "@/config/download-profiles";
 import { relativeAge } from "@/lib/dates";
 import { integrationsOf } from "@/config/integrations";
@@ -279,7 +278,6 @@ function PushButton(props: {
   );
   const [choosing, setChoosing] = React.useState(false);
   const settings = usePluginSettings();
-  const showChooser = showChooserFor(settings, providerOf(settings));
   const profiles = downloadProfiles(settings);
   const resolved = resolveDownloadProfile(
     settings,
@@ -356,17 +354,15 @@ function PushButton(props: {
             <Icon icon={faDownload} />
           </Button>
         </Tip>
-        {showChooser ? (
-          <Button
-            size="sm"
-            variant={variant}
-            className="sdl-push-caret"
-            aria-label={t("dp.download.pushTitle")}
-            onClick={() => setChoosing(true)}
-          >
-            ▾
-          </Button>
-        ) : null}
+        <Button
+          size="sm"
+          variant={variant}
+          className="sdl-push-caret"
+          aria-label={t("dp.download.pushTitle")}
+          onClick={() => setChoosing(true)}
+        >
+          ▾
+        </Button>
       </span>
       {choosing ? (
         <DownloadChoiceDialog

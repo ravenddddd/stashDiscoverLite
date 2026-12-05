@@ -32,9 +32,7 @@ import {
   downloadProfiles,
   profileRecord,
   providerOf,
-  showChooserFor,
   storedDownloadProfiles,
-  withShowChooser,
   type DownloadProfile,
 } from "@/config/download-profiles";
 import { downloaderSpec } from "@/config/downloaders";
@@ -70,27 +68,9 @@ function copies(list: readonly DownloadProfile[]): DownloadProfile[] {
 
 export function DownloadPoliciesSetting(): unknown {
   const { settings, loaded, save } = useSettingsForm();
-  const provider = providerOf(settings);
   const [open, setOpen] = React.useState(false);
   return (
     <>
-      <Setting
-        heading={t("dp.download.showChooser")}
-        sub={t("dp.download.showChooserHint")}
-      >
-        {loaded ? (
-          <Switch
-            id="sdl-download-show-chooser"
-            checked={showChooserFor(settings, provider)}
-            onChange={(on) =>
-              save(
-                "downloadShowChooser",
-                JSON.stringify(withShowChooser(settings, provider, on))
-              )
-            }
-          />
-        ) : null}
-      </Setting>
       <Setting
         heading={t("dp.download.policies")}
         sub={t("dp.download.policiesHint")}
