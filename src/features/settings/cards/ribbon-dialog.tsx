@@ -49,7 +49,7 @@ export function CardRibbonSetting(props: {
     <>
       <Setting
         heading={t("sdl.settings.browsing.cardRibbon")}
-        sub={t("sdl.settings.browsing.cardRibbonHint")}
+        sub={t("sdl.settings.browsing.cardRibbon.hint")}
       >
         <Button
           variant="secondary"
@@ -121,6 +121,7 @@ function CardRibbonDialog(props: {
         <ModalTitle>{t("sdl.settings.browsing.cardRibbon")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
+        <p>{t("sdl.settings.browsing.cardRibbon.hint")}</p>
         <div className="sdl-drag-list is-stacked" ref={hostRef}>
           {entries.map((entry) => (
             <div
@@ -130,7 +131,6 @@ function CardRibbonDialog(props: {
             >
               <span
                 className="sdl-drag-grip sdl-ribbon-grip"
-                title={t("sdl.settings.browsing.cardRibbonDrag")}
                 aria-hidden="true"
               >
                 <Icon icon={faGripVertical} />

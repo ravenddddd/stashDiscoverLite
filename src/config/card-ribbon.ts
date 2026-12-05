@@ -41,11 +41,11 @@ export const RIBBON_LABEL: Record<RibbonKind, string> = {
 
 /** One line under each name in the dialog, in Stash's settings-row shape. */
 export const RIBBON_SUB: Record<RibbonKind, string> = {
-  preview: "sdl.settings.browsing.cardRibbonSub.preview",
-  wanted: "sdl.settings.browsing.cardRibbonSub.wanted",
-  ignored: "sdl.settings.browsing.cardRibbonSub.ignored",
-  owned: "sdl.settings.browsing.cardRibbonSub.owned",
-  rank: "sdl.settings.browsing.cardRibbonSub.rank",
+  preview: "sdl.settings.browsing.cardRibbon.sub.preview",
+  wanted: "sdl.settings.browsing.cardRibbon.sub.wanted",
+  ignored: "sdl.settings.browsing.cardRibbon.sub.ignored",
+  owned: "sdl.settings.browsing.cardRibbon.sub.owned",
+  rank: "sdl.settings.browsing.cardRibbon.sub.rank",
 };
 
 export const DEFAULT_CARD_RIBBON: readonly RibbonEntry[] = settingDefault(

@@ -288,7 +288,7 @@ export function PluginSettingsSection(): unknown {
       {/* How the plugin reads: the lists' opening filters, what a mark does,
           and the two layouts the pages draw from. */}
       <SettingSection heading={t("sdl.settings.section.browsing")}>
-        <Setting heading={t("sdl.settings.browsing.sceneDefaults")}>
+        <Setting heading={t("sdl.settings.browsing.defaults.scene")}>
           {/* One row of scene defaults: the unreleased toggle, the read source
             and the scene filter's default state. */}
           {loaded ? (
@@ -351,7 +351,7 @@ export function PluginSettingsSection(): unknown {
             </span>
           ) : null}
         </Setting>
-        <Setting heading={t("sdl.settings.browsing.performerDefaults")}>
+        <Setting heading={t("sdl.settings.browsing.defaults.performer")}>
           {/* The performers page's two filters, one row: the gender bucket
             and the other-genders switch, then the library switch. */}
           {loaded ? (
