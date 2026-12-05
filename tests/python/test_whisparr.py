@@ -477,6 +477,32 @@ class PushTest(unittest.TestCase):
             )
         self.assertEqual(caught.exception.code, "whisparr.mappingMissing")
 
+    def test_the_push_dialog_overrides_one_push(self):
+        result = self.run_push(
+            root="/stash/incoming",
+            stash_path="/data/Downloads/incoming",
+            quality_profile_id="2",
+            movie_tags=json.dumps(["4"]),
+            group_id="",
+            group_name="",
+            tag_ids=json.dumps(["12"]),
+        )
+        self.assertEqual(result["state"], "requested")
+        add = next(
+            data
+            for method, url, data in self.requests
+            if method == "POST" and url.endswith("/api/v3/movie")
+        )
+        payload = json.loads(add)
+        self.assertEqual(payload["rootFolderPath"], "/stash/incoming")
+        self.assertEqual(payload["qualityProfileId"], 2)
+        self.assertEqual(payload["tags"], [4])
+        row = self.row()
+        self.assertEqual(row["path_from"], "/stash/incoming")
+        self.assertEqual(row["path_to"], "/data/Downloads/incoming")
+        self.assertEqual(row["group_id"], "")
+        self.assertEqual(json.loads(row["tag_ids"]), [12])
+
     def test_reusing_a_movie_adds_only_the_missing_tags(self):
         movie = {"id": 9, "hasFile": False, "tags": [1]}
         with mock.patch.object(

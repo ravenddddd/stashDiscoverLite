@@ -1610,6 +1610,7 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
    and a row list for repeatable records. Shared by the plugin's settings
    dialogs rather than owned by one of them. */
 .sdl-dialog-form { display: flex; flex-direction: column; gap: 12px; }
+.sdl-dialog-hint { margin: 0; color: var(--sdl-muted); font-size: 12.5px; }
 .sdl-dialog-field {
   display: grid; grid-template-columns: 128px 1fr; gap: 10px;
   align-items: center;

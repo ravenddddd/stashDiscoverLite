@@ -1,0 +1,239 @@
+// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
+/**
+ * "Push to Whisparr": the one-push overrides for a StashDB scene.
+ *
+ * The main action uses the saved settings. This dialog is the manual override:
+ * which root mapping the movie lands under, the quality profile, the tags the
+ * movie carries inside Whisparr, and the Stash group and tags an import adds.
+ * The options come from the same connection check the settings dialog uses,
+ * so what the reader picks is what Whisparr already knows.
+ */
+import { pluginErrorMessage, serverText } from "@/api/plugin-op";
+import {
+  whisparrCheck,
+  type WhisparrCheck,
+  type WhisparrPushOverrides,
+} from "@/api/whisparr";
+import { settingText } from "@/config/settings-registry";
+import {
+  whisparrMovieTagIds,
+  whisparrRoots,
+  whisparrStashTagIds,
+} from "@/config/whisparr";
+import { useImportOptions } from "@/ui/use-import-options";
+import { t } from "@/lib/i18n";
+import {
+  Button,
+  FormControl,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+} from "@/native/stash";
+import { MultiSelect, type MultiOption } from "@/ui/multi-select";
+import { React } from "@/ui/react";
+
+export function WhisparrPushChoice(props: {
+  settings: Record<string, unknown> | null;
+  onClose(): void;
+  onPush(overrides: WhisparrPushOverrides): void;
+}): unknown {
+  const settings = props.settings;
+  const savedRoots = React.useMemo(() => whisparrRoots(settings), [settings]);
+  const savedProfile = settingText(settings, "whisparrQualityProfileId");
+  const savedMovieTags = React.useMemo(
+    () => whisparrMovieTagIds(settings),
+    [settings]
+  );
+  const savedGroupId = settingText(settings, "whisparrGroupId");
+  const savedGroupName = settingText(settings, "whisparrGroupName");
+  const savedStashTags = React.useMemo(
+    () => whisparrStashTagIds(settings),
+    [settings]
+  );
+
+  const [rootIndex, setRootIndex] = React.useState(0);
+  const [profileId, setProfileId] = React.useState(savedProfile);
+  const [movieTags, setMovieTags] = React.useState<string[]>(savedMovieTags);
+  const [groupId, setGroupId] = React.useState(savedGroupId);
+  const [groupName, setGroupName] = React.useState(savedGroupName);
+  const [stashTags, setStashTags] = React.useState<string[]>(savedStashTags);
+  const [check, setCheck] = React.useState<WhisparrCheck | null>(null);
+  const [checking, setChecking] = React.useState(true);
+  const [failure, setFailure] = React.useState("");
+  const [menuHost, setMenuHost] = React.useState<HTMLDivElement | null>(null);
+  const { groups, groupOptions, tagOptions } = useImportOptions();
+
+  React.useEffect(() => {
+    whisparrCheck({
+      url: settingText(settings, "whisparrUrl"),
+      apiKey: settingText(settings, "whisparrApiKey"),
+      qualityProfileId: savedProfile,
+      roots: savedRoots,
+    })
+      .then((result) => {
+        setCheck(result);
+        if (result.state !== "ok") {
+          setFailure(
+            [serverText(result.detail), serverText(result.hint)]
+              .filter(Boolean)
+              .join(" · ")
+          );
+        }
+      })
+      .catch((error: unknown) => setFailure(pluginErrorMessage(error)))
+      .finally(() => setChecking(false));
+  }, [settings, savedProfile, savedRoots]);
+
+  const profiles = Array.isArray(check?.quality_profiles)
+    ? check.quality_profiles
+    : [];
+  const whisparrTags = Array.isArray(check?.tags) ? check.tags : [];
+
+  const profileOptions: Array<[string, string]> = profiles.map((entry) => [
+    String(entry.id),
+    entry.name || String(entry.id),
+  ]);
+  if (profileId && !profileOptions.some(([value]) => value === profileId)) {
+    profileOptions.unshift([profileId, profileId]);
+  }
+  const movieTagOptions: MultiOption[] = whisparrTags.map((entry) => ({
+    id: String(entry.id),
+    name: entry.label,
+  }));
+  const rootOptions = savedRoots.map(
+    (entry, index) =>
+      [
+        String(index),
+        index === 0
+          ? `${entry.root}（${t("dp.settings.whisparrDefaultTag")}）`
+          : entry.root,
+      ] as [string, string]
+  );
+  const root = savedRoots[rootIndex] ?? savedRoots[0];
+
+  const restore = (): void => {
+    setRootIndex(0);
+    setProfileId(savedProfile);
+    setMovieTags([...savedMovieTags]);
+    setGroupId(savedGroupId);
+    setGroupName(savedGroupName);
+    setStashTags([...savedStashTags]);
+  };
+
+  return (
+    <Modal
+      show
+      onHide={props.onClose}
+      centered
+      className="sdl-whisparr-choice sdl-stacked-dialog"
+    >
+      <ModalHeader closeButton closeLabel={t("dp.download.close")}>
+        <ModalTitle>{t("dp.whisparr.push")}</ModalTitle>
+      </ModalHeader>
+      <ModalBody>
+        <div ref={setMenuHost} className="sdl-dialog-form">
+          <p className="sdl-dialog-hint">{t("dp.whisparr.pushHint")}</p>
+          <div className="sdl-dialog-field">
+            <label>{t("dp.settings.whisparrRoot")}</label>
+            <FormControl
+              as="select"
+              className="input-control"
+              value={String(rootIndex)}
+              onChange={(event: Event) =>
+                setRootIndex(Number((event.target as HTMLSelectElement).value))
+              }
+            >
+              {rootOptions.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </FormControl>
+          </div>
+          <div className="sdl-dialog-field">
+            <label>{t("dp.settings.whisparrProfile")}</label>
+            <FormControl
+              as="select"
+              className="input-control"
+              value={profileId}
+              onChange={(event: Event) =>
+                setProfileId((event.target as HTMLSelectElement).value)
+              }
+            >
+              {profileOptions.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </FormControl>
+          </div>
+          <div className="sdl-dialog-field">
+            <label>{t("dp.settings.whisparrMovieTags")}</label>
+            <MultiSelect
+              options={movieTagOptions}
+              value={movieTags}
+              onChange={setMovieTags}
+              placeholder={t("dp.download.tagsPick")}
+              portalTarget={menuHost}
+            />
+          </div>
+          <div className="sdl-dialog-field">
+            <label>{t("dp.download.group")}</label>
+            <MultiSelect
+              options={groupOptions}
+              value={groupId ? [groupId] : []}
+              limit={1}
+              portalTarget={menuHost}
+              onChange={(next) => {
+                const id = next[next.length - 1] ?? "";
+                setGroupId(id);
+                setGroupName(
+                  groups.find((group) => group.id === id)?.name ?? ""
+                );
+              }}
+              placeholder={t("dp.download.groupPick")}
+            />
+          </div>
+          <div className="sdl-dialog-field">
+            <label>{t("dp.download.importTags")}</label>
+            <MultiSelect
+              options={tagOptions}
+              value={stashTags}
+              onChange={setStashTags}
+              placeholder={t("dp.download.tagsPick")}
+              portalTarget={menuHost}
+            />
+          </div>
+          {failure ? <div className="text-danger">{failure}</div> : null}
+        </div>
+      </ModalBody>
+      <ModalFooter>
+        <Button variant="secondary" className="mr-auto" onClick={restore}>
+          {t("dp.whisparr.restoreDefaults")}
+        </Button>
+        <Button variant="secondary" onClick={props.onClose}>
+          {t("dp.download.cancel")}
+        </Button>
+        <Button
+          variant="primary"
+          disabled={checking || !!failure || !root}
+          onClick={() =>
+            props.onPush({
+              root: root?.root ?? "",
+              stashPath: root?.stashPath ?? "",
+              qualityProfileId: profileId,
+              movieTags,
+              groupId,
+              groupName,
+              tagIds: stashTags,
+            })
+          }
+        >
+          {t("dp.whisparr.pushConfirm")}
+        </Button>
+      </ModalFooter>
+    </Modal>
+  );
+}

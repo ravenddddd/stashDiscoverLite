@@ -10,7 +10,6 @@
  * Whisparr until an import runs.
  */
 import Sortable from "sortablejs";
-import { callGQL } from "@/api/stash";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrCheck, type WhisparrCheck } from "@/api/whisparr";
 import {
@@ -21,6 +20,7 @@ import {
   type WhisparrRoot,
 } from "@/config/whisparr";
 import { settingText } from "@/config/settings-registry";
+import { useImportOptions } from "@/ui/use-import-options";
 import { t } from "@/lib/i18n";
 import {
   Badge,
@@ -40,22 +40,10 @@ import { PathPicker } from "./sources/path-picker";
 import { Select } from "./sections/controls";
 import { toastWhisparrFailure } from "./whisparr-toast";
 
-interface GroupRow {
-  id: string;
-  name: string;
-  date?: string | null;
-  front_image_path?: string | null;
-  studio?: { name?: string } | null;
-}
-
 /** A draft row needs a stable key for React while Sortable moves the nodes. */
 interface DraftRoot extends WhisparrRoot {
   key: string;
 }
-
-const GROUPS_QUERY =
-  "query{findGroups(filter:{per_page:-1}){groups{id name date front_image_path studio{name}}}}";
-const TAGS_QUERY = "query{findTags(filter:{per_page:-1}){tags{id name}}}";
 
 /** The select's options with a placeholder, so an unset value is not drawn as
  * the first entry — HTML shows the first option whenever the value matches
@@ -107,8 +95,7 @@ export function WhisparrDialog(props: {
   const [check, setCheck] = React.useState<WhisparrCheck | null>(null);
   const [testing, setTesting] = React.useState(false);
   const [checkedKey, setCheckedKey] = React.useState("");
-  const [groups, setGroups] = React.useState<GroupRow[]>([]);
-  const [tags, setTags] = React.useState<GroupRow[]>([]);
+  const { groups, groupOptions, tagOptions } = useImportOptions();
   const [picking, setPicking] = React.useState<number | null>(null);
   const [menuHost, setMenuHost] = React.useState<HTMLDivElement | null>(null);
   const hostRef = React.useRef<HTMLDivElement | null>(null);
@@ -175,23 +162,6 @@ export function WhisparrDialog(props: {
     void run();
   }, [run]);
 
-  React.useEffect(() => {
-    let live = true;
-    callGQL<{ findGroups?: { groups?: GroupRow[] } }>(GROUPS_QUERY)
-      .then((data) => {
-        if (live) setGroups(data?.findGroups?.groups ?? []);
-      })
-      .catch(() => undefined);
-    callGQL<{ findTags?: { tags?: GroupRow[] } }>(TAGS_QUERY)
-      .then((data) => {
-        if (live) setTags(data?.findTags?.tags ?? []);
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
-
   const profiles = Array.isArray(check?.quality_profiles)
     ? check.quality_profiles
     : [];
@@ -227,19 +197,6 @@ export function WhisparrDialog(props: {
     id: String(entry.id),
     name: entry.label,
   }));
-  const groupOptions: MultiOption[] = groups.map((group) => ({
-    id: group.id,
-    name: group.name,
-    image: group.front_image_path || undefined,
-    details: [group.studio?.name, group.date].filter((line): line is string =>
-      Boolean(line)
-    ),
-  }));
-  const tagOptions: MultiOption[] = tags.map((tag) => ({
-    id: tag.id,
-    name: tag.name,
-  }));
-
   const usedRoots = (index: number): Set<string> =>
     new Set(
       roots.map((entry, at) => (at === index ? "" : entry.root)).filter(Boolean)

@@ -65,20 +65,43 @@ export interface WhisparrPushResult {
   tracked?: boolean;
 }
 
+/** What one push may override from the saved Whisparr settings. */
+export interface WhisparrPushOverrides {
+  root: string;
+  stashPath: string;
+  qualityProfileId: string;
+  movieTags: string[];
+  groupId: string;
+  groupName: string;
+  tagIds: string[];
+}
+
 /** Hand one StashDB scene to Whisparr: add or reuse the movie, then search. */
 export function whisparrPush(input: {
   endpoint: string;
   sceneId: string;
   title: string;
   code: string;
+  overrides?: WhisparrPushOverrides;
 }): Promise<WhisparrPushResult> {
-  return runPluginOp<WhisparrPushResult>({
+  const args: Record<string, unknown> = {
     mode: "push_whisparr",
     endpoint: input.endpoint,
     scene_id: input.sceneId,
     title: input.title,
     code: input.code,
-  });
+  };
+  const overrides = input.overrides;
+  if (overrides) {
+    args.root = overrides.root;
+    args.stash_path = overrides.stashPath;
+    args.quality_profile_id = overrides.qualityProfileId;
+    args.movie_tags = JSON.stringify(overrides.movieTags);
+    args.group_id = overrides.groupId;
+    args.group_name = overrides.groupName;
+    args.tag_ids = JSON.stringify(overrides.tagIds);
+  }
+  return runPluginOp<WhisparrPushResult>(args);
 }
 
 export type WhisparrAction = "cancel" | "retry" | "track" | "untrack";

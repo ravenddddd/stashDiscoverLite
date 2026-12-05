@@ -261,6 +261,32 @@ def push(ctx):
     cfg = ctx.config or {}
     whisparr_service.require_enabled(cfg)
     saved = _saved(cfg)
+    # The push dialog may override this one push; an absent argument keeps
+    # the saved value, an empty one is a real choice (no group, no tags).
+    root_arg = ctx.raw_arg("root", None)
+    stash_arg = ctx.raw_arg("stash_path", None)
+    if root_arg is not None or stash_arg is not None:
+        saved["roots"] = [
+            {
+                "root": str(root_arg or "").strip(),
+                "stash_path": str(stash_arg or "").strip(),
+            }
+        ]
+    profile_arg = ctx.raw_arg("quality_profile_id", None)
+    if profile_arg is not None:
+        saved["profile"] = str(profile_arg).strip()
+    movie_tags_arg = ctx.raw_arg("movie_tags", None)
+    if movie_tags_arg is not None:
+        saved["movie_tags"] = _ids(movie_tags_arg)
+    group_id_arg = ctx.raw_arg("group_id", None)
+    if group_id_arg is not None:
+        saved["group_id"] = str(group_id_arg).strip()
+    group_name_arg = ctx.raw_arg("group_name", None)
+    if group_name_arg is not None:
+        saved["group_name"] = str(group_name_arg).strip()
+    tag_ids_arg = ctx.raw_arg("tag_ids", None)
+    if tag_ids_arg is not None:
+        saved["stash_tags"] = _ids(tag_ids_arg)
     if not saved["profile"]:
         raise PluginError("whisparr.noProfile")
     if not saved["roots"] or not saved["roots"][0]["root"]:

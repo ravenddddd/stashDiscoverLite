@@ -12,18 +12,19 @@
  */
 import { listDownloads, sceneKeyOf, startImport } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
-import { whisparrPush } from "@/api/whisparr";
+import { whisparrPush, type WhisparrPushOverrides } from "@/api/whisparr";
 import {
   isStashDbScene,
   whisparrReady,
   whisparrStatusLabel,
 } from "@/config/whisparr";
 import { t } from "@/lib/i18n";
-import { Button, faCloud, Icon } from "@/native/stash";
+import { Button } from "@/native/stash";
 import { discoverBridge } from "@/stores/discover-bridge";
 import { React } from "@/ui/react";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { modalState } from "../modal-state";
+import { WhisparrPushChoice } from "./whisparr-push-choice";
 
 const DONE_STATUSES = new Set(["done", "error", "cancelled"]);
 
@@ -69,6 +70,7 @@ export function WhisparrAction(): unknown {
     progress: number;
   } | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [choosing, setChoosing] = React.useState(false);
 
   const load = React.useCallback((): void => {
     if (!sceneKey) return;
@@ -87,15 +89,16 @@ export function WhisparrAction(): unknown {
   if (row && row.provider !== "whisparr") return null;
 
   const status = String(row?.status ?? "");
-  const push = (): void => {
+  const push = (overrides?: WhisparrPushOverrides): void => {
     if (busy) return;
     setBusy(true);
-    whisparrPush({
+    const input = {
       endpoint: scene.endpoint,
       sceneId: scene.sceneId,
       title: scene.title,
       code: scene.code,
-    })
+    };
+    whisparrPush(overrides ? { ...input, overrides } : input)
       .then(() => {
         toast(t("dp.whisparr.pushed"));
         load();
@@ -134,18 +137,41 @@ export function WhisparrAction(): unknown {
         : undefined;
 
   return (
-    <Button
-      variant={actionable ? "primary" : "secondary"}
-      className="sdl-whisparr-btn"
-      disabled={busy || !actionable}
-      aria-label={label}
-      title={t("dp.whisparr.actionHint")}
-      onClick={onClick}
-    >
-      <span className="sdl-dp-bico">
-        <Icon icon={faCloud} />
+    <>
+      <span className="sdl-push-split">
+        <Button
+          variant={actionable ? "primary" : "secondary"}
+          className="sdl-whisparr-btn sdl-push-main"
+          disabled={busy || !actionable}
+          aria-label={label}
+          title={t("dp.whisparr.actionHint")}
+          onClick={() => onClick?.()}
+        >
+          <span>{label}</span>
+        </Button>
+        {!row ? (
+          <Button
+            variant="primary"
+            className="sdl-push-caret"
+            disabled={busy}
+            aria-label={t("dp.whisparr.push")}
+            title={t("dp.whisparr.push")}
+            onClick={() => setChoosing(true)}
+          >
+            ▾
+          </Button>
+        ) : null}
       </span>
-      <span>{label}</span>
-    </Button>
+      {choosing ? (
+        <WhisparrPushChoice
+          settings={settings}
+          onClose={() => setChoosing(false)}
+          onPush={(overrides) => {
+            setChoosing(false);
+            push(overrides);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
