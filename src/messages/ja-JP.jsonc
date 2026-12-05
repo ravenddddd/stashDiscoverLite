@@ -530,7 +530,6 @@
   "sdl.settings.integrations.whisparr.remove": "削除",
   "sdl.settings.integrations.whisparr.root": "ルートフォルダ",
   "sdl.settings.integrations.whisparr.statusOff": "オフ",
-  "sdl.settings.integrations.whisparr.tipDirty": "状態：項目が変更されました。保存前に再テストしてください",
   "sdl.settings.integrations.whisparr.tipReason": "理由：{reason}",
   "sdl.settings.integrations.whisparr.url": "Whisparr の URL",
   "sdl.settings.plugin.countIgnoredPerformers": "無視した出演者",

@@ -534,7 +534,6 @@
   "sdl.settings.integrations.whisparr.remove": "Remove",
   "sdl.settings.integrations.whisparr.root": "Root folder",
   "sdl.settings.integrations.whisparr.statusOff": "Off",
-  "sdl.settings.integrations.whisparr.tipDirty": "State: fields changed; test again before saving",
   "sdl.settings.integrations.whisparr.tipReason": "Reason: {reason}",
   "sdl.settings.integrations.whisparr.url": "Whisparr URL",
   "sdl.settings.plugin.countIgnoredPerformers": "Ignored performers",

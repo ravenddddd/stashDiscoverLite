@@ -78,14 +78,16 @@ export function whisparrReady(
 }
 
 /**
- * The status badge's tooltip: the last answer's content, or why it is stale.
- * One line per label, so the Bootstrap tooltip needs `white-space: pre-line`.
+ * The status badge's tooltip: the last answer's content. While the fields
+ * changed it stays empty, like the downloader and indexer dialogs: the badge
+ * already says Not tested. One line per label, so the Bootstrap tooltip needs
+ * `white-space: pre-line`.
  */
 export function whisparrCheckTip(
   check: WhisparrCheck | null,
   stale: boolean
 ): string {
-  if (stale) return t("sdl.settings.integrations.whisparr.tipDirty");
+  if (stale) return "";
   if (!check) return "";
   if (check.state === "ok") {
     return t("sdl.settings.integrations.general.versionTip", {

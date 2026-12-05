@@ -109,9 +109,7 @@ describe("the Whisparr status tooltip", () => {
     expect(whisparrCheckTip(OK as never, false)).toBe(
       "Version: Whisparr 3.6.6"
     );
-    expect(whisparrCheckTip(null, true)).toBe(
-      "State: fields changed; test again before saving"
-    );
+    expect(whisparrCheckTip(null, true)).toBe("");
     expect(
       whisparrCheckTip(
         {

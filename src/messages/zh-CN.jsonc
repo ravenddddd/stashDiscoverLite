@@ -530,7 +530,6 @@
   "sdl.settings.integrations.whisparr.remove": "移除",
   "sdl.settings.integrations.whisparr.root": "根目录",
   "sdl.settings.integrations.whisparr.statusOff": "已关闭",
-  "sdl.settings.integrations.whisparr.tipDirty": "状态：字段已修改，保存前请重新测试连接",
   "sdl.settings.integrations.whisparr.tipReason": "原因：{reason}",
   "sdl.settings.integrations.whisparr.url": "Whisparr 地址",
   "sdl.settings.plugin.countIgnoredPerformers": "忽略的演员",
