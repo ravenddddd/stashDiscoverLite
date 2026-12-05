@@ -11,6 +11,7 @@ The values in the payload win over the saved settings: a field that was just
 edited is what the reader expects to be tested.
 """
 
+import json
 import os
 import time
 import urllib.parse
@@ -18,7 +19,7 @@ import urllib.parse
 from ..core import settings as settings_service
 from ..core.errors import PluginError
 from ..core.messages import message
-from ..services import downloader, downloads_poll, importer, profiles
+from ..services import downloads_poll, importer
 from ..services import whisparr as whisparr_service
 from ..store import db, downloads, fields, schema
 
@@ -30,6 +31,52 @@ _HINTS = {
 }
 
 
+def _roots(raw):
+    """The configured root → Stash path mappings, in their saved order.
+
+    The first one is the default the push uses; the rest exist so a file under
+    any Whisparr root can be translated back to a Stash path.
+    """
+    data = raw
+    if isinstance(raw, str):
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = []
+    if not isinstance(data, list):
+        return []
+    roots = []
+    for entry in data:
+        if not isinstance(entry, dict):
+            continue
+        root = str(entry.get("root") or "").strip()
+        stash_path = str(
+            entry.get("stashPath") or entry.get("stash_path") or ""
+        ).strip()
+        if root or stash_path:
+            roots.append({"root": root, "stash_path": stash_path})
+    return roots
+
+
+def _ids(raw):
+    """A stored id list as Whisparr spells ids (ints where they are numeric)."""
+    data = raw
+    if isinstance(raw, str):
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            data = []
+    if not isinstance(data, list):
+        return []
+    ids = []
+    for value in data:
+        found = _profile_id(value)
+        if found == "" or found in ids:
+            continue
+        ids.append(found)
+    return ids
+
+
 def _values(ctx):
     cfg = ctx.config or {}
 
@@ -37,12 +84,14 @@ def _values(ctx):
         raw = ctx.raw_arg(name, None)
         return str(raw or "") if raw is not None else str(cfg.get(key) or "")
 
+    roots = ctx.raw_arg("roots", None)
+    if roots is None:
+        roots = cfg.get("whisparrRoots")
     return {
         "url": pick("url", "whisparrUrl").strip(),
         "key": pick("api_key", "whisparrApiKey").strip(),
         "profile": pick("quality_profile_id", "whisparrQualityProfileId").strip(),
-        "root": pick("root_folder", "whisparrRootFolder").strip(),
-        "stash_path": pick("stash_path", "whisparrStashPath").strip(),
+        "roots": _roots(roots),
     }
 
 
@@ -77,7 +126,8 @@ def test(ctx):
         "version": "",
         "quality_profiles": [],
         "root_folders": [],
-        "mapping": _mapping(ctx, values["stash_path"]),
+        "tags": [],
+        "mappings": [],
     }
     if not values["url"] or not values["key"]:
         result["detail"] = message("whisparr.missing")
@@ -87,8 +137,9 @@ def test(ctx):
     timeout = DEFAULT_TIMEOUT
     try:
         system = whisparr_service.status(cfg, timeout=timeout)
-        profiles = whisparr_service.quality_profiles(cfg, timeout=timeout)
+        qualities = whisparr_service.quality_profiles(cfg, timeout=timeout)
         roots = whisparr_service.root_folders(cfg, timeout=timeout)
+        labels = whisparr_service.tags(cfg, timeout=timeout)
     except PluginError as exc:
         result["detail"], result["hint"] = _message(exc)
         return result
@@ -96,11 +147,18 @@ def test(ctx):
     result["version"] = version
     result["quality_profiles"] = [
         {"id": entry.get("id"), "name": str(entry.get("name") or "")}
-        for entry in profiles
+        for entry in qualities
     ]
     result["root_folders"] = [
         {"path": str(entry.get("path") or ""), "freeSpace": entry.get("freeSpace")}
         for entry in roots
+    ]
+    result["tags"] = [
+        {
+            "id": entry.get("id"),
+            "label": str(entry.get("label") or entry.get("name") or ""),
+        }
+        for entry in labels
     ]
     if not version.startswith("3."):
         result["detail"] = message(
@@ -117,29 +175,34 @@ def test(ctx):
             "whisparr.profileUnknown", id=values["profile"]
         )
         return result
-    root_paths = {entry["path"] for entry in result["root_folders"]}
-    if not values["root"]:
+    if not values["roots"]:
         result["detail"] = message("whisparr.noRootFolder")
         return result
-    if values["root"] not in root_paths:
-        result["detail"] = message(
-            "whisparr.rootFolderUnknown", path=values["root"]
-        )
-        return result
-    mapping = result["mapping"]
-    if not values["stash_path"]:
-        result["detail"] = message("whisparr.mappingMissing")
-        return result
-    if not mapping["exists"]:
-        result["detail"] = message(
-            "whisparr.mappingMissingPath", path=mapping["path"]
-        )
-        return result
-    if not mapping["in_library"]:
-        result["detail"] = message(
-            "whisparr.mappingNotLibrary", path=mapping["path"]
-        )
-        return result
+    root_paths = {entry["path"] for entry in result["root_folders"]}
+    for entry in values["roots"]:
+        mapping = _mapping(ctx, entry["stash_path"])
+        result["mappings"].append({"root": entry["root"], **mapping})
+        if not entry["root"]:
+            result["detail"] = message("whisparr.noRootFolder")
+            return result
+        if entry["root"] not in root_paths:
+            result["detail"] = message(
+                "whisparr.rootFolderUnknown", path=entry["root"]
+            )
+            return result
+        if not entry["stash_path"]:
+            result["detail"] = message("whisparr.mappingMissing")
+            return result
+        if not mapping["exists"]:
+            result["detail"] = message(
+                "whisparr.mappingMissingPath", path=mapping["path"]
+            )
+            return result
+        if not mapping["in_library"]:
+            result["detail"] = message(
+                "whisparr.mappingNotLibrary", path=mapping["path"]
+            )
+            return result
 
     result["state"] = "ok"
     result["detail"] = message(
@@ -151,8 +214,11 @@ def test(ctx):
 def _saved(cfg):
     return {
         "profile": str(cfg.get("whisparrQualityProfileId") or "").strip(),
-        "root": str(cfg.get("whisparrRootFolder") or "").strip(),
-        "stash_path": str(cfg.get("whisparrStashPath") or "").strip(),
+        "roots": _roots(cfg.get("whisparrRoots")),
+        "movie_tags": _ids(cfg.get("whisparrMovieTagIds")),
+        "group_id": str(cfg.get("whisparrGroupId") or "").strip(),
+        "group_name": str(cfg.get("whisparrGroupName") or "").strip(),
+        "stash_tags": _ids(cfg.get("whisparrTagIds")),
     }
 
 
@@ -165,25 +231,23 @@ def is_stashdb(endpoint):
     return host.lower() == "stashdb.org"
 
 
-def _policy(cfg, endpoint, root, stash_path):
-    """The import half of the policy, with the Whisparr path mapping on top.
+def _policy(saved):
+    """The import half of the policy, resolved once at push time.
 
-    The downloader policy supplies the group and tags an import writes; its
-    own path pair belongs to the downloader namespace, so the Whisparr root →
-    Stash mapping replaces it. Without a configured downloader there are no
-    policies to read, and the import is a plain scan/metadata import.
+    The Whisparr settings own this half: the default root mapping translates
+    the file back to a Stash path, and the group and tags are the import
+    actions configured beside it.
     """
-    chosen = {}
-    provider = downloader.chosen(cfg)
-    if provider in downloader.SPECS:
-        try:
-            chosen = profiles.resolve(cfg, endpoint, None, provider)[0]
-        except PluginError:
-            chosen = {}
-    policy = profiles.row_policy(chosen, "") if chosen else {}
-    policy["pathFrom"] = root
-    policy["pathTo"] = stash_path
-    return policy
+    root = saved["roots"][0]
+    return {
+        "profile": "",
+        "pathFrom": root["root"],
+        "pathTo": root["stash_path"],
+        "groupId": saved["group_id"],
+        "groupName": saved["group_name"],
+        "tagIds": json.dumps(saved["stash_tags"]),
+        "claimTag": "",
+    }
 
 
 def _title(ctx, scene_id):
@@ -199,9 +263,9 @@ def push(ctx):
     saved = _saved(cfg)
     if not saved["profile"]:
         raise PluginError("whisparr.noProfile")
-    if not saved["root"]:
+    if not saved["roots"] or not saved["roots"][0]["root"]:
         raise PluginError("whisparr.noRootFolder")
-    if not saved["stash_path"]:
+    if not saved["roots"][0]["stash_path"]:
         raise PluginError("whisparr.mappingMissing")
 
     endpoint = str(ctx.arg("endpoint", "") or "").strip()
@@ -229,11 +293,13 @@ def push(ctx):
                 "push.alreadyDownloading", status=active["status"]
             )
 
-        policy = _policy(cfg, endpoint, saved["root"], saved["stash_path"])
+        root = saved["roots"][0]
+        policy = _policy(saved)
         movie = whisparr_service.movie_by_stash_id(cfg, scene_id)
         if movie and whisparr_service.movie_file(movie):
             # Whisparr already imported it; only the Stash side is left.
             movie_id = str(movie.get("id") or "")
+            whisparr_service.ensure_tags(cfg, movie, saved["movie_tags"])
             status = "importing" if settings_service.auto_scan(cfg) else "done"
             downloads.record(
                 conn,
@@ -241,7 +307,7 @@ def push(ctx):
                 "whisparr",
                 whisparr_service.base_url(cfg),
                 title,
-                saved["root"],
+                root["root"],
                 status=status,
                 policy=policy,
                 external_id=movie_id,
@@ -265,6 +331,7 @@ def push(ctx):
 
         if movie:
             movie_id = str(movie.get("id") or "")
+            whisparr_service.ensure_tags(cfg, movie, saved["movie_tags"])
         else:
             added = whisparr_service.add_movie(
                 cfg,
@@ -272,8 +339,9 @@ def push(ctx):
                     "title": title,
                     "foreignId": scene_id,
                     "qualityProfileId": _profile_id(saved["profile"]),
-                    "rootFolderPath": saved["root"],
+                    "rootFolderPath": root["root"],
                     "monitored": True,
+                    "tags": saved["movie_tags"],
                     "addOptions": {"searchForMovie": False},
                 },
             )
@@ -293,7 +361,7 @@ def push(ctx):
             "whisparr",
             whisparr_service.base_url(cfg),
             title,
-            saved["root"],
+            root["root"],
             status="requested",
             policy=policy,
             external_id=movie_id,

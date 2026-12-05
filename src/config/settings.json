@@ -124,7 +124,10 @@
       "configured": true
     },
     "whisparrQualityProfileId": { "type": "string", "default": "" },
-    "whisparrRootFolder": { "type": "string", "default": "" },
-    "whisparrStashPath": { "type": "string", "default": "" }
+    "whisparrRoots": { "type": "string", "default": "[]" },
+    "whisparrMovieTagIds": { "type": "string", "default": "[]" },
+    "whisparrGroupId": { "type": "string", "default": "" },
+    "whisparrGroupName": { "type": "string", "default": "" },
+    "whisparrTagIds": { "type": "string", "default": "[]" }
   }
 }

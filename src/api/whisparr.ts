@@ -18,6 +18,18 @@ export interface WhisparrRootFolder {
   freeSpace?: number | null;
 }
 
+export interface WhisparrTag {
+  id: number | string;
+  label: string;
+}
+
+export interface WhisparrMapping {
+  root: string;
+  path: string;
+  exists: boolean;
+  in_library: boolean;
+}
+
 export interface WhisparrCheck {
   state: "ok" | "fail";
   /** A message object (`{code, params}`), as the backend builds it. */
@@ -27,23 +39,22 @@ export interface WhisparrCheck {
   version?: string;
   quality_profiles?: WhisparrProfile[];
   root_folders?: WhisparrRootFolder[];
-  mapping?: { path?: string; exists?: boolean; in_library?: boolean };
+  tags?: WhisparrTag[];
+  mappings?: WhisparrMapping[];
 }
 
 export function whisparrCheck(input: {
   url: string;
   apiKey: string;
   qualityProfileId: string;
-  rootFolder: string;
-  stashPath: string;
+  roots: Array<{ root: string; stashPath: string }>;
 }): Promise<WhisparrCheck> {
   return runPluginOp<WhisparrCheck>({
     mode: "test_whisparr",
     url: input.url,
     api_key: input.apiKey,
     quality_profile_id: input.qualityProfileId,
-    root_folder: input.rootFolder,
-    stash_path: input.stashPath,
+    roots: JSON.stringify(input.roots),
   });
 }
 

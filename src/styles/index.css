@@ -14,6 +14,9 @@ body.sdl-modal-metrics.modal-open {
 :root {
   --sdl-muted: #bfccd6;
   --sdl-line: #394b59;
+  /* Stash's `$secondary`, the background its inputs use; the theme is
+     compiled, so the plugin keeps its own copy rather than reading it. */
+  --sdl-field-bg: #394b59;
   --sdl-card-2: #30404d;
   /* Two tones derived from the text colour: the muted one for secondary
      text, the faint one for rules and borders. currentColor resolves where
@@ -1254,9 +1257,10 @@ body.modal-open .Lightbox { z-index: 1075; }
   border-bottom: 1px solid #000;
 }
 .sdl-source-row.is-off { opacity: 0.55; }
-/* SortableJS marks the row left behind and the row being carried. */
-.sdl-source-row.sdl-source-ghost { opacity: 0.3; }
-.sdl-source-row.sdl-source-chosen {
+/* SortableJS marks the row left behind and the row being carried. The class
+   names are the ones every sortable list passes, not a source-row detail. */
+.sdl-source-ghost { opacity: 0.3; }
+.sdl-source-chosen {
   background-color: rgba(138, 155, 168, 0.12);
   border-radius: 4px;
 }
@@ -1602,8 +1606,41 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   }
 }
 
-.sdl-dp-whisparr-mapping .input-control {
-  width: min(22rem, 55vw);
+/* A generic dialog form: label-left fields, section headers with an action,
+   and a row list for repeatable records. Shared by the plugin's settings
+   dialogs rather than owned by one of them. */
+.sdl-dialog-form { display: flex; flex-direction: column; gap: 12px; }
+.sdl-dialog-field {
+  display: grid; grid-template-columns: 128px 1fr; gap: 10px;
+  align-items: center;
+}
+.sdl-dialog-field > label { margin: 0; }
+.sdl-dialog-section { display: flex; flex-direction: column; gap: 4px; }
+.sdl-dialog-section-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 4px;
+}
+.sdl-dialog-row {
+  display: grid;
+  grid-template-columns: auto minmax(140px, 1fr) auto minmax(170px, 1.15fr) auto auto auto;
+  gap: 8px; align-items: center; padding: 6px 0;
+  border-bottom: 1px solid var(--sdl-line);
+}
+.sdl-dialog-row .input-control { width: 100%; }
+/* Bootstrap repaints a readonly form-control with its light disabled colour;
+   Stash's dark inputs never do that, so keep the normal field background. */
+.sdl-dialog-row .input-control[readonly] {
+  background-color: var(--sdl-field-bg);
+  opacity: 1;
+}
+.sdl-dialog-default { min-width: 3.4em; text-align: center; }
+.sdl-dialog-tip .tooltip-inner { white-space: pre-line; }
+@media (max-width: 640px) {
+  .sdl-dialog-field { grid-template-columns: 1fr; gap: 4px; }
+  .sdl-dialog-row { grid-template-columns: 1fr; gap: 6px; }
+  .sdl-dialog-row .sdl-source-grip,
+  .sdl-dialog-row > .text-muted { display: none; }
+  .sdl-dialog-default { text-align: left; }
 }
 /* The settings statistics: a native heading row, label/value grids, the bare
    bar strip, the collapsible details and the scraper page's table look. */

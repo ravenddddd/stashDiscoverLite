@@ -34,6 +34,7 @@ def routes(extra=None):
             [{"id": 1, "name": "HD"}, {"id": 2, "name": "4K"}],
         ),
         "/rootfolder": (200, [{"path": "/data/whisparr", "freeSpace": 123}]),
+        "/tag": (200, [{"id": 3, "label": "stashdiscover"}]),
     }
     base.update(extra or {})
     return base
@@ -65,13 +66,18 @@ class FakeCtx:
         return default if value is None else value
 
 
+def roots_for(folder, **overrides):
+    entry = {"root": "/data/whisparr", "stashPath": folder}
+    entry.update(overrides)
+    return json.dumps([entry])
+
+
 def ctx_for(folder, **overrides):
     args = {
         "url": ENDPOINT,
         "api_key": "k",
         "quality_profile_id": "1",
-        "root_folder": "/data/whisparr",
-        "stash_path": folder,
+        "roots": roots_for(folder),
     }
     args.update(overrides)
     return FakeCtx(args=args)
@@ -162,7 +168,8 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(
             result["root_folders"][0]["path"], "/data/whisparr"
         )
-        self.assertTrue(result["mapping"]["in_library"])
+        self.assertEqual(result["tags"], [{"id": 3, "label": "stashdiscover"}])
+        self.assertTrue(result["mappings"][0]["in_library"])
 
     def test_a_v2_version_is_refused(self):
         result = self.run_check(
@@ -192,18 +199,26 @@ class CheckTest(unittest.TestCase):
             unknown["detail"]["code"], "whisparr.profileUnknown"
         )
 
-    def test_the_root_folder_must_be_chosen_and_known(self):
-        missing = self.run_check(root_folder="")
+    def test_every_root_folder_must_exist_in_whisparr(self):
+        missing = self.run_check(
+            roots=json.dumps([{"root": "", "stashPath": self.folder.name}])
+        )
         self.assertEqual(missing["detail"]["code"], "whisparr.noRootFolder")
-        unknown = self.run_check(root_folder="/elsewhere")
+        unknown = self.run_check(
+            roots=json.dumps(
+                [{"root": "/elsewhere", "stashPath": self.folder.name}]
+            )
+        )
         self.assertEqual(
             unknown["detail"]["code"], "whisparr.rootFolderUnknown"
         )
 
-    def test_the_mapping_must_exist_and_be_inside_a_library(self):
-        missing = self.run_check(stash_path="")
+    def test_every_mapping_must_have_a_visible_stash_path(self):
+        missing = self.run_check(roots=roots_for(self.folder.name, stashPath=""))
         self.assertEqual(missing["detail"]["code"], "whisparr.mappingMissing")
-        gone = self.run_check(stash_path=self.folder.name + "/missing")
+        gone = self.run_check(
+            roots=roots_for(self.folder.name + "/missing")
+        )
         self.assertEqual(
             gone["detail"]["code"], "whisparr.mappingMissingPath"
         )
@@ -212,6 +227,10 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(
             outside["detail"]["code"], "whisparr.mappingNotLibrary"
         )
+
+    def test_no_mapping_at_all_is_refused_before_any_path_check(self):
+        result = self.run_check(roots="[]")
+        self.assertEqual(result["detail"]["code"], "whisparr.noRootFolder")
 
     def test_a_key_rejection_is_a_failure_with_a_hint(self):
         result = self.run_check(
@@ -242,8 +261,18 @@ class PushTest(unittest.TestCase):
             "whisparrApiKey": "k",
             "whisparrEnabled": True,
             "whisparrQualityProfileId": "1",
-            "whisparrRootFolder": "/stash/archived",
-            "whisparrStashPath": "/data/Downloads/archived",
+            "whisparrRoots": json.dumps(
+                [
+                    {
+                        "root": "/stash/archived",
+                        "stashPath": "/data/Downloads/archived",
+                    }
+                ]
+            ),
+            "whisparrMovieTagIds": json.dumps(["3"]),
+            "whisparrGroupId": "g1",
+            "whisparrGroupName": "JAV",
+            "whisparrTagIds": json.dumps(["11", "12"]),
         }
         cfg.update(overrides)
         return cfg
@@ -273,6 +302,8 @@ class PushTest(unittest.TestCase):
                 return 201, json.dumps({"id": 42, "title": "A scene"}), {}
             if method == "POST" and path == "/command":
                 return 201, json.dumps({"id": 7}), {}
+            if method == "PUT" and path.startswith("/movie/"):
+                return 200, json.dumps(movie or {}), {}
             if path == "/system/status":
                 return 200, json.dumps({"version": "3.6.6"}), {}
             return 404, "", {}
@@ -303,6 +334,7 @@ class PushTest(unittest.TestCase):
         self.assertEqual(payload["qualityProfileId"], 1)
         self.assertEqual(payload["rootFolderPath"], "/stash/archived")
         self.assertTrue(payload["monitored"])
+        self.assertEqual(payload["tags"], [3])
         command = next(
             data
             for method, url, data in self.requests
@@ -320,6 +352,11 @@ class PushTest(unittest.TestCase):
         # The import maps Whisparr's root onto the Stash spelling.
         self.assertEqual(row["path_from"], "/stash/archived")
         self.assertEqual(row["path_to"], "/data/Downloads/archived")
+        # The import actions come from the Whisparr settings, not a downloader
+        # policy.
+        self.assertEqual(row["group_id"], "g1")
+        self.assertEqual(row["group_name"], "JAV")
+        self.assertEqual(json.loads(row["tag_ids"]), [11, 12])
 
     def test_an_existing_movie_without_a_file_is_reused_and_searched(self):
         movie = {"id": 9, "hasFile": False}
@@ -420,11 +457,37 @@ class PushTest(unittest.TestCase):
         self.assertEqual(caught.exception.code, "whisparr.disabled")
 
     def test_the_saved_choices_are_required(self):
-        for key, code in (
-            ("whisparrQualityProfileId", "whisparr.noProfile"),
-            ("whisparrRootFolder", "whisparr.noRootFolder"),
-            ("whisparrStashPath", "whisparr.mappingMissing"),
+        with self.assertRaises(PluginError) as caught:
+            whisparr_ops.push(
+                FakeCtx(config=self.config(whisparrQualityProfileId=""))
+            )
+        self.assertEqual(caught.exception.code, "whisparr.noProfile")
+        with self.assertRaises(PluginError) as caught:
+            whisparr_ops.push(FakeCtx(config=self.config(whisparrRoots="[]")))
+        self.assertEqual(caught.exception.code, "whisparr.noRootFolder")
+        with self.assertRaises(PluginError) as caught:
+            whisparr_ops.push(
+                FakeCtx(
+                    config=self.config(
+                        whisparrRoots=json.dumps(
+                            [{"root": "/stash/archived", "stashPath": ""}]
+                        )
+                    )
+                )
+            )
+        self.assertEqual(caught.exception.code, "whisparr.mappingMissing")
+
+    def test_reusing_a_movie_adds_only_the_missing_tags(self):
+        movie = {"id": 9, "hasFile": False, "tags": [1]}
+        with mock.patch.object(
+            whisparr_service.net,
+            "request",
+            side_effect=self.router(movie=movie),
         ):
-            with self.assertRaises(PluginError) as caught:
-                whisparr_ops.push(FakeCtx(config=self.config(**{key: ""})))
-            self.assertEqual(caught.exception.code, code)
+            whisparr_ops.push(self.ctx())
+        sent = next(
+            data
+            for method, url, data in self.requests
+            if method == "PUT" and "/movie/" in url
+        )
+        self.assertEqual(json.loads(sent)["tags"], [1, 3])

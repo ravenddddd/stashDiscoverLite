@@ -35,14 +35,22 @@ vi.mock("@/config/plugin-settings", () => ({
 const check = vi.hoisted(() => vi.fn());
 vi.mock("@/api/whisparr", () => ({ whisparrCheck: check }));
 
+const callGQL = vi.hoisted(() => vi.fn());
+vi.mock("@/api/stash", () => ({ callGQL }));
+
+import { whisparrCheckTip } from "@/config/whisparr";
 import { WhisparrSettings } from "@/features/settings/sections/whisparr";
 
 const CONFIGURED = {
   whisparrUrl: "http://whisparr.test:6969",
   whisparrApiKey: "k",
+  whisparrEnabled: true,
   whisparrQualityProfileId: "1",
-  whisparrRootFolder: "/data/whisparr",
-  whisparrStashPath: "/data",
+  whisparrRoots: JSON.stringify([
+    { root: "/data/whisparr", stashPath: "/data" },
+  ]),
+  whisparrMovieTagIds: "[]",
+  whisparrTagIds: "[]",
 };
 
 const OK = {
@@ -50,7 +58,15 @@ const OK = {
   version: "3.6.6",
   quality_profiles: [{ id: 1, name: "HD" }],
   root_folders: [{ path: "/data/whisparr" }],
-  mapping: { path: "/data", exists: true, in_library: true },
+  tags: [{ id: 3, label: "stashdiscover" }],
+  mappings: [
+    {
+      root: "/data/whisparr",
+      path: "/data",
+      exists: true,
+      in_library: true,
+    },
+  ],
 };
 
 const toast = vi.fn();
@@ -59,6 +75,8 @@ beforeEach(() => {
   store.settings = {};
   store.writes = [];
   check.mockReset();
+  callGQL.mockReset();
+  callGQL.mockResolvedValue({});
   toast.mockReset();
   installReactDom();
   setLocale("");
@@ -76,74 +94,100 @@ function mount(): HTMLElement {
   return render(React.createElement(WhisparrSettings)).container;
 }
 
-function testButton(container: HTMLElement): HTMLButtonElement {
-  return [...container.querySelectorAll("button")].find(
-    (button) => button.textContent === "Connection test"
-  ) as HTMLButtonElement;
+function button(container: HTMLElement, text: string): HTMLButtonElement {
+  const found = [...container.querySelectorAll("button")].find(
+    (candidate) => candidate.textContent === text
+  );
+  if (!found) {
+    throw new Error(`missing button: ${text}`);
+  }
+  return found as HTMLButtonElement;
 }
 
+describe("the Whisparr status tooltip", () => {
+  it("says the version and mapping count, or the failure reason", () => {
+    expect(whisparrCheckTip(OK as never, false)).toBe("Version: 3.6.6");
+    expect(whisparrCheckTip(null, true)).toBe(
+      "State: fields changed; test again before saving"
+    );
+    expect(
+      whisparrCheckTip(
+        {
+          state: "fail",
+          detail: { code: "whisparr.keyRejected", params: { status: 401 } },
+        },
+        false
+      )
+    ).toContain("Reason: API key rejected");
+  });
+});
+
 describe("the Whisparr card", () => {
-  it("hides the options until the endpoint is filled", () => {
+  it("draws the badge, the settings button and the switch in that order", () => {
     const container = mount();
-    expect(container.textContent).toContain("Whisparr URL");
-    expect(container.textContent).not.toContain("Quality profile");
+    const row = container.querySelector(".sdl-dp-setting-controls");
+    expect(row).not.toBeNull();
+    const children = [...(row?.children ?? [])].map((child) =>
+      child.textContent?.trim()
+    );
+    expect(children).toEqual(["Off", "Settings…", ""]);
   });
 
-  it("fills the selects from the check", async () => {
+  it("opens the editor and fills it from the check", async () => {
     store.settings = { ...CONFIGURED };
     check.mockResolvedValue(OK);
     const container = mount();
-    await waitFor(() => expect(testButton(container)).toBeTruthy());
-    fireEvent.click(testButton(container));
-    await waitFor(() => {
-      const options = [...container.querySelectorAll("option")].map(
-        (option) => option.textContent
-      );
-      expect(options).toContain("HD");
-      expect(options).toContain("/data/whisparr");
-    });
+    fireEvent.click(button(container, "Settings…"));
+    await waitFor(() => expect(check).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(container.querySelector("#sdl-wr-url")).not.toBeNull()
+    );
+    const options = [...container.querySelectorAll("option")].map(
+      (option) => option.textContent
+    );
+    expect(options).toContain("HD");
+    expect(options).toContain("/data/whisparr");
     expect(check).toHaveBeenCalledWith(
       expect.objectContaining({
         url: "http://whisparr.test:6969",
         apiKey: "k",
         qualityProfileId: "1",
+        roots: [{ root: "/data/whisparr", stashPath: "/data" }],
       })
     );
+    await waitFor(() => expect(button(container, "Save").disabled).toBe(false));
   });
 
-  it("shows a placeholder instead of the first option when nothing is chosen", async () => {
-    store.settings = {
-      whisparrUrl: "http://whisparr.test:6969",
-      whisparrApiKey: "k",
-    };
+  it("marks the answer stale when a checked field changes", async () => {
+    store.settings = { ...CONFIGURED };
     check.mockResolvedValue(OK);
     const container = mount();
-    await waitFor(() => expect(testButton(container)).toBeTruthy());
-    fireEvent.click(testButton(container));
-    await waitFor(() => {
-      const select = container.querySelector("select") as HTMLSelectElement;
-      expect(select.value).toBe("");
-      expect(select.options[select.selectedIndex]?.textContent).toBe("Select…");
-    });
+    fireEvent.click(button(container, "Settings…"));
+    await waitFor(() => expect(button(container, "Save").disabled).toBe(false));
+    const url = container.querySelector("#sdl-wr-url") as HTMLInputElement;
+    fireEvent.change(url, { target: { value: "http://other.test:6969" } });
+    await waitFor(() => expect(container.textContent).toContain("Not tested"));
+    expect(button(container, "Save").disabled).toBe(true);
+    fireEvent.click(button(container, "Connection test"));
+    await waitFor(() => expect(button(container, "Save").disabled).toBe(false));
   });
 
-  it("toasts the reason a manual check failed", async () => {
+  it("toasts the reason a manual test failed", async () => {
     store.settings = { ...CONFIGURED };
     check.mockResolvedValue({
       state: "fail",
-      detail: {
-        code: "whisparr.versionUnsupported",
-        params: { version: "2.3.0" },
-      },
-      hint: { code: "whisparr.versionUnsupportedHint", params: {} },
+      detail: { code: "whisparr.keyRejected", params: { status: 401 } },
+      hint: { code: "whisparr.keyRejectedHint", params: {} },
     });
     const container = mount();
-    await waitFor(() => expect(testButton(container)).toBeTruthy());
-    fireEvent.click(testButton(container));
+    fireEvent.click(button(container, "Settings…"));
+    await waitFor(() => expect(check).toHaveBeenCalled());
+    fireEvent.click(button(container, "Connection test"));
     await waitFor(() => expect(toast).toHaveBeenCalled());
-    const [message, options] = toast.mock.calls[0] ?? [];
+    const calls = toast.mock.calls;
+    const [message, options] = calls[calls.length - 1] ?? [];
     expect(String(message)).toContain("Connection check failed");
-    expect(String(message)).toContain("Whisparr 2.3.0 is not v3");
+    expect(String(message)).toContain("API key rejected");
     expect(options).toEqual({ variant: "danger" });
   });
 
@@ -151,10 +195,16 @@ describe("the Whisparr card", () => {
     store.settings = { ...CONFIGURED };
     check.mockResolvedValue({ state: "fail" });
     const container = mount();
-    await waitFor(() => expect(testButton(container)).toBeTruthy());
+    await waitFor(() => {
+      const input = container.querySelector(
+        "#sdl-whisparr-enabled"
+      ) as HTMLInputElement;
+      expect(input).not.toBeNull();
+    });
     const input = container.querySelector(
       "#sdl-whisparr-enabled"
     ) as HTMLInputElement;
+    store.settings = { ...CONFIGURED, whisparrEnabled: false };
     fireEvent.click(input);
     await waitFor(() => expect(check).toHaveBeenCalled());
     expect(store.writes.some((patch) => patch.whisparrEnabled === true)).toBe(

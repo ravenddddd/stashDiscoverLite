@@ -39,8 +39,9 @@ const READY = {
   whisparrApiKey: "k",
   whisparrEnabled: true,
   whisparrQualityProfileId: "1",
-  whisparrRootFolder: "/stash/archived",
-  whisparrStashPath: "/data/Downloads/archived",
+  whisparrRoots: JSON.stringify([
+    { root: "/stash/archived", stashPath: "/data/Downloads/archived" },
+  ]),
 };
 
 const SCENE = {

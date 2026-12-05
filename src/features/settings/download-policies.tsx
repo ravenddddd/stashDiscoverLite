@@ -626,7 +626,7 @@ function DownloadPoliciesDialog(props: {
                     </div>
                   </label>
                   <label className="sdl-dp-label">
-                    {t("dp.download.tagsField")}
+                    {t("dp.download.importTags")}
                     <div className="sdl-dp-control">
                       <MultiSelect
                         options={tagOptions}
@@ -646,7 +646,7 @@ function DownloadPoliciesDialog(props: {
           {current && !current.builtin ? (
             <Button
               variant="danger"
-              className="me-auto"
+              className="mr-auto"
               onClick={() => {
                 setDraft((list) =>
                   list.filter((profile) => profile.id !== current.id)

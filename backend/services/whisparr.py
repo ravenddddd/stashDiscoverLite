@@ -123,6 +123,11 @@ def root_folders(cfg, timeout=DEFAULT_TIMEOUT):
     return _list(cfg, "/rootfolder", timeout=timeout)
 
 
+def tags(cfg, timeout=DEFAULT_TIMEOUT):
+    """`GET /tag`: the labels a movie can carry inside Whisparr."""
+    return _list(cfg, "/tag", timeout=timeout)
+
+
 def movie_by_stash_id(cfg, stash_id, timeout=DEFAULT_TIMEOUT):
     """The movie Whisparr already holds for a StashDB scene, or None."""
     wanted = urllib.parse.quote(str(stash_id or "").strip(), safe="")
@@ -222,3 +227,30 @@ def set_monitored(cfg, movie_id, monitored, timeout=DEFAULT_TIMEOUT):
     wanted = urllib.parse.quote(str(movie_id or "").strip(), safe="")
     found["monitored"] = bool(monitored)
     return call(cfg, "PUT", "/movie/" + wanted, found, timeout=timeout)
+
+
+def ensure_tags(cfg, movie, tag_ids, timeout=DEFAULT_TIMEOUT):
+    """Add the configured tags to a movie, keeping the ones it already has."""
+    if not tag_ids:
+        return movie
+    found = movie if isinstance(movie, dict) else {}
+    movie_id = str(found.get("id") or "").strip()
+    if not movie_id:
+        return found
+    current = found.get("tags")
+    current = list(current) if isinstance(current, list) else []
+    merged = list(current)
+    for tag in tag_ids:
+        if tag not in merged:
+            merged.append(tag)
+    if merged == current:
+        return found
+    found["tags"] = merged
+    call(
+        cfg,
+        "PUT",
+        "/movie/" + urllib.parse.quote(movie_id, safe=""),
+        found,
+        timeout=timeout,
+    )
+    return found
