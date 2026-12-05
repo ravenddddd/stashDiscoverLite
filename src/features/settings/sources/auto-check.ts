@@ -44,6 +44,15 @@ export function autoFingerprint(parts: readonly string[]): string {
   return (hash >>> 0).toString(36);
 }
 
+/** The values an indexer's check depends on, in the row's order. */
+export function indexerFingerprintParts(
+  type: string,
+  url: string,
+  apiKey: string
+): string[] {
+  return [type, url, apiKey];
+}
+
 /**
  * The values a downloader's check depends on, in one order. The row and the
  * settings dialog both arm the same breaker, so they must hash the same list.

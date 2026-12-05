@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// React is a test-only dependency with no types on purpose; see setup-dom.ts.
+// @ts-expect-error -- untyped on purpose
+import * as React from "react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { installReactDom } from "./helpers/react-dom";
+import { setLocale } from "@/lib/i18n";
+
+const check = vi.hoisted(() => vi.fn());
+vi.mock("@/api/indexers", () => ({ indexerCheck: check }));
+const settingsApi = vi.hoisted(() => ({
+  setAutoArmed: vi.fn((..._args: unknown[]) => Promise.resolve()),
+}));
+vi.mock("@/features/settings/sources/auto-check", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/features/settings/sources/auto-check")
+  >("@/features/settings/sources/auto-check");
+  return { ...actual, setAutoArmed: settingsApi.setAutoArmed };
+});
+
+import { IndexerDialog } from "@/features/settings/indexer-dialog";
+
+const JACKETT = {
+  jackettUrl: "http://jackett:9117",
+  jackettApiKey: "key",
+};
+
+function mount(
+  settings: Record<string, unknown>,
+  kind: string,
+  onSave = vi.fn()
+): HTMLElement {
+  return render(
+    React.createElement(IndexerDialog, {
+      settings,
+      kind,
+      onClose: () => undefined,
+      onSave,
+    })
+  ).container;
+}
+
+function button(container: HTMLElement, text: string): HTMLButtonElement {
+  const found = [...container.querySelectorAll("button")].find(
+    (candidate) => candidate.textContent === text
+  );
+  if (!found) throw new Error(`missing button: ${text}`);
+  return found as HTMLButtonElement;
+}
+
+beforeEach(() => {
+  check.mockReset();
+  settingsApi.setAutoArmed.mockReset();
+  settingsApi.setAutoArmed.mockResolvedValue(undefined);
+  installReactDom();
+  setLocale("");
+});
+
+afterEach(cleanup);
+
+describe("the indexer dialog", () => {
+  it("does not test on its own and gates Save on a passing test", async () => {
+    check.mockResolvedValue({ state: "ok" });
+    const onSave = vi.fn();
+    const container = mount(JACKETT, "jackett", onSave);
+    expect(check).not.toHaveBeenCalled();
+    expect(button(container, "Save").disabled).toBe(true);
+
+    fireEvent.click(button(container, "Connection test"));
+    await waitFor(() => expect(check).toHaveBeenCalled());
+    await waitFor(() => expect(button(container, "Save").disabled).toBe(false));
+    expect(settingsApi.setAutoArmed).toHaveBeenCalledWith(
+      "jackettAutoCheck",
+      true,
+      expect.any(String)
+    );
+
+    fireEvent.click(button(container, "Save"));
+    expect(onSave).toHaveBeenCalledWith({
+      jackettUrl: "http://jackett:9117",
+      jackettApiKey: "key",
+    });
+  });
+
+  it("invalidates the answer when a field changes", async () => {
+    check.mockResolvedValue({ state: "ok" });
+    const container = mount(JACKETT, "jackett");
+    fireEvent.click(button(container, "Connection test"));
+    await waitFor(() => expect(button(container, "Save").disabled).toBe(false));
+    fireEvent.change(container.querySelector("#sdl-idx-url") as Element, {
+      target: { value: "http://other:9117" },
+    });
+    expect(button(container, "Save").disabled).toBe(true);
+  });
+
+  it("keeps Save disabled when the test fails", async () => {
+    check.mockResolvedValue({
+      state: "fail",
+      detail: { code: "common.unreachable", params: { host: "jackett:9117" } },
+    });
+    const container = mount(JACKETT, "jackett");
+    fireEvent.click(button(container, "Connection test"));
+    await waitFor(() => expect(check).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(button(container, "Connection test").disabled).toBe(false)
+    );
+    expect(button(container, "Save").disabled).toBe(true);
+  });
+});

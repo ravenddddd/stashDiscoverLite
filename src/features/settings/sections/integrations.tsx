@@ -28,7 +28,8 @@ import { IndexerStatus } from "../sources/indexer-status";
 import { DownloaderStatus } from "../sources/downloader-status";
 import { DownloadPoliciesSetting } from "../download-policies";
 import { DownloaderDialog } from "../downloader-dialog";
-import { Select, TextSetting } from "./controls";
+import { IndexerDialog } from "../indexer-dialog";
+import { Select } from "./controls";
 import { useSettingsForm } from "./form";
 import { WhisparrSettings } from "./whisparr";
 
@@ -45,6 +46,7 @@ export function IntegrationSettingsSection(): unknown {
   const indexer = indexerKeys(indexerType);
   const indexerUrl = text(indexer.url);
   const indexerKey = text(indexer.key);
+  const [indexerOpen, setIndexerOpen] = React.useState(false);
   const indexerOn = (): boolean => {
     const spec = indexerSpec(indexerType);
     const configured =
@@ -77,7 +79,7 @@ export function IntegrationSettingsSection(): unknown {
     <SettingSection heading={t("dp.settings.integrations")}>
       <Setting
         heading={t("dp.settings.indexer")}
-        sub={t("dp.settings.indexerHint")}
+        sub={t("dp.settings.indexer.hint")}
       >
         {loaded ? (
           <span className="sdl-dp-setting-controls">
@@ -86,7 +88,15 @@ export function IntegrationSettingsSection(): unknown {
               url={indexerUrl}
               apiKey={indexerKey}
               on={indexerOn()}
+              manual={false}
             />
+            <Button
+              variant="secondary"
+              disabled={!indexerSpec(indexerType)}
+              onClick={() => setIndexerOpen(true)}
+            >
+              {t("dp.settings.indexer.settings")}
+            </Button>
             {/* One control for the whole integration: which provider, or off.
                 The stored provider survives an "off", so turning it back on
                 restores the pair it was using — hence the switch's key and the
@@ -110,22 +120,16 @@ export function IntegrationSettingsSection(): unknown {
           </span>
         ) : null}
       </Setting>
-      {loaded && indexerOn() ? (
-        <>
-          <Setting heading={t("dp.settings.indexerUrl")}>
-            <TextSetting
-              value={indexerUrl}
-              onApply={(next) => save(indexer.url, next)}
-            />
-          </Setting>
-          <Setting heading={t("dp.settings.indexerKey")}>
-            <TextSetting
-              value={indexerKey}
-              secret
-              onApply={(next) => save(indexer.key, next)}
-            />
-          </Setting>
-        </>
+      {indexerOpen && loaded ? (
+        <IndexerDialog
+          settings={settings}
+          kind={indexerType}
+          onClose={() => setIndexerOpen(false)}
+          onSave={(patch) => {
+            saveMany(patch);
+            setIndexerOpen(false);
+          }}
+        />
       ) : null}
       <Setting
         heading={t("dp.settings.downloader")}

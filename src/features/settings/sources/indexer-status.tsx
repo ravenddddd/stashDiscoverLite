@@ -10,12 +10,13 @@
  * Neither check carries a ban risk, but the row uses the downloader's
  * manual-reset shape (`auto-check.ts`) so the switch rows read alike:
  * automatic checks wait for a manual success, and any failure pauses them
- * again.
+ * again. The manual test now lives in the settings dialog, which arms this
+ * row's check on success.
  */
 import { indexerCheck } from "@/api/indexers";
 import { indexerSpec } from "@/config/indexers";
 import { t } from "@/lib/i18n";
-import { autoFingerprint } from "./auto-check";
+import { autoFingerprint, indexerFingerprintParts } from "./auto-check";
 import { ConnectionStatus } from "./connection-status";
 import { useAutoCheck } from "./use-auto-check";
 import { React } from "@/ui/react";
@@ -27,11 +28,15 @@ export function IndexerStatus(props: {
   apiKey: string;
   /** The integration switch, after its "configured means on" fallback. */
   on: boolean;
+  /** Whether this surface draws the manual test button (the row does not). */
+  manual?: boolean;
 }): unknown {
   const spec = indexerSpec(props.type) ?? indexerSpec("jackett")!;
   const { armed, settle } = useAutoCheck(
     spec.id,
-    autoFingerprint([props.type, props.url, props.apiKey])
+    autoFingerprint(
+      indexerFingerprintParts(props.type, props.url, props.apiKey)
+    )
   );
   const missingCode =
     spec.id === "torznab"
@@ -60,8 +65,13 @@ export function IndexerStatus(props: {
         fail: t("dp.settings.checkFail"),
       }}
       auto={armed}
-      manualLabel={t("dp.settings.checkNow")}
-      pausedLabel={t("dp.settings.checkPaused")}
+      manualLabel={
+        props.manual === false ? undefined : t("dp.settings.checkNow")
+      }
+      pausedLabel={
+        props.manual === false ? undefined : t("dp.settings.checkPaused")
+      }
+      failWhenPaused={props.manual === false}
       onResult={settle}
       className="sdl-dp-indexer-state"
     />

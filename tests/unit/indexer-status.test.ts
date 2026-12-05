@@ -46,7 +46,13 @@ const FAIL = {
   detail: { code: "common.unreachable", params: { host: "jackett:9117" } },
 };
 
-const props = {
+const props: {
+  type: string;
+  url: string;
+  apiKey: string;
+  on: boolean;
+  manual?: boolean;
+} = {
   type: "jackett",
   url: "http://j/graphql",
   apiKey: "k",
@@ -100,6 +106,18 @@ describe("the indexer switch row's check", () => {
   it("draws nothing while the integration is off", () => {
     const view = mount({ on: false });
     expect(view.container.textContent).toBe("");
+    expect(indexerCheck).not.toHaveBeenCalled();
+  });
+
+  it("reads a disarmed check as failed when it has no test button", async () => {
+    indexerCheck.mockResolvedValue(OK);
+    const view = mount({ manual: false });
+
+    await settle();
+    await advance();
+
+    expect(badge(view)).toBe("No connection");
+    expect(button(view)).toBeNull();
     expect(indexerCheck).not.toHaveBeenCalled();
   });
 
