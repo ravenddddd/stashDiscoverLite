@@ -29,9 +29,9 @@ import {
   autoFingerprint,
   indexerFingerprintParts,
   setAutoArmed,
-} from "./sources/auto-check";
-import type { ConnectionResult } from "./sources/connection-status";
-import { toastCheckFailure } from "./sources/check-toast";
+} from "../sources/auto-check";
+import type { ConnectionResult } from "../sources/connection-status";
+import { toastCheckFailure } from "../sources/check-toast";
 
 export function IndexerDialog(props: {
   settings: Record<string, unknown> | null;

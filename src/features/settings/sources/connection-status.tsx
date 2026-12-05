@@ -21,6 +21,7 @@ import {
 import { t } from "@/lib/i18n";
 import { Badge, Button } from "@/native/stash";
 import { React } from "@/ui/react";
+import { Tip } from "@/ui/tip";
 import { discoverBridge } from "@/stores/discover-bridge";
 
 export interface ConnectionResult {
@@ -109,7 +110,7 @@ function toastFailure(
 }
 
 export function ConnectionStatus(props: {
-  /** The integration's display name, as the toast names it. */
+  /** The integration's display name, as the toast and the version tip use it. */
   name: string;
   /** The integration switch, after its "configured means on" fallback. */
   enabled: boolean;
@@ -263,21 +264,34 @@ export function ConnectionStatus(props: {
       : phase === "fail" || (phase === "paused" && !paused)
         ? "danger"
         : "secondary";
-  const title = result
+  const details = result
     ? [serverText(result.detail), serverText(result.hint)]
         .filter(Boolean)
-        .join(" · ") || undefined
-    : undefined;
+        .join(" · ")
+    : "";
+  // A success reads as "版本：qBittorrent 5.3.0", the same shape the Whisparr
+  // badge uses; it does not fall back to the check's host/title sentence. A
+  // failure still says why.
+  const title =
+    result?.state === "ok"
+      ? result.version
+        ? t("dp.settings.general.versionTip", {
+            name: props.name,
+            version: result.version,
+          })
+        : undefined
+      : details || undefined;
 
   return (
     <>
-      <Badge
-        variant={variant}
-        className={props.className ?? "sdl-dp-connection-state"}
-        title={title}
-      >
-        {label}
-      </Badge>
+      <Tip label={title}>
+        <Badge
+          variant={variant}
+          className={props.className ?? "sdl-dp-connection-state"}
+        >
+          {label}
+        </Badge>
+      </Tip>
       {props.manualLabel ? (
         <Button
           variant="secondary"

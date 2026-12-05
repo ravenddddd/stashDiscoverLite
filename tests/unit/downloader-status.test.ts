@@ -61,6 +61,7 @@ function installActions(): void {
 
 const OK = {
   state: "ok" as const,
+  version: "v5.0.3",
   detail: { code: "qb.ready", params: { host: "qb:8080", version: "v5.0.3" } },
 };
 const FAIL = {
@@ -211,6 +212,9 @@ describe("the downloader switch row's check", () => {
       type: "qbittorrent",
     });
     expect(badge(view)).toBe("Connected");
+    expect(view.container.querySelector(".badge")?.getAttribute("title")).toBe(
+      "Version: qBittorrent v5.0.3"
+    );
     expect(toast).not.toHaveBeenCalled();
   });
 

@@ -309,6 +309,45 @@ def _json_object(body):
     return data if isinstance(data, dict) else None
 
 
+def _detail_version(detail):
+    """The version a probe put in its success message, or ""."""
+    if not isinstance(detail, dict):
+        return ""
+    params = detail.get("params")
+    return str(params.get("version") or "") if isinstance(params, dict) else ""
+
+
+def _jackett_base(url):
+    """The Jackett root, from either a base address or a Torznab endpoint."""
+    raw = (url or "").strip().rstrip("/")
+    if not raw:
+        return ""
+    lowered = raw.lower()
+    marker = "/api/v2.0"
+    at = lowered.find(marker)
+    if at != -1:
+        return raw[:at].rstrip("/")
+    for suffix in ("/torznab/api", "/torznab", "/api"):
+        if lowered.endswith(suffix):
+            return raw[: -len(suffix)].rstrip("/")
+    return raw
+
+
+def _jackett_version(url, key, timeout=8):
+    """Jackett's own version (`app_version`), which its caps do not carry."""
+    base = _jackett_base(url)
+    if not base:
+        return ""
+    path = "/api/v2.0/server/config"
+    if key:
+        path += "?apikey=" + urllib.parse.quote(key)
+    status, body, _ = net.request(base + path, timeout=timeout)
+    if status != 200:
+        return ""
+    data = _json_object(body)
+    return str((data or {}).get("app_version") or "").strip()
+
+
 def _timeout(value, fallback=8):
     try:
         seconds = int(str(value or "").strip())
@@ -341,6 +380,7 @@ def indexer_check(ctx):
     kind = value("type", "indexerType", default="jackett").strip().lower()
     found = indexer_specs.SPECS.get(kind)
     timeout = _timeout(ctx.raw_arg("timeout", 8))
+    version = ""
     if found is None:
         ok, detail, hint = (
             False,
@@ -357,11 +397,16 @@ def indexer_check(ctx):
         }
         probe = probes[found["probe"]]
         ok, detail, hint = probe(url, key, timeout=timeout)
+        if ok:
+            version = _detail_version(detail)
+            if kind == "jackett":
+                version = _jackett_version(url, key, timeout)
     return {
         "mode": "test_indexer",
         "state": "ok" if ok else "fail",
         "detail": detail,
         "hint": hint,
+        "version": version,
         "checked_at": int(time.time() * 1000),
     }
 
@@ -413,9 +458,7 @@ def downloader_check(ctx):
         )
     # The probe already read the version as part of its answer; do not ask a
     # second time (and do not make a token-only setup depend on a login).
-    version = ""
-    if kind == "qbittorrent" and ok and isinstance(detail, dict):
-        version = str(((detail.get("params") or {}).get("version") or ""))
+    version = _detail_version(detail) if ok else ""
     return {
         "mode": "test_downloader",
         "state": "ok" if ok else "fail",

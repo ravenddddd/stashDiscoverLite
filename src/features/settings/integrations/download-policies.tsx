@@ -38,12 +38,12 @@ import {
 import { downloaderSpec } from "@/config/downloaders";
 import { settingText, settingValue } from "@/config/settings-registry";
 import { versionAtLeast } from "@/lib/versions";
-import { PathPicker } from "./sources/path-picker";
-import { resultText } from "./import/import-path";
+import { PathPicker } from "../sources/path-picker";
+import { resultText } from "../import/import-path";
 import { Tip } from "@/ui/tip";
-import { Setting } from "./fields/setting-section";
-import { useSettingsForm } from "./sections/form";
-import { Select, Switch } from "./sections/controls";
+import { Setting } from "../fields/setting-section";
+import { useSettingsForm } from "../sections/form";
+import { Select, Switch } from "../sections/controls";
 
 interface GroupRow {
   id: string;

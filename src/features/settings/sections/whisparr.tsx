@@ -19,8 +19,8 @@ import { Badge, Button } from "@/native/stash";
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 import { Setting } from "../fields/setting-section";
-import { WhisparrDialog } from "../whisparr-dialog";
-import { toastWhisparrFailure } from "../whisparr-toast";
+import { WhisparrDialog } from "../integrations/whisparr-dialog";
+import { toastWhisparrFailure } from "../integrations/whisparr-toast";
 import { Switch } from "./controls";
 import { useSettingsForm } from "./form";
 

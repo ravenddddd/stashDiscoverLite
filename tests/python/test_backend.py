@@ -364,6 +364,36 @@ class IntegrationSwitchTest(unittest.TestCase):
         request.assert_not_called()
 
 
+class JackettVersionTest(unittest.TestCase):
+    def test_the_base_is_derived_from_either_address(self):
+        from backend.ops import diagnostics
+
+        self.assertEqual(
+            diagnostics._jackett_base("http://j:9117"), "http://j:9117"
+        )
+        self.assertEqual(
+            diagnostics._jackett_base(
+                "http://j:9117/api/v2.0/indexers/all/results/torznab/api"
+            ),
+            "http://j:9117",
+        )
+
+    def test_the_config_endpoint_names_app_version(self):
+        from backend.ops import diagnostics
+
+        with mock.patch.object(
+            diagnostics.net,
+            "request",
+            return_value=(200, '{"app_version": "0.22.0.1"}', {}),
+        ) as request:
+            found = diagnostics._jackett_version("http://j:9117", "key")
+        self.assertEqual(found, "0.22.0.1")
+        self.assertIn(
+            "/api/v2.0/server/config?apikey=key",
+            request.call_args[0][0],
+        )
+
+
 class QbittorrentCheckTest(unittest.TestCase):
     """The automatic connection check behind the downloader switch."""
 

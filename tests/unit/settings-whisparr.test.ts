@@ -106,7 +106,9 @@ function button(container: HTMLElement, text: string): HTMLButtonElement {
 
 describe("the Whisparr status tooltip", () => {
   it("says the version and mapping count, or the failure reason", () => {
-    expect(whisparrCheckTip(OK as never, false)).toBe("Version: 3.6.6");
+    expect(whisparrCheckTip(OK as never, false)).toBe(
+      "Version: Whisparr 3.6.6"
+    );
     expect(whisparrCheckTip(null, true)).toBe(
       "State: fields changed; test again before saving"
     );

@@ -88,7 +88,8 @@ export function whisparrCheckTip(
   if (stale) return t("dp.settings.whisparrTipDirty");
   if (!check) return "";
   if (check.state === "ok") {
-    return t("dp.settings.whisparrTipVersion", {
+    return t("dp.settings.general.versionTip", {
+      name: t("dp.settings.whisparr"),
       version: check.version ?? "",
     });
   }

@@ -36,8 +36,8 @@ import {
 import { React } from "@/ui/react";
 import { MultiSelect, type MultiOption } from "@/ui/multi-select";
 import { Tip } from "@/ui/tip";
-import { PathPicker } from "./sources/path-picker";
-import { Select } from "./sections/controls";
+import { PathPicker } from "../sources/path-picker";
+import { Select } from "../sections/controls";
 import { toastWhisparrFailure } from "./whisparr-toast";
 
 /** A draft row needs a stable key for React while Sortable moves the nodes. */

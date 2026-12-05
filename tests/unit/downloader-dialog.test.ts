@@ -19,7 +19,7 @@ vi.mock("@/features/settings/sources/auto-check", async () => {
   return { ...actual, setAutoArmed: settingsApi.setAutoArmed };
 });
 
-import { DownloaderDialog } from "@/features/settings/downloader-dialog";
+import { DownloaderDialog } from "@/features/settings/integrations/downloader-dialog";
 
 const QB = {
   qbittorrentUrl: "http://qb:8080",

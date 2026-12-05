@@ -57,6 +57,8 @@ export interface IndexerCheck {
   /** A message object (`{code, params}`) or a third-party body, as-is. */
   detail?: ServerText;
   hint?: ServerText;
+  /** The provider's version, when the probe read one. */
+  version?: string;
   checked_at?: number;
 }
 
