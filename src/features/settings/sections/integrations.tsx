@@ -26,6 +26,7 @@ import { React } from "@/ui/react";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { IndexerStatus } from "../sources/indexer-status";
 import { DownloaderStatus } from "../sources/downloader-status";
+import type { ConnectionResult } from "../sources/connection-status";
 import { DownloadPoliciesSetting } from "../download-policies";
 import { DownloaderDialog } from "../downloader-dialog";
 import { IndexerDialog } from "../indexer-dialog";
@@ -47,6 +48,12 @@ export function IntegrationSettingsSection(): unknown {
   const indexerUrl = text(indexer.url);
   const indexerKey = text(indexer.key);
   const [indexerOpen, setIndexerOpen] = React.useState(false);
+  const [indexerResults, setIndexerResults] = React.useState<
+    Record<string, ConnectionResult>
+  >({});
+  const [downloaderResults, setDownloaderResults] = React.useState<
+    Record<string, ConnectionResult>
+  >({});
   const indexerOn = (): boolean => {
     const spec = indexerSpec(indexerType);
     const configured =
@@ -89,6 +96,12 @@ export function IntegrationSettingsSection(): unknown {
               apiKey={indexerKey}
               on={indexerOn()}
               manual={false}
+              onResult={(result) =>
+                setIndexerResults((map) => ({
+                  ...map,
+                  [indexerType]: result,
+                }))
+              }
             />
             <Button
               variant="secondary"
@@ -124,6 +137,7 @@ export function IntegrationSettingsSection(): unknown {
         <IndexerDialog
           settings={settings}
           kind={indexerType}
+          known={indexerResults[indexerType]}
           onClose={() => setIndexerOpen(false)}
           onSave={(patch) => {
             saveMany(patch);
@@ -141,6 +155,12 @@ export function IntegrationSettingsSection(): unknown {
               url={downloaderUrl}
               username={downloaderUsername}
               password={downloaderPassword}
+              onResult={(result) =>
+                setDownloaderResults((map) => ({
+                  ...map,
+                  [downloaderKind]: result,
+                }))
+              }
               authMode={
                 downloaderKind === "qbittorrent"
                   ? downloaderAuthMode
@@ -185,6 +205,7 @@ export function IntegrationSettingsSection(): unknown {
         <DownloaderDialog
           settings={settings}
           kind={downloaderKind}
+          known={downloaderResults[downloaderKind]}
           onClose={() => setDownloaderOpen(false)}
           onSave={(patch) => {
             saveMany(patch);

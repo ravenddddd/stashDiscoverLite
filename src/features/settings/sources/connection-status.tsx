@@ -27,6 +27,8 @@ export interface ConnectionResult {
   state: "ok" | "fail";
   detail?: ServerText;
   hint?: ServerText;
+  /** qBittorrent's version, when the check read one. */
+  version?: string;
 }
 
 const TTL_MS = 60_000;

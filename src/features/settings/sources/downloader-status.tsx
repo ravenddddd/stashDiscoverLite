@@ -18,7 +18,7 @@ import { downloaderCheck } from "@/api/downloader";
 import { downloaderSpec } from "@/config/downloaders";
 import { t } from "@/lib/i18n";
 import { autoFingerprint, downloaderFingerprintParts } from "./auto-check";
-import { ConnectionStatus } from "./connection-status";
+import { ConnectionStatus, type ConnectionResult } from "./connection-status";
 import { useAutoCheck } from "./use-auto-check";
 import { React } from "@/ui/react";
 
@@ -35,6 +35,8 @@ export function DownloaderStatus(props: {
   token?: string;
   /** Whether this surface draws the manual test button (the row does not). */
   manual?: boolean;
+  /** The latest answer, so a dialog can open on the state the row shows. */
+  onResult?(result: ConnectionResult): void;
 }): unknown {
   const spec = downloaderSpec(props.type);
   // The auth pair only exists on qBittorrent; a surface that does not know
@@ -84,7 +86,10 @@ export function DownloaderStatus(props: {
         props.manual === false ? undefined : t("dp.settings.checkPaused")
       }
       failWhenPaused={props.manual === false}
-      onResult={settle}
+      onResult={(result, manual) => {
+        settle(result, manual);
+        props.onResult?.(result);
+      }}
       className="sdl-dp-downloader-state"
     />
   );

@@ -30,10 +30,14 @@ import {
   indexerFingerprintParts,
   setAutoArmed,
 } from "./sources/auto-check";
+import type { ConnectionResult } from "./sources/connection-status";
+import { toastCheckFailure } from "./sources/check-toast";
 
 export function IndexerDialog(props: {
   settings: Record<string, unknown> | null;
   kind: string;
+  /** The row's latest answer: the dialog opens on the state the row shows. */
+  known?: ConnectionResult;
   onClose(): void;
   onSave(patch: Record<string, unknown>): void;
 }): unknown {
@@ -45,12 +49,15 @@ export function IndexerDialog(props: {
   const [apiKey, setApiKey] = React.useState(() =>
     settingText(props.settings, keys.key)
   );
-  const [check, setCheck] = React.useState<IndexerCheck | null>(null);
-  const [checking, setChecking] = React.useState(false);
-  const [checkedKey, setCheckedKey] = React.useState("");
-
   const draft = { kind: props.kind, url: url.trim(), key: apiKey.trim() };
   const draftKey = JSON.stringify(draft);
+  const [check, setCheck] = React.useState<IndexerCheck | null>(
+    props.known ?? null
+  );
+  const [checking, setChecking] = React.useState(false);
+  const [checkedKey, setCheckedKey] = React.useState(
+    props.known ? draftKey : ""
+  );
   const inputRef = React.useRef(draft);
   inputRef.current = draft;
   const keyRef = React.useRef(draftKey);
@@ -78,11 +85,16 @@ export function IndexerDialog(props: {
         setCheck(result);
         setCheckedKey(keyRef.current);
         arm(result.state === "ok");
+        if (result.state !== "ok") {
+          toastCheckFailure(spec.name, result.detail, result.hint);
+        }
       })
       .catch((error: unknown) => {
-        setCheck({ state: "fail", detail: pluginErrorMessage(error) });
+        const detail = pluginErrorMessage(error);
+        setCheck({ state: "fail", detail });
         setCheckedKey(keyRef.current);
         arm(false);
+        toastCheckFailure(spec.name, detail);
       })
       .finally(() => setChecking(false));
   };
@@ -135,7 +147,6 @@ export function IndexerDialog(props: {
               }
             />
           </div>
-          {failure ? <div className="text-danger">{failure}</div> : null}
         </div>
       </ModalBody>
       <ModalFooter>

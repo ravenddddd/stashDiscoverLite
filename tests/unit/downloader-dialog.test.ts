@@ -92,6 +92,21 @@ describe("the downloader dialog", () => {
     );
   });
 
+  it("opens on the row's connected state without testing", () => {
+    const container = render(
+      React.createElement(DownloaderDialog, {
+        settings: QB,
+        kind: "qbittorrent",
+        known: { state: "ok", version: "v5.3.0" },
+        onClose: () => undefined,
+        onSave: () => undefined,
+      })
+    ).container;
+    expect(check).not.toHaveBeenCalled();
+    expect(button(container, "Save").disabled).toBe(false);
+    expect(container.querySelector(".badge")?.textContent).toBe("Connected");
+  });
+
   it("keeps the account fields on an older qBittorrent", async () => {
     check.mockResolvedValue({ state: "ok", version: "v4.6.2" });
     const container = mount(QB, "qbittorrent");

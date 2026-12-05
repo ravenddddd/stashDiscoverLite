@@ -17,7 +17,7 @@ import { indexerCheck } from "@/api/indexers";
 import { indexerSpec } from "@/config/indexers";
 import { t } from "@/lib/i18n";
 import { autoFingerprint, indexerFingerprintParts } from "./auto-check";
-import { ConnectionStatus } from "./connection-status";
+import { ConnectionStatus, type ConnectionResult } from "./connection-status";
 import { useAutoCheck } from "./use-auto-check";
 import { React } from "@/ui/react";
 
@@ -30,6 +30,8 @@ export function IndexerStatus(props: {
   on: boolean;
   /** Whether this surface draws the manual test button (the row does not). */
   manual?: boolean;
+  /** The latest answer, so a dialog can open on the state the row shows. */
+  onResult?(result: ConnectionResult): void;
 }): unknown {
   const spec = indexerSpec(props.type) ?? indexerSpec("jackett")!;
   const { armed, settle } = useAutoCheck(
@@ -72,7 +74,10 @@ export function IndexerStatus(props: {
         props.manual === false ? undefined : t("dp.settings.checkPaused")
       }
       failWhenPaused={props.manual === false}
-      onResult={settle}
+      onResult={(result, manual) => {
+        settle(result, manual);
+        props.onResult?.(result);
+      }}
       className="sdl-dp-indexer-state"
     />
   );

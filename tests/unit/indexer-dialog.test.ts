@@ -6,9 +6,11 @@ import * as React from "react";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { installReactDom } from "./helpers/react-dom";
 import { setLocale } from "@/lib/i18n";
+import { setDiscoverBridge } from "@/stores/discover-bridge";
 
 const check = vi.hoisted(() => vi.fn());
 vi.mock("@/api/indexers", () => ({ indexerCheck: check }));
+const toast = vi.hoisted(() => vi.fn());
 const settingsApi = vi.hoisted(() => ({
   setAutoArmed: vi.fn((..._args: unknown[]) => Promise.resolve()),
 }));
@@ -53,8 +55,15 @@ beforeEach(() => {
   check.mockReset();
   settingsApi.setAutoArmed.mockReset();
   settingsApi.setAutoArmed.mockResolvedValue(undefined);
+  toast.mockReset();
   installReactDom();
   setLocale("");
+  setDiscoverBridge({
+    boxes: () => [],
+    setBoxes: () => undefined,
+    reload: () => undefined,
+    toast,
+  });
 });
 
 afterEach(cleanup);
@@ -83,6 +92,21 @@ describe("the indexer dialog", () => {
     });
   });
 
+  it("opens on the row's connected state without testing", () => {
+    const container = render(
+      React.createElement(IndexerDialog, {
+        settings: JACKETT,
+        kind: "jackett",
+        known: { state: "ok" },
+        onClose: () => undefined,
+        onSave: () => undefined,
+      })
+    ).container;
+    expect(check).not.toHaveBeenCalled();
+    expect(button(container, "Save").disabled).toBe(false);
+    expect(container.querySelector(".badge")?.textContent).toBe("Connected");
+  });
+
   it("invalidates the answer when a field changes", async () => {
     check.mockResolvedValue({ state: "ok" });
     const container = mount(JACKETT, "jackett");
@@ -106,5 +130,7 @@ describe("the indexer dialog", () => {
       expect(button(container, "Connection test").disabled).toBe(false)
     );
     expect(button(container, "Save").disabled).toBe(true);
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0]?.[1]).toEqual({ variant: "danger" });
   });
 });

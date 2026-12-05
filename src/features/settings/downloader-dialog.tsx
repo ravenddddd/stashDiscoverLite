@@ -21,6 +21,8 @@ import {
   downloaderFingerprintParts,
   setAutoArmed,
 } from "./sources/auto-check";
+import type { ConnectionResult } from "./sources/connection-status";
+import { toastCheckFailure } from "./sources/check-toast";
 import {
   Badge,
   Button,
@@ -38,6 +40,8 @@ import { Tip } from "@/ui/tip";
 export function DownloaderDialog(props: {
   settings: Record<string, unknown> | null;
   kind: string;
+  /** The row's latest answer: the dialog opens on the state the row shows. */
+  known?: ConnectionResult;
   onClose(): void;
   onSave(patch: Record<string, unknown>): void;
 }): unknown {
@@ -59,10 +63,6 @@ export function DownloaderDialog(props: {
   const [token, setToken] = React.useState(() =>
     isQb ? settingText(props.settings, "qbittorrentToken") : ""
   );
-  const [check, setCheck] = React.useState<DownloaderCheck | null>(null);
-  const [checking, setChecking] = React.useState(false);
-  const [checkedKey, setCheckedKey] = React.useState("");
-
   const draft = {
     kind: props.kind,
     url: url.trim(),
@@ -72,6 +72,13 @@ export function DownloaderDialog(props: {
     token: isQb ? token : "",
   };
   const draftKey = JSON.stringify(draft);
+  const [check, setCheck] = React.useState<DownloaderCheck | null>(
+    props.known ?? null
+  );
+  const [checking, setChecking] = React.useState(false);
+  const [checkedKey, setCheckedKey] = React.useState(
+    props.known ? draftKey : ""
+  );
   const inputRef = React.useRef(draft);
   inputRef.current = draft;
   const keyRef = React.useRef(draftKey);
@@ -113,6 +120,13 @@ export function DownloaderDialog(props: {
         setCheck(result);
         setCheckedKey(keyRef.current);
         arm(result.state === "ok");
+        if (result.state !== "ok") {
+          toastCheckFailure(
+            spec?.name ?? props.kind,
+            result.detail,
+            result.hint
+          );
+        }
         return result;
       })
       .catch((error: unknown) => {
@@ -123,6 +137,7 @@ export function DownloaderDialog(props: {
         setCheck(failure);
         setCheckedKey(keyRef.current);
         arm(false);
+        toastCheckFailure(spec?.name ?? props.kind, failure.detail);
         return failure;
       })
       .finally(() => setChecking(false));
@@ -239,7 +254,6 @@ export function DownloaderDialog(props: {
               </div>
             </>
           )}
-          {failure ? <div className="text-danger">{failure}</div> : null}
         </div>
       </ModalBody>
       <ModalFooter>
