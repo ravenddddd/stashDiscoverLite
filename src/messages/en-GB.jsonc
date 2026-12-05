@@ -613,6 +613,8 @@
   "sdl.settings.stats.avgPerPage": "Avg page size",
   "sdl.settings.stats.avgReturned": "Avg returned",
   "sdl.settings.stats.caller": "Caller",
+  "sdl.settings.stats.caller.catalogSearch": "Catalog search",
+  "sdl.settings.stats.caller.import": "Download import",
   "sdl.settings.stats.caller.latest": "New-release check",
   "sdl.settings.stats.caller.profile": "Performer page",
   "sdl.settings.stats.caller.refresh": "Modal refresh",

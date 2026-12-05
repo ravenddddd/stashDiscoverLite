@@ -63,6 +63,7 @@ const OP_LABEL_KEYS: Record<string, string> = {
 const CALLER_LABEL_KEYS: Record<string, string> = {
   "catalog.stream": "sdl.settings.stats.caller.stream",
   "catalog.latest": "sdl.settings.stats.caller.latest",
+  "catalog.search": "sdl.settings.stats.caller.catalogSearch",
   "box.profile": "sdl.settings.stats.caller.profile",
   "box.studio": "sdl.settings.stats.caller.studio",
   "box.tag": "sdl.settings.stats.caller.tag",
@@ -70,6 +71,7 @@ const CALLER_LABEL_KEYS: Record<string, string> = {
   "sources.list": "sdl.settings.stats.caller.sources",
   "task sync": "sdl.settings.stats.caller.sync",
   "task scan": "sdl.settings.stats.caller.scan",
+  import: "sdl.settings.stats.caller.import",
 };
 
 /** The unit a range's peak is counted in. */

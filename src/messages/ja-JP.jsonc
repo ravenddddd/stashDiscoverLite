@@ -609,6 +609,8 @@
   "sdl.settings.stats.avgPerPage": "平均ページサイズ",
   "sdl.settings.stats.avgReturned": "平均取得数",
   "sdl.settings.stats.caller": "呼び出し元",
+  "sdl.settings.stats.caller.catalogSearch": "カタログ検索",
+  "sdl.settings.stats.caller.import": "ダウンロード取り込み",
   "sdl.settings.stats.caller.latest": "新着チェック",
   "sdl.settings.stats.caller.profile": "出演者ページ",
   "sdl.settings.stats.caller.refresh": "モーダル更新",

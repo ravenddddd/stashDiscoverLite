@@ -609,6 +609,8 @@
   "sdl.settings.stats.avgPerPage": "平均每页",
   "sdl.settings.stats.avgReturned": "平均返回",
   "sdl.settings.stats.caller": "触发方",
+  "sdl.settings.stats.caller.catalogSearch": "目录搜索",
+  "sdl.settings.stats.caller.import": "下载导入",
   "sdl.settings.stats.caller.latest": "新作检查",
   "sdl.settings.stats.caller.profile": "演员详情页",
   "sdl.settings.stats.caller.refresh": "弹窗刷新",
