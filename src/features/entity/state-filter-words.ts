@@ -23,7 +23,7 @@ import {
   type CustomFieldCondition,
   type FilterCriterion,
   isStateCondition,
-} from "./state-filter-model";
+} from "@/features/filter/state/model";
 
 interface StateCriterionLike extends FilterCriterion {
   getLabel?: (...args: unknown[]) => string;

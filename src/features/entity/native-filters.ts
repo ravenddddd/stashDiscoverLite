@@ -17,7 +17,10 @@
  */
 import { patchApi, patchedComponents } from "@/native/stash";
 import { React } from "@/ui/react";
-import { findListFilter, type ListFilterModel } from "./state-filter-model";
+import {
+  findListFilter,
+  type ListFilterModel,
+} from "@/features/filter/state/model";
 import { registerStateCriterionOption } from "./edit-filter-card";
 import { patchStateCriteria } from "./state-filter-words";
 import { StateFilterSection } from "./state-filter-section";

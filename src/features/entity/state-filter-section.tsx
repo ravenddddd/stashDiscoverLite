@@ -28,9 +28,9 @@ import {
   type ListFilterModel,
   readStateSelection,
   type StateSelection,
-} from "./state-filter-model";
+} from "@/features/filter/state/model";
 import { setApplyHandler } from "./edit-filter-card";
-import { CandidateRows, ChosenRows } from "./state-chooser";
+import { CandidateRows, ChosenRows } from "@/features/filter/state/chooser";
 
 /** The open/closed click, kept where Stash keeps its own sections' state. */
 const SECTION_STATE_KEY = "stashDiscoverLiteStateOpen";

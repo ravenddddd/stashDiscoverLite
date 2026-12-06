@@ -30,8 +30,8 @@ import {
   useIntl,
 } from "@/native/stash";
 import { t } from "@/lib/i18n";
-import { CandidateRows, ChosenRows } from "@/features/entity/state-chooser";
-import type { StateSelection } from "@/features/entity/state-filter-model";
+import { CandidateRows, ChosenRows } from "@/features/filter/state/chooser";
+import type { StateSelection } from "@/features/filter/state/model";
 import { PerformerListFilterOptions, StatusCriterion } from "./model";
 
 const EMPTY_SELECTION: StateSelection = {

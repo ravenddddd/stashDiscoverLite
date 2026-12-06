@@ -26,7 +26,7 @@ import {
   PerformerListFilterOptions,
   StatusCriterion,
 } from "./model";
-import { DialogRows } from "@/features/entity/state-chooser";
+import { DialogRows } from "@/features/filter/state/chooser";
 import {
   AgeSection,
   FavouriteSection,

@@ -33,19 +33,19 @@
 import { t } from "@/lib/i18n";
 import { iconSvg } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
-import { DialogRows } from "./state-chooser";
+import { DialogRows } from "@/features/filter/state/chooser";
 import {
   EMPTY_SELECTION,
   type ListFilterModel,
   readStateSelection,
   sameSelection,
   type StateSelection,
-} from "./state-filter-model";
+} from "@/features/filter/state/model";
 import {
   isStateChip,
   relabelStateTags,
   stateSelectionLabel,
-} from "./state-filter-tags";
+} from "@/features/filter/state/tags";
 import { publishedListFilter } from "./native-filters";
 
 /** The option's type. Not what reaches the URL — see the module note. */

@@ -18,7 +18,7 @@
  * a click means.
  */
 import type { HistoryLike } from "@/native/stash";
-import { STATE_FIELD, type EntityState } from "./entity-state-api";
+import { STATE_FIELD, type EntityState } from "@/data/state-field";
 
 /** One condition of Stash's custom-fields criterion. */
 export interface CustomFieldCondition {

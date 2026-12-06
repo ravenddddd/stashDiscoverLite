@@ -25,8 +25,8 @@ import {
 import {
   STATE_VALUES,
   type StateSelection,
-} from "@/features/entity/state-filter-model";
-import { stateSelectionLabel } from "@/features/entity/state-filter-tags";
+} from "@/features/filter/state/model";
+import { stateSelectionLabel } from "@/features/filter/state/tags";
 import { tn } from "@/lib/i18n";
 import { ListFilterModel } from "@/native/filter/filter";
 import { ListFilterOptions } from "@/native/filter/filter-options";

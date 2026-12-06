@@ -23,8 +23,8 @@
  * browser paints.
  */
 import { t, tn } from "@/lib/i18n";
-import { STATE_FIELD } from "./entity-state-api";
-import type { StateSelection } from "./state-filter-model";
+import { STATE_FIELD } from "@/data/state-field";
+import type { StateSelection } from "./model";
 
 /** Every chip Stash draws, in every row that carries criteria. */
 const TAG_SELECTOR = ".filter-tags .tag-item";

@@ -29,8 +29,8 @@ import {
   toggleIncluded,
   withoutModifier,
   withModifier,
-} from "./state-filter-model";
-import { stateValueLabel } from "./state-filter-tags";
+} from "./model";
+import { stateValueLabel } from "./tags";
 
 /**
  * The glyph a value wears, the same one the buttons and the card marks use.

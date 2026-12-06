@@ -16,7 +16,7 @@ import {
   setApplyHandler,
   STATE_CRITERION_TYPE,
 } from "@/features/entity/edit-filter-card";
-import type { ListFilterModel } from "@/features/entity/state-filter-model";
+import type { ListFilterModel } from "@/features/filter/state/model";
 import { setLocale, setNativeFormatter } from "@/lib/i18n";
 import { vi } from "vitest";
 
