@@ -11,6 +11,7 @@ import {
   pagerFromWindow,
   type PagerWindow,
 } from "@/ui/scene-list/window-pager";
+import { streamSceneWindow, type SceneWindowSource } from "@/data/scene-window";
 import { sortMissingScenes } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
@@ -18,11 +19,7 @@ import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { cachedOnlyOf, setCachedOnly } from "@/features/filter/criteria";
 import { isIgnored, kindOf, markedAt } from "@/stores/decisions";
 import { sessionState as _state } from "@/features/tab/state/session";
-import {
-  loadEntityWorksPage,
-  type EntityWorkItem,
-  type EntityWorksPage,
-} from "@/data/entity-works";
+import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
 
 /** The tab's sort as the shared model sees it. */
 function tabSort() {
@@ -152,6 +149,25 @@ function target(): {
   return { box, stashIds };
 }
 
+/** The tab's stream source, with the session's current read options. */
+function tabStream(found: {
+  box: (typeof _state.queryBoxes)[number];
+  stashIds: string[];
+}): SceneWindowSource {
+  return streamSceneWindow({
+    box: found.box,
+    entityType: _state.entityType,
+    stashIds: found.stashIds,
+    perPage: _state.perPage,
+    sort: _state.sortKey,
+    direction: _state.sortDir === "ASC" ? "asc" : "desc",
+    seed: _state.sortSeed,
+    q: _state.searchQuery || undefined,
+    criteria: tabCriteria(),
+    includeOwned: _state.includeOwned,
+  });
+}
+
 /**
  * Load one page of the entity's stream into the session.
  *
@@ -172,19 +188,8 @@ export async function loadTabPage(
   // mirrors and the head walk buy nothing a page the reader has not reached
   // needs. The activation's head check is what keeps the fact fresh.
   const storedTurn = !quick && _state.tabStoredWhole;
-  const result = await loadEntityWorksPage({
-    box: found.box,
-    entityType: _state.entityType,
-    stashIds: found.stashIds,
-    offset,
-    limit: _state.perPage,
-    sort: _state.sortKey,
-    direction: _state.sortDir === "ASC" ? "asc" : "desc",
-    seed: _state.sortSeed,
-    q: _state.searchQuery || undefined,
-    criteria: tabCriteria(),
+  const result = await tabStream(found).read(page, {
     quick: quick || storedTurn,
-    includeOwned: _state.includeOwned,
   });
   // The entity or source changed while this read was in flight: its rows
   // belong to the old tab and must not be painted into the new one.
@@ -261,19 +266,7 @@ export async function confirmTabHead(): Promise<boolean> {
   if (_state.pageLoading) return false;
   const found = target();
   if (!found) return false;
-  const result = await loadEntityWorksPage({
-    box: found.box,
-    entityType: _state.entityType,
-    stashIds: found.stashIds,
-    offset: 0,
-    limit: _state.perPage,
-    sort: _state.sortKey,
-    direction: _state.sortDir === "ASC" ? "asc" : "desc",
-    seed: _state.sortSeed,
-    q: _state.searchQuery || undefined,
-    criteria: tabCriteria(),
-    includeOwned: _state.includeOwned,
-  });
+  const result = await tabStream(found).read(1);
   if (!result.refreshed) return false;
   // The head moved: everything the counters say came with it.
   applyOwned(result.owned);

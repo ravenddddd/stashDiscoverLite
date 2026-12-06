@@ -163,6 +163,23 @@ function pageFromStream(
   };
 }
 
+/** The page a store read answers: the whole filtered list as the window. */
+function storedPage(
+  scenes: CatalogListRow[] | undefined,
+  count: number,
+  box: StashBox
+): EntityWorksPage {
+  return {
+    items: (scenes ?? []).map((row) => rowToItem(row, box)),
+    count,
+    window: { matched: count, reach: count, whole: true, ended: false },
+    refreshed: false,
+    ended: false,
+    fetchedAt: 0,
+    owned: null,
+  };
+}
+
 /** A stored-rows page: the Discover entity pages' read, no source walk. */
 export async function loadStoredWorksPage(
   input: EntityWorksInput
@@ -182,21 +199,7 @@ export async function loadStoredWorksPage(
     limit: input.limit,
   });
   const count = typeof result?.count === "number" ? result.count : 0;
-  return {
-    items: (result?.scenes ?? []).map((row) => rowToItem(row, input.box)),
-    count,
-    // A store read answers the whole filtered list.
-    window: {
-      matched: count,
-      reach: count,
-      whole: true,
-      ended: false,
-    },
-    refreshed: false,
-    ended: false,
-    fetchedAt: 0,
-    owned: null,
-  };
+  return storedPage(result?.scenes, count, input.box);
 }
 
 /** The co-stars tab: the performer's missing scenes shared with the followed. */
@@ -216,19 +219,5 @@ export async function loadCoStarsPage(
     limit: input.limit,
   });
   const count = typeof result?.count === "number" ? result.count : 0;
-  return {
-    items: (result?.scenes ?? []).map((row) => rowToItem(row, input.box)),
-    count,
-    // A store read answers the whole filtered list.
-    window: {
-      matched: count,
-      reach: count,
-      whole: true,
-      ended: false,
-    },
-    refreshed: false,
-    ended: false,
-    fetchedAt: 0,
-    owned: null,
-  };
+  return storedPage(result?.scenes, count, input.box);
 }

@@ -9,11 +9,8 @@
  * written once.
  */
 import { SCENE_SAVED_EVENT } from "@/constants";
-import {
-  loadCoStarsPage,
-  loadStoredWorksPage,
-  type EntityWorksPage,
-} from "@/data/entity-works";
+import type { EntityWorksPage } from "@/data/entity-works";
+import { storedSceneWindow } from "@/data/scene-window";
 import { filterFromPage } from "@/features/filter/host";
 import {
   criteriaSeeded,
@@ -299,7 +296,7 @@ export function useEntityWorks(input: {
             includeOwned
           );
         }
-        const read = {
+        const source = storedSceneWindow({
           box: {
             endpoint: endpoint,
             name: boxNameForEndpoint(endpoint),
@@ -308,18 +305,17 @@ export function useEntityWorks(input: {
           // The co-stars read is the source's own pair count, named by one
           // id; the works lists are the local entity's whole filmography.
           stashIds: coStarred ? [target] : stashKey.split(",").filter(Boolean),
-          offset: (wantedPage - 1) * perPage,
-          limit: perPage,
+          perPage,
+          coStarred,
+          since,
           sort: sort || undefined,
-          direction: direction,
-          seed: seed,
+          direction,
+          seed,
           q: query || undefined,
           criteria: model.makeFilter(),
           includeOwned,
-        };
-        const result = coStarred
-          ? await loadCoStarsPage(read)
-          : await loadStoredWorksPage({ ...read, since: since });
+        });
+        const result = await source.read(wantedPage);
         if (run !== generation.current) return;
         setPage(result);
         setError(null);
