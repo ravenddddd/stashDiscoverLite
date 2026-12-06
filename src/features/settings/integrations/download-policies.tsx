@@ -228,7 +228,6 @@ function DownloadPoliciesDialog(props: {
   }, []);
 
   const current = draft.find((profile) => profile.id === selected) ?? draft[0];
-  const index = draft.findIndex((profile) => profile.id === current?.id);
 
   const update = (patch: Partial<DownloadProfile>): void => {
     if (!current) return;
@@ -435,8 +434,7 @@ function DownloadPoliciesDialog(props: {
                     downloadOnly: true,
                     pathFrom: "",
                     pathTo: "",
-                    groupId: "",
-                    groupName: "",
+                    groupIds: [],
                     tagIds: [],
                     sources: [],
                   };
@@ -655,21 +653,9 @@ function DownloadPoliciesDialog(props: {
                         <label>{t("dp.download.group")}</label>
                         <MultiSelect
                           options={groupOptions}
-                          value={
-                            draft[index]?.groupId ? [draft[index].groupId] : []
-                          }
-                          limit={1}
+                          value={current.groupIds}
                           portalTarget={menuHost}
-                          onChange={(next) => {
-                            const id = next[next.length - 1] ?? "";
-                            const found = groups.find(
-                              (group) => group.id === id
-                            );
-                            update({
-                              groupId: id,
-                              groupName: found?.name ?? "",
-                            });
-                          }}
+                          onChange={(next) => update({ groupIds: next })}
                           placeholder={t("dp.download.groupPick")}
                         />
                       </div>

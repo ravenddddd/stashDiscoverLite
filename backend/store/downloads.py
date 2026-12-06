@@ -43,7 +43,7 @@ _COLUMNS = (
     "scene_key, provider, source, title, save_path, torrent_hash, torrent_id,"
     " status, state, progress, dlspeed, eta, content_path, error, warnings,"
     " added_at, checked_at, completed_at, imported_at, local_id, profile,"
-    " path_from, path_to, group_id, group_name, tag_ids, claim_tag,"
+    " path_from, path_to, group_id, tag_ids, claim_tag,"
     " import_enabled, external_id, queue_id, command_id, track_upgrades,"
     " upgraded_at, quality, indexer, external_path, external_size"
 )
@@ -117,8 +117,9 @@ def record(
         "profile": str(policy.get("profile") or ""),
         "path_from": str(policy.get("pathFrom") or ""),
         "path_to": str(policy.get("pathTo") or ""),
-        "group_id": str(policy.get("groupId") or ""),
-        "group_name": str(policy.get("groupName") or ""),
+        # A JSON array of group ids; a push from a previous build stored one
+        # id as plain text, which the importer still reads.
+        "group_id": str(policy.get("groupIds") or "[]"),
         "tag_ids": str(policy.get("tagIds") or "[]"),
         "claim_tag": str(policy.get("claimTag") or ""),
         # The poller reads this before queueing an import; a push from a
@@ -191,7 +192,6 @@ def update(conn, scene_key, values):
             "path_from",
             "path_to",
             "group_id",
-            "group_name",
             "tag_ids",
             "claim_tag",
             "external_id",

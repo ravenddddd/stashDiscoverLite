@@ -6,10 +6,12 @@
  * own, else the default); this dialog is the manual override, and it only
  * picks a policy — the details live in the settings editor, not here.
  */
+import { callGQL } from "@/api/stash";
 import { t } from "@/lib/i18n";
 import { downloaderSpec } from "@/config/downloaders";
 import type { DownloaderSpec } from "@/config/downloaders";
 import {
+  Badge,
   Button,
   FormControl,
   Modal,
@@ -21,28 +23,41 @@ import {
 import { React } from "@/ui/react";
 import type { DownloadProfile } from "@/config/download-profiles";
 
+interface NameEntry {
+  id?: string;
+  name?: string;
+}
+
+/** The group and tag names of the ids on screen, as Stash spells them today. */
+interface NamesData {
+  findGroups?: { groups?: NameEntry[] };
+  findTags?: { tags?: NameEntry[] };
+}
+
+function pills(ids: string[], names: Record<string, string>): unknown {
+  return (
+    <span className="sdl-pill-row">
+      {ids.map((id) => (
+        <Badge key={id} variant="secondary" className="tag-item">
+          {names[id] ?? id}
+        </Badge>
+      ))}
+    </span>
+  );
+}
+
 function previewRows(
   profile: DownloadProfile,
-  spec: DownloaderSpec | undefined
-): Array<[string, string]> {
+  spec: DownloaderSpec | undefined,
+  names: Record<string, string>
+): Array<[string, unknown]> {
   const flags = [
     profile.startNow ? t("dp.download.startNow") : "",
     profile.sequential ? t("dp.download.sequential") : "",
     spec?.caps.firstLast && profile.firstLast ? t("dp.download.firstLast") : "",
   ].filter(Boolean);
-  const actions: string[] = [];
-  if (profile.groupName || profile.groupId) {
-    actions.push(
-      t("dp.download.previewGroup", {
-        name: profile.groupName || profile.groupId,
-      })
-    );
-  }
-  if (profile.tagIds.length) {
-    actions.push(t("dp.download.previewTags", { n: profile.tagIds.length }));
-  }
   const category = spec?.location === "category";
-  const rows: Array<[string, string]> = [
+  const rows: Array<[string, unknown]> = [
     [
       category ? t("dp.download.category") : t("dp.download.downloadDir"),
       category
@@ -58,7 +73,8 @@ function previewRows(
     ],
   ];
   // A download-only policy has no import half: the mapping and its actions
-  // are not shown as empty rows, the mode replaces them.
+  // are not shown as empty rows, the mode replaces them. An importing one
+  // lists its collections and tags by name, each on its own row.
   if (profile.downloadOnly) {
     rows.push([t("dp.download.mode"), t("dp.download.downloadOnly")]);
   } else {
@@ -66,7 +82,12 @@ function previewRows(
       t("dp.download.mapping"),
       `${profile.pathFrom || "—"} → ${profile.pathTo || "—"}`,
     ]);
-    rows.push([t("dp.download.previewActions"), actions.join(" · ") || "—"]);
+    if (profile.groupIds.length) {
+      rows.push([t("dp.download.group"), pills(profile.groupIds, names)]);
+    }
+    if (profile.tagIds.length) {
+      rows.push([t("dp.download.importTags"), pills(profile.tagIds, names)]);
+    }
   }
   return rows;
 }
@@ -87,6 +108,41 @@ export function DownloadChoiceDialog(props: {
   );
   const profile =
     props.profiles.find((item) => item.id === chosen) ?? props.profiles[0];
+  // The preview lists what an import will add; the ids alone mean nothing to
+  // the reader, so their current names are fetched once per policy.
+  const groupsKey = profile?.groupIds.join(",") ?? "";
+  const tagsKey = profile?.tagIds.join(",") ?? "";
+  const [names, setNames] = React.useState<Record<string, string>>({});
+  React.useEffect(() => {
+    const groupIds = groupsKey ? groupsKey.split(",") : [];
+    const tagIds = tagsKey ? tagsKey.split(",") : [];
+    if (!groupIds.length && !tagIds.length) {
+      setNames({});
+      return;
+    }
+    let live = true;
+    callGQL<NamesData>(
+      "query($groups:[ID!],$tags:[ID!]){" +
+        "findGroups(ids:$groups){groups{id name}}" +
+        "findTags(ids:$tags){tags{id name}}}",
+      { groups: groupIds, tags: tagIds }
+    )
+      .then((data) => {
+        if (!live) return;
+        const next: Record<string, string> = {};
+        for (const item of data?.findGroups?.groups ?? []) {
+          if (item?.id && item.name) next[item.id] = item.name;
+        }
+        for (const item of data?.findTags?.tags ?? []) {
+          if (item?.id && item.name) next[item.id] = item.name;
+        }
+        setNames(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [groupsKey, tagsKey]);
   return (
     <Modal
       show
@@ -115,7 +171,7 @@ export function DownloadChoiceDialog(props: {
         </FormControl>
         {profile ? (
           <div className="sdl-dp-preview">
-            {previewRows(profile, downloaderSpec(props.provider)).map(
+            {previewRows(profile, downloaderSpec(props.provider), names).map(
               ([label, value]) => (
                 <div key={label} className="sdl-dp-preview-row">
                   <span className="sdl-dp-preview-key">{label}</span>

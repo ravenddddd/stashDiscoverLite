@@ -354,8 +354,7 @@ class PushTest(unittest.TestCase):
         self.assertEqual(row["path_to"], "/data/Downloads/archived")
         # The import actions come from the Whisparr settings, not a downloader
         # policy.
-        self.assertEqual(row["group_id"], "g1")
-        self.assertEqual(row["group_name"], "JAV")
+        self.assertEqual(json.loads(row["group_id"]), ["g1"])
         self.assertEqual(json.loads(row["tag_ids"]), [11, 12])
 
     def test_an_existing_movie_without_a_file_is_reused_and_searched(self):
@@ -500,7 +499,7 @@ class PushTest(unittest.TestCase):
         row = self.row()
         self.assertEqual(row["path_from"], "/stash/incoming")
         self.assertEqual(row["path_to"], "/data/Downloads/incoming")
-        self.assertEqual(row["group_id"], "")
+        self.assertEqual(json.loads(row["group_id"]), [])
         self.assertEqual(json.loads(row["tag_ids"]), [12])
 
     def test_reusing_a_movie_adds_only_the_missing_tags(self):

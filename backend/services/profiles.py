@@ -83,8 +83,9 @@ def _normalise(raw):
         ),
         "pathFrom": path_from,
         "pathTo": path_to,
-        "groupId": _text(raw.get("groupId")),
-        "groupName": _text(raw.get("groupName")),
+        # A record written before the list change holds one group id.
+        "groupIds": _list(raw.get("groupIds"))
+        or ([_text(raw.get("groupId"))] if _text(raw.get("groupId")) else []),
         "tagIds": _list(raw.get("tagIds")),
         "sources": [
             endpoint.lower() for endpoint in _list(raw.get("sources"))
@@ -109,8 +110,7 @@ def _builtin(cfg, provider):
         "downloadOnly": True,
         "pathFrom": "",
         "pathTo": "",
-        "groupId": "",
-        "groupName": "",
+        "groupIds": [],
         "tagIds": [],
         "sources": [],
     }
@@ -224,8 +224,11 @@ def row_policy(profile, claim_tag=""):
         "profile": _text(profile.get("name")),
         "pathFrom": "" if download_only else _text(profile.get("pathFrom")),
         "pathTo": "" if download_only else _text(profile.get("pathTo")),
-        "groupId": "" if download_only else _text(profile.get("groupId")),
-        "groupName": "" if download_only else _text(profile.get("groupName")),
+        "groupIds": (
+            "[]"
+            if download_only
+            else json.dumps(_list(profile.get("groupIds")))
+        ),
         "tagIds": (
             "[]" if download_only else json.dumps(_list(profile.get("tagIds")))
         ),

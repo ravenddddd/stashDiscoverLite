@@ -34,9 +34,8 @@ export interface DownloadProfile {
   /** Downloader path prefix → Stash path prefix. */
   pathFrom: string;
   pathTo: string;
-  /** The Stash group and Stash tags an import adds; existing ones only. */
-  groupId: string;
-  groupName: string;
+  /** The Stash groups and Stash tags an import adds; existing ones only. */
+  groupIds: string[];
   tagIds: string[];
   /** The sources this policy owns; lowercase endpoints. */
   sources: string[];
@@ -76,6 +75,8 @@ export function normaliseProfile(raw: unknown): DownloadProfile | null {
   }
   const pathFrom = text(data.pathFrom);
   const pathTo = text(data.pathTo);
+  // A record written before the list change holds one group id.
+  const legacyGroup = text(data.groupId);
   return {
     id,
     name,
@@ -95,8 +96,11 @@ export function normaliseProfile(raw: unknown): DownloadProfile | null {
         : !(pathFrom && pathTo),
     pathFrom,
     pathTo,
-    groupId: text(data.groupId),
-    groupName: text(data.groupName),
+    groupIds: Array.isArray(data.groupIds)
+      ? list(data.groupIds)
+      : legacyGroup
+        ? [legacyGroup]
+        : [],
     tagIds: list(data.tagIds),
     sources: list(data.sources).map((endpoint) => endpoint.toLowerCase()),
   };
@@ -148,8 +152,7 @@ export function builtinProfile(
     downloadOnly: true,
     pathFrom: "",
     pathTo: "",
-    groupId: "",
-    groupName: "",
+    groupIds: [],
     tagIds: [],
     sources: [],
   };
@@ -193,8 +196,7 @@ export function profileRecord(
     downloadOnly: profile.downloadOnly,
     pathFrom: profile.pathFrom,
     pathTo: profile.pathTo,
-    groupId: profile.groupId,
-    groupName: profile.groupName,
+    groupIds: profile.groupIds,
     tagIds: profile.tagIds,
     sources: profile.sources,
   };

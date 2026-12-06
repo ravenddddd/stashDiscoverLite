@@ -239,12 +239,12 @@ def _policy(saved):
     actions configured beside it.
     """
     root = saved["roots"][0]
+    group_id = saved["group_id"]
     return {
         "profile": "",
         "pathFrom": root["root"],
         "pathTo": root["stash_path"],
-        "groupId": saved["group_id"],
-        "groupName": saved["group_name"],
+        "groupIds": json.dumps([group_id] if group_id else []),
         "tagIds": json.dumps(saved["stash_tags"]),
         "claimTag": "",
     }

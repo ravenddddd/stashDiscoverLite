@@ -148,8 +148,7 @@ class ProfilesTest(unittest.TestCase):
                 "name": "Hentai",
                 "pathFrom": "/dl/h",
                 "pathTo": "/media/h",
-                "groupId": "g1",
-                "groupName": "Winter",
+                "groupIds": ["g1", "g2"],
                 "tagIds": ["t1", "t2"],
                 "downloadOnly": False,
             },
@@ -157,7 +156,7 @@ class ProfilesTest(unittest.TestCase):
         )
         self.assertEqual(snapshot["profile"], "Hentai")
         self.assertEqual(snapshot["pathFrom"], "/dl/h")
-        self.assertEqual(snapshot["groupId"], "g1")
+        self.assertEqual(json.loads(snapshot["groupIds"]), ["g1", "g2"])
         self.assertEqual(json.loads(snapshot["tagIds"]), ["t1", "t2"])
         self.assertEqual(snapshot["claimTag"], "sdl-abc123")
         self.assertTrue(snapshot["importEnabled"])
@@ -169,16 +168,14 @@ class ProfilesTest(unittest.TestCase):
                 "downloadOnly": True,
                 "pathFrom": "/dl/h",
                 "pathTo": "/media/h",
-                "groupId": "g1",
-                "groupName": "Winter",
+                "groupIds": ["g1"],
                 "tagIds": ["t1"],
             }
         )
         self.assertFalse(snapshot["importEnabled"])
         self.assertEqual(snapshot["pathFrom"], "")
         self.assertEqual(snapshot["pathTo"], "")
-        self.assertEqual(snapshot["groupId"], "")
-        self.assertEqual(snapshot["groupName"], "")
+        self.assertEqual(json.loads(snapshot["groupIds"]), [])
         self.assertEqual(json.loads(snapshot["tagIds"]), [])
 
     def test_an_old_record_without_the_switch_reads_its_mapping(self):
@@ -202,6 +199,13 @@ class ProfilesTest(unittest.TestCase):
         self.assertFalse(mapped["downloadOnly"])
         self.assertTrue(bare["downloadOnly"])
         self.assertTrue(half["downloadOnly"])
+
+    def test_an_old_record_keeps_its_single_group(self):
+        cfg = cfg_with(
+            {"name": "Old", "provider": "qbittorrent", "groupId": "g1"}
+        )
+        profile = profiles.find(cfg, "Old", "qbittorrent")
+        self.assertEqual(profile["groupIds"], ["g1"])
 
     def test_defaults_fill_in_for_a_minimal_policy(self):
         cfg = cfg_with({"name": "Minimal", "provider": "qbittorrent"})

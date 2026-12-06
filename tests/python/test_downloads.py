@@ -240,8 +240,7 @@ class PushLedgerTest(unittest.TestCase):
                         "sources": [ENDPOINT],
                         "pathFrom": "/dl/hentai",
                         "pathTo": "/media/hentai",
-                        "groupId": "g1",
-                        "groupName": "Winter",
+                        "groupIds": ["g1", "g2"],
                         "tagIds": ["t1", "t2"],
                         "sequential": True,
                     }
@@ -256,7 +255,7 @@ class PushLedgerTest(unittest.TestCase):
         row = self.row()
         self.assertEqual(row["profile"], "Hentai")
         self.assertEqual(row["path_from"], "/dl/hentai")
-        self.assertEqual(row["group_id"], "g1")
+        self.assertEqual(json.loads(row["group_id"]), ["g1", "g2"])
         self.assertEqual(json.loads(row["tag_ids"]), ["t1", "t2"])
 
     def test_a_download_only_policy_records_no_import_half(self):
@@ -276,8 +275,7 @@ class PushLedgerTest(unittest.TestCase):
                         # row's switch is what the poller reads.
                         "pathFrom": "/dl",
                         "pathTo": "/media",
-                        "groupId": "g1",
-                        "groupName": "Winter",
+                        "groupIds": ["g1"],
                         "tagIds": ["t1"],
                     }
                 ]
@@ -289,7 +287,7 @@ class PushLedgerTest(unittest.TestCase):
         self.assertEqual(row["import_enabled"], 0)
         self.assertEqual(row["path_from"], "")
         self.assertEqual(row["path_to"], "")
-        self.assertEqual(row["group_id"], "")
+        self.assertEqual(json.loads(row["group_id"]), [])
         self.assertEqual(json.loads(row["tag_ids"]), [])
 
     def test_a_transmission_profile_names_its_download_directory(self):

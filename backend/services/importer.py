@@ -1216,14 +1216,31 @@ _ACTION_MISSING = ("group missing", "tag missing")
 
 
 def _row_actions(row):
-    """The policy's import actions as recorded at push time."""
-    group_id = str((row or {}).get("group_id") or "").strip()
+    """The policy's import actions as recorded at push time.
+
+    `group_id` is a JSON array; a row pushed before the list change holds one
+    id as plain text, which is read as a one-item list.
+    """
+    raw_group = str((row or {}).get("group_id") or "").strip()
+    try:
+        groups = json.loads(raw_group) if raw_group else []
+    except ValueError:
+        groups = [raw_group]
+    if not isinstance(groups, list):
+        groups = [groups]
+    group_ids = list(
+        dict.fromkeys(
+            str(item).strip()
+            for item in groups
+            if isinstance(item, (str, int)) and str(item).strip()
+        )
+    )
     try:
         raw = json.loads((row or {}).get("tag_ids") or "[]")
     except ValueError:
         raw = []
     tag_ids = [str(item).strip() for item in raw if str(item).strip()]
-    return group_id, tag_ids
+    return group_ids, tag_ids
 
 
 def _scene_links(stash, scene_id):
@@ -1262,22 +1279,32 @@ def _apply_policy_actions(stash, scene, row):
     sees it; a retry (the row's error names the missing kind) skips the missing
     entries with a warning instead of blocking the scene forever.
     """
-    group_id, tag_ids = _row_actions(row)
-    if not group_id and not tag_ids:
+    group_ids, tag_ids = _row_actions(row)
+    if not group_ids and not tag_ids:
         return True, ""
     relax = str(row.get("error") or "") in _ACTION_MISSING
     scene_id = str(scene.get("id") or "")
     if not scene_id:
         return False, "no scene"
-    if group_id:
+    if group_ids:
         data = stash.graphql(
-            "query($id:ID!){findGroup(id:$id){id}}", {"id": group_id}
+            "query($ids:[ID!]!){findGroups(ids:$ids){groups{id}}}",
+            {"ids": group_ids},
         ) or {}
-        if not ((data.get("findGroup") or {}).get("id")):
-            if not relax:
-                return False, "group missing"
-            log.warn("import: group {} is gone; skipping it".format(group_id))
-            group_id = ""
+        found = {
+            str((entry or {}).get("id") or "")
+            for entry in (data.get("findGroups") or {}).get("groups") or []
+        }
+        missing = [group for group in group_ids if group not in found]
+        if missing and not relax:
+            return False, "group missing"
+        if missing:
+            log.warn(
+                "import: {} group(s) are gone; skipping them".format(
+                    len(missing)
+                )
+            )
+            group_ids = [group for group in group_ids if group in found]
     if tag_ids:
         data = stash.graphql(
             "query($ids:[ID!]!){findTags(ids:$ids){tags{id}}}",
@@ -1305,11 +1332,13 @@ def _apply_policy_actions(stash, scene, row):
         ]
         if merged != current_tags:
             payload["tag_ids"] = merged
-    if group_id and group_id not in {item[0] for item in current_groups}:
+    member = {item[0] for item in current_groups}
+    additions = [group for group in group_ids if group not in member]
+    if additions:
         payload["groups"] = [
             {"group_id": existing, "scene_index": index}
             for existing, index in current_groups
-        ] + [{"group_id": group_id}]
+        ] + [{"group_id": group} for group in additions]
     if len(payload) == 1:
         return True, ""
     stash.graphql(

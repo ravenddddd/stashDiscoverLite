@@ -110,6 +110,20 @@ describe("download profiles", () => {
     expect(list.find((item) => item.id === "half")?.downloadOnly).toBe(true);
   });
 
+  it("reads an old single group id as a list", () => {
+    const list = storedDownloadProfiles(
+      settings([
+        {
+          id: "p",
+          name: "P",
+          provider: "qbittorrent",
+          groupId: "g1",
+        },
+      ])
+    );
+    expect(list[0]?.groupIds).toEqual(["g1"]);
+  });
+
   it("lets a stored switch win over the mapping", () => {
     const list = storedDownloadProfiles(
       settings([
