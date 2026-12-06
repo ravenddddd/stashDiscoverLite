@@ -208,9 +208,7 @@ class StreamTest(unittest.TestCase):
             source,
         )
         self.assertEqual(result["stream"], "entity:tag:t1,t2")
-        self.assertEqual(result["rows"], 5)
-        self.assertEqual(result["stored"], 5)
-        self.assertTrue(result["complete"])
+        self.assertEqual(result["window"]["matched"], 5)
         self.assertEqual(
             source.calls[0].get("tags"),
             {"value": ["t1", "t2"], "modifier": "INCLUDES"},
@@ -223,7 +221,7 @@ class StreamTest(unittest.TestCase):
             source,
         )
         self.assertEqual(single["stream"], "entity:tag:t1")
-        self.assertEqual(single["rows"], 2)
+        self.assertEqual(single["window"]["matched"], 2)
 
     def test_a_lock_creates_the_row_a_scan_has_not_saved(self):
         # A never-read stream has no state row; Scan locks page 1 before its
@@ -251,12 +249,20 @@ class StreamTest(unittest.TestCase):
             {"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source
         )
         self.assertEqual(len(result["scenes"]), 40)
-        self.assertEqual(result["total"], 250)
-        self.assertEqual(result["pages"], 1)
-        self.assertFalse(result["complete"])
-        # The rows the stored pages put on offer: the pager's jump range.
-        self.assertEqual(result["stored"], 100)
         self.assertEqual([call[1] for call in source.calls], [1])
+
+    def test_the_read_carries_the_pager_window(self):
+        source = FakeSource()
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source
+        )
+        window = result["window"]
+        # One stored page: the pager can jump within its 100 rows and reach
+        # the two pages this stream will ever store.
+        self.assertEqual(window["matched"], 100)
+        self.assertEqual(window["reach"], 200)
+        self.assertFalse(window["whole"])
+        self.assertFalse(window["ended"])
 
     def test_a_blocked_source_answers_the_stored_rows(self):
         source = FakeSource(total=10)
@@ -387,7 +393,6 @@ class StreamTest(unittest.TestCase):
             source,
         )
         self.assertEqual([call[1] for call in source.calls], [2])
-        self.assertEqual(result["pages"], 2)
         self.assertEqual(len(result["scenes"]), 40)
 
     def test_a_second_read_inside_the_ttl_is_local(self):
@@ -534,8 +539,6 @@ class StreamTest(unittest.TestCase):
             {"endpoint": ENDPOINT, "stream": "trend", "limit": 40}, source
         )
         self.assertEqual([call[1] for call in source.calls], [1])
-        self.assertEqual(result["pages"], 1)
-        self.assertEqual(result["stored"], 100)
         # And the page the refresh refilled still answers.
         self.assertEqual([row["rank"] for row in result["scenes"]], list(range(1, 41)))
 
@@ -565,8 +568,6 @@ class StreamTest(unittest.TestCase):
         # been re-confirmed in this cycle.
         self.assertTrue(result["refreshed"])
         self.assertEqual([call[1] for call in source.calls], [1])
-        self.assertEqual(result["pages"], 1)
-        self.assertEqual(result["stored"], 100)
         self.assertTrue(
             all(int(row["id"][1:]) < 100 for row in result["scenes"]),
             "the answer must be page 1's rows",
@@ -640,9 +641,8 @@ class StreamTest(unittest.TestCase):
         )
 
         self.assertEqual([call[1] for call in source.calls], [1, 2])
-        self.assertEqual(result["matched"], 80)
+        self.assertEqual(result["window"]["matched"], 80)
         self.assertEqual(len(result["scenes"]), 40)
-        self.assertEqual(result["pages"], 2)
 
     def test_trending_honours_the_scene_filter(self):
         source = FakeSource(total=150)
@@ -734,15 +734,21 @@ class StreamTest(unittest.TestCase):
                 },
             }
 
-        self.assertEqual(read(criteria=criteria(state="wanted"))["matched"], 1)
-        self.assertEqual(read(criteria=criteria(state="ignored"))["matched"], 1)
+        self.assertEqual(
+            read(criteria=criteria(state="wanted"))["window"]["matched"], 1
+        )
+        self.assertEqual(
+            read(criteria=criteria(state="ignored"))["window"]["matched"], 1
+        )
         # `normal` drops both decided rows, out of the 100 the page stored.
-        self.assertEqual(read(criteria=criteria(state="normal"))["matched"], 98)
-        # The newest read answers its own shape; there is no `matched` there.
+        self.assertEqual(
+            read(criteria=criteria(state="normal"))["window"]["matched"], 98
+        )
+        # The newest read answers its own window.
         latest = self.run_op(
             {"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source
         )
-        self.assertIsNone(latest["matched"])
+        self.assertIn("window", latest)
 
     def test_a_decision_view_does_not_walk_the_source(self):
         # "Wanted" is a view over the rows already stored. Walking the source
@@ -951,12 +957,11 @@ class StreamTest(unittest.TestCase):
         source = FakeSource()
         self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
         source.calls = []
-        result = self.run_op(
+        self.run_op(
             {"endpoint": ENDPOINT, "stream": "latest", "limit": 40, "reset": True},
             source,
         )
         self.assertEqual([call[1] for call in source.calls], [1])
-        self.assertEqual(result["pages"], 1)
 
     def test_an_entity_stream_carries_the_missing_filter(self):
         source = FakeSource(total=30)
@@ -969,7 +974,6 @@ class StreamTest(unittest.TestCase):
             },
             source,
         )
-        self.assertEqual(result["total"], 30)
         self.assertEqual(result["stream"], "entity:performer:p1")
         query = source.calls[0][2]
         self.assertEqual(query["performers"]["value"], ["p1"])
@@ -1049,9 +1053,8 @@ class StreamTest(unittest.TestCase):
         self.assertEqual([call[1] for call in source.calls], [1, 2])
         # 300 stored + 150 new: the burst landed whole, and the store holds
         # the filmography as the source now reports it.
-        self.assertEqual(result["rows"], 450)
-        self.assertTrue(result["complete"])
-        self.assertEqual(result["pages"], 3)
+        self.assertEqual(result["window"]["matched"], 450)
+        self.assertTrue(result["window"]["whole"])
         # The new head is the first row of the page just read.
         self.assertEqual(self.state(key)["head_id"], "s0900")
 
@@ -1072,8 +1075,8 @@ class StreamTest(unittest.TestCase):
         )
 
         self.assertEqual([call[1] for call in source.calls], [1, 2])
-        self.assertEqual(result["rows"], 450)
-        self.assertTrue(result["complete"])
+        self.assertEqual(result["window"]["matched"], 450)
+        self.assertTrue(result["window"]["whole"])
 
     def test_a_missing_head_marker_walks_to_the_end_and_is_replaced(self):
         key = "entity:performer:p1"
@@ -1136,7 +1139,7 @@ class StreamTest(unittest.TestCase):
         )
 
         self.assertEqual([call[1] for call in source.calls], [1, 2, 3])
-        self.assertEqual(result["rows"], 450)
+        self.assertEqual(result["window"]["matched"], 450)
         self.assertEqual(self.state(key)["head_id"], "s0900")
 
     def test_a_deeper_read_keeps_the_head_marker(self):
@@ -1163,8 +1166,8 @@ class StreamTest(unittest.TestCase):
         )
 
         self.assertEqual([call[1] for call in source.calls], [1])
-        self.assertEqual(result["rows"], 300)
-        self.assertTrue(result["complete"])
+        self.assertEqual(result["window"]["matched"], 300)
+        self.assertTrue(result["window"]["whole"])
         self.assertEqual(self.state(key)["head_id"], "s0000")
 
     def seed_entity_rows(self, key, count, total=500, pages=1):
@@ -1228,7 +1231,7 @@ class StreamTest(unittest.TestCase):
         self.assertNotEqual(source.calls, [])
         self.assertEqual(len(result["scenes"]), 40)
 
-    def test_an_entity_read_reports_the_walk_budget_as_its_reach(self):
+    def test_an_entity_read_reports_what_the_store_can_serve(self):
         key = "entity:performer:p1"
         source = FakeSource(total=3000, performers=lambda index: ["p1"])
 
@@ -1237,8 +1240,9 @@ class StreamTest(unittest.TestCase):
             source,
         )
 
-        # One source page stored (100 rows) and nineteen pages of budget.
-        self.assertEqual(result["reach"], 2000)
+        # One source page stored: the pager may serve those rows; the walk's
+        # remaining page budget is not a promise to the reader.
+        self.assertEqual(result["window"]["reach"], 100)
         self.assertFalse(result["ended"])
 
     def test_the_page_budget_is_not_the_source_saying_the_list_ends(self):
@@ -1439,8 +1443,8 @@ class StreamTest(unittest.TestCase):
             },
             source,
         )
-        self.assertEqual(whole["rows"], 250)
-        self.assertTrue(whole["complete"])
+        self.assertEqual(whole["window"]["matched"], 250)
+        self.assertTrue(whole["window"]["whole"])
 
         # A different performer, one page read of three: not whole, and the
         # page arithmetic would have said the opposite had the source been
@@ -1459,8 +1463,8 @@ class StreamTest(unittest.TestCase):
             },
             other,
         )
-        self.assertEqual(partial["rows"], 100)
-        self.assertFalse(partial["complete"])
+        self.assertEqual(partial["window"]["matched"], 100)
+        self.assertFalse(partial["window"]["whole"])
 
     def test_an_ended_stream_is_complete_despite_a_higher_source_count(self):
         class ShortCount(FakeSource):
@@ -1478,9 +1482,8 @@ class StreamTest(unittest.TestCase):
             source,
         )
         self.assertTrue(result["ended"])
-        self.assertTrue(result["complete"])
-        self.assertEqual(result["rows"], 100)
-        self.assertEqual(result["total"], 150)
+        self.assertTrue(result["window"]["whole"])
+        self.assertEqual(result["window"]["matched"], 100)
 
     def test_a_page_emptied_by_the_local_filters_walks_on(self):
         # Page one's rows all carry an ignored performer, so the local read
@@ -1574,5 +1577,4 @@ class StreamTest(unittest.TestCase):
             source,
         )
         self.assertEqual(source.calls, [])
-        self.assertEqual(result["pages"], 1)
         self.assertEqual(result["count"], 100)

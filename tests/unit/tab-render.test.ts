@@ -14,6 +14,16 @@ import { renderTabContent } from "@/features/tab/ui/render";
 import { TabPane } from "@/features/tab/ui/tab-pane";
 const decisionState = vi.hoisted(() => ({ ignored: new Set<string>() }));
 
+/** A read's window, as the pager draws it. */
+function windowOf(matched: number, reach: number): never {
+  return {
+    matched,
+    reach,
+    whole: false,
+    ended: false,
+  } as never;
+}
+
 vi.mock("../../src/stores/decisions", () => ({
   kindOf: (endpoint: string, id: string) =>
     decisionState.ignored.has(`${endpoint}:${id}`.toLowerCase())
@@ -143,11 +153,7 @@ beforeEach(() => {
     cachedMissing: [],
     findOpen: false,
     tabStoredWhole: false,
-    tabStored: 0,
-    tabTotal: 0,
-    tabOwned: 0,
-    tabOwnedKnown: true,
-    tabCeiling: null,
+    tabWindow: null,
     tabFetchedAt: 0,
     filteredCount: 0,
   });
@@ -194,8 +200,8 @@ describe("publishing", () => {
     // the pager must not stop short of what the store can already serve.
     mountPane();
     sessionState.tabStoredWhole = false;
-    sessionState.tabTotal = 1000;
-    sessionState.tabOwned = 0;
+    // The read held 1020 matching rows even though the source count lagged.
+    sessionState.tabWindow = windowOf(1020, 1020);
     sessionState.filteredCount = 1020;
 
     renderTabContent();
@@ -206,10 +212,7 @@ describe("publishing", () => {
   it("names the cache and the confirmation under the index", () => {
     mountPane();
     sessionState.tabStoredWhole = false;
-    sessionState.tabStored = 200;
     sessionState.filteredCount = 198;
-    sessionState.tabTotal = 210;
-    sessionState.tabOwned = 10;
     sessionState.tabFetchedAt = Date.now() - 3_600_000;
 
     renderTabContent();
@@ -223,10 +226,7 @@ describe("publishing", () => {
   it("publishes what the list has cached and when it was confirmed", () => {
     mountPane();
     sessionState.tabStoredWhole = false;
-    sessionState.tabStored = 200;
     sessionState.filteredCount = 198;
-    sessionState.tabTotal = 210;
-    sessionState.tabOwned = 10;
     sessionState.tabFetchedAt = 1_700_000_000_000;
 
     renderTabContent();
@@ -348,9 +348,7 @@ describe("the pane", () => {
     // rows; the entity also has 4000 rows stored for it, but the owned ones
     // are not rows of this list and must not widen the jump.
     sessionState.tabStoredWhole = false;
-    sessionState.tabTotal = 10000;
-    sessionState.tabOwned = 0;
-    sessionState.tabStored = 4000;
+    sessionState.tabWindow = windowOf(2000, 10000);
     sessionState.filteredCount = 2000;
     sessionState.perPage = 40;
     renderTabContent();

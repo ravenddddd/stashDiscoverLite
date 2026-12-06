@@ -131,44 +131,33 @@ export interface CatalogStreamQuery {
   quick?: boolean;
 }
 
+/** One read's pager numbers, the single source the surfaces should consume. */
+export interface CatalogWindow {
+  /** Rows the read's filters leave in what the list can serve now. */
+  matched: number;
+  /** The furthest row this list can serve, in rows. */
+  reach: number;
+  /** `reach` is the list's true end; otherwise the index shows `~`/`?`. */
+  whole: boolean;
+  /** The source itself said there is no row past this list's end. */
+  ended: boolean;
+}
+
 export interface CatalogStreamResult {
   endpoint: string;
   stream: string;
   scenes: Array<CatalogListRow & { rank?: number }>;
+  /** The rows this page's filters matched in the store. */
   count: number;
-  hidden_ignored: number;
-  /** The count the source reported, cached until the stream's clock runs out. */
-  total: number;
-  /** Source pages stored so far. */
-  pages: number;
-  /** Rows those pages hold — the range the pager may jump within. */
-  stored: number;
-  /**
-   * Entity reads: how far the on-demand walk can reach, in rows — held plus
-   * the remaining page budget. Null for the view lists.
-   */
-  reach?: number | null;
-  /**
-   * Ranking reads only: the rows the request's filters (missing, released,
-   * decision) leave in the stored ranking. A trend page's `count` is the
-   * page's own length, so a decision view's size is read from here.
-   */
-  matched?: number | null;
+  /** The pager's window: the only numbers a surface should draw. */
+  window?: CatalogWindow;
   fetched_at: number;
-  /**
-   * The store holds the list whole. For an entity that is judged by rows
-   * (`rows >= total`), not pages — new releases push the old pages down and a
-   * page count says nothing after that.
-   */
-  complete: boolean;
   /**
    * The source itself has no row past this list's end. A page the local
    * filters emptied is not one: the backend walks a few extra pages for the
    * requested slice before it answers.
    */
   ended?: boolean;
-  /** Rows stored for the entity, no filter; null for the view lists. */
-  rows?: number | null;
   /**
    * The stream's refresh interval had run out and the head was re-read on this
    * call, so the rows are page 1's whatever offset was asked for.

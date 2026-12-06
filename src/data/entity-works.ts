@@ -8,7 +8,11 @@
  * shared with followed performers. The view layer takes this shape, so the
  * pager, the counts and the cards cannot differ between them.
  */
-import { catalogScenes, catalogStream } from "@/api/catalog";
+import {
+  catalogScenes,
+  catalogStream,
+  type CatalogWindow,
+} from "@/api/catalog";
 import { performerScenes } from "@/api/performers";
 import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/data/source-rows";
@@ -38,19 +42,10 @@ export interface EntityWorkItem {
 /** One page of an entity's works. */
 export interface EntityWorksPage {
   items: EntityWorkItem[];
+  /** The read's pager window; the single source for the numbers below it. */
+  window?: CatalogWindow;
   /** The rows in this slice after the catalog's own filters. */
   count: number;
-  /** The source's count for this entity (all pages), when it answered one. */
-  total: number;
-  /** Rows the stored pages hold. */
-  stored: number;
-  /** How far the on-demand entity walk can reach, in rows. */
-  reach: number | null;
-  /** Source pages stored so far, and whether they cover the list. */
-  pages: number;
-  complete: boolean;
-  /** Rows stored for the entity, no filter — what "complete" is judged by. */
-  rows: number;
   /** The head was re-read on this call: the refresh interval ran out. */
   refreshed: boolean;
   /** The source itself answered "no more rows" — a filter-empty page is not one. */
@@ -153,13 +148,8 @@ function pageFromStream(
   const items = rows.map((row) => rowToItem(row, box));
   return {
     items,
+    window: result?.window,
     count: typeof result?.count === "number" ? result.count : items.length,
-    total: typeof result?.total === "number" ? result.total : 0,
-    stored: typeof result?.stored === "number" ? result.stored : 0,
-    reach: typeof result?.reach === "number" ? result.reach : null,
-    pages: result?.pages ?? 0,
-    complete: result?.complete === true,
-    rows: typeof result?.rows === "number" ? result.rows : 0,
     refreshed: result?.refreshed === true,
     ended: result?.ended === true,
     fetchedAt: result?.fetched_at ?? 0,
@@ -195,12 +185,13 @@ export async function loadStoredWorksPage(
   return {
     items: (result?.scenes ?? []).map((row) => rowToItem(row, input.box)),
     count,
-    total: count,
-    stored: count,
-    reach: count,
-    pages: 0,
-    complete: true,
-    rows: count,
+    // A store read answers the whole filtered list.
+    window: {
+      matched: count,
+      reach: count,
+      whole: true,
+      ended: false,
+    },
     refreshed: false,
     ended: false,
     fetchedAt: 0,
@@ -228,12 +219,13 @@ export async function loadCoStarsPage(
   return {
     items: (result?.scenes ?? []).map((row) => rowToItem(row, input.box)),
     count,
-    total: count,
-    stored: count,
-    reach: count,
-    pages: 0,
-    complete: true,
-    rows: count,
+    // A store read answers the whole filtered list.
+    window: {
+      matched: count,
+      reach: count,
+      whole: true,
+      ended: false,
+    },
     refreshed: false,
     ended: false,
     fetchedAt: 0,

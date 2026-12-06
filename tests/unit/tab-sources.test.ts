@@ -52,6 +52,12 @@ function streamPage(ids: string[], complete: boolean) {
     pages: complete ? 3 : 2,
     fetched_at: 1,
     complete,
+    window: {
+      matched: ids.length,
+      reach: complete ? 210 : 170,
+      whole: complete,
+      ended: complete,
+    },
   };
 }
 
@@ -65,8 +71,8 @@ beforeEach(() => {
     showIgnored: false,
     releasedOnly: true,
     cachedMissing: [],
+    tabWindow: null,
     tabStoredWhole: false,
-    tabTotal: 0,
     queryBoxes: [{ endpoint: ENDPOINT, name: "StashDB", apiKey: "" }],
     boxStashIds: { [ENDPOINT]: ["p1"] },
   });

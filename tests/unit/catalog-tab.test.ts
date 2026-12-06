@@ -1,4 +1,4 @@
-﻿import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/api/catalog", () => ({
   catalogScenes: vi.fn(),
@@ -114,13 +114,14 @@ describe("loadEntityWorksPage", () => {
       stream: "entity:performer:p1",
       scenes: [listRow()],
       count: 1,
-      hidden_ignored: 2,
-      total: 120,
-      pages: 1,
-      stored: 100,
       fetched_at: 1,
-      complete: false,
       refreshed: false,
+      window: {
+        matched: 1,
+        reach: 120,
+        whole: false,
+        ended: false,
+      },
     });
     const page = await loadEntityWorksPage({
       box: BOX,
@@ -139,8 +140,8 @@ describe("loadEntityWorksPage", () => {
     expect(page.items).toHaveLength(1);
     expect(page.items[0]?.key).toBe(`${BOX.endpoint}:s1`);
     expect(page.items[0]?.boxName).toBe("StashDB");
-    expect(page.total).toBe(120);
-    expect(page.complete).toBe(false);
+    expect(page.window?.reach).toBe(120);
+    expect(page.window?.whole).toBe(false);
   });
 
   it("forwards the quick flag to the store read", async () => {
@@ -149,12 +150,7 @@ describe("loadEntityWorksPage", () => {
       stream: "entity:performer:p1",
       scenes: [listRow()],
       count: 1,
-      hidden_ignored: 0,
-      total: 120,
-      pages: 1,
-      stored: 40,
       fetched_at: 1,
-      complete: false,
       refreshed: false,
     });
     await loadEntityWorksPage({
@@ -176,13 +172,7 @@ describe("loadEntityWorksPage", () => {
       stream: "entity:tag:t1,t2",
       scenes: [],
       count: 0,
-      hidden_ignored: 0,
-      total: 0,
-      pages: 0,
-      stored: 0,
-      rows: 0,
       fetched_at: 0,
-      complete: false,
       refreshed: false,
     });
     await loadEntityWorksPage({
@@ -206,12 +196,7 @@ describe("loadEntityWorksPage", () => {
       stream: "entity:performer:p1",
       scenes: [],
       count: 0,
-      hidden_ignored: 0,
-      total: 0,
-      pages: 0,
-      stored: 0,
       fetched_at: 0,
-      complete: false,
       refreshed: false,
     });
     await loadEntityWorksPage({
@@ -247,12 +232,7 @@ describe("loadEntityWorksPage", () => {
       stream: "entity:performer:p1",
       scenes: [],
       count: 0,
-      hidden_ignored: 0,
-      total: 0,
-      pages: 0,
-      stored: 0,
       fetched_at: 0,
-      complete: false,
       refreshed: false,
     });
     await loadEntityWorksPage({
@@ -280,12 +260,7 @@ describe("loadEntityWorksPage", () => {
       stream: "entity:studio:st1",
       scenes: [],
       count: 0,
-      hidden_ignored: 0,
-      total: 0,
-      pages: 0,
-      stored: 0,
       fetched_at: 0,
-      complete: false,
       refreshed: false,
     });
     await loadEntityWorksPage({

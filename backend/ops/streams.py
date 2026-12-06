@@ -14,7 +14,7 @@ import time
 
 from ..core import settings as settings_service
 from ..services import box as box_service
-from ..services import capabilities, queries, sources
+from ..services import capabilities, paging, queries, sources
 from ..store import catalog, db, fields, streams, trend
 from . import entities, owned
 
@@ -635,7 +635,6 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                 ordered.append(card)
         scenes = catalog.states(conn, ordered)
         count = len(scenes)
-        hidden_ignored = 0
     else:
         result = catalog.scenes(
             conn,
@@ -663,7 +662,6 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         )
         scenes = result["scenes"]
         count = result["count"]
-        hidden_ignored = int(result.get("hidden_ignored") or 0)
 
     # "Complete" for an entity answers the reader's question — does the store
     # hold this filmography whole? — which is about rows, not pages: a page
@@ -697,48 +695,64 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         allowance = held + remaining * PAGE
         known_total = int(state.get("total") or 0)
         reach = min(known_total, allowance) if known_total > 0 else allowance
+    # The two numbers the pager draws, in the one place both lists agree on.
+    # `total` and `stored` stay for the surfaces that have not moved to the
+    # window yet; the window is what they should consume.
+    total_value = (
+        int(matched or 0)
+        if cached_only and kind == "trend"
+        else (count if cached_only else int(state.get("total") or 0))
+    )
+    stored_value = (
+        int(matched or count or 0)
+        if cached_only
+        else (
+            int(rows)
+            if kind.startswith("entity:") and rows is not None
+            else int(state.get("pages") or 0) * PAGE
+        )
+    )
     result = {
         "endpoint": endpoint,
         "stream": key,
         "scenes": scenes,
+        # The rows this page's filters matched in the store.
         "count": count,
-        # Ranking only: the rows the filters leave in the stored ranking.
-        "matched": matched,
-        "hidden_ignored": hidden_ignored,
-        # Cache-only lists end where the stored rows do: a source count or a
-        # page count would offer pages this read can never fill.
-        "total": (
-            int(matched or 0)
-            if cached_only and kind == "trend"
-            else (count if cached_only else int(state.get("total") or 0))
-        ),
-        "pages": int(state.get("pages") or 0),
-        # Rows the stored pages put on offer: what the pager may jump within.
-        # An entity's real row count is the honest answer; a page count is
-        # not, because the pages overlap and carry rows already known.
-        "stored": (
-            int(matched or count or 0)
-            if cached_only
-            else (
-                int(rows)
-                if kind.startswith("entity:") and rows is not None
-                else int(state.get("pages") or 0) * PAGE
-            )
-        ),
-        # Rows stored for this entity, with no filter: what "complete" is
-        # judged by, and what the index byline names. Null for the view lists.
-        "rows": rows,
-        # How far an on-demand entity read can reach, rows: held plus what
-        # the remaining page budget may add. Null for the view lists.
-        "reach": reach,
         "fetched_at": int(state.get("fetched_at") or 0),
-        "complete": complete,
         # The source's own answer: there is no row past this list's end. A
         # page the local filters emptied is not one of these.
         "ended": ended,
         # The head was re-read on this call: the rows above are page 1's,
         # whatever offset the caller asked for.
         "refreshed": refreshed,
+        "window": paging.window(
+            kind=(
+                "entity"
+                if kind.startswith("entity:")
+                else (kind if kind in ("latest", "trend") else "latest")
+            ),
+            quick=quick,
+            cached_only=cached_only,
+            decision_view=decision_view,
+            include_owned=payload.get("include_owned") is True,
+            matched=matched,
+            total=total_value,
+            stored=stored_value,
+            rows=rows,
+            budget=reach,
+            owned_ok=bool(owned_state and owned_state.get("refreshed") is True),
+            owned_count=int(
+                (owned_state or {}).get("owned_count") or 0
+            ),
+            ended=ended,
+            complete=complete,
+            cap=(
+                min(total_value, streams.max_pages(key) * PAGE)
+                if total_value > 0
+                else streams.max_pages(key) * PAGE
+            ),
+            count=count,
+        ),
     }
     if owned_state is not None:
         # What this read knew about the library's ownership: the page marks

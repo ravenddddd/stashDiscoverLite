@@ -15,20 +15,25 @@ vi.mock("@/features/tab/data/sources", async (importOriginal) => {
 import { applyPendingPage, goToPage } from "@/features/tab/controller";
 import { sessionState } from "@/features/tab/state/session";
 
+/** A read's window: `matched` rows the filters leave, reachable up to `reach`. */
+function win(matched: number, reach = matched): Record<string, unknown> {
+  return {
+    matched,
+    reach,
+    whole: true,
+    ended: false,
+  };
+}
+
 /** A session with a 1000-scene filmography, none of it stored yet. */
 function session(overrides: Record<string, unknown> = {}): void {
   Object.assign(sessionState, {
     perPage: 40,
     currentPage: 1,
-    tabTotal: 1000,
-    tabOwned: 0,
-    // The controller reads this count before the tab content paints.
-    tabOwnedKnown: true,
+    // The controller draws the pager from the read's window.
+    tabWindow: win(1000),
     tabStoredWhole: false,
-    tabStored: 0,
-    tabCeiling: null,
-    tabReach: null,
-    filteredCount: 0,
+    filteredCount: 1000,
     pendingPage: null,
     tabActive: false,
     pageLoading: false,
@@ -91,7 +96,7 @@ describe("goToPage", () => {
   });
 
   it("reads the page the reader queued while the first one ran", async () => {
-    session({ filteredCount: 200, tabStored: 200 });
+    session({ filteredCount: 200, tabWindow: win(200) });
     const first = deferred();
     loadTabPage.mockReturnValueOnce(first.promise);
 
@@ -107,7 +112,7 @@ describe("goToPage", () => {
   });
 
   it("drops a queued page the first read proved past the end", async () => {
-    session({ filteredCount: 1000, tabStored: 0 });
+    session({ filteredCount: 1000, tabWindow: win(1000) });
     const first = deferred();
     loadTabPage.mockReturnValueOnce(first.promise);
 
@@ -115,17 +120,14 @@ describe("goToPage", () => {
     await goToPage(5);
     // The page-4 read proved the list ends at 80 rows (two pages).
     Object.assign(sessionState, {
-      tabCeiling: 80,
+      tabWindow: win(80),
       filteredCount: 80,
-      tabTotal: 80,
       tabStoredWhole: true,
-      tabStored: 80,
     });
     first.resolve();
     await started;
 
-    expect(loadTabPage).toHaveBeenCalledTimes(1);
-    expect(loadTabPage).toHaveBeenCalledWith(4);
+    expect(loadTabPage.mock.calls).toEqual([[4]]);
     expect(sessionState.currentPage).toBe(2);
   });
 
@@ -133,7 +135,7 @@ describe("goToPage", () => {
     session({
       tabStoredWhole: true,
       filteredCount: 200,
-      tabStored: 200,
+      tabWindow: win(200),
       cachedMissing: Array.from({ length: 200 }, () => ({})),
     });
     await goToPage(3);
@@ -144,7 +146,7 @@ describe("goToPage", () => {
 
 describe("applyPendingPage", () => {
   it("opens the page the address named when the store can answer it", async () => {
-    session({ performerId: "1", tabStored: 200, filteredCount: 200 }); // 200 rows / 40 = 5 pages
+    session({ performerId: "1", tabWindow: win(200), filteredCount: 200 }); // 200 rows / 40 = 5 pages
     sessionState.pendingPage = 4;
 
     await applyPendingPage();
@@ -155,7 +157,7 @@ describe("applyPendingPage", () => {
   });
 
   it("clamps a page past the rows the read answered", async () => {
-    session({ performerId: "1", tabStored: 200, filteredCount: 200 });
+    session({ performerId: "1", tabWindow: win(200), filteredCount: 200 });
     sessionState.pendingPage = 9;
 
     await applyPendingPage();
@@ -166,7 +168,7 @@ describe("applyPendingPage", () => {
   });
 
   it("stays on the first page when nothing is stored", async () => {
-    session({ performerId: "1", tabStored: 0 });
+    session({ performerId: "1", tabWindow: win(0) });
     sessionState.pendingPage = 5;
 
     await applyPendingPage();
@@ -180,7 +182,7 @@ describe("applyPendingPage", () => {
     window.history.replaceState({}, "", url);
     session({
       performerId: "3",
-      tabStored: 200,
+      tabWindow: win(200),
       filteredCount: 200,
       tabActive: false,
     });

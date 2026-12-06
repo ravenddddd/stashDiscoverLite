@@ -59,17 +59,12 @@ export function resetPerformerState(): void {
   sessionState.searchQuery = "";
   sessionState.pendingPage = null;
   sessionState.tabActive = false;
-  // The counts are the previous entity's until this one's read answers; a tab
-  // that paints them would show the old number on the new page (the badge and
-  // the index both read them).
-  sessionState.tabTotal = 0;
-  sessionState.tabOwned = 0;
-  sessionState.tabOwnedKnown = false;
+  // The window is the previous entity's until this one's read answers; a tab
+  // that paints it would show the old number on the new page (the badge and
+  // the index both read it).
+  sessionState.tabWindow = null;
   sessionState.tabOwnedFailed = false;
-  sessionState.tabCeiling = null;
   sessionState.tabStoredWhole = false;
-  sessionState.tabStored = 0;
-  sessionState.tabReach = null;
   sessionState.tabFetchedAt = 0;
   sessionState.pageLoading = false;
 }

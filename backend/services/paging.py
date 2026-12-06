@@ -1,0 +1,139 @@
+"""The pager's window: what one list read can answer, and how far it reaches.
+
+A read used to answer a handful of overlapping numbers — the source's count,
+the stored pages, the rows held, the walk's budget — and every surface
+combined them with its own formula. This module is the one formula: it takes
+the same inputs and answers the two numbers a pager needs, the rows the
+filters leave now (`matched`) and the furthest row the list can serve
+(`reach`), plus whether that reach is the true end (`whole`).
+
+`reach` is the number the old `missingTotal` (the tab) and `streamExtent`
+(the feed) each derived. Keeping both meanings here is deliberate: the two
+lists differ in what they can store, not in how a pager reads them.
+"""
+
+
+def _int(value):
+    return max(0, int(value or 0))
+
+
+def _entity_reach(
+    matched,
+    total,
+    stored,
+    budget,
+    owned_ok,
+    owned_count,
+    include_owned,
+    store_only,
+    decision_view,
+):
+    """How far an entity's filmography can be paged, in rows.
+
+    Mirrors the tab's rule, branch for branch: a store-only or decision view
+    answers what the filters leave; including the library's half takes the
+    source's count; a missing view subtracts what the library owns but never
+    promises rows the source pages have not stored; and the walk's budget caps
+    all of it.
+    """
+    if store_only or decision_view:
+        return matched
+    if include_owned:
+        reach = max(total, matched)
+        if budget > 0:
+            reach = min(reach, max(budget, matched))
+        return reach
+    if not owned_ok:
+        # Without an owned count the source's total says nothing about this
+        # list: `total - 0` would turn a one-row list into "1 of 800".
+        return matched
+    reach = max(0, total - owned_count, matched)
+    reach = min(reach, matched + max(0, total - stored))
+    if budget > 0:
+        reach = min(reach, max(budget, matched))
+    return reach
+
+
+def _view_reach(servable, whole, cap, matched):
+    """How far the newest or trending list can be paged, in rows."""
+    if whole:
+        return servable
+    return max(cap, matched)
+
+
+def window(
+    *,
+    kind,
+    quick,
+    cached_only,
+    decision_view,
+    include_owned,
+    matched,
+    total,
+    stored,
+    rows,
+    budget,
+    owned_ok,
+    owned_count,
+    ended,
+    complete,
+    cap,
+    count,
+):
+    """One read's pager window.
+
+    `kind` is one of `entity`, `latest` or `trend`. `matched` is the ranking's
+    filtered row count (trend only); `count` is the catalog read's filtered
+    count; `rows` is the entity's unfiltered stored rows; `budget` is the
+    existing "how far the on-demand walk can still reach" number.
+    """
+    entity = kind == "entity"
+    trend = kind == "trend"
+    store_only = bool(cached_only)
+    if entity:
+        served = _int(count)
+        reach = _entity_reach(
+            served,
+            _int(total),
+            _int(rows if rows is not None else stored),
+            _int(budget),
+            owned_ok,
+            _int(owned_count),
+            include_owned,
+            store_only,
+            decision_view,
+        )
+        whole = (not quick) and (complete or ended)
+    else:
+        if trend:
+            if matched is not None:
+                served = _int(matched)
+            else:
+                held = _int(stored)
+                source = _int(total)
+                served = (
+                    min(held, source) if held > 0 and source > 0 else held
+                ) or _int(count)
+            settled = matched is not None and _int(stored) >= _int(cap)
+            whole = (not quick) and (
+                complete or decision_view or store_only or settled
+            )
+        else:
+            held = _int(stored)
+            if store_only or decision_view:
+                served = _int(count)
+            else:
+                served = min(_int(count), held) if held > 0 else _int(count)
+            whole = (not quick) and (complete or decision_view or store_only)
+        reach = _view_reach(served, whole, _int(cap), served)
+    # A read that came back past the end is the last word on where this list
+    # stops: the pager may not offer pages beyond what the read answered.
+    if ended:
+        reach = min(reach, served)
+        whole = True
+    return {
+        "matched": served,
+        "reach": max(served, reach),
+        "whole": bool(whole),
+        "ended": bool(ended),
+    }

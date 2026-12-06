@@ -6,7 +6,12 @@
  * and turns the rows into the page's cards; the linked-library lookup is
  * still the little Stash session read it was.
  */
-import { catalogScenes, catalogSearch, catalogStream } from "@/api/catalog";
+import {
+  catalogScenes,
+  catalogSearch,
+  catalogStream,
+  type CatalogWindow,
+} from "@/api/catalog";
 import {
   performerList,
   type PerformerListMode,
@@ -17,7 +22,7 @@ import { catalogRowToScene, catalogSceneItem } from "./catalog";
 import { shapeBoxItem } from "./box";
 import { hostWithPort } from "@/lib/box-url";
 import { prefetchImages } from "@/lib/image-cache";
-import { pageReach } from "@/ui/scene-list/reach";
+import { pagerFromWindow } from "@/ui/scene-list/window-pager";
 import { searchNeedsCache } from "@/config/search";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
@@ -48,13 +53,6 @@ import { MAX_STREAM_PAGE_SIZE, pageState } from "../state";
 
 /** The fallback window for a read the caller gave no window for. */
 export const TRENDING_LIMIT = 30;
-/**
- * Rows the server keeps for the newest list or the ranking:
- * `streams.VIEW_MAX_PAGES` (2) source pages of 100 rows. Past this a view list
- * stops growing; an entity's filmography keeps its own, deeper ceiling.
- */
-export const STREAM_MAX_STORED = 200;
-
 function toInt(value: unknown): number {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? Math.floor(number) : 0;
@@ -78,49 +76,12 @@ export interface StreamExtent {
 }
 
 /**
- * Rows a streamed list can answer right now.
- *
- * Newest reads the catalog, so `count` is how many matching rows the store
- * holds — exact, and zero is a list with nothing in it. A wanted or ignored
- * view (`exhaustive`) is answered wholly from the store, so its count is the
- * whole list; otherwise a row past the pages this stream has fetched would
- * have to be walked for. Trending answers from the stored ranking, where
- * `count` is only this page's length: its reach is what the stored source
- * pages hold, capped by the source's own `total` when that is smaller.
- */
-export function servableRows(
-  result:
-    | Pick<
-        TrendingResult,
-        "count" | "total" | "stored" | "complete" | "exhaustive" | "matched"
-      >
-    | null
-    | undefined,
-  stream: "newest" | "trending"
-): number {
-  const count = toInt(result?.count);
-  const stored = toInt(result?.stored);
-  const total = toInt(result?.total);
-  if (stream === "trending") {
-    // The ranking read answers the filtered size itself: a page's length
-    // says nothing about a "wanted" view of it.
-    if (typeof result?.matched === "number") return toInt(result.matched);
-    return stored > 0 ? (total > 0 ? Math.min(stored, total) : stored) : count;
-  }
-  if (result?.exhaustive === true) return count;
-  return stored > 0 ? Math.min(count, stored) : count;
-}
-
-/**
  * The two numbers the pager draws.
  *
- * The index shows the list's *reach*, not the rows in hand: the source's own
- * count capped at what the newest list or the ranking will ever store (200),
- * or the exact size
- * once the store holds the list whole. Big numbers the reader can never
- * reach would be worse than the cap, and a list that filtering ends early is
- * only known to be short once a read has proved it (`ceiling`) or the stream
- * turns `complete`.
+ * The read answered them in its window: the reach, the rows its filters
+ * leave now, and whether the reach is the true end. The surface only applies
+ * the boundary a past-the-end read taught the page — a page the store turned
+ * out not to have must not be offered again.
  *
  * `jumpPages` is how far the pager's jump control may go: the pages the rows
  * in the store already cover. "Next" is not limited by it, so the list grows
@@ -128,39 +89,18 @@ export function servableRows(
  * has confirmed without refusing to move.
  */
 export function streamExtent(
-  result:
-    | Pick<
-        TrendingResult,
-        "count" | "total" | "stored" | "complete" | "exhaustive" | "matched"
-      >
-    | null
-    | undefined,
-  stream: "newest" | "trending",
+  result: Pick<TrendingResult, "window"> | null | undefined,
+  _stream: "newest" | "trending",
   perPage: number,
   ceiling?: number
 ): StreamExtent {
-  const rows = servableRows(result, stream);
-  const whole = result?.complete === true || result?.exhaustive === true;
-  const source = toInt(result?.total);
-  const cap =
-    source > 0 ? Math.min(source, STREAM_MAX_STORED) : STREAM_MAX_STORED;
-  const stored = toInt(result?.stored);
-  // A ranking keeps the cap's worth of source pages and reports how many rows
-  // its filters leave. Once those pages are stored there is nothing left to
-  // walk, so that size is the list's whole reach; the cap would offer pages
-  // the filters have already emptied (a "121-160 of 200" page holding four).
-  const settled =
-    stream === "trending" &&
-    typeof result?.matched === "number" &&
-    stored >= cap;
-  const reach = pageReach({
-    matched: rows,
-    whole: whole || settled,
-    cap,
-    ceiling,
-    perPage,
-  });
-  return { total: reach.total, jumpPages: reach.jumpPages, cached: rows };
+  const win = result?.window;
+  const pager = pagerFromWindow(win, perPage, ceiling);
+  return {
+    total: pager.total,
+    jumpPages: pager.jumpPages,
+    cached: Math.max(0, Math.trunc(win?.matched ?? 0)),
+  };
 }
 
 export interface DatasetDeps {
@@ -247,24 +187,13 @@ export interface DiscoverResult {
 export interface TrendingResult {
   source: Source;
   items: CatalogItem[];
+  /** The read's pager window; the single source for the numbers below it. */
+  window?: CatalogWindow;
   /** The window this read answered. */
   offset: number;
   limit: number;
-  /** Newest: the matching rows the store holds. Trending: this page's rows. */
+  /** The rows this page's filters matched in the store. */
   count: number;
-  /**
-   * Trending only: how many rows of the stored ranking the read's filters
-   * (missing, released, decision) leave. `count` is a page's length there, so
-   * this is what an exhaustive view's size — and the fetched-rows note —
-   * must be read from.
-   */
-  matched?: number;
-  /** The count the source reported, as the stream last saw it. */
-  total: number;
-  /** Rows the stored source pages hold — the range the pager may jump within. */
-  stored: number;
-  /** The stored pages cover the source's whole list. */
-  complete: boolean;
   /**
    * When the list's head was last confirmed against the source — the server's
    * refresh interval, not the time this read happened.
@@ -275,14 +204,6 @@ export interface TrendingResult {
    * page was asked for. The caller restarts at page 1.
    */
   refreshed: boolean;
-  /**
-   * The store holds this list whole, so a page turn cannot fetch more.
-   *
-   * A wanted or ignored view reads the plugin's own decisions: the server
-   * never walks the source to fill one (there would be nothing to find), so
-   * the rows in the store are the whole answer and `count` is exact.
-   */
-  exhaustive: boolean;
 }
 
 function parseDays(value: unknown, fallback: number): number {
@@ -447,6 +368,12 @@ export function getDiscoverData(
         // A store read answers the whole filtered list; nothing is walked.
         complete: true,
         exhaustive: true,
+        window: {
+          matched: count,
+          reach: count,
+          whole: true,
+          ended: false,
+        },
       };
     })
   );
@@ -514,21 +441,12 @@ function getStreamData(
       return {
         source: source,
         items: items,
+        window: result?.window,
         offset,
         limit,
         count: toInt(result?.count),
-        matched:
-          typeof result?.matched === "number"
-            ? toInt(result.matched)
-            : undefined,
-        total: toInt(result?.total),
-        stored: toInt(result?.stored),
-        complete: result?.complete === true,
         confirmedAt: toInt(result?.fetched_at),
         refreshed: result?.refreshed === true,
-        // A decision view is a view of the plugin's own records; the server
-        // does not walk the source for it (see `streams.decision_view`).
-        exhaustive: base.cacheOnly || base.sceneState !== "normal",
       };
     });
   });
@@ -598,6 +516,12 @@ export function getCachedData(
         confirmedAt: 0,
         refreshed: false,
         exhaustive: true,
+        window: {
+          matched: count,
+          reach: count,
+          whole: true,
+          ended: false,
+        },
       };
     });
   });

@@ -148,12 +148,14 @@ describe("loadMissingScenes", () => {
     sessionState.currentPage = 5;
     sessionState.loadError = "boom";
     sessionState.pageLoading = false;
-    sessionState.tabTotal = 200;
     sessionState.filteredCount = 200;
-    sessionState.tabOwnedKnown = true;
-    sessionState.tabOwned = 0;
     sessionState.tabStoredWhole = true;
-    sessionState.tabStored = 200;
+    sessionState.tabWindow = {
+      matched: 200,
+      reach: 200,
+      whole: true,
+      ended: false,
+    };
     mocks.loadTabPage.mockResolvedValue(true);
 
     await retryLoad();

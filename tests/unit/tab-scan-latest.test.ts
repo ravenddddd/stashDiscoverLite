@@ -54,7 +54,6 @@ beforeEach(() => {
   sessionState.entityType = "performer";
   sessionState.currentPage = 3;
   sessionState.tabStoredWhole = false;
-  sessionState.tabCeiling = 12;
   mocks.loadTabPage.mockResolvedValue(undefined);
   mocks.catalogLatest.mockResolvedValue({
     ok: true,
@@ -75,8 +74,7 @@ describe("scanLatest", () => {
       stream: "entity:performer:st1",
     });
     expect(sessionState.currentPage).toBe(1);
-    // The head may have grown; a ceiling proved before this read is stale.
-    expect(sessionState.tabCeiling).toBeNull();
+    // The head may have grown; the read that follows answers a fresh window.
     expect(mocks.loadTabPage).toHaveBeenCalledWith(1);
     expect(mocks.toast).toHaveBeenCalledWith(
       "Checked for new releases: 1 pages read, 2 new"

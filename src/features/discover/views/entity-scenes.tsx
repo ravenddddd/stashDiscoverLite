@@ -23,7 +23,7 @@ import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
-import { pageReach } from "@/ui/scene-list/reach";
+import { pagerFromWindow } from "@/ui/scene-list/window-pager";
 import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
 
 /** The item shape the card and the scene dialog read. */
@@ -77,14 +77,11 @@ export function FilterScenes(props: {
   });
 
   const items = (props.page?.items ?? []) as unknown as SceneItemLike[];
-  // The stored read answers the whole filtered list: its count is the reach,
-  // and the pager cannot promise more than that.
-  const reach = pageReach({
-    matched: props.page?.count ?? 0,
-    whole: true,
-    perPage,
-  });
-  const totalPages = reach.pages;
+  // The read's window is the pager's number; a stored read synthesises one
+  // whose reach is the rows it matched.
+  const pager = pagerFromWindow(props.page?.window, perPage);
+  const total = pager.total;
+  const totalPages = pager.pages;
   const current = Math.min(pageState.page, totalPages);
   const busy = props.loading === true || (props.page === null && !props.error);
 
@@ -101,9 +98,9 @@ export function FilterScenes(props: {
     page: current,
     pages: totalPages,
     perPage,
-    total: reach.total,
+    total,
     rowsOnPage: items.length,
-    jumpPages: reach.jumpPages,
+    jumpPages: pager.jumpPages,
     loading: busy,
     error: props.error ?? null,
     turnTo: (next) => props.onPage(next),

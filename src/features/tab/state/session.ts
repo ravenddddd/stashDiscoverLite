@@ -3,6 +3,7 @@ import type { SceneStateFilter } from "@/config/scene-state";
 import type { SortKey } from "@/config/sort";
 import type { EntitySource } from "@/config/source-order";
 import type { EntityWorkItem } from "@/data/entity-works";
+import type { CatalogWindow } from "@/api/catalog";
 
 /**
  * The performer/studio tab's session state.
@@ -92,37 +93,12 @@ export interface SessionState {
   sourceEndpoint: string;
   // catalog data
   cachedMissing: EntityWorkItem[];
-  /** The source's count for this entity (all pages). */
-  tabTotal: number;
-  /** How many the library owns on this source. */
-  tabOwned: number;
-  /**
-   * The owned count arrived. Without it the reach cannot be
-   * `total - owned`, and a failed count must not read as "the library owns
-   * nothing" (that turns a one-row list into "1 of 800").
-   */
-  tabOwnedKnown: boolean;
+  /** The read's pager window: where every pager number comes from. */
+  tabWindow: CatalogWindow | null;
   /** The last read could not read the ownership mirror: the total is a guess. */
   tabOwnedFailed: boolean;
-  /**
-   * The rows the list can answer, as a read past the end proved, or null. The
-   * pager caps its reach there until the tab is opened again — the
-   * equivalent of the Discover page's `ceilings`.
-   */
-  tabCeiling: number | null;
-  /** The stored source pages cover the whole list: filter and sort unlock. */
   /** The stored pages cover the source's list (a fact, not a mode). */
   tabStoredWhole: boolean;
-  /** Rows the stored source pages hold: how far the pager may jump. */
-  tabStored: number;
-  /** How far the on-demand walk can reach, in rows (null: unknown). */
-  tabReach: number | null;
-  /**
-   * The last read answered from the store only (a search, criteria, the
-   * cache switch or a stored-rows sort): the source's count says nothing
-   * about this list, so its reach is the rows the read matched.
-   */
-  tabStoreOnly: boolean;
   /** A page read (or the whole-list read behind one) is in flight. */
   pageLoading: boolean;
   /**
@@ -166,15 +142,9 @@ export const sessionState: SessionState = {
   entityLinks: 0,
   sourceEndpoint: "",
   cachedMissing: [],
-  tabTotal: 0,
-  tabOwned: 0,
-  tabOwnedKnown: false,
+  tabWindow: null,
   tabOwnedFailed: false,
-  tabCeiling: null,
   tabStoredWhole: false,
-  tabStored: 0,
-  tabReach: null,
-  tabStoreOnly: false,
   pageLoading: false,
   refreshing: false,
   refreshFailed: false,

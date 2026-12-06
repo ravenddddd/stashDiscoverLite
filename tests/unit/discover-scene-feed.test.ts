@@ -35,6 +35,20 @@ function scene(id: number) {
   };
 }
 
+/** The pager window a read answers; `whole` drops the approximate mark. */
+function win(
+  matched: number,
+  reach: number,
+  whole = false
+): Record<string, unknown> {
+  return {
+    matched,
+    reach,
+    whole,
+    ended: whole,
+  };
+}
+
 afterEach(() => {
   cleanup();
 });
@@ -158,6 +172,7 @@ describe("the scene-feed view", () => {
         stored: 214,
         complete: true,
         exhaustive: true,
+        window: win(214, 214, true),
       },
     };
     const content = renderTree(
@@ -224,6 +239,7 @@ describe("the scene-feed view", () => {
         count: 90,
         total: 90,
         stored: 100,
+        window: win(90, 200),
       },
     };
     const paged = renderTree(
@@ -242,6 +258,7 @@ describe("the scene-feed view", () => {
         total: 1,
         stored: 100,
         complete: true,
+        window: win(1, 1, true),
       },
     };
     const single = renderTree(
@@ -262,6 +279,7 @@ describe("the scene-feed view", () => {
         total: 13568,
         stored: 200,
         complete: false,
+        window: win(149, 149),
       },
     };
     const settled = renderTree(
@@ -285,6 +303,7 @@ describe("the scene-feed view", () => {
         total: 13568,
         stored: 100,
         complete: false,
+        window: win(50, 200),
       },
     };
     const open = renderTree(
@@ -305,6 +324,7 @@ describe("the scene-feed view", () => {
         total: 398276,
         stored: 200,
         complete: false,
+        window: win(200, 200),
       },
     };
     const latest = renderTree(
@@ -326,6 +346,7 @@ describe("the scene-feed view", () => {
         count: 40,
         total: 90,
         stored: 100,
+        window: win(40, 200),
       },
     };
     const content = renderTree(
@@ -349,6 +370,7 @@ describe("the scene-feed view", () => {
         total: 5000,
         stored: 100,
         exhaustive: true,
+        window: win(3, 3, true),
       },
     };
     const content = renderTree(
@@ -397,6 +419,7 @@ describe("the scene-feed view", () => {
         total: 90,
         stored: 100,
         confirmedAt: Date.now() - 2 * 3_600_000,
+        window: win(90, 90),
       },
     };
     pageState.refreshing = { newest: true };
@@ -421,6 +444,7 @@ describe("the scene-feed view", () => {
         total: 90,
         stored: 100,
         confirmedAt: Date.now() - 2 * 3_600_000,
+        window: win(90, 90),
       },
     };
     pageState.err = { newest: new Error("source down") };

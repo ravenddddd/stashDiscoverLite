@@ -54,6 +54,7 @@ function pageOf(rows: ReturnType<typeof items>, count = rows.length) {
     ended: false,
     fetchedAt: 0,
     owned: null,
+    window: { matched: count, reach: count, whole: true, ended: false },
   };
 }
 

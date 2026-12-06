@@ -89,17 +89,6 @@ export function invalidateTabLoads(): void {
   _state.loadGeneration += 1;
 }
 
-/**
- * A different list: a ceiling proved for the old one says nothing about it.
- *
- * The row count a read proves is a fact about the filters it ran with; a
- * search, a criteria entry, the cache switch or the released toggle builds a
- * different list, so the old bound must not cap its reach.
- */
-function forgetListEnd(): void {
-  _state.tabCeiling = null;
-}
-
 /** Reads what the catalog has for the current entity, one page at a time. */
 export async function loadMissingScenes(): Promise<void> {
   const performerId = _state.performerId;
@@ -120,18 +109,11 @@ export async function loadMissingScenes(): Promise<void> {
   _state.cachedMissing = [];
   _state.searchQuery = "";
   _state.filteredCount = 0;
-  _state.tabTotal = 0;
-  _state.tabOwned = 0;
-  // The last pass's owned count belongs to the last pass: if this pass's
-  // count fails, `tabOwnedKnown` must not stay true over a zero `tabOwned`,
-  // or `missingTotal` reads the source's whole list as missing.
-  _state.tabOwnedKnown = false;
+  // The window belongs to the read that answered it; a new read starts from
+  // the reach it returns.
+  _state.tabWindow = null;
   _state.tabOwnedFailed = false;
-  // A ceiling is proof about the read that recorded it; a new read starts
-  // with the reach the answer gives it.
-  _state.tabCeiling = null;
   _state.tabStoredWhole = false;
-  _state.tabStored = 0;
   _state.entityLinks = 0;
   _state.pageLoading = false;
   _state.refreshing = false;
@@ -232,19 +214,19 @@ export async function loadMissingScenes(): Promise<void> {
       requestTabRepaint();
     }
 
-    // The source's list and the library's half arrive together: the read
-    // refreshes the ownership mirror and counts the entity in the same pass,
-    // so the two numbers cannot come from different moments. A failed read
-    // leaves `tabOwnedKnown` false — the pager then falls back to the rows
-    // this read answered (see `missingTotal`), never to "the library owns
-    // nothing".
+    // The read refreshed the ownership mirror and counted the entity in the
+    // same pass, and its window carries the pager's numbers; a failed owned
+    // count shows as `?` but cannot change the reach server-side.
     await loadTabPage(1);
     if (stale()) return;
     _state.refreshing = false;
     _state.refreshFailed = false;
 
+    // The local is read after the read above; TypeScript narrowed the field
+    // to the null it was reset to and does not see the load write it back.
+    const answered = _state.tabWindow as { reach: number } | null;
     _state.viewState =
-      _state.tabTotal === 0 && _state.cachedMissing.length === 0
+      (answered?.reach ?? 0) === 0 && _state.cachedMissing.length === 0
         ? "empty"
         : "content";
     requestTabRepaint();
@@ -574,7 +556,6 @@ export async function setIncludeOwned(value: boolean): Promise<void> {
   );
   _state.criteria = model.criteriaQueryParams();
   _state.includeOwned = value;
-  forgetListEnd();
   _state.currentPage = 1;
   syncPageUrl();
   requestTabRepaint();
@@ -595,7 +576,6 @@ export async function setReleasedOnly(value: boolean): Promise<void> {
   writeSceneCriteria((model) =>
     setReleasedValues(model, value ? ["released"] : [])
   );
-  forgetListEnd();
   _state.currentPage = 1;
   syncPageUrl();
   requestTabRepaint();
@@ -668,7 +648,6 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
   _state.sceneState = read.sceneState;
   _state.cacheOnly = read.cacheOnly;
   _state.includeOwned = read.includeOwned;
-  forgetListEnd();
   _state.currentPage = 1;
   syncPageUrl();
   requestTabRepaint();
@@ -750,9 +729,7 @@ export async function scanLatest(): Promise<void> {
         added: result.added,
       })
     );
-    // The head may have grown: a ceiling proved before this read no longer
-    // says where the list ends.
-    _state.tabCeiling = null;
+    // The head may have grown: the read that follows answers a fresh window.
     _state.currentPage = 1;
     syncPageUrl();
     requestTabRepaint();
@@ -814,7 +791,6 @@ export async function setSearchQuery(query: string): Promise<void> {
   const next = String(query ?? "").trim();
   if (_state.searchQuery === next) return;
   _state.searchQuery = next;
-  forgetListEnd();
   _state.currentPage = 1;
   syncPageUrl();
   requestTabRepaint();

@@ -20,7 +20,6 @@ import {
   getPerformersData,
   getTrendingData,
   resolveBase,
-  servableRows,
   streamExtent,
 } from "@/features/discover/data/datasets";
 import { pageState } from "@/features/discover/state";
@@ -72,6 +71,12 @@ function streamResult(rows: unknown[]) {
     pages: 1,
     fetched_at: 1,
     complete: false,
+    window: {
+      matched: rows.length,
+      reach: rows.length,
+      whole: true,
+      ended: true,
+    },
   };
 }
 
@@ -121,9 +126,12 @@ describe("the cached mode", () => {
     );
     expect(result.items).toHaveLength(1);
     expect(result.count).toBe(42);
-    expect(result.total).toBe(42);
-    expect(result.stored).toBe(42);
-    expect(result.exhaustive).toBe(true);
+    // A store read answers the whole filtered list.
+    expect(result.window).toMatchObject({
+      matched: 42,
+      reach: 42,
+      whole: true,
+    });
     // The pager reads the server's count, and offers its pages.
     const extent = streamExtent(result, "newest", 20);
     expect(extent.total).toBe(42);
@@ -202,7 +210,7 @@ describe("resolveBase", () => {
         }),
       })
     );
-    expect(result.exhaustive).toBe(true);
+    expect(result.window?.whole).toBe(true);
     pageState.sortKey = "date";
   });
 
@@ -411,13 +419,16 @@ describe("getLatestData", () => {
     );
   });
 
-  it("asks for the window it is given, and keeps the counters", async () => {
+  it("asks for the window it is given, and keeps its numbers", async () => {
     catalogStream.mockResolvedValue({
       ...streamResult([sceneRow]),
       count: 97,
-      total: 5000,
-      stored: 200,
-      complete: false,
+      window: {
+        matched: 97,
+        reach: 200,
+        whole: false,
+        ended: false,
+      },
     });
 
     const result = await getLatestData({ offset: 80, limit: 40 });
@@ -425,13 +436,11 @@ describe("getLatestData", () => {
     expect(catalogStream).toHaveBeenCalledWith(
       expect.objectContaining({ offset: 80, limit: 40 })
     );
-    expect(result).toMatchObject({
-      offset: 80,
-      limit: 40,
-      count: 97,
-      total: 5000,
-      stored: 200,
-      complete: false,
+    expect(result).toMatchObject({ offset: 80, limit: 40, count: 97 });
+    expect(result.window).toMatchObject({
+      matched: 97,
+      reach: 200,
+      whole: false,
     });
   });
 
@@ -477,197 +486,43 @@ describe("getLatestData", () => {
       { value: string[] }
     >;
     expect(criteria.scene_state?.value).toEqual(["wanted"]);
-    expect(result.exhaustive).toBe(true);
+    expect(result.window?.whole).toBe(true);
   });
 
   it("leaves a normal read open to the source", async () => {
-    catalogStream.mockResolvedValue(streamResult([sceneRow]));
-    expect((await getLatestData({})).exhaustive).toBe(false);
-  });
-});
-
-describe("servableRows", () => {
-  function row(patch: Record<string, unknown>) {
-    return {
-      count: 0,
-      total: 0,
-      stored: 0,
-      complete: false,
-      ...patch,
-    } as never;
-  }
-
-  it("newest answers the matching rows the store holds, up to what it fetched", () => {
-    // The catalog may hold 5,000 matching rows; this stream fetched two
-    // source pages, and a row past them would have to be walked for.
-    expect(
-      servableRows(row({ count: 5000, stored: 200, total: 5000 }), "newest")
-    ).toBe(200);
-    // The filter can also cut below what was fetched.
-    expect(
-      servableRows(row({ count: 97, stored: 200, total: 5000 }), "newest")
-    ).toBe(97);
-  });
-
-  it("newest answers zero for a list with nothing in it", () => {
-    // Two hundred rows stored, none belonging to this list.
-    expect(
-      servableRows(row({ count: 0, stored: 200, total: 5000 }), "newest")
-    ).toBe(0);
-  });
-
-  it("a decision view answers its whole count, fetched or not", () => {
-    expect(
-      servableRows(
-        row({ count: 40, stored: 100, total: 5000, exhaustive: true }),
-        "newest"
-      )
-    ).toBe(40);
-  });
-
-  it("trending answers the rows the stored source pages hold", () => {
-    // Its `count` is only the page's own length.
-    expect(
-      servableRows(row({ count: 40, stored: 200, total: 5000 }), "trending")
-    ).toBe(200);
-    // …capped by the source's own count when that is smaller.
-    expect(
-      servableRows(row({ count: 40, stored: 100, total: 37 }), "trending")
-    ).toBe(37);
-    // …and it falls back to the page when nothing is stored yet.
-    expect(servableRows(row({ count: 9 }), "trending")).toBe(9);
-  });
-
-  it("trending answers the size the filters leave, not a page's length", () => {
-    // A wanted view over a 200-row ranking holding four rows: the index must
-    // say four. `count` there is the page's own length.
-    expect(
-      servableRows(
-        row({
-          count: 4,
-          stored: 200,
-          total: 12200,
-          matched: 4,
-          exhaustive: true,
-        }),
-        "trending"
-      )
-    ).toBe(4);
-    // The normal view's filtered size is what the fetched-rows note names.
-    expect(
-      servableRows(
-        row({ count: 40, stored: 200, total: 12200, matched: 170 }),
-        "trending"
-      )
-    ).toBe(170);
+    catalogStream.mockResolvedValue({
+      ...streamResult([sceneRow]),
+      window: {
+        matched: 1,
+        reach: 200,
+        whole: false,
+        ended: false,
+      },
+    });
+    expect((await getLatestData({})).window?.whole).toBe(false);
   });
 });
 
 describe("streamExtent", () => {
-  function row(patch: Record<string, unknown>) {
-    return {
-      count: 0,
-      total: 0,
-      stored: 0,
-      complete: false,
-      ...patch,
-    } as never;
-  }
-
-  it("shows the cap while the source has more than a stream keeps", () => {
-    const extent = streamExtent(
-      row({ count: 97, stored: 100, total: 393173 }),
-      "newest",
-      40
-    );
-    expect(extent.total).toBe(200);
-    expect(extent.jumpPages).toBe(3);
+  it("draws the read's window", () => {
+    const win = {
+      matched: 30,
+      reach: 210,
+      whole: false,
+      ended: false,
+    };
+    const full = streamExtent({ window: win }, "newest", 40);
+    expect(full.total).toBe(210);
+    expect(full.jumpPages).toBe(1);
+    expect(full.cached).toBe(30);
+    // A boundary a read past the end taught the page still caps it.
+    const capped = streamExtent({ window: win }, "newest", 40, 180);
+    expect(capped.total).toBe(180);
   });
 
-  it("ends a capped ranking at the rows its filters leave", () => {
-    // Both source pages are stored; the ranking knows its filtered size, so
-    // that is the reach. The cap would offer a page the filters emptied.
-    const extent = streamExtent(
-      row({ count: 4, stored: 200, total: 12196, matched: 124 }),
-      "trending",
-      40
-    );
-    expect(extent.total).toBe(124);
-    expect(extent.jumpPages).toBe(4);
-  });
-
-  it("keeps a ranking's reach until its pages are stored", () => {
-    // One page in: a deeper turn can still walk the second, so the page count
-    // stays the cap rather than shrinking to what is stored so far.
-    const extent = streamExtent(
-      row({ count: 40, stored: 100, total: 12196, matched: 60 }),
-      "trending",
-      40
-    );
-    expect(extent.total).toBe(200);
-  });
-
-  it("shows a small box's real size", () => {
-    const extent = streamExtent(
-      row({ count: 140, stored: 160, total: 150 }),
-      "newest",
-      40
-    );
-    expect(extent.total).toBe(150);
-    expect(extent.jumpPages).toBe(4);
-  });
-
-  it("shows what is known once the store holds the list whole", () => {
-    const done = streamExtent(
-      row({ count: 1, stored: 100, total: 1, complete: true }),
-      "newest",
-      40
-    );
-    expect(done.total).toBe(1);
-    expect(done.jumpPages).toBe(1);
-    const wanted = streamExtent(
-      row({ count: 3, stored: 100, total: 5000, exhaustive: true }),
-      "newest",
-      40
-    );
-    expect(wanted.total).toBe(3);
-    expect(wanted.jumpPages).toBe(1);
-  });
-
-  it("a trending decision view ends where the filters do", () => {
-    // "Wanted" over the stored ranking: its total is the filtered size (the
-    // ranking's source count says nothing about what the reader marked).
-    const extent = streamExtent(
-      row({
-        count: 4,
-        stored: 200,
-        total: 12200,
-        matched: 4,
-        exhaustive: true,
-      }),
-      "trending",
-      40
-    );
-    expect(extent.total).toBe(4);
-    expect(extent.jumpPages).toBe(1);
-    expect(extent.cached).toBe(4);
-  });
-
-  it("caps the reach at the offset a read proved empty", () => {
-    const extent = streamExtent(
-      row({ count: 97, stored: 100, total: 393173 }),
-      "newest",
-      40,
-      40
-    );
-    expect(extent.total).toBe(40);
-  });
-
-  it("never shows less than the rows it can answer", () => {
-    const extent = streamExtent(row({ count: 90, stored: 100 }), "newest", 40);
-    expect(extent.total).toBeGreaterThanOrEqual(90);
+  it("shows nothing for a read that answered no window", () => {
     expect(streamExtent(undefined, "trending", 40)).toEqual({
-      total: 200,
+      total: 0,
       jumpPages: 1,
       cached: 0,
     });

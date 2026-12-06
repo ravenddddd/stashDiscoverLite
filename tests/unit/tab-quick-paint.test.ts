@@ -72,12 +72,20 @@ import {
   invalidateTabLoads,
   loadMissingScenes,
   refreshTab,
-  setReleasedOnly,
-  setSearchQuery,
 } from "@/features/tab/controller";
 import { sessionState } from "@/features/tab/state/session";
 
 const ITEM = { scene: { id: "s1" } };
+
+/** A read's window with this reach, as the pager now draws it. */
+function windowOf(reach: number): never {
+  return {
+    matched: reach,
+    reach,
+    whole: true,
+    ended: false,
+  } as never;
+}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -172,15 +180,11 @@ describe("a page turn past the end", () => {
       perPage: 40,
       currentPage: 1,
       tabStoredWhole: false,
-      tabTotal: 1194,
-      tabOwned: 96,
-      tabOwnedKnown: true,
-      tabCeiling: null,
-      tabStored: 1150,
+      tabWindow: windowOf(575),
       filteredCount: 575,
     });
     mocks.loadTabPage.mockImplementation(() => {
-      sessionState.tabCeiling = 575;
+      sessionState.tabWindow = windowOf(575);
       return Promise.resolve(true);
     });
 
@@ -217,27 +221,6 @@ describe("the retry beside a failed refresh", () => {
   });
 });
 
-describe("a list-changing action", () => {
-  it("forgets where the old list ended", async () => {
-    // A ceiling is a fact about the filters that proved it; a search or the
-    // released toggle builds a different list.
-    sessionState.performerId = "1";
-    sessionState.tabActive = false;
-    sessionState.tabStoredWhole = false;
-    sessionState.releasedOnly = true;
-    sessionState.searchQuery = "";
-    sessionState.cacheOnly = false;
-
-    sessionState.tabCeiling = 575;
-    await setReleasedOnly(false);
-    expect(sessionState.tabCeiling).toBeNull();
-
-    sessionState.tabCeiling = 575;
-    await setSearchQuery("abc");
-    expect(sessionState.tabCeiling).toBeNull();
-  });
-});
-
 describe("a retry that shrinks the reach", () => {
   it("moves the page back to the last one with rows", async () => {
     Object.assign(sessionState, {
@@ -247,15 +230,11 @@ describe("a retry that shrinks the reach", () => {
       currentPage: 16,
       tabActive: false,
       tabStoredWhole: false,
-      tabTotal: 1194,
-      tabOwned: 96,
-      tabOwnedKnown: true,
-      tabCeiling: null,
-      tabStored: 1163,
+      tabWindow: windowOf(575),
       filteredCount: 575,
     });
     mocks.loadTabPage.mockImplementation(() => {
-      sessionState.tabCeiling = 575;
+      sessionState.tabWindow = windowOf(575);
       return Promise.resolve(true);
     });
 

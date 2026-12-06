@@ -59,11 +59,8 @@ interface SceneFeedData {
   items?: unknown[];
   /** The stream head's confirmation, from the server (not the read time). */
   confirmedAt?: number;
-  complete?: boolean;
-  /** A wanted/ignored view, answered wholly from the store. */
-  exhaustive?: boolean;
-  /** Rows the stored source pages hold (the newest view's window). */
-  stored?: number;
+  /** The read's pager window; `whole` drops the approximate mark. */
+  window?: { whole: boolean };
 }
 
 interface SceneFeedConfig {
@@ -430,10 +427,7 @@ function SceneFeedList(props: {
         // A feed's index is its reach — the source's count capped at what
         // this stream will store — until the read proves the list whole.
         totalIsApproximate={
-          totalItems > 0 &&
-          !!extent &&
-          data?.complete !== true &&
-          data?.exhaustive !== true
+          totalItems > 0 && !!extent && data?.window?.whole !== true
         }
         approximateMarker="+"
         approximateTitle={t("dp.pager.approximate")}

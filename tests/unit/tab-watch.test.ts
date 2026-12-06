@@ -27,11 +27,9 @@ describe("resetPerformerState", () => {
     expect(sessionState.cachedMissing).toEqual([]);
     expect(sessionState.loadInitiated).toBe(false);
     expect(sessionState.searchQuery).toBe("");
-    // The counts were the previous entity's: a new page must not paint them.
-    expect(sessionState.tabTotal).toBe(0);
-    expect(sessionState.tabOwned).toBe(0);
+    // The window was the previous entity's: a new page must not paint it.
+    expect(sessionState.tabWindow).toBeNull();
     expect(sessionState.tabStoredWhole).toBe(false);
-    expect(sessionState.tabStored).toBe(0);
     expect(sessionState.pageLoading).toBe(false);
   });
 });
