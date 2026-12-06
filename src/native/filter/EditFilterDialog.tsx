@@ -46,14 +46,6 @@ function CriterionOptionList(props: {
   criterion: Criterion | undefined;
   options: CriterionOption[];
   entityResults: IEntityResults;
-  /**
-   * A host's own editor for a criterion the plugin's controls draw (the
-   * performers page's gender bucket); undefined keeps the ported editor.
-   */
-  renderCriterion?: (
-    criterion: Criterion,
-    setCriterion: (c: Criterion) => void
-  ) => unknown;
   /** A mark after a criterion's name (the plugin's own fields wear one). */
   renderOptionMark?: (option: CriterionOption) => unknown;
   onToggle: (option: CriterionOption) => void;
@@ -107,16 +99,11 @@ function CriterionOptionList(props: {
             </div>
             {open && props.criterion ? (
               <div className="card-body">
-                {props.renderCriterion?.(
-                  props.criterion,
-                  props.onCriterionChanged
-                ) ?? (
-                  <CriterionEditor
-                    criterion={props.criterion}
-                    setCriterion={props.onCriterionChanged}
-                    entityResults={props.entityResults}
-                  />
-                )}
+                <CriterionEditor
+                  criterion={props.criterion}
+                  setCriterion={props.onCriterionChanged}
+                  entityResults={props.entityResults}
+                />
               </div>
             ) : null}
           </div>
@@ -132,10 +119,6 @@ export function EditFilterDialog(props: {
   onApply: (filter: ListFilterModel) => void;
   onCancel: () => void;
   entityResults: IEntityResults;
-  renderCriterion?: (
-    criterion: Criterion,
-    setCriterion: (c: Criterion) => void
-  ) => unknown;
   /** A mark after a criterion's name (the plugin's own fields wear one). */
   renderOptionMark?: (option: CriterionOption) => unknown;
   /** Criterion types this surface does not offer (a locked list switch). */
@@ -265,7 +248,6 @@ export function EditFilterDialog(props: {
             criterion={criterion}
             options={options}
             entityResults={props.entityResults}
-            renderCriterion={props.renderCriterion}
             renderOptionMark={props.renderOptionMark}
             onToggle={onToggle}
             onRemove={(type) => {

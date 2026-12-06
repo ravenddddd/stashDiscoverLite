@@ -17,13 +17,16 @@
  * Applied by the list patch, which sees every model the list renders, because
  * Stash decodes a fresh model from the URL on every filter change and the
  * patch rides on the criterion objects, not on the module.
+ *
+ * Only the include-only EQUALS condition this plugin writes is worded; any
+ * other shape an address may carry is left to Stash.
  */
-import { t, tn } from "@/lib/i18n";
 import {
   type CustomFieldCondition,
   type FilterCriterion,
   isStateCondition,
 } from "@/features/filter/state/model";
+import { stateSelectionLabel } from "@/features/filter/state/tags";
 
 interface StateCriterionLike extends FilterCriterion {
   getLabel?: (...args: unknown[]) => string;
@@ -32,35 +35,9 @@ interface StateCriterionLike extends FilterCriterion {
   __sdlStateWords?: boolean;
 }
 
-/** What one condition reads as, in this plugin's words — or null if not ours. */
-function conditionWords(condition: CustomFieldCondition): string | null {
-  if (!isStateCondition(condition)) return null;
-
-  const heading = t("sdl.filter.state");
-  const values = (condition.value ?? [])
-    .map((value) =>
-      t(
-        String(value) === "subscribed"
-          ? "sub.state.subscribe"
-          : "sub.state.ignore"
-      )
-    )
-    .join(", ");
-
-  if (condition.modifier === "NOT_NULL") {
-    return `${heading} ${tn("criterion_modifier.not_null")}`;
-  }
-  if (condition.modifier === "IS_NULL") {
-    return `${heading} ${tn("criterion_modifier.is_null")}`;
-  }
-  if (condition.modifier === "EQUALS") {
-    return `${heading} ${tn("criterion_modifier.equals")} ${values}`;
-  }
-  if (condition.modifier === "NOT_EQUALS") {
-    return `${heading} ${tn("criterion_modifier.not_equals")} ${values}`;
-  }
-  // A modifier this plugin does not write: leave the chip to Stash.
-  return null;
+/** Is this the condition this plugin writes? */
+function isOurs(condition: CustomFieldCondition): boolean {
+  return isStateCondition(condition) && condition.modifier === "EQUALS";
 }
 
 /** Wraps the labels of every criterion that carries this field's conditions. */
@@ -75,7 +52,7 @@ export function patchStateCriteria(filter: {
     // date one holds `{lower, upper}`. Only a list can hold this field's
     // conditions.
     if (!Array.isArray(target.value)) continue;
-    if (!target.value.some((one) => isStateCondition(one))) continue;
+    if (!target.value.some(isOurs)) continue;
 
     const label = target.getLabel;
     if (typeof label !== "function") continue;
@@ -88,8 +65,13 @@ export function patchStateCriteria(filter: {
     target.getLabel = function (this: StateCriterionLike, ...args: unknown[]) {
       const conditions = Array.isArray(this.value) ? this.value : [];
       if (conditions.length === 1) {
-        const words = conditionWords(conditions[0] as CustomFieldCondition);
-        if (words) return words;
+        const condition = conditions[0] as CustomFieldCondition;
+        if (isOurs(condition)) {
+          const words = stateSelectionLabel(
+            (condition.value ?? []).map(String)
+          );
+          if (words) return words;
+        }
       }
       return label.apply(this, args);
     };
@@ -101,8 +83,13 @@ export function patchStateCriteria(filter: {
         ...args: unknown[]
       ) {
         const condition = args[1] as CustomFieldCondition | undefined;
-        const words = condition ? conditionWords(condition) : null;
-        return words ?? valueLabel.apply(this, args);
+        if (condition && isOurs(condition)) {
+          const words = stateSelectionLabel(
+            (condition.value ?? []).map(String)
+          );
+          if (words) return words;
+        }
+        return valueLabel.apply(this, args);
       };
     }
 

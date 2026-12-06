@@ -21,7 +21,6 @@ import {
   MultiStringCriterion,
 } from "@/native/filter/criterion";
 import { StatusCriterionOption } from "../state/model";
-export { StatusCriterion } from "../state/model";
 import { tn } from "@/lib/i18n";
 import { ListFilterModel } from "@/native/filter/filter";
 import { ListFilterOptions } from "@/native/filter/filter-options";
@@ -137,6 +136,8 @@ const GenderCriterionOption = new ModifierCriterionOption({
   ],
   defaultModifier: CriterionModifier.Includes,
   options: [...GENDER_VALUES],
+  // The gender words are Stash's own (`gender_types.*`), not plugin keys.
+  labelOf: genderValueLabel,
   makeCriterion: (option) =>
     new GenderCriterion(option as ModifierCriterionOption),
 });

@@ -10,7 +10,14 @@
  * the "include sub-tags" candidate are gone — the catalog stores no entity
  * hierarchy. A selection is still included/excluded per list, and the
  * "(any)" / "(none)" / "(any of)" / "(only)" candidates mean what they mean
- * in Stash.
+ * in Stash. `keyboardClickHandler` is inlined from Stash's utils/keyboard, and
+ * the hover cross is the outlined glyph, as upstream draws it.
+ *
+ * The valued rows at the bottom are the same markup without the library
+ * cloud, the exclude button or the modifier flag: the plugin's state filter
+ * is include-only and an entity state has no library presence. A `leading`
+ * glyph is drawn after the include icon, which Stash's rows do not have (the
+ * plugin's valued criteria do).
  */
 import {
   Button,
@@ -18,6 +25,7 @@ import {
   faMinus,
   faPlus,
   faTimesCircle,
+  faTimesCircleRegular,
   Icon,
   React,
   useDebounce,
@@ -83,7 +91,13 @@ function SelectedItem(props: {
         <div>
           <Icon
             className={`fa-fw ${iconClassName}`}
-            icon={hovered || excluded ? faTimesCircle : faCheckCircle}
+            icon={
+              hovered
+                ? faTimesCircleRegular
+                : excluded
+                  ? faTimesCircle
+                  : faCheckCircle
+            }
           />
           <Icon
             className={`sdl-cloud${
@@ -144,6 +158,75 @@ function UnselectedItem(props: {
             </Button>
           ) : null}
         </div>
+      </a>
+    </li>
+  );
+}
+
+function keyboardClickHandler(onClick: () => void) {
+  return (event: { key: string }): void => {
+    if (event.key === "Enter" || event.key === " ") onClick();
+  };
+}
+
+/** A chosen value, in the same dialog row markup. */
+export function ValuedSelectedItem(props: {
+  label: string;
+  /** The value's glyph. */
+  leading?: unknown;
+  onClick: () => void;
+}): unknown {
+  const [hovered, setHovered] = React.useState(false);
+
+  return (
+    <li className="selected-object">
+      <a
+        onClick={() => props.onClick()}
+        onKeyDown={keyboardClickHandler(() => props.onClick())}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={() => setHovered(true)}
+        onBlur={() => setHovered(false)}
+        tabIndex={0}
+      >
+        <div>
+          <Icon
+            className="fa-fw include-button"
+            icon={hovered ? faTimesCircleRegular : faCheckCircle}
+          />
+          {props.leading ? (
+            <Icon className="fa-fw sdl-filter-leading" icon={props.leading} />
+          ) : null}
+          <span className="selected-object-label">{props.label}</span>
+        </div>
+        <div />
+      </a>
+    </li>
+  );
+}
+
+/** A value not chosen yet, in the same dialog row markup. */
+export function ValuedUnselectedItem(props: {
+  label: string;
+  /** The value's glyph. */
+  leading?: unknown;
+  onClick: () => void;
+}): unknown {
+  return (
+    <li className="unselected-object">
+      <a
+        onClick={() => props.onClick()}
+        onKeyDown={keyboardClickHandler(() => props.onClick())}
+        tabIndex={0}
+      >
+        <div>
+          <Icon className="fa-fw include-button" icon={faPlus} />
+          {props.leading ? (
+            <Icon className="fa-fw sdl-filter-leading" icon={props.leading} />
+          ) : null}
+          <span className="unselected-object-label">{props.label}</span>
+        </div>
+        <div />
       </a>
     </li>
   );

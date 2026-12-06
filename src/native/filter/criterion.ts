@@ -238,6 +238,12 @@ interface ICriterionOptionParams {
   ownLabel?: string;
   /** The value words for an option criterion, by value; plugin keys. */
   optionLabels?: Record<string, string>;
+  /**
+   * The host's word for one option value, when it lives in Stash's catalogs
+   * rather than the plugin's — the gender values, whose words Stash already
+   * carries as `gender_types.*`.
+   */
+  labelOf?: (value: string) => string;
 }
 
 export class CriterionOption {
@@ -247,6 +253,7 @@ export class CriterionOption {
   public readonly hidden: boolean = false;
   public readonly ownLabel?: string;
   public readonly optionLabels?: Record<string, string>;
+  public readonly labelOf?: (value: string) => string;
 
   constructor(options: ICriterionOptionParams) {
     this.type = options.type;
@@ -255,6 +262,7 @@ export class CriterionOption {
     this.hidden = options.hidden ?? false;
     this.ownLabel = options.ownLabel;
     this.optionLabels = options.optionLabels;
+    this.labelOf = options.labelOf;
   }
 
   public makeCriterion() {

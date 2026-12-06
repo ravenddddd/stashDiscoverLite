@@ -193,37 +193,36 @@ describe("the performer filter model", () => {
     });
   });
 
-  it("carries the state selection the injected filter writes", () => {
-    const both = [
+  it("carries the status criterion in the native value shape", () => {
+    const selected = [
       JSON.stringify({
         type: "status",
-        modifier: "",
-        included: ["subscribed"],
-        excluded: ["ignored"],
+        modifier: "EQUALS",
+        value: ["subscribed"],
       }),
     ];
-    expect(performerFilterInput(both)).toEqual({
-      status: { modifier: "", value: ["subscribed"], excluded: ["ignored"] },
+    expect(performerFilterInput(selected)).toEqual({
+      status: { value: ["subscribed"], modifier: "EQUALS" },
     });
-    const encoded = splitPerformerFilter(model(both)).criteria[0] ?? "";
+    const encoded = splitPerformerFilter(model(selected)).criteria[0] ?? "";
     expect(JSON.parse(encoded)).toEqual({
       type: "status",
-      modifier: "",
-      included: ["subscribed"],
-      excluded: ["ignored"],
+      modifier: "EQUALS",
+      value: ["subscribed"],
     });
+
+    // The {included, excluded} shape an earlier version wrote is not a
+    // criterion this version understands: the address keeps no status.
     expect(
       performerFilterInput([
         JSON.stringify({
           type: "status",
-          modifier: "any",
-          included: [],
+          modifier: "",
+          included: ["subscribed"],
           excluded: [],
         }),
       ])
-    ).toEqual({
-      status: { modifier: "any", value: [], excluded: [] },
-    });
+    ).toEqual({});
   });
 
   it("maps the quick buttons' bucket to the gender criterion", () => {

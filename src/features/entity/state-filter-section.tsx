@@ -2,15 +2,16 @@
  * The state field's sidebar section, on Stash's performer, studio and tag
  * lists.
  *
- * Drawn the way Stash draws its own valued filters — (Any), (None), one row per
- * value with a plus to include and a minus to exclude — because it is the same
- * kind of question and the sidebar should not teach a second vocabulary. The
- * chosen rows sit above the fold-away list, so what is being asked for stays
- * visible while the candidates are put away.
+ * Two value rows, chosen or not: an empty set is no filter, and picking a
+ * value shows the entities carrying it. The chosen rows sit above the
+ * fold-away list, so what is being asked for stays visible while the
+ * candidates are put away.
  *
  * The section holds no state of its own beyond open/closed: what is chosen is
  * read back from the filter model on every render, so two paths into the same
- * filter (this section and a hand-typed URL) cannot disagree.
+ * filter (this section and a hand-typed URL) cannot disagree. The rows are the
+ * native `SidebarListFilter` ones, the same the plugin's own filter sidebar
+ * draws, so this section reads like the sections it is mounted among.
  */
 import { t } from "@/lib/i18n";
 import {
@@ -27,10 +28,17 @@ import {
   applyStateSelection,
   type ListFilterModel,
   readStateSelection,
+  STATE_VALUES,
   type StateSelection,
+  toggleStatusValue,
 } from "@/features/filter/state/model";
+import { stateValueIcon, stateValueLabel } from "@/features/filter/state/tags";
+import {
+  CandidateList,
+  type Option,
+  SelectedList,
+} from "@/native/filter/SidebarListFilter";
 import { setApplyHandler } from "./edit-filter-card";
-import { CandidateRows, ChosenRows } from "@/features/filter/state/chooser";
 
 /** The open/closed click, kept where Stash keeps its own sections' state. */
 const SECTION_STATE_KEY = "stashDiscoverLiteStateOpen";
@@ -51,6 +59,18 @@ export function StateFilterSection(props: {
 
   const update = (next: StateSelection): void => {
     if (history) applyStateSelection(props.filter, history, next);
+  };
+
+  const options: Option[] = STATE_VALUES.map((value) => ({
+    id: value,
+    label: stateValueLabel(value),
+    leading: stateValueIcon(value),
+    className: "sdl-filter-row",
+  }));
+  const chosen = options.filter((option) => selection.includes(option.id));
+  const candidates = options.filter((option) => !selection.includes(option.id));
+  const toggle = (item: Option): void => {
+    update(toggleStatusValue(selection, item.id));
   };
 
   // The "edit filters" dialog's card holds its own selection, and this section
@@ -87,13 +107,15 @@ export function StateFilterSection(props: {
 
       {/* Outside the collapse, like Stash's own sections: what is asked for
           stays visible while the candidates are folded away. */}
-      <ChosenRows selection={selection} onChange={update} />
+      <SelectedList items={chosen} onUnselect={toggle} />
 
       <Collapse in={open} mountOnEnter unmountOnExit>
         <div>
-          <div className="queryable-candidate-list">
-            <CandidateRows selection={selection} onChange={update} />
-          </div>
+          <CandidateList
+            items={candidates}
+            onSelect={(item) => toggle(item)}
+            singleValue
+          />
         </div>
       </Collapse>
     </div>

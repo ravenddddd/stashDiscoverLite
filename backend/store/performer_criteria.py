@@ -337,41 +337,15 @@ def _favorite(row, entry):
 def _status(row, entry):
     """The reader's subscribed/ignored state, from the entity mirror.
 
-    The dialog writes the injected state filter's selection shape: a presence
-    question (``modifier`` ``any``/``none``) or values to include and exclude,
-    anded together. The old single-value entry (``value: "subscribed"``) is
-    still read, so a link saved before the dialog changed still filters.
+    The criterion carries the include-only value list the dialog writes: the
+    row passes when its state is one of the values. An empty list is no
+    filter.
     """
     state = str(row.get("state") or "").strip().lower()
-
-    if isinstance(entry.get("value"), list) or isinstance(
-        entry.get("excluded"), list
-    ):
-        modifier = str(entry.get("modifier") or "").strip().lower()
-        if modifier == "any":
-            return bool(state)
-        if modifier == "none":
-            return not state
-        included = {
-            str(value).strip().lower()
-            for value in entry.get("value") or []
-            if str(value).strip()
-        }
-        excluded = {
-            str(value).strip().lower()
-            for value in entry.get("excluded") or []
-            if str(value).strip()
-        }
-        if included and state not in included:
-            return False
-        # An excluded value drops a row that carries it; a row with no state
-        # is not that value, the way the injected filter's NOT_EQUALS treats
-        # an absent custom field.
-        if excluded and state and state in excluded:
-            return False
-        return True
-
-    value = str(entry.get("value") or "").strip().lower()
-    if value in ("subscribed", "ignored"):
-        return state == value
-    return True
+    raw = entry.get("value")
+    values = (
+        {str(value).strip().lower() for value in raw if str(value).strip()}
+        if isinstance(raw, list)
+        else set()
+    )
+    return not values or state in values

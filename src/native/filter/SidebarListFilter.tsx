@@ -17,6 +17,7 @@ import {
   faPlus,
   faCloud,
   faTimesCircle,
+  faTimesCircleRegular,
   Icon,
   React,
   useDebounce,
@@ -81,7 +82,11 @@ function SelectedItem(props: {
           <Icon
             className={`fa-fw ${iconClassName}`}
             icon={
-              hovered ? faTimesCircle : excluded ? faTimesCircle : faCheckCircle
+              hovered
+                ? faTimesCircleRegular
+                : excluded
+                  ? faTimesCircle
+                  : faCheckCircle
             }
           />
           {props.leading ? (

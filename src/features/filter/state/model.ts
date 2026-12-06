@@ -8,23 +8,21 @@
  * format stays Stash's business, and the criteria this plugin does not own are
  * carried through untouched.
  *
- * **A valued field, the way Stash's own are.** (Any) and (None) are the
- * presence questions NOT_NULL and IS_NULL; a value can be included (EQUALS) or
- * excluded (NOT_EQUALS), and the two compose because conditions are ANDed. That
- * is the same vocabulary the sidebar's own sections use, so the wording is
- * familiar and the filter chips read correctly.
+ * **Include-only.** The field is a set of values to show: clicking one adds it,
+ * clicking again takes it out, and an empty set is no filter. Only the EQUALS
+ * condition is read and written; a presence question or an exclusion is a shape
+ * earlier versions wrote, and is no longer understood.
  *
  * Nothing here touches the DOM or React: the section renders, this decides what
  * a click means.
  */
 import type { HistoryLike } from "@/native/stash";
 import {
-  Criterion,
-  CriterionOption as NativeCriterionOption,
-  type Intl as CriterionIntl,
+  ModifierCriterionOption,
+  MultiStringCriterion,
 } from "@/native/filter/criterion";
+import { CriterionModifier } from "@/native/filter/types";
 import { STATE_FIELD, type EntityState } from "@/data/state-field";
-import { stateSelectionLabel } from "./tags";
 
 /** One condition of Stash's custom-fields criterion. */
 export interface CustomFieldCondition {
@@ -60,18 +58,15 @@ export interface ListFilterModel {
   makeQueryParameters(): string;
 }
 
-/** What the section is asking for, in Stash's terms. */
-export interface StateSelection {
-  modifier: "" | "any" | "none";
-  included: string[];
-  excluded: string[];
-}
+/**
+ * The values being shown, in click order. Empty means no filter.
+ *
+ * This is the injected surfaces' own shape — Stash's live filter stores it as
+ * custom-field conditions; the plugin's own lists use the native criterion.
+ */
+export type StateSelection = readonly string[];
 
-export const EMPTY_SELECTION: StateSelection = {
-  modifier: "",
-  included: [],
-  excluded: [],
-};
+export const EMPTY_SELECTION: StateSelection = [];
 
 /** The values the field takes, in the order the section lists them. */
 export const STATE_VALUES: EntityState[] = ["subscribed", "ignored"];
@@ -108,80 +103,39 @@ function customFieldsCriterion(
 
 /** What the filter currently says about the state field. */
 export function readStateSelection(filter: ListFilterModel): StateSelection {
-  const selection: StateSelection = {
-    modifier: "",
-    included: [],
-    excluded: [],
-  };
   const criterion = customFieldsCriterion(filter);
   // A criterion's value is not always a list — see patchStateCriteria — so a
   // malformed filter answers "no selection" rather than throwing.
-  if (!Array.isArray(criterion?.value)) return selection;
+  if (!Array.isArray(criterion?.value)) return EMPTY_SELECTION;
 
+  const included: string[] = [];
   for (const condition of criterion.value) {
     if (!isStateCondition(condition)) continue;
-    if (condition.modifier === "NOT_NULL") selection.modifier = "any";
-    else if (condition.modifier === "IS_NULL") selection.modifier = "none";
-    else if (condition.modifier === "EQUALS") {
-      selection.included = (condition.value ?? []).map(String);
-    } else if (condition.modifier === "NOT_EQUALS") {
-      selection.excluded = (condition.value ?? []).map(String);
+    if (condition.modifier !== "EQUALS") continue;
+    for (const value of condition.value ?? []) {
+      const text = String(value);
+      if (!included.includes(text)) included.push(text);
     }
   }
-  return selection;
+  return included;
 }
 
-/** Add a value to the include side, or take it out again. */
-export function toggleIncluded(
+/**
+ * A value in the include-only selection the injected status surfaces edit.
+ *
+ * The sidebar section mounted into Stash's own lists and the edit-filters card
+ * offer the two values with no presence or exclude rows: picking one shows it,
+ * picking it again takes it out, and an empty set is no filter at all. The
+ * plugin's own lists use the native multi-value criterion instead, whose empty
+ * value list means the same thing.
+ */
+export function toggleStatusValue(
   selection: StateSelection,
   value: string
 ): StateSelection {
-  const already = selection.included.includes(value);
-  return {
-    // Picking a value is a statement about values, so a modifier is no longer
-    // being asked for.
-    modifier: "",
-    included: already
-      ? selection.included.filter((one) => one !== value)
-      : selection.included.concat([value]),
-    // A value cannot be both included and excluded: the two conditions would
-    // contradict each other and match nothing.
-    excluded: selection.excluded.filter((one) => one !== value),
-  };
-}
-
-/** The same, on the exclude side. */
-export function toggleExcluded(
-  selection: StateSelection,
-  value: string
-): StateSelection {
-  const already = selection.excluded.includes(value);
-  return {
-    modifier: "",
-    excluded: already
-      ? selection.excluded.filter((one) => one !== value)
-      : selection.excluded.concat([value]),
-    included: selection.included.filter((one) => one !== value),
-  };
-}
-
-/** (Any) or (None): a presence question, which clears the value lists. */
-export function withModifier(
-  // The selection is not read on purpose: a modifier is a statement that no
-  // particular value is being asked for, so it replaces the lists.
-  _selection: StateSelection,
-  modifier: "any" | "none"
-): StateSelection {
-  return { modifier, included: [], excluded: [] };
-}
-
-/** Taking the modifier row back leaves the field unasked for. */
-export function withoutModifier(selection: StateSelection): StateSelection {
-  return {
-    modifier: "",
-    included: selection.included,
-    excluded: selection.excluded,
-  };
+  return selection.includes(value)
+    ? selection.filter((one) => one !== value)
+    : selection.concat([value]);
 }
 
 /** Are these the same request? Compared as sets, so click order cannot matter. */
@@ -189,41 +143,9 @@ export function sameSelection(
   left: StateSelection,
   right: StateSelection
 ): boolean {
-  if (left.modifier !== right.modifier) return false;
-  const same = (a: string[], b: string[]): boolean =>
-    a.length === b.length && a.every((one) => b.includes(one));
   return (
-    same(left.included, right.included) && same(left.excluded, right.excluded)
+    left.length === right.length && left.every((one) => right.includes(one))
   );
-}
-
-/** The conditions the selection turns into. */
-function selectionConditions(
-  selection: StateSelection
-): CustomFieldCondition[] {
-  if (selection.modifier === "any") {
-    return [{ field: STATE_FIELD, modifier: "NOT_NULL" }];
-  }
-  if (selection.modifier === "none") {
-    return [{ field: STATE_FIELD, modifier: "IS_NULL" }];
-  }
-
-  const conditions: CustomFieldCondition[] = [];
-  if (selection.included.length) {
-    conditions.push({
-      field: STATE_FIELD,
-      modifier: "EQUALS",
-      value: selection.included.slice(),
-    });
-  }
-  if (selection.excluded.length) {
-    conditions.push({
-      field: STATE_FIELD,
-      modifier: "NOT_EQUALS",
-      value: selection.excluded.slice(),
-    });
-  }
-  return conditions;
 }
 
 /**
@@ -248,7 +170,16 @@ export function stateFilterQuery(
   let criterion = customFieldsCriterion(next);
   const conditions = Array.isArray(criterion?.value) ? criterion.value : [];
   const kept = conditions.filter((condition) => !isStateCondition(condition));
-  const all = kept.concat(selectionConditions(selection));
+  const ours: CustomFieldCondition[] = selection.length
+    ? [
+        {
+          field: STATE_FIELD,
+          modifier: "EQUALS",
+          value: selection.slice(),
+        },
+      ]
+    : [];
+  const all = kept.concat(ours);
 
   if (!all.length) {
     // Nothing left to say: drop the criterion rather than leave an empty one,
@@ -314,86 +245,23 @@ export function findListFilter(node: unknown): ListFilterModel | null {
 }
 
 /**
- * The state field as a criterion, with the same selection the injected filter
- * writes into native Stash: a presence question ((Any)/(None)) or values to
- * include and exclude, anded together. The chip and the card's rows are the
- * injected field's own wording and markup, so the two surfaces cannot teach
- * two different vocabularies.
+ * The state field's criterion option: a native multi-value option criterion.
+ *
+ * The values are the two states, the modifier is EQUALS — the word the chip
+ * reads, matching the injected field's "is" — and the editor is Stash's own
+ * checkbox list. Include-only: an empty value list is no filter.
  */
-export class StatusCriterion extends Criterion {
-  public selection: StateSelection = {
-    modifier: "",
-    included: [],
-    excluded: [],
-  };
-
-  protected cloneValues(): void {
-    this.selection = {
-      modifier: this.selection.modifier,
-      included: [...this.selection.included],
-      excluded: [...this.selection.excluded],
-    };
-  }
-
-  public isValid(): boolean {
-    const selection = this.selection;
-    return !!(
-      selection.modifier ||
-      selection.included.length ||
-      selection.excluded.length
-    );
-  }
-
-  public getLabel(_intl: CriterionIntl): string {
-    return stateSelectionLabel(this.selection);
-  }
-
-  public toQueryParams(): Record<string, unknown> {
-    return {
-      type: this.criterionOption.type,
-      modifier: this.selection.modifier,
-      included: [...this.selection.included],
-      excluded: [...this.selection.excluded],
-    };
-  }
-
-  public fromDecodedParams(input: unknown): void {
-    const decoded = (input ?? {}) as {
-      modifier?: unknown;
-      included?: unknown;
-      excluded?: unknown;
-    };
-    const values = (raw: unknown): string[] =>
-      Array.isArray(raw)
-        ? raw
-            .map(String)
-            .filter((value) =>
-              STATE_VALUES.includes(value as (typeof STATE_VALUES)[number])
-            )
-        : [];
-    const included = values(decoded.included);
-    this.selection = {
-      modifier:
-        decoded.modifier === "any" || decoded.modifier === "none"
-          ? decoded.modifier
-          : "",
-      included,
-      excluded: values(decoded.excluded),
-    };
-  }
-
-  public applyToCriterionInput(input: Record<string, unknown>): void {
-    input[this.criterionOption.type] = {
-      modifier: this.selection.modifier,
-      value: [...this.selection.included],
-      excluded: [...this.selection.excluded],
-    };
-  }
-}
-
-export const StatusCriterionOption = new NativeCriterionOption({
+export const StatusCriterionOption = new ModifierCriterionOption({
   type: "status",
   messageID: "sdl.filter.state",
   ownLabel: "sdl.filter.state",
-  makeCriterion: (option) => new StatusCriterion(option),
+  modifierOptions: [CriterionModifier.Equals],
+  defaultModifier: CriterionModifier.Equals,
+  options: [...STATE_VALUES],
+  optionLabels: {
+    subscribed: "sub.state.subscribe",
+    ignored: "sub.state.ignore",
+  },
+  makeCriterion: (option) =>
+    new MultiStringCriterion(option as ModifierCriterionOption),
 });

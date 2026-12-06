@@ -344,15 +344,19 @@ export function RouterLink(props: {
 }
 
 /**
- * An icon from Stash's Font Awesome namespace, read lazily.
+ * An icon from Stash's Font Awesome namespaces, read lazily.
  *
  * Names are Font Awesome 6 spellings; the plugin targets the current Stash, so
- * there is no alias list for older bundles.
+ * there is no alias list for older bundles. `regular` reads the outlined set
+ * Stash keeps beside the solid one; a glyph that exists in both is two icons.
  */
-function iconDefinition(name: string): unknown {
+function iconDefinition(name: string, regular = false): unknown {
   return new Proxy({} as Record<string, unknown>, {
     get(_target, property: string) {
-      const definition = libraries()?.FontAwesomeSolid?.[name] as
+      const namespace = regular
+        ? libraries()?.FontAwesomeRegular
+        : libraries()?.FontAwesomeSolid;
+      const definition = namespace?.[name] as
         | Record<string, unknown>
         | undefined;
       return definition?.[property];
@@ -401,6 +405,8 @@ export const faPlus = iconDefinition("faPlus");
 export const faMinus = iconDefinition("faMinus");
 export const faCheckCircle = iconDefinition("faCheckCircle");
 export const faTimesCircle = iconDefinition("faTimesCircle");
+/** The outlined cross: Stash shows it while a chosen row is hovered. */
+export const faTimesCircleRegular = iconDefinition("faTimesCircle", true);
 export const faUser = iconDefinition("faUser");
 export const faTimes = iconDefinition("faTimes");
 export const faCaretUp = iconDefinition("faCaretUp");

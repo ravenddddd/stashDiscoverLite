@@ -68,7 +68,8 @@ export function MultiOptionSection(props: {
     | undefined;
   const values = new Set(criterion?.value ?? []);
   const labels = option.optionLabels ?? {};
-  const all = ((option as ModifierCriterionOption).options ?? []) as string[];
+  const modifierOption = option as ModifierCriterionOption;
+  const all = (modifierOption.options ?? []) as string[];
   const toOption = (value: string): Option => ({
     id: value,
     label: labels[value] ? t(labels[value]) : value,
@@ -83,6 +84,10 @@ export function MultiOptionSection(props: {
     const target = criterion
       ? (criterion.clone() as MultiStringCriterion)
       : (props.filter.makeCriterion(props.type) as MultiStringCriterion);
+    // A section shows no modifier choice, so a write names the option's own:
+    // a criterion decoded from an older address cannot keep one the section
+    // never offered.
+    target.modifier = modifierOption.defaultModifier;
     target.value = next;
     props.setFilter(props.filter.replaceCriteria(props.type, [target]));
   }

@@ -15,10 +15,6 @@ import {
   type ListFilterModel,
   readStateSelection,
   stateFilterQuery,
-  toggleExcluded,
-  toggleIncluded,
-  withModifier,
-  withoutModifier,
 } from "@/features/filter/state/model";
 import { isStateChip, relabelStateTags } from "@/features/filter/state/tags";
 import { patchStateCriteria } from "@/features/entity/state-filter-words";
@@ -73,29 +69,29 @@ function withCriterion(conditions: FilterCriterion["value"]): ListFilterModel {
 }
 
 describe("readStateSelection", () => {
-  it("reads the four conditions a selection can be stored as", () => {
-    expect(
-      readStateSelection(
-        withCriterion([{ field: STATE_FIELD, modifier: "NOT_NULL" }])
-      ).modifier
-    ).toBe("any");
-    expect(
-      readStateSelection(
-        withCriterion([{ field: STATE_FIELD, modifier: "IS_NULL" }])
-      ).modifier
-    ).toBe("none");
+  it("reads the EQUALS values it writes", () => {
     expect(
       readStateSelection(
         withCriterion([
           { field: STATE_FIELD, modifier: "EQUALS", value: ["ignored"] },
+        ])
+      )
+    ).toEqual(["ignored"]);
+  });
+
+  it("ignores the presence and exclude conditions older versions wrote", () => {
+    expect(
+      readStateSelection(
+        withCriterion([{ field: STATE_FIELD, modifier: "NOT_NULL" }])
+      )
+    ).toEqual([]);
+    expect(
+      readStateSelection(
+        withCriterion([
           { field: STATE_FIELD, modifier: "NOT_EQUALS", value: ["subscribed"] },
         ])
       )
-    ).toEqual({
-      modifier: "",
-      included: ["ignored"],
-      excluded: ["subscribed"],
-    });
+    ).toEqual([]);
   });
 
   it("ignores other fields, and matches our field however it was typed", () => {
@@ -109,78 +105,32 @@ describe("readStateSelection", () => {
         },
       ])
     );
-    expect(selection).toEqual({
-      modifier: "",
-      included: ["subscribed"],
-      excluded: [],
-    });
+    expect(selection).toEqual(["subscribed"]);
   });
 
   it("says nothing about a filter with no custom-fields criterion", () => {
-    expect(readStateSelection(model())).toEqual(EMPTY_SELECTION);
+    expect(readStateSelection(model())).toEqual([]);
     expect(
       readStateSelection(model([{ criterionOption: { type: "tags" } }]))
-    ).toEqual(EMPTY_SELECTION);
-  });
-});
-
-describe("selection changes", () => {
-  it("includes a value, and takes it out again on a second click", () => {
-    const once = toggleIncluded(EMPTY_SELECTION, "ignored");
-    expect(once.included).toEqual(["ignored"]);
-    expect(toggleIncluded(once, "ignored").included).toEqual([]);
-  });
-
-  it("moves a value between the two sides rather than holding both", () => {
-    const included = toggleIncluded(EMPTY_SELECTION, "ignored");
-    const excluded = toggleExcluded(included, "ignored");
-    expect(excluded.included).toEqual([]);
-    expect(excluded.excluded).toEqual(["ignored"]);
-  });
-
-  it("treats (Any) and (None) as modifiers over no values", () => {
-    const chosen = toggleIncluded(EMPTY_SELECTION, "subscribed");
-    expect(withModifier(chosen, "none")).toEqual({
-      modifier: "none",
-      included: [],
-      excluded: [],
-    });
-    expect(withoutModifier(withModifier(chosen, "none")).modifier).toBe("");
+    ).toEqual([]);
   });
 });
 
 describe("stateFilterQuery", () => {
-  it("writes one condition per thing the selection says", () => {
-    const query = stateFilterQuery(withCriterion([]), {
-      modifier: "",
-      included: ["ignored"],
-      excluded: ["subscribed"],
-    });
+  it("writes the selection as one EQUALS condition", () => {
+    const query = stateFilterQuery(withCriterion([]), [
+      "ignored",
+      "subscribed",
+    ]);
     expect(conditionsOf(query)).toEqual([
       [
-        { field: STATE_FIELD, modifier: "EQUALS", value: ["ignored"] },
-        { field: STATE_FIELD, modifier: "NOT_EQUALS", value: ["subscribed"] },
+        {
+          field: STATE_FIELD,
+          modifier: "EQUALS",
+          value: ["ignored", "subscribed"],
+        },
       ],
     ]);
-  });
-
-  it("writes the modifiers as presence", () => {
-    expect(
-      conditionsOf(
-        stateFilterQuery(
-          withCriterion([]),
-          withModifier(EMPTY_SELECTION, "any")
-        )
-      )
-    ).toEqual([[{ field: STATE_FIELD, modifier: "NOT_NULL" }]]);
-    expect(
-      conditionsOf(
-        stateFilterQuery(
-          withCriterion([]),
-          withModifier(EMPTY_SELECTION, "none")
-        )
-      )
-    ).toEqual([[{ field: STATE_FIELD, modifier: "IS_NULL" }]]);
   });
 
   it("keeps another field's conditions and replaces only ours", () => {
@@ -188,10 +138,7 @@ describe("stateFilterQuery", () => {
       { field: "plugin.other.field", modifier: "EQUALS", value: ["x"] },
       { field: STATE_FIELD, modifier: "EQUALS", value: ["subscribed"] },
     ]);
-    const query = stateFilterQuery(
-      filter,
-      toggleIncluded(EMPTY_SELECTION, "ignored")
-    );
+    const query = stateFilterQuery(filter, ["ignored"]);
     expect(conditionsOf(query)).toEqual([
       [
         { field: "plugin.other.field", modifier: "EQUALS", value: ["x"] },
@@ -214,10 +161,7 @@ describe("stateFilterQuery", () => {
   });
 
   it("creates the criterion on a filter that has none", () => {
-    const query = stateFilterQuery(
-      model(),
-      toggleIncluded(EMPTY_SELECTION, "subscribed")
-    );
+    const query = stateFilterQuery(model(), ["subscribed"]);
     expect(conditionsOf(query)).toEqual([
       [{ field: STATE_FIELD, modifier: "EQUALS", value: ["subscribed"] }],
     ]);
@@ -355,9 +299,6 @@ describe("patchStateCriteria", () => {
     setLocale("zh-CN");
     const words: Record<string, string> = {
       "criterion_modifier.equals": "是",
-      "criterion_modifier.not_equals": "不是",
-      "criterion_modifier.not_null": "不为空",
-      "criterion_modifier.is_null": "为空",
     };
     setNativeFormatter((descriptor) => words[descriptor.id] ?? descriptor.id);
 
@@ -374,14 +315,15 @@ describe("patchStateCriteria", () => {
     expect(ours.getLabel()).toBe("状态 是 忽略");
     expect(other.getLabel()).toBe("raw got 1");
 
-    // A multi-condition criterion is drawn one tag per condition.
+    // A multi-condition criterion is drawn one tag per condition; a shape this
+    // version no longer writes is left to Stash.
     expect(
       ours.getValueLabel(undefined, {
         field: STATE_FIELD,
         modifier: "NOT_EQUALS",
         value: ["subscribed"],
       })
-    ).toBe("状态 不是 订阅");
+    ).toBe(`raw value ${STATE_FIELD}`);
     expect(
       ours.getValueLabel(undefined, {
         field: "plugin.other.field",
@@ -410,7 +352,9 @@ describe("patchStateCriteria", () => {
   });
 
   it("wraps a criterion once", () => {
-    const ours = criterion([{ field: STATE_FIELD, modifier: "NOT_NULL" }]);
+    const ours = criterion([
+      { field: STATE_FIELD, modifier: "EQUALS", value: ["subscribed"] },
+    ]);
     const filter = { criteria: [ours] } as unknown as ListFilterModel;
     patchStateCriteria(filter);
     const patched = ours.getLabel;

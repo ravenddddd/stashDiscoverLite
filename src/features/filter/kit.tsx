@@ -9,7 +9,6 @@
  * already (the chips' remove-all path wrote different things), which is what
  * this module exists to prevent.
  */
-import type { Criterion } from "@/native/filter/criterion";
 import type { IEntityResults } from "@/native/filter/CriterionEditor";
 import { EditFilterDialog } from "@/native/filter/EditFilterDialog";
 import { FilterButton } from "@/native/filter/FilterButton";
@@ -47,11 +46,6 @@ export interface FilterKitOptions {
   apply(next: ListFilterModel): void;
   /** The dialog's entity pickers; `noEntityResults` for a list without one. */
   entityResults: IEntityResults;
-  /** An editor the host draws itself (gender, status), when a criterion has one. */
-  renderCriterion?(
-    criterion: Criterion,
-    setCriterion: (next: Criterion) => void
-  ): unknown;
   /** Criterion types this list does not offer (a data scope it cannot choose). */
   hiddenTypes?: string[];
   /** The criteria this plugin adds to Stash's set, marked in the dialog. */
@@ -89,7 +83,6 @@ export function useFilterKit(options: FilterKitOptions): FilterKit {
         editingCriterion={editing ?? undefined}
         entityResults={options.entityResults}
         hiddenTypes={options.hiddenTypes}
-        renderCriterion={options.renderCriterion}
         renderOptionMark={(option) =>
           options.pluginCriteria.has(option.type) ? (
             <Icon className="sdl-card-mark" icon={faSatelliteDish} />

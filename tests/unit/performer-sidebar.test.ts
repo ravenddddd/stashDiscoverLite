@@ -14,6 +14,7 @@ import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import type {
   BooleanCriterion,
+  MultiStringCriterion,
   NumberCriterion,
 } from "@/native/filter/criterion";
 import { CriterionModifier } from "@/native/filter/types";
@@ -25,7 +26,6 @@ import {
   performerFilterFromPage,
   PerformerListFilterOptions,
 } from "@/features/filter/performers/model";
-import type { StatusCriterion } from "@/features/filter/performers/model";
 
 function model(criteria: string[] = []): ListFilterModel {
   return performerFilterFromPage({ criteria, search: "" });
@@ -88,9 +88,9 @@ describe("the performer sidebar's sections", () => {
     );
     clickFirstCandidate(container);
 
-    const criterion = next?.criteriaFor("status")[0] as StatusCriterion;
-    expect(criterion.selection.included).toEqual(["subscribed"]);
-    expect(criterion.selection.modifier).toBe("");
+    const criterion = next?.criteriaFor("status")[0] as MultiStringCriterion;
+    expect(criterion.value).toEqual(["subscribed"]);
+    expect(criterion.modifier).toBe(CriterionModifier.Equals);
   });
 
   it("writes the favourite criterion from the true/false rows", () => {

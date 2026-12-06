@@ -127,10 +127,10 @@ describe("the card", () => {
       expect(modal.querySelector(".sdl-state-card-slot")).not.toBeNull();
     });
     const slot = modal.querySelector(".sdl-state-card-slot") as HTMLElement;
-    // The empty state: (Any), (None), subscribed, ignored — in Stash's own
-    // dialog row markup, which is what the card body's styles are written for.
+    // The empty state: subscribed, ignored — include-only rows in Stash's own
+    // dialog markup, which is what the card body's styles are written for.
     await waitFor(() => {
-      expect(slot.querySelectorAll(".selectable-filter li").length).toBe(4);
+      expect(slot.querySelectorAll(".selectable-filter li").length).toBe(2);
     });
     // Closed without Apply: nothing is handed over, and the card goes away.
     const handler = vi.fn();
@@ -242,11 +242,7 @@ describe("the card", () => {
       expect(handler).toHaveBeenCalledTimes(1);
     });
     expect(handler.mock.calls[0]?.[0]).toBe(applied);
-    expect(handler.mock.calls[0]?.[1]).toEqual({
-      modifier: "",
-      included: ["ignored"],
-      excluded: [],
-    });
+    expect(handler.mock.calls[0]?.[1]).toEqual(["ignored"]);
     setApplyHandler(null);
     modal.remove();
   });

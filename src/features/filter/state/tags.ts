@@ -23,6 +23,7 @@
  * browser paints.
  */
 import { t, tn } from "@/lib/i18n";
+import { faEyeSlash, faRss } from "@/native/stash";
 import { STATE_FIELD } from "@/data/state-field";
 import type { StateSelection } from "./model";
 
@@ -48,37 +49,27 @@ export function stateValueLabel(value: unknown): string {
 }
 
 /**
- * The field's sentence for a selection: the one the injected chip and the
- * Discover performer filter's chip both draw.
+ * The glyph a value wears, the same one the buttons and the card marks use.
  *
- * The heading and the two values are this plugin's own words; the modifier
- * words are Stash's, so they read the same as the sidebar's other sections
- * and follow the reader's locale.
+ * A row carries it for the same reason it carries a label: the value's word in
+ * a filter should look like the value's word everywhere else in the plugin.
+ */
+export function stateValueIcon(value: string): unknown {
+  return value === "subscribed" ? faRss : faEyeSlash;
+}
+
+/**
+ * The field's sentence for a selection: the one the injected card's chip draws.
+ *
+ * The heading and the values are this plugin's own words; the modifier word is
+ * Stash's ("is"), so the card's chip reads like the rest of Stash's chip row.
+ * An empty selection has no sentence — the chip does not exist then.
  */
 export function stateSelectionLabel(selection: StateSelection): string {
-  const heading = t("sdl.filter.state");
-  const names = (values: string[]): string =>
-    values.map(stateValueLabel).join(", ");
-
-  if (selection.modifier === "any") {
-    return `${heading} ${tn("criterion_modifier.not_null")}`;
-  }
-  if (selection.modifier === "none") {
-    return `${heading} ${tn("criterion_modifier.is_null")}`;
-  }
-
-  const parts: string[] = [];
-  if (selection.included.length) {
-    parts.push(
-      `${tn("criterion_modifier.equals")} ${names(selection.included)}`
-    );
-  }
-  if (selection.excluded.length) {
-    parts.push(
-      `${tn("criterion_modifier.not_equals")} ${names(selection.excluded)}`
-    );
-  }
-  return parts.length ? `${heading} ${parts.join(", ")}` : "";
+  const names = selection.map(stateValueLabel).join(", ");
+  return names
+    ? `${t("sdl.filter.state")} ${tn("criterion_modifier.equals")} ${names}`
+    : "";
 }
 
 /** The text node Stash puts a chip's label in: its first child, ahead of the ✗. */

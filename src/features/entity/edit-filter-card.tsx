@@ -14,8 +14,8 @@
  * 1. A criterion option of our own, whose criterion is a plain object that is
  *    deliberately empty, so Stash's card and an empty editor area exist without
  *    the criterion ever entering the filter.
- * 2. Our picker, mounted into that card's body — the same rows as the sidebar
- *    section. Its value lives here, not in the dialog.
+ * 2. Our picker, mounted into that card's body in Stash's own `SelectableFilter`
+ *    row markup. Its value lives here, not in the dialog.
  *
  * **The chip is ours, and it is the link.** The dialog's own chip for this
  * field reports the dialog's working copy, which a plugin cannot read or write;
@@ -33,19 +33,26 @@
 import { t } from "@/lib/i18n";
 import { iconSvg } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
-import { DialogRows } from "@/features/filter/state/chooser";
 import {
   EMPTY_SELECTION,
   type ListFilterModel,
   readStateSelection,
   sameSelection,
+  STATE_VALUES,
   type StateSelection,
+  toggleStatusValue,
 } from "@/features/filter/state/model";
 import {
   isStateChip,
   relabelStateTags,
   stateSelectionLabel,
+  stateValueIcon,
+  stateValueLabel,
 } from "@/features/filter/state/tags";
+import {
+  ValuedSelectedItem,
+  ValuedUnselectedItem,
+} from "@/native/filter/SelectableFilter";
 import { publishedListFilter } from "./native-filters";
 
 /** The option's type. Not what reaches the URL — see the module note. */
@@ -228,14 +235,43 @@ function flushApply(): void {
 
 // ──────────────────────────────── The card ───────────────────────────────
 
+/**
+ * The card: the two values, a chosen one first, in Stash's own
+ * `SelectableFilter` markup. Include-only: an empty set is no filter.
+ */
 function StateCard(): unknown {
   const current = React.useSyncExternalStore(
     subscribeSelection,
     selectionSnapshot
   );
+
+  const included = STATE_VALUES.filter((value) => current.includes(value));
+  const rest = STATE_VALUES.filter((value) => !current.includes(value));
+  const toggle = (value: string): void =>
+    setCardSelection(toggleStatusValue(current, value));
+
   return (
     <div className="sdl-state-card">
-      <DialogRows selection={current} onChange={setCardSelection} />
+      <div className="selectable-filter">
+        <ul>
+          {included.map((value) => (
+            <ValuedSelectedItem
+              key={"in-" + value}
+              label={stateValueLabel(value)}
+              leading={stateValueIcon(value)}
+              onClick={() => toggle(value)}
+            />
+          ))}
+          {rest.map((value) => (
+            <ValuedUnselectedItem
+              key={value}
+              label={stateValueLabel(value)}
+              leading={stateValueIcon(value)}
+              onClick={() => toggle(value)}
+            />
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }
