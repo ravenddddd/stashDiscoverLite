@@ -22,13 +22,11 @@ import type { ListFilterModel } from "@/native/filter/filter";
 import { SidebarBooleanFilter } from "@/native/filter/BooleanFilter";
 import { SidebarAgeFilter } from "@/native/filter/SidebarAgeFilter";
 import { StatusSection } from "@/features/filter/criterion-sections";
-import {
-  performerFilterFromPage,
-  PerformerListFilterOptions,
-} from "@/features/filter/performers/model";
+import { PerformerListFilterOptions } from "@/features/filter/performers/model";
+import { filterFromPage } from "@/features/filter/host";
 
 function model(criteria: string[] = []): ListFilterModel {
-  return performerFilterFromPage({ criteria, search: "" });
+  return filterFromPage({ criteria, search: "" }, PerformerListFilterOptions);
 }
 
 function optionOf(type: string) {

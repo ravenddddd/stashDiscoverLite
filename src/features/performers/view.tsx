@@ -52,14 +52,16 @@ import {
 import { subLatest } from "@/ui/sub-latest";
 import type { PerformersListData } from "./data";
 import {
-  genderBucketOf,
   libraryIncludedOf,
-  performerFilterFromPage,
+  PerformerListFilterOptions,
   removeLibraryFilter,
-  setGenderFilter,
   setLibraryFilter,
-  splitPerformerFilter,
 } from "@/features/filter/performers/model";
+import { filterFromPage, filterToPage } from "@/features/filter/host";
+import {
+  genderBucketOf,
+  setGenderFilter,
+} from "@/features/filter/performers/gender";
 import {
   setReleasedValues,
   setSceneStateValues,
@@ -282,10 +284,13 @@ export function PerformersView(): unknown {
   // The scenes page's filter stack, with the performer criterion set. The
   // toolbar's quick buttons read and write the same criteria as the dialog
   // and the sidebar, so there is one filter with three ways into it.
-  const filterModel = performerFilterFromPage({
-    criteria: state.criteria,
-    search: state.search,
-  });
+  const filterModel = filterFromPage(
+    {
+      criteria: state.criteria,
+      search: state.search,
+    },
+    PerformerListFilterOptions
+  );
   const genderCriterion = filterModel.criteria.find(
     (criterion) => criterion.criterionOption.type === "gender"
   ) as MultiStringCriterion | undefined;
@@ -303,7 +308,7 @@ export function PerformersView(): unknown {
   // state button rather than claiming the saved setting.
   const quickSceneState = read.sceneState;
   const applyFilter = (next: ListFilterModel): void => {
-    const page = splitPerformerFilter(next);
+    const page = filterToPage(next);
     pageActions().setPerformerFilter?.({
       criteria: page.criteria,
       search: page.search,

@@ -37,7 +37,7 @@ export interface FilterKit {
   openDialog: (criterionType?: string) => void;
 }
 
-export interface FilterKitOptions {
+interface FilterKitOptions {
   /** The list's criteria model. */
   filter: ListFilterModel;
   /** Rows the list holds now, for the sidebar's "show results". */

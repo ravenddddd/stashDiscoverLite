@@ -5,7 +5,8 @@ import {
   setReleasedValues,
   setSceneStateValues,
 } from "@/features/filter/criteria";
-import { criteriaValuesOf, filterFromPage } from "@/features/filter/host";
+import { criterionValuesOf } from "@/features/filter/criteria";
+import { filterFromPage } from "@/features/filter/host";
 import {
   criteriaSeeded,
   readSceneCriteria,
@@ -40,8 +41,8 @@ describe("seedSceneCriteria", () => {
       ...defaults,
       sceneState: "wanted",
     });
-    expect(criteriaValuesOf(seeded, "released")).toEqual(["released"]);
-    expect(criteriaValuesOf(seeded, "scene_state")).toEqual(["wanted"]);
+    expect(criterionValuesOf(seeded, "released")).toEqual(["released"]);
+    expect(criterionValuesOf(seeded, "scene_state")).toEqual(["wanted"]);
     // The stored-rows scope is no one's setting: it rides in the model only
     // when a read implies it.
     expect(cachedOnlyOf(seeded)).toBe(false);
@@ -53,24 +54,24 @@ describe("seedSceneCriteria", () => {
       includeUpcoming: true,
     });
     // Both ends is the absence of the criterion, as every list encodes it.
-    expect(criteriaValuesOf(seeded, "released")).toBeUndefined();
+    expect(criterionValuesOf(seeded, "released")).toBeUndefined();
   });
 
   it("seeds the missing half by default, and both when showing owned", () => {
     expect(
-      criteriaValuesOf(seedSceneCriteria(model(), defaults), "library")
+      criterionValuesOf(seedSceneCriteria(model(), defaults), "library")
     ).toEqual(["missing"]);
     const both = seedSceneCriteria(model(), {
       ...defaults,
       showOwned: true,
     });
-    expect(criteriaValuesOf(both, "library")).toBeUndefined();
+    expect(criterionValuesOf(both, "library")).toBeUndefined();
   });
 
   it("leaves the state out when the defaults have none", () => {
     const empty = { ...defaults, sceneState: null };
     const seeded = seedSceneCriteria(model(), empty);
-    expect(criteriaValuesOf(seeded, "scene_state")).toBeUndefined();
+    expect(criterionValuesOf(seeded, "scene_state")).toBeUndefined();
     expect(readSceneCriteria(seeded, empty, true).sceneState).toBeNull();
   });
 
@@ -81,8 +82,8 @@ describe("seedSceneCriteria", () => {
       includeUpcoming: true,
     });
     // The list's own window is kept, even against the settings' both ends.
-    expect(criteriaValuesOf(seeded, "released")).toEqual(["released"]);
-    expect(criteriaValuesOf(seeded, "scene_state")).toEqual(["normal"]);
+    expect(criterionValuesOf(seeded, "released")).toEqual(["released"]);
+    expect(criterionValuesOf(seeded, "scene_state")).toEqual(["normal"]);
   });
 });
 

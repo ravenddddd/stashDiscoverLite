@@ -8,17 +8,18 @@ import { describe, expect, it } from "vitest";
 import { setLocale } from "@/lib/i18n";
 import {
   defaultPerformerCriteria,
+  libraryIncludedOf,
+  PerformerListFilterOptions,
+  performerFilterInput,
+  setLibraryFilter,
+} from "@/features/filter/performers/model";
+import { filterFromPage, filterToPage } from "@/features/filter/host";
+import {
   GENDER_VALUES,
   genderBucketOf,
   genderValuesOf,
-  libraryIncludedOf,
-  PerformerListFilterOptions,
-  performerFilterFromPage,
-  performerFilterInput,
   setGenderFilter,
-  setLibraryFilter,
-  splitPerformerFilter,
-} from "@/features/filter/performers/model";
+} from "@/features/filter/performers/gender";
 import {
   DateCriterionOption,
   NumberCriterionOption,
@@ -33,15 +34,18 @@ const NAME = JSON.stringify({
 });
 
 function model(criteria: string[] = []) {
-  return performerFilterFromPage({
-    criteria,
-    search: "x",
-  });
+  return filterFromPage(
+    {
+      criteria,
+      search: "x",
+    },
+    PerformerListFilterOptions
+  );
 }
 
 describe("the performer filter model", () => {
   it("keeps the criteria the address names", () => {
-    const split = splitPerformerFilter(model([NAME]));
+    const split = filterToPage(model([NAME]));
     expect(split.criteria).toEqual([NAME]);
     expect(split.search).toBe("x");
   });
@@ -204,7 +208,7 @@ describe("the performer filter model", () => {
     expect(performerFilterInput(selected)).toEqual({
       status: { value: ["subscribed"], modifier: "EQUALS" },
     });
-    const encoded = splitPerformerFilter(model(selected)).criteria[0] ?? "";
+    const encoded = filterToPage(model(selected)).criteria[0] ?? "";
     expect(JSON.parse(encoded)).toEqual({
       type: "status",
       modifier: "EQUALS",

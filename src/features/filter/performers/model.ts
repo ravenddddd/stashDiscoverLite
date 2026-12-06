@@ -5,9 +5,10 @@
  * The ported model, dialog, chips, sidebar and criterion editors are shared;
  * what differs is the option list: name, country, birth date, the catalog's
  * work count, the gender bucket and the library. Gender is Stash's own
- * multi-value criterion, so the dialog draws a checkbox list and the sidebar
- * the native option list. The toolbar's quick buttons write the same
- * criteria, so there is one filter with two ways into it.
+ * multi-value criterion, kept in `./gender` with the host's words; the dialog
+ * draws a checkbox list and the sidebar the native option list. The toolbar's
+ * quick buttons write the same criteria, so there is one filter with two ways
+ * into it.
  */
 import {
   BooleanCriterionOption,
@@ -16,12 +17,10 @@ import {
   createNullableNumberCriterionOption,
   createNumberCriterionOption,
   createStringCriterionOption,
-  type Intl as CriterionIntl,
   ModifierCriterionOption,
   MultiStringCriterion,
 } from "@/native/filter/criterion";
 import { StatusCriterionOption } from "../state/model";
-import { tn } from "@/lib/i18n";
 import { ListFilterModel } from "@/native/filter/filter";
 import { ListFilterOptions } from "@/native/filter/filter-options";
 import {
@@ -31,116 +30,13 @@ import {
 import { CriterionModifier } from "@/native/filter/types";
 import { defaultPerformerFilter } from "@/config/list-preferences";
 import {
-  allowedGenders,
-  type PerformerGender,
-} from "@/config/performer-filter";
-import {
   multiValuesOf,
   setMultiValues,
   setReleasedValues,
   setSceneStateValues,
 } from "../criteria";
-
-/**
- * Stash's gender spellings, exactly as its own filter shows them.
- *
- * The host's gender filter is not localized — it offers these six strings and
- * maps them to the enum on the wire — so the performer filter does the same:
- * the value is the display string, and the backend normalizes it.
- */
-export const GENDER_VALUES = [
-  "Female",
-  "Male",
-  "Transgender Male",
-  "Transgender Female",
-  "Intersex",
-  "Non-Binary",
-] as const;
-
-/** Stash's display string -> the enum spelling the store stores. */
-const GENDER_ENUM: Record<string, string> = {
-  Female: "FEMALE",
-  Male: "MALE",
-  "Transgender Male": "TRANSGENDER_MALE",
-  "Transgender Female": "TRANSGENDER_FEMALE",
-  Intersex: "INTERSEX",
-  "Non-Binary": "NON_BINARY",
-};
-
-const GENDER_DISPLAY = Object.fromEntries(
-  Object.entries(GENDER_ENUM).map(([display, enumValue]) => [
-    enumValue,
-    display,
-  ])
-) as Record<string, string>;
-
-/** The display string for an enum spelling (the saved preference's values). */
-function genderDisplay(enumValue: string): string {
-  return GENDER_DISPLAY[enumValue] ?? enumValue;
-}
-
-/** The gender criterion's values for the quick buttons' bucket. */
-export function genderValuesOf(
-  gender: PerformerGender,
-  trans: boolean
-): string[] {
-  return allowedGenders({ gender, trans, lib: true }).map(genderDisplay);
-}
-
-/** The bucket the quick buttons show for a gender criterion's value list. */
-export function genderBucketOf(values: readonly string[]): {
-  gender: PerformerGender;
-  trans: boolean;
-} {
-  const enums = new Set(
-    values.map((value) => GENDER_ENUM[value] ?? String(value).toUpperCase())
-  );
-  const female = enums.has("FEMALE") || enums.has("TRANSGENDER_FEMALE");
-  const male = enums.has("MALE") || enums.has("TRANSGENDER_MALE");
-  const trans = [
-    "TRANSGENDER_FEMALE",
-    "TRANSGENDER_MALE",
-    "NON_BINARY",
-    "INTERSEX",
-  ].some((value) => enums.has(value));
-  const gender: PerformerGender =
-    female && male ? "both" : female ? "female" : male ? "male" : "both";
-  return { gender, trans };
-}
-
-/** The host's word for a gender display string (Stash ships gender_types.*). */
-export function genderValueLabel(value: string): string {
-  const key = GENDER_ENUM[value];
-  return key ? tn(`gender_types.${key}`) : value;
-}
-
-/**
- * The gender criterion. Its value stays the display string (the wire and the
- * backend normalize it), but the chip reads the host's gender words.
- */
-class GenderCriterion extends MultiStringCriterion {
-  protected getLabelValue(_intl: CriterionIntl): string {
-    return this.value.map(genderValueLabel).join(", ");
-  }
-}
-
-/** Stash's gender criterion: a value list with include/exclude/null. */
-const GenderCriterionOption = new ModifierCriterionOption({
-  messageID: "gender",
-  type: "gender",
-  modifierOptions: [
-    CriterionModifier.Includes,
-    CriterionModifier.Excludes,
-    CriterionModifier.IsNull,
-    CriterionModifier.NotNull,
-  ],
-  defaultModifier: CriterionModifier.Includes,
-  options: [...GENDER_VALUES],
-  // The gender words are Stash's own (`gender_types.*`), not plugin keys.
-  labelOf: genderValueLabel,
-  makeCriterion: (option) =>
-    new GenderCriterion(option as ModifierCriterionOption),
-});
+import { GenderCriterionOption, setGenderFilter } from "./gender";
+import { filterToPage } from "../host";
 
 /**
  * The two scene-set filters are the scenes list's own (`scene-options`),
@@ -210,31 +106,6 @@ export const PerformerListFilterOptions = new ListFilterOptions([
   PerformerLibraryCriterionOption,
 ]);
 
-/** The model the performers page's state describes. */
-export function performerFilterFromPage(input: {
-  criteria: readonly string[];
-  search: string;
-}): ListFilterModel {
-  const model = new ListFilterModel(PerformerListFilterOptions);
-  model.configureCriteria(input.criteria);
-  model.searchTerm = input.search;
-  return model;
-}
-
-/** The dialog applied: the criteria and the search. */
-export function splitPerformerFilter(model: ListFilterModel): {
-  criteria: string[];
-  search: string;
-} {
-  const criteria = model.criteria.filter((criterion) => criterion.isValid());
-  return {
-    criteria: criteria.map((criterion) =>
-      JSON.stringify(criterion.toQueryParams())
-    ),
-    search: model.searchTerm,
-  };
-}
-
 /**
  * The criteria as the store reads them.
  *
@@ -250,26 +121,6 @@ export function performerFilterInput(
   // performer filter.
   model.configureCriteria(criteria.filter((value) => value));
   return model.criteria.length ? model.makeFilter() : undefined;
-}
-
-/** The model with its gender criterion set to the buttons' bucket. */
-export function setGenderFilter(
-  model: ListFilterModel,
-  gender: PerformerGender,
-  trans: boolean
-): ListFilterModel {
-  const next = model.clone();
-  const rest = next.criteria.filter(
-    (criterion) => criterion.criterionOption.type !== "gender"
-  );
-  if (gender === "both" && trans) {
-    next.criteria = rest;
-    return next;
-  }
-  const criterion = next.makeCriterion("gender") as MultiStringCriterion;
-  criterion.value = genderValuesOf(gender, trans);
-  next.criteria = [...rest, criterion];
-  return next;
 }
 
 /** Whether the library's own performers are included (the quick button). */
@@ -306,7 +157,7 @@ export function defaultPerformerCriteria(
     model = setReleasedValues(model, ["released"]);
   }
   model = setSceneStateValues(model, [options.sceneState ?? "normal"]);
-  return splitPerformerFilter(model).criteria;
+  return filterToPage(model).criteria;
 }
 
 /** The model with the library criterion set from the quick button. */

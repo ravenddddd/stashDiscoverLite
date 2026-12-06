@@ -6,9 +6,8 @@
  * criteria and how it re-reads after they change, and that is all a surface
  * implements here: two stores and one reload.
  *
- * The three helpers below are the shared half of that contract: the address
- * encoding, the model built from a page, and the one rule that a criterion
- * makes a list read stored rows.
+ * The helpers below are the shared half of that contract: the address
+ * encoding, the model built from a page, and the rules that read it.
  */
 import { ListFilterModel } from "@/native/filter/filter";
 
@@ -86,21 +85,6 @@ export function filterToPage(model: ListFilterModel): {
     criteria: model.criteriaQueryParams(),
     search: model.searchTerm,
   };
-}
-
-/**
- * The values a multi-value criterion holds, or undefined when the model has
- * no criterion of that type (both ends of the release window, "any" state).
- */
-export function criteriaValuesOf(
-  model: ListFilterModel,
-  type: string
-): string[] | undefined {
-  const criterion = model.criteria.find(
-    (entry) => entry.criterionOption.type === type
-  ) as { value?: string[] } | undefined;
-  if (!criterion) return undefined;
-  return Array.isArray(criterion.value) ? criterion.value : [];
 }
 
 /**

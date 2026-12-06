@@ -48,6 +48,20 @@ export function criterionName(intl: Intl, option: CriterionOption): string {
     : intl.formatMessage({ id: option.messageID });
 }
 
+/**
+ * The word for one option value: the option's own `labelOf` when its words
+ * live in Stash's catalogs, else its `optionLabels` key in the plugin's, else
+ * the value itself.
+ */
+export function optionValueLabel(
+  option: CriterionOption,
+  value: string
+): string {
+  if (option.labelOf) return option.labelOf(value);
+  const key = option.optionLabels?.[value];
+  return key ? t(key) : value;
+}
+
 export type Option = string | number;
 export type CriterionValue =
   | string
@@ -537,12 +551,11 @@ export class MultiStringCriterion extends ModifierCriterion<string[]> {
   }
 
   protected getLabelValue(_intl: Intl): string {
-    // A valued criterion carries codes; its option labels are the words the
-    // checkbox list showed. A criterion whose values are already words (the
-    // gender list) has no labels and passes through.
-    const labels = this.criterionOption.optionLabels ?? {};
+    // A valued criterion carries codes; its option words them — the plugin's
+    // catalog keys, or the host's own words through `labelOf` (the gender
+    // list). A criterion whose values are already words passes through.
     return this.value
-      .map((value) => (labels[value] ? t(labels[value]) : value))
+      .map((value) => optionValueLabel(this.criterionOption, value))
       .join(", ");
   }
 

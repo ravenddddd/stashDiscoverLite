@@ -10,14 +10,13 @@
  * when its words live in Stash's catalogs — the plugin's gender values are
  * Stash spellings whose words Stash already carries as `gender_types.*`.
  */
-import { t } from "@/lib/i18n";
 import { FormCheck, React, useIntl } from "../stash";
 import {
-  type CriterionOption,
   criterionName,
   type CriterionValue,
   type ModifierCriterion,
   type ModifierCriterionOption,
+  optionValueLabel,
 } from "./criterion";
 import type { ListFilterModel } from "./filter";
 import {
@@ -27,19 +26,6 @@ import {
 } from "./LabeledIdFilter";
 import { SidebarListFilter, type Option } from "./SidebarListFilter";
 import { CriterionModifier } from "./types";
-
-/**
- * The word for one option value: the option's own `labelOf` when its words
- * live in Stash's catalogs, else its `optionLabels` key in the plugin's, else
- * the value itself.
- */
-function labelOfOption(option: CriterionOption): (value: string) => string {
-  const labels = option.optionLabels ?? {};
-  return (
-    option.labelOf ??
-    ((value: string) => (labels[value] ? t(labels[value]) : value))
-  );
-}
 
 export function OptionFilter(props: {
   criterion: ModifierCriterion<CriterionValue>;
@@ -52,7 +38,8 @@ export function OptionFilter(props: {
   }
 
   const { options } = props.criterion.modifierCriterionOption();
-  const labelOf = labelOfOption(props.criterion.criterionOption);
+  const labelOf = (value: string): string =>
+    optionValueLabel(props.criterion.criterionOption, value);
 
   return (
     <div className="option-list-filter">
@@ -85,7 +72,8 @@ export function OptionListFilter(props: {
   setCriterion: (c: ModifierCriterion<string[]>) => void;
 }): unknown {
   const { options } = props.criterion.modifierCriterionOption();
-  const labelOf = labelOfOption(props.criterion.criterionOption);
+  const labelOf = (key: string): string =>
+    optionValueLabel(props.criterion.criterionOption, key);
   const value = props.criterion.value;
 
   function onSelect(option: string): void {
@@ -125,9 +113,9 @@ export function SidebarOptionFilter(props: {
 }): unknown {
   const intl = useIntl();
   // The option is a stable module value, so keying the memo on it keeps the
-  // fallback closure stable too.
+  // closure stable too.
   const labelOf = React.useMemo(
-    () => labelOfOption(props.option),
+    () => (value: string) => optionValueLabel(props.option, value),
     [props.option]
   );
   const criteria = props.filter.criteriaFor(props.option.type) as

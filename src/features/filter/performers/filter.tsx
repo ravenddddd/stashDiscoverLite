@@ -42,15 +42,13 @@ const noEntityResults = () => () => ({
 /** The criteria this plugin adds to Stash's own, marked in the dialog. */
 const PLUGIN_CRITERIA = new Set(["status", "released", "scene_state"]);
 
-export type PerformerFilterKit = FilterKit;
-
 export function usePerformerFilter(props: {
   filter: ListFilterModel;
   total: number;
   onApply(next: ListFilterModel): void;
   /** The list's rows are all library records; the library switch is moot. */
   libraryLocked?: boolean;
-}): PerformerFilterKit {
+}): FilterKit {
   return useFilterKit({
     filter: props.filter,
     total: props.total,

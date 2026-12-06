@@ -16,15 +16,16 @@ import type { SceneStateFilter } from "@/config/scene-state";
 import type { ListFilterModel } from "@/native/filter/filter";
 import {
   cachedOnlyOf,
+  criterionValuesOf,
   libraryValuesOf,
   setLibraryValues,
   setReleasedValues,
   setSceneStateValues,
 } from "./criteria";
-import { criteriaFromSearch, criteriaValuesOf } from "./host";
+import { criteriaFromSearch } from "./host";
 
 /** The saved answers a fresh list opens with. */
-export interface SceneCriteriaDefaults {
+interface SceneCriteriaDefaults {
   /** Show pre-orders (the setting answered). */
   includeUpcoming: boolean;
   /** Null means the list applies no state filter (every state shows). */
@@ -34,7 +35,7 @@ export interface SceneCriteriaDefaults {
 }
 
 /** What a list's criteria say, with the defaults answering for a fresh list. */
-export interface SceneCriteriaValues {
+interface SceneCriteriaValues {
   /** The criterion's values, undefined when the list names none. */
   released: string[] | undefined;
   states: string[] | undefined;
@@ -70,7 +71,7 @@ export function seedSceneCriteria(
   options: { library?: boolean } = {}
 ): ListFilterModel {
   let next = model;
-  if (criteriaValuesOf(next, "released") === undefined) {
+  if (criterionValuesOf(next, "released") === undefined) {
     next = setReleasedValues(
       next,
       defaults.includeUpcoming ? [] : ["released"]
@@ -78,7 +79,7 @@ export function seedSceneCriteria(
   }
   if (
     defaults.sceneState !== null &&
-    criteriaValuesOf(next, "scene_state") === undefined
+    criterionValuesOf(next, "scene_state") === undefined
   ) {
     next = setSceneStateValues(next, [defaults.sceneState]);
   }
@@ -86,7 +87,7 @@ export function seedSceneCriteria(
   // performers), so that surface leaves this one alone.
   if (
     options.library !== false &&
-    criteriaValuesOf(next, "library") === undefined
+    criterionValuesOf(next, "library") === undefined
   ) {
     next = setLibraryValues(next, defaults.showOwned ? [] : ["missing"]);
   }
@@ -104,8 +105,8 @@ export function readSceneCriteria(
   defaults: SceneCriteriaDefaults,
   seeded: boolean
 ): SceneCriteriaValues {
-  const released = criteriaValuesOf(model, "released");
-  const states = criteriaValuesOf(model, "scene_state");
+  const released = criterionValuesOf(model, "released");
+  const states = criterionValuesOf(model, "scene_state");
   const window = released?.length
     ? released.includes("upcoming")
     : seeded
@@ -121,7 +122,7 @@ export function readSceneCriteria(
   // An absent library criterion is both halves once the list is its own; a
   // fresh list before seeding follows the saved answer.
   const includeOwned =
-    criteriaValuesOf(model, "library") !== undefined
+    criterionValuesOf(model, "library") !== undefined
       ? !(library.length === 1 && library[0] === "missing")
       : seeded
         ? true
@@ -132,7 +133,7 @@ export function readSceneCriteria(
     includeUpcoming: window,
     sceneState: state,
     cacheOnly: cache,
-    library: criteriaValuesOf(model, "library"),
+    library: criterionValuesOf(model, "library"),
     includeOwned,
   };
 }

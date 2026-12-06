@@ -120,7 +120,7 @@ export function MultiOptionSection(props: {
  * `skip` defers the request until the section is opened — Stash does the same,
  * because a closed section should not cost four source-shaped queries.
  */
-export function makeEntityResults(
+function makeEntityResults(
   kind: FilterEntityKind,
   endpoint: string,
   scope?: Record<string, unknown>

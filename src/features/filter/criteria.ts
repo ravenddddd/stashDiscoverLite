@@ -12,15 +12,23 @@ import { MultiStringCriterion } from "@/native/filter/criterion";
 import type { CriterionType } from "@/native/filter/types";
 import type { ListFilterModel } from "@/native/filter/filter";
 
+/** The values a multi-value criterion holds, or undefined when it is absent. */
+export function criterionValuesOf(
+  model: ListFilterModel,
+  type: CriterionType
+): string[] | undefined {
+  const criterion = model.criteria.find(
+    (entry) => entry.criterionOption.type === type
+  ) as MultiStringCriterion | undefined;
+  return criterion?.value;
+}
+
 /** The values a multi-value criterion currently holds. */
 export function multiValuesOf(
   model: ListFilterModel,
   type: CriterionType
 ): string[] {
-  const criterion = model.criteria.find(
-    (entry) => entry.criterionOption.type === type
-  ) as MultiStringCriterion | undefined;
-  return criterion?.value ?? [];
+  return criterionValuesOf(model, type) ?? [];
 }
 
 /** The model with a multi-value criterion set, or removed when empty. */
