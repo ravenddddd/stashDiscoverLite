@@ -428,14 +428,34 @@ def read_cached_only(criteria):
     return "cached" in values(criteria.get("cache"))
 
 
+def _library_forces_cache(entry):
+    """Whether the library criterion is a local question.
+
+    The missing half is answered while the server fills a source page (it
+    reads the ownership mirror before selecting rows), so it must not turn the
+    read into a stored-rows one. Asking for the owned half — or for both — is
+    a filter over stored rows. This mirrors the frontend's
+    `filterNeedsCache`, which always had the case; without it every list that
+    hides owned rows (the default) answered from the store and never
+    refreshed.
+    """
+    return values(entry) != ["missing"]
+
+
 def forces_cache(criteria):
     """Whether a criterion is a local filter over stored rows."""
     if not isinstance(criteria, dict):
         return False
-    return any(
-        name not in LIST_OWN_CRITERIA and isinstance(entry, dict)
-        for name, entry in criteria.items()
-    )
+    for name, entry in criteria.items():
+        if not isinstance(entry, dict):
+            continue
+        if name == "library":
+            if _library_forces_cache(entry):
+                return True
+            continue
+        if name not in LIST_OWN_CRITERIA:
+            return True
+    return False
 
 
 def decision_clause(states, key="s.stash_key"):

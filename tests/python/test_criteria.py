@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.ops import store as store_ops  # noqa: E402
+from backend.store.criteria import forces_cache  # noqa: E402
 
 ENDPOINT = "https://stashdb.org/graphql"
 
@@ -521,6 +522,51 @@ class CriteriaTest(unittest.TestCase):
         )
         self.assertEqual([entry["id"] for entry in performers], ["p1"])
         self.assertEqual(performers[0]["local_name"], "Library Name")
+
+
+class ForcesCacheTest(unittest.TestCase):
+    """Which criteria turn a stream read into a stored-rows one."""
+
+    def entry(self, kind, *values):
+        return {"type": kind, "modifier": "INCLUDES", "value": list(values)}
+
+    def test_no_criteria_never_forces(self):
+        self.assertFalse(forces_cache({}))
+        self.assertFalse(forces_cache(None))
+
+    def test_the_list_own_criteria_do_not_force(self):
+        self.assertFalse(
+            forces_cache(
+                {
+                    "released": self.entry("released", "released"),
+                    "scene_state": self.entry("scene_state", "normal"),
+                    "cache": self.entry("cache", "cached"),
+                }
+            )
+        )
+
+    def test_the_missing_library_half_is_answered_from_the_source(self):
+        # Every list hides owned rows by default; the server fills that scope
+        # while it reads a source page. Treating it as a local filter made a
+        # deep-linked tab answer the few stored rows and say "never refreshed".
+        self.assertFalse(
+            forces_cache({"library": self.entry("library", "missing")})
+        )
+
+    def test_asking_for_owned_rows_reads_the_store(self):
+        self.assertTrue(
+            forces_cache({"library": self.entry("library", "owned")})
+        )
+        self.assertTrue(
+            forces_cache(
+                {"library": self.entry("library", "missing", "owned")}
+            )
+        )
+
+    def test_any_other_criterion_forces(self):
+        self.assertTrue(
+            forces_cache({"studios": self.entry("studios", "s1")})
+        )
 
 
 if __name__ == "__main__":

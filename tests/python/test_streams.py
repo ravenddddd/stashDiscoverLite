@@ -978,6 +978,32 @@ class StreamTest(unittest.TestCase):
         query = source.calls[0][2]
         self.assertEqual(query["performers"]["value"], ["p1"])
 
+    def test_the_default_missing_filter_still_walks_the_source(self):
+        # The tab and the feed carry `library: missing` by default (the
+        # setting hides owned rows). It is a scope the server fills, not a
+        # stored-rows criterion; treating it as one made a deep-linked tab
+        # answer only the few stored rows and say it had never refreshed.
+        source = FakeSource(total=6, performers=lambda index: ["p1"])
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "entity:performer:p1",
+                "limit": 40,
+                "missing_only": True,
+                "criteria": {
+                    "library": {
+                        "type": "library",
+                        "modifier": "INCLUDES",
+                        "value": ["missing"],
+                    }
+                },
+            },
+            source,
+        )
+        self.assertTrue(source.calls)
+        self.assertTrue(result["refreshed"])
+        self.assertEqual(result["count"], 6)
+
     def test_an_entity_stream_reads_only_that_performer(self):
         source = FakeSource(
             total=6,
