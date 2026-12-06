@@ -22,11 +22,13 @@ function settings(profiles: unknown[]): Record<string, unknown> {
 }
 
 describe("download profiles", () => {
-  it("puts an empty built-in default first", () => {
+  it("puts an empty built-in default first, pushing only", () => {
     const list = downloadProfiles(settings([]));
     expect(list[0]?.id).toBe(BUILTIN_ID);
     expect(list[0]?.pathFrom).toBe("");
     expect(list[0]?.pathTo).toBe("");
+    // No mapping, so it cannot import until one is configured and tested.
+    expect(list[0]?.downloadOnly).toBe(true);
   });
 
   it("lets a stored default keep its edits", () => {
@@ -78,7 +80,50 @@ describe("download profiles", () => {
     expect(profileRecord(stored[0]!)).toMatchObject({
       id: "qb",
       provider: "qbittorrent",
+      downloadOnly: true,
     });
+  });
+
+  it("reads the mode from an old record's mapping", () => {
+    // Records written before the switch imported only when they carried a
+    // mapping; an empty or half-set pair was the old push-only state.
+    const map = settings([
+      {
+        id: "mapped",
+        name: "Mapped",
+        provider: "qbittorrent",
+        pathFrom: "/dl",
+        pathTo: "/media",
+      },
+      { id: "bare", name: "Bare", provider: "qbittorrent" },
+      {
+        id: "half",
+        name: "Half",
+        provider: "qbittorrent",
+        pathFrom: "/dl",
+        pathTo: "",
+      },
+    ]);
+    const list = storedDownloadProfiles(map);
+    expect(list.find((item) => item.id === "mapped")?.downloadOnly).toBe(false);
+    expect(list.find((item) => item.id === "bare")?.downloadOnly).toBe(true);
+    expect(list.find((item) => item.id === "half")?.downloadOnly).toBe(true);
+  });
+
+  it("lets a stored switch win over the mapping", () => {
+    const list = storedDownloadProfiles(
+      settings([
+        {
+          id: "p",
+          name: "P",
+          provider: "qbittorrent",
+          pathFrom: "/dl",
+          pathTo: "/media",
+          downloadOnly: true,
+        },
+      ])
+    );
+    expect(list[0]?.downloadOnly).toBe(true);
   });
 
   it("resolves the source's owner, then the default", () => {

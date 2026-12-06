@@ -57,6 +57,8 @@ def _normalise(raw):
             )
         )
         return None
+    path_from = _text(raw.get("pathFrom"))
+    path_to = _text(raw.get("pathTo"))
     return {
         "id": profile_id,
         "name": name,
@@ -72,8 +74,15 @@ def _normalise(raw):
         "startNow": _flag(raw.get("startNow"), True),
         "sequential": _flag(raw.get("sequential"), False),
         "firstLast": _flag(raw.get("firstLast"), False),
-        "pathFrom": _text(raw.get("pathFrom")),
-        "pathTo": _text(raw.get("pathTo")),
+        # A record written before the switch imported only when it carried a
+        # mapping; an empty pair was the old push-only state.
+        "downloadOnly": (
+            _flag(raw.get("downloadOnly"), False)
+            if "downloadOnly" in raw
+            else not (path_from and path_to)
+        ),
+        "pathFrom": path_from,
+        "pathTo": path_to,
         "groupId": _text(raw.get("groupId")),
         "groupName": _text(raw.get("groupName")),
         "tagIds": _list(raw.get("tagIds")),
@@ -96,6 +105,8 @@ def _builtin(cfg, provider):
         "startNow": True,
         "sequential": False,
         "firstLast": False,
+        # No mapping, so nothing can be imported until it is configured.
+        "downloadOnly": True,
         "pathFrom": "",
         "pathTo": "",
         "groupId": "",
@@ -201,14 +212,23 @@ def label_values(profile, claim_tag=""):
 
 
 def row_policy(profile, claim_tag=""):
-    """The resolved values recorded on the ledger row at push time."""
+    """The resolved values recorded on the ledger row at push time.
+
+    A download-only policy records no import half at all: the row's
+    `import_enabled` is the one switch the poller reads, and leaving stale
+    mapping or actions beside it would only invite a later half-import.
+    """
     profile = profile or {}
+    download_only = bool(profile.get("downloadOnly"))
     return {
         "profile": _text(profile.get("name")),
-        "pathFrom": _text(profile.get("pathFrom")),
-        "pathTo": _text(profile.get("pathTo")),
-        "groupId": _text(profile.get("groupId")),
-        "groupName": _text(profile.get("groupName")),
-        "tagIds": json.dumps(_list(profile.get("tagIds"))),
+        "pathFrom": "" if download_only else _text(profile.get("pathFrom")),
+        "pathTo": "" if download_only else _text(profile.get("pathTo")),
+        "groupId": "" if download_only else _text(profile.get("groupId")),
+        "groupName": "" if download_only else _text(profile.get("groupName")),
+        "tagIds": (
+            "[]" if download_only else json.dumps(_list(profile.get("tagIds")))
+        ),
         "claimTag": _text(claim_tag),
+        "importEnabled": not download_only,
     }

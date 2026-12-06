@@ -42,7 +42,7 @@ function previewRows(
     actions.push(t("dp.download.previewTags", { n: profile.tagIds.length }));
   }
   const category = spec?.location === "category";
-  return [
+  const rows: Array<[string, string]> = [
     [
       category ? t("dp.download.category") : t("dp.download.downloadDir"),
       category
@@ -56,12 +56,19 @@ function previewRows(
         : t("dp.download.tagsField"),
       profile.tags || "—",
     ],
-    [
+  ];
+  // A download-only policy has no import half: the mapping and its actions
+  // are not shown as empty rows, the mode replaces them.
+  if (profile.downloadOnly) {
+    rows.push([t("dp.download.mode"), t("dp.download.downloadOnly")]);
+  } else {
+    rows.push([
       t("dp.download.mapping"),
       `${profile.pathFrom || "—"} → ${profile.pathTo || "—"}`,
-    ],
-    [t("dp.download.previewActions"), actions.join(" · ") || "—"],
-  ];
+    ]);
+    rows.push([t("dp.download.previewActions"), actions.join(" · ") || "—"]);
+  }
+  return rows;
 }
 
 export function DownloadChoiceDialog(props: {
@@ -118,7 +125,7 @@ export function DownloadChoiceDialog(props: {
             )}
           </div>
         ) : null}
-        {profile && !profile.pathTo ? (
+        {profile && !profile.downloadOnly && !profile.pathTo ? (
           <div className="sdl-dp-error text-danger">
             {t("dp.download.mappingMissing")}
           </div>

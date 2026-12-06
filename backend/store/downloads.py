@@ -44,8 +44,8 @@ _COLUMNS = (
     " status, state, progress, dlspeed, eta, content_path, error, warnings,"
     " added_at, checked_at, completed_at, imported_at, local_id, profile,"
     " path_from, path_to, group_id, group_name, tag_ids, claim_tag,"
-    " external_id, queue_id, command_id, track_upgrades, upgraded_at,"
-    " quality, indexer, external_path, external_size"
+    " import_enabled, external_id, queue_id, command_id, track_upgrades,"
+    " upgraded_at, quality, indexer, external_path, external_size"
 )
 
 
@@ -121,6 +121,9 @@ def record(
         "group_name": str(policy.get("groupName") or ""),
         "tag_ids": str(policy.get("tagIds") or "[]"),
         "claim_tag": str(policy.get("claimTag") or ""),
+        # The poller reads this before queueing an import; a push from a
+        # download-only policy records the zero.
+        "import_enabled": 1 if policy.get("importEnabled", True) else 0,
         "external_id": str(external_id or ""),
         "track_upgrades": 1 if track_upgrades else 0,
     }

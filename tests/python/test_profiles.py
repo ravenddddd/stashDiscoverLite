@@ -20,12 +20,14 @@ def cfg_with(*profiles_in):
 
 
 class ProfilesTest(unittest.TestCase):
-    def test_the_default_policy_starts_empty(self):
+    def test_the_default_policy_starts_empty_and_pushes_only(self):
         only = profiles.all_profiles(CFG, "qbittorrent")
         self.assertEqual(len(only), 1)
         self.assertEqual(only[0]["id"], profiles.BUILTIN_ID)
         self.assertEqual(only[0]["pathFrom"], "")
         self.assertEqual(only[0]["pathTo"], "")
+        # No mapping means nothing can be imported until it is configured.
+        self.assertTrue(only[0]["downloadOnly"])
 
     def test_a_policy_owns_a_source_and_the_default_catches_the_rest(self):
         cfg = cfg_with(
@@ -149,6 +151,7 @@ class ProfilesTest(unittest.TestCase):
                 "groupId": "g1",
                 "groupName": "Winter",
                 "tagIds": ["t1", "t2"],
+                "downloadOnly": False,
             },
             "sdl-abc123",
         )
@@ -157,6 +160,48 @@ class ProfilesTest(unittest.TestCase):
         self.assertEqual(snapshot["groupId"], "g1")
         self.assertEqual(json.loads(snapshot["tagIds"]), ["t1", "t2"])
         self.assertEqual(snapshot["claimTag"], "sdl-abc123")
+        self.assertTrue(snapshot["importEnabled"])
+
+    def test_a_download_only_snapshot_carries_no_import_half(self):
+        snapshot = profiles.row_policy(
+            {
+                "name": "Push",
+                "downloadOnly": True,
+                "pathFrom": "/dl/h",
+                "pathTo": "/media/h",
+                "groupId": "g1",
+                "groupName": "Winter",
+                "tagIds": ["t1"],
+            }
+        )
+        self.assertFalse(snapshot["importEnabled"])
+        self.assertEqual(snapshot["pathFrom"], "")
+        self.assertEqual(snapshot["pathTo"], "")
+        self.assertEqual(snapshot["groupId"], "")
+        self.assertEqual(snapshot["groupName"], "")
+        self.assertEqual(json.loads(snapshot["tagIds"]), [])
+
+    def test_an_old_record_without_the_switch_reads_its_mapping(self):
+        cfg = cfg_with(
+            {
+                "name": "Mapped",
+                "provider": "qbittorrent",
+                "pathFrom": "/dl",
+                "pathTo": "/media",
+            },
+            {"name": "Bare", "provider": "qbittorrent"},
+            {
+                "name": "Half",
+                "provider": "qbittorrent",
+                "pathFrom": "/dl",
+            },
+        )
+        mapped = profiles.find(cfg, "Mapped", "qbittorrent")
+        bare = profiles.find(cfg, "Bare", "qbittorrent")
+        half = profiles.find(cfg, "Half", "qbittorrent")
+        self.assertFalse(mapped["downloadOnly"])
+        self.assertTrue(bare["downloadOnly"])
+        self.assertTrue(half["downloadOnly"])
 
     def test_defaults_fill_in_for_a_minimal_policy(self):
         cfg = cfg_with({"name": "Minimal", "provider": "qbittorrent"})

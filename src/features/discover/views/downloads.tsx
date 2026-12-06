@@ -420,7 +420,11 @@ function Row(props: {
           ) : null}
           {row.status === "done" ? (
             <span className="sdl-dl-note">
-              {row.error ? errorText(row) : t("dp.dl.awaitingImport")}
+              {row.error
+                ? errorText(row)
+                : row.import_enabled
+                  ? t("dp.dl.awaitingImport")
+                  : t("dp.dl.downloadOnly")}
             </span>
           ) : null}
           {row.status === "importing" ? (
@@ -454,7 +458,7 @@ function Row(props: {
             onClick={() => act(isPaused(row) ? "resume" : "pause")}
           />
         ) : null}
-        {row.status === "done" ? (
+        {row.status === "done" && row.import_enabled ? (
           <IconButton
             icon={faDownload}
             title={t("dp.dl.importNow")}

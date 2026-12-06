@@ -26,6 +26,11 @@ export interface DownloadProfile {
   startNow: boolean;
   sequential: boolean;
   firstLast: boolean;
+  /**
+   * Push only: no scan, metadata or generate. Such a policy carries no
+   * mapping and no import actions, so a download cannot be half-importable.
+   */
+  downloadOnly: boolean;
   /** Downloader path prefix → Stash path prefix. */
   pathFrom: string;
   pathTo: string;
@@ -69,6 +74,8 @@ export function normaliseProfile(raw: unknown): DownloadProfile | null {
     );
     return null;
   }
+  const pathFrom = text(data.pathFrom);
+  const pathTo = text(data.pathTo);
   return {
     id,
     name,
@@ -80,8 +87,14 @@ export function normaliseProfile(raw: unknown): DownloadProfile | null {
     startNow: flag(data.startNow, true),
     sequential: flag(data.sequential, false),
     firstLast: flag(data.firstLast, false),
-    pathFrom: text(data.pathFrom),
-    pathTo: text(data.pathTo),
+    // A record written before the switch imported only when it carried a
+    // mapping; an empty pair was the old push-only state.
+    downloadOnly:
+      "downloadOnly" in data
+        ? flag(data.downloadOnly, false)
+        : !(pathFrom && pathTo),
+    pathFrom,
+    pathTo,
     groupId: text(data.groupId),
     groupName: text(data.groupName),
     tagIds: list(data.tagIds),
@@ -130,6 +143,9 @@ export function builtinProfile(
     startNow: true,
     sequential: false,
     firstLast: false,
+    // The derived default has no mapping, so it can only push; importing
+    // starts by configuring it and passing the mapping test.
+    downloadOnly: true,
     pathFrom: "",
     pathTo: "",
     groupId: "",
@@ -174,6 +190,7 @@ export function profileRecord(
     startNow: profile.startNow,
     sequential: profile.sequential,
     firstLast: profile.firstLast,
+    downloadOnly: profile.downloadOnly,
     pathFrom: profile.pathFrom,
     pathTo: profile.pathTo,
     groupId: profile.groupId,

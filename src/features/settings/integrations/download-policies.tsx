@@ -9,7 +9,7 @@
  * mirrors the old per-provider mapping row above, and is what a source with
  * no policy falls back to.
  */
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Button,
   FormControl,
@@ -328,11 +328,11 @@ function DownloadPoliciesDialog(props: {
       .finally(() => setTesting(false));
   };
 
-  // Only a verified pair or no pair at all may be saved: a half-set or failed
-  // mapping stores an import that cannot work.
-  const mappingEmpty =
-    !(current?.pathFrom ?? "").trim() && !(current?.pathTo ?? "").trim();
-  const mappingReady = mappingEmpty || (tested?.ok === true && !notScannable);
+  // A download-only policy saves freely: it never imports. An importing one
+  // needs a verified pair — a half-set or failed mapping stores an import that
+  // cannot work.
+  const mappingReady =
+    current?.downloadOnly === true || (tested?.ok === true && !notScannable);
 
   const stateBadge = (
     <span
@@ -432,6 +432,7 @@ function DownloadPoliciesDialog(props: {
                     startNow: true,
                     sequential: false,
                     firstLast: false,
+                    downloadOnly: true,
                     pathFrom: "",
                     pathTo: "",
                     groupId: "",
@@ -471,7 +472,7 @@ function DownloadPoliciesDialog(props: {
                   </div>
                   {current.builtin ? null : (
                     <div className="sdl-dialog-field">
-                      <label>{tn("config.tasks.identify.sources")}</label>
+                      <label>{t("sdl.settings.general.source")}</label>
                       <MultiSelect
                         options={sourceOptions}
                         value={current.sources}
@@ -482,6 +483,19 @@ function DownloadPoliciesDialog(props: {
                       />
                     </div>
                   )}
+                  <div className="sdl-dialog-field">
+                    <label>{t("dp.download.mode")}</label>
+                    <div className="sdl-dp-toggles">
+                      <label>
+                        <Switch
+                          id="sdl-dp-download-only"
+                          checked={current.downloadOnly}
+                          onChange={(on) => update({ downloadOnly: on })}
+                        />
+                        {t("dp.download.downloadOnly")}
+                      </label>
+                    </div>
+                  </div>
                   {categoryLocation ? (
                     <div className="sdl-dialog-field">
                       <label>{t("dp.download.category")}</label>
@@ -586,83 +600,91 @@ function DownloadPoliciesDialog(props: {
                     </div>
                   </div>
 
-                  <div className="sdl-dialog-field">
-                    <label>{t("dp.download.mapping")}</label>
-                    <div className="sdl-dp-mapping">
-                      <div className="sdl-dp-pair-inputs">
-                        <FormControl
-                          className="input-control"
-                          value={mappingFrom}
-                          placeholder="—"
-                          readOnly
-                        />
-                        <span className="text-muted">→</span>
-                        <FormControl
-                          className="input-control"
-                          value={current.pathTo}
-                          placeholder="—"
-                          readOnly
-                        />
+                  {current.downloadOnly ? null : (
+                    <>
+                      <div className="sdl-dialog-field">
+                        <label>{t("dp.download.mapping")}</label>
+                        <div className="sdl-dp-mapping">
+                          <div className="sdl-dp-pair-inputs">
+                            <FormControl
+                              className="input-control"
+                              value={mappingFrom}
+                              placeholder="—"
+                              readOnly
+                            />
+                            <span className="text-muted">→</span>
+                            <FormControl
+                              className="input-control"
+                              value={current.pathTo}
+                              placeholder="—"
+                              readOnly
+                            />
+                          </div>
+                          <div className="sdl-dp-mapping-controls">
+                            {failureText ? (
+                              <Tip label={failureText}>{stateBadge}</Tip>
+                            ) : (
+                              stateBadge
+                            )}
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              disabled={
+                                testing || !current.pathTo || !pathsReady
+                              }
+                              onClick={() => setAsking(true)}
+                            >
+                              {testing ? (
+                                <Spinner animation="border" size="sm" />
+                              ) : (
+                                t("sdl.settings.general.connectionTest")
+                              )}
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setPicking(true)}
+                            >
+                              {t("sdl.settings.integrations.general.browse")}
+                            </Button>
+                          </div>
+                        </div>
                       </div>
-                      <div className="sdl-dp-mapping-controls">
-                        {failureText ? (
-                          <Tip label={failureText}>{stateBadge}</Tip>
-                        ) : (
-                          stateBadge
-                        )}
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          disabled={testing || !current.pathTo || !pathsReady}
-                          onClick={() => setAsking(true)}
-                        >
-                          {testing ? (
-                            <Spinner animation="border" size="sm" />
-                          ) : (
-                            t("sdl.settings.general.connectionTest")
-                          )}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => setPicking(true)}
-                        >
-                          {t("sdl.settings.integrations.general.browse")}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
 
-                  <div className="sdl-dialog-field">
-                    <label>{t("dp.download.group")}</label>
-                    <MultiSelect
-                      options={groupOptions}
-                      value={
-                        draft[index]?.groupId ? [draft[index].groupId] : []
-                      }
-                      limit={1}
-                      portalTarget={menuHost}
-                      onChange={(next) => {
-                        const id = next[next.length - 1] ?? "";
-                        const found = groups.find((group) => group.id === id);
-                        update({
-                          groupId: id,
-                          groupName: found?.name ?? "",
-                        });
-                      }}
-                      placeholder={t("dp.download.groupPick")}
-                    />
-                  </div>
-                  <div className="sdl-dialog-field">
-                    <label>{t("dp.download.importTags")}</label>
-                    <MultiSelect
-                      options={tagOptions}
-                      value={current.tagIds}
-                      onChange={(next) => update({ tagIds: next })}
-                      placeholder={t("dp.download.tagsPick")}
-                      portalTarget={menuHost}
-                    />
-                  </div>
+                      <div className="sdl-dialog-field">
+                        <label>{t("dp.download.group")}</label>
+                        <MultiSelect
+                          options={groupOptions}
+                          value={
+                            draft[index]?.groupId ? [draft[index].groupId] : []
+                          }
+                          limit={1}
+                          portalTarget={menuHost}
+                          onChange={(next) => {
+                            const id = next[next.length - 1] ?? "";
+                            const found = groups.find(
+                              (group) => group.id === id
+                            );
+                            update({
+                              groupId: id,
+                              groupName: found?.name ?? "",
+                            });
+                          }}
+                          placeholder={t("dp.download.groupPick")}
+                        />
+                      </div>
+                      <div className="sdl-dialog-field">
+                        <label>{t("dp.download.importTags")}</label>
+                        <MultiSelect
+                          options={tagOptions}
+                          value={current.tagIds}
+                          onChange={(next) => update({ tagIds: next })}
+                          placeholder={t("dp.download.tagsPick")}
+                          portalTarget={menuHost}
+                        />
+                      </div>
+                    </>
+                  )}
                 </>
               ) : null}
             </div>

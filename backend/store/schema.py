@@ -110,7 +110,7 @@ import sqlite3
 
 from ..core.urls import redact_source
 
-SCHEMA_VERSION = 51
+SCHEMA_VERSION = 52
 
 _TABLES = (
     "scenes",
@@ -434,6 +434,7 @@ CREATE TABLE IF NOT EXISTS downloads (
   group_name TEXT NOT NULL DEFAULT '',
   tag_ids TEXT NOT NULL DEFAULT '[]',
   claim_tag TEXT NOT NULL DEFAULT '',
+  import_enabled INTEGER NOT NULL DEFAULT 1,
   external_id TEXT NOT NULL DEFAULT '',
   queue_id TEXT NOT NULL DEFAULT '',
   command_id TEXT NOT NULL DEFAULT '',
@@ -1109,6 +1110,22 @@ def _migrate_v36(conn):
     _create(conn)
 
 
+def _migrate_v52(conn):
+    """v52 marks a row as push-only (`import_enabled = 0`).
+
+    A row written before the policy switch existed came from an importing
+    policy, so the default keeps importing it; only a push from a
+    download-only policy writes the zero.
+    """
+    _create(conn)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(downloads)")}
+    if "import_enabled" not in columns:
+        conn.execute(
+            "ALTER TABLE downloads"
+            " ADD COLUMN import_enabled INTEGER NOT NULL DEFAULT 1"
+        )
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -1142,6 +1159,7 @@ MIGRATIONS = (
     (49, _migrate_v49),
     (50, _migrate_v50),
     (51, _migrate_v51),
+    (52, _migrate_v52),
 )
 
 

@@ -367,6 +367,45 @@ class AutoImportTest(unittest.TestCase):
             finally:
                 conn.close()
 
+    def test_a_download_only_row_is_never_queued(self):
+        with tempfile.TemporaryDirectory() as folder:
+            conn = db.connect(db.db_path(folder))
+            try:
+                schema.ensure_schema(conn)
+                downloads.record(
+                    conn,
+                    KEY,
+                    "qbittorrent",
+                    "magnet:?xt=x",
+                    "ABC-002",
+                    "/downloads/sdl-ABC-002",
+                    "hash1",
+                    "",
+                    "downloading",
+                    {"importEnabled": False},
+                )
+                stash = mock.Mock()
+                provider = FakeProvider(
+                    [{"hash": "HASH1", "state": "uploading", "progress": 1}]
+                )
+                with mock.patch.object(
+                    downloader,
+                    "provider_endpoint",
+                    lambda _cfg, name: (f"http://{name}:1", "", ""),
+                ), mock.patch.object(
+                    downloader, "provider_module", lambda _name: provider
+                ):
+                    downloads_poll.refresh(
+                        conn,
+                        {"qbittorrentUrl": "http://qb:8080", "autoScan": True},
+                        stash,
+                    )
+                row = downloads.get(conn, KEY)
+                self.assertEqual(row["status"], "done")
+                self.assertEqual(row["import_enabled"], 0)
+            finally:
+                conn.close()
+
     def test_the_switch_off_leaves_the_row_to_the_reader(self):
         with tempfile.TemporaryDirectory() as folder:
             conn = db.connect(db.db_path(folder))

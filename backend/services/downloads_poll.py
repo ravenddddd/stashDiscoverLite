@@ -212,7 +212,9 @@ def _apply(conn, row, extracted, stash=None, auto_scan=False):
     if completed:
         values["completed_at"] = db.now_ms()
     downloads.update(conn, row["scene_key"], values)
-    if completed and auto_scan:
+    # A download-only row has no import half at all; the automatic scan skips
+    # it even when the switch was turned on after the push.
+    if completed and auto_scan and int(row.get("import_enabled", 1) or 0):
         # Queue the import in the ledger; the daemon's own pass runs it (a
         # Stash task would deadlock waiting for the scan it just queued).
         downloads.update(

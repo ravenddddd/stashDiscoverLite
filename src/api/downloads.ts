@@ -55,6 +55,8 @@ export interface DownloadRow {
   external_id: string;
   queue_id: string;
   command_id: string;
+  /** 0 when the push came from a download-only policy: never imported. */
+  import_enabled: number;
   /** Whisparr rows: whether upgrades are still tracked. */
   track_upgrades: number;
   upgraded_at: number;

@@ -430,16 +430,67 @@ describe("the scan path mapping in the policies dialog", () => {
     expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
   });
 
-  it("does not treat a half-set pair as saved", async () => {
+  it("guards an importing policy whose pair is half-set", async () => {
     catalogApi.downloaderCategories.mockResolvedValue({
       categories: [],
       defaultPath: "/dl",
     });
     const container = await mount({
       downloaderType: "qbittorrent",
-      downloadProfiles: defaultPolicy("qbittorrent", "/dl", ""),
+      downloadProfiles: JSON.stringify([
+        {
+          id: "default",
+          name: "Default",
+          provider: "qbittorrent",
+          pathFrom: "/dl",
+          pathTo: "",
+          downloadOnly: false,
+        },
+      ]),
     });
     expect(container.textContent).toContain("Not tested");
+    expect(button(container, "Save")?.disabled).toBe(true);
+  });
+
+  it("opens the empty built-in as download-only and saves it", async () => {
+    catalogApi.downloaderCategories.mockResolvedValue({
+      categories: [],
+      defaultPath: "/dl",
+    });
+    const container = await mount({
+      downloaderType: "qbittorrent",
+      downloadProfiles: "[]",
+    });
+    const only = container.querySelector(
+      "#sdl-dp-download-only"
+    ) as HTMLInputElement;
+    expect(only.checked).toBe(true);
+    // Nothing import-related is offered: no mapping, group or tags.
+    expect(container.textContent).not.toContain("Scan path mapping");
+    expect(container.textContent).not.toContain("Add to group");
+    expect(container.textContent).not.toContain("Add tags after import");
+    expect(button(container, "Save")?.disabled).toBe(false);
+  });
+
+  it("reveals the import half and its guard when the switch is turned off", async () => {
+    catalogApi.downloaderCategories.mockResolvedValue({
+      categories: [],
+      defaultPath: "/dl",
+    });
+    const container = await mount({
+      downloaderType: "qbittorrent",
+      downloadProfiles: "[]",
+    });
+    const only = container.querySelector(
+      "#sdl-dp-download-only"
+    ) as HTMLInputElement;
+    await act(async () => {
+      fireEvent.click(only);
+    });
+    await flush();
+    expect(container.textContent).toContain("Scan path mapping");
+    expect(container.textContent).toContain("Add to group");
+    // No Stash-side path yet, so the importing policy cannot be saved.
     expect(button(container, "Save")?.disabled).toBe(true);
   });
 

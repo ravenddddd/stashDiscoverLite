@@ -140,6 +140,26 @@ class DownloadsStoreTest(unittest.TestCase):
         rows = downloads.listing(self.conn, ["e:s"])
         self.assertEqual([row["scene_key"] for row in rows], ["e:s"])
 
+    def test_a_download_only_row_cannot_be_imported_by_hand(self):
+        downloads.record(
+            self.conn,
+            "e:s",
+            "qbittorrent",
+            "magnet:?xt=abc",
+            "ABC-002",
+            "/downloads/sdl-ABC-002",
+            "abc",
+            "",
+            "done",
+            {"importEnabled": False},
+        )
+        self.assertEqual(downloads.get(self.conn, "e:s")["import_enabled"], 0)
+        with self.assertRaises(ValueError):
+            downloads_ops.import_now(
+                self.conn, {"scene_key": "e:s"}, self._tmp.name
+            )
+        self.assertEqual(downloads.get(self.conn, "e:s")["status"], "done")
+
 
 class PushLedgerTest(unittest.TestCase):
     def setUp(self):
@@ -238,6 +258,39 @@ class PushLedgerTest(unittest.TestCase):
         self.assertEqual(row["path_from"], "/dl/hentai")
         self.assertEqual(row["group_id"], "g1")
         self.assertEqual(json.loads(row["tag_ids"]), ["t1", "t2"])
+
+    def test_a_download_only_policy_records_no_import_half(self):
+        import json
+
+        cfg = {
+            **CFG,
+            "downloadProfiles": json.dumps(
+                [
+                    {
+                        "id": "push",
+                        "name": "Push",
+                        "provider": "qbittorrent",
+                        "sources": [ENDPOINT],
+                        "downloadOnly": True,
+                        # Even a stale mapping and actions are dropped: the
+                        # row's switch is what the poller reads.
+                        "pathFrom": "/dl",
+                        "pathTo": "/media",
+                        "groupId": "g1",
+                        "groupName": "Winter",
+                        "tagIds": ["t1"],
+                    }
+                ]
+            ),
+        }
+        self.run_push(self.scene_args(), cfg=cfg)
+        row = self.row()
+        self.assertEqual(row["profile"], "Push")
+        self.assertEqual(row["import_enabled"], 0)
+        self.assertEqual(row["path_from"], "")
+        self.assertEqual(row["path_to"], "")
+        self.assertEqual(row["group_id"], "")
+        self.assertEqual(json.loads(row["tag_ids"]), [])
 
     def test_a_transmission_profile_names_its_download_directory(self):
         import json

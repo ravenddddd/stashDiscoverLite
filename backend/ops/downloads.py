@@ -52,6 +52,8 @@ def import_now(conn, payload, plugin_dir=None):
     row = downloads.get(conn, scene_key)
     if row is None:
         raise ValueError("no such download")
+    if not int(row.get("import_enabled", 1) or 0):
+        raise ValueError("download only")
     if row["status"] in ("downloading", "untracked"):
         raise ValueError("download is not done")
     downloads.update(

@@ -81,6 +81,7 @@ function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     cover: "",
     cover_local: "",
     torrent_hash: "hash1",
+    import_enabled: 1,
     ...overrides,
   };
 }
@@ -180,7 +181,7 @@ describe("the downloads view", () => {
     expect(chips.map((chip) => chip.textContent)).toEqual([
       "All4",
       "Downloading1",
-      "Awaiting scan1",
+      "Completed1",
       "In library1",
       "Needs attention1",
     ]);
@@ -264,6 +265,13 @@ describe("the downloads view", () => {
       await Promise.resolve();
     });
     expect(api.start).toHaveBeenCalledWith(KEY);
+  });
+
+  it("leaves a download-only row unimported", async () => {
+    api.rows = [row({ status: "done", import_enabled: 0 })];
+    const container = await mount();
+    expect(container.textContent).toContain("Downloaded only");
+    expect(button(container, "Scan now")).toBeNull();
   });
 
   it("opens the scene dialog instead of a link", async () => {
