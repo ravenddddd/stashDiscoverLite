@@ -24,18 +24,16 @@ import { React } from "@/ui/react";
 import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
 import { pageActions } from "@/features/discover/context";
 import type { SourceSearchResult } from "./data";
-import {
-  DiscoverSceneCard,
-  type SceneItem,
-} from "@/features/discover/render/scene-cards";
+import { DiscoverSceneCard, type SceneItem } from "@/features/scene-card";
 import {
   pageSize,
   pageState as state,
   setPageSize,
 } from "@/features/discover/state";
-import { sortItems } from "@/features/discover/ui/dom";
+import { sortItems } from "@/lib/sort-items";
 import { SceneSourceSwitch } from "@/features/discover/ui/scene-source-switch";
-import { errText, StateBox } from "@/features/discover/ui/status";
+import { errText } from "@/lib/errors";
+import { StatePanel } from "@/ui/scene-list/state";
 
 /** A card's release date is on or before today (+ any date at all). */
 function releasedOk(item: SceneItem, includeUpcoming: boolean): boolean {
@@ -160,10 +158,10 @@ export function SearchPane(props: {
 
   let body: unknown;
   if (!state.search) {
-    body = <StateBox kind="empty" message={t("dp.search.prompt")} />;
+    body = <StatePanel kind="empty" message={t("dp.search.prompt")} />;
   } else if (!data && error) {
     body = (
-      <StateBox
+      <StatePanel
         kind="error"
         message={errText(error)}
         retry={() => {
@@ -173,9 +171,9 @@ export function SearchPane(props: {
       />
     );
   } else if (!data) {
-    body = <StateBox kind="loading" />;
+    body = <StatePanel kind="loading" />;
   } else if (!sorted.length) {
-    body = <StateBox kind="empty" message={t("dp.search.noMatch")} />;
+    body = <StatePanel kind="empty" message={t("dp.search.noMatch")} />;
   } else {
     body = (
       <SceneGrid zoom={list.zoom}>

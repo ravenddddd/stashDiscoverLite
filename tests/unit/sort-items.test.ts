@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
-import { sortItems } from "@/features/discover/ui/dom";
+import { sortItems } from "@/lib/sort-items";
 
 beforeEach(() => setLocale(""));
 afterEach(() => {

@@ -7,6 +7,7 @@
  * this module only drops the reader's own ignored scenes.
  */
 import { prefetchImages } from "@/lib/image-cache";
+import { shuffleRank } from "@/lib/shuffle-rank";
 import {
   pagerFromWindow,
   type PagerWindow,
@@ -70,16 +71,6 @@ export function tabCacheOnly(): boolean {
     !!(_state.searchQuery || "").trim() ||
     filterNeedsCache({ criteria: _state.criteria })
   );
-}
-
-/** A deterministic rank for one key and seed (FNV-1a, seed mixed twice). */
-function shuffleRank(key: string, seed: number): number {
-  const mixed = seed >>> 0;
-  let hash = (2166136261 ^ mixed) >>> 0;
-  for (let index = 0; index < key.length; index += 1) {
-    hash = Math.imul(hash ^ key.charCodeAt(index), 16777619) >>> 0;
-  }
-  return Math.imul(hash ^ mixed, 16777619) >>> 0;
 }
 
 /** Re-sorts the cache by the current key and direction. */

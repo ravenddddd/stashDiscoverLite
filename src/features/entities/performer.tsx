@@ -16,7 +16,7 @@ import { pageState as state } from "@/features/discover/state";
 import { resolveBase } from "@/features/discover/data/base";
 import { loadLinkedPerformers } from "@/features/discover/data/source";
 import type { SceneItemLike } from "./scenes";
-import { StateBox } from "@/features/discover/ui/status";
+import { StatePanel } from "@/ui/scene-list/state";
 import type { PerformerDetail } from "@/native/PerformerPage";
 import { PerformerPage } from "@/native/PerformerPage";
 import { EntityStateButtons } from "@/features/entity/entity-state-buttons";
@@ -414,9 +414,9 @@ export function PerfFilterView(): unknown {
 
   if (!group || !endpoint || !performer) {
     return wantedId ? (
-      <StateBox kind="loading" />
+      <StatePanel kind="loading" />
     ) : (
-      <StateBox kind="empty" message={t("dp.panel.openFromPerformer")} />
+      <StatePanel kind="empty" message={t("dp.panel.openFromPerformer")} />
     );
   }
 

@@ -13,7 +13,7 @@ import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/features/discover/state";
 import { setPageActions } from "@/features/discover/context";
-import { DiscoverSceneCard } from "@/features/discover/render/scene-cards";
+import { DiscoverSceneCard } from "@/features/scene-card";
 
 const repaint = vi.fn();
 

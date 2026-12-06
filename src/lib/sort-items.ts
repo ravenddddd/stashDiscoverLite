@@ -1,10 +1,13 @@
 /**
- * The Discover page's small DOM helpers.
+ * The list in the chosen order, over a window the page already holds.
  *
- * Everything here is page-local and pure over the item shape. Icons are Stash's
- * Font Awesome definitions, imported from `native/stash.ts`.
+ * A server-paged list is ordered by the store; this is for the lists that
+ * receive one page in the source's own order and re-order it locally (the
+ * source search). `hot` and `relevance` keep the order they arrived in. Rows
+ * with no marked time go last in either direction, as the server orders them.
  */
 import type { SortChoice } from "@/config/sort";
+import { shuffleRank } from "./shuffle-rank";
 
 /** The parts of a discover item these helpers read. */
 export interface DiscoverSceneLike {
@@ -33,24 +36,6 @@ function itemKey(item: DiscoverItemLike): string {
   return `${item.endpoint ?? ""}:${String(scene.id ?? "")}`;
 }
 
-/** A deterministic rank for one key and seed (FNV-1a, seed mixed twice). */
-function shuffleRank(key: string, seed: number): number {
-  const mixed = seed >>> 0;
-  let hash = (2166136261 ^ mixed) >>> 0;
-  for (let index = 0; index < key.length; index += 1) {
-    hash = Math.imul(hash ^ key.charCodeAt(index), 16777619) >>> 0;
-  }
-  return Math.imul(hash ^ mixed, 16777619) >>> 0;
-}
-
-/**
- * The list in the chosen order (config/sort).
- *
- * `hot` keeps the order it was given: that is the ranking's own order. The
- * other keys read the card fields; `marked` needs the decision timestamp, so
- * the caller hands the store's lookup over. Rows with no marked time go last
- * in either direction, as the server orders them.
- */
 export function sortItems<T extends DiscoverItemLike>(
   list: readonly T[],
   choice: SortChoice,

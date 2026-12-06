@@ -46,7 +46,8 @@ import {
   subscribePage,
 } from "./state";
 import { SourcePicker } from "./ui/source-picker";
-import { StateBox, errText } from "./ui/status";
+import { errText } from "@/lib/errors";
+import { StatePanel } from "@/ui/scene-list/state";
 import { Tabs } from "./ui/tabs";
 import type {
   PerformerSortDir,
@@ -164,7 +165,7 @@ function PageTabs(): unknown {
 /** A missing stash-box is one whole-page notice, not one per module. */
 function NoBoxNotice(): unknown {
   return (
-    <StateBox
+    <StatePanel
       kind="error"
       message={errText(_dp.err.subscribed)}
       retry={() => {
@@ -181,7 +182,7 @@ function NoBoxNotice(): unknown {
       >
         {t("dp.state.openSettings")}
       </Button>
-    </StateBox>
+    </StatePanel>
   );
 }
 

@@ -16,7 +16,7 @@ import { t } from "@/lib/i18n";
 import { pageActions } from "@/features/discover/context";
 import { pageState as state } from "@/features/discover/state";
 import { StudioPage, type StudioProfile } from "@/native/StudioPage";
-import { StateBox } from "@/features/discover/ui/status";
+import { StatePanel } from "@/ui/scene-list/state";
 import { EntityStateButtons } from "@/features/entity/entity-state-buttons";
 import { useEntityState } from "@/features/entity/use-entity-state";
 import { IgnoredNotice } from "@/features/entity/ignored-notice";
@@ -183,7 +183,7 @@ export function StudioFilterView(): unknown {
   };
 
   if (!wantedId) {
-    return <StateBox kind="empty" message={t("dp.panel.openFromStudio")} />;
+    return <StatePanel kind="empty" message={t("dp.panel.openFromStudio")} />;
   }
 
   return (

@@ -20,18 +20,16 @@ import {
   parseOverviewLayout,
 } from "@/config/overview-layout";
 import { pageActions } from "@/features/discover/context";
-import {
-  DiscoverSceneCard,
-  type SceneItem,
-} from "@/features/discover/render/scene-cards";
+import { DiscoverSceneCard, type SceneItem } from "@/features/scene-card";
 import { pageState as state } from "@/features/discover/state";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 
 import type { MiniCardOptions } from "@/ui/mini-card";
 import { useListItems } from "@/ui/scene-list/pager";
 import { CardCarousel, PerformerCarousel } from "./carousel";
-import { errText, StateBox } from "@/features/discover/ui/status";
-import { subLatest } from "@/features/discover/ui/sub-latest";
+import { errText } from "@/lib/errors";
+import { StatePanel } from "@/ui/scene-list/state";
+import { subLatest } from "@/ui/sub-latest";
 
 // ─── Small pieces ─────────────────────────────────────────────────────────
 
@@ -90,16 +88,20 @@ function Section(props: {
 /** The dataset this module draws from, or the panel that stands in for it. */
 function MissingData(props: { error: unknown; retry: () => void }): unknown {
   return props.error ? (
-    <StateBox kind="error" message={errText(props.error)} retry={props.retry} />
+    <StatePanel
+      kind="error"
+      message={errText(props.error)}
+      retry={props.retry}
+    />
   ) : (
-    <StateBox kind="loading" />
+    <StatePanel kind="loading" />
   );
 }
 
 function EmptyBody(props: { message: string }): unknown {
   return (
     <div>
-      <StateBox kind="empty" message={props.message} />
+      <StatePanel kind="empty" message={props.message} />
     </div>
   );
 }
@@ -395,7 +397,7 @@ function CoStarPerformers(): unknown {
     body = cards.length ? (
       <PerformerCarousel cards={cards} />
     ) : (
-      <StateBox kind="empty" message={t("dp.overview.empty.noCostars")} />
+      <StatePanel kind="empty" message={t("dp.overview.empty.noCostars")} />
     );
   }
   return (
@@ -462,7 +464,10 @@ function TrendingPerformers(): unknown {
     body = cards.length ? (
       <PerformerCarousel cards={cards} />
     ) : (
-      <StateBox kind="empty" message={t("dp.overview.empty.noHotPerformers")} />
+      <StatePanel
+        kind="empty"
+        message={t("dp.overview.empty.noHotPerformers")}
+      />
     );
   }
   return (

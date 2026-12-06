@@ -24,10 +24,7 @@ import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { Button, faRotate, Icon } from "@/native/stash";
 import { pageActions } from "@/features/discover/context";
-import {
-  DiscoverSceneCard,
-  type SceneItem,
-} from "@/features/discover/render/scene-cards";
+import { DiscoverSceneCard, type SceneItem } from "@/features/scene-card";
 import { SCENE_MODES } from "@/features/discover/views/nav";
 import {
   setPageSize,
@@ -35,7 +32,7 @@ import {
   pageSize,
   pageState as state,
 } from "@/features/discover/state";
-import { errText } from "@/features/discover/ui/status";
+import { errText } from "@/lib/errors";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";

@@ -5,12 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { pageState } from "@/features/discover/state";
-import { errText, StateBox } from "@/features/discover/ui/status";
+import { errText } from "@/lib/errors";
+import { StatePanel } from "@/ui/scene-list/state";
 
 beforeEach(() => {
   setLocale("");
-  pageState.refs.content = null;
 });
 
 afterEach(() => {
@@ -19,10 +18,10 @@ afterEach(() => {
 });
 
 function mountBox(props: Record<string, unknown>): HTMLElement {
-  return render(React.createElement(StateBox, props)).container;
+  return render(React.createElement(StatePanel, props)).container;
 }
 
-describe("StateBox", () => {
+describe("StatePanel", () => {
   it("shows loading dots and the default words", () => {
     const box = mountBox({ kind: "loading" });
     expect(box.querySelector(".LoadingIndicator")).not.toBeNull();

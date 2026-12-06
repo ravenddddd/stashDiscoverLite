@@ -39,7 +39,7 @@ import {
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { MiniGrid, type MiniCardOptions } from "@/ui/mini-card";
 import { PerformerFilterButtons } from "@/ui/performer-filter-buttons";
-import { errText } from "@/features/discover/ui/status";
+import { errText } from "@/lib/errors";
 import { Tabs } from "@/features/discover/ui/tabs";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { SceneListView } from "@/ui/scene-list";
@@ -49,7 +49,7 @@ import {
   readSceneCriteria,
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
-import { subLatest } from "@/features/discover/ui/sub-latest";
+import { subLatest } from "@/ui/sub-latest";
 import type { PerformersListData } from "./data";
 import {
   genderBucketOf,
