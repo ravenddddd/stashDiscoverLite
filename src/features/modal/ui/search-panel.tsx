@@ -638,7 +638,6 @@ export function SearchPanel(): unknown {
         ...previous,
         categories: [],
         indexers: [],
-        onlyXxx: false,
       }));
     }
     if (!needsLoad.current || !settingsReady) return;
@@ -964,14 +963,25 @@ export function SearchPanel(): unknown {
     return [...seen.values()];
   }, [advanced.indexers, caps, providerSpec]);
 
+  // The XXX shortcut is the selection itself: when every chosen category is a
+  // 60xx one, the picker narrows to those ids. It is derived rather than
+  // stored, so clearing the categories (the panel's "all") cannot leave the
+  // shortcut lit over an unfiltered request.
+  const xxxOnly = React.useMemo(
+    () =>
+      advanced.categories.length > 0 &&
+      advanced.categories.every((id) => id.startsWith("60")),
+    [advanced.categories]
+  );
+
   // The XXX shortcut narrows the picker itself: other categories are hidden,
   // not filtered out of the results.
   const categoryOptions = React.useMemo(
     () =>
-      advanced.onlyXxx
+      xxxOnly
         ? allCategories.filter((category) => category.id.startsWith("60"))
         : allCategories,
-    [allCategories, advanced.onlyXxx]
+    [allCategories, xxxOnly]
   );
 
   // A category that the current sites do not list would filter invisibly.

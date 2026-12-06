@@ -22,8 +22,6 @@ export interface SearchAdvanced {
   onlyFree: boolean;
   /** Hide results known to have no seeders; an unknown count counts as alive. */
   onlyAlive: boolean;
-  /** Narrow the category picker to the XXX ids (60xx) and select them all. */
-  onlyXxx: boolean;
   /** "" keeps Jackett's order. */
   sortKey: SortKey | "";
   sortDirection: SortDirection;
@@ -118,7 +116,6 @@ export function defaultAdvanced(): SearchAdvanced {
     indexers: [],
     onlyFree: false,
     onlyAlive: false,
-    onlyXxx: false,
     sortKey: "",
     sortDirection: "desc",
     pageSize: 10,

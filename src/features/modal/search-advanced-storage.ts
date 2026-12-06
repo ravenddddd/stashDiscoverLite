@@ -5,8 +5,7 @@
  *
  * - `searchAdvanced` is keyed by source endpoint and then by indexer provider,
  *   because a site id means different things to Jackett (a slug such as
- *   `nyaasi`) and to Prowlarr (a number). `onlyXxx` sits at the source level:
- *   it changes the category picker, not the provider.
+ *   `nyaasi`) and to Prowlarr (a number).
  * - `searchPrefs` holds the reader's habits — the filters that only change
  *   what is shown, the sort, the page size and the hidden columns — which do
  *   not depend on the source.
@@ -32,9 +31,8 @@ export interface ProviderSlice {
   categories: string[];
 }
 
-/** One source's options: the category shortcut and one slice per provider. */
+/** One source's options: one slice per provider. */
 export interface SourceAdvanced {
-  onlyXxx: boolean;
   providers: Record<string, ProviderSlice>;
 }
 
@@ -81,10 +79,7 @@ function sourceOf(value: unknown): SourceAdvanced {
       if (key) providers[key] = sliceOf(slice);
     }
   }
-  return {
-    onlyXxx: raw.onlyXxx === true,
-    providers,
-  };
+  return { providers };
 }
 
 /** The stored source map, with anything malformed read as its default. */
@@ -146,7 +141,6 @@ export function advancedFor(
     indexers: [...slice.indexers],
     onlyFree: prefs.onlyFree,
     onlyAlive: prefs.onlyAlive,
-    onlyXxx: source.onlyXxx,
     sortKey: prefs.sortKey,
     sortDirection: prefs.sortDirection,
     pageSize: prefs.pageSize,
@@ -160,7 +154,6 @@ function nextSource(
 ): SourceAdvanced {
   return {
     ...current,
-    onlyXxx: advanced.onlyXxx,
     providers: {
       ...current.providers,
       [provider]: {

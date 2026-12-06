@@ -613,6 +613,28 @@ describe("the search panel", () => {
     });
   });
 
+  it("turns the XXX shortcut off when the categories are cleared", async () => {
+    runPluginOp.mockResolvedValue({ results: [], count: 0 });
+    await startSearch({}, { code: "SSIS-001" });
+
+    act(() => {
+      (
+        document.querySelector('[aria-label="Advanced"]') as HTMLElement
+      ).click();
+    });
+    const quick = () =>
+      document.querySelector("[data-sdl-quick-xxx]") as HTMLButtonElement;
+
+    act(() => quick().click());
+    expect(quick().getAttribute("aria-pressed")).toBe("true");
+
+    // Choosing "all" empties the selection; the request is no longer XXX-only,
+    // so the shortcut must not stay lit over an unfiltered request.
+    clickOption(0, "All");
+    expect(quick().getAttribute("aria-pressed")).toBe("false");
+    expect(optionLabels(0)).toContain("2000 (Movies)");
+  });
+
   it("offers the union of the chosen sites' categories", async () => {
     const caps: Record<string, Array<{ id: string; name: string }>> = {
       a: [

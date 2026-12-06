@@ -206,7 +206,11 @@ export function SearchAdvancedPanel(props: {
   const xxxIds = props.categories
     .filter((category) => category.id.startsWith("60"))
     .map((category) => category.id);
-  const xxxPressed = props.value.onlyXxx;
+  // The shortcut is on when every chosen category is one of the 60xx ids, so
+  // it cannot stay lit while the category picker reads "all".
+  const xxxPressed =
+    props.value.categories.length > 0 &&
+    props.value.categories.every((id) => id.startsWith("60"));
   const columnsSummary = props.hiddenColumns.length
     ? t("search.columns.hidden", { count: props.hiddenColumns.length })
     : t("search.advanced.all");
@@ -331,7 +335,6 @@ export function SearchAdvancedPanel(props: {
           onClick={() =>
             props.onChange({
               ...props.value,
-              onlyXxx: !xxxPressed,
               categories: xxxPressed ? [] : xxxIds,
             })
           }
