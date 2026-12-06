@@ -266,6 +266,45 @@ describe("TrailerSlide's in-flight answers", () => {
     view.unmount();
   });
 
+  it("retries a failed download with force and resumes it", async () => {
+    // The mount probe: nothing in flight yet.
+    api.ensureTrailer.mockResolvedValue({ status: "ready" });
+    const view = render(
+      React.createElement(TrailerSlide, { url: TRAILER.external })
+    );
+    await flush();
+
+    // The first click meets the backend's stored failure.
+    api.ensureTrailer.mockResolvedValueOnce({
+      status: "error",
+      error: "incomplete trailer",
+    });
+    act(() => playButton(view.container).click());
+    await flush();
+    expect(api.toast).toHaveBeenCalled();
+    expect(api.downloadTrailer).not.toHaveBeenCalled();
+
+    // The retry asks past the backoff, and the download carries the flag so
+    // it resumes from the bytes the failed transfer left.
+    api.ensureTrailer.mockResolvedValueOnce({
+      status: "ready",
+      source: TRAILER.external,
+    });
+    act(() => playButton(view.container).click());
+    await flush();
+
+    const calls = api.ensureTrailer.mock.calls;
+    const lastEnsure = calls[calls.length - 1] ?? [];
+    expect(lastEnsure[3]).toBe(true);
+    expect(api.downloadTrailer).toHaveBeenCalledWith(
+      TRAILER.endpoint,
+      TRAILER.sceneId,
+      TRAILER.external,
+      true
+    );
+    view.unmount();
+  });
+
   it("does not queue a download for an unmounted slide", async () => {
     const gate = deferred<{ status: string }>();
     api.ensureTrailer.mockReturnValue(gate.promise);

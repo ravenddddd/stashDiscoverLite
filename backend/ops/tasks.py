@@ -459,6 +459,8 @@ def trailer(conn, ctx):
             "scene_id": str(ctx.arg("scene_id") or "").strip(),
             "url": str(ctx.arg("url") or "").strip(),
             "cache_mb": ctx.arg("cache_mb"),
+            # A reader pressing the retry glyph asks now, past the error TTL.
+            "force": _flag(ctx, "force"),
         },
         ctx.plugin_dir,
         on_progress=report,

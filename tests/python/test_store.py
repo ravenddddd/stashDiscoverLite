@@ -1589,9 +1589,16 @@ class StoreTest(unittest.TestCase):
         )
         trailer_url = "https://cvs.dt18.com/scenes/3/6/2546/137737.mp4"
         conn = self.connect()
+
+        def fake(_url, part, _headers=None, _max=0, _progress=None):
+            os.makedirs(os.path.dirname(part), exist_ok=True)
+            with open(part, "wb") as handle:
+                handle.write(b"fake-mp4")
+            return 8, 8
+
         try:
             with mock.patch.object(
-                trailers, "_download", return_value=b"fake-mp4"
+                trailers, "_download", side_effect=fake
             ):
                 done = trailers.download(
                     conn,
@@ -1653,9 +1660,16 @@ class StoreTest(unittest.TestCase):
             "ipx00123_dmb_w.mp4"
         )
         conn = self.connect()
+
+        def fake(_url, part, _headers=None, _max=0, _progress=None):
+            os.makedirs(os.path.dirname(part), exist_ok=True)
+            with open(part, "wb") as handle:
+                handle.write(b"fake-mp4")
+            return 8, 8
+
         try:
             with mock.patch.object(
-                trailers, "_download", return_value=b"fake-mp4"
+                trailers, "_download", side_effect=fake
             ) as download:
                 result = trailers.download(
                     conn,
@@ -1669,9 +1683,9 @@ class StoreTest(unittest.TestCase):
         self.assertTrue(result["url"].startswith("/plugin/"))
         called = download.call_args[0]
         self.assertEqual(called[0], sample)
-        self.assertEqual(called[1], {"Referer": "https://www.dmm.co.jp/"})
-        self.assertEqual(called[2], trailers.MAX_TRAILER_BYTES)
-        self.assertTrue(callable(called[3]))
+        self.assertEqual(called[2], {"Referer": "https://www.dmm.co.jp/"})
+        self.assertEqual(called[3], trailers.MAX_TRAILER_BYTES)
+        self.assertTrue(callable(called[4]))
 
     def test_the_trailer_op_finds_the_preview_when_the_caller_has_none(self):
         from unittest import mock
@@ -1733,9 +1747,15 @@ class StoreTest(unittest.TestCase):
         with mock.patch.object(
             urllib.request, "urlopen", side_effect=lambda *_a, **_k: Response()
         ) as opened:
-            trailers._download(dmm, {"Referer": "https://www.dmm.co.jp/"})
             trailers._download(
-                data18, {"Referer": "https://www.data18.com/"}
+                dmm,
+                os.path.join(self.dir, "dmm.part"),
+                {"Referer": "https://www.dmm.co.jp/"},
+            )
+            trailers._download(
+                data18,
+                os.path.join(self.dir, "data18.part"),
+                {"Referer": "https://www.data18.com/"},
             )
 
         requests = [call[0][0] for call in opened.call_args_list]

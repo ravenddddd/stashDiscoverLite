@@ -1,8 +1,10 @@
 """The shot and trailer pools: migration, budget, failure record and clear."""
 
+import hashlib
 import os
 import tempfile
 import unittest
+import urllib.request
 from unittest import mock
 
 from backend.services import images as image_service
@@ -33,6 +35,18 @@ class MediaCacheTest(unittest.TestCase):
         with open(path, "wb") as handle:
             handle.write(data)
         return path
+
+    @staticmethod
+    def fake_download(data):
+        """A `_download` stand-in that writes `data` to the part and answers."""
+
+        def fake(_url, part, _headers=None, _max_bytes=0, _on_progress=None):
+            os.makedirs(os.path.dirname(part), exist_ok=True)
+            with open(part, "wb") as handle:
+                handle.write(data)
+            return len(data), len(data)
+
+        return fake
 
     def test_v34_moves_shot_rows_and_files_out_of_the_image_pool(self):
         self.write("cache/a.jpg")
@@ -175,16 +189,134 @@ class MediaCacheTest(unittest.TestCase):
             "106505_trailer_high.mp4"
         )
         payload = {"endpoint": "e", "scene_id": "s1", "url": url}
+
+        def fake(url_arg, part, extra_headers, max_bytes, on_progress):
+            os.makedirs(os.path.dirname(part), exist_ok=True)
+            with open(part, "wb") as handle:
+                handle.write(b"fake-mp4")
+            return 8, 8
+
         with mock.patch.object(
-            trailers, "_download", return_value=b"fake-mp4"
+            trailers, "_download", side_effect=fake
         ) as download:
             result = trailers.download(self.conn, payload, self.dir)
 
         self.assertEqual(result["status"], "ok")
         called = download.call_args[0]
         self.assertEqual(called[0], url)
-        self.assertEqual(called[1], {"Referer": "https://www.kink.com/"})
-        self.assertEqual(called[2], trailers.MAX_TRAILER_BYTES)
+        self.assertEqual(called[2], {"Referer": "https://www.kink.com/"})
+        self.assertEqual(called[3], trailers.MAX_TRAILER_BYTES)
+
+    def test_a_short_body_is_an_error_not_a_file(self):
+        url = "https://cdn.test/short.mp4"
+        payload = {"endpoint": "e", "scene_id": "s1", "url": url}
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, urls_json)"
+                " VALUES('e', 's1', '[]')"
+            )
+
+        class Response:
+            headers = {
+                "Content-Type": "video/mp4",
+                "Content-Length": "6",
+            }
+
+            def __enter__(self):
+                self.body = b"abc"
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+            def read(self, _size=-1):
+                body, self.body = self.body, b""
+                return body
+
+        with mock.patch.object(
+            trailers, "_resolve", return_value=(url, {"headers": {}})
+        ), mock.patch.object(
+            urllib.request, "urlopen", return_value=Response()
+        ):
+            result = trailers.download(self.conn, payload, self.dir)
+
+        self.assertEqual(result["status"], "error")
+        self.assertIn("incomplete", result["error"])
+        self.assertEqual(trailers.lookup(self.conn, self.dir, url), "")
+        part = hashlib.sha1(url.encode("utf-8")).hexdigest() + ".mp4.part"
+        self.assertTrue(os.path.exists(self.asset("cache/trailers/" + part)))
+
+    def test_a_retry_resumes_from_the_partial_file(self):
+        url = "https://cdn.test/resume.mp4"
+        payload = {"endpoint": "e", "scene_id": "s1", "url": url}
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, urls_json)"
+                " VALUES('e', 's1', '[]')"
+            )
+
+        def response(body, headers, status=200):
+            class Fake:
+                def __init__(self):
+                    self.body = body
+                    self.headers = headers
+                    self.status = status
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *_args):
+                    return False
+
+                def read(self, _size=-1):
+                    chunk, self.body = self.body, b""
+                    return chunk
+
+            return Fake()
+
+        short = response(b"abc", {"Content-Type": "video/mp4", "Content-Length": "6"})
+        with mock.patch.object(
+            trailers, "_resolve", return_value=(url, {"headers": {}})
+        ), mock.patch.object(urllib.request, "urlopen", return_value=short):
+            first = trailers.download(self.conn, payload, self.dir)
+        self.assertEqual(first["status"], "error")
+
+        # A forced lookup ignores the error backoff the failure just wrote.
+        with mock.patch.object(
+            trailers, "_resolve", return_value=(url, {"headers": {}})
+        ):
+            forced = trailers.ensure(
+                self.conn,
+                {**payload, "force": True},
+                self.dir,
+            )
+        self.assertEqual(forced["status"], "ready")
+
+        sent = []
+
+        def answer(request, timeout=None):
+            sent.append(request)
+            return response(
+                b"def",
+                {
+                    "Content-Type": "video/mp4",
+                    "Content-Range": "bytes 3-5/6",
+                },
+                status=206,
+            )
+
+        with mock.patch.object(
+            trailers, "_resolve", return_value=(url, {"headers": {}})
+        ), mock.patch.object(urllib.request, "urlopen", side_effect=answer):
+            second = trailers.download(
+                self.conn, {**payload, "force": True}, self.dir
+            )
+
+        self.assertEqual(second["status"], "ok")
+        self.assertEqual(sent[0].get_header("Range"), "bytes=3-")
+        name = hashlib.sha1(url.encode("utf-8")).hexdigest() + ".mp4"
+        with open(self.asset("cache/trailers/" + name), "rb") as handle:
+            self.assertEqual(handle.read(), b"abcdef")
 
     def test_the_lookup_reports_a_download_in_flight(self):
         with self.conn:
@@ -311,8 +443,6 @@ class MediaCacheTest(unittest.TestCase):
         self.assertEqual(stash.reads, 0)
 
     def test_the_download_reports_bytes_and_the_declared_total(self):
-        import urllib.request
-
         class Response:
             headers = {
                 "Content-Type": "video/mp4",
@@ -330,16 +460,22 @@ class MediaCacheTest(unittest.TestCase):
                 body, self.body = self.body, b""
                 return body
 
+        part = os.path.join(self.dir, "part.mp4")
         seen = []
         with mock.patch.object(
             urllib.request, "urlopen", return_value=Response()
         ):
-            data = trailers._download(
+            size, total = trailers._download(
                 "https://cc3001.dmm.co.jp/litevideo/p.mp4",
-                on_progress=lambda size, total: seen.append((size, total)),
+                part,
+                on_progress=lambda done, declared: seen.append(
+                    (done, declared)
+                ),
             )
-        self.assertEqual(data, b"abc")
+        self.assertEqual((size, total), (3, 3))
         self.assertEqual(seen, [(3, 3)])
+        with open(part, "rb") as handle:
+            self.assertEqual(handle.read(), b"abc")
 
     def test_v35_adds_total_bytes(self):
         with self.conn:
@@ -431,7 +567,9 @@ class MediaCacheTest(unittest.TestCase):
             "cache_mb": 16,
         }
         big = b"x" * (20 * 1024 * 1024)
-        with mock.patch.object(trailers, "_download", return_value=big):
+        with mock.patch.object(
+            trailers, "_download", side_effect=self.fake_download(big)
+        ):
             result = trailers.download(self.conn, payload, self.dir)
 
         self.assertEqual(result["status"], "ok")
@@ -460,7 +598,9 @@ class MediaCacheTest(unittest.TestCase):
             )
         url = "https://cc3001.dmm.co.jp/new.mp4"
         with mock.patch.object(
-            trailers, "_download", return_value=b"y" * (20 * 1024 * 1024)
+            trailers,
+            "_download",
+            side_effect=self.fake_download(b"y" * (20 * 1024 * 1024)),
         ):
             result = trailers.download(
                 self.conn,
@@ -502,7 +642,9 @@ class MediaCacheTest(unittest.TestCase):
             )
         url = "https://cc3001.dmm.co.jp/new.mp4"
         with mock.patch.object(
-            trailers, "_download", return_value=b"y" * (20 * 1024 * 1024)
+            trailers,
+            "_download",
+            side_effect=self.fake_download(b"y" * (20 * 1024 * 1024)),
         ):
             trailers.download(
                 self.conn,

@@ -213,7 +213,20 @@ export function TrailerSlide(props: { url: string }): unknown {
         });
         return;
       }
-      // `ready`, an error or no source: the play button is the reader's.
+      if (result?.status === "error") {
+        // Say so now, so the first click on the slide is a forced retry
+        // rather than a second look that only finds the same error.
+        setError(
+          result.error
+            ? `${t("carousel.trailerFailed")}: ${result.error}`
+            : t("carousel.trailerFailed")
+        );
+        stop();
+        setLoading(false);
+        setProgress(null);
+        return;
+      }
+      // `ready` or no source: the play button is the reader's.
       stop();
       setLoading(false);
       setProgress(null);
@@ -253,6 +266,9 @@ export function TrailerSlide(props: { url: string }): unknown {
     const endpoint = trailer.endpoint;
     const sceneId = trailer.sceneId;
     const external = trailer.external;
+    // A click on the retry glyph asks now: it clears the backend's hour-long
+    // error backoff and resumes from the bytes the failed transfer left.
+    const force = !!error;
     let missed = 0;
     let done = false;
     // `ready` stays the answer until the job starts writing progress (it may
@@ -328,14 +344,17 @@ export function TrailerSlide(props: { url: string }): unknown {
         startPolling();
         if (!started) {
           started = true;
-          downloadTrailer(endpoint, sceneId, result.source || external).catch(
-            (error: unknown) => {
-              fail(
-                t("carousel.trailerFailed"),
-                `${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
-              );
-            }
-          );
+          downloadTrailer(
+            endpoint,
+            sceneId,
+            result.source || external,
+            force
+          ).catch((error: unknown) => {
+            fail(
+              t("carousel.trailerFailed"),
+              `${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
+            );
+          });
         }
         return;
       }
@@ -355,7 +374,7 @@ export function TrailerSlide(props: { url: string }): unknown {
     setLoading(true);
     setError("");
     setProgress(null);
-    ensureTrailer(endpoint, sceneId, external)
+    ensureTrailer(endpoint, sceneId, external, force)
       .then(handle)
       .catch((error: unknown) => {
         fail(

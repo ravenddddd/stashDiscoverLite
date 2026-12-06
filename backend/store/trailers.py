@@ -20,6 +20,7 @@ keeps working when the modal is closed and reopened.
 import hashlib
 import json
 import os
+import urllib.error
 import urllib.request
 
 from .. import PLUGIN_ID
@@ -77,52 +78,116 @@ def lookup(conn, plugin_dir, url):
     return _asset(rel_path)
 
 
+def _declared_length(value):
+    """A header's length as an int, or 0 when it is missing or unusable."""
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _resume_total(header, offset):
+    """The full length a `Content-Range: bytes 12-99/100` announces.
+
+    `0` means the response did not name a total (`*`); None means the header
+    does not line up with the part we asked to continue.
+    """
+    try:
+        unit, rest = str(header or "").split(" ", 1)
+        span, total = rest.split("/", 1)
+        start = span.split("-", 1)[0]
+        if unit.lower() != "bytes" or int(start) != offset:
+            return None
+        return 0 if total.strip() == "*" else int(total)
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def _remove(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
 def _download(
     url,
+    part_path,
     extra_headers=None,
     max_bytes=MAX_TRAILER_BYTES,
     on_progress=None,
 ):
-    """One trailer, read in chunks so an oversized file stops early.
+    """Append one trailer's body to `part_path`, resuming a partial file.
 
-    `on_progress(size, total)` runs once per chunk. `total` is the response's
-    Content-Length, or 0 when it did not declare one.
+    A part left by an earlier attempt is continued with a `Range` request; a
+    server that ignores the range starts the file over. The finished length is
+    checked against the length the response declared, so a transfer that ends
+    early is an error rather than a short file.
+
+    `on_progress(size, total)` runs after every chunk, with the file's length
+    so far and the full length (0 when the response did not declare one).
+    Returns `(size, total)` once the body is complete.
     """
     headers = {"User-Agent": TRAILER_UA, "Accept": "video/*"}
     for key, value in (extra_headers or {}).items():
         headers[str(key)] = str(value)
+    offset = os.path.getsize(part_path) if os.path.exists(part_path) else 0
+    if offset:
+        headers["Range"] = "bytes={}-".format(offset)
+
     request = urllib.request.Request(url, headers=headers)
-    with urllib.request.urlopen(request, timeout=TRAILER_TIMEOUT_S) as response:
+    try:
+        response = urllib.request.urlopen(request, timeout=TRAILER_TIMEOUT_S)
+    except urllib.error.HTTPError as exc:
+        if offset and exc.code == 416:
+            # The part already holds the whole file; drop it and start over.
+            _remove(part_path)
+        raise
+
+    with response:
         content_type = (response.headers.get("Content-Type") or "").lower()
         if not content_type.startswith("video/"):
             raise ValueError(
                 "unsupported trailer type: {}".format(content_type)
             )
-        try:
-            total = int(response.headers.get("Content-Length") or 0)
-        except (TypeError, ValueError):
-            total = 0
-        total = max(0, total)
-        chunks = []
-        size = 0
-        while True:
-            chunk = response.read(1024 * 1024)
-            if not chunk:
-                break
-            size += len(chunk)
-            if size > max_bytes:
-                raise ValueError("trailer too large")
-            chunks.append(chunk)
-            if on_progress is not None:
-                try:
-                    on_progress(size, total)
-                except Exception:
-                    # A progress write must never lose the download.
-                    pass
-    data = b"".join(chunks)
-    if not data:
+        status = getattr(response, "status", None) or 200
+        if offset and status == 206:
+            total = _resume_total(
+                response.headers.get("Content-Range"), offset
+            )
+            if total is None:
+                raise ValueError("unexpected resume response")
+            mode = "ab"
+        else:
+            # A full body: the first attempt, or a server that answered the
+            # range request with the whole file. Start the file over.
+            offset = 0
+            total = _declared_length(response.headers.get("Content-Length"))
+            mode = "wb"
+
+        size = offset
+        with open(part_path, mode) as handle:
+            while True:
+                chunk = response.read(1024 * 1024)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > max_bytes:
+                    raise ValueError("trailer too large")
+                handle.write(chunk)
+                if on_progress is not None:
+                    try:
+                        on_progress(size, total)
+                    except Exception:
+                        # A progress write must never lose the download.
+                        pass
+    if not size:
         raise ValueError("empty trailer")
-    return data
+    if total and size != total:
+        raise ValueError(
+            "incomplete trailer: {}/{} bytes".format(size, total)
+        )
+    return size, total
 
 
 def _discover(plugin_dir, links):
@@ -216,6 +281,7 @@ def ensure(conn, payload, plugin_dir=None, stash=None):
 
     now = db.now_ms()
     row = _row(conn, url)
+    force = payload.get("force") is True
     if row is not None:
         status, error, size, total, at = row
         if status == "downloading" and now - (at or 0) < DOWNLOADING_TTL_MS:
@@ -242,7 +308,11 @@ def ensure(conn, payload, plugin_dir=None, stash=None):
                 "bytes": int(size or 0),
                 "total": int(total or 0),
             }
-        if status == "error" and now - (at or 0) < ERROR_TTL_MS:
+        if (
+            status == "error"
+            and not force
+            and now - (at or 0) < ERROR_TTL_MS
+        ):
             return {
                 "status": "error",
                 "url": "",
@@ -253,16 +323,27 @@ def ensure(conn, payload, plugin_dir=None, stash=None):
     return {"status": "ready", "url": "", "cached": False, "source": url}
 
 
-def _start(conn, url, now):
-    """Marks the row `downloading` before the first byte arrives."""
+def _part_size(path):
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
+def _start(conn, url, now, size=0):
+    """Marks the row `downloading` before the first byte arrives.
+
+    `size` is a resumed part's length, so the progress `ensure` reports starts
+    where the transfer will.
+    """
     conn.execute(
         "INSERT INTO trailer_files(source_url, rel_path, bytes, total_bytes,"
         " status, error, fetched_at, accessed_at)"
-        " VALUES(?, '', 0, 0, 'downloading', '', ?, ?)"
+        " VALUES(?, '', ?, 0, 'downloading', '', ?, ?)"
         " ON CONFLICT(source_url) DO UPDATE SET"
-        " rel_path='', bytes=0, total_bytes=0, status='downloading',"
+        " rel_path='', bytes=?, total_bytes=0, status='downloading',"
         " error='', accessed_at=excluded.accessed_at",
-        (url, now, now),
+        (url, size, now, now, size),
     )
     conn.commit()
 
@@ -288,17 +369,28 @@ def download(conn, payload, plugin_dir, on_progress=None):
 
     now = db.now_ms()
     row = _row(conn, url)
+    force = payload.get("force") is True
     if row is not None:
         status, error, _size, _total, at = row
         if status == "downloading" and now - (at or 0) < DOWNLOADING_TTL_MS:
             return {"status": "downloading", "url": "", "cached": False}
-        if status == "error" and now - (at or 0) < ERROR_TTL_MS:
+        if (
+            status == "error"
+            and not force
+            and now - (at or 0) < ERROR_TTL_MS
+        ):
             return {
                 "status": "error",
                 "url": "",
                 "cached": False,
                 "error": error or "download failed",
             }
+
+    name = hashlib.sha1(url.encode("utf-8")).hexdigest() + ".mp4"
+    rel_path = "cache/trailers/" + name
+    target = asset_path(plugin_dir, rel_path)
+    part = target + ".part"
+    os.makedirs(os.path.dirname(target), exist_ok=True)
 
     # At most one ledger write a second: each commit takes the database's
     # write lock, and a fast link would otherwise starve every other
@@ -319,13 +411,19 @@ def download(conn, payload, plugin_dir, on_progress=None):
         if on_progress is not None:
             on_progress(size, total)
 
-    _start(conn, url, now)
+    _start(conn, url, now, _part_size(part))
     try:
-        data = _download(
-            url, (policy or {}).get("headers") or {}, MAX_TRAILER_BYTES, mark
+        size, _total = _download(
+            url,
+            part,
+            (policy or {}).get("headers") or {},
+            MAX_TRAILER_BYTES,
+            mark,
         )
-    except Exception as exc:  # network, content type, size
-        _record_error(conn, url, str(exc)[:200], db.now_ms())
+    except Exception as exc:  # network, content type, size, short body
+        _record_error(
+            conn, url, str(exc)[:200], db.now_ms(), size=_part_size(part)
+        )
         return {
             "status": "error",
             "url": "",
@@ -334,24 +432,17 @@ def download(conn, payload, plugin_dir, on_progress=None):
             "source": url,
         }
 
-    name = hashlib.sha1(url.encode("utf-8")).hexdigest() + ".mp4"
-    rel_path = "cache/trailers/" + name
-    target = asset_path(plugin_dir, rel_path)
-    os.makedirs(os.path.dirname(target), exist_ok=True)
-    temp = target + ".tmp-" + str(os.getpid())
-    with open(temp, "wb") as handle:
-        handle.write(data)
-    os.replace(temp, target)
+    os.replace(part, target)
 
     POOL.record(
         conn,
         url,
         rel_path,
         "",
-        len(data),
+        size,
         "ok",
         db.now_ms(),
-        total_bytes=len(data),
+        total_bytes=size,
     )
     conn.commit()
     # The file just written is the one the caller is about to play (or the
@@ -378,9 +469,13 @@ def download(conn, payload, plugin_dir, on_progress=None):
     }
 
 
-def _record_error(conn, url, message, now):
-    """Keeps a failed preview out of the way for an hour."""
-    POOL.record(conn, url, "", "", 0, "error", now, error=message)
+def _record_error(conn, url, message, now, size=0):
+    """Keeps a failed preview out of the way for an hour.
+
+    `size` is what the partial file already holds, so a forced retry (or one
+    after the hour) resumes instead of starting over.
+    """
+    POOL.record(conn, url, "", "", size, "error", now, error=message)
     conn.commit()
 
 
@@ -389,6 +484,20 @@ def stats(conn, budget_mb=None):
     return POOL.stats(conn, budget_mb)
 
 
+def _clear_parts(plugin_dir):
+    """Removes partial transfers the ledger does not name."""
+    directory = os.path.join(plugin_dir, "assets", "cache", "trailers")
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return
+    for name in names:
+        if name.endswith(".part"):
+            _remove(os.path.join(directory, name))
+
+
 def clear(conn, plugin_dir):
-    """Deletes every trailer file and ledger row; returns the row count."""
-    return POOL.clear(conn, plugin_dir)
+    """Deletes every trailer file, partial transfer and ledger row."""
+    removed = POOL.clear(conn, plugin_dir)
+    _clear_parts(plugin_dir)
+    return removed

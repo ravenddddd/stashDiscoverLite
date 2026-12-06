@@ -627,7 +627,8 @@ async function trailerBudgetMb(): Promise<number> {
 export async function ensureTrailer(
   endpoint: string,
   sceneId: string,
-  url?: string
+  url?: string,
+  force = false
 ): Promise<TrailerResult> {
   return runPluginOp<TrailerResult>({
     mode: "store",
@@ -637,6 +638,7 @@ export async function ensureTrailer(
       scene_id: sceneId,
       url,
       cache_mb: await trailerBudgetMb(),
+      force,
     },
   });
 }
@@ -652,13 +654,15 @@ export async function ensureTrailer(
 export async function downloadTrailer(
   endpoint: string,
   sceneId: string,
-  url: string
+  url: string,
+  force = false
 ): Promise<string | null> {
   return runPluginTask("Trailer", {
     endpoint,
     scene_id: sceneId,
     url,
     cache_mb: await trailerBudgetMb(),
+    force,
   });
 }
 
