@@ -116,9 +116,7 @@
   "dp.download.mappingMissing": "このポリシーにはパス対応がありません。取り込みは「ライブラリ内にない」で失敗します。",
   "dp.download.mode": "モード",
   "dp.download.name": "名前",
-  "dp.download.previewFlag": "{label}：{value}",
   "dp.download.previewFlags": "パラメータ",
-  "dp.download.previewSeparator": "、",
   "dp.download.pushHint": "このダウンロードで使うポリシー。",
   "dp.download.pushTitle": "ダウンロード",
   "dp.download.sequential": "順次ダウンロード",
@@ -287,6 +285,8 @@
   "sdl.filter.state.clear": "クリア",
   "sdl.filter.state.keep": "変更しない",
   // Relative ages shared by the settings page and the panel.
+  "sdl.general.joiner": "、",
+  "sdl.general.labelValue": "{label}：{value}",
   "sdl.general.time.justNow": "たった今",
   "sdl.general.time.never": "なし",
   // The card ribbon editor: the priority list and the label each status wears.
@@ -471,7 +471,6 @@
   "sdl.settings.plugin.favorites.confirm": "{n} 件を購読",
   "sdl.settings.plugin.favorites.done": "{parts}を購読しました",
   "sdl.settings.plugin.favorites.done.item": "{name} {n} 件",
-  "sdl.settings.plugin.favorites.done.joiner": "、",
   "sdl.settings.plugin.favorites.hint": "Stash でお気に入りにした出演者・スタジオ・タグをまとめて購読にします。",
   "sdl.settings.plugin.favorites.intro": "選択した種類のお気に入りを「購読」に設定します。無視済みのものはスキップします。",
   "sdl.settings.plugin.favorites.summary": "{n} 件お気に入り",
@@ -501,7 +500,6 @@
   "sdl.settings.plugin.source.state.unsupported": "非対応",
   // The probe tooltip: one label per line, with the line format as the
   // group's base key.
-  "sdl.settings.plugin.source.tip": "{label}：{value}",
   "sdl.settings.plugin.source.tip.build": "ビルド",
   "sdl.settings.plugin.source.tip.reason": "理由",
   "sdl.settings.plugin.source.tip.status": "状態",

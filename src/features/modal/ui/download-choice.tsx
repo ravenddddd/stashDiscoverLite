@@ -56,7 +56,7 @@ function previewRows(
   // Every switch states its own value: a push that will be added paused must
   // not read the same as one with no flags at all.
   const flagWords = (label: string, on: boolean): string =>
-    t("dp.download.previewFlag", {
+    t("sdl.general.labelValue", {
       label,
       value: tn(on ? "true" : "false"),
     });
@@ -77,10 +77,7 @@ function previewRows(
           defaultPath ||
           t("dp.download.downloadDirHint"),
     ],
-    [
-      t("dp.download.previewFlags"),
-      flags.join(t("dp.download.previewSeparator")),
-    ],
+    [t("dp.download.previewFlags"), flags.join(t("sdl.general.joiner"))],
   ];
   // An empty row says nothing the reader needs before a push; the downloader
   // shows the labels it actually got.

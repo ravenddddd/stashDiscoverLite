@@ -116,9 +116,7 @@
   "dp.download.mappingMissing": "这个策略没有路径映射：导入会以「不在收藏库路径内」失败。",
   "dp.download.mode": "模式",
   "dp.download.name": "名称",
-  "dp.download.previewFlag": "{label}：{value}",
   "dp.download.previewFlags": "参数",
-  "dp.download.previewSeparator": "，",
   "dp.download.pushHint": "选择这次下载使用的策略。",
   "dp.download.pushTitle": "下载",
   "dp.download.sequential": "顺序下载",
@@ -287,6 +285,8 @@
   "sdl.filter.state.clear": "清除",
   "sdl.filter.state.keep": "保持不变",
   // Relative ages shared by the settings page and the panel.
+  "sdl.general.joiner": "、",
+  "sdl.general.labelValue": "{label}：{value}",
   "sdl.general.time.justNow": "刚刚",
   "sdl.general.time.never": "从未",
   // The card ribbon editor: the priority list and the label each status wears.
@@ -471,7 +471,6 @@
   "sdl.settings.plugin.favorites.confirm": "订阅 {n} 个",
   "sdl.settings.plugin.favorites.done": "已订阅{parts}",
   "sdl.settings.plugin.favorites.done.item": "{name} {n} 个",
-  "sdl.settings.plugin.favorites.done.joiner": "、",
   "sdl.settings.plugin.favorites.hint": "把在 Stash 中收藏的演员、工作室或标签一键设为订阅。",
   "sdl.settings.plugin.favorites.intro": "把所勾选类别中已收藏的实体设为订阅，已被忽略的实体会被跳过。",
   "sdl.settings.plugin.favorites.summary": "{n} 个已收藏",
@@ -501,7 +500,6 @@
   "sdl.settings.plugin.source.state.unsupported": "不支持",
   // The probe tooltip: one label per line, with the line format as the
   // group's base key.
-  "sdl.settings.plugin.source.tip": "{label}：{value}",
   "sdl.settings.plugin.source.tip.build": "构建",
   "sdl.settings.plugin.source.tip.reason": "原因",
   "sdl.settings.plugin.source.tip.status": "状态",

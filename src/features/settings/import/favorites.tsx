@@ -205,7 +205,7 @@ export function favoriteDoneText(result: ImportFavoritesResult): string {
     });
   });
   return t("sdl.settings.plugin.favorites.done", {
-    parts: parts.join(t("sdl.settings.plugin.favorites.done.joiner")),
+    parts: parts.join(t("sdl.general.joiner")),
   });
 }
 

@@ -94,7 +94,7 @@ function statusLabel(box: SourceBox | undefined): string {
 
 /** One `label: value` line, with the locale's own separator. */
 function tipLine(label: string, value: string): string {
-  return t("sdl.settings.plugin.source.tip", { label, value });
+  return t("sdl.general.labelValue", { label, value });
 }
 
 /**

@@ -120,9 +120,7 @@
   "dp.download.mappingMissing": "This policy has no path mapping: the import will fail as not in the library.",
   "dp.download.mode": "Mode",
   "dp.download.name": "Name",
-  "dp.download.previewFlag": "{label}: {value}",
   "dp.download.previewFlags": "Parameters",
-  "dp.download.previewSeparator": ", ",
   "dp.download.pushHint": "The policy this download uses.",
   "dp.download.pushTitle": "Download",
   "dp.download.sequential": "Sequential download",
@@ -291,6 +289,8 @@
   "sdl.filter.state.clear": "Clear",
   "sdl.filter.state.keep": "Leave unchanged",
   // Relative ages shared by the settings page and the panel.
+  "sdl.general.joiner": ", ",
+  "sdl.general.labelValue": "{label}: {value}",
   "sdl.general.time.justNow": "just now",
   "sdl.general.time.never": "never",
   // The card ribbon editor: the priority list and the label each status wears.
@@ -475,7 +475,6 @@
   "sdl.settings.plugin.favorites.confirm": "Subscribe {n}",
   "sdl.settings.plugin.favorites.done": "Subscribed {parts}",
   "sdl.settings.plugin.favorites.done.item": "{n} {name}",
-  "sdl.settings.plugin.favorites.done.joiner": ", ",
   "sdl.settings.plugin.favorites.hint": "Subscribe every performer, studio or tag you have favourited in Stash, in one go.",
   "sdl.settings.plugin.favorites.intro": "Sets subscribed on the favourites of the selected kinds. Ignored entities are skipped.",
   "sdl.settings.plugin.favorites.summary": "{n} favourited",
@@ -505,7 +504,6 @@
   "sdl.settings.plugin.source.state.unsupported": "Unsupported",
   // The probe tooltip: one label per line, with the line format as the
   // group's base key.
-  "sdl.settings.plugin.source.tip": "{label}: {value}",
   "sdl.settings.plugin.source.tip.build": "Build",
   "sdl.settings.plugin.source.tip.reason": "Reason",
   "sdl.settings.plugin.source.tip.status": "Status",
