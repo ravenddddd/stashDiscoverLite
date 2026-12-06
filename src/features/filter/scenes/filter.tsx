@@ -5,14 +5,15 @@
  * hands this hook the criteria model plus the endpoint its rows come from.
  * What comes back is everything the ported native stack needs: the toolbar's
  * filter button, the chips row, the dialog, and the sidebar's content and
- * visibility. The chrome itself lives in `filter-kit`; this module supplies
- * the scenes-specific sidebar body and the entity pickers.
+ * visibility. The chrome itself lives in `../kit`, the sidebar body in
+ * `./sidebar`, and the sections in `../sections` and the native ports.
  *
  * The model is the ported `ListFilterModel`, so a criterion has one
  * representation on screen and in the request (`makeFilter()`), whether it
  * was chosen in the dialog or in a sidebar section.
  */
-import { entityResults, SceneFilterSections } from "./sidebar";
+import { SceneFilterSections } from "./sidebar";
+import { entityResults } from "../sections";
 import { sceneFilterOptions } from "./model";
 import type { SceneFilterHost } from "../host";
 import { type FilterKit, useFilterKit } from "../kit";
@@ -22,14 +23,7 @@ import { React } from "@/native/stash";
 /** The criteria this plugin adds to Stash's scene set, marked in the dialog. */
 const PLUGIN_CRITERIA = new Set(["released", "scene_state"]);
 
-export type SceneFilterProps = SceneFilterHost & {
-  /**
-   * Draw the release window and the scene state as sidebar sections. Every
-   * list that carries both as criteria sets it: the Discover scenes lists,
-   * the entity pages and the injected entity tab.
-   */
-  withSceneSets?: boolean;
-};
+export type SceneFilterProps = SceneFilterHost;
 
 export type SceneFilterKit = FilterKit;
 
@@ -47,7 +41,6 @@ export function useSceneFilter(props: SceneFilterProps): SceneFilterKit {
         endpoint={props.endpoint}
         scope={props.scope}
         options={sceneFilterOptions(filter)}
-        withSceneSets={props.withSceneSets}
       />
     ),
   });

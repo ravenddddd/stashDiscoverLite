@@ -12,8 +12,6 @@
 import {
   BooleanCriterionOption,
   CountryCriterionOption,
-  Criterion,
-  CriterionOption,
   createDateCriterionOption,
   createNullableNumberCriterionOption,
   createNumberCriterionOption,
@@ -22,8 +20,8 @@ import {
   ModifierCriterionOption,
   MultiStringCriterion,
 } from "@/native/filter/criterion";
-import { STATE_VALUES, type StateSelection } from "../state/model";
-import { stateSelectionLabel } from "../state/tags";
+import { StatusCriterionOption } from "../state/model";
+export { StatusCriterion } from "../state/model";
 import { tn } from "@/lib/i18n";
 import { ListFilterModel } from "@/native/filter/filter";
 import { ListFilterOptions } from "@/native/filter/filter-options";
@@ -37,6 +35,12 @@ import {
   allowedGenders,
   type PerformerGender,
 } from "@/config/performer-filter";
+import {
+  multiValuesOf,
+  setMultiValues,
+  setReleasedValues,
+  setSceneStateValues,
+} from "../criteria";
 
 /**
  * Stash's gender spellings, exactly as its own filter shows them.
@@ -72,7 +76,7 @@ const GENDER_DISPLAY = Object.fromEntries(
 ) as Record<string, string>;
 
 /** The display string for an enum spelling (the saved preference's values). */
-export function genderDisplay(enumValue: string): string {
+function genderDisplay(enumValue: string): string {
   return GENDER_DISPLAY[enumValue] ?? enumValue;
 }
 
@@ -115,14 +119,14 @@ export function genderValueLabel(value: string): string {
  * The gender criterion. Its value stays the display string (the wire and the
  * backend normalize it), but the chip reads the host's gender words.
  */
-export class GenderCriterion extends MultiStringCriterion {
+class GenderCriterion extends MultiStringCriterion {
   protected getLabelValue(_intl: CriterionIntl): string {
     return this.value.map(genderValueLabel).join(", ");
   }
 }
 
 /** Stash's gender criterion: a value list with include/exclude/null. */
-export const GenderCriterionOption = new ModifierCriterionOption({
+const GenderCriterionOption = new ModifierCriterionOption({
   messageID: "gender",
   type: "gender",
   modifierOptions: [
@@ -143,10 +147,10 @@ export const GenderCriterionOption = new ModifierCriterionOption({
  * not an attribute of the performer row. The library switch is a set of the
  * same shape but a performer's own answers (in the library or not).
  */
-export const LIBRARY_VALUES = ["local", "remote"] as const;
+const LIBRARY_VALUES = ["local", "remote"] as const;
 
 /** The library switch as the same kind of set: local, remote, or both. */
-export const PerformerLibraryCriterionOption = new ModifierCriterionOption({
+const PerformerLibraryCriterionOption = new ModifierCriterionOption({
   messageID: "sdl.filter.library",
   ownLabel: "sdl.filter.library",
   type: "library",
@@ -159,91 +163,6 @@ export const PerformerLibraryCriterionOption = new ModifierCriterionOption({
   },
   makeCriterion: (option) =>
     new MultiStringCriterion(option as ModifierCriterionOption),
-});
-
-/**
- * The state field as a criterion, with the same selection the injected filter
- * writes into native Stash: a presence question ((Any)/(None)) or values to
- * include and exclude, anded together. The chip and the card's rows are the
- * injected field's own wording and markup, so the two surfaces cannot teach
- * two different vocabularies.
- */
-export class StatusCriterion extends Criterion {
-  public selection: StateSelection = {
-    modifier: "",
-    included: [],
-    excluded: [],
-  };
-
-  protected cloneValues(): void {
-    this.selection = {
-      modifier: this.selection.modifier,
-      included: [...this.selection.included],
-      excluded: [...this.selection.excluded],
-    };
-  }
-
-  public isValid(): boolean {
-    const selection = this.selection;
-    return !!(
-      selection.modifier ||
-      selection.included.length ||
-      selection.excluded.length
-    );
-  }
-
-  public getLabel(_intl: CriterionIntl): string {
-    return stateSelectionLabel(this.selection);
-  }
-
-  public toQueryParams(): Record<string, unknown> {
-    return {
-      type: this.criterionOption.type,
-      modifier: this.selection.modifier,
-      included: [...this.selection.included],
-      excluded: [...this.selection.excluded],
-    };
-  }
-
-  public fromDecodedParams(input: unknown): void {
-    const decoded = (input ?? {}) as {
-      modifier?: unknown;
-      included?: unknown;
-      excluded?: unknown;
-    };
-    const values = (raw: unknown): string[] =>
-      Array.isArray(raw)
-        ? raw
-            .map(String)
-            .filter((value) =>
-              STATE_VALUES.includes(value as (typeof STATE_VALUES)[number])
-            )
-        : [];
-    const included = values(decoded.included);
-    this.selection = {
-      modifier:
-        decoded.modifier === "any" || decoded.modifier === "none"
-          ? decoded.modifier
-          : "",
-      included,
-      excluded: values(decoded.excluded),
-    };
-  }
-
-  public applyToCriterionInput(input: Record<string, unknown>): void {
-    input[this.criterionOption.type] = {
-      modifier: this.selection.modifier,
-      value: [...this.selection.included],
-      excluded: [...this.selection.excluded],
-    };
-  }
-}
-
-export const StatusCriterionOption = new CriterionOption({
-  type: "status",
-  messageID: "sdl.filter.state",
-  ownLabel: "sdl.filter.state",
-  makeCriterion: (option) => new StatusCriterion(option),
 });
 
 /**
@@ -388,45 +307,6 @@ export function defaultPerformerCriteria(
   model = setSceneStateValues(model, [options.sceneState ?? "normal"]);
   return splitPerformerFilter(model).criteria;
 }
-
-/**
- * The performers list's criteria with the page-layer window and state applied,
- * keeping every other criterion. The page's setters re-read the list, and
- * this is where its model picks up the same choices.
- */
-export function performerSceneCriteria(
-  criteria: readonly string[],
-  includeUpcoming: boolean,
-  sceneState: string
-): string[] {
-  let model = performerFilterFromPage({
-    criteria,
-    search: "",
-  });
-  model = setReleasedValues(model, includeUpcoming ? [] : ["released"]);
-  model = setSceneStateValues(model, [sceneState]);
-  return splitPerformerFilter(model).criteria;
-}
-
-/**
- * The multi-value read/write pair is shared with the scenes lists (see
- * `./criteria`); the performer filter re-exports it so its own
- * callers keep one import.
- */
-import {
-  multiValuesOf,
-  setMultiValues,
-  setReleasedValues,
-  setSceneStateValues,
-} from "../criteria";
-export {
-  multiValuesOf,
-  setMultiValues,
-  releasedValuesOf,
-  setReleasedValues,
-  sceneStateValuesOf,
-  setSceneStateValues,
-} from "../criteria";
 
 /** The model with the library criterion set from the quick button. */
 export function setLibraryFilter(

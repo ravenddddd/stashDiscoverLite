@@ -129,7 +129,6 @@ export function TabPane(): unknown {
     filter,
     total: footer.total,
     apply: (next) => void applySceneFilter(next),
-    withSceneSets: true,
     // The tab lists one entity's filmography: the pickers offer the studios,
     // performers and tags of those rows, the way native's do. The id has to
     // be the *box* id — `performerId` is the local one this page was opened

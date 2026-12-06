@@ -2,23 +2,25 @@
  * The performers view's filter kit.
  *
  * The dialog, chips, sidebar shell and criterion editors are the scenes
- * page's (`@/native/filter` and `../kit`); this module adds the
- * performer sidebar section. The gender criterion is Stash's own option
+ * page's (`@/native/filter` and `../kit`); this module composes the
+ * performer sidebar's sections. The gender criterion is Stash's own option
  * list, so the section is the native `SidebarListFilter`: pick values to
  * include, with (any)/(none) for the null modifiers.
  */
-import { criterionName } from "@/native/filter/criterion";
-import type { Criterion } from "@/native/filter/criterion";
-import { MultiStringCriterion } from "@/native/filter/criterion";
+import {
+  type Criterion,
+  type CriterionOption,
+  type ModifierCriterionOption,
+  MultiStringCriterion,
+} from "@/native/filter/criterion";
+import { SidebarBooleanFilter } from "@/native/filter/BooleanFilter";
+import { SidebarAgeFilter } from "@/native/filter/SidebarAgeFilter";
+import { SidebarOptionFilter } from "@/native/filter/OptionFilter";
 import { ModifierSelectorButtons } from "@/native/filter/ModifierSelect";
 import type { ListFilterModel } from "@/native/filter/filter";
-import {
-  SidebarListFilter,
-  type Option,
-} from "@/native/filter/SidebarListFilter";
 import { CriterionModifier } from "@/native/filter/types";
 // biome-ignore lint/correctness/noUnusedImports: JSX needs React in scope.
-import { FormCheck, React, useIntl } from "@/native/stash";
+import { FormCheck, React } from "@/native/stash";
 import { type FilterKit, useFilterKit } from "../kit";
 import {
   GENDER_VALUES,
@@ -28,12 +30,18 @@ import {
 } from "./model";
 import { DialogRows } from "../state/chooser";
 import {
-  AgeSection,
-  FavouriteSection,
   ReleasedSection,
   SceneStateSection,
   StatusSection,
-} from "./sidebar";
+} from "../criterion-sections";
+
+function optionOf(type: string): CriterionOption {
+  const option = PerformerListFilterOptions.criterionOptions.find(
+    (candidate) => candidate.type === type
+  );
+  if (!option) throw new Error(`performers filter has no ${type} criterion`);
+  return option;
+}
 
 /** No criterion here carries an entity picker; the dialog never asks. */
 const noEntityResults = () => () => ({
@@ -103,88 +111,6 @@ export function usePerformerFilter(props: {
   /** The list's rows are all library records; the library switch is moot. */
   libraryLocked?: boolean;
 }): PerformerFilterKit {
-  const intl = useIntl();
-  const genderOption = PerformerListFilterOptions.criterionOptions.find(
-    (option) => option.type === "gender"
-  );
-  const genderCriterion = props.filter.criteria.find(
-    (criterion) => criterion.criterionOption.type === "gender"
-  ) as MultiStringCriterion | undefined;
-  const values = new Set(genderCriterion?.value ?? []);
-  // Stash's own gender list: the values are its display strings, not a
-  // plugin catalog.
-  const options: Option[] = GENDER_VALUES.map((value) => ({
-    id: value,
-    label: genderValueLabel(value),
-  }));
-  const anyOption: Option = {
-    id: "any",
-    className: "modifier-object",
-    label: `(${intl.formatMessage({ id: "criterion_modifier_values.any" })})`,
-  };
-  const noneOption: Option = {
-    id: "none",
-    className: "modifier-object",
-    label: `(${intl.formatMessage({ id: "criterion_modifier_values.none" })})`,
-  };
-  const isNull = genderCriterion?.modifier === CriterionModifier.IsNull;
-  const isNotNull = genderCriterion?.modifier === CriterionModifier.NotNull;
-  // The chosen modifier sits in the selected list (with its check); the
-  // candidates offer the values, and the two null modifiers only while no
-  // value is selected — Stash's own `getModifierCandidates` rule.
-  const selected = isNull
-    ? [noneOption]
-    : isNotNull
-      ? [anyOption]
-      : options.filter((option) => values.has(option.id));
-  const modifierCandidates =
-    isNull || isNotNull || values.size > 0 ? [] : [anyOption, noneOption];
-  const candidates = options.filter((option) => !values.has(option.id));
-
-  function writeGender(modifier: CriterionModifier, list: string[]): void {
-    const next = props.filter.clone();
-    const criterion = (next.makeCriterion("gender") ??
-      genderOption?.makeCriterion()) as MultiStringCriterion;
-    if (!criterion) return;
-    criterion.modifier = modifier;
-    criterion.value = list;
-    props.onApply(next.replaceCriteria("gender", [criterion]));
-  }
-
-  function onSelect(item: Option): void {
-    if (item.id === "any" || item.id === "none") {
-      writeGender(
-        item.id === "any"
-          ? CriterionModifier.NotNull
-          : CriterionModifier.IsNull,
-        []
-      );
-      return;
-    }
-    writeGender(CriterionModifier.Includes, [...values, item.id]);
-  }
-
-  function onUnselect(item: Option): void {
-    if (item.id === "any" || item.id === "none") {
-      props.onApply(props.filter.removeCriterion("gender"));
-      return;
-    }
-    const next = [...values].filter((value) => value !== item.id);
-    if (next.length === 0) {
-      if (
-        genderCriterion &&
-        (genderCriterion.modifier === CriterionModifier.IsNull ||
-          genderCriterion.modifier === CriterionModifier.NotNull)
-      ) {
-        writeGender(genderCriterion.modifier, []);
-      } else {
-        props.onApply(props.filter.removeCriterion("gender"));
-      }
-      return;
-    }
-    writeGender(CriterionModifier.Includes, next);
-  }
-
   /** The state card's rows, the same ones the injected filter draws. */
   function renderCriterion(
     criterion: Criterion,
@@ -224,18 +150,24 @@ export function usePerformerFilter(props: {
         <ReleasedSection filter={filter} setFilter={setFilter} />
         <StatusSection filter={filter} setFilter={setFilter} />
         <SceneStateSection filter={filter} setFilter={setFilter} />
-        <FavouriteSection filter={filter} setFilter={setFilter} />
-        <SidebarListFilter
-          title={genderOption ? criterionName(intl, genderOption) : ""}
-          selected={selected}
-          candidates={candidates}
-          modifierCandidates={modifierCandidates}
-          singleValue
-          onSelect={(item) => onSelect(item)}
-          onUnselect={(item) => onUnselect(item)}
+        <SidebarBooleanFilter
+          option={optionOf("filter_favorites")}
+          filter={filter}
+          setFilter={setFilter}
+          sectionID="favourite"
+        />
+        <SidebarOptionFilter
+          option={optionOf("gender") as ModifierCriterionOption}
+          labelOf={genderValueLabel}
+          filter={filter}
+          setFilter={setFilter}
           sectionID="gender"
         />
-        <AgeSection filter={filter} setFilter={setFilter} />
+        <SidebarAgeFilter
+          option={optionOf("age")}
+          filter={filter}
+          setFilter={setFilter}
+        />
       </>
     ),
   });

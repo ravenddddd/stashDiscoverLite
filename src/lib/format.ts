@@ -1,7 +1,8 @@
 /**
- * The two formatters used from more than one feature: the scene card and the
- * scene modal both print a duration, and the modal merges its image URLs.
- * Everything else that lived here was reachable only from its own test.
+ * Formatters shared by more than one surface: the card's duration, the
+ * duration filter's unit strings, the input's timestamp spelling, and the
+ * modal's URL dedupe. The two TextUtils functions are ports of Stash's own,
+ * so the ported widgets read the same spellings they were written against.
  */
 import { pad } from "./dates";
 
@@ -18,6 +19,44 @@ export function formatDuration(seconds: number): string {
 /** Exact-string dedupe, order preserved; empty entries dropped. */
 export function dedupeUrls(urls: string[]): string[] {
   return [...new Set(urls.filter(Boolean))];
+}
+
+const DURATION_UNITS = [
+  { secs: 1, short: "s" },
+  { secs: 60, short: "m" },
+  { secs: 60 * 60, short: "h" },
+  { secs: 60 * 60 * 24, short: "D" },
+  { secs: 60 * 60 * 24 * 7, short: "W" },
+  { secs: 60 * 60 * 24 * 30, short: "M" },
+  { secs: 60 * 60 * 24 * 365, short: "Y" },
+] as const;
+
+/**
+ * `1h 30m`-style units, Stash's `TextUtils.secondsAsTimeString`.
+ *
+ * The largest non-zero units first, at most `maxUnitCount` of them; invalid
+ * input answers `0s`. The duration filter's fields read this, as native's do.
+ */
+export function secondsAsTimeString(
+  secondsInput: number,
+  maxUnitCount = 2
+): string {
+  if (
+    Number.isNaN(parseFloat(String(secondsInput))) ||
+    !Number.isFinite(secondsInput)
+  ) {
+    return "0s";
+  }
+  let remaining = secondsInput;
+  const parts: string[] = [];
+  for (const unit of [...DURATION_UNITS].reverse()) {
+    const count = Math.floor(remaining / unit.secs);
+    if (count !== 0) {
+      remaining %= unit.secs;
+      parts.push(`${count}${unit.short}`);
+    }
+  }
+  return parts.slice(0, maxUnitCount).join(" ");
 }
 
 /**

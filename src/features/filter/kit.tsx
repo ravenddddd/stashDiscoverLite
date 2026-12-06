@@ -16,8 +16,11 @@ import { FilterButton } from "@/native/filter/FilterButton";
 import { FilterTags } from "@/native/filter/FilterTags";
 import type { ListFilterModel } from "@/native/filter/filter";
 import { Sidebar } from "@/native/Sidebar";
-import { faSatelliteDish, Icon, React } from "@/native/stash";
-import { SceneFilterFooter, SceneFilterHeader } from "./sidebar-chrome";
+import { Button, faSatelliteDish, Icon, React, useIntl } from "@/native/stash";
+import {
+  FilteredSidebarHeader,
+  useFilteredSidebarKeybinds,
+} from "@/native/filter/FilterSidebar";
 
 /** Everything a list's toolbar, chips, dialog and sidebar draw. */
 export interface FilterKit {
@@ -70,6 +73,8 @@ export function useFilterKit(options: FilterKitOptions): FilterKit {
   const [editing, setEditing] = React.useState<string | null | undefined>(
     undefined
   );
+  const intl = useIntl();
+  useFilteredSidebarKeybinds({ showSidebar, setShowSidebar });
 
   const openDialog = React.useCallback((criterionType?: string) => {
     setEditing(criterionType ?? null);
@@ -100,16 +105,24 @@ export function useFilterKit(options: FilterKitOptions): FilterKit {
 
   const sidebar = (
     <Sidebar hide={!showSidebar} onHide={() => setShowSidebar(false)}>
-      <SceneFilterHeader
+      <FilteredSidebarHeader
+        sidebarOpen={showSidebar}
+        showEditFilter={() => openDialog()}
         filter={options.filter}
         setFilter={apply}
-        onEditFilter={() => openDialog()}
       />
       {options.sections(options.filter, apply)}
-      <SceneFilterFooter
-        total={options.total}
-        onClose={() => setShowSidebar(false)}
-      />
+      <div className="sidebar-footer">
+        <Button
+          className="sidebar-close-button"
+          onClick={() => setShowSidebar(false)}
+        >
+          {intl.formatMessage(
+            { id: "actions.show_count_results" },
+            { count: options.total }
+          )}
+        </Button>
+      </div>
     </Sidebar>
   );
 

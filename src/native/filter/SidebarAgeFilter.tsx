@@ -1,164 +1,24 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
+// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
- * The performer sidebar's sections, drawn the way native Stash draws them.
+ * Copied from Stash, ui/v2.5/src/components/List/Filters/SidebarAgeFilter.tsx
+ * Revision: 9e9ad972643320e737c711884f10e4285f0f3a88 (2026-10-26)
+ * Licence: AGPL-3.0 (see LICENSE / NOTICE).
  *
- * Status is the injected state filter's own row list (`ChosenRows` and
- * `CandidateRows`), favourite is the native `SidebarBooleanFilter`'s two
- * rows, and age is the native `SidebarAgeFilter`'s presets and double-range
- * slider. Each section reads and writes the same `ListFilterModel` the dialog
- * edits, so a change made in one place is the change made in the other.
+ * Adaptations: imports from ../stash, ../DoubleRangeInput and the local
+ * criterion types; props are typed plainly; the option is required because
+ * the performer model owns it; the title falls back to the criterion's own
+ * name, which is how the plugin's sidebar drew it.
  */
 import {
-  BooleanCriterion,
   criterionName,
   type CriterionOption,
   NumberCriterion,
-} from "@/native/filter/criterion";
-import type { ListFilterModel } from "@/native/filter/filter";
-import {
-  SidebarListFilter,
-  type Option,
-} from "@/native/filter/SidebarListFilter";
-import { CriterionModifier } from "@/native/filter/types";
-import { DoubleRangeInput } from "@/native/DoubleRangeInput";
-import { SidebarSection } from "@/native/Sidebar";
-import {
-  faSatelliteDish,
-  Icon,
-  React,
-  useDebounce,
-  useIntl,
-} from "@/native/stash";
-import { t } from "@/lib/i18n";
-import { CandidateRows, ChosenRows } from "../state/chooser";
-import type { StateSelection } from "../state/model";
-import { PerformerListFilterOptions, StatusCriterion } from "./model";
-
-const EMPTY_SELECTION: StateSelection = {
-  modifier: "",
-  included: [],
-  excluded: [],
-};
-
-function optionOf(type: string): CriterionOption {
-  const option = PerformerListFilterOptions.criterionOptions.find(
-    (candidate) => candidate.type === type
-  );
-  if (!option) throw new Error(`performers filter has no ${type} criterion`);
-  return option;
-}
-
-/** The state field's section: the injected filter's rows, in the sidebar. */
-export function StatusSection(props: {
-  filter: ListFilterModel;
-  setFilter: (filter: ListFilterModel) => void;
-}): unknown {
-  const criterion = props.filter.criteriaFor("status")[0] as
-    | StatusCriterion
-    | undefined;
-  const selection = criterion?.selection ?? EMPTY_SELECTION;
-
-  function onChange(next: StateSelection): void {
-    const current = props.filter.criteriaFor("status")[0] as
-      | StatusCriterion
-      | undefined;
-    if (
-      !next.modifier &&
-      next.included.length === 0 &&
-      next.excluded.length === 0
-    ) {
-      props.setFilter(props.filter.removeCriterion("status"));
-      return;
-    }
-    const target = current
-      ? (current.clone() as StatusCriterion)
-      : (props.filter.makeCriterion("status") as StatusCriterion);
-    target.selection = next;
-    props.setFilter(props.filter.replaceCriteria("status", [target]));
-  }
-
-  return (
-    <SidebarSection
-      className="sidebar-list-filter"
-      sectionID="status"
-      text={
-        <>
-          <span>{t("sdl.filter.state")}</span>
-          <Icon className="sdl-sidebar-mark" icon={faSatelliteDish} />
-        </>
-      }
-      outsideCollapse={<ChosenRows selection={selection} onChange={onChange} />}
-    >
-      <div className="queryable-candidate-list">
-        <CandidateRows selection={selection} onChange={onChange} />
-      </div>
-    </SidebarSection>
-  );
-}
-
-/**
- * The scene-set sections are the shared ones the scenes list draws; the
- * performers model carries the same two options, so the sidebar reads them
- * from its own model without a second implementation.
- */
-export {
-  ReleasedSection,
-  SceneStateSection,
-} from "../sections";
-
-/** The favourite field's section: native `SidebarBooleanFilter`. */
-export function FavouriteSection(props: {
-  filter: ListFilterModel;
-  setFilter: (filter: ListFilterModel) => void;
-}): unknown {
-  const intl = useIntl();
-  const option = optionOf("filter_favorites");
-  const criterion = props.filter.criteriaFor(option.type)[0] as
-    | BooleanCriterion
-    | undefined;
-
-  const trueOption: Option = {
-    id: "true",
-    label: intl.formatMessage({ id: "true" }),
-  };
-  const falseOption: Option = {
-    id: "false",
-    label: intl.formatMessage({ id: "false" }),
-  };
-  const selected =
-    criterion?.value === "true"
-      ? [trueOption]
-      : criterion?.value === "false"
-        ? [falseOption]
-        : [];
-  const candidates = [trueOption, falseOption].filter(
-    (option) => !selected.some((one) => one.id === option.id)
-  );
-
-  function onSelect(item: Option): void {
-    const next = criterion
-      ? criterion.clone()
-      : (option.makeCriterion() as BooleanCriterion);
-    next.value = item.id;
-    props.setFilter(props.filter.replaceCriteria(option.type, [next]));
-  }
-
-  function onUnselect(): void {
-    props.setFilter(props.filter.removeCriterion(option.type));
-  }
-
-  return (
-    <SidebarListFilter
-      title={criterionName(intl, option)}
-      selected={selected}
-      candidates={candidates}
-      singleValue
-      onSelect={onSelect}
-      onUnselect={onUnselect}
-      sectionID="favourite"
-    />
-  );
-}
+} from "./criterion";
+import type { ListFilterModel } from "./filter";
+import { SidebarListFilter, type Option } from "./SidebarListFilter";
+import { CriterionModifier } from "./types";
+import { DoubleRangeInput } from "../DoubleRangeInput";
+import { React, useDebounce, useIntl } from "../stash";
 
 const AGE_PRESETS = [
   { id: "18-25", label: "18-25", min: 18, max: 25 },
@@ -171,13 +31,15 @@ const AGE_PRESETS = [
 const MAX_AGE = 60;
 const MAX_LABEL = "60+";
 
-/** The age field's section: native `SidebarAgeFilter`. */
-export function AgeSection(props: {
+export function SidebarAgeFilter(props: {
+  option: CriterionOption;
+  title?: unknown;
+  sectionID?: string;
   filter: ListFilterModel;
   setFilter: (filter: ListFilterModel) => void;
 }): unknown {
   const intl = useIntl();
-  const option = optionOf("age");
+  const option = props.option;
   const criteria = props.filter.criteriaFor(option.type) as NumberCriterion[];
   const criterion = criteria.length > 0 ? criteria[0] : null;
 
@@ -390,7 +252,7 @@ export function AgeSection(props: {
 
   return (
     <SidebarListFilter
-      title={criterionName(intl, option)}
+      title={props.title ?? criterionName(intl, option)}
       candidates={options}
       onSelect={onSelectPreset}
       onUnselect={onUnselectPreset}
@@ -400,7 +262,7 @@ export function AgeSection(props: {
       preSelected={
         selectedPreset === "custom" || selectedPreset ? customSlider : undefined
       }
-      sectionID="age"
+      sectionID={props.sectionID ?? "age"}
     />
   );
 }

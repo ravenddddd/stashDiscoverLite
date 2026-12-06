@@ -58,10 +58,12 @@ import {
   removeLibraryFilter,
   setGenderFilter,
   setLibraryFilter,
-  setReleasedValues,
-  setSceneStateValues,
   splitPerformerFilter,
 } from "@/features/filter/performers/model";
+import {
+  setReleasedValues,
+  setSceneStateValues,
+} from "@/features/filter/criteria";
 import { usePerformerFilter } from "@/features/filter/performers/filter";
 import type { ListFilterModel } from "@/native/filter/filter";
 import type { MultiStringCriterion } from "@/native/filter/criterion";

@@ -277,7 +277,6 @@ function SceneFeedList(props: {
     // feed is neither — its rows are the followed entities' scenes, and only
     // the backend can resolve who is followed.
     scope: feedScope(props.view, data as { since?: string } | undefined),
-    withSceneSets: true,
   });
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
 

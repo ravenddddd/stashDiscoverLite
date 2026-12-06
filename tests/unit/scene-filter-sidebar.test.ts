@@ -8,11 +8,17 @@
  * a fresh mount starts closed, whatever an older build left in localStorage,
  * and nothing is written back.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, render } from "@testing-library/react";
+import {
+  boundCount,
+  clearMousetrap,
+  installMousetrap,
+  pressKey,
+} from "./helpers/mousetrap";
 import { useSceneFilter, type SceneFilterKit } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
 
@@ -31,6 +37,11 @@ function Probe(): null {
   });
   return null;
 }
+
+beforeEach(() => {
+  installMousetrap();
+  clearMousetrap();
+});
 
 afterEach(() => {
   cleanup();
@@ -68,5 +79,13 @@ describe("the scene filter's sidebar", () => {
     render(React.createElement(Probe));
     act(() => kit()?.setSidebarOpen(true));
     expect(localStorage.length).toBe(0);
+  });
+
+  it("closes on Escape, as native's does", () => {
+    render(React.createElement(Probe));
+    act(() => kit()?.setSidebarOpen(true));
+    expect(boundCount("esc")).toBe(1);
+    act(() => pressKey("esc"));
+    expect(kit()?.sidebarOpen).toBe(false);
   });
 });

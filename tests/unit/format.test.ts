@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dedupeUrls, formatDuration } from "@/lib/format";
+import { dedupeUrls, formatDuration, secondsAsTimeString } from "@/lib/format";
 
 describe("formatDuration", () => {
   it("is empty for nothing to show", () => {
@@ -22,5 +22,24 @@ describe("formatDuration", () => {
 describe("dedupeUrls", () => {
   it("keeps order and exact duplicates only", () => {
     expect(dedupeUrls(["a", "b", "a", "", "A"])).toEqual(["a", "b", "A"]);
+  });
+});
+
+describe("secondsAsTimeString", () => {
+  it("names the largest units first, two by default", () => {
+    expect(secondsAsTimeString(5400)).toBe("1h 30m");
+    expect(secondsAsTimeString(300)).toBe("5m");
+    expect(secondsAsTimeString(3725)).toBe("1h 2m");
+    expect(secondsAsTimeString(59)).toBe("59s");
+  });
+
+  it("keeps only the requested number of units", () => {
+    expect(secondsAsTimeString(3725, 1)).toBe("1h");
+    expect(secondsAsTimeString(3725, 3)).toBe("1h 2m 5s");
+  });
+
+  it("answers an empty string for zero and 0s for junk", () => {
+    expect(secondsAsTimeString(0)).toBe("");
+    expect(secondsAsTimeString(Number.NaN)).toBe("0s");
   });
 });

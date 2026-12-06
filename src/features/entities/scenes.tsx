@@ -69,9 +69,6 @@ export function FilterScenes(props: {
     // studios, co-performers and tags — native scopes its own pickers the
     // same way, off the filtered result set.
     scope: entityScope(),
-    // The window and the state are criteria here too: the toolbar's two
-    // buttons, the dialog and the sidebar edit the same entries.
-    withSceneSets: true,
     // These rows are the catalog's stored read; there is no source to ask, so
     // the cache scope is not a choice (the toolbar switch says so).
   });

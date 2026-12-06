@@ -1,17 +1,14 @@
 /**
- * Criterion mutation helpers, over any list's model.
+ * Multi-value criterion helpers, over any list's model.
  *
- * Two shapes. The multi-value criteria (the release window, the scene state,
- * the library switch, the cache scope) hold a set of values, where an empty
- * set is "both" and the criterion is dropped. The object criteria
- * (performers, studios, tags) hold ids, where removing one keeps the rest and
- * the caller decides whether the criterion still holds. The performers filter
- * and the scenes lists both edit the same shapes, so the rules live here.
+ * The release window, the scene state, the library switch and the cache scope
+ * are the same shape: a set of values, where an empty set is "both" and the
+ * criterion is dropped. The performers filter and the scenes lists both edit
+ * them, so the read/write pair lives here rather than in either one. The
+ * object criteria's selection rule lives with the labeled-id port
+ * (`native/filter/LabeledIdFilter`).
  */
-import {
-  MultiStringCriterion,
-  type ObjectsCriterion,
-} from "@/native/filter/criterion";
+import { MultiStringCriterion } from "@/native/filter/criterion";
 import type { CriterionType } from "@/native/filter/types";
 import type { ListFilterModel } from "@/native/filter/filter";
 
@@ -46,19 +43,11 @@ export function setMultiValues(
   return next;
 }
 
-export function releasedValuesOf(model: ListFilterModel): string[] {
-  return multiValuesOf(model, "released");
-}
-
 export function setReleasedValues(
   model: ListFilterModel,
   values: string[]
 ): ListFilterModel {
   return setMultiValues(model, "released", values);
-}
-
-export function sceneStateValuesOf(model: ListFilterModel): string[] {
-  return multiValuesOf(model, "scene_state");
 }
 
 export function setSceneStateValues(
@@ -108,28 +97,4 @@ export function setCachedOnly(
   cached: boolean
 ): ListFilterModel {
   return setMultiValues(model, "cache", cached ? ["cached"] : []);
-}
-
-/**
- * The criterion with one selected id taken out.
- *
- * The sidebar used to drop the whole criterion when a reader unselected one of
- * several entities — the reported bug. This is that rule on its own, with no
- * React around it, so it can be pinned by a test; whether the criterion
- * survives is the caller's question (`isValid`), exactly as native splits it.
- */
-export function withoutSelection(
-  criterion: ObjectsCriterion,
-  id: string,
-  exclude: boolean
-): ObjectsCriterion {
-  const next = criterion.clone() as ObjectsCriterion;
-  if (exclude) {
-    next.value.excluded = (next.value.excluded ?? []).filter(
-      (entry) => entry.id !== id
-    );
-  } else {
-    next.value.items = next.value.items.filter((entry) => entry.id !== id);
-  }
-  return next;
 }

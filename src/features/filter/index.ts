@@ -5,13 +5,5 @@
  * helpers and the address codec all edit one `ListFilterModel`; a surface
  * imports the hook it draws and nothing else.
  */
-export type { FilterKit, FilterKitOptions } from "./kit";
-export {
-  type SceneFilterKit,
-  type SceneFilterProps,
-  useSceneFilter,
-} from "./scenes/filter";
-export {
-  type PerformerFilterKit,
-  usePerformerFilter,
-} from "./performers/filter";
+export { type SceneFilterKit, useSceneFilter } from "./scenes/filter";
+export { usePerformerFilter } from "./performers/filter";

@@ -1,6 +1,7 @@
 // biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
- * `BooleanFilter` from Stash, components/List/Filters/BooleanFilter.tsx
+ * `BooleanFilter` and `SidebarBooleanFilter` from Stash,
+ * components/List/Filters/BooleanFilter.tsx
  * Revision: 9e9ad972643320e737c711884f10e4285f0f3a88 (2026-10-26)
  * Licence: AGPL-3.0 (see LICENSE / NOTICE).
  *
@@ -8,8 +9,11 @@
  * checked value clears it, as Stash's does, so the criterion can go back to
  * "unset".
  */
-import { FormCheck, FormattedMessage, React } from "../stash";
-import type { BooleanCriterion } from "./criterion";
+import { FormCheck, FormattedMessage, React, useIntl } from "../stash";
+import { criterionName, type BooleanCriterion } from "./criterion";
+import type { CriterionOption } from "./criterion";
+import type { ListFilterModel } from "./filter";
+import { SidebarListFilter, type Option } from "./SidebarListFilter";
 
 export function BooleanFilter(props: {
   criterion: BooleanCriterion;
@@ -39,5 +43,60 @@ export function BooleanFilter(props: {
         label={<FormattedMessage id="false" />}
       />
     </div>
+  );
+}
+
+/** The boolean criterion as a sidebar list: the true / false pair. */
+export function SidebarBooleanFilter(props: {
+  title?: unknown;
+  option: CriterionOption;
+  filter: ListFilterModel;
+  setFilter: (filter: ListFilterModel) => void;
+  sectionID?: string;
+}): unknown {
+  const intl = useIntl();
+  const trueOption: Option = {
+    id: "true",
+    label: intl.formatMessage({ id: "true" }),
+  };
+  const falseOption: Option = {
+    id: "false",
+    label: intl.formatMessage({ id: "false" }),
+  };
+  const criterion = props.filter.criteriaFor(props.option.type)[0] as
+    | BooleanCriterion
+    | undefined;
+  const selected =
+    criterion?.value === "true"
+      ? [trueOption]
+      : criterion?.value === "false"
+        ? [falseOption]
+        : [];
+  const candidates = [trueOption, falseOption].filter(
+    (candidate) => !selected.some((entry) => entry.id === candidate.id)
+  );
+
+  function onSelect(item: Option): void {
+    const next = criterion
+      ? criterion.clone()
+      : (props.option.makeCriterion() as BooleanCriterion);
+    next.value = item.id;
+    props.setFilter(props.filter.replaceCriteria(props.option.type, [next]));
+  }
+
+  function onUnselect(): void {
+    props.setFilter(props.filter.removeCriterion(props.option.type));
+  }
+
+  return (
+    <SidebarListFilter
+      title={props.title ?? criterionName(intl, props.option)}
+      candidates={candidates}
+      onSelect={onSelect}
+      onUnselect={onUnselect}
+      selected={selected}
+      singleValue
+      sectionID={props.sectionID ?? props.option.type}
+    />
   );
 }

@@ -18,7 +18,13 @@
  * a click means.
  */
 import type { HistoryLike } from "@/native/stash";
+import {
+  Criterion,
+  CriterionOption as NativeCriterionOption,
+  type Intl as CriterionIntl,
+} from "@/native/filter/criterion";
 import { STATE_FIELD, type EntityState } from "@/data/state-field";
+import { stateSelectionLabel } from "./tags";
 
 /** One condition of Stash's custom-fields criterion. */
 export interface CustomFieldCondition {
@@ -306,3 +312,88 @@ export function findListFilter(node: unknown): ListFilterModel | null {
 
   return findListFilter(props.children);
 }
+
+/**
+ * The state field as a criterion, with the same selection the injected filter
+ * writes into native Stash: a presence question ((Any)/(None)) or values to
+ * include and exclude, anded together. The chip and the card's rows are the
+ * injected field's own wording and markup, so the two surfaces cannot teach
+ * two different vocabularies.
+ */
+export class StatusCriterion extends Criterion {
+  public selection: StateSelection = {
+    modifier: "",
+    included: [],
+    excluded: [],
+  };
+
+  protected cloneValues(): void {
+    this.selection = {
+      modifier: this.selection.modifier,
+      included: [...this.selection.included],
+      excluded: [...this.selection.excluded],
+    };
+  }
+
+  public isValid(): boolean {
+    const selection = this.selection;
+    return !!(
+      selection.modifier ||
+      selection.included.length ||
+      selection.excluded.length
+    );
+  }
+
+  public getLabel(_intl: CriterionIntl): string {
+    return stateSelectionLabel(this.selection);
+  }
+
+  public toQueryParams(): Record<string, unknown> {
+    return {
+      type: this.criterionOption.type,
+      modifier: this.selection.modifier,
+      included: [...this.selection.included],
+      excluded: [...this.selection.excluded],
+    };
+  }
+
+  public fromDecodedParams(input: unknown): void {
+    const decoded = (input ?? {}) as {
+      modifier?: unknown;
+      included?: unknown;
+      excluded?: unknown;
+    };
+    const values = (raw: unknown): string[] =>
+      Array.isArray(raw)
+        ? raw
+            .map(String)
+            .filter((value) =>
+              STATE_VALUES.includes(value as (typeof STATE_VALUES)[number])
+            )
+        : [];
+    const included = values(decoded.included);
+    this.selection = {
+      modifier:
+        decoded.modifier === "any" || decoded.modifier === "none"
+          ? decoded.modifier
+          : "",
+      included,
+      excluded: values(decoded.excluded),
+    };
+  }
+
+  public applyToCriterionInput(input: Record<string, unknown>): void {
+    input[this.criterionOption.type] = {
+      modifier: this.selection.modifier,
+      value: [...this.selection.included],
+      excluded: [...this.selection.excluded],
+    };
+  }
+}
+
+export const StatusCriterionOption = new NativeCriterionOption({
+  type: "status",
+  messageID: "sdl.filter.state",
+  ownLabel: "sdl.filter.state",
+  makeCriterion: (option) => new StatusCriterion(option),
+});

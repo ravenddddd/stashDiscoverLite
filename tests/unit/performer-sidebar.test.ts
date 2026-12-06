@@ -18,16 +18,25 @@ import type {
 } from "@/native/filter/criterion";
 import { CriterionModifier } from "@/native/filter/types";
 import type { ListFilterModel } from "@/native/filter/filter";
+import { SidebarBooleanFilter } from "@/native/filter/BooleanFilter";
+import { SidebarAgeFilter } from "@/native/filter/SidebarAgeFilter";
+import { StatusSection } from "@/features/filter/criterion-sections";
 import {
-  AgeSection,
-  FavouriteSection,
-  StatusSection,
-} from "@/features/filter/performers/sidebar";
-import { performerFilterFromPage } from "@/features/filter/performers/model";
+  performerFilterFromPage,
+  PerformerListFilterOptions,
+} from "@/features/filter/performers/model";
 import type { StatusCriterion } from "@/features/filter/performers/model";
 
 function model(criteria: string[] = []): ListFilterModel {
   return performerFilterFromPage({ criteria, search: "" });
+}
+
+function optionOf(type: string) {
+  const option = PerformerListFilterOptions.criterionOptions.find(
+    (candidate) => candidate.type === type
+  );
+  if (!option) throw new Error(`performers filter has no ${type} criterion`);
+  return option;
 }
 
 /**
@@ -88,8 +97,10 @@ describe("the performer sidebar's sections", () => {
     localStorage.setItem("SDL:filterSection:favourite", "1");
     let next: ListFilterModel | undefined;
     const { container } = renderTree(
-      React.createElement(FavouriteSection, {
+      React.createElement(SidebarBooleanFilter, {
+        option: optionOf("filter_favorites"),
         filter: model(),
+        sectionID: "favourite",
         setFilter: (value: ListFilterModel) => {
           next = value;
         },
@@ -107,7 +118,8 @@ describe("the performer sidebar's sections", () => {
     localStorage.setItem("SDL:filterSection:age", "1");
     let next: ListFilterModel | undefined;
     const { container } = renderTree(
-      React.createElement(AgeSection, {
+      React.createElement(SidebarAgeFilter, {
+        option: optionOf("age"),
         filter: model(),
         setFilter: (value: ListFilterModel) => {
           next = value;
@@ -137,7 +149,8 @@ describe("the age slider's state", () => {
     localStorage.setItem("SDL:filterSection:age", "1");
     const noop = (): void => undefined;
     const { container, rerender } = renderTree(
-      React.createElement(AgeSection, {
+      React.createElement(SidebarAgeFilter, {
+        option: optionOf("age"),
         filter: ageFilter(20, 40),
         setFilter: noop,
       })
@@ -153,7 +166,8 @@ describe("the age slider's state", () => {
     // The dialog (or a chip) changed the same criterion; the slider must not
     // keep the range it opened with.
     rerender(
-      React.createElement(AgeSection, {
+      React.createElement(SidebarAgeFilter, {
+        option: optionOf("age"),
         filter: ageFilter(30, 50),
         setFilter: noop,
       })

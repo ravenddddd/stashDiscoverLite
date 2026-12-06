@@ -6,12 +6,26 @@
  *
  * Adaptations: imports from ../stash; props are typed plainly; the label is
  * the option's own word rather than its raw value (Stash's options are always
- * words already) through `optionLabels`; the sidebar section is not copied —
- * the performer filter draws its gender section from the same criterion.
+ * words already) through `optionLabels`; the sidebar form keeps the same
+ * structure and takes an optional `labelOf`, because the plugin's gender
+ * values are Stash spellings whose host words live in `gender_types.*`.
  */
 import { t } from "@/lib/i18n";
-import { FormCheck, React } from "../stash";
-import type { CriterionValue, ModifierCriterion } from "./criterion";
+import { FormCheck, React, useIntl } from "../stash";
+import {
+  criterionName,
+  type CriterionValue,
+  type ModifierCriterion,
+  type ModifierCriterionOption,
+} from "./criterion";
+import type { ListFilterModel } from "./filter";
+import {
+  getModifierCandidates,
+  type ModifierValue,
+  modifierValueToModifier,
+} from "./LabeledIdFilter";
+import { SidebarListFilter, type Option } from "./SidebarListFilter";
+import { CriterionModifier } from "./types";
 
 export function OptionFilter(props: {
   criterion: ModifierCriterion<CriterionValue>;
@@ -85,5 +99,120 @@ export function OptionListFilter(props: {
         );
       })}
     </div>
+  );
+}
+
+/** A valued criterion as a sidebar list: its options plus the null modifiers. */
+export function SidebarOptionFilter(props: {
+  title?: unknown;
+  option: ModifierCriterionOption;
+  filter: ListFilterModel;
+  setFilter: (filter: ListFilterModel) => void;
+  sectionID?: string;
+  /** The host word for one option value; native uses the value itself. */
+  labelOf?: (value: string) => string;
+}): unknown {
+  const intl = useIntl();
+  const labelOf = props.labelOf ?? ((value: string) => value);
+  const criteria = props.filter.criteriaFor(props.option.type) as
+    | ModifierCriterion<string[]>[]
+    | undefined;
+  const list = criteria ?? [];
+  const criterion = list[0] ?? null;
+  const criterionOptions = (props.option.options ?? []).map(String);
+  const currentValues = list.flatMap((entry) => entry.value ?? []);
+  const hasNullModifiers =
+    props.option.modifierOptions.includes(CriterionModifier.IsNull) &&
+    props.option.modifierOptions.includes(CriterionModifier.NotNull);
+
+  const selected: Option[] = React.useMemo(() => {
+    if (!criterion) return [];
+    if (criterion.modifier === CriterionModifier.IsNull) {
+      return [
+        {
+          id: "none",
+          label: `(${intl.formatMessage({
+            id: "criterion_modifier_values.none",
+          })})`,
+        },
+      ];
+    }
+    if (criterion.modifier === CriterionModifier.NotNull) {
+      return [
+        {
+          id: "any",
+          label: `(${intl.formatMessage({
+            id: "criterion_modifier_values.any",
+          })})`,
+        },
+      ];
+    }
+    return criterionOptions
+      .filter((value) => currentValues.includes(value))
+      .map((value) => ({ id: value, label: labelOf(value) }));
+  }, [criterion, criterionOptions, currentValues, intl, labelOf]);
+
+  const modifierCandidates: Option[] = React.useMemo(() => {
+    if (!hasNullModifiers) return [];
+    return getModifierCandidates({
+      modifier: criterion?.modifier ?? props.option.defaultModifier,
+      defaultModifier: props.option.defaultModifier,
+      hasExcluded: false,
+      hasSelected: selected.length > 0,
+      singleValue: true,
+    }).map((value) => ({
+      id: value,
+      label: `(${intl.formatMessage({
+        id: `criterion_modifier_values.${value}`,
+      })})`,
+      className: "modifier-object",
+      canExclude: false,
+    }));
+  }, [criterion, hasNullModifiers, intl, props.option, selected]);
+
+  const options: Option[] = React.useMemo(
+    () => [
+      ...modifierCandidates,
+      ...criterionOptions
+        .filter((value) => !currentValues.includes(value))
+        .map((value) => ({ id: value, label: labelOf(value) })),
+    ],
+    [criterionOptions, currentValues, labelOf, modifierCandidates]
+  );
+
+  function onSelect(item: Option): void {
+    const next = criterion ? criterion.clone() : props.option.makeCriterion();
+    if (item.className === "modifier-object") {
+      next.modifier = modifierValueToModifier(item.id as ModifierValue);
+      next.value = [];
+      props.setFilter(props.filter.replaceCriteria(props.option.type, [next]));
+      return;
+    }
+    const values = next.value as string[];
+    if (values.includes(item.id)) return;
+    next.value = [...values, item.id];
+    props.setFilter(props.filter.replaceCriteria(props.option.type, [next]));
+  }
+
+  function onUnselect(item: Option): void {
+    if (item.className === "modifier-object") {
+      const next = criterion ? criterion.clone() : props.option.makeCriterion();
+      next.modifier = props.option.defaultModifier;
+      props.setFilter(props.filter.replaceCriteria(props.option.type, [next]));
+      return;
+    }
+    props.setFilter(props.filter.removeCriterion(props.option.type));
+  }
+
+  return (
+    <SidebarListFilter
+      title={props.title ?? criterionName(intl, props.option)}
+      candidates={options}
+      onSelect={onSelect}
+      onUnselect={onUnselect}
+      selected={selected}
+      singleValue
+      sectionID={props.sectionID ?? props.option.type}
+    />
   );
 }
