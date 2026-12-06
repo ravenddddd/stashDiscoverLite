@@ -6,8 +6,9 @@
  * own, else the default); this dialog is the manual override, and it only
  * picks a policy — the details live in the settings editor, not here.
  */
+import { downloaderCategories } from "@/api/catalog";
 import { callGQL } from "@/api/stash";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { downloaderSpec } from "@/config/downloaders";
 import type { DownloaderSpec } from "@/config/downloaders";
 import {
@@ -49,29 +50,48 @@ function pills(ids: string[], names: Record<string, string>): unknown {
 function previewRows(
   profile: DownloadProfile,
   spec: DownloaderSpec | undefined,
-  names: Record<string, string>
+  names: Record<string, string>,
+  defaultPath: string
 ): Array<[string, unknown]> {
+  // Every switch states its own value: a push that will be added paused must
+  // not read the same as one with no flags at all.
+  const flagWords = (label: string, on: boolean): string =>
+    t("dp.download.previewFlag", {
+      label,
+      value: tn(on ? "true" : "false"),
+    });
   const flags = [
-    profile.startNow ? t("dp.download.startNow") : "",
-    profile.sequential ? t("dp.download.sequential") : "",
-    spec?.caps.firstLast && profile.firstLast ? t("dp.download.firstLast") : "",
-  ].filter(Boolean);
+    flagWords(t("dp.download.startNow"), profile.startNow),
+    flagWords(t("dp.download.sequential"), profile.sequential),
+  ];
+  if (spec?.caps.firstLast) {
+    flags.push(flagWords(t("dp.download.firstLast"), profile.firstLast));
+  }
   const category = spec?.location === "category";
   const rows: Array<[string, unknown]> = [
     [
       category ? t("dp.download.category") : t("dp.download.downloadDir"),
       category
         ? profile.category || t("dp.download.categoryNone")
-        : profile.downloadDir || t("dp.download.downloadDirHint"),
+        : profile.downloadDir ||
+          defaultPath ||
+          t("dp.download.downloadDirHint"),
     ],
-    [t("dp.download.previewFlags"), flags.join(" · ") || "—"],
     [
+      t("dp.download.previewFlags"),
+      flags.join(t("dp.download.previewSeparator")),
+    ],
+  ];
+  // An empty row says nothing the reader needs before a push; the downloader
+  // shows the labels it actually got.
+  if (profile.tags) {
+    rows.push([
       spec?.labelField === "labels"
         ? t("dp.download.labelsField")
         : t("dp.download.tagsField"),
-      profile.tags || "—",
-    ],
-  ];
+      profile.tags,
+    ]);
+  }
   // A download-only policy has no import half: the mapping and its actions
   // are not shown as empty rows, the mode replaces them. An importing one
   // lists its collections and tags by name, each on its own row.
@@ -108,6 +128,22 @@ export function DownloadChoiceDialog(props: {
   );
   const profile =
     props.profiles.find((item) => item.id === chosen) ?? props.profiles[0];
+  const spec = downloaderSpec(props.provider);
+  // A directory provider has one session-wide default; an empty policy asks
+  // for it rather than telling the reader to leave the field empty.
+  const [defaultPath, setDefaultPath] = React.useState("");
+  React.useEffect(() => {
+    if (spec?.location !== "directory") return;
+    let live = true;
+    downloaderCategories()
+      .then((data) => {
+        if (live) setDefaultPath(String(data?.defaultPath ?? ""));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [spec?.location]);
   // The preview lists what an import will add; the ids alone mean nothing to
   // the reader, so their current names are fetched once per policy.
   const groupsKey = profile?.groupIds.join(",") ?? "";
@@ -171,7 +207,7 @@ export function DownloadChoiceDialog(props: {
         </FormControl>
         {profile ? (
           <div className="sdl-dp-preview">
-            {previewRows(profile, downloaderSpec(props.provider), names).map(
+            {previewRows(profile, spec, names, defaultPath).map(
               ([label, value]) => (
                 <div key={label} className="sdl-dp-preview-row">
                   <span className="sdl-dp-preview-key">{label}</span>
