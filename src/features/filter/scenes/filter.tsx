@@ -12,13 +12,10 @@
  * representation on screen and in the request (`makeFilter()`), whether it
  * was chosen in the dialog or in a sidebar section.
  */
-import {
-  entityResults,
-  SceneFilterSections,
-  sceneFilterOptions,
-} from "./scene-sidebar";
-import type { SceneFilterHost } from "./host";
-import { type FilterKit, useFilterKit } from "./kit";
+import { entityResults, SceneFilterSections } from "./sidebar";
+import { sceneFilterOptions } from "./model";
+import type { SceneFilterHost } from "../host";
+import { type FilterKit, useFilterKit } from "../kit";
 // biome-ignore lint/correctness/noUnusedImports: JSX needs React in scope.
 import { React } from "@/native/stash";
 

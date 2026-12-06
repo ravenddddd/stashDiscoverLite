@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { ListFilterModel } from "@/native/filter/filter";
 import type { ObjectsCriterion } from "@/native/filter/criterion";
 import { CriterionModifier } from "@/native/filter/types";
-import { withoutSelection } from "@/features/filter/selection";
+import { withoutSelection } from "@/features/filter/criteria";
 
 function criterionWith(
   ids: string[],

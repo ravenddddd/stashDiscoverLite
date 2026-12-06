@@ -1,12 +1,17 @@
 /**
- * Multi-value criterion helpers, over any list's model.
+ * Criterion mutation helpers, over any list's model.
  *
- * The release window, the scene state and the performer library switch are
- * the same shape: a set of values, where an empty set is "both" and the
- * criterion is dropped. The performers filter and the scenes lists both edit
- * them, so the read/write pair lives here rather than in either one.
+ * Two shapes. The multi-value criteria (the release window, the scene state,
+ * the library switch, the cache scope) hold a set of values, where an empty
+ * set is "both" and the criterion is dropped. The object criteria
+ * (performers, studios, tags) hold ids, where removing one keeps the rest and
+ * the caller decides whether the criterion still holds. The performers filter
+ * and the scenes lists both edit the same shapes, so the rules live here.
  */
-import { MultiStringCriterion } from "@/native/filter/criterion";
+import {
+  MultiStringCriterion,
+  type ObjectsCriterion,
+} from "@/native/filter/criterion";
 import type { CriterionType } from "@/native/filter/types";
 import type { ListFilterModel } from "@/native/filter/filter";
 
@@ -103,4 +108,28 @@ export function setCachedOnly(
   cached: boolean
 ): ListFilterModel {
   return setMultiValues(model, "cache", cached ? ["cached"] : []);
+}
+
+/**
+ * The criterion with one selected id taken out.
+ *
+ * The sidebar used to drop the whole criterion when a reader unselected one of
+ * several entities — the reported bug. This is that rule on its own, with no
+ * React around it, so it can be pinned by a test; whether the criterion
+ * survives is the caller's question (`isValid`), exactly as native splits it.
+ */
+export function withoutSelection(
+  criterion: ObjectsCriterion,
+  id: string,
+  exclude: boolean
+): ObjectsCriterion {
+  const next = criterion.clone() as ObjectsCriterion;
+  if (exclude) {
+    next.value.excluded = (next.value.excluded ?? []).filter(
+      (entry) => entry.id !== id
+    );
+  } else {
+    next.value.items = next.value.items.filter((entry) => entry.id !== id);
+  }
+  return next;
 }

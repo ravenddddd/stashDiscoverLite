@@ -22,11 +22,8 @@ import {
   ModifierCriterionOption,
   MultiStringCriterion,
 } from "@/native/filter/criterion";
-import {
-  STATE_VALUES,
-  type StateSelection,
-} from "@/features/filter/state/model";
-import { stateSelectionLabel } from "@/features/filter/state/tags";
+import { STATE_VALUES, type StateSelection } from "../state/model";
+import { stateSelectionLabel } from "../state/tags";
 import { tn } from "@/lib/i18n";
 import { ListFilterModel } from "@/native/filter/filter";
 import { ListFilterOptions } from "@/native/filter/filter-options";
@@ -421,7 +418,7 @@ import {
   setMultiValues,
   setReleasedValues,
   setSceneStateValues,
-} from "@/features/filter/criteria";
+} from "../criteria";
 export {
   multiValuesOf,
   setMultiValues,
@@ -429,7 +426,7 @@ export {
   setReleasedValues,
   sceneStateValuesOf,
   setSceneStateValues,
-} from "@/features/filter/criteria";
+} from "../criteria";
 
 /** The model with the library criterion set from the quick button. */
 export function setLibraryFilter(

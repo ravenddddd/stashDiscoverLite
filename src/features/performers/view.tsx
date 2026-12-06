@@ -61,8 +61,8 @@ import {
   setReleasedValues,
   setSceneStateValues,
   splitPerformerFilter,
-} from "./model";
-import { usePerformerFilter } from "./filter";
+} from "@/features/filter/performers/model";
+import { usePerformerFilter } from "@/features/filter/performers/filter";
 import type { ListFilterModel } from "@/native/filter/filter";
 import type { MultiStringCriterion } from "@/native/filter/criterion";
 

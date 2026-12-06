@@ -30,8 +30,8 @@ import {
   useIntl,
 } from "@/native/stash";
 import { t } from "@/lib/i18n";
-import { CandidateRows, ChosenRows } from "@/features/filter/state/chooser";
-import type { StateSelection } from "@/features/filter/state/model";
+import { CandidateRows, ChosenRows } from "../state/chooser";
+import type { StateSelection } from "../state/model";
 import { PerformerListFilterOptions, StatusCriterion } from "./model";
 
 const EMPTY_SELECTION: StateSelection = {
@@ -104,7 +104,7 @@ export function StatusSection(props: {
 export {
   ReleasedSection,
   SceneStateSection,
-} from "@/features/filter/scene-sidebar";
+} from "../sections";
 
 /** The favourite field's section: native `SidebarBooleanFilter`. */
 export function FavouriteSection(props: {

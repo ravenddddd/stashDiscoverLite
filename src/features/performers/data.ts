@@ -11,7 +11,7 @@ import {
   type PerformerListResult,
 } from "@/api/performers";
 import { defaultPerformerFilter } from "@/config/list-preferences";
-import { performerFilterInput } from "./model";
+import { performerFilterInput } from "@/features/filter/performers/model";
 import { pageState } from "@/features/discover/state";
 import {
   resolveBase,

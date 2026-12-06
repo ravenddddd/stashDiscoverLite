@@ -25,7 +25,7 @@ import type { ListFilterModel } from "@/native/filter/filter";
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { syncIfDue } from "./data/live";
 import { seedEntityCriteriaValues } from "@/features/entities/criteria";
-import { defaultPerformerCriteria } from "@/features/performers/model";
+import { defaultPerformerCriteria } from "@/features/filter/performers/model";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import {
   effectiveIncludeUpcoming,

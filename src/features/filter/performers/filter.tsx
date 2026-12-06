@@ -2,7 +2,7 @@
  * The performers view's filter kit.
  *
  * The dialog, chips, sidebar shell and criterion editors are the scenes
- * page's (`@/native/filter` and `@/features/filter`); this module adds the
+ * page's (`@/native/filter` and `../kit`); this module adds the
  * performer sidebar section. The gender criterion is Stash's own option
  * list, so the section is the native `SidebarListFilter`: pick values to
  * include, with (any)/(none) for the null modifiers.
@@ -19,14 +19,14 @@ import {
 import { CriterionModifier } from "@/native/filter/types";
 // biome-ignore lint/correctness/noUnusedImports: JSX needs React in scope.
 import { FormCheck, React, useIntl } from "@/native/stash";
-import { type FilterKit, useFilterKit } from "@/features/filter/kit";
+import { type FilterKit, useFilterKit } from "../kit";
 import {
   GENDER_VALUES,
   genderValueLabel,
   PerformerListFilterOptions,
   StatusCriterion,
 } from "./model";
-import { DialogRows } from "@/features/filter/state/chooser";
+import { DialogRows } from "../state/chooser";
 import {
   AgeSection,
   FavouriteSection,

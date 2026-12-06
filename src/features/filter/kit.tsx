@@ -17,7 +17,7 @@ import { FilterTags } from "@/native/filter/FilterTags";
 import type { ListFilterModel } from "@/native/filter/filter";
 import { Sidebar } from "@/native/Sidebar";
 import { faSatelliteDish, Icon, React } from "@/native/stash";
-import { SceneFilterFooter, SceneFilterHeader } from "./scene-sidebar";
+import { SceneFilterFooter, SceneFilterHeader } from "./sidebar-chrome";
 
 /** Everything a list's toolbar, chips, dialog and sidebar draw. */
 export interface FilterKit {

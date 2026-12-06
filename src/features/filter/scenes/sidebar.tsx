@@ -1,48 +1,39 @@
 /**
- * The filter sidebar every scene list on the plugin draws.
+ * The scene-specific filter sections: entity pickers and duration.
  *
- * A port of Stash's `FilteredSidebarHeader` plus the four quick sections a
- * catalog list can answer (performers, studios, tags, duration). Stash's own
- * scene sidebar also carries rating, folder, markers, organized, duplicate
- * and performer age; those read the local library's files and history, which
- * this store does not hold, so they are absent rather than pretending.
+ * The chrome (header/footer) lives in `sidebar-chrome`, and the list-own
+ * sections (released, scene state) in `sections`; this file holds what only a
+ * scene list offers: the performer, studio and tag pickers, their result
+ * hooks, and the duration band. Stash's own scene sidebar also carries
+ * rating, folder, markers, organized, duplicate and performer age; those read
+ * the local library's files and history, which this store does not hold, so
+ * they are absent rather than pretending.
  *
  * The sections are driven by the same `ListFilterModel` the dialog edits:
  * choosing a performer here and opening the dialog shows the same criterion.
  */
 import { CriterionModifier, type ILabeledId } from "@/native/filter/types";
 import {
-  criterionName,
-  MultiStringCriterion,
   type CriterionOption,
-  type ModifierCriterionOption,
+  DurationCriterion,
+  ObjectsCriterion,
 } from "@/native/filter/criterion";
-import { ObjectsCriterion, DurationCriterion } from "@/native/filter/criterion";
 import type { ListFilterModel } from "@/native/filter/filter";
 import {
   SidebarListFilter,
   type Option,
 } from "@/native/filter/SidebarListFilter";
-import { SearchTermInput } from "@/native/filter/SearchTermInput";
 import type { FilterEntityKind } from "@/data/filter-entities";
-import { withoutSelection } from "./selection";
+import { withoutSelection } from "../criteria";
 import { loadFilterEntities } from "@/data/filter-entities";
-import {
-  Button,
-  faBox,
-  faCalendarCheck,
-  faCalendarXmark,
-  faCloud,
-  faSatelliteDish,
-  Icon,
-  React,
-  useDebounce,
-  useIntl,
-} from "@/native/stash";
+import { React, useDebounce, useIntl } from "@/native/stash";
 import { DoubleRangeInput } from "@/native/DoubleRangeInput";
 import { secondsToTimestamp } from "@/lib/format";
-import { t } from "@/lib/i18n";
-import { STATE_LOOK } from "@/ui/state-filter-button";
+import {
+  MultiOptionSection,
+  ReleasedSection,
+  SceneStateSection,
+} from "../sections";
 
 /**
  * A picker's results, as the criterion editor and the sidebar want them.
@@ -616,128 +607,12 @@ function DurationSection(props: {
   );
 }
 
-/**
- * A scene-set criterion (released/upcoming or the scene state) as a sidebar
- * list: picking a value adds it to the set, unselecting takes it out. The
- * option is looked up on the model, so the scenes list and the performers
- * list share the section over their own option sets.
- */
-function MultiOptionSection(props: {
-  type: "released" | "scene_state" | "library";
-  sectionID: string;
-  filter: ListFilterModel;
-  setFilter: (filter: ListFilterModel) => void;
-}): unknown {
-  const intl = useIntl();
-  const option = props.filter.options.criterionOptions.find(
-    (candidate) => candidate.type === props.type
-  );
-  if (!option) return null;
-  const criterion = props.filter.criteriaFor(props.type)[0] as
-    | MultiStringCriterion
-    | undefined;
-  const values = new Set(criterion?.value ?? []);
-  const labels = option.optionLabels ?? {};
-  const all = ((option as ModifierCriterionOption).options ?? []) as string[];
-  const leadingOf = (value: string): unknown => {
-    if (props.type === "released") {
-      return value === "released" ? faCalendarCheck : faCalendarXmark;
-    }
-    if (props.type === "library") {
-      return value === "owned" ? faBox : faCloud;
-    }
-    return STATE_LOOK[value as keyof typeof STATE_LOOK].icon;
-  };
-  const toOption = (value: string): Option => ({
-    id: value,
-    label: labels[value] ? t(labels[value]) : value,
-    leading: leadingOf(value),
-  });
-
-  function write(next: string[]): void {
-    if (!next.length) {
-      props.setFilter(props.filter.removeCriterion(props.type));
-      return;
-    }
-    const target = criterion
-      ? (criterion.clone() as MultiStringCriterion)
-      : (props.filter.makeCriterion(props.type) as MultiStringCriterion);
-    target.value = next;
-    props.setFilter(props.filter.replaceCriteria(props.type, [target]));
-  }
-
-  return (
-    <SidebarListFilter
-      title={
-        <>
-          <span>{criterionName(intl, option)}</span>
-          <Icon className="sdl-sidebar-mark" icon={faSatelliteDish} />
-        </>
-      }
-      selected={all.filter((value) => values.has(value)).map(toOption)}
-      candidates={all.filter((value) => !values.has(value)).map(toOption)}
-      singleValue
-      onSelect={(item) => write([...values, item.id])}
-      onUnselect={(item) =>
-        write([...values].filter((value) => value !== item.id))
-      }
-      sectionID={props.sectionID}
-    />
-  );
-}
-
-/** The release window: released, upcoming, or both. */
-export function ReleasedSection(props: {
-  filter: ListFilterModel;
-  setFilter: (filter: ListFilterModel) => void;
-}): unknown {
-  return <MultiOptionSection type="released" sectionID="released" {...props} />;
-}
-
-/** The scene state: normal, wanted, ignored. */
-export function SceneStateSection(props: {
-  filter: ListFilterModel;
-  setFilter: (filter: ListFilterModel) => void;
-}): unknown {
-  return (
-    <MultiOptionSection type="scene_state" sectionID="scene_state" {...props} />
-  );
-}
-
 /** The library half: owned, missing, or both when neither is picked. */
 export function LibrarySection(props: {
   filter: ListFilterModel;
   setFilter: (filter: ListFilterModel) => void;
 }): unknown {
   return <MultiOptionSection type="library" sectionID="library" {...props} />;
-}
-
-export function SceneFilterHeader(props: {
-  filter: ListFilterModel;
-  setFilter: (filter: ListFilterModel) => void;
-  onEditFilter: () => void;
-}): unknown {
-  const intl = useIntl();
-
-  return (
-    <>
-      <div className="sidebar-search-container">
-        <SearchTermInput
-          filter={props.filter}
-          onFilterUpdate={props.setFilter}
-        />
-      </div>
-      <div>
-        <Button
-          className="edit-filter-button"
-          size="sm"
-          onClick={() => props.onEditFilter()}
-        >
-          {intl.formatMessage({ id: "search_filter.edit_filter" })}
-        </Button>
-      </div>
-    </>
-  );
 }
 
 export function SceneFilterSections(props: {
@@ -805,43 +680,4 @@ export function SceneFilterSections(props: {
       />
     </>
   );
-}
-
-export function SceneFilterFooter(props: {
-  total: number;
-  onClose: () => void;
-}): unknown {
-  const intl = useIntl();
-  return (
-    <div className="sidebar-footer">
-      <Button className="sidebar-close-button" onClick={props.onClose}>
-        {intl.formatMessage(
-          { id: "actions.show_count_results" },
-          { count: props.total }
-        )}
-      </Button>
-    </div>
-  );
-}
-
-/** The sidebar's option objects, from the model's own list. */
-export function sceneFilterOptions(filter: ListFilterModel): {
-  performers: CriterionOption;
-  studios: CriterionOption;
-  tags: CriterionOption;
-  duration: CriterionOption;
-} {
-  const find = (type: string): CriterionOption => {
-    const option = filter.options.criterionOptions.find(
-      (candidate) => candidate.type === type
-    );
-    if (!option) throw new Error(`no criterion option for ${type}`);
-    return option;
-  };
-  return {
-    performers: find("performers"),
-    studios: find("studios"),
-    tags: find("tags"),
-    duration: find("duration"),
-  };
 }
