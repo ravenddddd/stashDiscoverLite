@@ -576,7 +576,7 @@
   "sdl.settings.scrapers.state.unchecked": "未檢測",
   // The connection test row and the table beneath it.
   "sdl.settings.scrapers.test.empty": "沒有安裝抓取規則。",
-  "sdl.settings.scrapers.test.hint": "分別從目前瀏覽器和 Stash 主機檢測規則用到的媒體主機。",
+  "sdl.settings.scrapers.test.hint": "列出規則順序、每條媒體實際使用的鏈路，以及瀏覽器與 Stash 主機各自能否存取這些媒體站點。",
   // The settings page's section headings, one per card; the .hint keys are
   // their sub-headings.
   "sdl.settings.section.browsing": "瀏覽",

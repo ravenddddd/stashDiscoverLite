@@ -45,8 +45,12 @@ import {
 import {
   Badge,
   Button,
+  Collapse,
+  faChevronDown,
+  faChevronUp,
   FormControl,
   FormSwitch,
+  Icon,
   OverlayTrigger,
   Tooltip,
 } from "@/native/stash";
@@ -336,6 +340,11 @@ export function ScraperChainSection(): unknown {
   });
   const [shotsRoute, setShotsRoute] =
     React.useState<ShotsRoute>("prefer-direct");
+  // The chain table starts folded and only lives for this page visit.
+  const [chainOpen, setChainOpen] = React.useState(false);
+  const toggleChain = (): void => {
+    setChainOpen((open) => !open);
+  };
   const listRef = React.useRef<HTMLDivElement | null>(null);
   const latest = React.useRef<ScraperRule[]>([]);
   latest.current = rules ?? [];
@@ -582,119 +591,146 @@ export function ScraperChainSection(): unknown {
           </FormControl>
         )}
       </Setting>
-      {/* The test owns the list below it: the button checks the chain, the
-          header names the columns, and the rows are the answer. */}
-      <Setting
-        heading={t("sdl.settings.general.connectionTest")}
-        sub={t("sdl.settings.scrapers.test.hint")}
-      >
-        <Button
-          variant="secondary"
-          disabled={
-            checking ||
-            checkingKeys.size > 0 ||
-            !rules?.length ||
-            mediaScope === "off"
-          }
-          onClick={() => {
-            const current = rules ?? [];
-            const frontend =
-              mediaScope === "shots" || mediaScope === "all"
-                ? targetsFor(current)
-                : [];
-            void runChecks(
-              frontend,
-              declaredHosts(current, mediaScope),
-              backend
-            );
-          }}
-        >
-          {checking
-            ? t("sdl.settings.general.checking")
-            : t("sdl.settings.general.connectionTest")}
-        </Button>
-      </Setting>
-      {rules === null ? null : rules.length === 0 ? (
-        <p className="sdl-source-empty">
-          {t("sdl.settings.scrapers.test.empty")}
-        </p>
-      ) : (
-        <div className="sdl-scraper-block">
-          <div className="sdl-scraper-head">
-            <span className="sdl-scraper-head-rule">
-              {t("sdl.settings.scrapers.column.rule")}
-            </span>
-            <span className="sdl-scraper-head-right">
-              <span className="sdl-scraper-head-grid">
-                <span>{t("sdl.settings.scrapers.column.media")}</span>
-                <span>{t("sdl.settings.scrapers.column.policy")}</span>
-                <span>{t("sdl.settings.scrapers.policy.browser")}</span>
-                <span>{t("sdl.settings.scrapers.policy.server")}</span>
-                <span>{t("sdl.settings.scrapers.column.checked")}</span>
-              </span>
-              <span className="sdl-scraper-head-toggle" aria-hidden="true" />
-            </span>
+      {/* The test row is also the chain's accordion header: clicking it folds
+          the table away, the button checks it, and the caret after the button
+          names the folded state. */}
+      <div className="setting sdl-scraper-fold-row" onClick={toggleChain}>
+        <div>
+          <h3>{t("sdl.settings.general.connectionTest")}</h3>
+          <div className="sub-heading">
+            {t("sdl.settings.scrapers.test.hint")}
           </div>
-          <div className="sdl-source-list" ref={listRef}>
-            {rules.map((rule) => (
-              <div
-                className={
-                  "sdl-source-row sdl-scraper-row" +
-                  (rule.enabled ? "" : " is-off")
-                }
-                key={rule.id}
-              >
-                {/* The same grip as the source order list; SortableJS drags
-                    the row and the new order is saved. */}
-                <span className="sdl-source-grip" aria-hidden="true">
-                  ⠿
+        </div>
+        <div
+          className="sdl-scraper-fold-controls"
+          onClick={(event: { stopPropagation(): void }) =>
+            event.stopPropagation()
+          }
+        >
+          <Button
+            variant="secondary"
+            disabled={
+              checking ||
+              checkingKeys.size > 0 ||
+              !rules?.length ||
+              mediaScope === "off"
+            }
+            onClick={() => {
+              const current = rules ?? [];
+              const frontend =
+                mediaScope === "shots" || mediaScope === "all"
+                  ? targetsFor(current)
+                  : [];
+              void runChecks(
+                frontend,
+                declaredHosts(current, mediaScope),
+                backend
+              );
+            }}
+          >
+            {checking
+              ? t("sdl.settings.general.checking")
+              : t("sdl.settings.general.connectionTest")}
+          </Button>
+          <Button
+            className="minimal sdl-scraper-caret"
+            aria-expanded={chainOpen}
+            aria-controls="sdl-scraper-chain"
+            aria-label={t("sdl.settings.general.connectionTest")}
+            onClick={toggleChain}
+          >
+            <Icon icon={chainOpen ? faChevronUp : faChevronDown} />
+          </Button>
+        </div>
+      </div>
+      <Collapse in={chainOpen}>
+        <div id="sdl-scraper-chain">
+          {rules === null ? null : rules.length === 0 ? (
+            <p className="sdl-source-empty">
+              {t("sdl.settings.scrapers.test.empty")}
+            </p>
+          ) : (
+            <div className="sdl-scraper-block">
+              <div className="sdl-scraper-head">
+                <span className="sdl-scraper-head-rule">
+                  {t("sdl.settings.scrapers.column.rule")}
                 </span>
-                <span className="sdl-source-who">
-                  <span className="sdl-source-name">{rule.name}</span>
-                </span>
-                <span className="sdl-scraper-media">
-                  {KINDS.map((kind) =>
-                    rule[kind]
-                      ? mediaLine(
-                          kind,
-                          rule.id,
-                          rule[kind],
-                          kindOn(mediaScope, kind),
-                          verdicts,
-                          backend,
-                          checking,
-                          shotsRoute,
-                          checkingKeys,
-                          (key, target) => {
-                            void testOneBrowser(key, target);
-                          },
-                          (key, host) => {
-                            void testOneBackend(key, host);
-                          }
-                        )
-                      : null
-                  )}
-                </span>
-                <span className="sdl-scraper-toggle">
-                  <FormSwitch
-                    id={`sdl-scraper-${rule.id}`}
-                    checked={rule.enabled}
-                    onChange={() => {
-                      const previous = latest.current;
-                      const next = previous.map((entry) =>
-                        entry.id === rule.id
-                          ? { ...entry, enabled: !entry.enabled }
-                          : entry
-                      );
-                      persist(next, previous);
-                    }}
+                <span className="sdl-scraper-head-right">
+                  <span className="sdl-scraper-head-grid">
+                    <span>{t("sdl.settings.scrapers.column.media")}</span>
+                    <span>{t("sdl.settings.scrapers.column.policy")}</span>
+                    <span>{t("sdl.settings.scrapers.policy.browser")}</span>
+                    <span>{t("sdl.settings.scrapers.policy.server")}</span>
+                    <span>{t("sdl.settings.scrapers.column.checked")}</span>
+                  </span>
+                  <span
+                    className="sdl-scraper-head-toggle"
+                    aria-hidden="true"
                   />
                 </span>
               </div>
-            ))}
-          </div>
+              <div className="sdl-source-list" ref={listRef}>
+                {rules.map((rule) => (
+                  <div
+                    className={
+                      "sdl-source-row sdl-scraper-row" +
+                      (rule.enabled ? "" : " is-off")
+                    }
+                    key={rule.id}
+                  >
+                    {/* The same grip as the source order list; SortableJS drags
+                    the row and the new order is saved. */}
+                    <span className="sdl-source-grip" aria-hidden="true">
+                      ⠿
+                    </span>
+                    <span className="sdl-source-who">
+                      <span className="sdl-source-name">{rule.name}</span>
+                    </span>
+                    <span className="sdl-scraper-media">
+                      {KINDS.map((kind) =>
+                        rule[kind]
+                          ? mediaLine(
+                              kind,
+                              rule.id,
+                              rule[kind],
+                              kindOn(mediaScope, kind),
+                              verdicts,
+                              backend,
+                              checking,
+                              shotsRoute,
+                              checkingKeys,
+                              (key, target) => {
+                                void testOneBrowser(key, target);
+                              },
+                              (key, host) => {
+                                void testOneBackend(key, host);
+                              }
+                            )
+                          : null
+                      )}
+                    </span>
+                    <span className="sdl-scraper-toggle">
+                      <FormSwitch
+                        id={`sdl-scraper-${rule.id}`}
+                        checked={rule.enabled}
+                        onChange={() => {
+                          const previous = latest.current;
+                          const next = previous.map((entry) =>
+                            entry.id === rule.id
+                              ? { ...entry, enabled: !entry.enabled }
+                              : entry
+                          );
+                          persist(next, previous);
+                        }}
+                      />
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
-      )}
+      </Collapse>
       {/* How the trailer the chain fetched behaves in the scene dialog. These
           sit last because they are about playback, not about fetching. */}
       <Setting

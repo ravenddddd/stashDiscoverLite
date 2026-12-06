@@ -22,6 +22,7 @@ import { LoadingIndicator } from "@/native/LoadingIndicator";
 import {
   Button,
   ButtonGroup,
+  Collapse,
   faCalendar,
   faChevronDown,
   faChevronUp,
@@ -397,6 +398,7 @@ export function RequestStatsSection(): unknown {
         <Button
           className="minimal sdl-stats-caret"
           aria-expanded={details}
+          aria-controls="sdl-stats-details"
           aria-label={t("sdl.settings.stats.control.details")}
           onClick={(event: { stopPropagation(): void }) => {
             event.stopPropagation();
@@ -407,8 +409,8 @@ export function RequestStatsSection(): unknown {
         </Button>
       </div>
 
-      {details ? (
-        <div className="sdl-collapsible">
+      <Collapse in={details}>
+        <div id="sdl-stats-details" className="sdl-collapsible">
           <Table
             head={[
               t("sdl.settings.general.source"),
@@ -497,7 +499,7 @@ export function RequestStatsSection(): unknown {
             )}
           </Table>
         </div>
-      ) : null}
+      </Collapse>
     </SettingSection>
   );
 }

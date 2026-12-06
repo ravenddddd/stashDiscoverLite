@@ -309,6 +309,10 @@ export function nativeBootstrapStubs(): Record<string, unknown> {
     ButtonGroup: withPrefix("div", "btn-group"),
     ButtonToolbar: withPrefix("div", "btn-toolbar"),
     Card: StubCard,
+    // The host's Collapse animates; jsdom has no transition. Render the
+    // children when open, so a folded section's rows can be asserted.
+    Collapse: (props: { in?: boolean; children?: unknown }) =>
+      props.in ? React.createElement("div", null, props.children) : null,
     Dropdown: StubDropdown,
     Form: StubForm,
     InputGroup: { Prepend: withPrefix("div", "input-group-prepend") },

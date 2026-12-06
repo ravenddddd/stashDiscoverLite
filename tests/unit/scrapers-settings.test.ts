@@ -134,17 +134,72 @@ afterEach(() => {
   cleanup();
 });
 
-async function mount(): Promise<HTMLElement> {
+async function mount(openChain = true): Promise<HTMLElement> {
   let container: HTMLElement = document.createElement("div");
   await act(async () => {
     container = renderTree(React.createElement(ScraperChainSection)).container;
     // The rules + stored answers, then the one-time checks and the save.
     for (let turn = 0; turn < 8; turn += 1) await Promise.resolve();
   });
+  // Most tests are about the table's content; open it the way a reader does.
+  if (openChain) {
+    const row = container.querySelector(".sdl-scraper-fold-row") as HTMLElement;
+    await act(async () => {
+      fireEvent.click(row);
+    });
+  }
   return container;
 }
 
 describe("ScraperChainSection", () => {
+  it("starts folded and toggles from the whole row", async () => {
+    const container = await mount(false);
+    const caret = container.querySelector(
+      ".sdl-scraper-caret"
+    ) as HTMLButtonElement;
+    expect(caret.getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector(".sdl-scraper-block")).toBeNull();
+
+    const row = container.querySelector(".sdl-scraper-fold-row") as HTMLElement;
+    await act(async () => {
+      fireEvent.click(row);
+    });
+    expect(caret.getAttribute("aria-expanded")).toBe("true");
+    expect(container.querySelector(".sdl-scraper-block")).not.toBeNull();
+
+    await act(async () => {
+      fireEvent.click(row);
+    });
+    expect(container.querySelector(".sdl-scraper-block")).toBeNull();
+  });
+
+  it("toggles once from the caret", async () => {
+    const container = await mount(false);
+    const caret = container.querySelector(
+      ".sdl-scraper-caret"
+    ) as HTMLButtonElement;
+    await act(async () => {
+      fireEvent.click(caret);
+    });
+    // The controls stop the row's handler, so this is one toggle, not two.
+    expect(container.querySelector(".sdl-scraper-block")).not.toBeNull();
+  });
+
+  it("keeps the test button out of the fold", async () => {
+    const container = await mount(false);
+    api.scraperCheck.mockClear();
+    const test = [...container.querySelectorAll("button.btn")].find((node) =>
+      (node.textContent ?? "").includes("Connection test")
+    );
+    await act(async () => {
+      fireEvent.click(test as HTMLElement);
+      for (let turn = 0; turn < 6; turn += 1) await Promise.resolve();
+    });
+    // The checks run and the table stays folded.
+    expect(api.scraperCheck).toHaveBeenCalledTimes(1);
+    expect(container.querySelector(".sdl-scraper-block")).toBeNull();
+  });
+
   it("checks only the hosts it has no answer for, then saves", async () => {
     const container = await mount();
     const text = container.textContent ?? "";
@@ -352,7 +407,7 @@ describe("ScraperChainSection", () => {
 
     expect(api.scraperCheck).not.toHaveBeenCalled();
     expect(probes.image).not.toHaveBeenCalled();
-    const button = [...container.querySelectorAll("button")].find((node) =>
+    const button = [...container.querySelectorAll("button.btn")].find((node) =>
       (node.textContent ?? "").includes("Connection test")
     );
     expect((button as HTMLButtonElement).disabled).toBe(true);
@@ -414,7 +469,7 @@ describe("ScraperChainSection", () => {
   it("forces both sides from the button", async () => {
     const container = await mount();
     api.scraperCheck.mockClear();
-    const button = [...container.querySelectorAll("button")].find((node) =>
+    const button = [...container.querySelectorAll("button.btn")].find((node) =>
       (node.textContent ?? "").includes("Connection test")
     );
     expect(button).toBeTruthy();

@@ -576,7 +576,7 @@
   "sdl.settings.scrapers.state.unchecked": "未確認",
   // The connection test row and the table beneath it.
   "sdl.settings.scrapers.test.empty": "スクレイパールールがありません。",
-  "sdl.settings.scrapers.test.hint": "ルールが使うメディアホストを、このブラウザと Stash ホストの両方から確認します。",
+  "sdl.settings.scrapers.test.hint": "ルールの順序、各メディアが実際に使う経路、およびブラウザと Stash ホストがそれぞれメディアのサイトに到達できるかを一覧します。",
   // The settings page's section headings, one per card; the .hint keys are
   // their sub-headings.
   "sdl.settings.section.browsing": "閲覧",

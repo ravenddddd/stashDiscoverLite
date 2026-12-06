@@ -576,7 +576,7 @@
   "sdl.settings.scrapers.state.unchecked": "未检测",
   // The connection test row and the table beneath it.
   "sdl.settings.scrapers.test.empty": "没有安装抓取规则。",
-  "sdl.settings.scrapers.test.hint": "分别从当前浏览器和 Stash 主机检测规则用到的媒体主机。",
+  "sdl.settings.scrapers.test.hint": "列出规则顺序、每条媒体实际使用的链路，以及浏览器和 Stash 主机各自能否访问这些媒体站点。",
   // The settings page's section headings, one per card; the .hint keys are
   // their sub-headings.
   "sdl.settings.section.browsing": "浏览",

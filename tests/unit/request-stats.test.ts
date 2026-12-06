@@ -218,6 +218,28 @@ describe("RequestStatsSection", () => {
     );
   });
 
+  it("names its target and toggles from the caret", async () => {
+    const container = await mount();
+    const caret = container.querySelector(
+      ".sdl-stats-caret"
+    ) as HTMLButtonElement;
+    expect(caret.getAttribute("aria-expanded")).toBe("false");
+    expect(caret.getAttribute("aria-controls")).toBe("sdl-stats-details");
+
+    await act(async () => {
+      caret.click();
+    });
+    expect(caret.getAttribute("aria-expanded")).toBe("true");
+    expect(container.querySelector("#sdl-stats-details")).not.toBeNull();
+
+    await act(async () => {
+      caret.click();
+    });
+    // The caret stops the row's click, so this is one toggle, not two.
+    expect(caret.getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector("#sdl-stats-details")).toBeNull();
+  });
+
   it("has no clear row: the log is kept", async () => {
     const container = await mount();
     expect(

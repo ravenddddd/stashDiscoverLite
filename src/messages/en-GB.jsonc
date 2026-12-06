@@ -580,7 +580,7 @@
   "sdl.settings.scrapers.state.unchecked": "Not checked",
   // The connection test row and the table beneath it.
   "sdl.settings.scrapers.test.empty": "No scraper rules are installed.",
-  "sdl.settings.scrapers.test.hint": "Checks the rules' media hosts once from this browser and once from the Stash host.",
+  "sdl.settings.scrapers.test.hint": "Lists the rule order, the route each medium actually takes, and whether this browser and the Stash host can each reach those media sites.",
   // The settings page's section headings, one per card; the .hint keys are
   // their sub-headings.
   "sdl.settings.section.browsing": "Browsing",

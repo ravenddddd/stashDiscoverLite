@@ -1360,6 +1360,21 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
    One row per rule; the five right-hand columns are shared by the header and
    the two media lines, so their badges line up down the list. The name and
    the grip sit on the row's centre line, against the two media lines. */
+/* The connection-test row is the chain's accordion header: clicking anywhere
+   on it folds the table, and the test control keeps its own hit area. */
+.sdl-scraper-fold-row { cursor: pointer; user-select: none; }
+.sdl-scraper-fold-controls {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+.sdl-scraper-caret {
+  color: var(--sdl-sx-text);
+  line-height: 0;
+  margin: 0;
+  padding: 0;
+}
+.sdl-scraper-caret:hover { color: inherit; }
 .sdl-scraper-row { align-items: center; }
 .sdl-scraper-block {
   --sdl-scraper-kind-w: 44px;
