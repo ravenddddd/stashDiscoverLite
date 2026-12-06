@@ -8,7 +8,7 @@ import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/features/discover/context";
 import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/features/discover/state";
-import { StudioFilterView } from "@/features/discover/views/studio-panel";
+import { StudioFilterView } from "@/features/entities/studio";
 
 const render = vi.fn();
 const switchView = vi.fn();

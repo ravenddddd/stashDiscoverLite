@@ -18,7 +18,7 @@ import {
   setGenderFilter,
   setLibraryFilter,
   splitPerformerFilter,
-} from "@/features/filter/performer-model";
+} from "@/features/performers/model";
 import {
   DateCriterionOption,
   NumberCriterionOption,

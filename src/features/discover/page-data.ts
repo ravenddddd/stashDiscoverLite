@@ -11,15 +11,17 @@ import { t } from "@/lib/i18n";
 import { toast } from "@/ui/toast";
 import {
   getCachedData,
-  getCoStarsData,
   getDiscoverData,
-  getHotStarsData,
   getLatestData,
-  getLocalStarsData,
-  getPerformersData,
   getSourceSearch,
   getTrendingData,
-} from "./data/datasets";
+} from "@/features/scenes/data";
+import {
+  getCoStarsData,
+  getHotStarsData,
+  getLocalStarsData,
+  getPerformersData,
+} from "@/features/performers/data";
 import {
   MAX_STREAM_PAGE_SIZE,
   pageSize,

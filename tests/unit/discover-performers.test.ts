@@ -9,7 +9,7 @@ import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import { setPageActions } from "@/features/discover/context";
 import { pageState } from "@/features/discover/state";
-import { PerformersView } from "@/features/discover/views/performers";
+import { PerformersView } from "@/features/performers/view";
 
 // The view seeds the saved defaults once; the tests choose what they say.
 const settingsSnapshot: { value: Record<string, unknown> | null } = {

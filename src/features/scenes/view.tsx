@@ -23,19 +23,21 @@ import { listNoteText } from "@/ui/list-note";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { Button, faRotate, Icon } from "@/native/stash";
-import { pageActions } from "../context";
-import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
-import { SCENE_MODES } from "./nav";
+import { pageActions } from "@/features/discover/context";
+import {
+  DiscoverSceneCard,
+  type SceneItem,
+} from "@/features/discover/render/scene-cards";
+import { SCENE_MODES } from "@/features/discover/views/nav";
 import {
   setPageSize,
   MAX_STREAM_PAGE_SIZE,
   pageSize,
   pageState as state,
-} from "../state";
-import { errText } from "../ui/status";
+} from "@/features/discover/state";
+import { errText } from "@/features/discover/ui/status";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { useSceneFilter } from "@/features/filter";
-import { pageState } from "@/features/discover/state";
 import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
@@ -50,10 +52,10 @@ import {
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
 import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
-import { streamExtent, type TrendingResult } from "../data/datasets";
-import { SceneSourceSwitch } from "../ui/scene-source-switch";
-import { Tabs } from "../ui/tabs";
-import { SearchPane } from "./search-pane";
+import { streamExtent, type TrendingResult } from "./data";
+import { SceneSourceSwitch } from "@/features/discover/ui/scene-source-switch";
+import { Tabs } from "@/features/discover/ui/tabs";
+import { SearchPane } from "./search";
 
 interface SceneFeedData {
   items?: unknown[];
@@ -150,14 +152,14 @@ function SceneFeedList(props: {
   // pick and the setting only seed a list that has none yet. A model over
   // the address is enough to read them before the full one is built.
   const addressModel = filterFromPage(
-    { criteria: pageState.criteria },
+    { criteria: state.criteria },
     FilmListFilterOptions
   );
   // The list's own answers. Only an explicit released-only set hides the
   // pre-orders; once the criteria are the list's own, an absent window is
   // both ends and an absent state is every state, the way the server reads
   // it. A list that names none opens from the saved answers.
-  const seeded = criteriaSeeded(pageState.criteria, window.location.search);
+  const seeded = criteriaSeeded(state.criteria, window.location.search);
   const read = readSceneCriteria(addressModel, defaults, seeded);
   const releasedOnly =
     (read.released?.length ?? 0) > 0 && !read.released?.includes("upcoming");
@@ -232,8 +234,8 @@ function SceneFeedList(props: {
   // and ride in the address; applying one writes both and re-reads.
   const filterModel = filterFromPage(
     {
-      criteria: pageState.criteria,
-      search: pageState.search,
+      criteria: state.criteria,
+      search: state.search,
     },
     FilmListFilterOptions
   );
@@ -246,7 +248,7 @@ function SceneFeedList(props: {
     if (seededView.current === props.view) return;
     if (!settings) return;
     seededView.current = props.view;
-    if (criteriaSeeded(pageState.criteria, window.location.search)) return;
+    if (criteriaSeeded(state.criteria, window.location.search)) return;
     // The saved answers seed the criteria; the toolbar reads the result.
     const next = seedSceneCriteria(filterModel, defaults);
     if (next !== filterModel) pageActions().setFilter?.(next);
@@ -260,7 +262,7 @@ function SceneFeedList(props: {
   const resolvedEndpoint =
     (data as { source?: { endpoint?: string } } | undefined)?.source
       ?.endpoint ??
-    pageState.sourceEndpoint ??
+    state.sourceEndpoint ??
     "";
   const endpointRef = React.useRef("");
   if (resolvedEndpoint) endpointRef.current = resolvedEndpoint;

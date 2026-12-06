@@ -1,22 +1,22 @@
 /**
- * One studio's page.
+ * One tag's page.
  *
- * The header is Stash's studio detail header and the body is the shared
- * entity page (`entity-panel`): the subscription window's works and the whole
- * catalog's, over the same scene list. The header resolves the studio against
- * the library the way the scene modal does — a linked studio shows the local
- * record, a source-only one asks the source once.
+ * The header is Stash's tag detail header and the body is the shared entity
+ * page (`entity-panel`), the same one the studio page uses. The header
+ * resolves the tag against the library — a linked tag shows the local record
+ * (description, aliases, parents, children, stash ids), a source-only one the
+ * source's record (description, aliases).
  */
 import { React } from "@/ui/react";
-import { boxStudioProfile } from "@/api/catalog";
-import { lookupStudios } from "@/data/studio-links";
+import { boxTagProfile } from "@/api/catalog";
+import { lookupTags } from "@/data/tag-links";
 import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
-import { pageActions } from "../context";
-import { pageState as state } from "../state";
-import { StudioPage, type StudioProfile } from "@/native/StudioPage";
-import { StateBox } from "../ui/status";
+import { pageActions } from "@/features/discover/context";
+import { pageState as state } from "@/features/discover/state";
+import { TagPage, type TagProfile } from "@/native/TagPage";
+import { StateBox } from "@/features/discover/ui/status";
 import { EntityStateButtons } from "@/features/entity/entity-state-buttons";
 import { useEntityState } from "@/features/entity/use-entity-state";
 import { IgnoredNotice } from "@/features/entity/ignored-notice";
@@ -31,43 +31,34 @@ import {
   useEntityProfile,
   useEntityWorks,
   usePanelFilters,
-} from "./entity-panel";
+} from "./panel";
 
-/** The local studio record, in the shape the page renders. */
-function fromLocalStudio(
+/** The local tag record, in the shape the page renders. */
+function fromLocalTag(
   found: Record<string, unknown>,
   endpoint: string
-): StudioProfile {
-  const parent = found.parent_studio as
-    | { id?: unknown; name?: unknown; stash_ids?: StashIdLike[] }
-    | null
-    | undefined;
-  const tags = Array.isArray(found.tags) ? found.tags : [];
+): TagProfile {
+  const rows = (value: unknown): Array<{ id?: string; name?: string }> =>
+    Array.isArray(value)
+      ? value
+          .filter((row): row is Record<string, unknown> => !!row)
+          .map((row) => ({
+            id: String(row.id ?? ""),
+            name: String(row.name ?? ""),
+            boxId: boxIdFor(row.stash_ids as StashIdLike[], endpoint),
+          }))
+          .filter((row) => row.name)
+      : [];
   const stashIds = Array.isArray(found.stash_ids) ? found.stash_ids : [];
   return {
     name: String(found.name ?? ""),
     image: String(found.image_path ?? ""),
+    description: found.description ? String(found.description) : null,
     aliases: Array.isArray(found.aliases)
       ? found.aliases.map((alias) => String(alias))
       : [],
-    details: found.details ? String(found.details) : null,
-    urls: Array.isArray(found.urls) ? found.urls.map((url) => String(url)) : [],
-    parent:
-      parent?.id || parent?.name
-        ? {
-            id: String(parent?.id ?? ""),
-            name: String(parent?.name ?? ""),
-            boxId: boxIdFor(parent?.stash_ids, endpoint),
-          }
-        : null,
-    tags: tags
-      .filter((tag): tag is Record<string, unknown> => !!tag)
-      .map((tag) => ({
-        id: String(tag.id ?? ""),
-        name: String(tag.name ?? ""),
-        boxId: boxIdFor(tag.stash_ids as StashIdLike[], endpoint),
-      }))
-      .filter((tag) => tag.name),
+    parents: rows(found.parents),
+    children: rows(found.children),
     stashIds: stashIds
       .filter(
         (id): id is Record<string, unknown> =>
@@ -81,79 +72,62 @@ function fromLocalStudio(
   };
 }
 
-/** The source's studio record, in the same shape. */
-function fromBoxStudio(profile: {
+/** The source's tag record, in the same shape. */
+function fromBoxTag(profile: {
   name?: string;
-  image?: string;
+  description?: string;
   aliases?: string[];
-  urls?: string[];
-  parent?: { id?: string; name?: string } | null;
-}): StudioProfile {
+}): TagProfile {
   return {
     name: profile.name ?? "",
-    image: profile.image ?? "",
+    description: profile.description ?? null,
     aliases: profile.aliases ?? [],
-    urls: profile.urls ?? [],
-    parent: profile.parent?.id
-      ? {
-          // A source record's parent is a box studio: the same id the plugin
-          // page is keyed by.
-          id: String(profile.parent.id),
-          name: String(profile.parent.name ?? ""),
-          boxId: String(profile.parent.id),
-        }
-      : null,
   };
 }
 
-export function StudioFilterView(): unknown {
+export function TagFilterView(): unknown {
   const source = currentSource();
-  const wantedId = state.studioId;
-  const endpoint = String(state.studioEndpoint || source?.endpoint || "");
+  const wantedId = state.tagId;
+  const endpoint = String(state.tagEndpoint || source?.endpoint || "");
 
   const [importVersion, setImportVersion] = React.useState(0);
   const { profile, loading, sourceOnly, localId } =
-    useEntityProfile<StudioProfile>({
+    useEntityProfile<TagProfile>({
       endpoint,
       wantedId,
       loadLocal: async (target, id) => {
-        const local = (await lookupStudios(target, [id])).get(id);
+        const local = (await lookupTags(target, [id])).get(id);
         if (!local) return null;
         const data = await pageActions().callGQL<{
-          findStudio?: Record<string, unknown> | null;
+          findTag?: Record<string, unknown> | null;
         }>(
-          "query($id:ID!){findStudio(id:$id){id name aliases image_path urls" +
-            " details parent_studio{id name} tags{id name}" +
+          "query($id:ID!){findTag(id:$id){id name description aliases" +
+            " image_path parents{id name} children{id name}" +
             " stash_ids{endpoint stash_id}}}",
           { id: local.id }
         );
-        const found = data?.findStudio;
+        const found = data?.findTag;
         return found
-          ? {
-              profile: fromLocalStudio(found, target),
-              localId: String(local.id),
-            }
+          ? { profile: fromLocalTag(found, target), localId: String(local.id) }
           : null;
       },
       loadBox: (target, id) =>
-        boxStudioProfile(target, id).then((box) =>
-          box ? fromBoxStudio(box) : null
-        ),
+        boxTagProfile(target, id).then((box) => (box ? fromBoxTag(box) : null)),
       version: importVersion,
     });
 
-  const entityState = useEntityState("studio", localId);
+  const entityState = useEntityState("tag", localId);
   const filters = usePanelFilters();
-  const activeTab = state.studioTab === "recent" ? "recent" : "scenes";
+  const activeTab = state.tagTab === "recent" ? "recent" : "scenes";
   // The recent tab is the subscription window's read, not a slice of the
   // works list: same entity, same filters, one `since` apart.
   const since = subscriptionSince();
-  // A local studio may carry several source links (a merge in Stash); its
-  // list is their union, as on the injected tab.
+  // A local tag may be linked to more than one source tag (a merge in
+  // Stash); its list is all of them, the same union the injected tab shows.
   const worksStashIds = stashIdsOn(profile?.stashIds, endpoint);
   const worksState = useEntityWorks({
     endpoint,
-    entity: "studio",
+    entity: "tag",
     target: wantedId ?? "",
     stashIds: worksStashIds,
     includeUpcoming: filters.includeUpcoming,
@@ -164,7 +138,7 @@ export function StudioFilterView(): unknown {
   });
   const recentState = useEntityWorks({
     endpoint,
-    entity: "studio",
+    entity: "tag",
     target: wantedId ?? "",
     stashIds: worksStashIds,
     includeUpcoming: filters.includeUpcoming,
@@ -183,11 +157,11 @@ export function StudioFilterView(): unknown {
   };
 
   if (!wantedId) {
-    return <StateBox kind="empty" message={t("dp.panel.openFromStudio")} />;
+    return <StateBox kind="empty" message={t("dp.panel.openFromTag")} />;
   }
 
   return (
-    <StudioPage
+    <TagPage
       profile={profile ?? {}}
       loading={loading}
       endpoint={endpoint}
@@ -202,10 +176,10 @@ export function StudioFilterView(): unknown {
       }
       detailsActions={
         localId ? (
-          <EntityActions kind="studio" id={localId} />
+          <EntityActions kind="tag" id={localId} />
         ) : sourceOnly && profile && wantedId ? (
           <ImportEntityButton
-            kind="studio"
+            kind="tag"
             endpoint={endpoint}
             stashId={wantedId}
             profile={profile as unknown as Record<string, unknown>}
@@ -218,12 +192,12 @@ export function StudioFilterView(): unknown {
         <IgnoredNotice onRestore={() => entityState.set(null)} />
       ) : (
         <EntitySceneTabs
-          id="sdl-studio-tabs"
+          id="sdl-tag-tabs"
           activeTab={activeTab}
           onSelect={(key) => {
-            if (key) pageActions().switchStudioTab?.(key);
+            if (key) pageActions().switchTagTab?.(key);
           }}
-          recentLabel={t("dp.studio.recent")}
+          recentLabel={t("dp.tag.recent")}
           recent={recentState.page}
           works={worksState.page}
           recentError={recentState.error}
@@ -231,13 +205,9 @@ export function StudioFilterView(): unknown {
           onPage={pageTo}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}
-          sourceSwitch={entitySourceSwitch(
-            "studio",
-            profile?.stashIds,
-            endpoint
-          )}
+          sourceSwitch={entitySourceSwitch("tag", profile?.stashIds, endpoint)}
         />
       )}
-    </StudioPage>
+    </TagPage>
   );
 }

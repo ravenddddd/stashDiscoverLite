@@ -12,7 +12,7 @@ import { filterFromPage } from "@/features/filter/host";
 import {
   seedEntityCriteriaModel,
   seedEntityCriteriaValues,
-} from "@/features/discover/data/entity-criteria";
+} from "@/features/entities/criteria";
 
 function encode(entry: Record<string, unknown>): string {
   return JSON.stringify(entry);

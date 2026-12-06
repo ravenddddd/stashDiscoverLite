@@ -22,9 +22,9 @@ import {
   AgeSection,
   FavouriteSection,
   StatusSection,
-} from "@/features/filter/performer-sidebar";
-import { performerFilterFromPage } from "@/features/filter/performer-model";
-import type { StatusCriterion } from "@/features/filter/performer-model";
+} from "@/features/performers/sidebar";
+import { performerFilterFromPage } from "@/features/performers/model";
+import type { StatusCriterion } from "@/features/performers/model";
 
 function model(criteria: string[] = []): ListFilterModel {
   return performerFilterFromPage({ criteria, search: "" });

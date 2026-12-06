@@ -13,7 +13,7 @@ const datasets = vi.hoisted(() => ({
   getCachedData: vi.fn(),
   getSourceSearch: vi.fn(),
 }));
-vi.mock("@/features/discover/data/datasets", () => datasets);
+vi.mock("@/features/scenes/data", () => datasets);
 
 const toastApi = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("@/ui/toast", () => ({

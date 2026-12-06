@@ -2,8 +2,9 @@
  * The page's item shape and the few box helpers that still describe it.
  *
  * The live fetchers are gone: the Discover page reads the server store now
- * (`data/catalog.ts`, `data/datasets.ts`). A `Box` survives because the item
- * carries the source it came from, and `shapeBoxItem` builds that wrapper.
+ * (`data/catalog.ts`, `features/scenes/data.ts`). A `Box` survives because
+ * the item carries the source it came from, and `shapeBoxItem` builds that
+ * wrapper.
  */
 
 /** One configured source, as the page's own source picker describes it. */

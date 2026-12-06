@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const getLatestData = vi.fn();
 const getTrendingData = vi.fn();
 const getDiscoverData = vi.fn();
-vi.mock("@/features/discover/data/datasets", () => ({
+vi.mock("@/features/scenes/data", () => ({
   getDiscoverData: (...args: unknown[]) => getDiscoverData(...args),
   getLatestData: (...args: unknown[]) => getLatestData(...args),
   getTrendingData: (...args: unknown[]) => getTrendingData(...args),

@@ -14,7 +14,7 @@ import { recentCutoffDate } from "@/lib/dates";
 import { reload as reloadDecisions } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
-import { configureDatasets } from "./data/datasets";
+import { configureDatasets } from "./data/base";
 import { invalidateLocalMemos, loadLinkedPerformers } from "./data/source";
 import { setPageActions } from "./context";
 import {
@@ -51,7 +51,7 @@ export {
   canTurnListPage as canTurnDiscoverListPage,
   turnListPage as turnDiscoverListPage,
 } from "@/ui/scene-list/pager";
-import { openPerfFilter, openPerformer } from "./views/perf-panel";
+import { openPerfFilter, openPerformer } from "@/features/entities/performer";
 import { notifyPage, pageState as _dp } from "./state";
 
 /** The slice of React this page needs from Stash (the page reads it itself). */
@@ -150,8 +150,9 @@ export function installDiscoverPage(): void {
   // The data orchestration repaints through the same change signal.
   setDataHandlers({ repaint: notifyPage });
 
-  // The dataset entry points live in data/datasets.ts; everything they need
-  // from this bundle arrives through one configuration object.
+  // The dataset entry points live in features/scenes/data.ts and
+  // features/performers/data.ts; everything they need from this bundle
+  // arrives through one configuration object.
   configureDatasets({
     getStashBoxes,
     readPluginSettings,

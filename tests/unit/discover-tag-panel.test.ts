@@ -8,7 +8,7 @@ import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/features/discover/context";
 import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/features/discover/state";
-import { TagFilterView } from "@/features/discover/views/tag-panel";
+import { TagFilterView } from "@/features/entities/tag";
 
 const render = vi.fn();
 const switchView = vi.fn();

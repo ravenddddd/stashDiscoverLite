@@ -16,7 +16,7 @@ import {
   feedScope,
   SceneFeedView,
   streamNoteText,
-} from "@/features/discover/views/scene-feed";
+} from "@/features/scenes/view";
 
 const render = vi.fn();
 const setSort = vi.fn();

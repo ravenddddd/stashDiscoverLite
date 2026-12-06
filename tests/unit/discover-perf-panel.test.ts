@@ -19,7 +19,7 @@ import {
   openPerformer,
   openPerfFilter,
   PerfFilterView,
-} from "@/features/discover/views/perf-panel";
+} from "@/features/entities/performer";
 
 const render = vi.fn();
 const switchView = vi.fn();

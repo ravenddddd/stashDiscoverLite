@@ -13,36 +13,27 @@ import { appUrl, discoverPerformerPath } from "@/lib/url";
 import { noteImage } from "@/lib/image-cache";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
-import type { PerformersListData } from "../data/datasets";
+import type { PerformersListData } from "@/features/performers/data";
 import {
   OVERVIEW_LABEL,
   type OverviewType,
   parseOverviewLayout,
 } from "@/config/overview-layout";
-import { pageActions } from "../context";
-import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
-import { pageState as state } from "../state";
+import { pageActions } from "@/features/discover/context";
+import {
+  DiscoverSceneCard,
+  type SceneItem,
+} from "@/features/discover/render/scene-cards";
+import { pageState as state } from "@/features/discover/state";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 
-import type { MiniCardOptions } from "../ui/mini-card";
+import type { MiniCardOptions } from "@/ui/mini-card";
 import { useListItems } from "@/ui/scene-list/pager";
-import { CardCarousel, PerformerCarousel } from "../ui/carousel";
-import { errText, StateBox } from "../ui/status";
+import { CardCarousel, PerformerCarousel } from "./carousel";
+import { errText, StateBox } from "@/features/discover/ui/status";
+import { subLatest } from "@/features/discover/ui/sub-latest";
 
 // ─── Small pieces ─────────────────────────────────────────────────────────
-
-/**
- * "newest <date>": the date is highlighted, and a catalog message cannot carry
- * markup, so the label and the span are composed here.
- */
-export function subLatest(day: string): unknown {
-  const value = String(day || "—").replace(/[<>&]/g, "");
-  return (
-    <>
-      {t("dp.overview.newest")} <span className="sdl-dp-nw">{value}</span>
-    </>
-  );
-}
 
 function Section(props: {
   mod: string;

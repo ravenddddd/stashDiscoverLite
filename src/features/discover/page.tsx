@@ -24,8 +24,8 @@ import type { ListFilterModel } from "@/native/filter/filter";
 
 import { syncStickyEnv } from "@/features/discover/sticky";
 import { syncIfDue } from "./data/live";
-import { seedEntityCriteriaValues } from "./data/entity-criteria";
-import { defaultPerformerCriteria } from "@/features/filter/performer-model";
+import { seedEntityCriteriaValues } from "@/features/entities/criteria";
+import { defaultPerformerCriteria } from "@/features/performers/model";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import {
   effectiveIncludeUpcoming,
@@ -73,13 +73,13 @@ import {
   viewHref,
   type EntityKind,
 } from "./address";
-import { SceneFeedView } from "./views/scene-feed";
-import { OverviewView } from "./views/overview";
-import { PerfFilterView } from "./views/perf-panel";
-import { StudioFilterView } from "./views/studio-panel";
-import { TagFilterView } from "./views/tag-panel";
-import { PerformersView } from "./views/performers";
-import { DownloadsView } from "./views/downloads";
+import { SceneFeedView } from "@/features/scenes/view";
+import { OverviewView } from "@/features/overview/view";
+import { PerfFilterView } from "@/features/entities/performer";
+import { StudioFilterView } from "@/features/entities/studio";
+import { TagFilterView } from "@/features/entities/tag";
+import { PerformersView } from "@/features/performers/view";
+import { DownloadsView } from "@/features/downloads/page";
 import { SettingsView } from "@/features/settings/page";
 
 /** Re-renders the shell whenever `pageState` changes. */

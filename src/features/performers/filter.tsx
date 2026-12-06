@@ -25,7 +25,7 @@ import {
   genderValueLabel,
   PerformerListFilterOptions,
   StatusCriterion,
-} from "./performer-model";
+} from "./model";
 import { DialogRows } from "@/features/entity/state-chooser";
 import {
   AgeSection,
@@ -33,7 +33,7 @@ import {
   ReleasedSection,
   SceneStateSection,
   StatusSection,
-} from "./performer-sidebar";
+} from "./sidebar";
 
 /** No criterion here carries an entity picker; the dialog never asks. */
 const noEntityResults = () => () => ({

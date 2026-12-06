@@ -11,7 +11,7 @@ import * as React from "react";
 import { act, cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
-import { DownloadsView } from "@/features/discover/views/downloads";
+import { DownloadsView } from "@/features/downloads/page";
 
 const api = vi.hoisted(() => ({
   rows: [] as unknown[],

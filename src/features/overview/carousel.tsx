@@ -10,7 +10,7 @@
  */
 import { slickSlider, SlickSlider } from "@/native/stash";
 import { React } from "@/ui/react";
-import { MiniPerfCard, type MiniCardOptions } from "./mini-card";
+import { MiniPerfCard, type MiniCardOptions } from "@/ui/mini-card";
 
 /** Whether this screen points with a finger, the way native decides it. */
 export function isTouchDevice(): boolean {

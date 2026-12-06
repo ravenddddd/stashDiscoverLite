@@ -29,28 +29,28 @@ import type {
   PerformerGender,
 } from "@/config/performer-filter";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
-import { pageActions } from "../context";
+import { pageActions } from "@/features/discover/context";
 import {
   MAX_STREAM_PAGE_SIZE,
   pageSize,
   pageState as state,
   setPageSize,
-} from "../state";
+} from "@/features/discover/state";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
-import { MiniGrid, type MiniCardOptions } from "../ui/mini-card";
+import { MiniGrid, type MiniCardOptions } from "@/ui/mini-card";
 import { PerformerFilterButtons } from "@/ui/performer-filter-buttons";
-import { errText } from "../ui/status";
-import { Tabs } from "../ui/tabs";
+import { errText } from "@/features/discover/ui/status";
+import { Tabs } from "@/features/discover/ui/tabs";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { SceneListView } from "@/ui/scene-list";
-import { SceneSourceSwitch } from "../ui/scene-source-switch";
+import { SceneSourceSwitch } from "@/features/discover/ui/scene-source-switch";
 import {
   criteriaSeeded,
   readSceneCriteria,
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
-import { subLatest } from "./overview";
-import type { PerformersListData } from "../data/datasets";
+import { subLatest } from "@/features/discover/ui/sub-latest";
+import type { PerformersListData } from "./data";
 import {
   genderBucketOf,
   libraryIncludedOf,
@@ -61,8 +61,8 @@ import {
   setReleasedValues,
   setSceneStateValues,
   splitPerformerFilter,
-} from "@/features/filter/performer-model";
-import { usePerformerFilter } from "@/features/filter";
+} from "./model";
+import { usePerformerFilter } from "./filter";
 import type { ListFilterModel } from "@/native/filter/filter";
 import type { MultiStringCriterion } from "@/native/filter/criterion";
 

@@ -8,7 +8,7 @@ import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import { setPageActions } from "@/features/discover/context";
 import { pageState } from "@/features/discover/state";
-import { OverviewView } from "@/features/discover/views/overview";
+import { OverviewView } from "@/features/overview/view";
 
 const render = vi.fn();
 const ensureData = vi.fn();

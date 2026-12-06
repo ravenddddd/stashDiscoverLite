@@ -11,12 +11,12 @@ import { performerRow, type PerformerListRow } from "@/api/performers";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { pageActions } from "../context";
-import { pageState as state } from "../state";
-import { resolveBase } from "../data/datasets";
-import { loadLinkedPerformers } from "../data/source";
-import type { SceneItemLike } from "./entity-scenes";
-import { StateBox } from "../ui/status";
+import { pageActions } from "@/features/discover/context";
+import { pageState as state } from "@/features/discover/state";
+import { resolveBase } from "@/features/discover/data/base";
+import { loadLinkedPerformers } from "@/features/discover/data/source";
+import type { SceneItemLike } from "./scenes";
+import { StateBox } from "@/features/discover/ui/status";
 import type { PerformerDetail } from "@/native/PerformerPage";
 import { PerformerPage } from "@/native/PerformerPage";
 import { EntityStateButtons } from "@/features/entity/entity-state-buttons";
@@ -31,7 +31,7 @@ import {
   subscriptionSince,
   useEntityWorks,
   usePanelFilters,
-} from "./entity-panel";
+} from "./panel";
 
 interface PanelPerformer {
   stashId: string;

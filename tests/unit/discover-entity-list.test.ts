@@ -19,7 +19,7 @@ import {
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/features/discover/context";
 import { pageState } from "@/features/discover/state";
-import { FilterScenes } from "@/features/discover/views/entity-scenes";
+import { FilterScenes } from "@/features/entities/scenes";
 import { installReactDom } from "./helpers/react-dom";
 
 const render = vi.fn();

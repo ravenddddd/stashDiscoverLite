@@ -14,7 +14,7 @@ import { setPageActions } from "@/features/discover/context";
 import { viewDataKeys } from "@/features/discover/page-data";
 import { pageState, setPageSize } from "@/features/discover/state";
 import { sortItems } from "@/features/discover/ui/dom";
-import { SceneFeedView } from "@/features/discover/views/scene-feed";
+import { SceneFeedView } from "@/features/scenes/view";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { installReactDom } from "./helpers/react-dom";
 

@@ -11,17 +11,18 @@ vi.mock("@/api/catalog", () => ({
   catalogStream: (...args: unknown[]) => catalogStream(...args),
 }));
 
+import { configureDatasets, resolveBase } from "@/features/discover/data/base";
 import {
-  configureDatasets,
   getCachedData,
   getDiscoverData,
   getLatestData,
+  getTrendingData,
+  streamExtent,
+} from "@/features/scenes/data";
+import {
   getLocalStarsData,
   getPerformersData,
-  getTrendingData,
-  resolveBase,
-  streamExtent,
-} from "@/features/discover/data/datasets";
+} from "@/features/performers/data";
 import { pageState } from "@/features/discover/state";
 
 const box = {

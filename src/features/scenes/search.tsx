@@ -22,13 +22,20 @@ import { markedAt } from "@/stores/decisions";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { React } from "@/ui/react";
 import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
-import { pageActions } from "../context";
-import type { SourceSearchResult } from "../data/datasets";
-import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
-import { pageSize, pageState as state, setPageSize } from "../state";
-import { sortItems } from "../ui/dom";
-import { SceneSourceSwitch } from "../ui/scene-source-switch";
-import { errText, StateBox } from "../ui/status";
+import { pageActions } from "@/features/discover/context";
+import type { SourceSearchResult } from "./data";
+import {
+  DiscoverSceneCard,
+  type SceneItem,
+} from "@/features/discover/render/scene-cards";
+import {
+  pageSize,
+  pageState as state,
+  setPageSize,
+} from "@/features/discover/state";
+import { sortItems } from "@/features/discover/ui/dom";
+import { SceneSourceSwitch } from "@/features/discover/ui/scene-source-switch";
+import { errText, StateBox } from "@/features/discover/ui/status";
 
 /** A card's release date is on or before today (+ any date at all). */
 function releasedOk(item: SceneItem, includeUpcoming: boolean): boolean {

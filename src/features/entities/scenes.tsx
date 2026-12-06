@@ -15,8 +15,8 @@ import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
 import type { SceneStateFilter } from "@/config/scene-state";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { React } from "@/ui/react";
-import { pageActions } from "../context";
-import { pageSize, pageState, setPageSize } from "../state";
+import { pageActions } from "@/features/discover/context";
+import { pageSize, pageState, setPageSize } from "@/features/discover/state";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { includeOwnedOf, setIncludeOwned } from "@/features/filter/criteria";
 import { useSceneFilter } from "@/features/filter";
@@ -24,7 +24,10 @@ import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
 import { pagerFromWindow } from "@/ui/scene-list/window-pager";
-import { DiscoverSceneCard, type SceneItem } from "../render/scene-cards";
+import {
+  DiscoverSceneCard,
+  type SceneItem,
+} from "@/features/discover/render/scene-cards";
 
 /** The item shape the card and the scene dialog read. */
 export type SceneItemLike = EntityWorkItem;

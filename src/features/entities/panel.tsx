@@ -17,7 +17,7 @@ import {
   readSceneCriteria,
 } from "@/features/filter/scene-criteria";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
-import { seedEntityCriteriaModel } from "../data/entity-criteria";
+import { seedEntityCriteriaModel } from "./criteria";
 import {
   pluginSettingsSnapshot,
   readPluginSettings,
@@ -35,10 +35,10 @@ import { t } from "@/lib/i18n";
 import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
 import type { StashID } from "@/native/details";
 import { React } from "@/ui/react";
-import { pageActions } from "../context";
-import { pageSize, pageState as state } from "../state";
-import { EntitySourceSwitch } from "../ui/entity-source-switch";
-import { FilterScenes } from "./entity-scenes";
+import { pageActions } from "@/features/discover/context";
+import { pageSize, pageState as state } from "@/features/discover/state";
+import { EntitySourceSwitch } from "./source-switch";
+import { FilterScenes } from "./scenes";
 
 export type EntityKind = "performer" | "studio" | "tag";
 
