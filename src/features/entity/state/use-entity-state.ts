@@ -16,7 +16,7 @@ import {
   subscribeEntityStates,
 } from "./entity-state-store";
 
-export interface EntityStateView {
+interface EntityStateView {
   state: EntityState | null;
   /** Resolves once Stash has the value (or answered with its own). */
   set(next: EntityState | null): Promise<void> | void;

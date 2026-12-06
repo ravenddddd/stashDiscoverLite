@@ -30,14 +30,13 @@ import {
   Spinner,
 } from "@/native/stash";
 import { React } from "@/ui/react";
-import { stateOf } from "@/data/state-field";
+import { stateOf, STATE_FIELD } from "@/data/state-field";
 import {
   type EntityKind,
   type EntityState,
-  STATE_FIELD,
   writeState,
-} from "@/features/entity/entity-state-api";
-import { refreshEntityStates } from "@/features/entity/entity-state-store";
+} from "@/features/entity/state/entity-state-api";
+import { refreshEntityStates } from "@/features/entity/state/entity-state-store";
 
 /** One favourite, as Stash answers for the list. */
 export interface FavoriteRow {

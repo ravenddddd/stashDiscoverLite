@@ -17,9 +17,9 @@ import {
   stateFilterQuery,
 } from "@/features/filter/state/model";
 import { isStateChip, relabelStateTags } from "@/features/filter/state/tags";
-import { patchStateCriteria } from "@/features/entity/state-filter-words";
+import { patchStateCriteria } from "@/features/entity/filter/state-filter-words";
 import { setLocale, setNativeFormatter } from "@/lib/i18n";
-import { STATE_FIELD } from "@/features/entity/entity-state-api";
+import { STATE_FIELD } from "@/data/state-field";
 
 function cloneCriterion(criterion: FilterCriterion): FilterCriterion {
   return {

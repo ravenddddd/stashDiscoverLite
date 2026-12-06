@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { STATE_FIELD } from "@/data/state-field";
 import {
   entityStateKey,
   fetchState,
   fetchStates,
-  STATE_FIELD,
   writeState,
-} from "@/features/entity/entity-state-api";
+} from "@/features/entity/state/entity-state-api";
 
 type Reply = (query: string) => unknown;
 

@@ -4,12 +4,13 @@
  * Stash offers six display strings and maps them to an enum on the wire; this
  * store keeps the same spellings, and the backend normalizes them, so a value
  * stays the display string end to end. The list, the dialog editor and the
- * quick buttons' buckets all read the one table below.
+ * quick buttons' buckets all read the shared table in `data/gender`.
  *
  * The labels are Stash's own `gender_types.*` words, carried on the option as
  * `labelOf` — the generic multi-value criterion draws them for its chip and
  * both editors, so there is no gender criterion subclass.
  */
+import { GENDER_VALUES, genderDisplayOf, genderEnumOf } from "@/data/gender";
 import { tn } from "@/lib/i18n";
 import {
   ModifierCriterionOption,
@@ -22,37 +23,14 @@ import {
   type PerformerGender,
 } from "@/config/performer-filter";
 
-/** Stash's display string -> the enum spelling the store stores. */
-const GENDER_ENUM: Record<string, string> = {
-  Female: "FEMALE",
-  Male: "MALE",
-  "Transgender Male": "TRANSGENDER_MALE",
-  "Transgender Female": "TRANSGENDER_FEMALE",
-  Intersex: "INTERSEX",
-  "Non-Binary": "NON_BINARY",
-};
-
-/** Stash's gender spellings, in the order its own filter shows them. */
-export const GENDER_VALUES = Object.keys(GENDER_ENUM);
-
-const GENDER_DISPLAY = Object.fromEntries(
-  Object.entries(GENDER_ENUM).map(([display, enumValue]) => [
-    enumValue,
-    display,
-  ])
-) as Record<string, string>;
-
-/** The display string for an enum spelling (the saved preference's values). */
-function genderDisplay(enumValue: string): string {
-  return GENDER_DISPLAY[enumValue] ?? enumValue;
-}
+export { GENDER_VALUES } from "@/data/gender";
 
 /** The gender criterion's values for the quick buttons' bucket. */
 export function genderValuesOf(
   gender: PerformerGender,
   trans: boolean
 ): string[] {
-  return allowedGenders({ gender, trans, lib: true }).map(genderDisplay);
+  return allowedGenders({ gender, trans, lib: true }).map(genderDisplayOf);
 }
 
 /** The bucket the quick buttons show for a gender criterion's value list. */
@@ -61,7 +39,7 @@ export function genderBucketOf(values: readonly string[]): {
   trans: boolean;
 } {
   const enums = new Set(
-    values.map((value) => GENDER_ENUM[value] ?? String(value).toUpperCase())
+    values.map((value) => genderEnumOf(value) ?? String(value).toUpperCase())
   );
   const female = enums.has("FEMALE") || enums.has("TRANSGENDER_FEMALE");
   const male = enums.has("MALE") || enums.has("TRANSGENDER_MALE");
@@ -78,7 +56,7 @@ export function genderBucketOf(values: readonly string[]): {
 
 /** The host's word for a gender display string (Stash ships gender_types.*). */
 function genderValueLabel(value: string): string {
-  const key = GENDER_ENUM[value];
+  const key = genderEnumOf(value);
   return key ? tn(`gender_types.${key}`) : value;
 }
 

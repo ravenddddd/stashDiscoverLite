@@ -20,8 +20,8 @@ import {
 } from "@/config/source-order";
 import { clearSessionSource, sessionSource } from "@/stores/session-source";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { type EntityKind } from "@/features/entity/entity-state-api";
-import { entityStateListUrl } from "@/features/entity/native-list-link";
+import { type EntityKind } from "@/features/entity/state/entity-state-api";
+import { entityStateListUrl } from "@/features/entity/links";
 import { t, tn } from "@/lib/i18n";
 import {
   Badge,

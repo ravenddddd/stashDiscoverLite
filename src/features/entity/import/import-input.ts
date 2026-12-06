@@ -9,16 +9,7 @@
  * is worse than an import with fewer fields.
  */
 import type { CreateKind } from "@/api/entity-create";
-
-/** Stash's gender enum spellings; a box word outside them is not sent. */
-const GENDERS = new Set([
-  "FEMALE",
-  "MALE",
-  "TRANSGENDER_MALE",
-  "TRANSGENDER_FEMALE",
-  "INTERSEX",
-  "NON_BINARY",
-]);
+import { isGenderEnum } from "@/data/gender";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -91,7 +82,7 @@ export function importInput(
     const birthdate = (profile.birthDate ?? "").trim();
     return compact({
       ...base,
-      gender: GENDERS.has(gender) ? gender : undefined,
+      gender: isGenderEnum(gender) ? gender : undefined,
       birthdate: ISO_DATE.test(birthdate) ? birthdate : undefined,
       country: text(profile.country),
       ethnicity: text(profile.ethnicity),

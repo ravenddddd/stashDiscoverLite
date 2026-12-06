@@ -20,6 +20,7 @@
  * (skip rules, query method) have no meaning here and are not shown.
  */
 import { callGQL } from "@/api/stash";
+import { GENDER_ENUMS } from "@/data/gender";
 import { getSourceRows } from "@/data/source-rows";
 import { t, tn } from "@/lib/i18n";
 import {
@@ -116,14 +117,6 @@ const FIELD_WORDS: Record<string, { id: string; fallback: string }> = {
   tags: { id: "tags", fallback: "Tags" },
   stash_ids: { id: "stash_ids", fallback: "Stash IDs" },
 };
-const GENDERS = [
-  "FEMALE",
-  "MALE",
-  "TRANSGENDER_FEMALE",
-  "TRANSGENDER_MALE",
-  "INTERSEX",
-  "NON_BINARY",
-] as const;
 const GENDER_WORDS: Record<string, string> = {
   FEMALE: "Female",
   MALE: "Male",
@@ -197,7 +190,7 @@ function normalise(options: RawOptions | null | undefined): IdentifyOptions {
     fieldOptions,
     performerGenders: saved.performerGenders?.length
       ? [...saved.performerGenders]
-      : [...GENDERS],
+      : [...GENDER_ENUMS],
     setCoverImage: saved.setCoverImage !== false,
     setOrganized: saved.setOrganized === true,
   };

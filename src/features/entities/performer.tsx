@@ -19,11 +19,11 @@ import type { SceneItemLike } from "./scenes";
 import { StatePanel } from "@/ui/scene-list/state";
 import type { PerformerDetail } from "@/native/PerformerPage";
 import { PerformerPage } from "@/native/PerformerPage";
-import { EntityStateButtons } from "@/features/entity/entity-state-buttons";
-import { useEntityState } from "@/features/entity/use-entity-state";
-import { IgnoredNotice } from "@/features/entity/ignored-notice";
-import { EntityActions } from "@/features/entity/entity-actions";
-import { ImportEntityButton } from "@/features/entity/import-entity";
+import { EntityStateButtons } from "@/features/entity/state/entity-state-buttons";
+import { useEntityState } from "@/features/entity/state/use-entity-state";
+import { IgnoredNotice } from "@/features/entity/state/ignored-notice";
+import { EntityActions } from "@/features/entity/links";
+import { ImportEntityButton } from "@/features/entity/import/import-entity";
 import {
   EntitySceneTabs,
   entitySourceSwitch,

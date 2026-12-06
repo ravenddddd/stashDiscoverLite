@@ -17,11 +17,11 @@ import { pageActions } from "@/features/discover/context";
 import { pageState as state } from "@/features/discover/state";
 import { StudioPage, type StudioProfile } from "@/native/StudioPage";
 import { StatePanel } from "@/ui/scene-list/state";
-import { EntityStateButtons } from "@/features/entity/entity-state-buttons";
-import { useEntityState } from "@/features/entity/use-entity-state";
-import { IgnoredNotice } from "@/features/entity/ignored-notice";
-import { EntityActions } from "@/features/entity/entity-actions";
-import { ImportEntityButton } from "@/features/entity/import-entity";
+import { EntityStateButtons } from "@/features/entity/state/entity-state-buttons";
+import { useEntityState } from "@/features/entity/state/use-entity-state";
+import { IgnoredNotice } from "@/features/entity/state/ignored-notice";
+import { EntityActions } from "@/features/entity/links";
+import { ImportEntityButton } from "@/features/entity/import/import-entity";
 import {
   currentSource,
   EntitySceneTabs,

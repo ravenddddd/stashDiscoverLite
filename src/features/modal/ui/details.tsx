@@ -28,8 +28,8 @@ import {
   type EntityKind,
   type EntityState,
   entityStateKey,
-} from "@/features/entity/entity-state-api";
-import { useKnownEntityStates } from "@/features/entity/use-entity-state";
+} from "@/features/entity/state/entity-state-api";
+import { useKnownEntityStates } from "@/features/entity/state/use-entity-state";
 
 export interface DetailPerformer {
   id?: string | number;

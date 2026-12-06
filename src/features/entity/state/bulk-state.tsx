@@ -32,16 +32,15 @@ import {
   stashClient,
 } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
-import { STATE_FIELD } from "./entity-state-api";
+import { STATE_FIELD } from "@/data/state-field";
+import type { EntityKind } from "./entity-state-api";
 import { refreshEntityStates } from "./entity-state-store";
 
 /** What the row is about to write: nothing, one state, or the key's removal. */
-export type BulkChoice = "" | "subscribed" | "ignored" | "remove";
-
-export type Kind = "performer" | "studio" | "tag";
+type BulkChoice = "" | "subscribed" | "ignored" | "remove";
 
 interface DialogSpec {
-  kind: Kind;
+  kind: EntityKind;
   /** The dialog's own class: it is how the open dialog is recognised. */
   dialog: string;
   /** The mutation it sends; the fields ride along on this one only. */
@@ -71,14 +70,14 @@ const ROW_ID = "sdl-bulk-state";
 
 /** What the open dialog's row is about to write (one dialog is open at a time). */
 let pending: BulkChoice = "";
-let pendingKind: Kind | null = null;
+let pendingKind: EntityKind | null = null;
 
 interface Mounted {
   node: HTMLElement;
   root: { render(node: unknown): void; unmount(): void };
 }
 
-const mounted = new Map<Kind, Mounted>();
+const mounted = new Map<EntityKind, Mounted>();
 
 // ──────────────────────────────── The row ────────────────────────────────
 
@@ -213,7 +212,7 @@ function mountRow(spec: DialogSpec, dialog: Element): void {
   pending = "";
 }
 
-function dropRow(kind: Kind): void {
+function dropRow(kind: EntityKind): void {
   const entry = mounted.get(kind);
   if (!entry) return;
   entry.root.unmount();
@@ -283,7 +282,7 @@ interface OperationLike {
  */
 export function mergeStateIntoBulk(
   choice: Exclude<BulkChoice, "">,
-  kind: Kind,
+  kind: EntityKind,
   operation: OperationLike
 ): boolean {
   const spec = DIALOGS.find((one) => one.kind === kind);

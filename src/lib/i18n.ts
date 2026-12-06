@@ -83,7 +83,7 @@ function interpolate(text: string, params?: MessageParams): string {
  * attribute correctly. What makes the plugin's own roots follow the language
  * is the bridge plus `LOCALE_CHANGED_EVENT`: a root that painted before the
  * app did re-renders (or redraws) when the event lands — see
- * `features/entity/subscribe.ts`.
+ * `features/entity/state/subscribe.ts`.
  */
 function declaredLocale(): string {
   try {

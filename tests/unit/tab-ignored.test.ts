@@ -19,7 +19,7 @@ const api = vi.hoisted(() => ({
   writes: [] as Array<[string, string, string | null]>,
 }));
 
-vi.mock("@/features/entity/entity-state-api", () => ({
+vi.mock("@/features/entity/state/entity-state-api", () => ({
   entityStateKey: (kind: string, id: string) => `${kind}:${id}`,
   fetchState: async () => api.state,
   fetchStates: async () => new Map(),

@@ -27,7 +27,7 @@ import { lookupTags } from "@/data/tag-links";
 import { t } from "@/lib/i18n";
 import { Button } from "@/native/stash";
 import { React } from "@/ui/react";
-import { pageActions } from "../discover/context";
+import { pageActions } from "../../discover/context";
 import { forgetPerformerLink } from "@/data/performer-links";
 import { forgetStudioLink } from "@/data/studio-links";
 import { forgetTagLink } from "@/data/tag-links";

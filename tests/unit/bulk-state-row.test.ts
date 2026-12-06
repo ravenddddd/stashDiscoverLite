@@ -9,7 +9,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, waitFor } from "@testing-library/react";
 import { installReactDom } from "./helpers/react-dom";
-import { installBulkStateRow } from "@/features/entity/bulk-state";
+import { installBulkStateRow } from "@/features/entity/state/bulk-state";
 import { reactSelect } from "@/native/stash";
 
 function dialog(className: string): HTMLElement {

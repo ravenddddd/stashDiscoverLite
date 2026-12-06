@@ -10,8 +10,8 @@
  * why.
  */
 import { DISCOVER_PATH } from "@/constants";
-import { IgnoredNotice } from "@/features/entity/ignored-notice";
-import { useEntityState } from "@/features/entity/use-entity-state";
+import { IgnoredNotice } from "@/features/entity/state/ignored-notice";
+import { useEntityState } from "@/features/entity/state/use-entity-state";
 import { errText } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";

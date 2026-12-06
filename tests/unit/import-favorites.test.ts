@@ -35,7 +35,7 @@ const { callGQL, refreshEntityStates } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/stash", () => ({ callGQL }));
-vi.mock("@/features/entity/entity-state-store", () => ({
+vi.mock("@/features/entity/state/entity-state-store", () => ({
   refreshEntityStates,
 }));
 

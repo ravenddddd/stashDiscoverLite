@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { encodeCriterion, stashListUrl } from "@/lib/stash-list";
-import { entityStateListUrl } from "@/features/entity/native-list-link";
+import { entityStateListUrl } from "@/features/entity/links";
 
 const STATE_FIELD = "plugin.stashDiscoverLite.state";
 

@@ -7,7 +7,7 @@
  * need translating is left out, and the stash-id link is always there.
  */
 import { describe, expect, it } from "vitest";
-import { importInput } from "@/features/entity/import-input";
+import { importInput } from "@/features/entity/import/import-input";
 
 const ENDPOINT = "https://javstash.org/graphql";
 const ID = "cc39fb8a-5d84-4682-8aae-6a63bace2786";

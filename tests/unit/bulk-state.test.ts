@@ -10,8 +10,8 @@ import { describe, expect, it } from "vitest";
 import {
   bulkOperationName,
   mergeStateIntoBulk,
-} from "@/features/entity/bulk-state";
-import { STATE_FIELD } from "@/features/entity/entity-state-api";
+} from "@/features/entity/state/bulk-state";
+import { STATE_FIELD } from "@/data/state-field";
 
 function operation(
   root: string,

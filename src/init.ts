@@ -17,10 +17,10 @@ import { syncStickyEnv } from "./features/discover/sticky";
 import { reload as reloadDecisions } from "./stores/decisions";
 import { getBackendHealth, setBackendHealth } from "./stores/backend-health";
 import { readPluginSettings } from "@/config/plugin-settings";
-import { installSubscriptionUI } from "./features/entity/subscribe";
-import { installNativeStateFilters } from "./features/entity/native-filters";
-import { installBulkStateRow } from "./features/entity/bulk-state";
-import { installEditFilterCard } from "./features/entity/edit-filter-card";
+import { installSubscriptionUI } from "./features/entity/state/subscribe";
+import { installNativeStateFilters } from "./features/entity/filter/native-filters";
+import { installBulkStateRow } from "./features/entity/state/bulk-state";
+import { installEditFilterCard } from "./features/entity/filter/edit-filter-card";
 import {
   type ModalItem,
   installModalController,

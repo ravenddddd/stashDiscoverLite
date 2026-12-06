@@ -23,7 +23,6 @@
 import { callGQL } from "@/api/stash";
 import { STATE_FIELD, stateOf, type EntityState } from "@/data/state-field";
 
-export { STATE_FIELD };
 export type { EntityState };
 export type EntityKind = "performer" | "studio" | "tag";
 
