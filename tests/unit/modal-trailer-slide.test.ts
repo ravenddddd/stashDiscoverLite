@@ -227,7 +227,8 @@ describe("TrailerSlide's in-flight answers", () => {
     expect(api.ensureTrailer).toHaveBeenCalledWith(
       TRAILER.endpoint,
       TRAILER.sceneId,
-      TRAILER.external
+      TRAILER.external,
+      false
     );
     expect(
       view.container.querySelector(".sdl-carousel-trailer-bar")

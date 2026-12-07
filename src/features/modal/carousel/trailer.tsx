@@ -7,6 +7,9 @@
  * the same slide then renders a native video element. A download started
  * earlier — or by another slide — is adopted when the slide mounts, so
  * reopening the modal shows its progress rather than offering a second copy.
+ *
+ * Both paths are one job: adopting and playing differ only in whether the job
+ * may start the download and whether failures are worth a toast.
  */
 import { downloadTrailer, ensureTrailer } from "@/api/catalog";
 import type { TrailerResult } from "@/api/catalog";
@@ -31,6 +34,15 @@ function megabytes(bytes: number): string {
   return (bytes / (1024 * 1024)).toFixed(1);
 }
 
+interface TrailerJob {
+  /** Start the download when the backend says the source is ready. */
+  wantDownload: boolean;
+  /** Surface failures as a toast as well as inline. */
+  toastErrors: boolean;
+  /** Retry past the backend's error backoff — a click on the retry glyph. */
+  force: boolean;
+}
+
 /** One trailer slide; exported for its in-flight-answer tests. */
 export function TrailerSlide(props: { url: string }): unknown {
   const settings = usePluginSettings();
@@ -48,14 +60,17 @@ export function TrailerSlide(props: { url: string }): unknown {
     done: number;
     total: number;
   } | null>(null);
-  const timer = React.useRef<number | null>(null);
   const videoRef = React.useRef<HTMLVideoElement | null>(null);
   const position = useCarousel((state) => state.index);
+  // One job at a time, with its own poll timer: adopting a download on mount
+  // and pressing play are the same loop with different rules.
+  const timer = React.useRef<number | null>(null);
+  const jobGen = React.useRef(0);
   // The download is a Stash job and outlives the slide; its answers must not
   // reach a dead component, nor a slide that now shows another scene.
   const cancelled = React.useRef(false);
 
-  const stopPolling = (): void => {
+  const stopTimer = (): void => {
     if (timer.current !== null) {
       window.clearInterval(timer.current);
       timer.current = null;
@@ -65,10 +80,14 @@ export function TrailerSlide(props: { url: string }): unknown {
     cancelled.current = false;
     return () => {
       cancelled.current = true;
-      stopPolling();
+      stopTimer();
     };
   }, []);
 
+  // `trailer` and the slide list are written together, so `trailer.local` is
+  // the normal answer. The fallback covers the moment a refresh clears the
+  // trailer before the list drops its local URL: without it the slide would
+  // offer a play button with no job behind it.
   const local =
     trailer?.local || (props.url.startsWith("/plugin/") ? props.url : "");
   const cover = images.find((url) => !!url && !isVideo(url)) || "";
@@ -88,42 +107,68 @@ export function TrailerSlide(props: { url: string }): unknown {
     }
   }, [showing, local, autoplay]);
 
-  // A download outlives the modal. When the slide comes back with a source
-  // and no file, ask once: a running download shows its progress from here,
-  // a finished one becomes the video. `ready` keeps the play button — opening
-  // a dialog must not start a download by itself.
-  const resumeTimer = React.useRef<number | null>(null);
-  const resumeKey = React.useRef("");
-  const resumeExternal = trailer?.external ?? "";
-  const resumeEndpoint = trailer?.endpoint ?? "";
-  const resumeScene = trailer?.sceneId ?? "";
-  React.useEffect(() => {
-    if (local || !resumeExternal) return;
-    const key = `${resumeEndpoint}|${resumeScene}`;
-    if (resumeKey.current === key) return;
-    resumeKey.current = key;
+  /**
+   * Runs one ask-and-poll job, superseding any job already running.
+   *
+   * The generation is what lets a stale answer — a promise still in flight
+   * when play took over from the mount-time adopt — fall on the floor instead
+   * of writing into the newer job's state.
+   */
+  const startJob = (options: TrailerJob): number => {
+    const generation = ++jobGen.current;
+    stopTimer();
+    const start = useCarousel.getState().trailer;
+    if (!start) return generation;
+    const endpoint = start.endpoint;
+    const sceneId = start.sceneId;
+    const external = start.external;
     let missed = 0;
-    const stop = (): void => {
-      if (resumeTimer.current !== null) {
-        window.clearInterval(resumeTimer.current);
-        resumeTimer.current = null;
+    let started = false;
+    let done = false;
+
+    const active = (): boolean => {
+      if (done || cancelled.current || generation !== jobGen.current) {
+        return false;
       }
-    };
-    const handle = (result: TrailerResult | null | undefined): void => {
       const current = useCarousel.getState().trailer;
-      if (
-        cancelled.current ||
-        !current ||
-        current.endpoint !== resumeEndpoint ||
-        current.sceneId !== resumeScene
-      ) {
-        stop();
-        return;
+      return (
+        !!current &&
+        current.endpoint === endpoint &&
+        current.sceneId === sceneId
+      );
+    };
+
+    const finish = (): void => {
+      done = true;
+      stopTimer();
+      setLoading(false);
+      setProgress(null);
+    };
+
+    const fail = (inline: string, message?: string): void => {
+      if (!active()) return;
+      setError(inline);
+      if (options.toastErrors && message) {
+        toast(message, { variant: "danger" });
       }
+      finish();
+    };
+
+    function startPolling(): void {
+      if (!active() || timer.current !== null) return;
+      timer.current = window.setInterval(() => {
+        if (!active()) {
+          stopTimer();
+          return;
+        }
+        ask(false, false);
+      }, POLL_MS);
+    }
+
+    const handle = (result: TrailerResult | null | undefined): void => {
+      if (!active()) return;
       if (result?.url) {
-        stop();
-        setLoading(false);
-        setProgress(null);
+        finish();
         setTrailerLocal(result.url);
         return;
       }
@@ -133,41 +178,120 @@ export function TrailerSlide(props: { url: string }): unknown {
           done: result.bytes ?? 0,
           total: result.total ?? 0,
         });
+        startPolling();
+        return;
+      }
+      if (result?.status === "ready") {
+        if (!options.wantDownload) {
+          // Opening the dialog adopts a download; it must never start one.
+          finish();
+          return;
+        }
+        setProgress({ done: 0, total: 0 });
+        startPolling();
+        if (!started) {
+          started = true;
+          downloadTrailer(
+            endpoint,
+            sceneId,
+            result.source || external,
+            options.force
+          ).catch((error: unknown) => {
+            fail(
+              t("carousel.trailerFailed"),
+              `${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
+            );
+          });
+        }
         return;
       }
       if (result?.status === "error") {
-        // Say so now, so the first click on the slide is a forced retry
-        // rather than a second look that only finds the same error.
-        setError(
+        if (options.toastErrors) {
+          fail(
+            t("carousel.noTrailer"),
+            result.error
+              ? `${t("carousel.trailerFailed")}: ${result.error}`
+              : t("carousel.trailerFailed")
+          );
+          return;
+        }
+        // Adopting: say so inline, so the first click on the slide is a forced
+        // retry rather than a second look that only finds the same error.
+        fail(
           result.error
             ? `${t("carousel.trailerFailed")}: ${result.error}`
             : t("carousel.trailerFailed")
         );
-        stop();
-        setLoading(false);
-        setProgress(null);
         return;
       }
-      // `ready` or no source: the play button is the reader's.
-      stop();
-      setLoading(false);
-      setProgress(null);
+      if (options.wantDownload) setError(t("carousel.noTrailer"));
+      finish();
     };
-    const ask = (): void => {
-      ensureTrailer(resumeEndpoint, resumeScene, resumeExternal)
+
+    function ask(force: boolean, initial: boolean): void {
+      ensureTrailer(endpoint, sceneId, external, force)
         .then((result) => {
           missed = 0;
           handle(result);
         })
-        .catch(() => {
+        .catch((error: unknown) => {
+          if (!active()) return;
+          // A click's first ask fails the whole job; a poll gets the same
+          // patience an adopted download gets.
+          if (initial && options.wantDownload) {
+            fail(
+              t("carousel.trailerFailed"),
+              `${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
+            );
+            return;
+          }
           missed += 1;
-          if (missed >= POLL_MISSES) stop();
+          if (missed < POLL_MISSES) return;
+          if (options.toastErrors) {
+            fail(
+              t("carousel.trailerFailed"),
+              `${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
+            );
+          } else {
+            stopTimer();
+          }
         });
+    }
+
+    if (options.wantDownload) {
+      setLoading(true);
+      setError("");
+      setProgress(null);
+    }
+    ask(options.force, true);
+    if (!options.wantDownload) startPolling();
+    return generation;
+  };
+
+  // A download outlives the modal. When the slide comes back with a source
+  // and no file, adopt it: a running download shows its progress from here,
+  // a finished one becomes the video. `ready` keeps the play button — opening
+  // a dialog must not start a download by itself.
+  const resumeKey = React.useRef("");
+  const resumeExternal = trailer?.external ?? "";
+  const resumeEndpoint = trailer?.endpoint ?? "";
+  const resumeScene = trailer?.sceneId ?? "";
+  React.useEffect(() => {
+    if (local || !resumeExternal) return;
+    // A new source for the same scene is a new question: ask it again.
+    const key = `${resumeEndpoint}|${resumeScene}|${resumeExternal}`;
+    if (resumeKey.current === key) return;
+    resumeKey.current = key;
+    const generation = startJob({
+      wantDownload: false,
+      toastErrors: false,
+      force: false,
+    });
+    return () => {
+      // Only the job this effect started; a play that took over owns the timer.
+      if (jobGen.current === generation) stopTimer();
     };
-    ask();
-    resumeTimer.current = window.setInterval(ask, POLL_MS);
-    return stop;
-  }, [local, resumeExternal, resumeEndpoint, resumeScene, setTrailerLocal]);
+  }, [local, resumeExternal, resumeEndpoint, resumeScene]);
 
   if (local) {
     return (
@@ -185,125 +309,7 @@ export function TrailerSlide(props: { url: string }): unknown {
 
   const play = (): void => {
     if (!trailer || loading) return;
-    const endpoint = trailer.endpoint;
-    const sceneId = trailer.sceneId;
-    const external = trailer.external;
-    // A click on the retry glyph asks now: it clears the backend's hour-long
-    // error backoff and resumes from the bytes the failed transfer left.
-    const force = !!error;
-    let missed = 0;
-    let done = false;
-    // `ready` stays the answer until the job starts writing progress (it may
-    // wait in Stash's serial queue), so the job is queued once per play, not
-    // once per poll.
-    let started = false;
-    // Answers are only useful while this slide is mounted and still shows the
-    // trailer this play started for.
-    const active = (): boolean => {
-      if (done || cancelled.current) return false;
-      const current = useCarousel.getState().trailer;
-      return (
-        !!current &&
-        current.endpoint === endpoint &&
-        current.sceneId === sceneId
-      );
-    };
-
-    const finish = (): void => {
-      done = true;
-      stopPolling();
-      setLoading(false);
-      setProgress(null);
-    };
-
-    const fail = (inline: string, message: string): void => {
-      if (!active()) return;
-      setError(inline);
-      toast(message, { variant: "danger" });
-      finish();
-    };
-
-    const startPolling = (): void => {
-      if (!active() || timer.current !== null) return;
-      timer.current = window.setInterval(() => {
-        if (!active()) {
-          stopPolling();
-          return;
-        }
-        ensureTrailer(endpoint, sceneId, external)
-          .then((result) => {
-            missed = 0;
-            handle(result);
-          })
-          .catch((error: unknown) => {
-            missed += 1;
-            if (missed < POLL_MISSES) return;
-            fail(
-              t("carousel.trailerFailed"),
-              `${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
-            );
-          });
-      }, POLL_MS);
-    };
-
-    const handle = (result: TrailerResult | null | undefined): void => {
-      if (!active()) return;
-      if (result?.url) {
-        finish();
-        setTrailerLocal(result.url);
-        return;
-      }
-      if (result?.status === "downloading") {
-        setProgress({
-          done: result.bytes ?? 0,
-          total: result.total ?? 0,
-        });
-        startPolling();
-        return;
-      }
-      if (result?.status === "ready") {
-        setProgress({ done: 0, total: 0 });
-        startPolling();
-        if (!started) {
-          started = true;
-          downloadTrailer(
-            endpoint,
-            sceneId,
-            result.source || external,
-            force
-          ).catch((error: unknown) => {
-            fail(
-              t("carousel.trailerFailed"),
-              `${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
-            );
-          });
-        }
-        return;
-      }
-      if (result?.status === "error") {
-        fail(
-          t("carousel.noTrailer"),
-          result.error
-            ? `${t("carousel.trailerFailed")}: ${result.error}`
-            : t("carousel.trailerFailed")
-        );
-        return;
-      }
-      setError(t("carousel.noTrailer"));
-      finish();
-    };
-
-    setLoading(true);
-    setError("");
-    setProgress(null);
-    ensureTrailer(endpoint, sceneId, external, force)
-      .then(handle)
-      .catch((error: unknown) => {
-        fail(
-          t("carousel.trailerFailed"),
-          `${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
-        );
-      });
+    startJob({ wantDownload: true, toastErrors: true, force: !!error });
   };
 
   const percent =
