@@ -13,7 +13,7 @@ vi.mock("@/api/whisparr", () => ({ whisparrCheck: check }));
 const callGQL = vi.hoisted(() => vi.fn());
 vi.mock("@/api/stash", () => ({ callGQL }));
 
-import { WhisparrPushChoice } from "@/features/modal/ui/whisparr-push-choice";
+import { WhisparrPushChoice } from "@/features/modal/actions/whisparr-push-choice";
 
 const SETTINGS = {
   whisparrUrl: "http://whisparr.test:6969",

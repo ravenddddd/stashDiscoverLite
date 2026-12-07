@@ -11,10 +11,10 @@ import { isOwnedScene } from "@/data/scenes";
 // what puts `React` in scope, but Biome only sees it as unused.
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
-import { modalState } from "../modal-state";
-import { SceneCarousel } from "./carousel";
-import { ModalDetails } from "./details";
-import { SearchPanel } from "./search-panel";
+import { modalState } from "./modal-state";
+import { SceneCarousel } from "./carousel/carousel";
+import { ModalDetails } from "./details/details";
+import { SearchPanel } from "./search/panel";
 
 export function SceneModalBody(): unknown {
   // An owned scene has nothing to acquire; the search panel stays out of the

@@ -18,8 +18,8 @@ import {
   FormControl,
 } from "@/native/stash";
 import { type CategoryOption } from "@/api/caps";
-import { type ColumnKey, COLUMN_OPTIONS } from "../search-columns";
-import { type SearchAdvanced } from "../search-advanced";
+import { type ColumnKey, COLUMN_OPTIONS } from "./columns";
+import { type SearchAdvanced } from "./advanced";
 
 export interface IndexerOption {
   id: string;

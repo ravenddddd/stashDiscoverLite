@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useCarousel } from "@/features/modal/carousel-state";
-import { setSceneActionHandlers } from "@/features/modal/ui/actions";
+import { useCarousel } from "@/features/modal/carousel/state";
+import { setSceneActionHandlers } from "@/features/modal/actions/actions";
 import {
   SceneModal,
   closeSceneModal,
   openSceneModal,
   setSceneModalHandlers,
-} from "@/features/modal/ui/scene-modal";
+} from "@/features/modal/scene-modal";
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose

@@ -17,7 +17,7 @@ import {
   discoverStudioPath,
   discoverTagPath,
 } from "@/lib/url";
-import { groupSceneUrls } from "../link-groups";
+import { groupSceneUrls } from "./link-groups";
 import { PerformerCard } from "@/native/PerformerCard";
 import { StashIdPill } from "@/native/StashIdPill";
 import { StudioCard } from "@/native/StudioCard";

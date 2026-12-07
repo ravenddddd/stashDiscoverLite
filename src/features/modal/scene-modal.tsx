@@ -22,9 +22,9 @@ import {
 } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
-import { sceneModalBody, setSceneModalBody } from "./modal-body";
-import { useCarousel } from "../carousel-state";
-import { runSceneAction, SceneActions } from "./actions";
+import { sceneModalBody, setSceneModalBody } from "./body-element";
+import { useCarousel } from "./carousel/state";
+import { runSceneAction, SceneActions } from "./actions/actions";
 import { SceneModalBody } from "./body";
 
 export interface SceneModalNav {

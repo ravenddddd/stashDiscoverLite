@@ -18,7 +18,7 @@ import {
   ModalDetails,
   setModalDetails,
   setModalDetailsHandlers,
-} from "@/features/modal/ui/details";
+} from "@/features/modal/details/details";
 import { setNativeFormatter } from "@/lib/i18n";
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.

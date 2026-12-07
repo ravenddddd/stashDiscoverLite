@@ -21,8 +21,8 @@ import {
   PAGE_SIZES,
   type SearchAdvanced,
   type SortDirection,
-} from "./search-advanced";
-import { isHideableColumn, type ColumnKey } from "./search-columns";
+} from "./advanced";
+import { isHideableColumn, type ColumnKey } from "./columns";
 
 export type IndexerProvider = string;
 

@@ -52,11 +52,11 @@ vi.mock("@/stores/scraper-network", () => ({
   hostOf: () => "box.test",
 }));
 
-vi.mock("@/features/modal/ui/details", () => ({
+vi.mock("@/features/modal/details/details", () => ({
   setModalDetails: (...args: unknown[]) => api.setDetails(...args),
 }));
 
-vi.mock("@/features/modal/ui/scene-modal", () => ({
+vi.mock("@/features/modal/scene-modal", () => ({
   closeSceneModal: vi.fn(),
   mountSceneModal: vi.fn(),
   openSceneModal: vi.fn(),
@@ -64,19 +64,19 @@ vi.mock("@/features/modal/ui/scene-modal", () => ({
   setSceneModalTitle: (...args: unknown[]) => api.setTitle(...args),
 }));
 
-vi.mock("@/features/modal/search-state", () => ({
+vi.mock("@/features/modal/search/state", () => ({
   openModalSearch: vi.fn(),
   requestModalSearch: vi.fn(),
   updateModalSearchScene: (...args: unknown[]) => api.updateSearch(...args),
 }));
 
-vi.mock("@/features/modal/ui/actions", () => ({
+vi.mock("@/features/modal/actions/actions", () => ({
   setSceneActionHandlers: (next: Record<string, unknown>) => {
     captured.handlers = next;
   },
 }));
 
-vi.mock("@/features/modal/ui/search-panel", () => ({
+vi.mock("@/features/modal/search/panel", () => ({
   setSearchPanelHandlers: vi.fn(),
 }));
 
@@ -88,7 +88,7 @@ import {
   type ModalItem,
 } from "@/features/modal/controller";
 import { modalState } from "@/features/modal/modal-state";
-import { useCarousel } from "@/features/modal/carousel-state";
+import { useCarousel } from "@/features/modal/carousel/state";
 
 function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
   let resolve!: (value: T) => void;

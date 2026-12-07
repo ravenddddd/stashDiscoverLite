@@ -4,7 +4,7 @@
  * Categories and indexers change the indexer request; the free-only filter,
  * the sort and the page size only change what is shown. The stored shape lives
  * in the `searchAdvanced` / `searchPrefs` settings (see
- * `search-advanced-storage`); this module is the in-memory shape and the pure
+ * `search/storage`); this module is the in-memory shape and the pure
  * filtering and sorting.
  */
 

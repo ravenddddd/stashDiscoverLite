@@ -35,8 +35,8 @@ vi.mock("@/ui/use-plugin-settings", () => ({
   usePluginSettings: () => settingsApi.current,
 }));
 
-import { useCarousel } from "@/features/modal/carousel-state";
-import { TrailerSlide } from "@/features/modal/ui/carousel";
+import { useCarousel } from "@/features/modal/carousel/state";
+import { TrailerSlide } from "@/features/modal/carousel/trailer";
 
 const TRAILER = {
   external: "https://cdn.test/a.mp4",

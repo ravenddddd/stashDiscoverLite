@@ -3,7 +3,7 @@ import {
   queryDate,
   searchKindOf,
   searchQueries,
-} from "@/features/modal/search-query";
+} from "@/features/modal/search/query";
 
 describe("queryDate", () => {
   it("turns a release date into the torrent's two-digit form", () => {

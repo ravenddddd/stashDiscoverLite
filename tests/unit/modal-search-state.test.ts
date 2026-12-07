@@ -6,7 +6,7 @@ import {
   setSearchLoading,
   subscribeModalSearch,
   updateModalSearchScene,
-} from "@/features/modal/search-state";
+} from "@/features/modal/search/state";
 
 const listeners = vi.fn();
 

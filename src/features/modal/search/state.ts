@@ -7,7 +7,7 @@
  * React roots plus the "search is running" flag the action row's button needs.
  */
 import { create } from "zustand";
-import type { QueryScene } from "./search-query";
+import type { QueryScene } from "./query";
 
 export interface SearchResource {
   title?: string | null;

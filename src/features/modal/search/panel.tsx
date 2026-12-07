@@ -4,7 +4,7 @@
  *
  * The panel owns everything a search produces — the results, the page and the
  * error — because a modal rebuild is meant to drop them. The action row's
- * "Search Resources" button only leaves a request in `search-state`, which is
+ * "Search Resources" button only leaves a request in `search/state`, which is
  * also where the "a search is running" flag comes from.
  */
 import { type CategoryOption, indexerCaps } from "@/api/caps";
@@ -58,9 +58,9 @@ import {
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
-import { DownloadChoiceDialog } from "./download-choice";
+import { DownloadChoiceDialog } from "../actions/download-choice";
 import { Tip } from "@/ui/tip";
-import { type ColumnKey } from "../search-columns";
+import { type ColumnKey } from "./columns";
 import {
   type SearchAdvanced,
   type SortDirection,
@@ -69,7 +69,7 @@ import {
   defaultAdvanced,
   filterResults,
   sortResults,
-} from "../search-advanced";
+} from "./advanced";
 import {
   advancedFor,
   pruneIndexers,
@@ -78,27 +78,27 @@ import {
   saveAdvancedState,
   sourceKeyOf,
   type IndexerProvider,
-} from "../search-advanced-storage";
+} from "./storage";
 import {
   type SearchQuery,
   searchKindLabel,
   searchKindOf,
   searchQueries,
-} from "../search-query";
+} from "./query";
 import {
   type IndexerOption,
   type ProviderUsage,
   SearchAdvancedPanel,
-} from "./search-advanced-panel";
+} from "./advanced-panel";
 import {
   type SearchPayload,
   type SearchResource,
   setIndexerDown,
   setSearchLoading,
   useModalSearch,
-} from "../search-state";
+} from "./state";
 import { type DownloadRow, listDownloads, sceneKeyOf } from "@/api/downloads";
-import { sceneModalBody } from "./modal-body";
+import { sceneModalBody } from "../body-element";
 
 interface SearchResults {
   items: SearchResource[];

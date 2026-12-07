@@ -5,14 +5,14 @@ import {
   runSceneAction,
   SceneActions,
   setSceneActionHandlers,
-} from "@/features/modal/ui/actions";
+} from "@/features/modal/actions/actions";
 import { modalState } from "@/features/modal/modal-state";
 import {
   openModalSearch,
   requestModalSearch,
-} from "@/features/modal/search-state";
+} from "@/features/modal/search/state";
 
-vi.mock("@/features/modal/ui/owned-scenes", () => ({
+vi.mock("@/features/modal/actions/owned-scenes", () => ({
   useOwnedScenes: () => ({
     scenes: [
       {
@@ -32,7 +32,7 @@ vi.mock("@/features/modal/ui/owned-scenes", () => ({
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, render } from "@testing-library/react";
-import { setIndexerDown } from "@/features/modal/search-state";
+import { setIndexerDown } from "@/features/modal/search/state";
 
 // The action row reads the plugin settings to decide whether the search
 // button belongs on it; a real read would go to the network.

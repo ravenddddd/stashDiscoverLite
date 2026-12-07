@@ -1,104 +1,26 @@
 /**
- * The scene modal's image carousel, on Stash's Bootstrap Carousel.
+ * The preview trailer's slide.
  *
- * The component supplies the slide transition, touch swipe, the native side
- * controls and the indicator strip; the stage stays a fixed 800×538 dark frame
- * with the image contained, so slides of different shapes do not resize the
- * dialog. The page counter is hidden while the indicators are being tried.
- *
- * A preview trailer sits between the cover and the shots. Stash's page CSP
- * (`media-src blob: 'self'`) refuses an external `<video>`, so nothing plays
- * until the reader presses the slide's play button; `trailer.ensure` downloads
- * it into the plugin's assets and the same slide then renders a native video
- * element.
+ * Stash's page CSP (`media-src blob: 'self'`) refuses an external `<video>`,
+ * so nothing plays until the reader presses the slide's play button; the
+ * background `trailer.ensure` job downloads it into the plugin's assets and
+ * the same slide then renders a native video element. A download started
+ * earlier — or by another slide — is adopted when the slide mounts, so
+ * reopening the modal shows its progress rather than offering a second copy.
  */
 import { downloadTrailer, ensureTrailer } from "@/api/catalog";
-import { settingBool } from "@/config/settings-registry";
 import type { TrailerResult } from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
+import { settingBool } from "@/config/settings-registry";
 import { localImage } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
-import {
-  type LightboxEntry,
-  openLightbox,
-  refreshLightbox,
-} from "@/ui/lightbox";
-import { toast } from "@/ui/toast";
-import {
-  Badge,
-  Carousel,
-  CarouselItem,
-  faPlay,
-  faRotate,
-  Icon,
-  ProgressBar,
-  Spinner,
-} from "@/native/stash";
+import { faPlay, faRotate, Icon, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
+import { toast } from "@/ui/toast";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
-import { isVideo, isTrailerSlide } from "../carousel-media";
-import { type CarouselTrailer, useCarousel } from "../carousel-state";
-
-/**
- * The image inside one slide: the cached file when the last sync downloaded
- * one, the source URL otherwise. Kept inside `CarouselItem` — the Bootstrap
- * carousel clones its direct children with the active props, and a wrapper
- * component would swallow them.
- */
-/**
- * The gallery the lightbox pages through: the cover, the screenshots and the
- * cached trailer. The trailer joins only once its file is in the cache — the
- * page refuses an external video, and the trailer slide owns the download.
- */
-function galleryEntries(
-  images: readonly string[],
-  trailer: CarouselTrailer | null
-): LightboxEntry[] {
-  const entries: LightboxEntry[] = [];
-  for (const url of images) {
-    if (!url) continue;
-    if (isTrailerSlide(url, trailer)) {
-      if (trailer?.local) entries.push({ url: trailer.local, video: true });
-      continue;
-    }
-    entries.push({ url: localImage(url) || url });
-  }
-  return entries;
-}
-
-function SlideImage(props: { url: string }): unknown {
-  const trailer = useCarousel((state) => state.trailer);
-  const images = useCarousel((state) => state.images);
-  // The trailer item is a URL in the same list, so the arrows and indicators
-  // count it without a second slide model.
-  if (isTrailerSlide(props.url, trailer)) {
-    return <TrailerSlide url={props.url} />;
-  }
-  const src = localImage(props.url) || props.url;
-  if (!src) return null;
-  const entries = galleryEntries(images, trailer);
-  const at = entries.findIndex((entry) => entry.url === src);
-  if (at < 0) {
-    return <img className="sdl-carousel-img" src={src} alt="" />;
-  }
-  // No tooltip on the image itself: the whole stage is one click target and a
-  // hover mark over a picture reads as clutter. The accessible name stays, so
-  // a keyboard user still hears what the button does.
-  return (
-    <button
-      type="button"
-      className="sdl-carousel-zoom"
-      aria-label={t("carousel.openImage")}
-      onClick={(event: { stopPropagation(): void }) => {
-        event.stopPropagation();
-        openLightbox(entries, at);
-      }}
-    >
-      <img className="sdl-carousel-img" src={src} alt="" />
-    </button>
-  );
-}
+import { isVideo } from "./media";
+import { useCarousel } from "./state";
 
 /** How often the carousel asks the backend how the download is going. */
 const POLL_MS = 1500;
@@ -440,82 +362,5 @@ export function TrailerSlide(props: { url: string }): unknown {
         </span>
       )}
     </button>
-  );
-}
-
-export function SceneCarousel(): unknown {
-  const images = useCarousel((state) => state.images);
-  const index = useCarousel((state) => state.index);
-  const shots = useCarousel((state) => state.shots);
-  const trailer = useCarousel((state) => state.trailer);
-  const select = useCarousel((state) => state.select);
-  const total = images.length;
-  // A lone cover gets neither arrows nor a single-element indicator strip.
-  const many = total > 1;
-  // The video element draws its own seek bar along the bottom edge, where the
-  // indicator strip would sit on top of it. The arrows stay: they are the way
-  // out of the slide.
-  const video = isTrailerSlide(images[index] ?? "", trailer);
-
-  // A gallery that lands (or gains its trailer) while the lightbox is open
-  // joins it in place; the viewed image is kept.
-  React.useEffect(() => {
-    refreshLightbox(galleryEntries(images, trailer));
-  }, [images, trailer]);
-
-  if (!total) {
-    return (
-      <div className="sdl-carousel" data-sdl-carousel-hero="">
-        {shots === "unknown" ? (
-          <div
-            className="sdl-carousel-hero-empty sdl-carousel-shots-loading"
-            role="status"
-          >
-            <Spinner animation="border" size="sm" />
-            <span>{t("carousel.fetchingShots")}</span>
-          </div>
-        ) : (
-          <div className="sdl-carousel-hero-empty">{t("carousel.noCover")}</div>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="sdl-carousel" data-sdl-carousel-hero="">
-      <Carousel
-        activeIndex={index}
-        onSelect={(next: number) => select(next)}
-        controls={many}
-        indicators={many && !video}
-        interval={null}
-        keyboard={false}
-        wrap
-        slide={false}
-        prevLabel={t("carousel.previousImage")}
-        nextLabel={t("carousel.nextImage")}
-      >
-        {images.map((url, slide) => (
-          <CarouselItem key={`${slide}-${url}`}>
-            <SlideImage url={url} />
-          </CarouselItem>
-        ))}
-      </Carousel>
-
-      {shots === "unknown" ? (
-        <Badge
-          variant="secondary"
-          className="sdl-carousel-noshots sdl-carousel-shots-loading"
-          role="status"
-        >
-          <Spinner animation="border" size="sm" />
-          {t("carousel.fetchingShots")}
-        </Badge>
-      ) : shots === "none" ? (
-        <Badge variant="secondary" className="sdl-carousel-noshots">
-          {t("carousel.noShots")}
-        </Badge>
-      ) : null}
-    </div>
   );
 }

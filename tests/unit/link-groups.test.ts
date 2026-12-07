@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupSceneUrls } from "@/features/modal/link-groups";
+import { groupSceneUrls } from "@/features/modal/details/link-groups";
 
 describe("scene link groups", () => {
   it("groups by category and orders the groups by sort order", () => {

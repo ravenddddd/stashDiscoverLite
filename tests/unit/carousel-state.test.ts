@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useCarousel } from "@/features/modal/carousel-state";
+import { useCarousel } from "@/features/modal/carousel/state";
 
 const state = () => useCarousel.getState();
 

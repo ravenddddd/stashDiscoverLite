@@ -28,24 +28,25 @@ import {
   prefetchImages,
 } from "@/lib/image-cache";
 import { ensureHostVerdict, hostnameOf } from "@/stores/scraper-network";
-import { useCarousel } from "./carousel-state";
+import { isVideo } from "./carousel/media";
+import { useCarousel } from "./carousel/state";
 import { localDateStr } from "@/lib/dates";
 import {
   openModalSearch,
   requestModalSearch,
   updateModalSearchScene,
-} from "./search-state";
+} from "./search/state";
 import { kindOf } from "@/stores/decisions";
-import { setSceneActionHandlers } from "./ui/actions";
-import { setModalDetails } from "./ui/details";
+import { setSceneActionHandlers } from "./actions/actions";
+import { setModalDetails } from "./details/details";
 import {
   closeSceneModal,
   mountSceneModal,
   openSceneModal,
   setSceneModalHandlers,
   setSceneModalTitle,
-} from "./ui/scene-modal";
-import { setSearchPanelHandlers } from "./ui/search-panel";
+} from "./scene-modal";
+import { setSearchPanelHandlers } from "./search/panel";
 import { lightboxJustClosed } from "@/ui/lightbox";
 
 export interface ModalScene {
@@ -407,7 +408,7 @@ function recomputeImages(): void {
 function preloadImages(urls: readonly string[]): void {
   for (const url of urls) {
     // The preview trailer is a video slide, not an image to preload.
-    if (!url || /\.mp4($|\?)/i.test(url)) continue;
+    if (!url || isVideo(url)) continue;
     const src = localImage(url) || url;
     if (!src || preloaded[src]) continue;
     preloaded[src] = true;

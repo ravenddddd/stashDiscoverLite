@@ -15,17 +15,17 @@ vi.mock("@/api/plugin-op", () => ({
 
 import { resetIndexerCaps } from "@/api/caps";
 import { resetIndexerSites } from "@/api/indexers";
-import type { QueryScene } from "@/features/modal/search-query";
+import type { QueryScene } from "@/features/modal/search/query";
 import {
   SearchPanel,
   setSearchPanelHandlers,
-} from "@/features/modal/ui/search-panel";
+} from "@/features/modal/search/panel";
 import {
   getModalSearchState,
   openModalSearch,
   requestModalSearch,
   resetModalSearch,
-} from "@/features/modal/search-state";
+} from "@/features/modal/search/state";
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose

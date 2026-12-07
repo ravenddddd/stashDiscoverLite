@@ -31,7 +31,7 @@ vi.mock("@/api/downloads", async (importOriginal) => {
 const push = vi.hoisted(() => vi.fn());
 vi.mock("@/api/whisparr", () => ({ whisparrPush: push }));
 
-import { WhisparrAction } from "@/features/modal/ui/whisparr-action";
+import { WhisparrAction } from "@/features/modal/actions/whisparr-action";
 import { modalState } from "@/features/modal/modal-state";
 
 const READY = {

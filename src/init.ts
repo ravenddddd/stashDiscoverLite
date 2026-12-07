@@ -26,7 +26,7 @@ import {
   installModalController,
   openModal,
 } from "@/features/modal/controller";
-import { setModalDetailsHandlers } from "@/features/modal/ui/details";
+import { setModalDetailsHandlers } from "@/features/modal/details/details";
 import { toast, installToastBridge } from "@/ui/toast";
 import {
   flushPendingDecisionRepaint,

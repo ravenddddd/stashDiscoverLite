@@ -3,7 +3,7 @@
  *
  * Rendered by the modal frame in its footer, so the buttons are Stash's own
  * `.btn` variants and the theme paints them. All of them act on the scene the
- * modal was opened for; the only shared state is `search-state`'s `loading` —
+ * modal was opened for; the only shared state is `search/state`'s `loading` —
  * the search runs in the panel, and its button says so here.
  *
  * Opening the scene on its source is the source row's stash-id pill, not a
@@ -29,7 +29,7 @@ import { modalState } from "../modal-state";
 import { LocalSceneSelect } from "./local-scene-select";
 import { WhisparrAction } from "./whisparr-action";
 import { useOwnedScenes, type LocalScene } from "./owned-scenes";
-import { setIndexerDown, useModalSearch } from "../search-state";
+import { setIndexerDown, useModalSearch } from "../search/state";
 
 export interface SceneActionHandlers {
   search(): void;

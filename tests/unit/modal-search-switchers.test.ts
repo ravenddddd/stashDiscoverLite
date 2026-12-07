@@ -58,11 +58,11 @@ import {
   openModalSearch,
   requestModalSearch,
   resetModalSearch,
-} from "@/features/modal/search-state";
+} from "@/features/modal/search/state";
 import {
   SearchPanel,
   setSearchPanelHandlers,
-} from "@/features/modal/ui/search-panel";
+} from "@/features/modal/search/panel";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
