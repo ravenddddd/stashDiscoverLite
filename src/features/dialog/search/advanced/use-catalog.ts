@@ -26,6 +26,7 @@ export function useSearchCatalog(input: {
 }): {
   indexerOptions: IndexerOption[];
   categoryOptions: CategoryOption[];
+  indexersLoading: boolean;
   capsLoading: boolean;
 } {
   const {
@@ -137,12 +138,14 @@ export function useSearchCatalog(input: {
   }, [advanced.indexers, caps, providerSpec]);
 
   // The XXX shortcut is the selection itself: when every chosen category is a
-  // 60xx one, the picker narrows to those ids. It is derived rather than
-  // stored, so clearing the categories (the panel's "all") cannot leave the
-  // shortcut lit over an unfiltered request.
+  // 60xx one, the picker narrows to those ids. It narrows only when the list
+  // has any 60xx id to show — a stored selection from another site must not
+  // empty the picker; the prune below then clears it.
   const xxxOnly = React.useMemo(
-    () => isXxxOnly(advanced.categories),
-    [advanced.categories]
+    () =>
+      isXxxOnly(advanced.categories) &&
+      allCategories.some((category) => category.id.startsWith("60")),
+    [advanced.categories, allCategories]
   );
 
   // The XXX shortcut narrows the picker itself: other categories are hidden,
@@ -167,5 +170,10 @@ export function useSearchCatalog(input: {
     }
   }, [capsLoading, categoryOptions]);
 
-  return { indexerOptions, categoryOptions, capsLoading };
+  return {
+    indexerOptions,
+    categoryOptions,
+    indexersLoading: remoteIndexers === null,
+    capsLoading,
+  };
 }

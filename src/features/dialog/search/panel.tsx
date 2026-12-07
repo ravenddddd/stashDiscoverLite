@@ -47,14 +47,15 @@ export function SearchPanel(): unknown {
     runSearch,
   } = useSearchRun(advanced, provider);
   const showBar = Boolean(store.request);
-  const { indexerOptions, categoryOptions, capsLoading } = useSearchCatalog({
-    showBar,
-    indexerEnabled: integrations.indexer,
-    provider,
-    advanced,
-    results,
-    updateAdvanced,
-  });
+  const { indexerOptions, categoryOptions, indexersLoading, capsLoading } =
+    useSearchCatalog({
+      showBar,
+      indexerEnabled: integrations.indexer,
+      provider,
+      advanced,
+      results,
+      updateAdvanced,
+    });
   const { download, reload } = useDownloadLock(scene);
   const [advancedOpen, setAdvancedOpen] = React.useState(false);
 
@@ -150,6 +151,7 @@ export function SearchPanel(): unknown {
                 indexers={indexerOptions}
                 categories={categoryOptions}
                 categoriesLoading={capsLoading}
+                indexersLoading={indexersLoading}
                 hiddenColumns={hiddenColumns}
                 onHiddenColumnsChange={updateHiddenColumns}
                 onChange={updateAdvanced}

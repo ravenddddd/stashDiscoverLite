@@ -7,7 +7,8 @@
  * with the two long lists as dropdowns that stay open while ticking.
  */
 import { React } from "@/ui/react";
-import { t } from "@/lib/i18n";
+import { Tip } from "@/ui/tip";
+import { t, tn } from "@/lib/i18n";
 import {
   Button,
   Dropdown,
@@ -16,6 +17,7 @@ import {
   DropdownToggle,
   FormCheck,
   FormControl,
+  Spinner,
 } from "@/native/stash";
 import { type CategoryOption } from "@/api/caps";
 import { type ColumnKey, COLUMN_OPTIONS } from "./columns";
@@ -39,6 +41,36 @@ export interface ProviderUsage {
   downloaders: ProviderChoice[];
   onSwitchIndexer(type: string): void;
   onSwitchDownloader(type: string): void;
+}
+
+/** A toggle-shaped button while a list is still being fetched. */
+function LoadingMenu(props: { label: string }): unknown {
+  return (
+    <Dropdown className="sdl-adv-select">
+      <DropdownToggle variant="secondary" size="sm" disabled>
+        <Spinner animation="border" size="sm" role="status" />
+        <span className="ml-2">{props.label}</span>
+      </DropdownToggle>
+    </Dropdown>
+  );
+}
+
+/** The picker when its list is empty: "All", disabled, with the reason. */
+function EmptyMenu(props: { hint: string }): unknown {
+  return (
+    <Tip label={props.hint}>
+      <Dropdown className="sdl-adv-select">
+        <DropdownToggle
+          variant="secondary"
+          size="sm"
+          disabled
+          aria-label={props.hint}
+        >
+          {t("sdl.dialog.search.advanced.all")}
+        </DropdownToggle>
+      </Dropdown>
+    </Tip>
+  );
 }
 
 /** The indexer or downloader in use, and the other one to switch to. */
@@ -107,6 +139,7 @@ function OptionMenu(props: {
           <FormControl
             size="sm"
             type="text"
+            className="btn-secondary"
             placeholder={props.placeholder}
             value={query}
             onChange={(event: { target: { value: string } }) =>
@@ -153,6 +186,8 @@ export function SearchAdvancedPanel(props: {
   indexers: IndexerOption[];
   categories: CategoryOption[];
   categoriesLoading: boolean;
+  /** The provider's site list is still on its way. */
+  indexersLoading: boolean;
   hiddenColumns: ColumnKey[];
   onHiddenColumnsChange(next: ColumnKey[]): void;
   onChange(next: SearchAdvanced): void;
@@ -161,6 +196,8 @@ export function SearchAdvancedPanel(props: {
 }): unknown {
   const toggle = (list: string[], id: string): string[] =>
     list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
+  // Stash's own word for a box that narrows a list ("Search…").
+  const filterPlaceholder = `${tn("actions.search")}…`;
 
   const summaryOf = (
     count: number,
@@ -227,14 +264,12 @@ export function SearchAdvancedPanel(props: {
             {t("sdl.dialog.search.advanced.categories")}
           </span>
           {props.categoriesLoading && !props.categories.length ? (
-            <span className="text-muted sdl-adv-hint">
-              {t("sdl.dialog.search.advanced.loading")}
-            </span>
+            <LoadingMenu label={t("sdl.dialog.search.advanced.categories")} />
           ) : props.categories.length ? (
             <OptionMenu
               idPrefix="categories"
               summary={categorySummary}
-              placeholder={t("sdl.dialog.search.advanced.filter")}
+              placeholder={filterPlaceholder}
               noMatches={t("sdl.dialog.search.advanced.noMatches")}
               options={categoryOptions}
               selected={props.value.categories}
@@ -255,20 +290,22 @@ export function SearchAdvancedPanel(props: {
               }
             />
           ) : (
-            <span className="text-muted sdl-adv-hint">
-              {t("sdl.dialog.search.advanced.categories.empty")}
-            </span>
+            <EmptyMenu
+              hint={t("sdl.dialog.search.advanced.categories.empty")}
+            />
           )}
         </div>
         <div className="sdl-adv-group">
           <span className="sdl-adv-title">
             {t("sdl.dialog.search.advanced.indexers")}
           </span>
-          {props.indexers.length ? (
+          {props.indexersLoading ? (
+            <LoadingMenu label={t("sdl.dialog.search.advanced.indexers")} />
+          ) : props.indexers.length ? (
             <OptionMenu
               idPrefix="indexers"
               summary={trackerSummary}
-              placeholder={t("sdl.dialog.search.advanced.filter")}
+              placeholder={filterPlaceholder}
               noMatches={t("sdl.dialog.search.advanced.noMatches")}
               options={props.indexers.map((indexer) => ({
                 value: indexer.id,
@@ -292,11 +329,11 @@ export function SearchAdvancedPanel(props: {
               }
             />
           ) : (
-            <span className="text-muted sdl-adv-hint">
-              {t("sdl.dialog.search.advanced.indexers.hint", {
+            <EmptyMenu
+              hint={t("sdl.dialog.search.advanced.indexers.empty", {
                 provider: props.usage.indexer.name,
               })}
-            </span>
+            />
           )}
         </div>
         <Button
@@ -328,7 +365,7 @@ export function SearchAdvancedPanel(props: {
           <OptionMenu
             idPrefix="columns"
             summary={columnsSummary}
-            placeholder={t("sdl.dialog.search.advanced.filter")}
+            placeholder={filterPlaceholder}
             noMatches={t("sdl.dialog.search.advanced.noMatches")}
             options={columnOptions}
             selected={visibleColumns}
