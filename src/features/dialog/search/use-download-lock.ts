@@ -12,10 +12,9 @@ export function useDownloadLock(
     endpoint: string;
     sceneId: string;
   } | null
-): { download: DownloadRow | null; reload(): void } {
+): { download: DownloadRow | null; reload(): Promise<void> } {
   const sceneKey = scene ? sceneKeyOf(scene.endpoint, scene.sceneId) : "";
   const [download, setDownload] = React.useState<DownloadRow | null>(null);
-  const [tick, setTick] = React.useState(0);
 
   React.useEffect(() => {
     if (!sceneKey) {
@@ -33,10 +32,21 @@ export function useDownloadLock(
     return () => {
       live = false;
     };
-  }, [sceneKey, tick]);
+  }, [sceneKey]);
 
   return {
     download,
-    reload: () => setTick((value) => value + 1),
+    // The promise is the push button's hold: it stays disabled until this
+    // read lands, so the row's own status is what it shows next.
+    reload: () => {
+      if (!sceneKey) {
+        setDownload(null);
+        return Promise.resolve();
+      }
+      return listDownloads([sceneKey]).then(
+        (rows) => setDownload(rows[0] ?? null),
+        () => setDownload(null)
+      );
+    },
   };
 }

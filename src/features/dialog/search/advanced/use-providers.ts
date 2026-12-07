@@ -7,7 +7,7 @@
  * bar or a push button at all; they are optimistic until the settings answer,
  * so a configured setup does not flash an empty bar.
  */
-import { readPluginSettings } from "@/config/plugin-settings";
+import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import {
   settingEnum,
   settingText,
@@ -21,7 +21,6 @@ import {
 } from "@/config/downloaders";
 import { providerStateOf } from "@/config/provider-state";
 import { t } from "@/lib/i18n";
-import { React } from "@/ui/react";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { DOWNLOADER_OFF, setDialogProvider, useDialogSearch } from "../state";
 import { type ProviderChoices } from "./panel";
@@ -48,22 +47,13 @@ export function useProviders(): {
   const switchedDownloader = useDialogSearch((state) => state.downloader);
   const provider = switchedProvider ?? settingEnum(settings, "indexerType");
 
-  // Read once per panel (the settings module caches).
-  const [enabled, setEnabled] = React.useState({
-    indexer: true,
-    downloader: true,
-  });
-  React.useEffect(() => {
-    let live = true;
-    readPluginSettings()
-      .then((cfg) => {
-        if (live) setEnabled(providerStateOf(cfg));
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
+  // Until Stash answers, the switches read as on, so a configured setup does
+  // not flash an empty bar. After that the snapshot is the truth: a settings
+  // change reaches the panel without reopening the dialog.
+  const settingsReady = pluginSettingsSnapshot() !== null;
+  const enabled = settingsReady
+    ? providerStateOf(settings)
+    : { indexer: true, downloader: true };
 
   // The settings' switch and this session's choice together: the session may
   // take the downloader off, or name a configured one while the settings'

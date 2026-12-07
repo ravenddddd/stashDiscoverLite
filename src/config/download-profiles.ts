@@ -165,9 +165,10 @@ export function builtinProfile(
  * then the empty fallback is what an unclaimed source uses.
  */
 export function downloadProfiles(
-  settings: Record<string, unknown> | null
+  settings: Record<string, unknown> | null,
+  providerOverride?: string
 ): DownloadProfile[] {
-  const provider = providerOf(settings);
+  const provider = providerOverride ?? providerOf(settings);
   if (!downloaderSpec(provider)) return [];
   const stored = storedDownloadProfiles(settings).filter(
     (profile) => profile.provider === provider
@@ -206,12 +207,13 @@ export function profileRecord(
 export function resolveDownloadProfile(
   settings: Record<string, unknown> | null,
   endpoint: string,
-  chosenId?: string
+  chosenId?: string,
+  providerOverride?: string
 ): {
   profile: DownloadProfile | null;
   reason: "manual" | "source" | "default";
 } {
-  const all = downloadProfiles(settings);
+  const all = downloadProfiles(settings, providerOverride);
   if (!all.length) return { profile: null, reason: "default" };
   if (chosenId) {
     const chosen = all.find((profile) => profile.id === chosenId);

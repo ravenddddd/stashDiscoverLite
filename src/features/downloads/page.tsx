@@ -22,6 +22,7 @@ import {
 } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { downloaderName, downloaderSpec } from "@/config/downloaders";
+import { downloadStatusKey } from "@/config/download-status";
 import { whisparrBaseUrl } from "@/config/whisparr";
 import { whisparrAct } from "@/api/whisparr";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
@@ -84,25 +85,6 @@ function bucket(row: DownloadRow): Exclude<Filter, "all"> {
   if (row.status === "imported") return "imported";
   return "attention";
 }
-
-const STATUS_KEYS: Record<string, string> = {
-  downloading: "dp.dl.status.downloading",
-  done: "dp.dl.status.done",
-  importing: "dp.dl.status.importing",
-  imported: "dp.dl.status.imported",
-  untracked: "dp.dl.status.untracked",
-  unknown: "dp.dl.status.unknown",
-  error: "dp.dl.status.error",
-  // Whisparr's own states read the same where they overlap; the rest are the
-  // *arr service's half of the wait.
-  waiting_release: "dp.whisparr.waitingRelease",
-  requested: "dp.whisparr.requested",
-  searching: "dp.whisparr.searching",
-  import_pending: "dp.whisparr.importPending",
-  blocked: "dp.whisparr.blocked",
-  no_release: "dp.whisparr.noRelease",
-  cancelled: "dp.whisparr.cancelled",
-};
 
 function statusVariant(row: DownloadRow): string {
   if (row.status === "downloading" || row.status === "importing") return "info";
@@ -402,7 +384,7 @@ function Row(props: {
         </div>
         <div className="sdl-dl-line">
           <Badge variant={statusVariant(row)}>
-            {t(STATUS_KEYS[row.status] ?? "dp.dl.status.unknown")}
+            {t(downloadStatusKey(row.status))}
           </Badge>
           {row.status === "downloading" ? (
             <>

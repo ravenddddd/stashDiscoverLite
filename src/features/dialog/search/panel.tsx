@@ -14,6 +14,10 @@ import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { React } from "@/ui/react";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import {
+  downloadProfiles,
+  resolveDownloadProfile,
+} from "@/config/download-profiles";
+import {
   type SortDirection,
   type SortKey,
   filterResults,
@@ -42,17 +46,33 @@ export function SearchPanel(): unknown {
     endpoint: string;
     kind: SearchKind;
   } | null>(null);
-  const defaultKind =
-    pickedDefault && pickedDefault.endpoint === endpoint
-      ? pickedDefault.kind
-      : readDefaultKind(settings, endpoint);
+  const defaultKind = React.useMemo(
+    () =>
+      pickedDefault && pickedDefault.endpoint === endpoint
+        ? pickedDefault.kind
+        : readDefaultKind(settings, endpoint),
+    [pickedDefault, settings, endpoint]
+  );
   const pickDefaultKind = (kind: SearchKind): void => {
     if (kind === defaultKind) return;
     setPickedDefault({ endpoint, kind });
     void saveDefaultKind(endpoint, kind);
   };
+  // One policy set for the whole table: every result row would otherwise
+  // subscribe to the settings and rebuild the same list. The set follows the
+  // downloader this session is on, which may differ from the settings' one.
   const { provider, downloader, enabled, downloaderOn, providers } =
     useProviders();
+  const profiles = React.useMemo(
+    () => downloadProfiles(settings, downloader),
+    [settings, downloader]
+  );
+  const initialProfileId = React.useMemo(
+    () =>
+      resolveDownloadProfile(settings, endpoint, undefined, downloader).profile
+        ?.id ?? "",
+    [settings, endpoint, downloader]
+  );
   const { advanced, hiddenColumns, updateAdvanced, updateHiddenColumns } =
     useSearchOptions(scene?.endpoint ?? "", provider);
   const {
@@ -268,11 +288,21 @@ export function SearchPanel(): unknown {
                 <tbody>
                   {pageItems.map((res, index) => (
                     <ResultRow
-                      key={`${start + index}`}
+                      // A torrent's identity, not its place in the visible
+                      // list: a filter or a new search must not carry a row's
+                      // local state (copied, push failure) onto another one.
+                      key={
+                        res.infohash ||
+                        res.link ||
+                        res.magnet ||
+                        `${res.title ?? ""}:${start + index}`
+                      }
                       res={res}
                       hiddenColumns={hiddenColumns}
                       downloaderOn={downloaderOn}
                       downloader={downloader}
+                      profiles={profiles}
+                      initialProfileId={initialProfileId}
                       scene={scene}
                       download={download}
                       onPushed={reload}

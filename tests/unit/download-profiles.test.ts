@@ -72,6 +72,25 @@ describe("download profiles", () => {
     ).toBe("qb");
   });
 
+  it("lets a session's downloader override the settings' one", () => {
+    const map = {
+      downloaderType: "transmission",
+      downloadProfiles: JSON.stringify([
+        { id: "qb", name: "QB", provider: "qbittorrent", sources: [SOURCE] },
+        { id: "tr", name: "TR", provider: "transmission", sources: [SOURCE] },
+      ]),
+    };
+    // The dialog switches its downloader for this session; its policy list
+    // and the source's picked policy must follow the switch.
+    expect(
+      downloadProfiles(map, "qbittorrent").map((profile) => profile.id)
+    ).toEqual([BUILTIN_ID, "qb"]);
+    expect(
+      resolveDownloadProfile(map, SOURCE, undefined, "qbittorrent").profile?.id
+    ).toBe("qb");
+    expect(downloadProfiles(map, "")).toEqual([]);
+  });
+
   it("round-trips a record with its provider", () => {
     const map = settings([
       { id: "qb", name: "QB", provider: "qbittorrent", sources: [SOURCE] },

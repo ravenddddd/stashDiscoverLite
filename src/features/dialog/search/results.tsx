@@ -11,10 +11,8 @@
 import { pluginErrorMessage, runPluginOp } from "@/api/plugin-op";
 import { type DownloadRow } from "@/api/downloads";
 import { DISCOVER_PATH } from "@/constants";
-import {
-  downloadProfiles,
-  resolveDownloadProfile,
-} from "@/config/download-profiles";
+import { downloadStatusKey, isActiveDownload } from "@/config/download-status";
+import { type DownloadProfile } from "@/config/download-profiles";
 import { relativeAge } from "@/lib/dates";
 import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
@@ -30,13 +28,21 @@ import copyTextToClipboard from "copy-text-to-clipboard";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
 import { Tip } from "@/ui/tip";
-import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { DownloadChoiceDialog } from "../actions/download-choice";
 import { type ColumnKey } from "./advanced/columns";
 import { type SearchResource } from "./state";
 
 function CopyMagnetButton(props: { magnet: string }): unknown {
   const [copied, setCopied] = React.useState(false);
+  const resetTimer = React.useRef<number | null>(null);
+  React.useEffect(
+    () => () => {
+      if (resetTimer.current !== null) {
+        window.clearTimeout(resetTimer.current);
+      }
+    },
+    []
+  );
   const label = t("sdl.dialog.search.results.action.copyMagnet");
   return (
     <Tip label={label}>
@@ -56,7 +62,13 @@ function CopyMagnetButton(props: { magnet: string }): unknown {
             return;
           }
           setCopied(true);
-          setTimeout(() => setCopied(false), 2000);
+          if (resetTimer.current !== null) {
+            window.clearTimeout(resetTimer.current);
+          }
+          resetTimer.current = window.setTimeout(() => {
+            resetTimer.current = null;
+            setCopied(false);
+          }, 2000);
         }}
       >
         <Icon icon={faLink} />
@@ -68,15 +80,11 @@ function CopyMagnetButton(props: { magnet: string }): unknown {
 /** The statuses that do not lock: a failed or lost download may be retried. */
 const RETRYABLE_DOWNLOAD = new Set<string>(["error", "unknown"]);
 
-/** The catalog key of the label a locked push shows. */
-function lockedLabelKey(status: string): string {
-  if (status === "downloading")
-    return "sdl.dialog.search.push.locked.downloading";
-  if (status === "done" || status === "importing")
-    return "sdl.dialog.search.push.locked.done";
-  if (status === "imported") return "sdl.dialog.search.push.locked.imported";
-  return "sdl.dialog.search.push.locked.untracked";
-}
+/** The push button's state; a failure keeps the sentence it will show. */
+type PushState =
+  | { kind: "idle" }
+  | { kind: "pushing" }
+  | { kind: "err"; label: string };
 
 function PushButton(props: {
   magnet?: string | null;
@@ -84,26 +92,22 @@ function PushButton(props: {
   title?: string | null;
   /** The downloader this panel is using, for this push only. */
   downloader: string;
+  /** The panel's policy set, shared by every row. */
+  profiles: readonly DownloadProfile[];
+  /** The policy the source resolves to before the reader picks one. */
+  initialProfileId: string;
   /** The scene the push is for; a push without one is not tracked. */
   scene: { endpoint: string; sceneId: string; code: string } | null;
   /** The scene's ledger row, when it already has a download. */
   download: DownloadRow | null;
   /** The push landed: the panel re-reads the row. */
-  onPushed(): void;
+  onPushed(): Promise<void> | void;
 }): unknown {
-  const [state, setState] = React.useState<"idle" | "pushing" | "ok" | "err">(
-    "idle"
-  );
+  const [state, setState] = React.useState<PushState>({ kind: "idle" });
   const [choosing, setChoosing] = React.useState(false);
-  const settings = usePluginSettings();
-  const profiles = downloadProfiles(settings);
-  const resolved = resolveDownloadProfile(
-    settings,
-    props.scene?.endpoint ?? ""
-  );
   const push = (profileId?: string) => {
-    if (state !== "idle" && state !== "err") return;
-    setState("pushing");
+    if (state.kind === "pushing") return;
+    setState({ kind: "pushing" });
     runPluginOp<{ downloader?: string; tracked?: boolean }>({
       mode: "push_download",
       magnet: props.magnet ?? "",
@@ -116,7 +120,6 @@ function PushButton(props: {
       downloader: props.downloader,
     }).then(
       (result: { downloader?: string } | null | undefined) => {
-        setState("ok");
         const name = String(result?.downloader || "");
         toast(
           t(
@@ -124,20 +127,21 @@ function PushButton(props: {
             name ? { downloader: name } : undefined
           )
         );
-        props.onPushed();
-        setTimeout(() => setState("idle"), 2500);
+        // Stay disabled until the ledger re-read lands: the row's own status
+        // then takes over, and a second click cannot push in the meantime.
+        void Promise.resolve(props.onPushed()).finally(() => {
+          setState({ kind: "idle" });
+        });
       },
       (error: unknown) => {
-        setState("err");
-        toast(
-          t("sdl.dialog.search.push.failed", {
-            message: pluginErrorMessage(error),
-          }),
-          {
-            variant: "danger",
-          }
-        );
-        setTimeout(() => setState("idle"), 3000);
+        // The sentence is the tip and the toast at once, and stays until the
+        // next press — which is the retry, so no timer can race it.
+        const failure = t("sdl.general.failed", {
+          subject: t("sdl.dialog.search.push.action"),
+          message: pluginErrorMessage(error),
+        });
+        setState({ kind: "err", label: failure });
+        toast(failure, { variant: "danger" });
       }
     );
   };
@@ -148,8 +152,8 @@ function PushButton(props: {
   // page; it spins while the download or import is actually running.
   if (props.download && !RETRYABLE_DOWNLOAD.has(props.download.status)) {
     const status = props.download.status;
-    const locked = t(lockedLabelKey(status));
-    const busy = status === "downloading" || status === "importing";
+    const locked = t(downloadStatusKey(status));
+    const busy = isActiveDownload(status);
     return (
       <Tip label={locked}>
         <Button
@@ -172,16 +176,13 @@ function PushButton(props: {
     );
   }
 
-  const label =
-    state === "pushing"
-      ? t("sdl.dialog.search.push.pushing")
-      : state === "ok"
-        ? t("sdl.dialog.search.push.pushed")
-        : state === "err"
-          ? t("sdl.dialog.search.push.failedLabel")
-          : t("sdl.dialog.search.push.action");
-  const variant =
-    state === "ok" ? "success" : state === "err" ? "danger" : "primary";
+  const pushing = state.kind === "pushing";
+  const label = pushing
+    ? t("sdl.dialog.search.push.pushing")
+    : state.kind === "err"
+      ? state.label
+      : t("sdl.dialog.search.push.action");
+  const variant = state.kind === "err" ? "danger" : "primary";
 
   return (
     <>
@@ -190,18 +191,23 @@ function PushButton(props: {
           <Button
             size="sm"
             variant={variant}
-            disabled={state === "pushing"}
+            disabled={pushing}
             aria-label={label}
             className="sdl-push-main"
             onClick={onClick}
           >
-            <Icon icon={faDownload} />
+            {pushing ? (
+              <Spinner animation="border" size="sm" role="status" />
+            ) : (
+              <Icon icon={faDownload} />
+            )}
           </Button>
         </Tip>
         <Button
           size="sm"
           variant={variant}
           className="sdl-push-caret"
+          disabled={pushing}
           aria-label={t("dp.download.pushTitle")}
           onClick={() => setChoosing(true)}
         >
@@ -210,8 +216,8 @@ function PushButton(props: {
       </span>
       {choosing ? (
         <DownloadChoiceDialog
-          profiles={profiles}
-          initialId={resolved.profile?.id ?? ""}
+          profiles={props.profiles}
+          initialId={props.initialProfileId}
           provider={props.downloader}
           onPick={(id) => {
             setChoosing(false);
@@ -244,11 +250,14 @@ export function ResultRow(props: {
   downloaderOn: boolean;
   /** The downloader this panel is using, for this push only. */
   downloader: string;
+  /** The panel's policy set and the source's default policy. */
+  profiles: readonly DownloadProfile[];
+  initialProfileId: string;
   /** The scene every result in this panel belongs to. */
   scene: { endpoint: string; sceneId: string; code: string } | null;
   /** The scene's download, when it already has one. */
   download: DownloadRow | null;
-  onPushed(): void;
+  onPushed(): Promise<void> | void;
 }): unknown {
   const res = props.res;
   const shows = (key: ColumnKey) => !props.hiddenColumns.includes(key);
@@ -338,6 +347,8 @@ export function ResultRow(props: {
             link={res.link}
             title={res.title}
             downloader={props.downloader}
+            profiles={props.profiles}
+            initialProfileId={props.initialProfileId}
             scene={props.scene}
             download={props.download}
             onPushed={props.onPushed}
