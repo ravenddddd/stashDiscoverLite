@@ -14,7 +14,6 @@ import { React } from "@/ui/react";
 import {
   type SortDirection,
   type SortKey,
-  defaultAdvanced,
   filterResults,
   sortResults,
 } from "./advanced/model";
@@ -156,7 +155,6 @@ export function SearchPanel(): unknown {
                 hiddenColumns={hiddenColumns}
                 onHiddenColumnsChange={updateHiddenColumns}
                 onChange={updateAdvanced}
-                onReset={() => updateAdvanced(defaultAdvanced())}
                 providers={providers}
               />
             ) : null}
@@ -172,7 +170,7 @@ export function SearchPanel(): unknown {
         <div className="sdl-search-loading">
           <Spinner animation="border" role="status">
             <span className="sr-only">
-              {t("sdl.dialog.search.loading", {
+              {t("sdl.dialog.search.query.loading", {
                 provider: INDEXER_NAMES[provider] ?? provider,
                 query: input,
               })}
@@ -185,16 +183,16 @@ export function SearchPanel(): unknown {
         <>
           <h6 className="sdl-search-header">
             {visible.length !== results.items.length
-              ? t("sdl.dialog.search.resultsFiltered", {
+              ? t("sdl.dialog.search.results.filtered", {
                   shown: visible.length,
                   total: results.items.length,
                 })
-              : t("sdl.dialog.search.results", { count: visible.length })}
+              : t("sdl.dialog.search.results.title", { count: visible.length })}
           </h6>
 
           {results.truncated ? (
             <div className="sdl-search-truncated text-muted">
-              {t("sdl.dialog.search.truncated", {
+              {t("sdl.dialog.search.results.truncated", {
                 count: results.count,
                 shown: results.shown,
               })}
@@ -210,25 +208,34 @@ export function SearchPanel(): unknown {
                       <th className="sdl-search-badge-cell" />
                     )}
                     <th className="sdl-search-col-title">
-                      {sortButton(t("sdl.dialog.search.col.title"), "title")}
+                      {sortButton(
+                        t("sdl.dialog.search.results.column.title"),
+                        "title"
+                      )}
                     </th>
                     {hiddenColumns.includes("indexer") ? null : (
                       <th>{t("sdl.general.indexer")}</th>
                     )}
                     {hiddenColumns.includes("age") ? null : (
                       <th className="text-end">
-                        {sortButton(t("sdl.dialog.search.col.age"), "age")}
+                        {sortButton(
+                          t("sdl.dialog.search.results.column.age"),
+                          "age"
+                        )}
                       </th>
                     )}
                     {hiddenColumns.includes("size") ? null : (
                       <th className="text-end">
-                        {sortButton(t("sdl.dialog.search.col.size"), "size")}
+                        {sortButton(
+                          t("sdl.dialog.search.results.column.size"),
+                          "size"
+                        )}
                       </th>
                     )}
                     {hiddenColumns.includes("seeders") ? null : (
                       <th className="text-end">
                         {sortButton(
-                          t("sdl.dialog.search.col.seeders"),
+                          t("sdl.dialog.search.results.column.seeders"),
                           "seeders"
                         )}
                       </th>
@@ -236,7 +243,7 @@ export function SearchPanel(): unknown {
                     {hiddenColumns.includes("leechers") ? null : (
                       <th className="text-end">
                         {sortButton(
-                          t("sdl.dialog.search.col.leechers"),
+                          t("sdl.dialog.search.results.column.leechers"),
                           "leechers"
                         )}
                       </th>

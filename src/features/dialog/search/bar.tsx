@@ -3,7 +3,7 @@
  * The search bar: the term, the kind picker, the search button and the
  * advanced panel's toggle.
  */
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import {
   Button,
   Dropdown,
@@ -33,7 +33,7 @@ export function SearchBar(props: {
   const currentKind = searchKindOf(props.candidates, props.value.trim());
   const label = currentKind
     ? searchKindLabel(currentKind)
-    : t("sdl.dialog.search.kind.custom");
+    : t("sdl.dialog.search.query.kind.custom");
   return (
     <div className="sdl-search-bar" data-sdl-search-bar="" ref={props.barRef}>
       <div className="clearable-input-group search-term-input">
@@ -43,7 +43,7 @@ export function SearchBar(props: {
           className="clearable-text-field"
           data-sdl-search-input=""
           value={props.value}
-          placeholder={t("sdl.dialog.search.placeholder")}
+          placeholder={`${tn("actions.search")}…`}
           onInput={(event: { target: { value: string } }) =>
             props.onChange(event.target.value)
           }
@@ -79,7 +79,7 @@ export function SearchBar(props: {
       </Dropdown>
       <Button variant="primary" onClick={props.onSubmit}>
         <Icon icon={faMagnifyingGlass} className="mr-2" />
-        {t("sdl.dialog.search.search")}
+        {t("sdl.dialog.search.query.action")}
       </Button>
       <Tip label={t("sdl.dialog.search.advanced")}>
         <Button

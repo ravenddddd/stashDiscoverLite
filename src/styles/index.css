@@ -767,7 +767,6 @@ body.modal-open .Lightbox { z-index: 1075; }
   font-weight: 600;
   color: inherit;
 }
-.sdl-adv-reset { margin-left: auto; }
 .sdl-adv-group {
   display: flex;
   align-items: center;

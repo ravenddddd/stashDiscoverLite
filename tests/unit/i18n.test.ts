@@ -88,7 +88,10 @@ describe("formatting", () => {
     setIntlLibrary(null);
     expect(t("error.timeout", undefined, "ja-JP")).toBe("タイムアウトしました");
     expect(
-      t("sdl.dialog.search.loading", { provider: "Jackett", query: "abc" })
+      t("sdl.dialog.search.query.loading", {
+        provider: "Jackett",
+        query: "abc",
+      })
     ).toBe("Searching via Jackett: abc");
   });
 
@@ -147,9 +150,12 @@ describe("t", () => {
   it("leaves a placeholder visible when its value is missing", () => {
     setLocale("en-GB");
     expect(
-      t("sdl.dialog.search.loading", { provider: "Jackett", query: "abc" })
+      t("sdl.dialog.search.query.loading", {
+        provider: "Jackett",
+        query: "abc",
+      })
     ).toBe("Searching via Jackett: abc");
-    expect(t("sdl.dialog.search.loading", {})).toBe(
+    expect(t("sdl.dialog.search.query.loading", {})).toBe(
       "Searching via {provider}: {query}"
     );
   });

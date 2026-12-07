@@ -27,26 +27,22 @@ import { type ColumnKey } from "./advanced/columns";
 import { type SearchResource } from "./state";
 
 function CopyMagnetButton(props: { magnet: string }): unknown {
-  const [state, setState] = React.useState<"idle" | "ok">("idle");
-  const onClick = () => {
-    if (copyTextToClipboard(props.magnet)) {
-      setState("ok");
-      setTimeout(() => setState("idle"), 2000);
-      return;
-    }
-    toast(t("sdl.dialog.search.copyFailed"), { variant: "danger" });
-  };
-  const label =
-    state === "ok"
-      ? t("sdl.dialog.search.copied")
-      : t("sdl.dialog.search.copyMagnet");
+  const [copied, setCopied] = React.useState(false);
+  const label = t("sdl.dialog.search.copy.magnet");
   return (
     <Tip label={label}>
       <Button
         size="sm"
-        variant={state === "ok" ? "success" : "secondary"}
+        variant={copied ? "success" : "secondary"}
         aria-label={label}
-        onClick={onClick}
+        onClick={() => {
+          if (!copyTextToClipboard(props.magnet)) {
+            toast(t("sdl.dialog.search.copy.failed"), { variant: "danger" });
+            return;
+          }
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        }}
       >
         <Icon icon={faLink} />
       </Button>
@@ -59,11 +55,12 @@ const RETRYABLE_DOWNLOAD = new Set<string>(["error", "unknown"]);
 
 /** The catalog key of the label a locked push shows. */
 function lockedLabelKey(status: string): string {
-  if (status === "downloading") return "sdl.dialog.search.lockedDownloading";
+  if (status === "downloading")
+    return "sdl.dialog.search.push.locked.downloading";
   if (status === "done" || status === "importing")
-    return "sdl.dialog.search.lockedDone";
-  if (status === "imported") return "sdl.dialog.search.lockedImported";
-  return "sdl.dialog.search.lockedUntracked";
+    return "sdl.dialog.search.push.locked.done";
+  if (status === "imported") return "sdl.dialog.search.push.locked.imported";
+  return "sdl.dialog.search.push.locked.untracked";
 }
 
 function PushButton(props: {
@@ -108,7 +105,7 @@ function PushButton(props: {
         const name = String(result?.downloader || "");
         toast(
           t(
-            "sdl.dialog.search.pushSucceeded",
+            "sdl.dialog.search.push.succeeded",
             name ? { downloader: name } : undefined
           )
         );
@@ -118,7 +115,7 @@ function PushButton(props: {
       (error: unknown) => {
         setState("err");
         toast(
-          t("sdl.dialog.search.pushFailed", {
+          t("sdl.dialog.search.push.failed", {
             message: pluginErrorMessage(error),
           }),
           {
@@ -144,12 +141,12 @@ function PushButton(props: {
 
   const label =
     state === "pushing"
-      ? t("sdl.dialog.search.pushing")
+      ? t("sdl.dialog.search.push.pushing")
       : state === "ok"
-        ? t("sdl.dialog.search.pushed")
+        ? t("sdl.dialog.search.push.pushed")
         : state === "err"
-          ? t("sdl.dialog.search.pushFailedLabel")
-          : t("sdl.dialog.search.push");
+          ? t("sdl.dialog.search.push.failedLabel")
+          : t("sdl.dialog.search.push.action");
   const variant =
     state === "ok" ? "success" : state === "err" ? "danger" : "primary";
 
@@ -222,7 +219,7 @@ export function ResultRow(props: {
 }): unknown {
   const res = props.res;
   const shows = (key: ColumnKey) => !props.hiddenColumns.includes(key);
-  const title = res.title || t("sdl.dialog.search.untitled");
+  const title = res.title || t("sdl.dialog.search.results.untitled");
   const source = res.indexer || res.tracker || "";
   const seeders =
     typeof res.seeders === "number" && res.seeders >= 0 ? res.seeders : "";
@@ -288,7 +285,7 @@ export function ResultRow(props: {
       <td className="sdl-search-item-actions">
         {res.magnet ? <CopyMagnetButton magnet={res.magnet} /> : null}
         {!res.magnet && res.link ? (
-          <Tip label={t("sdl.dialog.search.openLink")}>
+          <Tip label={t("sdl.dialog.search.results.openLink")}>
             <Button
               as="a"
               href={res.link}
@@ -296,7 +293,7 @@ export function ResultRow(props: {
               rel="noopener noreferrer"
               size="sm"
               variant="secondary"
-              aria-label={t("sdl.dialog.search.openLink")}
+              aria-label={t("sdl.dialog.search.results.openLink")}
             >
               <Icon icon={faLink} />
             </Button>

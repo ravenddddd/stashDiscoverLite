@@ -66,7 +66,7 @@ function EmptyMenu(props: { hint: string }): unknown {
           disabled
           aria-label={props.hint}
         >
-          {t("sdl.dialog.search.advanced.all")}
+          {t("sdl.dialog.search.advanced.general.all")}
         </DropdownToggle>
       </Dropdown>
     </Tip>
@@ -158,7 +158,7 @@ function OptionMenu(props: {
             type="checkbox"
             checked={allSelected}
             onChange={props.onToggleAll}
-            label={t("sdl.dialog.search.advanced.all")}
+            label={t("sdl.dialog.search.advanced.general.all")}
           />
           {visible.map((option, index) => (
             <FormCheck
@@ -191,7 +191,6 @@ export function SearchAdvancedPanel(props: {
   hiddenColumns: ColumnKey[];
   onHiddenColumnsChange(next: ColumnKey[]): void;
   onChange(next: SearchAdvanced): void;
-  onReset(): void;
   providers: ProviderChoices;
 }): unknown {
   const toggle = (list: string[], id: string): string[] =>
@@ -201,8 +200,8 @@ export function SearchAdvancedPanel(props: {
 
   const summaryOf = (count: number): string =>
     count
-      ? t("sdl.dialog.search.advanced.selected", { count })
-      : t("sdl.dialog.search.advanced.all");
+      ? t("sdl.dialog.search.advanced.general.selected", { count })
+      : t("sdl.dialog.search.advanced.general.all");
   const trackerSummary = summaryOf(props.value.indexers.length);
   const categorySummary = summaryOf(props.value.categories.length);
   const categoryOptions = props.categories.map((category) => ({
@@ -229,10 +228,10 @@ export function SearchAdvancedPanel(props: {
   // "All" means nothing hidden; once something is, the summary counts the
   // columns still shown — the same "N selected" wording the other pickers use.
   const columnsSummary = props.hiddenColumns.length
-    ? t("sdl.dialog.search.advanced.selected", {
+    ? t("sdl.dialog.search.advanced.general.selected", {
         count: visibleColumns.length,
       })
-    : t("sdl.dialog.search.advanced.all");
+    : t("sdl.dialog.search.advanced.general.all");
   const hideableColumns = COLUMN_OPTIONS.filter((column) => !column.locked).map(
     (column) => column.key
   );
@@ -274,7 +273,7 @@ export function SearchAdvancedPanel(props: {
               idPrefix="categories"
               summary={categorySummary}
               placeholder={filterPlaceholder}
-              noMatches={t("sdl.dialog.search.advanced.noMatches")}
+              noMatches={t("sdl.dialog.search.advanced.general.noMatches")}
               options={categoryOptions}
               selected={props.value.categories}
               onSelect={(id) =>
@@ -312,7 +311,7 @@ export function SearchAdvancedPanel(props: {
               idPrefix="indexers"
               summary={trackerSummary}
               placeholder={filterPlaceholder}
-              noMatches={t("sdl.dialog.search.advanced.noMatches")}
+              noMatches={t("sdl.dialog.search.advanced.general.noMatches")}
               options={props.indexers.map((indexer) => ({
                 value: indexer.id,
                 label: indexer.name,
@@ -372,7 +371,7 @@ export function SearchAdvancedPanel(props: {
             idPrefix="columns"
             summary={columnsSummary}
             placeholder={filterPlaceholder}
-            noMatches={t("sdl.dialog.search.advanced.noMatches")}
+            noMatches={t("sdl.dialog.search.advanced.general.noMatches")}
             options={columnOptions}
             selected={visibleColumns}
             onSelect={(key) =>
@@ -416,14 +415,6 @@ export function SearchAdvancedPanel(props: {
           }
         >
           {t("sdl.dialog.search.advanced.result.onlyAlive")}
-        </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          className="sdl-adv-reset"
-          onClick={props.onReset}
-        >
-          {t("sdl.dialog.search.advanced.reset")}
         </Button>
       </div>
     </div>

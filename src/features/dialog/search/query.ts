@@ -13,7 +13,7 @@
  * browsing session mixes JAV and western scenes, and a global switch would be
  * wrong for one of them either way.
  */
-import { t } from "@/lib/i18n";
+import { tn } from "@/lib/i18n";
 
 /** The fields a query is built from; the box scene and its detail both fit. */
 export interface QueryScene {
@@ -53,11 +53,12 @@ export function queryDate(scene: QueryScene | null | undefined): string | null {
 export function searchKindLabel(kind: string): string {
   switch (kind) {
     case "code":
-      return t("sdl.dialog.search.kind.code");
+      return tn("scene_code");
     case "date":
-      return t("sdl.dialog.search.kind.date");
+      // Stash's own words: a date and a title are the same fields there.
+      return tn("date");
     case "title":
-      return t("sdl.dialog.search.kind.title");
+      return tn("title");
     default:
       return "";
   }

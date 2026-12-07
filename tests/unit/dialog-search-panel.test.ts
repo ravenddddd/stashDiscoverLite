@@ -27,6 +27,7 @@ import {
   requestDialogSearch,
   resetDialogSearch,
 } from "@/features/dialog/search/state";
+import { tn } from "@/lib/i18n";
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
@@ -320,8 +321,9 @@ describe("the search panel", () => {
       "[data-sdl-search-input]"
     ) as HTMLInputElement;
     expect(input.value).toBe("SSIS-001");
+    // Stash's own word for the code; the test DOM has no native messages.
     expect(document.querySelector("[data-sdl-search-kind]")?.textContent).toBe(
-      "code"
+      tn("scene_code")
     );
     expect(document.querySelector(".sdl-search-header")?.textContent).toContain(
       "Search Results (2)"
