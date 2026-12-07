@@ -62,7 +62,13 @@ export function searchKindLabel(kind: string): string {
   }
 }
 
-/** Every query the scene suggests, in the order they are worth trying. */
+/**
+ * Every query the scene suggests, in the order they are worth trying.
+ *
+ * A field with no value has no candidate. Two fields may carry the same text
+ * and keep one candidate each: they are different choices (with different
+ * labels), even when they send the same query.
+ */
 export function searchQueries(
   scene: QueryScene | null | undefined
 ): SearchQuery[] {
@@ -71,9 +77,7 @@ export function searchQueries(
   const date = queryDate(scene);
   const out: SearchQuery[] = [];
   const add = (q: string, kind: SearchKind) => {
-    if (q && !out.some((candidate) => candidate.q === q)) {
-      out.push({ q, kind });
-    }
+    if (q) out.push({ q, kind });
   };
   add(code, "code");
   add(date ?? "", "date");

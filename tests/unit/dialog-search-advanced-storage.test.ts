@@ -32,9 +32,11 @@ import {
   parsePrefs,
   parseSources,
   pruneIndexers,
+  readDefaultKind,
   readPrefs,
   readSource,
   saveAdvancedState,
+  saveDefaultKind,
   sourceKeyOf,
 } from "@/features/dialog/search/advanced/storage";
 
@@ -76,6 +78,7 @@ describe("the stored advanced options", () => {
       },
     });
     expect(sources["https://stashdb.org/graphql"]).toEqual({
+      defaultKind: "title",
       providers: {
         jackett: { indexers: ["nyaasi"], categories: ["2000"] },
         prowlarr: { indexers: [], categories: [] },
@@ -91,7 +94,7 @@ describe("the stored advanced options", () => {
         "https://a/graphql": { onlyXxx: "yes", providers: "x" },
       })
     ).toEqual({
-      "https://a/graphql": { providers: {} },
+      "https://a/graphql": { defaultKind: "title", providers: {} },
     });
   });
 
@@ -127,6 +130,7 @@ describe("the stored advanced options", () => {
     expect(
       advancedFor(
         {
+          defaultKind: "title",
           providers: {
             jackett: { indexers: ["a"], categories: ["2000"] },
             prowlarr: { indexers: ["2"], categories: ["6000"] },
@@ -165,11 +169,13 @@ describe("the stored advanced options", () => {
       searchPrefs: JSON.stringify({ pageSize: 50 }),
     };
     expect(readSource(settings, "HTTPS://StashDB.org/graphql/")).toEqual({
+      defaultKind: "title",
       providers: {
         jackett: { indexers: ["nyaasi"], categories: ["2000"] },
       },
     });
     expect(readSource(settings, "https://elsewhere/graphql")).toEqual({
+      defaultKind: "title",
       providers: {},
     });
     expect(readPrefs(settings).pageSize).toBe(50);
@@ -203,11 +209,13 @@ describe("the stored advanced options", () => {
     const patch = io.write.mock.calls[0]?.[0] as Record<string, string>;
     expect(JSON.parse(patch.searchAdvanced as string)).toEqual({
       "https://other/graphql": {
+        defaultKind: "title",
         providers: {
           jackett: { indexers: ["keep"], categories: [] },
         },
       },
       "https://stashdb.org/graphql": {
+        defaultKind: "title",
         providers: {
           prowlarr: { indexers: ["2"], categories: ["6000"] },
         },
@@ -229,6 +237,49 @@ describe("the stored advanced options", () => {
     const patch = io.write.mock.calls[0]?.[0] as Record<string, string>;
     expect(patch.searchAdvanced).toBeUndefined();
     expect(JSON.parse(patch.searchPrefs as string).pageSize).toBe(50);
+  });
+
+  it("reads a source's default kind, falling back to the title", () => {
+    const settings = {
+      searchAdvanced: JSON.stringify({
+        "https://a/graphql": { defaultKind: "code", providers: {} },
+        "https://b/graphql": { defaultKind: "nope", providers: {} },
+      }),
+    };
+    expect(readDefaultKind(settings, "https://a/graphql")).toBe("code");
+    expect(readDefaultKind(settings, "https://b/graphql")).toBe("title");
+    expect(readDefaultKind(settings, "https://elsewhere/graphql")).toBe(
+      "title"
+    );
+  });
+
+  it("writes the default kind without touching the provider slices", async () => {
+    io.read.mockResolvedValue({
+      searchAdvanced: JSON.stringify({
+        "https://a/graphql": {
+          defaultKind: "code",
+          providers: { jackett: { indexers: ["x"], categories: ["2000"] } },
+        },
+      }),
+    });
+
+    await saveDefaultKind("https://a/graphql", "date");
+
+    expect(io.write).toHaveBeenCalledTimes(1);
+    const patch = io.write.mock.calls[0]?.[0] as Record<string, string>;
+    expect(JSON.parse(patch.searchAdvanced as string)).toEqual({
+      "https://a/graphql": {
+        defaultKind: "date",
+        providers: {
+          jackett: { indexers: ["x"], categories: ["2000"] },
+        },
+      },
+    });
+  });
+
+  it("keeps no default for an endpoint-less scene", async () => {
+    await saveDefaultKind("", "code");
+    expect(io.write).not.toHaveBeenCalled();
   });
 
   it("prunes ids the provider's site list does not have", () => {

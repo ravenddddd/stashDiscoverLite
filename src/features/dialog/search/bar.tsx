@@ -14,21 +14,32 @@ import {
   Icon,
   faFilter,
   faMagnifyingGlass,
+  faThumbtack,
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
-import { type SearchQuery, searchKindLabel, searchKindOf } from "./query";
+import {
+  type SearchKind,
+  type SearchQuery,
+  searchKindLabel,
+  searchKindOf,
+} from "./query";
+
+/** The kinds the bar always lists, in display order. */
+const KIND_ORDER: SearchKind[] = ["title", "code", "date"];
 
 export function SearchBar(props: {
   barRef: { current: HTMLDivElement | null };
   inputRef: { current: HTMLInputElement | null };
   value: string;
   candidates: SearchQuery[];
+  defaultKind: SearchKind;
   advancedOpen: boolean;
   onChange(next: string): void;
   onPick(candidate: SearchQuery): void;
   onSubmit(): void;
   onToggleAdvanced(): void;
+  onSetDefaultKind(kind: SearchKind): void;
 }): unknown {
   const currentKind = searchKindOf(props.candidates, props.value.trim());
   const label = currentKind
@@ -59,22 +70,48 @@ export function SearchBar(props: {
           {label}
         </DropdownToggle>
         <DropdownMenu className="sdl-search-kind-menu">
-          {props.candidates.map((candidate) => (
-            <DropdownItem
-              key={`${candidate.kind}-${candidate.q}`}
-              className="sdl-search-kind-item"
-              active={candidate.q === props.value.trim()}
-              title={candidate.q}
-              onClick={() => props.onPick(candidate)}
-            >
-              <span className="sdl-search-kind-label">
-                {searchKindLabel(candidate.kind) || candidate.kind}
-              </span>
-              <span className="text-muted sdl-search-kind-q">
-                {candidate.q}
-              </span>
-            </DropdownItem>
-          ))}
+          {KIND_ORDER.map((kind) => {
+            const candidate = props.candidates.find(
+              (item) => item.kind === kind
+            );
+            const pinned = props.defaultKind === kind;
+            return (
+              <DropdownItem
+                key={kind}
+                className={`sdl-search-kind-item${
+                  candidate ? "" : " sdl-search-kind-unavailable"
+                }`}
+                active={candidate ? candidate.q === props.value.trim() : false}
+                title={candidate?.q}
+                aria-disabled={!candidate}
+                onClick={() => {
+                  if (candidate) props.onPick(candidate);
+                }}
+              >
+                <span className="sdl-search-kind-label">
+                  {searchKindLabel(kind)}
+                </span>
+                <span className="text-muted sdl-search-kind-q">
+                  {candidate?.q ?? ""}
+                </span>
+                <Button
+                  variant="minimal"
+                  className="sdl-search-kind-pin"
+                  aria-label={tn("actions.set_as_default")}
+                  onClick={(event: {
+                    stopPropagation(): void;
+                    preventDefault(): void;
+                  }) => {
+                    event.stopPropagation();
+                    event.preventDefault();
+                    props.onSetDefaultKind(kind);
+                  }}
+                >
+                  <Icon icon={faThumbtack} className={pinned ? "" : "tilted"} />
+                </Button>
+              </DropdownItem>
+            );
+          })}
         </DropdownMenu>
       </Dropdown>
       <Button variant="primary" onClick={props.onSubmit}>

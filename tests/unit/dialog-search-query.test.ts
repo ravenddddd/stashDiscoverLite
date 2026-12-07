@@ -38,9 +38,10 @@ describe("searchQueries", () => {
     ]);
   });
 
-  it("skips duplicates and missing fields", () => {
+  it("keeps each field's query and skips missing fields", () => {
     expect(searchQueries({ code: "A title", title: "A title" })).toEqual([
       { q: "A title", kind: "code" },
+      { q: "A title", kind: "title" },
     ]);
     expect(searchQueries({})).toEqual([]);
     expect(searchQueries(null)).toEqual([]);

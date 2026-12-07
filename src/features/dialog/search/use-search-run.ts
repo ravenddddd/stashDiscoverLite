@@ -49,7 +49,11 @@ function scrollToAnchor(anchor: HTMLElement | null): void {
   }
 }
 
-export function useSearchRun(advanced: SearchAdvanced, provider: string) {
+export function useSearchRun(
+  advanced: SearchAdvanced,
+  provider: string,
+  defaultKind: string
+) {
   const store = useDialogSearch();
   const [input, setInput] = React.useState("");
   const [candidates, setCandidates] = React.useState<SearchQuery[]>([]);
@@ -142,12 +146,14 @@ export function useSearchRun(advanced: SearchAdvanced, provider: string) {
     const scene = store.target?.scene ?? null;
     const list = searchQueries(scene);
     setCandidates(list);
-    const primary = list[0] ?? null;
+    // The source's default kind decides; a scene that does not carry that
+    // field simply has nothing to search yet (the bar stays empty).
+    const preferred = list.find((item) => item.kind === defaultKind) ?? null;
     // A second press reuses the bar's text (it may have been edited).
-    const query = request.query ?? (input.trim() || primary?.q || "");
+    const query = request.query ?? (input.trim() || preferred?.q || "");
     if (!query) {
-      toast(t("sdl.dialog.search.query.noQuery"), { variant: "danger" });
       setSearchLoading(false);
+      inputRef.current?.focus();
       return;
     }
     runSearch(query);

@@ -313,17 +313,18 @@ describe("the search panel", () => {
     expect(runPluginOp).toHaveBeenCalledWith({
       mode: "search",
       type: "jackett",
-      query: "SSIS-001",
+      // The default kind is the title; this scene has one.
+      query: "A title",
       cat: "",
       indexers: [],
     });
     const input = document.querySelector(
       "[data-sdl-search-input]"
     ) as HTMLInputElement;
-    expect(input.value).toBe("SSIS-001");
-    // Stash's own word for the code; the test DOM has no native messages.
+    expect(input.value).toBe("A title");
+    // Stash's own word for the title; the test DOM has no native messages.
     expect(document.querySelector("[data-sdl-search-kind]")?.textContent).toBe(
-      tn("scene_code")
+      tn("title")
     );
     expect(document.querySelector(".sdl-search-header")?.textContent).toContain(
       "Search Results (2)"
@@ -348,7 +349,7 @@ describe("the search panel", () => {
       ],
       count: 4,
     });
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
     const badges = [...document.querySelectorAll(".sdl-search-badge")];
     expect(badges.map((badge) => badge.textContent)).toEqual([
@@ -394,11 +395,14 @@ describe("the search panel", () => {
     const items = [...document.querySelectorAll(".dropdown-item")].map(
       (node) => node.textContent
     );
-    expect(items[0]).toContain("SSIS-001");
-    expect(items[1]).toContain("A title");
+    // The three kinds are always listed, in display order; the date row is
+    // disabled here because the scene has no release date.
+    expect(items).toHaveLength(3);
+    expect(items[0]).toContain("A title");
+    expect(items[1]).toContain("SSIS-001");
 
     act(() => {
-      (document.querySelectorAll(".dropdown-item")[1] as HTMLElement).click();
+      (document.querySelectorAll(".dropdown-item")[0] as HTMLElement).click();
     });
     expect(
       (document.querySelector("[data-sdl-search-input]") as HTMLInputElement)
@@ -413,6 +417,59 @@ describe("the search panel", () => {
     });
   });
 
+  it("starts the next search on the pinned kind", async () => {
+    mockOps({ search: () => ({ results: [], count: 0 }) });
+    await startSearch({}, { code: "SSIS-001", title: "A title" });
+
+    // The default kind is the title, so the first search used it.
+    let searches = runPluginOp.mock.calls
+      .map(([args]) => args as { mode?: string; query?: string })
+      .filter((args) => args.mode === "search");
+    expect(searches[searches.length - 1]?.query).toBe("A title");
+
+    // Pin the code row (title, code, date).
+    const pins = [...document.querySelectorAll(".sdl-search-kind-pin")];
+    act(() => (pins[1] as HTMLElement).click());
+
+    // Clear the bar and ask again: the new default decides.
+    const input = document.querySelector(
+      "[data-sdl-search-input]"
+    ) as HTMLInputElement;
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value"
+      )?.set;
+      setter?.call(input, "");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => {
+      requestDialogSearch();
+      await new Promise((done) => setTimeout(done, 0));
+    });
+
+    searches = runPluginOp.mock.calls
+      .map(([args]) => args as { mode?: string; query?: string })
+      .filter((args) => args.mode === "search");
+    expect(searches[searches.length - 1]?.query).toBe("SSIS-001");
+  });
+
+  it("leaves the query empty when the default kind has no field", async () => {
+    mockOps({});
+    await startSearch({}, { code: "SSIS-001" });
+
+    expect(
+      runPluginOp.mock.calls.some(
+        ([args]) => (args as { mode?: string })?.mode === "search"
+      )
+    ).toBe(false);
+    expect(toast).not.toHaveBeenCalled();
+    expect(
+      (document.querySelector("[data-sdl-search-input]") as HTMLInputElement)
+        .value
+    ).toBe("");
+  });
+
   it("sends the selected category and site", async () => {
     mockOps({
       caps: () => ({ caps: { nyaasi: [{ id: "2000", name: "Movies" }] } }),
@@ -422,7 +479,7 @@ describe("the search panel", () => {
         count: 1,
       }),
     });
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
     act(() => {
       (
@@ -449,7 +506,7 @@ describe("the search panel", () => {
 
   it("offers the standard categories until a site is chosen", async () => {
     runPluginOp.mockResolvedValue({ results: [], count: 0 });
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
     act(() => {
       (
@@ -472,7 +529,7 @@ describe("the search panel", () => {
       ],
       count: 2,
     });
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
     expect(document.querySelectorAll(".sdl-search-item")).toHaveLength(2);
 
     act(() => {
@@ -502,7 +559,7 @@ describe("the search panel", () => {
       ],
       count: 1,
     });
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
     expect(document.querySelectorAll(".sdl-search-item-size")).toHaveLength(1);
 
     act(() => {
@@ -545,7 +602,7 @@ describe("the search panel", () => {
       ],
       count: 3,
     });
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
     expect(document.querySelectorAll(".sdl-search-item")).toHaveLength(3);
 
     act(() => {
@@ -571,7 +628,7 @@ describe("the search panel", () => {
 
   it("quick-selects only the XXX categories", async () => {
     runPluginOp.mockResolvedValue({ results: [], count: 0 });
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
     act(() => {
       (
@@ -622,7 +679,7 @@ describe("the search panel", () => {
 
   it("turns the XXX shortcut off when the categories are cleared", async () => {
     runPluginOp.mockResolvedValue({ results: [], count: 0 });
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
     act(() => {
       (
@@ -667,7 +724,7 @@ describe("the search panel", () => {
       }),
       search: () => ({ results: [], count: 0 }),
     });
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
     await act(async () => {
       (
@@ -695,7 +752,7 @@ describe("the search panel", () => {
       indexers: () => ({ indexers: [{ id: "nyaasi", name: "Nyaa" }] }),
     });
 
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
     await settle();
 
     expect(runPluginOp).toHaveBeenCalledWith({
@@ -710,7 +767,7 @@ describe("the search panel", () => {
     mockOps({
       indexers: () => ({ indexers: [{ id: "nyaasi", name: "Nyaa" }] }),
     });
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
     await act(async () => {
       (
@@ -740,7 +797,7 @@ describe("the search panel", () => {
         ],
       }),
     });
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
     await act(async () => {
       (
@@ -775,7 +832,7 @@ describe("the search panel", () => {
       ],
       count: 3,
     });
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
     const titles = () =>
       [...document.querySelectorAll(".sdl-search-item-title")].map(
@@ -806,7 +863,7 @@ describe("the search panel", () => {
     }));
     runPluginOp.mockResolvedValue({ results, count: 100 });
 
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
     await act(async () => {
       (
         document.querySelector('[aria-label="Advanced"]') as HTMLElement
@@ -842,7 +899,7 @@ describe("the search panel", () => {
   it("reports a failure as a toast instead of a row in the panel", async () => {
     runPluginOp.mockRejectedValue(new Error("backend down"));
 
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
     expect(toast).toHaveBeenCalledWith("Search failed: backend down", {
       variant: "danger",
@@ -856,7 +913,7 @@ describe("the search panel", () => {
     pluginErrorCode.mockReturnValue("indexer.requestFailed");
     runPluginOp.mockRejectedValue(new Error("indexer down"));
 
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
     expect(toast).toHaveBeenCalled();
     // The action row hides its search button from this flag.
@@ -869,7 +926,7 @@ describe("the search panel", () => {
     }));
     runPluginOp.mockResolvedValue({ results, count: 25 });
 
-    await startSearch({}, { code: "SSIS-001" });
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
     expect(document.querySelectorAll(".sdl-search-item")).toHaveLength(10);
     const buttons = document.querySelectorAll(".sdl-search-pager button");

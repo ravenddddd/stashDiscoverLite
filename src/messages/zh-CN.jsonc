@@ -284,7 +284,6 @@
   "sdl.dialog.search.query.action": "搜索",
   "sdl.dialog.search.query.kind.custom": "自定义",
   "sdl.dialog.search.query.loading": "正在通过 {provider} 搜索：{query}",
-  "sdl.dialog.search.query.noQuery": "无法构建搜索词（无番号、日期或标题）",
   "sdl.dialog.search.query.resources": "搜索资源",
   "sdl.dialog.search.query.searching": "搜索中...",
   "sdl.dialog.search.results.column.age": "年龄",

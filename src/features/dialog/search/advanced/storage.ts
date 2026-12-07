@@ -5,7 +5,8 @@
  *
  * - `searchAdvanced` is keyed by source endpoint and then by indexer provider,
  *   because a site id means different things to Jackett (a slug such as
- *   `nyaasi`) and to Prowlarr (a number).
+ *   `nyaasi`) and to Prowlarr (a number). Each source also names the query
+ *   kind its searches start on.
  * - `searchPrefs` holds the reader's habits — the filters that only change
  *   what is shown, the sort, the page size and the hidden columns — which do
  *   not depend on the source.
@@ -15,6 +16,7 @@
  */
 import { writePluginSettingsMerged } from "@/config/plugin-settings";
 import { settingJson } from "@/config/settings-registry";
+import type { SearchKind } from "../query";
 import {
   defaultAdvanced,
   isSortKey,
@@ -31,8 +33,12 @@ export interface ProviderSlice {
   categories: string[];
 }
 
-/** One source's options: one slice per provider. */
+/** The kind a search starts on when the source has not picked one. */
+export const DEFAULT_QUERY_KIND: SearchKind = "title";
+
+/** One source's options: one slice per provider, and its starting query kind. */
 export interface SourceAdvanced {
+  defaultKind: SearchKind;
   providers: Record<string, ProviderSlice>;
 }
 
@@ -67,6 +73,12 @@ function sliceOf(value: unknown): ProviderSlice {
   };
 }
 
+function kindOf(value: unknown): SearchKind {
+  return value === "code" || value === "date" || value === "title"
+    ? value
+    : DEFAULT_QUERY_KIND;
+}
+
 function sourceOf(value: unknown): SourceAdvanced {
   const raw = (value ?? {}) as Partial<SourceAdvanced>;
   const providers: Record<string, ProviderSlice> = {};
@@ -79,7 +91,7 @@ function sourceOf(value: unknown): SourceAdvanced {
       if (key) providers[key] = sliceOf(slice);
     }
   }
-  return { providers };
+  return { defaultKind: kindOf(raw.defaultKind), providers };
 }
 
 /** The stored source map, with anything malformed read as its default. */
@@ -127,6 +139,47 @@ export function readPrefs(
   settings: Record<string, unknown> | null | undefined
 ): SearchPrefs {
   return parsePrefs(settingJson(settings, "searchPrefs"));
+}
+
+/** The query kind this source starts a search on. */
+export function readDefaultKind(
+  settings: Record<string, unknown> | null | undefined,
+  endpoint: string | null | undefined
+): SearchKind {
+  return readSource(settings, endpoint).defaultKind;
+}
+
+/**
+ * Names the kind this source starts a search on.
+ *
+ * The write only owns that one field: the source's provider slices and every
+ * other source stay as they were. An endpoint-less scene has nothing to key
+ * by, so nothing is written.
+ */
+export async function saveDefaultKind(
+  endpoint: string,
+  kind: SearchKind
+): Promise<void> {
+  const key = sourceKeyOf(endpoint);
+  if (!key) return;
+  const write = (): Promise<void> =>
+    writePluginSettingsMerged((current) => {
+      const sources = parseSources(settingJson(current, "searchAdvanced"));
+      sources[key] = {
+        ...(sources[key] ?? sourceOf(null)),
+        defaultKind: kind,
+      };
+      return { searchAdvanced: JSON.stringify(sources) };
+    });
+  try {
+    await write();
+  } catch {
+    try {
+      await write();
+    } catch {
+      // Best effort, like the advanced options: the panel's state is enough.
+    }
+  }
 }
 
 /** The in-memory options the panel draws, from one source and the prefs. */

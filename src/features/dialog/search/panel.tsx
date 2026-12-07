@@ -11,6 +11,7 @@ import { t } from "@/lib/i18n";
 import { Pagination } from "@/native/Pagination";
 import { Spinner, Table } from "@/native/stash";
 import { React } from "@/ui/react";
+import { usePluginSettings } from "@/ui/use-plugin-settings";
 import {
   type SortDirection,
   type SortKey,
@@ -18,7 +19,9 @@ import {
   sortResults,
 } from "./advanced/model";
 import { SearchAdvancedPanel } from "./advanced/panel";
+import { readDefaultKind, saveDefaultKind } from "./advanced/storage";
 import { SearchBar } from "./bar";
+import { type SearchKind } from "./query";
 import { ResultRow } from "./results";
 import { currentSearchScene, useDialogSearch } from "./state";
 import { useDownloadLock } from "./use-download-lock";
@@ -30,6 +33,23 @@ import { useSearchOptions } from "./advanced/use-options";
 export function SearchPanel(): unknown {
   const store = useDialogSearch();
   const scene = currentSearchScene(store.target);
+  const settings = usePluginSettings();
+  const endpoint = scene?.endpoint ?? "";
+  // The pin writes the source's default and this state follows it at once;
+  // the settings write is the durable copy, retried like the advanced options.
+  const [pickedDefault, setPickedDefault] = React.useState<{
+    endpoint: string;
+    kind: SearchKind;
+  } | null>(null);
+  const defaultKind =
+    pickedDefault && pickedDefault.endpoint === endpoint
+      ? pickedDefault.kind
+      : readDefaultKind(settings, endpoint);
+  const pickDefaultKind = (kind: SearchKind): void => {
+    if (kind === defaultKind) return;
+    setPickedDefault({ endpoint, kind });
+    void saveDefaultKind(endpoint, kind);
+  };
   const { provider, downloader, enabled, downloaderOn, providers } =
     useProviders();
   const { advanced, hiddenColumns, updateAdvanced, updateHiddenColumns } =
@@ -45,7 +65,7 @@ export function SearchPanel(): unknown {
     inputRef,
     barRef,
     runSearch,
-  } = useSearchRun(advanced, provider);
+  } = useSearchRun(advanced, provider, defaultKind);
   const showBar = Boolean(store.request);
   const { indexerOptions, categoryOptions, indexersLoading, capsLoading } =
     useSearchCatalog({
@@ -139,11 +159,13 @@ export function SearchPanel(): unknown {
               inputRef={inputRef}
               value={input}
               candidates={candidates}
+              defaultKind={defaultKind}
               advancedOpen={advancedOpen}
               onChange={setInput}
               onPick={(candidate) => runSearch(candidate.q)}
               onSubmit={() => runSearch(input)}
               onToggleAdvanced={() => setAdvancedOpen((open) => !open)}
+              onSetDefaultKind={pickDefaultKind}
             />
             {advancedOpen ? (
               <SearchAdvancedPanel

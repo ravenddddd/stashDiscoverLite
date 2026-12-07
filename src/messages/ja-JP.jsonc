@@ -284,7 +284,6 @@
   "sdl.dialog.search.query.action": "検索",
   "sdl.dialog.search.query.kind.custom": "カスタム",
   "sdl.dialog.search.query.loading": "{provider} で検索中：{query}",
-  "sdl.dialog.search.query.noQuery": "検索語を作成できません（品番・日付・タイトルなし）",
   "sdl.dialog.search.query.resources": "リソースを検索",
   "sdl.dialog.search.query.searching": "検索中...",
   "sdl.dialog.search.results.column.age": "経過時間",

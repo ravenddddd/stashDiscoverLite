@@ -875,6 +875,28 @@ body.modal-open .Lightbox { z-index: 1075; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A kind this scene has no field for cannot be picked, but its pin still can:
+   the default belongs to the source, not to this one scene. */
+.sdl-search-kind-unavailable { opacity: 0.5; cursor: default; }
+/* Native's sort picker: the pin appears on the hovered row (always on touch)
+   and tilts until its kind is the default. */
+.sdl-search-kind-item .sdl-search-kind-pin {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8rem;
+  margin-left: 0.4rem;
+  padding: 0;
+  visibility: hidden;
+}
+.sdl-search-kind-item:hover .sdl-search-kind-pin,
+.sdl-search-kind-item:focus-within .sdl-search-kind-pin {
+  visibility: visible;
+}
+.sdl-search-kind-pin .tilted { transform: rotate(45deg); }
+@media (pointer: coarse) {
+  .sdl-search-kind-item .sdl-search-kind-pin { visibility: visible; }
+}
 .sdl-search-header {
   font-size: 1.1rem;
   font-weight: 600;
