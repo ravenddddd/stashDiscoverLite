@@ -2,9 +2,9 @@
  * The two buttons that set an entity's state, as one presentational pair.
  *
  * Used on Stash's own entity page (mounted into the title row by
- * `features/entity/subscribe.ts`) and on the Discover entity page (rendered by
- * the panels), so the two surfaces cannot drift apart. The caller owns the
- * state and the write; this only draws it.
+ * `features/entity/state/subscribe.ts`) and on the Discover entity page
+ * (rendered by the panels), so the two surfaces cannot drift apart. The caller
+ * owns the state and the write; this only draws it.
  *
  * With no state both buttons are dimmed; pressing one fills it and the other
  * is not drawn at all, so "subscribed" and "ignored" can never both look true.

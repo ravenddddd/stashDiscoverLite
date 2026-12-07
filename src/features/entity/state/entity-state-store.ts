@@ -6,7 +6,7 @@
  * answer as the page last saw it, so a button, a card mark and the injected
  * tab all read the same value instead of each asking Stash again. Every
  * surface subscribes and re-renders when one of them writes: the native
- * entity page's buttons (features/entity/subscribe), the Discover entity
+ * entity page's buttons (features/entity/state/subscribe), the Discover entity
  * pages and the injected tab.
  *
  * **Nothing polls.** The store is filled at install by one query for the

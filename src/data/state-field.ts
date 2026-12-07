@@ -3,8 +3,7 @@
  *
  * It lives here rather than in the entity API so the link lookups
  * (`performer-links`, `tag-links`) can read it without importing a feature:
- * `src/data/` sits below `features/`. The API module re-exports it, so the
- * call sites that already name it there keep working.
+ * `src/data/` sits below `features/`.
  */
 
 export const STATE_FIELD = "plugin.stashDiscoverLite.state";

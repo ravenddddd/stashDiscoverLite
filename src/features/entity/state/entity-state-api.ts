@@ -26,7 +26,7 @@ import { STATE_FIELD, stateOf, type EntityState } from "@/data/state-field";
 export type { EntityState };
 export type EntityKind = "performer" | "studio" | "tag";
 
-interface Kind {
+interface EntityQueries {
   /** `findPerformer`, which takes an id */
   find: string;
   /** `findPerformers`, which takes the filter */
@@ -38,7 +38,7 @@ interface Kind {
   updateInput: string;
 }
 
-const KINDS: Record<EntityKind, Kind> = {
+const KINDS: Record<EntityKind, EntityQueries> = {
   performer: {
     find: "findPerformer",
     list: "findPerformers",
@@ -73,14 +73,14 @@ export function entityStateKey(kind: EntityKind, id: string): string {
   return `${kind}:${id}`;
 }
 
-function singleQuery(kind: Kind): string {
-  return `query($id:ID!){${kind.find}(id:$id){custom_fields}}`;
+function singleQuery(queries: EntityQueries): string {
+  return `query($id:ID!){${queries.find}(id:$id){custom_fields}}`;
 }
 
-function listQuery(kind: Kind): string {
+function listQuery(queries: EntityQueries): string {
   return (
-    `query($f:${kind.filterType}!){${kind.list}(${kind.filterKey}:$f,` +
-    `filter:{per_page:-1}){${kind.collection}{id custom_fields}}}`
+    `query($f:${queries.filterType}!){${queries.list}(${queries.filterKey}:$f,` +
+    `filter:{per_page:-1}){${queries.collection}{id custom_fields}}}`
   );
 }
 
