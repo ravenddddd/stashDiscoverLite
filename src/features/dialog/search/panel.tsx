@@ -24,6 +24,7 @@ import {
   sortResults,
 } from "./advanced/model";
 import { SearchAdvancedPanel } from "./advanced/panel";
+import { type ColumnKey } from "./advanced/columns";
 import { readDefaultKind, saveDefaultKind } from "./advanced/storage";
 import { SearchBar } from "./bar";
 import { type SearchKind } from "./query";
@@ -34,6 +35,50 @@ import { useProviders } from "./advanced/use-providers";
 import { useSearchCatalog } from "./advanced/use-catalog";
 import { useSearchRun } from "./use-search-run";
 import { useSearchOptions } from "./advanced/use-options";
+
+/**
+ * The result table's header, in display order. A column without a label is
+ * the discount badge's empty cell; a column without a sort key is plain text.
+ */
+const SEARCH_HEADERS: Array<{
+  key: ColumnKey;
+  labelKey?: string;
+  sort?: SortKey;
+  className?: string;
+}> = [
+  { key: "badge", className: "sdl-search-badge-cell" },
+  {
+    key: "title",
+    labelKey: "sdl.dialog.search.results.column.title",
+    sort: "title",
+    className: "sdl-search-col-title",
+  },
+  { key: "indexer", labelKey: "sdl.general.indexer" },
+  {
+    key: "age",
+    labelKey: "sdl.dialog.search.results.column.age",
+    sort: "age",
+    className: "text-end",
+  },
+  {
+    key: "size",
+    labelKey: "sdl.dialog.search.results.column.size",
+    sort: "size",
+    className: "text-end",
+  },
+  {
+    key: "seeders",
+    labelKey: "sdl.dialog.search.results.column.seeders",
+    sort: "seeders",
+    className: "text-end",
+  },
+  {
+    key: "leechers",
+    labelKey: "sdl.dialog.search.results.column.leechers",
+    sort: "leechers",
+    className: "text-end",
+  },
+];
 
 export function SearchPanel(): unknown {
   const store = useDialogSearch();
@@ -238,49 +283,16 @@ export function SearchPanel(): unknown {
               <Table striped className="sdl-search-table">
                 <thead>
                   <tr>
-                    {hiddenColumns.includes("badge") ? null : (
-                      <th className="sdl-search-badge-cell" />
-                    )}
-                    <th className="sdl-search-col-title">
-                      {sortButton(
-                        t("sdl.dialog.search.results.column.title"),
-                        "title"
-                      )}
-                    </th>
-                    {hiddenColumns.includes("indexer") ? null : (
-                      <th>{t("sdl.general.indexer")}</th>
-                    )}
-                    {hiddenColumns.includes("age") ? null : (
-                      <th className="text-end">
-                        {sortButton(
-                          t("sdl.dialog.search.results.column.age"),
-                          "age"
-                        )}
-                      </th>
-                    )}
-                    {hiddenColumns.includes("size") ? null : (
-                      <th className="text-end">
-                        {sortButton(
-                          t("sdl.dialog.search.results.column.size"),
-                          "size"
-                        )}
-                      </th>
-                    )}
-                    {hiddenColumns.includes("seeders") ? null : (
-                      <th className="text-end">
-                        {sortButton(
-                          t("sdl.dialog.search.results.column.seeders"),
-                          "seeders"
-                        )}
-                      </th>
-                    )}
-                    {hiddenColumns.includes("leechers") ? null : (
-                      <th className="text-end">
-                        {sortButton(
-                          t("sdl.dialog.search.results.column.leechers"),
-                          "leechers"
-                        )}
-                      </th>
+                    {SEARCH_HEADERS.map((column) =>
+                      hiddenColumns.includes(column.key) ? null : (
+                        <th key={column.key} className={column.className}>
+                          {column.sort
+                            ? sortButton(t(column.labelKey ?? ""), column.sort)
+                            : column.labelKey
+                              ? t(column.labelKey)
+                              : null}
+                        </th>
+                      )
                     )}
                     <th />
                   </tr>

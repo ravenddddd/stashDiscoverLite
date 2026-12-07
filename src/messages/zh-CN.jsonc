@@ -228,7 +228,8 @@
   "sdl.decision.wanted": "已想看",
   // The scene dialog's own strings; the words it shares with other features
   // live under sdl.general and sdl.decision.
-  // The action row: the way back to Stash, and the re-sync button's answers.
+  // The action row: the way back to Stash, the search trigger and the
+  // re-sync button's answers.
   "sdl.dialog.action.openInStash": "在 Stash 中打开",
   "sdl.dialog.action.refresh": "重新同步",
   "sdl.dialog.action.refreshed": "短片已刷新",
@@ -254,7 +255,8 @@
   "sdl.dialog.details.linkGroup.distribution": "内容分发平台",
   "sdl.dialog.details.linkGroup.other": "其他",
   "sdl.dialog.details.linkGroup.primary": "主要来源",
-  // The dialog's indexer search: the bar, its kinds, advanced options and rows.
+  // The dialog's indexer search: the bar, its advanced options, the push
+  // states and the result table.
   "sdl.dialog.search.advanced": "高级",
   "sdl.dialog.search.advanced.general.all": "全部",
   "sdl.dialog.search.advanced.general.noMatches": "没有匹配项",
@@ -322,11 +324,11 @@
   // The one failure sentence: a subject noun and the reason.
   "sdl.general.failed": "{subject}失败：{message}",
   "sdl.general.indexer": "索引器",
-  // Relative ages shared by the settings page and the panel.
   "sdl.general.joiner": "、",
   "sdl.general.labelValue": "{label}：{value}",
   "sdl.general.notInLibrary": "不在库中",
   "sdl.general.off": "已关闭",
+  // Relative ages shared by the settings page and the panel.
   "sdl.general.time.justNow": "刚刚",
   "sdl.general.time.never": "从未",
   // The card ribbon editor: the priority list and the label each status wears.

@@ -228,7 +228,8 @@
   "sdl.decision.wanted": "ウォッチ中",
   // The scene dialog's own strings; the words it shares with other features
   // live under sdl.general and sdl.decision.
-  // The action row: the way back to Stash, and the re-sync button's answers.
+  // The action row: the way back to Stash, the search trigger and the
+  // re-sync button's answers.
   "sdl.dialog.action.openInStash": "Stash で開く",
   "sdl.dialog.action.refresh": "再同期",
   "sdl.dialog.action.refreshed": "シーンを更新しました",
@@ -254,7 +255,8 @@
   "sdl.dialog.details.linkGroup.distribution": "コンテンツ配信プラットフォーム",
   "sdl.dialog.details.linkGroup.other": "その他",
   "sdl.dialog.details.linkGroup.primary": "主要ソース",
-  // The dialog's indexer search: the bar, its kinds, advanced options and rows.
+  // The dialog's indexer search: the bar, its advanced options, the push
+  // states and the result table.
   "sdl.dialog.search.advanced": "詳細",
   "sdl.dialog.search.advanced.general.all": "すべて",
   "sdl.dialog.search.advanced.general.noMatches": "一致する項目がありません",
@@ -322,11 +324,11 @@
   // The one failure sentence: a subject noun and the reason.
   "sdl.general.failed": "{subject}に失敗しました：{message}",
   "sdl.general.indexer": "インデクサー",
-  // Relative ages shared by the settings page and the panel.
   "sdl.general.joiner": "、",
   "sdl.general.labelValue": "{label}：{value}",
   "sdl.general.notInLibrary": "ライブラリにありません",
   "sdl.general.off": "オフ",
+  // Relative ages shared by the settings page and the panel.
   "sdl.general.time.justNow": "たった今",
   "sdl.general.time.never": "なし",
   // The card ribbon editor: the priority list and the label each status wears.
