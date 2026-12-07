@@ -19,8 +19,8 @@ import { tn } from "@/lib/i18n";
 export interface QueryScene {
   code?: string | null;
   title?: string | null;
+  /** The release date; `production_date` is not a search field. */
   release_date?: string | null;
-  production_date?: string | null;
   performers?: Array<{
     as?: string | null;
     name?: string | null;
@@ -41,9 +41,7 @@ export interface SearchQuery {
 
 /** `YYYY-MM-DD` to the two-digit `YY MM DD` torrent names use. */
 export function queryDate(scene: QueryScene | null | undefined): string | null {
-  const raw = String(
-    scene?.release_date ?? scene?.production_date ?? ""
-  ).trim();
+  const raw = String(scene?.release_date ?? "").trim();
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw);
   if (!match) return null;
   return `${match[1]?.slice(2)} ${match[2]} ${match[3]}`;

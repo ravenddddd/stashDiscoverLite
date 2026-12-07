@@ -10,8 +10,9 @@ describe("queryDate", () => {
     expect(queryDate({ release_date: "2026-11-04" })).toBe("26 11 04");
   });
 
-  it("falls back to the production date", () => {
-    expect(queryDate({ production_date: "2024-02-29" })).toBe("24 02 29");
+  it("never reads the production date", () => {
+    const scene = { release_date: "", production_date: "2024-02-29" };
+    expect(queryDate(scene)).toBeNull();
   });
 
   it("ignores anything that is not a date", () => {
