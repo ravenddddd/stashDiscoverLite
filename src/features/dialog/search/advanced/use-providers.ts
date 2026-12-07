@@ -20,9 +20,10 @@ import {
   downloaderSpec,
 } from "@/config/downloaders";
 import { providerStateOf } from "@/config/provider-state";
+import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
-import { setDialogProvider, useDialogSearch } from "../state";
+import { DOWNLOADER_OFF, setDialogProvider, useDialogSearch } from "../state";
 import { type ProviderChoices } from "./panel";
 
 /** Display names for the provider kinds; the settings hold the slugs. */
@@ -37,6 +38,8 @@ export function useProviders(): {
   provider: string;
   downloader: string;
   enabled: { indexer: boolean; downloader: boolean };
+  /** The settings' switch and this session's choice, together. */
+  downloaderOn: boolean;
   providers: ProviderChoices;
 } {
   const settings = usePluginSettings();
@@ -44,11 +47,6 @@ export function useProviders(): {
   const switchedProvider = useDialogSearch((state) => state.provider);
   const switchedDownloader = useDialogSearch((state) => state.downloader);
   const provider = switchedProvider ?? settingEnum(settings, "indexerType");
-  const downloader =
-    switchedDownloader ??
-    String(settingValue(settings, "downloaderType") ?? "")
-      .trim()
-      .toLowerCase();
 
   // Read once per panel (the settings module caches).
   const [enabled, setEnabled] = React.useState({
@@ -67,6 +65,19 @@ export function useProviders(): {
     };
   }, []);
 
+  // The settings' switch and this session's choice together: the session may
+  // take the downloader off, or name a configured one while the settings'
+  // switch is off. The push it sends carries the same choice as an override.
+  const downloaderOff =
+    switchedDownloader === DOWNLOADER_OFF ||
+    (switchedDownloader === null && !enabled.downloader);
+  const downloader = downloaderOff
+    ? ""
+    : (switchedDownloader ??
+      String(settingValue(settings, "downloaderType") ?? "")
+        .trim()
+        .toLowerCase());
+
   const configuredIndexer = (type: string): boolean => {
     const spec = indexerSpec(type);
     if (!spec) return false;
@@ -81,15 +92,19 @@ export function useProviders(): {
     return !!spec && Boolean(settingText(settings, spec.urlKey).trim());
   };
 
+  const downloaderOn = !downloaderOff;
+
   const providers: ProviderChoices = {
     indexer: {
       type: provider,
       name: INDEXER_NAMES[provider] ?? provider,
     },
-    downloader: {
-      type: downloader,
-      name: DOWNLOADER_NAMES[downloader] ?? downloader,
-    },
+    downloader: downloaderOff
+      ? { type: DOWNLOADER_OFF, name: t("sdl.general.off") }
+      : {
+          type: downloader,
+          name: DOWNLOADER_NAMES[downloader] ?? downloader,
+        },
     // Only the providers this setup can actually use; the one in use stays
     // even when its configuration has gone, so the switch never loses its
     // current choice. Configuring a provider is a settings job, not this one.
@@ -99,15 +114,21 @@ export function useProviders(): {
       type,
       name: INDEXER_NAMES[type] ?? type,
     })),
-    downloaders: DOWNLOADER_IDS.filter(
-      (type) => type === downloader || configuredDownloader(type)
-    ).map((type) => ({
-      type,
-      name: DOWNLOADER_NAMES[type] ?? type,
-    })),
+    // "Off" is one more choice, always last. The settings' switch only says
+    // which choice starts selected; the configured ones stay pickable, and a
+    // pick names the downloader for that push explicitly.
+    downloaders: [
+      ...DOWNLOADER_IDS.filter(
+        (type) => type === downloader || configuredDownloader(type)
+      ).map((type) => ({
+        type,
+        name: DOWNLOADER_NAMES[type] ?? type,
+      })),
+      { type: DOWNLOADER_OFF, name: t("sdl.general.off") },
+    ],
     onSwitchIndexer: (type) => setDialogProvider("indexer", type),
     onSwitchDownloader: (type) => setDialogProvider("downloader", type),
   };
 
-  return { provider, downloader, enabled, providers };
+  return { provider, downloader, enabled, downloaderOn, providers };
 }

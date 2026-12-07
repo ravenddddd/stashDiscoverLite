@@ -111,7 +111,7 @@ export function WhisparrSettings(): unknown {
     ? badge
     : {
         variant: "secondary",
-        text: t("sdl.settings.providers.general.off"),
+        text: t("sdl.general.off"),
         tip: "",
       };
 

@@ -349,6 +349,7 @@
   "sdl.general.joiner": ", ",
   "sdl.general.labelValue": "{label}: {value}",
   "sdl.general.notInLibrary": "Not in library",
+  "sdl.general.off": "Off",
   "sdl.general.time.justNow": "just now",
   "sdl.general.time.never": "never",
   // The card ribbon editor: the priority list and the label each status wears.
@@ -537,7 +538,6 @@
   "sdl.settings.providers.general.check.fail": "No connection",
   "sdl.settings.providers.general.check.failedToast": "Connection check failed: {name} · {message}",
   "sdl.settings.providers.general.check.ok": "Connected",
-  "sdl.settings.providers.general.off": "Off",
   "sdl.settings.providers.general.save": "Save",
   "sdl.settings.providers.general.saveNeedsTest": "Run a passing connection test first",
   "sdl.settings.providers.general.statusUntested": "Not tested",

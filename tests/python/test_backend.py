@@ -152,6 +152,20 @@ class PushDownloadTest(unittest.TestCase):
         push.assert_not_called()
         self.assertEqual(caught.exception.code, "downloader.disabled")
 
+    def test_a_named_downloader_counts_as_the_switch(self):
+        ctx = FakeCtx(
+            {
+                "downloaderType": "qbittorrent",
+                "qbittorrentUrl": "http://qb:8080",
+                "downloaderEnabled": False,
+            },
+            {"magnet": "magnet:?xt=abc", "downloader": "qbittorrent"},
+        )
+        with mock.patch.object(qbittorrent, "push") as push:
+            result = push_ops.run(ctx)
+        push.assert_called_once()
+        self.assertTrue(result["ok"])
+
 
 class ProviderSwitchTest(unittest.TestCase):
     """The two settings switches, and what "unset" means for each."""

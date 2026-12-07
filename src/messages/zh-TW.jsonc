@@ -345,6 +345,7 @@
   "sdl.general.joiner": "、",
   "sdl.general.labelValue": "{label}：{value}",
   "sdl.general.notInLibrary": "不在庫中",
+  "sdl.general.off": "已關閉",
   "sdl.general.time.justNow": "剛剛",
   "sdl.general.time.never": "從未",
   // The card ribbon editor: the priority list and the label each status wears.
@@ -533,7 +534,6 @@
   "sdl.settings.providers.general.check.fail": "連線失敗",
   "sdl.settings.providers.general.check.failedToast": "連線檢查失敗：{name} · {message}",
   "sdl.settings.providers.general.check.ok": "已連線",
-  "sdl.settings.providers.general.off": "已關閉",
   "sdl.settings.providers.general.save": "儲存",
   "sdl.settings.providers.general.saveNeedsTest": "需要先測試連線並通過",
   "sdl.settings.providers.general.statusUntested": "未測試",

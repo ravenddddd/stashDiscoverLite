@@ -37,9 +37,12 @@ def run(ctx):
     cfg = ctx.config
     # The push may name its downloader for this one item; the settings hold the
     # default. Every downloader helper reads the same key off the copy.
+    # Naming one is also an explicit enable: the dialog only names a downloader
+    # when its session picked a configured one (which it may do even with the
+    # settings switch off) or when the settings already allow it.
     kind = protocol.safe_text(ctx.arg("downloader", "")).strip().lower()
     if kind:
-        cfg = {**cfg, "downloaderType": kind}
+        cfg = {**cfg, "downloaderType": kind, "downloaderEnabled": True}
     dl_url = downloader.url(cfg)
 
     # The settings switch comes before "configured": an off downloader is a

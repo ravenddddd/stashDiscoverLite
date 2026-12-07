@@ -120,6 +120,16 @@ function pick(label: string): void {
   act(() => (item as HTMLElement).click());
 }
 
+/** The downloader switch's current label. */
+function downloaderLabel(): string {
+  const group = [
+    ...(providersLine()?.querySelectorAll(".sdl-adv-provider") ?? []),
+  ].find(
+    (node) => node.querySelector(".sdl-adv-title")?.textContent === "Downloader"
+  );
+  return group?.querySelector(".dropdown-toggle")?.textContent ?? "";
+}
+
 beforeEach(() => {
   store.value = { ...BASE };
   store.listeners.clear();
@@ -182,5 +192,28 @@ describe("the providers line", () => {
     expect(providersLine()?.textContent).toContain("Transmission");
     expect(providersLine()?.textContent).toContain("Jackett");
     expect(getDialogSearchState().downloader).toBe("transmission");
+  });
+
+  it("can turn the downloader off for this session", async () => {
+    await mount();
+    pick("Off");
+    await settle();
+
+    expect(writes.calls).toEqual([]);
+    expect(downloaderLabel()).toBe("Off");
+    expect(getDialogSearchState().downloader).toBe("off");
+  });
+
+  it("still offers the configured downloaders while the settings switch is off", async () => {
+    store.value = { ...BASE, downloaderEnabled: false };
+    await mount();
+
+    expect(downloaderLabel()).toBe("Off");
+    pick("qBittorrent");
+    await settle();
+
+    expect(writes.calls).toEqual([]);
+    expect(downloaderLabel()).toBe("qBittorrent");
+    expect(getDialogSearchState().downloader).toBe("qbittorrent");
   });
 });

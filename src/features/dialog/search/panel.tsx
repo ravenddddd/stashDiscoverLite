@@ -31,7 +31,8 @@ import { useSearchOptions } from "./advanced/use-options";
 export function SearchPanel(): unknown {
   const store = useDialogSearch();
   const scene = currentSearchScene(store.target);
-  const { provider, downloader, enabled, providers } = useProviders();
+  const { provider, downloader, enabled, downloaderOn, providers } =
+    useProviders();
   const { advanced, hiddenColumns, updateAdvanced, updateHiddenColumns } =
     useSearchOptions(scene?.endpoint ?? "", provider);
   const {
@@ -249,7 +250,7 @@ export function SearchPanel(): unknown {
                       key={`${start + index}`}
                       res={res}
                       hiddenColumns={hiddenColumns}
-                      downloaderOn={enabled.downloader}
+                      downloaderOn={downloaderOn}
                       downloader={downloader}
                       scene={scene}
                       download={download}

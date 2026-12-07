@@ -152,6 +152,13 @@ export function requestDialogSearch(query: string | null = null): void {
   });
 }
 
+/**
+ * The session's "no downloader" choice, distinct from `null` (follow the
+ * settings). Picking it hides the push for this dialog only; the settings'
+ * switch is what decides whether a downloader may be used at all.
+ */
+export const DOWNLOADER_OFF = "off";
+
 /** The reader switched a provider for this session; nothing is persisted. */
 export function setDialogProvider(
   kind: "indexer" | "downloader",
