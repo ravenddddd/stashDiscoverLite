@@ -304,7 +304,7 @@ export function DialogDetails(): unknown {
   const studioName = localStudio?.name || scene.studio?.name || "";
 
   const linkGroups = React.useMemo(
-    () => groupSceneUrls(scene.urls, t("sdl.dialog.details.otherLinks")),
+    () => groupSceneUrls(scene.urls, t("sdl.dialog.details.linkGroup.other")),
     [scene.urls]
   );
 

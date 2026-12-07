@@ -226,32 +226,32 @@
   "sdl.decision.save": "マークの保存",
   "sdl.decision.want": "ウォッチ",
   "sdl.decision.wanted": "ウォッチ中",
-  // The dialog's action row: the way back to Stash, and the re-sync button with
-  // the answers it can give.
+  // The scene dialog's own strings; the words it shares with other features
+  // live under sdl.general and sdl.decision.
+  // The action row: the way back to Stash, and the re-sync button's answers.
   "sdl.dialog.action.openInStash": "Stash で開く",
   "sdl.dialog.action.refresh": "再同期",
   "sdl.dialog.action.refreshed": "シーンを更新しました",
-  // The scene dialog: the frame's controls, its carousel, details block and
-  // search panel. Keys shared with other features live under sdl.general.
+  // The carousel: its waits, the trailer slide's states and its control names.
   "sdl.dialog.carousel.fetchingShots": "スクリーンショットを取得中…",
   "sdl.dialog.carousel.fetchingTrailer": "予告を取得中…",
-  "sdl.dialog.carousel.nextImage": "次の画像",
   "sdl.dialog.carousel.noCover": "カバー画像なし",
   "sdl.dialog.carousel.noShots": "スクリーンショットなし",
   "sdl.dialog.carousel.noTrailer": "予告なし",
   "sdl.dialog.carousel.openImage": "画像を開く",
   "sdl.dialog.carousel.playTrailer": "予告を再生",
-  "sdl.dialog.carousel.previousImage": "前の画像",
   "sdl.dialog.carousel.shotsFailed": "スクリーンショットを取得できませんでした",
   "sdl.dialog.carousel.trailerFailed": "予告を取得できませんでした",
   "sdl.dialog.carousel.trailerProgress": "予告をダウンロード中… {done} / {total} MB",
-  // The decision toggles' second-press wording; the words themselves are sdl.decision.
+  // The decision toggles' second-press wording; the words are sdl.decision.
   "sdl.dialog.decision.ignore.confirm": "無視を確定",
   "sdl.dialog.decision.want.confirm": "ウォッチを確定",
-  // The dialog's metadata block: performer paging and the scene's link groups.
-  "sdl.dialog.details.otherLinks": "その他",
-  "sdl.dialog.nextScene": "次のシーン",
-  "sdl.dialog.previousScene": "前のシーン",
+  // The link groups: StashDB's common box categories are translated, any other
+  // name is shown as its box spells it; "other" collects the uncategorised.
+  "sdl.dialog.details.linkGroup.database": "サードパーティのデータベース",
+  "sdl.dialog.details.linkGroup.distribution": "コンテンツ配信プラットフォーム",
+  "sdl.dialog.details.linkGroup.other": "その他",
+  "sdl.dialog.details.linkGroup.primary": "主要ソース",
   // The dialog's indexer search: the bar, its kinds, advanced options and rows.
   "sdl.dialog.search.advanced": "詳細",
   "sdl.dialog.search.advanced.all": "すべて",

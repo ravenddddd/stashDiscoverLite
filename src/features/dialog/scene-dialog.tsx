@@ -11,7 +11,7 @@
  * The body is `SceneDialogBody` from `body.tsx`, rendered into the ModalBody
  * below; this module only owns the frame around it.
  */
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import {
   Modal,
   ModalBody,
@@ -20,7 +20,6 @@ import {
   ModalTitle,
 } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
-import { Tip } from "@/ui/tip";
 import { sceneDialogBody, setSceneDialogBody } from "./dialog-state";
 import { SceneActions } from "./actions/row";
 import { SceneDialogBody } from "./body";
@@ -216,9 +215,7 @@ function NavArrow(props: {
   onStep(): void;
 }): unknown {
   const label =
-    props.side === "prev"
-      ? t("sdl.dialog.previousScene")
-      : t("sdl.dialog.nextScene");
+    props.side === "prev" ? tn("pagination.previous") : tn("pagination.next");
   const style = props.placement
     ? {
         top: `${Math.round(props.placement.top)}px`,
@@ -230,24 +227,22 @@ function NavArrow(props: {
       }
     : { display: "none" as const };
   return (
-    <Tip label={label}>
-      <button
-        type="button"
-        className={`sdl-dialog-nav sdl-dialog-nav-${props.side}`}
-        style={style}
-        aria-label={label}
-        disabled={props.disabled}
-        onClick={(event: { stopPropagation(): void }) => {
-          event.stopPropagation();
-          props.onStep();
-        }}
-      >
-        <span
-          className={`sdl-chevron sdl-chevron-${props.side}`}
-          aria-hidden="true"
-        />
-      </button>
-    </Tip>
+    <button
+      type="button"
+      className={`sdl-dialog-nav sdl-dialog-nav-${props.side}`}
+      style={style}
+      aria-label={label}
+      disabled={props.disabled}
+      onClick={(event: { stopPropagation(): void }) => {
+        event.stopPropagation();
+        props.onStep();
+      }}
+    >
+      <span
+        className={`sdl-chevron sdl-chevron-${props.side}`}
+        aria-hidden="true"
+      />
+    </button>
   );
 }
 

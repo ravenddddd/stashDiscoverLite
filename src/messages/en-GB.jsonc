@@ -230,32 +230,32 @@
   "sdl.decision.save": "Saving the mark",
   "sdl.decision.want": "Want",
   "sdl.decision.wanted": "Wanted",
-  // The dialog's action row: the way back to Stash, and the re-sync button with
-  // the answers it can give.
+  // The scene dialog's own strings; the words it shares with other features
+  // live under sdl.general and sdl.decision.
+  // The action row: the way back to Stash, and the re-sync button's answers.
   "sdl.dialog.action.openInStash": "Open in Stash",
   "sdl.dialog.action.refresh": "Re-sync",
   "sdl.dialog.action.refreshed": "Scene refreshed",
-  // The scene dialog: the frame's controls, its carousel, details block and
-  // search panel. Keys shared with other features live under sdl.general.
+  // The carousel: its waits, the trailer slide's states and its control names.
   "sdl.dialog.carousel.fetchingShots": "Fetching screenshots…",
   "sdl.dialog.carousel.fetchingTrailer": "Fetching trailer…",
-  "sdl.dialog.carousel.nextImage": "Next image",
   "sdl.dialog.carousel.noCover": "No cover image",
   "sdl.dialog.carousel.noShots": "No screenshots",
   "sdl.dialog.carousel.noTrailer": "No trailer",
   "sdl.dialog.carousel.openImage": "Open image",
   "sdl.dialog.carousel.playTrailer": "Play trailer",
-  "sdl.dialog.carousel.previousImage": "Previous image",
   "sdl.dialog.carousel.shotsFailed": "Could not fetch the screenshots",
   "sdl.dialog.carousel.trailerFailed": "Could not fetch the trailer",
   "sdl.dialog.carousel.trailerProgress": "Downloading trailer… {done} / {total} MB",
-  // The decision toggles' second-press wording; the words themselves are sdl.decision.
+  // The decision toggles' second-press wording; the words are sdl.decision.
   "sdl.dialog.decision.ignore.confirm": "Confirm ignore",
   "sdl.dialog.decision.want.confirm": "Confirm want",
-  // The dialog's metadata block: performer paging and the scene's link groups.
-  "sdl.dialog.details.otherLinks": "Other",
-  "sdl.dialog.nextScene": "Next scene",
-  "sdl.dialog.previousScene": "Previous scene",
+  // The link groups: StashDB's common box categories are translated, any other
+  // name is shown as its box spells it; "other" collects the uncategorised.
+  "sdl.dialog.details.linkGroup.database": "Third-party databases",
+  "sdl.dialog.details.linkGroup.distribution": "Content distribution platforms",
+  "sdl.dialog.details.linkGroup.other": "Other",
+  "sdl.dialog.details.linkGroup.primary": "Primary sources",
   // The dialog's indexer search: the bar, its kinds, advanced options and rows.
   "sdl.dialog.search.advanced": "Advanced",
   "sdl.dialog.search.advanced.all": "All",

@@ -3,8 +3,11 @@
  *
  * Each URL's site carries a category with a `sort_order`; the box uses those to
  * put primary sources before distribution platforms and databases. Categories
- * differ between boxes, so the group names are data, never a local list.
+ * are rows an instance's admins create, so the names are data: only the few
+ * that StashDB taught everyone are translated, and any other name is shown as
+ * the box spells it.
  */
+import { t } from "@/lib/i18n";
 
 export interface SceneUrlSite {
   name?: string | null;
@@ -32,6 +35,19 @@ export interface LinkGroup {
   items: LinkItem[];
 }
 
+/** The common stash-box categories, by their lower-cased name. */
+const CATEGORY_KEYS: Record<string, string> = {
+  "primary sources": "sdl.dialog.details.linkGroup.primary",
+  "content distribution platforms": "sdl.dialog.details.linkGroup.distribution",
+  "third-party databases": "sdl.dialog.details.linkGroup.database",
+};
+
+/** A category's name in the reader's language, else the box's own words. */
+function categoryLabel(name: string): string {
+  const key = CATEGORY_KEYS[name.trim().toLowerCase()];
+  return key ? t(key) : name;
+}
+
 function hostName(url: string): string {
   try {
     return new URL(url).hostname;
@@ -48,7 +64,8 @@ export function groupSceneUrls(
   for (const entry of urls ?? []) {
     if (!entry?.url) continue;
     const url = String(entry.url);
-    const name = entry.site?.category?.name || otherLabel;
+    const category = entry.site?.category?.name;
+    const name = category ? categoryLabel(category) : otherLabel;
     const order = entry.site?.category?.sort_order;
     const sort =
       typeof order === "number" && Number.isFinite(order)

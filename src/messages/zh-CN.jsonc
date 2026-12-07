@@ -226,32 +226,32 @@
   "sdl.decision.save": "保存标记",
   "sdl.decision.want": "想看",
   "sdl.decision.wanted": "已想看",
-  // The dialog's action row: the way back to Stash, and the re-sync button with
-  // the answers it can give.
+  // The scene dialog's own strings; the words it shares with other features
+  // live under sdl.general and sdl.decision.
+  // The action row: the way back to Stash, and the re-sync button's answers.
   "sdl.dialog.action.openInStash": "在 Stash 中打开",
   "sdl.dialog.action.refresh": "重新同步",
   "sdl.dialog.action.refreshed": "短片已刷新",
-  // The scene dialog: the frame's controls, its carousel, details block and
-  // search panel. Keys shared with other features live under sdl.general.
+  // The carousel: its waits, the trailer slide's states and its control names.
   "sdl.dialog.carousel.fetchingShots": "获取剧照…",
   "sdl.dialog.carousel.fetchingTrailer": "获取预告…",
-  "sdl.dialog.carousel.nextImage": "下一张",
   "sdl.dialog.carousel.noCover": "无封面图片",
   "sdl.dialog.carousel.noShots": "无剧照",
   "sdl.dialog.carousel.noTrailer": "没有预告片",
   "sdl.dialog.carousel.openImage": "查看大图",
   "sdl.dialog.carousel.playTrailer": "播放预告",
-  "sdl.dialog.carousel.previousImage": "上一张",
   "sdl.dialog.carousel.shotsFailed": "获取剧照失败",
   "sdl.dialog.carousel.trailerFailed": "预告获取失败",
   "sdl.dialog.carousel.trailerProgress": "正在下载预告… {done} / {total} MB",
-  // The decision toggles' second-press wording; the words themselves are sdl.decision.
+  // The decision toggles' second-press wording; the words are sdl.decision.
   "sdl.dialog.decision.ignore.confirm": "确认忽略",
   "sdl.dialog.decision.want.confirm": "确认想看",
-  // The dialog's metadata block: performer paging and the scene's link groups.
-  "sdl.dialog.details.otherLinks": "其他",
-  "sdl.dialog.nextScene": "下一条短片",
-  "sdl.dialog.previousScene": "上一条短片",
+  // The link groups: StashDB's common box categories are translated, any other
+  // name is shown as its box spells it; "other" collects the uncategorised.
+  "sdl.dialog.details.linkGroup.database": "第三方数据库",
+  "sdl.dialog.details.linkGroup.distribution": "内容分发平台",
+  "sdl.dialog.details.linkGroup.other": "其他",
+  "sdl.dialog.details.linkGroup.primary": "主要来源",
   // The dialog's indexer search: the bar, its kinds, advanced options and rows.
   "sdl.dialog.search.advanced": "高级",
   "sdl.dialog.search.advanced.all": "全部",
