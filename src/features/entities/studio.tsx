@@ -4,7 +4,7 @@
  * The header is Stash's studio detail header and the body is the shared
  * entity page (`entity-panel`): the subscription window's works and the whole
  * catalog's, over the same scene list. The header resolves the studio against
- * the library the way the scene modal does — a linked studio shows the local
+ * the library the way the scene dialog does — a linked studio shows the local
  * record, a source-only one asks the source once.
  */
 import { React } from "@/ui/react";

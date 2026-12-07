@@ -38,7 +38,7 @@ function listRow(overrides: Partial<CatalogListRow> = {}): CatalogListRow {
   };
 }
 
-/** The full row `catalog.scene` sends, for the modal's detail pass. */
+/** The full row `catalog.scene` sends, for the dialog's detail pass. */
 function row(overrides: Partial<CatalogSceneRow> = {}): CatalogSceneRow {
   return {
     ...listRow(),

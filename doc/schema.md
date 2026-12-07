@@ -30,8 +30,8 @@ recreates the schema**. There is no data migration and no backfill.
 |---|---|
 | `endpoint`, `box_scene_id` | primary key |
 | `code`, `title`, `release_date`, `duration` | card fields |
-| `studio_id`, `studio_name`, `details`, `production_date`, `director` | modal fields |
-| `images_json`, `urls_json`, `tags_json`, `cover_url` | as the card and modal draw them |
+| `studio_id`, `studio_name`, `details`, `production_date`, `director` | dialog fields |
+| `images_json`, `urls_json`, `tags_json`, `cover_url` | as the card and dialog draw them |
 | `stash_key` | `lower(endpoint || ':' || box_scene_id)`, indexed; the ownership key |
 | `shots_json`, `shots_at`, `shots_status` | screenshots from the scraper rules, fetched by the backend |
 | `trailer_url` (v32) | the preview mp4 the last shot fetch discovered |
@@ -181,7 +181,7 @@ javstash, StashDB and PMVStash reject the field today (introspected
 `scene_performers(endpoint, box_scene_id, box_performer_id)` has a cascading
 foreign key to `scenes` and an index on `(endpoint, box_performer_id)`.
 `box_performers` and `box_studios` cache the profile fields the cards and the
-modal read (name, image, gender, birth date, country, aliases).
+dialog read (name, image, gender, birth date, country, aliases).
 
 ### scene_tags (v23)
 

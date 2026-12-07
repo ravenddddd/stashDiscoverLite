@@ -26,7 +26,7 @@ import { whisparrBaseUrl } from "@/config/whisparr";
 import { whisparrAct } from "@/api/whisparr";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
-import { openModal } from "@/features/modal/controller";
+import { openSceneDialog } from "@/features/dialog/controller";
 import { ageText } from "@/lib/age";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { localImage, noteImage, prefetchImages } from "@/lib/image-cache";
@@ -302,7 +302,7 @@ function Row(props: {
     // in-library branch and opens that record directly, without relying on
     // the source link the import may not have written.
     const localId = String(row.local_id || "");
-    openModal({
+    openSceneDialog({
       endpoint: parts.endpoint,
       // The details block draws its source row only when the item names
       // the box; the ledger's `source` is the torrent's, not the box name.

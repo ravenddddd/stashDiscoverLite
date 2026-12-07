@@ -2,7 +2,7 @@
  * Performer labels derived from Stash's data.
  *
  * Gender names now come from Stash's own catalog (`tn`), so the only text left
- * here is the age that the scene modal shows next to a performer card.
+ * here is the age that the scene dialog shows next to a performer card.
  */
 
 /**

@@ -43,9 +43,9 @@ vi.mock("@/ui/toast", () => ({
   toast: (...args: unknown[]) => toastApi.toast(...args),
 }));
 
-const modalApi = vi.hoisted(() => ({ openModal: vi.fn() }));
-vi.mock("@/features/modal/controller", () => ({
-  openModal: (...args: unknown[]) => modalApi.openModal(...args),
+const modalApi = vi.hoisted(() => ({ openSceneDialog: vi.fn() }));
+vi.mock("@/features/dialog/controller", () => ({
+  openSceneDialog: (...args: unknown[]) => modalApi.openSceneDialog(...args),
 }));
 
 // The cache module is real (the cover fallback reads it); only the queue is
@@ -100,7 +100,7 @@ beforeEach(() => {
   whisparrApi.act.mockClear();
   whisparrApi.act.mockResolvedValue({ state: "cancelled" });
   toastApi.toast.mockClear();
-  modalApi.openModal.mockClear();
+  modalApi.openSceneDialog.mockClear();
   cacheApi.prefetch.mockClear();
   cacheApi.note.mockClear();
   installReactDom();
@@ -282,8 +282,8 @@ describe("the downloads view", () => {
       button(container, "Open scene")?.click();
       await Promise.resolve();
     });
-    expect(modalApi.openModal).toHaveBeenCalledTimes(1);
-    const [item] = modalApi.openModal.mock.calls[0] as [
+    expect(modalApi.openSceneDialog).toHaveBeenCalledTimes(1);
+    const [item] = modalApi.openSceneDialog.mock.calls[0] as [
       {
         endpoint: string;
         boxName?: string;
@@ -309,7 +309,7 @@ describe("the downloads view", () => {
       button(container, "Open scene")?.click();
       await Promise.resolve();
     });
-    const [item] = modalApi.openModal.mock.calls[0] as [
+    const [item] = modalApi.openSceneDialog.mock.calls[0] as [
       { state?: string; localId?: string },
     ];
     expect(item.state).toBeUndefined();

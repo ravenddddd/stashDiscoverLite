@@ -492,7 +492,7 @@ export function Icon(props: Record<string, unknown>): unknown {
  * reader's language without the plugin carrying a second copy of those keys.
  * Older hosts — and the jsdom tests — fall back to the plugin's catalog.
  *
- * The injected tab pane and the scene modal are separate React roots, so they
+ * The injected tab pane and the scene dialog are separate React roots, so they
  * have no `IntlProvider` above them: the host's `useIntl` exists and still
  * throws there. That is a property of the root, not of the render, so the
  * caught call is stable and the plugin's catalog answers instead. Reading

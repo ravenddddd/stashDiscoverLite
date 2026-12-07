@@ -36,16 +36,16 @@ test("a scene with only a cover shows no carousel controls", async ({
   await openDiscoverTab(page);
   await page.locator(".sdl-tab-pane .sdl-scene-card").first().click();
   await expect(
-    page.locator(".sdl-scene-modal .carousel-item.active img")
+    page.locator(".sdl-scene-dialog .carousel-item.active img")
   ).toBeVisible();
   await expect(
-    page.locator(".sdl-scene-modal .carousel-control-next")
+    page.locator(".sdl-scene-dialog .carousel-control-next")
   ).toHaveCount(0);
   await expect(
-    page.locator(".sdl-scene-modal .carousel-control-prev")
+    page.locator(".sdl-scene-dialog .carousel-control-prev")
   ).toHaveCount(0);
   await expect(
-    page.locator(".sdl-scene-modal .carousel-indicators")
+    page.locator(".sdl-scene-dialog .carousel-indicators")
   ).toHaveCount(0);
   await removeCatalogScenes(page, ["box-single"]);
 });

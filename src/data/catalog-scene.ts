@@ -2,8 +2,8 @@
  * A catalog row as the card and the dialog read it.
  *
  * These two conversions belong to the data layer: the tab's stream, the
- * Discover datasets and the scene modal all turn a stored row into the same
- * shape, and the modal must not import the tab to do it (the architecture rules
+ * Discover datasets and the scene dialog all turn a stored row into the same
+ * shape, and the dialog must not import the tab to do it (the architecture rules
  * name that edge as a cycle).
  */
 import type { BoxScene } from "@/api/box-types";
@@ -48,7 +48,7 @@ export function catalogRowToScene(row: CatalogListRow): BoxScene {
 }
 
 /**
- * The full row `catalog.scene` returns, for the modal's detail pass.
+ * The full row `catalog.scene` returns, for the dialog's detail pass.
  *
  * It is the same card mapping plus the fields the list projection leaves out:
  * the URL list (with its site icons) and the production fields.

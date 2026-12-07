@@ -13,7 +13,7 @@ import { noteImage, prefetchImages } from "@/lib/image-cache";
 /**
  * One list row as the box would have returned it.
  *
- * The list projection carries only what a card draws; the fields the modal
+ * The list projection carries only what a card draws; the fields the dialog
  * needs are read back through `catalog.scene`, exactly as the tab does.
  */
 export function catalogRowToScene(

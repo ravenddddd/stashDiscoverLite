@@ -3,7 +3,7 @@
  *
  * The box returns nested objects, performers wrapped in `as`, and full image
  * lists; the catalog keeps one flat row per scene. The row carries everything
- * the modal shows — director, production date, performer gender and URL site
+ * the dialog shows — director, production date, performer gender and URL site
  * names included — so opening a scene never needs a second box request.
  */
 
@@ -37,7 +37,7 @@ export interface CatalogTagRef {
 
 /**
  * What `catalog.scenes` returns for a card: the fields the card draws, with
- * the synopsis clipped and the modal-only fields left out. Opening a scene
+ * the synopsis clipped and the dialog-only fields left out. Opening a scene
  * reads the full row through `catalog.scene`.
  */
 export interface CatalogListPerformer {
@@ -78,7 +78,7 @@ export interface CatalogListRow {
   performers: CatalogListPerformer[];
   /** The cached cover file, written by `image.ensure`; empty until then. */
   cover_local?: string;
-  /** Written by `shots.fetch`, read back so the modal knows before opening. */
+  /** Written by `shots.fetch`, read back so the dialog knows before opening. */
   shots_status?: string;
   /** Its place in the source's stored ranking, when the ranking holds it. */
   trend_rank?: number | null;
@@ -109,6 +109,6 @@ export interface CatalogSceneRow {
   performers: CatalogPerformerRef[];
   /** The cached cover file, written by `image.ensure`; empty until then. */
   cover_local?: string;
-  /** Written by `shots.fetch`, read back so the modal knows before opening. */
+  /** Written by `shots.fetch`, read back so the dialog knows before opening. */
   shots_status?: string;
 }

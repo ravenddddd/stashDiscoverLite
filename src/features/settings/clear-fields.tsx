@@ -143,7 +143,7 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
       keyboard
       className="sdl-clear-fields-modal"
     >
-      <ModalHeader closeButton closeLabel={t("modal.close")}>
+      <ModalHeader closeButton closeLabel={t("dialog.close")}>
         <ModalTitle>{t("sdl.settings.database.clearFields")}</ModalTitle>
       </ModalHeader>
       <ModalBody>

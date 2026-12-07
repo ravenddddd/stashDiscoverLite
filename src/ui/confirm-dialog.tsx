@@ -2,7 +2,7 @@
 /**
  * The second step of a destructive settings action, in Stash's own shape.
  *
- * Stash's task rows open a modal that names the action and asks for the
+ * Stash's task rows open a dialog that names the action and asks for the
  * confirmation in its footer (see "Clean generated files"); its choices live
  * in the body. These actions do the same instead of arming on the first
  * click: the trigger is a danger button, and this dialog is where the action

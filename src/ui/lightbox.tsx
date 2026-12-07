@@ -70,7 +70,7 @@ let lock: MutationObserver | null = null;
 function holdScroll(): void {
   if (lock || typeof MutationObserver === "undefined") return;
   const enforce = (): void => {
-    if (!document.querySelector(".sdl-scene-modal")) return;
+    if (!document.querySelector(".sdl-scene-dialog")) return;
     if (document.body.style.overflow !== "hidden") {
       document.body.style.overflow = "hidden";
     }
@@ -205,7 +205,7 @@ function show(list: LightboxEntry[], index: number): boolean {
       // until that cleanup has run, then the dialog's own class answers again.
       window.setTimeout(() => {
         releaseScroll();
-        if (document.querySelector(".sdl-scene-modal")) {
+        if (document.querySelector(".sdl-scene-dialog")) {
           document.body.style.overflow = "";
         }
       }, 0);

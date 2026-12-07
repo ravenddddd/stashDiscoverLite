@@ -16,7 +16,7 @@ export interface LocalPerformer {
   id: string;
   name?: string | null;
   gender?: string | null;
-  /** Stash spells it `birthdate`; the modal speaks the box's `birth_date`. */
+  /** Stash spells it `birthdate`; the dialog speaks the box's `birth_date`. */
   birth_date?: string | null;
   country?: string | null;
   image_path?: string | null;

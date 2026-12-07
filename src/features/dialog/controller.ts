@@ -1,0 +1,564 @@
+/**
+ * The scene dialog's lifecycle, moved out of `main.ts`.
+ *
+ * Opening a scene: build the slide list, mount the frame, fetch the catalog
+ * detail and the r18 shots, and keep pagination working across the cards that
+ * launched it. The dialog deliberately leaves browser history alone; closing it
+ * changes state only, so no duplicate entries pile up behind the back button.
+ *
+ * The only things this module cannot own are the three actions the dialog's
+ * footer performs — they touch the tab and the ignore store, and are handed in
+ * by `installDialogController`.
+ */
+import { refreshBoxScene, catalogScene, sceneShots } from "@/api/catalog";
+import { pluginErrorMessage } from "@/api/plugin-op";
+import { getStashBoxes } from "@/data/source-rows";
+import { catalogDetailToScene } from "@/data/catalog-scene";
+import { dialogState, type DialogItem, type DialogScene } from "./dialog-state";
+import { canTurnListPage, turnListPage } from "@/ui/scene-list/pager";
+import { dedupeUrls } from "@/lib/format";
+import { t } from "@/lib/i18n";
+import {
+  ensureShotImages,
+  localImage,
+  prefetchImages,
+} from "@/lib/image-cache";
+import { ensureHostVerdict, hostnameOf } from "@/stores/scraper-network";
+import { isVideo } from "./carousel/media";
+import { useCarousel } from "./carousel/state";
+import {
+  collectNav,
+  itemKind,
+  nextVisibleEntry,
+  type DecisionKind,
+  type NavEntry,
+} from "./nav";
+import { localDateStr } from "@/lib/dates";
+import {
+  openDialogSearch,
+  requestDialogSearch,
+  updateDialogSearchScene,
+} from "./search/state";
+import { setSceneActionHandlers } from "./actions/row";
+import { setDialogDetails } from "./details/state";
+import {
+  dismissSceneDialog,
+  mountSceneDialog,
+  presentSceneDialog,
+  setSceneDialogHandlers,
+  setSceneDialogTitle,
+} from "./scene-dialog";
+import { lightboxJustClosed } from "@/ui/lightbox";
+
+export type { DialogItem, DialogScene } from "./dialog-state";
+
+export interface DialogActions {
+  /** The footer's "ignore" action. */
+  ignore(item: DialogItem): void;
+  /** The footer's "want" toggle. */
+  want(item: DialogItem): void;
+  /**
+   * The dialog closed. Whatever the reader decided while it was open is
+   * applied to the list here, once — a card leaving on every click would make
+   * the page behind flash under the dialog.
+   */
+  closed?(): void;
+  toast(text: string, options?: Record<string, unknown>): void;
+}
+
+let actions: DialogActions | null = null;
+
+let galleryDone = false;
+let gallerySeq = 0;
+let keep: string[] = [];
+let extra: string[] = [];
+let nav: { list: NavEntry[]; idx: number } = {
+  list: [],
+  idx: -1,
+};
+/** A page turn is in flight: further steps would land on the old page. */
+let turning = false;
+let dialogSeq = 0;
+/**
+ * The kind each card had when this dialog first saw it. Reset for a fresh
+ * dialog, kept across the scene changes made while it stays open.
+ */
+let seenKinds: Map<string, DecisionKind> | null = null;
+const preloaded: Record<string, true> = Object.create(null);
+
+// Back leaves the page now; keep the dialog from outliving the route it was
+// opened on. This only listens — it never writes history.
+//
+// Stash's lightbox closes by stepping back through a history entry of its own;
+// that popstate is the lightbox leaving, not the page, so it must not take the
+// dialog with it.
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", () => {
+    // The lightbox closes through a history entry of its own; that popstate
+    // is the lightbox leaving, not the page.
+    if (document.querySelector(".Lightbox") || lightboxJustClosed()) return;
+    if (dialogState.item) closeSceneDialog();
+  });
+}
+
+function currentItem(): DialogItem | null {
+  return (dialogState.item as DialogItem | null) ?? null;
+}
+
+/** The decision kind the dialog's scene carries now, or null. */
+function currentDecisionKind(): DecisionKind | null {
+  const item = currentItem();
+  return item ? itemKind(item) : null;
+}
+
+/** The nearest visible card in one direction, in the dialog's snapshot. */
+function nextVisible(from: number, delta: 1 | -1): NavEntry | null {
+  return nextVisibleEntry(from, delta, nav.list);
+}
+
+/**
+ * Moves the dialog one card; returns true when the move was taken (the key
+ * press is then consumed).
+ *
+ * At the edge of a page the list behind turns it asynchronously; when that
+ * page does not exist either, `onExhausted` runs — the caller that has
+ * nothing left to show (a decision's "next", say) closes the dialog there.
+ */
+export function dialogNavStep(
+  delta: number,
+  onExhausted?: () => void
+): boolean {
+  if (turning) return true;
+  if (!nav.list.length || nav.idx < 0) return false;
+  const target = nextVisible(nav.idx, delta < 0 ? -1 : 1);
+  if (!target) {
+    // The edge of a page: the pager that owns this row turns it and hands
+    // back the row the dialog opens.
+    const current = nav.list[nav.idx]?.item;
+    if (!current) return false;
+    const pending = turnListPage(delta < 0 ? -1 : 1, current);
+    // The page turn belongs to the dialog that asked for it: the reader may
+    // close it or step to another scene while the list is turning.
+    const seq = dialogSeq;
+    turning = true;
+    void pending
+      .then((edge) => {
+        if (seq !== dialogSeq || !dialogState.item) return;
+        const item = edge as DialogItem | null;
+        if (item) openSceneDialog(item);
+        else onExhausted?.();
+      })
+      .catch(() => {
+        // A failed turn has no edge card to open. The caller's "nothing left"
+        // answer still applies: a decision's "next" must not leave the dialog
+        // on a scene the reader just hid.
+        if (seq === dialogSeq && dialogState.item) onExhausted?.();
+      })
+      .finally(() => {
+        turning = false;
+      });
+    return true;
+  }
+  openSceneDialog(target.item);
+  return true;
+}
+
+export function openSceneDialog(item: DialogItem): void {
+  // A closed dialog is a new session: the kinds recorded for the previous
+  // one mean nothing here. Changes made while a dialog stays open keep them.
+  if (!dialogState.item) seenKinds = null;
+  const seq = ++dialogSeq;
+  dialogState.item = item;
+  dialogState.detail = null;
+  if (!seenKinds) seenKinds = new Map();
+  nav = collectNav(item, seenKinds);
+
+  const list = (item.images ?? [])
+    .map((image) => image?.url)
+    .filter((url): url is string => typeof url === "string" && !!url);
+  galleryDone = false;
+  // The gallery generation is its own counter, not the dialog's number: a
+  // refresh bumps it too, and reusing `seq` let a refresh's generation equal
+  // the next open's, so an old shots answer could pass the guard.
+  gallerySeq += 1;
+  extra = [];
+
+  // The cover uses the cached file when the last sync downloaded one, and the
+  // source URL otherwise; the sync prefetch fills the rest in the background.
+  const initial = list[0] ?? "";
+  useCarousel.getState().reset(initial ? [initial] : []);
+  // The backend records "none" (queried, empty) and "nosource" (nothing it
+  // can query) on the row. Either is a known "no screenshots", so the badge
+  // is part of the first frame; otherwise the store call decides.
+  const cachedShots = item.shotsStatus ?? "";
+  useCarousel
+    .getState()
+    .setShots(
+      cachedShots === "none" || cachedShots === "nosource" ? "none" : "unknown"
+    );
+  keep = list.slice();
+
+  // The studio card's logo downloads in the background like the covers; the
+  // card shows the source URL until the local file lands.
+  const studio = (item.scene as { studio?: { image?: string | null } }).studio;
+  if (studio?.image) prefetchImages([studio.image]);
+
+  // The body renders these stores directly; seed them before the frame opens
+  // so the first paint already has the right scene.
+  setDialogDetails(item, item.scene);
+  openDialogSearch(item, item.scene);
+
+  // At the edge of a page the arrows stay live when the list behind the
+  // dialog has a neighbouring page to turn to.
+  const canTurn = (delta: 1 | -1): boolean => canTurnListPage(delta, item);
+
+  mountSceneDialog();
+  presentSceneDialog({
+    index: nav.idx,
+    count: nav.list.length,
+    title: (item.scene.title || item.scene.code) ?? "",
+    // The dialog's header marks a scene that is not out yet, the same word
+    // its card wears.
+    upcoming:
+      !!item.scene.release_date &&
+      item.scene.release_date > localDateStr(new Date()),
+    // "More cards this way" counts only the ones the list still shows: a
+    // card decided while the dialog was open is out of the view, and the
+    // arrows must not promise it.
+    canPrev: nextVisible(nav.idx, -1) !== null || canTurn(-1),
+    canNext: nextVisible(nav.idx, 1) !== null || canTurn(1),
+  });
+
+  const sceneId = item.scene.id;
+  const endpoint = String(item.endpoint ?? "");
+  const loadDetail =
+    sceneId === undefined || sceneId === null || !endpoint
+      ? Promise.resolve(null)
+      : catalogScene(endpoint, String(sceneId));
+
+  loadDetail
+    .then((row) => {
+      // A late detail from the previous scene must not paint the new one.
+      if (seq !== dialogSeq) return;
+      // The link groups draw the site icons; queue them with the covers so
+      // the next open of this scene is local. The detail row is the only
+      // read that carries them (the list projection leaves the URLs out).
+      if (row) prefetchImages((row.urls ?? []).map((url) => url.icon));
+      const detail = row
+        ? {
+            scene: catalogDetailToScene(row),
+            images: (row.images ?? []).map((url) => ({
+              url,
+              type: "image",
+            })),
+          }
+        : { scene: item.scene, images: item.images ?? [] };
+      dialogState.detail = detail;
+      const scene = detail.scene as DialogScene;
+      setDialogDetails(dialogState.item, scene);
+      setSceneDialogTitle(String(scene.title || scene.code || ""));
+      updateDialogSearchScene(scene);
+      probeGallery(item);
+    })
+    .catch((error: unknown) => {
+      if (seq !== dialogSeq) return;
+      console.warn(
+        "[SDL] catalog scene read failed:",
+        (error as Error | null)?.message ?? error
+      );
+      // A failed read must not leave the dialog without a gallery.
+      probeGallery(item);
+    });
+}
+
+export function closeSceneDialog(): void {
+  // Invalidate reads and page turns that named this dialog: a closing reader
+  // must not see it reopen when a pending turn lands, and a late shot answer
+  // must not paint a closed gallery or toast over the next page.
+  dialogSeq += 1;
+  gallerySeq += 1;
+  dismissSceneDialog();
+  dialogState.item = null;
+  dialogState.detail = null;
+  nav = { list: [], idx: -1 };
+  seenKinds = null;
+  actions?.closed?.();
+}
+
+function recomputeImages(): void {
+  if (!dialogState.item) return;
+  const merged = dedupeUrls(keep.concat(extra));
+  if (!merged.length) return;
+  if (merged.join("|") === useCarousel.getState().images.join("|")) return;
+  useCarousel.getState().setImages(merged);
+  preloadImages(merged);
+}
+
+/** Preloads each slide's actual source: the cached file or the URL. */
+function preloadImages(urls: readonly string[]): void {
+  for (const url of urls) {
+    // The preview trailer is a video slide, not an image to preload.
+    if (!url || isVideo(url)) continue;
+    const src = localImage(url) || url;
+    if (!src || preloaded[src]) continue;
+    preloaded[src] = true;
+    const image = new Image();
+    image.src = src;
+  }
+}
+
+/**
+ * The browser-side pass an `auto` route asks for: use the host's stored
+ * verdict, check it once when it is unknown, and put the list in the shot
+ * pool only when this browser cannot reach it.
+ *
+ * The URLs stay in the slide list either way; `localImage` picks the cached
+ * file up once the download lands.
+ */
+/** One danger toast for a failed screenshot fetch, the trailer's twin. */
+function toastShotsFailed(reason?: string): void {
+  const text = reason
+    ? `${t("carousel.shotsFailed")}: ${reason}`
+    : t("carousel.shotsFailed");
+  actions?.toast(text, { variant: "danger" });
+}
+
+async function probeShots(
+  route: string | undefined,
+  urls: readonly string[]
+): Promise<void> {
+  if (route !== "auto") return;
+  const first = urls.find((url) => /^https?:\/\//i.test(url));
+  if (!first) return;
+  const host = hostnameOf(first);
+  if (!host) return;
+  if (await ensureHostVerdict(host, first)) return;
+  await ensureShotImages(urls);
+}
+
+/**
+ * Screenshot URLs come from the backend: it maps the scene's r18.dev link to
+ * its JSON endpoint, fetches it on the Stash host and caches the result on the
+ * scene row. Nothing is derived from the code or enumerated here; covers are
+ * already in `keep` and are served from the local image cache.
+ */
+function probeGallery(item: DialogItem): void {
+  if (galleryDone) return;
+  galleryDone = true;
+  const mySeq = gallerySeq;
+
+  const flush = () => {
+    if (mySeq !== gallerySeq) return;
+    recomputeImages();
+  };
+
+  const sceneId = item.scene.id;
+  if (sceneId === undefined || sceneId === null || !item.endpoint) {
+    // Nothing to ask: stop the fetching label and settle on "no shots".
+    useCarousel.getState().setShots("none");
+    flush();
+    return;
+  }
+
+  sceneShots(String(item.endpoint), String(sceneId))
+    .then(async (result) => {
+      if (mySeq !== gallerySeq) return;
+      // Remember the verdict on the item: the next open of the same scene
+      // starts with the right badge instead of waiting again.
+      if (result?.status) item.shotsStatus = result.status;
+      if (result?.status === "error") {
+        toastShotsFailed(result.error);
+      }
+      if (result?.status === "off") {
+        // The master switch: no slides, no trailer, no badge.
+        useCarousel.getState().setShots("off");
+        flush();
+        return;
+      }
+      const urls = result?.urls ?? [];
+      await probeShots(result?.route, urls);
+      if (mySeq !== gallerySeq) return;
+      const trailer = result?.trailer_local || result?.trailer || "";
+      if (trailer) {
+        // The trailer is a slide between the cover and the shots; its file is
+        // fetched only when the reader presses play.
+        useCarousel.getState().setTrailer({
+          external: String(result?.trailer ?? ""),
+          local: String(result?.trailer_local ?? ""),
+          endpoint: String(item.endpoint ?? ""),
+          sceneId: String(sceneId),
+        });
+      }
+      const slides = (trailer ? [trailer] : []).concat(urls);
+      if (slides.length) {
+        extra = dedupeUrls(extra.concat(slides));
+        useCarousel.getState().setShots("found");
+      } else {
+        // "none", "nosource", or a failed/missing answer: no gallery. Settle
+        // the corner instead of leaving the fetching label up forever.
+        useCarousel.getState().setShots("none");
+      }
+      flush();
+    })
+    .catch((error: unknown) => {
+      if (mySeq !== gallerySeq) return;
+      console.warn(
+        "[SDL] shot fetch failed:",
+        (error as Error | null)?.message ?? error
+      );
+      toastShotsFailed(pluginErrorMessage(error));
+      // A failed probe is not a reason to keep the fetching label up.
+      useCarousel.getState().setShots("none");
+      flush();
+    });
+}
+
+/**
+ * Re-reads one scene from its box, writes it back to the catalog and repaints
+ * the dialog. The header, detail and search panel all read the same stores the
+ * first open uses, so this is the open path without the frame work.
+ */
+async function refreshCurrentScene(): Promise<void> {
+  const item = currentItem();
+  const endpoint = String(item?.endpoint ?? "");
+  const sceneId = item?.scene?.id;
+  if (!item || !endpoint || sceneId === undefined || sceneId === null) {
+    actions?.toast(t("dialog.refresh.unavailable"), { variant: "warning" });
+    return;
+  }
+  // The refresh is several round trips. If the reader steps to another scene
+  // (or closes the dialog) while it runs, the answer describes a scene that is
+  // no longer on screen and must not paint it.
+  const mySeq = dialogSeq;
+  const stillCurrent = (): boolean =>
+    mySeq === dialogSeq && dialogState.item === item;
+
+  try {
+    const boxes = await getStashBoxes();
+    if (!stillCurrent()) return;
+    const box = boxes.find(
+      (entry) => String(entry.endpoint).toLowerCase() === endpoint.toLowerCase()
+    );
+    if (!box) throw new Error("source is not configured");
+
+    const card = await refreshBoxScene({
+      endpoint: box.endpoint,
+      sceneId: String(sceneId),
+    });
+    if (!stillCurrent()) return;
+    if (!card) throw new Error("scene not found on the source");
+
+    const row = await catalogScene(box.endpoint, String(sceneId));
+    if (!stillCurrent()) return;
+    if (!row) throw new Error("catalog row is missing");
+
+    const imageUrls: string[] = [];
+    for (const url of row.images ?? []) {
+      if (url) imageUrls.push(url);
+    }
+    for (const entry of row.performers ?? []) {
+      if (entry.image) imageUrls.push(entry.image);
+    }
+    for (const entry of row.urls ?? []) {
+      if (entry.icon) imageUrls.push(entry.icon);
+    }
+    if (row.studio?.image) imageUrls.push(row.studio.image);
+    const covers = (row.images ?? []).filter(
+      (url): url is string => typeof url === "string" && !!url
+    );
+    // The conversion seeds the local-image map; prefetching after it keeps
+    // files that are already on disk out of the queue.
+    const updated = catalogDetailToScene(row) as unknown as DialogScene;
+    prefetchImages(imageUrls);
+    dialogState.detail = {
+      scene: updated,
+      images: covers.map((url) => ({ url, type: "image" })),
+    };
+    if (dialogState.item) {
+      (dialogState.item as DialogItem).scene = updated;
+      // The carousel is built from the item's covers plus the shot slides;
+      // a refresh has to replace the covers, or it keeps serving the ones it
+      // opened with.
+      (dialogState.item as DialogItem).images = covers.map((url) => ({ url }));
+      keep = covers.slice();
+    }
+    setDialogDetails(dialogState.item, updated);
+    setSceneDialogTitle(String(updated.title || updated.code || ""));
+    updateDialogSearchScene(updated);
+
+    // The cached shot verdict may predate the scene's current links; a refresh
+    // is the user asking to check again, so bypass the TTL.
+    const shotSeq = ++gallerySeq;
+    try {
+      const shots = await sceneShots(box.endpoint, String(sceneId), true);
+      const urls = shots?.urls ?? [];
+      await probeShots(shots?.route, urls);
+      if (shotSeq === gallerySeq && stillCurrent()) {
+        if (shots?.status) item.shotsStatus = shots.status;
+        const trailer = shots?.trailer_local || shots?.trailer || "";
+        if (trailer) {
+          useCarousel.getState().setTrailer({
+            external: String(shots?.trailer ?? ""),
+            local: String(shots?.trailer_local ?? ""),
+            endpoint: String(item.endpoint ?? ""),
+            sceneId: String(sceneId),
+          });
+        }
+        extra = dedupeUrls((trailer ? [trailer] : []).concat(urls));
+        if (shots?.status === "off") {
+          useCarousel.getState().setTrailer(null);
+        }
+        useCarousel
+          .getState()
+          .setShots(
+            shots?.status === "off" ? "off" : urls.length ? "found" : "none"
+          );
+        recomputeImages();
+      }
+    } catch (error) {
+      console.warn(
+        "[SDL] refresh shots failed:",
+        (error as Error | null)?.message ?? error
+      );
+      if (stillCurrent()) toastShotsFailed(pluginErrorMessage(error));
+    }
+    if (stillCurrent()) actions?.toast(t("dialog.refreshed"));
+  } catch (error) {
+    if (!stillCurrent()) return;
+    actions?.toast(
+      t("dialog.refreshFailed", {
+        message: pluginErrorMessage(error),
+      }),
+      { variant: "danger" }
+    );
+  }
+}
+
+/**
+ * Registers the callbacks the dialog, its action row and its search panel need.
+ * Called once at startup, after `main.ts` has defined the actions.
+ */
+export function installDialogController(next: DialogActions): void {
+  actions = next;
+
+  setSceneDialogHandlers({
+    onClose: closeSceneDialog,
+    onPrev: () => dialogNavStep(-1),
+    onNext: () => dialogNavStep(1),
+  });
+
+  setSceneActionHandlers({
+    search: () => requestDialogSearch(),
+    ignore: () => {
+      const item = currentItem();
+      if (item) actions?.ignore(item);
+    },
+    want: () => {
+      const item = currentItem();
+      if (item) actions?.want(item);
+    },
+    wanted: () => currentDecisionKind() === "wanted",
+    ignored: () => currentDecisionKind() === "ignored",
+    refresh: refreshCurrentScene,
+  });
+}

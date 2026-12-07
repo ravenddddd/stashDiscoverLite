@@ -248,7 +248,7 @@ Stash reads, or state in a database someone already has.
 | `src/api/`, `src/data/`, `src/config/`, `src/stores/` | Stash's GraphQL, the plugin's ops, page-layer preferences, client-side stores | `lib/` |
 | `src/native/` | **Copies** of Stash components: only import lines and a documented adaptation differ from upstream | `lib/` and `native/` |
 | `src/ui/` | The plugin's own components, shared across surfaces: `scene-list` (the list shell), the React shim | `lib/`, `native/`, `ui/` |
-| `src/features/` | One surface each: `tab`, `discover`, `entity`, `modal`, `settings`, and `filter` (the filter stack the lists share: the chrome kit, the scenes and performers filters, their sidebars, the criteria helpers, the address codec) | anything below |
+| `src/features/` | One surface each: `tab`, `discover`, `entity`, `dialog`, `settings`, and `filter` (the filter stack the lists share: the chrome kit, the scenes and performers filters, their sidebars, the criteria helpers, the address codec) | anything below |
 | `src/messages/`, `src/styles/`, `src/types/` | Data, not code | — |
 
 Two rules make the rest follow. **`native/` never imports a feature**: a copy
@@ -307,8 +307,8 @@ paid for:
    the tree, with the remaining exceptions listed by file.
 2. **`backend/` split into `core/`, `adapters/`, `entry/`.** `ops/`, `services/`
    and `store/` did not move.
-3. **The front end's cycles removed.** The three that existed (tab↔modal,
-   discover↔modal, discover↔settings) are gone; the feature graph is acyclic
+3. **The front end's cycles removed.** The three that existed (tab↔dialog,
+   discover↔dialog, discover↔settings) are gone; the feature graph is acyclic
    and the test's ledger is a plain allow-list.
 4. **The oversized files split** — the settings page by section.
 5. **Still open:** `tests/unit` is flat rather than mirroring `src/`, and

@@ -22,11 +22,11 @@ import { installNativeStateFilters } from "./features/entity/filter/patches";
 import { installBulkStateRow } from "./features/entity/state/bulk";
 import { installEditFilterCard } from "./features/entity/filter/dialog";
 import {
-  type ModalItem,
-  installModalController,
-  openModal,
-} from "@/features/modal/controller";
-import { setModalDetailsHandlers } from "@/features/modal/details/state";
+  type DialogItem,
+  installDialogController,
+  openSceneDialog,
+} from "@/features/dialog/controller";
+import { setDialogDetailsHandlers } from "@/features/dialog/details/state";
 import { toast, installToastBridge } from "@/ui/toast";
 import {
   flushPendingDecisionRepaint,
@@ -142,17 +142,17 @@ export function installPlugin(): void {
   }
 
   // The React pane calls back for the one thing still owned here: opening the
-  // scene modal for a card.
+  // scene dialog for a card.
   setTabViewHandlers({
     onCard: (item) => {
-      openModal(item as ModalItem);
+      openSceneDialog(item as DialogItem);
     },
   });
 
   // The data layer repaints through here; see features/tab/data/runtime.ts.
   setTabDataRenderer(renderTabContent);
 
-  setModalDetailsHandlers({
+  setDialogDetailsHandlers({
     onPerformer: (item, performer) => {
       // Always the plugin's own page — the box id is what it is keyed by, and
       // a performer in the library keeps a link to their local page there.
@@ -165,7 +165,7 @@ export function installPlugin(): void {
     },
   });
 
-  installModalController({
+  installDialogController({
     ignore: (item) => {
       toggleIgnoreScene(item);
     },

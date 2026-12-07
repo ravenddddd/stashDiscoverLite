@@ -233,7 +233,7 @@ describe("renderPerformers", () => {
     expect(content.querySelector(".performer-card")).not.toBeNull();
   });
 
-  it("opens the modal from a co-star card", () => {
+  it("opens the dialog from a co-star card", () => {
     pageState.perfSource = "co";
     pageState.d = {
       performers: {

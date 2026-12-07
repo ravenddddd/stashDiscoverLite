@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { isTrailerSlide, isVideo } from "@/features/modal/carousel/media";
+import { isTrailerSlide, isVideo } from "@/features/dialog/carousel/media";
 
 const trailer = {
   external: "https://cdnp.test/shoot/1/trailer/1_trailer_low.mp4",

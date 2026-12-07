@@ -15,7 +15,7 @@ import { boxWebBase } from "@/lib/box-url";
 
 export interface SceneCardHostProps {
   view: SceneCardView;
-  /** The row the card was built from; the modal reads it back. */
+  /** The row the card was built from; the dialog reads it back. */
   item: unknown;
   /** The source; defaults to the item's `endpoint`. */
   endpoint?: string;

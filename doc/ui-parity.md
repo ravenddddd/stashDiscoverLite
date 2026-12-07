@@ -39,7 +39,7 @@ component lands it moves into `src/native/` and the hand-written port goes.
 | List table | `List/ListTable` + scene columns | removed | the tab is grid-only; the discover page keeps its legacy table |
 | Selection bar | `ListOperationButtons` | done | React bar inside the toolbar |
 | Filter sidebar | `List/ListFilter`, `FilterTags`, `SavedFilterList` | pending | largest piece; needs a local filter model |
-| Scene modal | `Scenes/SceneDetails`… | done | React throughout: frame, carousel, details block, search panel; native modal/header/footer classes |
+| Scene dialog | `Scenes/SceneDetails`… | done | React throughout: frame, carousel, details block, search panel; native modal/header/footer classes |
 
 ## Constraints found so far
 
@@ -64,7 +64,7 @@ component lands it moves into `src/native/` and the hand-written port goes.
   state: an entity the catalog does not cover shows "0-0 of 0", exactly like
   a native empty result.
 - The catalog data path and the shadow-catalog concepts. The tab makes no
-  stash-box request except the scene-detail fetch when the modal opens.
+  stash-box request except the scene-detail fetch when the dialog opens.
 
 ## Order
 

@@ -2,7 +2,7 @@
  * The plugin's optional integrations, as one answer.
  *
  * The two switches default to "on when it was configured", and off otherwise.
- * Both the search panel (does it draw a bar?) and the modal's action row
+ * Both the search panel (does it draw a bar?) and the dialog's action row
  * (does it draw the search button?) ask here, so the two surfaces cannot
  * disagree about what "on" means.
  *

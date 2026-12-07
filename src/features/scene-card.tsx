@@ -5,14 +5,14 @@
  * The card markup, the popovers and the overlays are the same ones the
  * performer tab renders (`@/ui/scene-card`); this module supplies what is
  * specific to the page: the library-performer marker and the click that opens
- * the scene modal. The grid around it is the shared one, so a list and an
+ * the scene dialog. The grid around it is the shared one, so a list and an
  * overview module lay their cards out the same way.
  */
 import { currentRibbonKinds } from "@/config/card-ribbon";
 import { React } from "@/ui/react";
 import { SceneCardHost } from "@/ui/scene-card-host";
 import { buildSceneCardView } from "@/ui/scene-card-view";
-import { openModal } from "@/features/modal/controller";
+import { openSceneDialog } from "@/features/dialog/controller";
 import { kindOf } from "@/stores/decisions";
 
 /** One row of a grid: a box scene plus the source it came from. */
@@ -60,7 +60,7 @@ export function DiscoverSceneCard({
       view={viewFor(item, zoom)}
       item={item}
       endpoint={item.endpoint}
-      onOpen={(entry) => openModal(entry as SceneItem)}
+      onOpen={(entry) => openSceneDialog(entry as SceneItem)}
     />
   );
 }

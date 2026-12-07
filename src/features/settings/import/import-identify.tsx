@@ -236,7 +236,7 @@ function entryEndpoint(entry: unknown): string {
   return endpointKey(saved.source?.stash_box_endpoint);
 }
 
-/** The options editor, as a modal. */
+/** The options editor, as a dialog. */
 export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
   const [state, setState] = React.useState<ViewState | null>(null);
   const [mode, setMode] = React.useState("");

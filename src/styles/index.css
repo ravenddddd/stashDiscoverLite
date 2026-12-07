@@ -1,13 +1,13 @@
 /*
  * Keep the scrollbar's gutter reserved while one of the plugin's pages is on
- * screen. Opening the scene modal puts `modal-open` on the body, which hides
+ * screen. Opening the scene dialog puts `modal-open` on the body, which hides
  * the scrollbar; without a reserved gutter the page widens by its width and
  * every row reflows — the "page jumps" flicker on open and close.
  */
 /* `scrollbar-gutter` alone does not survive `overflow: hidden`; the exact
- * width is measured when the scene modal opens (see openSceneModal) and used
+ * width is measured when the scene dialog opens (see presentSceneDialog) and used
  * here instead of Bootstrap's estimate. */
-body.sdl-modal-metrics.modal-open {
+body.sdl-dialog-metrics.modal-open {
   padding-right: var(--sdl-scrollbar-width, 0px) !important;
 }
 
@@ -122,17 +122,17 @@ body.sdl-modal-metrics.modal-open {
 /* The dialog is Stash's own: .modal/.modal-content/.modal-header/-body/-footer
    come from the active theme, community themes included. Only what the theme
    has no opinion about is styled here. */
-.sdl-scene-modal .modal-dialog {
+.sdl-scene-dialog .modal-dialog {
   max-width: 860px;
 }
-.sdl-scene-modal .modal-content {
+.sdl-scene-dialog .modal-content {
   /* The hero is full-bleed and must not square off the rounded corners. */
   overflow: hidden;
 }
-.sdl-scene-modal .modal-header {
+.sdl-scene-dialog .modal-header {
   align-items: center;
 }
-.sdl-scene-modal .modal-title {
+.sdl-scene-dialog .modal-title {
   /* Stash's own dialogs put a plain span in the header; an h4 at Bootstrap's
      1.5rem reads as a different UI. */
   font-size: 1.2rem;
@@ -143,14 +143,14 @@ body.sdl-modal-metrics.modal-open {
   align-items: center;
   min-width: 0;
 }
-.sdl-scene-modal .sdl-modal-title-text {
+.sdl-scene-dialog .sdl-dialog-title-text {
   /* Truncation lives on the text's own box now that it is a flex item. */
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.sdl-scene-modal .modal-body {
+.sdl-scene-dialog .modal-body {
   /* Sections own their padding so the carousel can reach the edges. */
   padding: 0;
   overscroll-behavior: contain;
@@ -159,13 +159,13 @@ body.sdl-modal-metrics.modal-open {
 /* The dialog's "preview" mark: the same purple as the card's countdown
    ribbon — it is the same statement in the same place in the reader's
    reading, so it wears the same colour. */
-.sdl-modal-upcoming {
+.sdl-dialog-upcoming {
   background-color: rgba(87, 58, 174, 0.9);
   color: #fff;
 }
-.sdl-modal-nav {
+.sdl-dialog-nav {
   /* Outside the dialog, fixed so the body's scrolling cannot move it. Above
-     the modal (1050) and its backdrop (1040). The round button matches the
+     the dialog (1050) and its backdrop (1040). The round button matches the
      carousel control inside. */
   position: fixed;
   top: 0;
@@ -185,13 +185,13 @@ body.sdl-modal-metrics.modal-open {
   opacity: 0.42;
   transition: background 0.15s, border-color 0.15s, opacity 0.15s;
 }
-.sdl-modal-nav:hover:not(:disabled) {
+.sdl-dialog-nav:hover:not(:disabled) {
   opacity: 0.7;
   background: rgba(0, 0, 0, 0.85);
   border-color: rgba(255, 255, 255, 0.5);
 }
-.sdl-modal-nav:disabled { opacity: 0.2; cursor: default; }
-@media (max-width: 480px) {.sdl-modal-nav { width: 36px; height: 36px; opacity: 0.35; }}
+.sdl-dialog-nav:disabled { opacity: 0.2; cursor: default; }
+@media (max-width: 480px) {.sdl-dialog-nav { width: 36px; height: 36px; opacity: 0.35; }}
 .sdl-carousel {
   position: relative;
   width: 100%;
@@ -199,7 +199,7 @@ body.sdl-modal-metrics.modal-open {
 }
 /* The stage is fixed: JAV covers are 800x538 and DMM shots vary, so the frame
    keeps its height and contains each image instead of resizing the dialog.
-   The cap stays below the modal body's own max-height (100vh - 12rem), so the
+   The cap stays below the dialog body's own max-height (100vh - 12rem), so the
    whole image is visible and the details below are not pushed out of reach. */
 .sdl-carousel .carousel-inner {
   aspect-ratio: 800 / 538;
@@ -382,11 +382,11 @@ body.modal-open .Lightbox { z-index: 1075; }
   max-height: min(560px, calc(100dvh - 12rem));
   background: #111;
 }
-.sdl-modal-section {
+.sdl-dialog-section {
   padding: 16px 20px;
 }
-.sdl-modal-section:empty { display: none; }
-.sdl-modal-acts {
+.sdl-dialog-section:empty { display: none; }
+.sdl-dialog-acts {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -394,14 +394,14 @@ body.modal-open .Lightbox { z-index: 1075; }
   width: 100%;
   justify-content: flex-end;
 }
-.sdl-modal-acts .btn {
+.sdl-dialog-acts .btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   /* The native footer spaces its children with margins; the row has its own gap. */
   margin: 0;
 }
-.sdl-modal-acts .sdl-refresh-btn { margin-right: auto; }
+.sdl-dialog-acts .sdl-refresh-btn { margin-right: auto; }
 /* The local-scene menu in the action row: Stash's `scene-select-*` rows need
    room for the screenshot and the title, and Bootstrap's item defaults would
    keep everything on one line. */
@@ -470,7 +470,7 @@ body.modal-open .Lightbox { z-index: 1075; }
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-/* The modal's detail blocks stack with one gap; a row itself carries no
+/* The dialog's detail blocks stack with one gap; a row itself carries no
    spacing, so the last one needs no special case. */
 .sdl-detail-rows {
   display: flex;
@@ -484,9 +484,9 @@ body.modal-open .Lightbox { z-index: 1075; }
   display: block;
   margin-bottom: 4px;
 }
-/* Stash's grey label colour is dropped inside the modal; the labels take the
+/* Stash's grey label colour is dropped inside the dialog; the labels take the
    body colour and the larger size. */
-.sdl-scene-modal .detail-item-title {
+.sdl-scene-dialog .detail-item-title {
   color: inherit;
   font-weight: 700;
   font-size: 1.1rem;
@@ -502,7 +502,7 @@ body.modal-open .Lightbox { z-index: 1075; }
 }
 /* Stash's badge hover darkens the chip; these chips are already links, so the
    colour change adds noise. Keep the pointer, drop the background swap. */
-.sdl-scene-modal .tag-item.badge-secondary:hover,
+.sdl-scene-dialog .tag-item.badge-secondary:hover,
 .hover-popover-content.sdl-hover-popover .tag-item.badge-secondary:hover {
   background-color: var(--sdl-muted);
 }
@@ -562,7 +562,7 @@ body.modal-open .Lightbox { z-index: 1075; }
   max-width: 100%;
 }
 
-/* The modal's media block: a labelled studio column beside the performers.
+/* The dialog's media block: a labelled studio column beside the performers.
    On a narrow dialog the performer column wraps under the studio. */
 .sdl-media-block {
   display: flex;
@@ -673,7 +673,7 @@ body.modal-open .Lightbox { z-index: 1075; }
   height: 1.35rem;
 }
 /* Card text is centred and the section hugs the tile's edges. Scoped to the
-   modal's row so Stash's own performer cards are untouched. */
+   dialog's row so Stash's own performer cards are untouched. */
 .sdl-performer-row .sdl-performer-tile .card-section {
   padding: 0.2rem 0 0;
   text-align: center;
@@ -902,10 +902,10 @@ body.modal-open .Lightbox { z-index: 1075; }
   margin: -0.25rem 0 0.5rem;
   line-height: 1.4;
 }
-/* Once a search exists, its section keeps a minimum height so the modal
+/* Once a search exists, its section keeps a minimum height so the dialog
    does not collapse while the results are on their way. Before the first
    search the section stays empty and takes no space. */
-.sdl-modal-section[data-sdl-search]:has(.sdl-search-bar) { min-height: 24rem; }
+.sdl-dialog-section[data-sdl-search]:has(.sdl-search-bar) { min-height: 24rem; }
 .sdl-search-loading {
   display: flex;
   align-items: center;
@@ -979,9 +979,9 @@ body.modal-open .Lightbox { z-index: 1075; }
   margin-top: 0.75rem;
 }
 @media (max-width: 480px) {.sdl-carousel .carousel-inner { aspect-ratio: auto; height: 280px; max-height: calc(100dvh - 12rem); }
-.sdl-modal-acts { display: grid; grid-template-columns: 1fr 1fr; }
-.sdl-modal-acts .btn { justify-content: center; }
-.sdl-scene-modal .modal-dialog { margin: 0; max-width: 100%; }}
+.sdl-dialog-acts { display: grid; grid-template-columns: 1fr 1fr; }
+.sdl-dialog-acts .btn { justify-content: center; }
+.sdl-scene-dialog .modal-dialog { margin: 0; max-width: 100%; }}
 .sdl-dp-page,
 .sdl-dp-page *,
 .sdl-dp-page *::before,
@@ -1178,7 +1178,7 @@ body.modal-open .Lightbox { z-index: 1075; }
   text-overflow: ellipsis;
 }
 .sdl-dp-nw { white-space: nowrap; }
-/* The ignore action in the scene modal and the performer panel: one look. */
+/* The ignore action in the scene dialog and the performer panel: one look. */
 .sdl-ban-btn .sdl-dp-banico { display: inline-flex; }
 .sdl-ban-btn .sdl-dp-banico svg { width: 13px; height: 13px; }
 /* The settings page, on Stash's Settings layout (Settings/styles.scss):
@@ -2470,7 +2470,7 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
   justify-content: flex-end;
 }
-/* Below the modal's large width the dialog is 500px wide, and a 200px list
+/* Below the dialog's large width the dialog is 500px wide, and a 200px list
    leaves the editor too narrow for its fields; the list becomes a strip on
    top and the editor keeps the full width. */
 @media (max-width: 991.98px) {

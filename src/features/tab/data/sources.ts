@@ -292,7 +292,7 @@ function kindOfItem(item: EntityWorkItem): "wanted" | "ignored" | null {
  * Whether a row belongs to the current filter.
  *
  * The server already filtered the read; this is about rows the page is still
- * holding. A decision written from the modal updates the store before the
+ * holding. A decision written from the dialog updates the store before the
  * next read, and the card has to leave now for the click to feel landed.
  */
 function matchesState(item: EntityWorkItem): boolean {

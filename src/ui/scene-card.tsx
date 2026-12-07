@@ -363,14 +363,14 @@ function CardPopovers(props: {
           <div className="sdl-card-decision">
             <Tip
               label={t(
-                view.decision === "ignored" ? "card.ignored" : "modal.wanted"
+                view.decision === "ignored" ? "card.ignored" : "dialog.wanted"
               )}
               placement="bottom"
             >
               <Button
                 className="minimal"
                 aria-label={t(
-                  view.decision === "ignored" ? "card.ignored" : "modal.wanted"
+                  view.decision === "ignored" ? "card.ignored" : "dialog.wanted"
                 )}
               >
                 {/* The glyphs are the ones the toolbar and the dialog's footer
@@ -390,7 +390,7 @@ function CardPopovers(props: {
 export function SceneCard(props: SceneCardProps): unknown {
   const view = props.view;
   const className = `scene-card zoom-${view.zoom} sdl-scene-card`;
-  // A grid hands every card its fitted width; outside one (the modal) the
+  // A grid hands every card its fitted width; outside one (the dialog) the
   // card keeps the stylesheet's width.
   const gridWidth = useGridCardWidth();
 

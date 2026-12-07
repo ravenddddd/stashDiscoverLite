@@ -3,7 +3,7 @@
  *
  * These are the plugin's own view of a scene and a performer, not Stash's: a
  * box scene arrives from the box's GraphQL API and is read by the card, the
- * table and the modal.
+ * table and the dialog.
  */
 
 export interface BoxSceneImage {

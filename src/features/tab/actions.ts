@@ -1,5 +1,5 @@
 /**
- * The two actions the tab and the scene modal share: ignoring a scene, and the
+ * The two actions the tab and the scene dialog share: ignoring a scene, and the
  * notice strip both use when one fails.
  *
  * A decision is one row on the server (`decisions.set`), keyed by the source
@@ -7,14 +7,14 @@
  */
 import { afterDecision } from "@/config/modal-behavior";
 import { t } from "@/lib/i18n";
-import { closeModal, modalNavStep } from "@/features/modal/controller";
+import { closeSceneDialog, dialogNavStep } from "@/features/dialog/controller";
 import { DECISION_EVENT } from "@/constants";
 import { renderTabContent } from "@/features/tab/ui/render";
 import { clear, kindOf, set } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
 
 /**
- * Either the tab's catalog item or the scene modal's item. Both carry the
+ * Either the tab's catalog item or the scene dialog's item. Both carry the
  * source on the item and the id on the scene.
  */
 type SceneLike = {
@@ -100,10 +100,10 @@ function settleAfterDecision(): void {
     // The last card on the last page has no next scene: the turn finds no
     // page, and the dialog closes instead of sitting on a card that was just
     // decided.
-    if (!modalNavStep(1, () => closeModal())) closeModal();
+    if (!dialogNavStep(1, () => closeSceneDialog())) closeSceneDialog();
     return;
   }
-  if (after === "close") closeModal();
+  if (after === "close") closeSceneDialog();
 }
 
 /**
@@ -128,7 +128,7 @@ export function toggleIgnoreScene(item: SceneLike): void {
     // back, and they should show that rather than the click that failed.
     announceDecision();
     if (!result.ok) {
-      toast(t(wasIgnored ? "modal.unignoreFailed" : "modal.ignoreFailed"), {
+      toast(t(wasIgnored ? "dialog.unignoreFailed" : "dialog.ignoreFailed"), {
         variant: "danger",
       });
       return;
@@ -159,7 +159,7 @@ export function toggleWantScene(item: SceneLike): void {
   void write.then((result) => {
     announceDecision();
     if (!result.ok) {
-      toast(t("modal.wantFailed"), { variant: "danger" });
+      toast(t("dialog.wantFailed"), { variant: "danger" });
       return;
     }
     pendingRepaint = item._dp ? "discover" : "tab";

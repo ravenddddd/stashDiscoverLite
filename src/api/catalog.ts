@@ -617,7 +617,7 @@ async function trailerBudgetMb(): Promise<number> {
  * This is a lookup, not a download: the carousel calls it when the reader
  * presses play and then polls it while a `Trailer` task streams the file, so
  * a 100 MB preview never blocks an operation and the progress bar survives
- * closing the modal. The browser cannot fetch the file itself — data18 wants
+ * closing the dialog. The browser cannot fetch the file itself — data18 wants
  * a Referer it cannot send, and the reader may have no route to the host.
  */
 export async function ensureTrailer(
@@ -684,7 +684,7 @@ export async function sceneShots(
   }
   // Off means no plugin process and no source request at all. The other
   // scopes still ask: with trailers only the backend answers the preview and
-  // no shots, and the modal draws the trailer slide alone.
+  // no shots, and the dialog draws the trailer slide alone.
   const scope = String(settings.mediaScope ?? "all")
     .trim()
     .toLowerCase();

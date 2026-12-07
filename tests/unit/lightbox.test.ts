@@ -129,7 +129,7 @@ describe("the native lightbox bridge", () => {
       await Promise.resolve();
     });
     const dialog = document.createElement("div");
-    dialog.className = "sdl-scene-modal";
+    dialog.className = "sdl-scene-dialog";
     document.body.appendChild(dialog);
     document.body.style.overflow = "auto";
     try {
@@ -195,7 +195,7 @@ describe("the native lightbox bridge", () => {
       await Promise.resolve();
     });
     const dialog = document.createElement("div");
-    dialog.className = "sdl-scene-modal";
+    dialog.className = "sdl-scene-dialog";
     document.body.appendChild(dialog);
     try {
       openLightbox([{ url: "https://x/1.jpg" }]);

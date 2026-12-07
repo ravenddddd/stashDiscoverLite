@@ -5,8 +5,8 @@
  * be the one at the top.
  */
 import { describe, expect, it } from "vitest";
-import type { LocalScene } from "@/features/modal/actions/local-scenes";
-import { orderLocalScenes } from "@/features/modal/actions/local-scenes";
+import type { LocalScene } from "@/features/dialog/actions/local-scenes";
+import { orderLocalScenes } from "@/features/dialog/actions/local-scenes";
 
 function scene(overrides: Partial<LocalScene>): LocalScene {
   return {

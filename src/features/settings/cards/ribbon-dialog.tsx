@@ -117,7 +117,7 @@ function CardRibbonDialog(props: {
       className="sdl-ribbon-modal"
       size="lg"
     >
-      <ModalHeader closeButton closeLabel={t("modal.close")}>
+      <ModalHeader closeButton closeLabel={t("dialog.close")}>
         <ModalTitle>{t("sdl.settings.browsing.cardRibbon")}</ModalTitle>
       </ModalHeader>
       <ModalBody>

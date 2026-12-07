@@ -163,7 +163,7 @@ function BackupDialog(props: { onClose(): void }): unknown {
       keyboard
       className="sdl-backup-modal"
     >
-      <ModalHeader closeButton closeLabel={t("modal.close")}>
+      <ModalHeader closeButton closeLabel={t("dialog.close")}>
         <ModalTitle>{t("sdl.settings.database.backup")}</ModalTitle>
       </ModalHeader>
       <ModalBody>

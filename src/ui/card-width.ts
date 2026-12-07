@@ -8,7 +8,7 @@
  * grid here and the same grid in Stash lay out the same way.
  *
  * The width reaches a card through `CardWidthContext`: a card inside a grid
- * applies it inline, and a card outside one (the scene modal, the overview's
+ * applies it inline, and a card outside one (the scene dialog, the overview's
  * carousel) carries no inline width and lets its container decide.
  */
 import { React, type ContextLike } from "./react";

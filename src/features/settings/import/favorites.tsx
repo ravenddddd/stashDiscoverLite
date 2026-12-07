@@ -355,7 +355,7 @@ export function ImportFavoritesDialog(props: {
 
   return (
     <Modal show onHide={props.onClose} keyboard className="sdl-favorites-modal">
-      <ModalHeader closeButton closeLabel={t("modal.close")}>
+      <ModalHeader closeButton closeLabel={t("dialog.close")}>
         <ModalTitle>
           <Icon icon={faRss} /> {t("sdl.settings.plugin.favorites")}
         </ModalTitle>

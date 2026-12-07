@@ -13,7 +13,7 @@ is the entry point; the notes below it explain the E2E harness.
 | See how much of the moved code is covered | `pnpm test:coverage` |
 | Run the Python tests only | `pnpm test:py` |
 | Run the browser tests | `pnpm test:e2e` |
-| Run one browser spec | `pnpm exec playwright test tests/e2e/specs/scene-modal.spec.ts` |
+| Run one browser spec | `pnpm exec playwright test tests/e2e/specs/scene-dialog.spec.ts` |
 | Watch a spec while changing it | `pnpm exec playwright test tests/e2e/specs --headed` |
 | Try the plugin in the test instance | `pnpm dev:install` / `pnpm dev:uninstall` |
 

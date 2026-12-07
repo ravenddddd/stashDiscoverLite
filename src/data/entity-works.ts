@@ -27,7 +27,7 @@ export interface EntityWorkItem {
   endpoint: string;
   scene: BoxScene;
   images: Array<{ url: string; type: string }>;
-  /** The cached r18 shot verdict, so the modal's badge is instant. */
+  /** The cached r18 shot verdict, so the dialog's badge is instant. */
   shotsStatus?: string;
   /** owned | wanted | ignored | none, from the store. */
   state?: SceneState;
