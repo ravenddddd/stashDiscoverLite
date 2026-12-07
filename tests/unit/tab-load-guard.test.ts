@@ -90,11 +90,13 @@ async function flush(turns = 10): Promise<void> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.history.replaceState({}, "", "/");
   sessionState.performerId = null;
   sessionState.entityType = "performer";
   sessionState.viewState = "";
   sessionState.queryBoxes = [];
   sessionState.entityLinks = 0;
+  sessionState.criteria = [];
 
   mocks.getStashBoxes.mockResolvedValue([{ endpoint: ENDPOINT, api_key: "k" }]);
   mocks.readPluginSettings.mockResolvedValue({});
@@ -163,5 +165,24 @@ describe("loadMissingScenes", () => {
     expect(mocks.loadTabPage).toHaveBeenCalledWith(5);
     expect(sessionState.currentPage).toBe(5);
     expect(sessionState.loadError).toBe("");
+  });
+
+  it("opens a cleared list cleared, not from the saved defaults", async () => {
+    // A bare `c=` marker is the reader clearing the list; the settings must
+    // not be seeded back over it (the Discover lists keep it the same way).
+    window.history.replaceState({}, "", "/?tab=discover&c=");
+    mocks.performer.mockResolvedValue({
+      stash_ids: [{ endpoint: ENDPOINT, stash_id: "s1" }],
+    });
+    sessionState.performerId = "1";
+    sessionState.entityType = "performer";
+
+    await loadMissingScenes();
+    await flush();
+
+    expect(sessionState.criteria).toEqual([""]);
+    expect(sessionState.releasedOnly).toBe(false);
+    expect(sessionState.sceneState).toBeNull();
+    expect(sessionState.includeOwned).toBe(true);
   });
 });

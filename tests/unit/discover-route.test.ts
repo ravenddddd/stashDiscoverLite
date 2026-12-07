@@ -4,6 +4,7 @@ import {
   applySceneFilter,
   openEntitySource,
   setIncludeUpcoming,
+  setPerformerFilter,
   setSourceEndpoint,
   switchPerfTab,
   switchView,
@@ -641,6 +642,19 @@ describe("clearing every criterion", () => {
     expect(
       filterFromPage({ criteria: pageState.criteria }).criteria
     ).toHaveLength(0);
+    pageState.criteria = [];
+  });
+
+  it("keeps the performers list cleared through a reload too", () => {
+    pageState.view = "performers";
+    pageState.criteria = [];
+
+    setPerformerFilter({ criteria: [] });
+
+    // The same bare marker the scene lists write: a reload opens the list
+    // cleared instead of seeding the saved performer filter back.
+    expect(pageState.criteria).toEqual([""]);
+    expect(pathForView("performers")).toContain("c=");
     pageState.criteria = [];
   });
 });

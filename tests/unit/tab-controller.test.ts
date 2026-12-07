@@ -7,6 +7,7 @@ vi.mock("@/features/tab/data/runtime", () => ({
 }));
 
 import {
+  applySceneFilter,
   retryLoad,
   seedSceneCriteriaFromSession,
   setSceneState,
@@ -14,11 +15,14 @@ import {
   setZoom,
   syncSceneStateFromCriteria,
 } from "@/features/tab/controller";
+import { filterFromPage } from "@/features/filter/host";
+import { FilmListFilterOptions } from "@/native/filter/scene-options";
 
 beforeEach(() => {
   vi.clearAllMocks();
   sessionState.performerId = null;
   sessionState.currentPage = 3;
+  sessionState.criteria = [];
   sessionState.sceneState = "normal";
   sessionState.sceneStateFrozen = false;
   sessionState.releasedOnly = true;
@@ -181,5 +185,37 @@ describe("seeding the window and the state", () => {
     // The stored-rows scope has no saved answer: a read implies it, a fresh
     // list does not carry it.
     expect(criterionValues("cache")).toBeUndefined();
+  });
+
+  it("keeps a cleared list cleared, with the marker in the address", async () => {
+    sessionState.criteria = [
+      JSON.stringify({
+        type: "released",
+        value: ["released"],
+        modifier: "INCLUDES",
+      }),
+    ];
+    sessionState.sceneState = "wanted";
+
+    await applySceneFilter(
+      filterFromPage({ criteria: [] }, FilmListFilterOptions)
+    );
+
+    // The bare `c=` marker is the reader clearing the list; a reload must not
+    // seed the saved answers back over it (see `scene-criteria`).
+    expect(sessionState.criteria).toEqual([""]);
+    expect(sessionState.releasedOnly).toBe(false);
+    expect(sessionState.sceneState).toBeNull();
+    expect(sessionState.includeOwned).toBe(true);
+  });
+
+  it("does not seed a cleared list from the session picks", () => {
+    sessionState.criteria = [""];
+    sessionState.releasedOnly = true;
+    sessionState.sceneState = "wanted";
+
+    seedSceneCriteriaFromSession();
+
+    expect(sessionState.criteria).toEqual([""]);
   });
 });

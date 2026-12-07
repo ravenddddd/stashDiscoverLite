@@ -39,6 +39,7 @@ import {
 import { searchFromSearch, withSearchParam } from "@/config/search";
 import type { ListFilterModel } from "@/native/filter/filter";
 import {
+  criteriaCleared,
   criteriaFromSearch,
   filterToPage,
   filterFromPage,
@@ -144,7 +145,10 @@ export async function loadMissingScenes(): Promise<void> {
     const search = String(window.location.search || "");
     _state.criteria = criteriaFromSearch(search);
     // The session pick and the setting seed only the entries the address does
-    // not name; a shared link keeps its own (see `scene-criteria`).
+    // not name; a shared link keeps its own (see `scene-criteria`). The bare
+    // `c=` marker is the reader clearing the list: nothing is seeded then,
+    // and the marker stays in the address so a reload stays cleared too.
+    const cleared = criteriaCleared(_state.criteria);
     const defaults = {
       includeUpcoming: effectiveIncludeUpcoming(null, settings),
       sceneState: effectiveSceneState(null, settings),
@@ -154,8 +158,10 @@ export async function loadMissingScenes(): Promise<void> {
       { criteria: _state.criteria },
       FilmListFilterOptions
     );
-    film = seedSceneCriteria(film, defaults);
-    _state.criteria = film.criteriaQueryParams();
+    if (!cleared) {
+      film = seedSceneCriteria(film, defaults);
+      _state.criteria = film.criteriaQueryParams();
+    }
     const read = readSceneCriteria(film, defaults, true);
     // A first paint with a criterion the quick control cannot draw shows the
     // settings' default; a representable one is the list's own truth.
@@ -512,6 +518,9 @@ export async function changePerPage(newPerPage: number): Promise<void> {
  * selection became its first value) and silently change the shared list.
  */
 export function seedSceneCriteriaFromSession(): void {
+  // A list the reader cleared keeps its empty criteria: seeding here would
+  // put the session pick and the saved answers back over the bare `c=`.
+  if (criteriaCleared(_state.criteria)) return;
   const model = seedSceneCriteria(
     filterFromPage({ criteria: _state.criteria }, FilmListFilterOptions),
     {
@@ -659,7 +668,10 @@ export async function setSort(key: SortKey, dir: SortDir): Promise<void> {
  */
 export async function applySceneFilter(next: ListFilterModel): Promise<void> {
   const page = filterToPage(next);
-  _state.criteria = page.criteria;
+  // A list the reader clears stays cleared: the bare `c=` marker says so in
+  // the address (through a reload), so the read answers without a window, a
+  // state or a library half instead of seeding the settings back.
+  _state.criteria = page.criteria.length ? page.criteria : [""];
   _state.searchQuery = page.search;
   // The toolbar draws the three choices back off the criteria; a shape the
   // quick control cannot draw keeps its previous value (see the sync).

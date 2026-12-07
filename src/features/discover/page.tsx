@@ -609,14 +609,19 @@ export function setPerformerFilter(
   patch: Partial<{ criteria: string[]; search: string }>
 ): void {
   const criteria = patch.criteria === undefined ? _dp.criteria : patch.criteria;
+  // A list the reader clears keeps the bare `c=` marker, the way the scenes
+  // lists do: a reload then opens it cleared instead of seeding the settings
+  // back. The marker is only written when the patch itself empties the list.
+  const nextCriteria =
+    patch.criteria !== undefined && !criteria.length ? [""] : criteria;
   const search = patch.search === undefined ? _dp.search : patch.search;
   const sameCriteria =
-    criteria.length === _dp.criteria.length &&
-    criteria.every((value, index) => value === _dp.criteria[index]);
+    nextCriteria.length === _dp.criteria.length &&
+    nextCriteria.every((value, index) => value === _dp.criteria[index]);
   if (sameCriteria && search === _dp.search) {
     return;
   }
-  _dp.criteria = criteria;
+  _dp.criteria = nextCriteria;
   _dp.search = search;
   _dp.page = 1;
   if (_dp.view === "performers") replaceAddress(pathForView("performers"));
