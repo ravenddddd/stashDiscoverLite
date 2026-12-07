@@ -16,11 +16,11 @@ import { importEntity, type ImportWarning } from "@/api/entity-import";
 import { forgetPerformerLink } from "@/data/performer-links";
 import { forgetStudioLink } from "@/data/studio-links";
 import { forgetTagLink } from "@/data/tag-links";
-import type { EntityKind } from "@/features/entity/state/entity-state-api";
+import type { EntityKind } from "@/data/entity-kind";
 import { t } from "@/lib/i18n";
 import { Button } from "@/native/stash";
 import { React } from "@/ui/react";
-import { pageActions } from "../../discover/context";
+import { pageActions } from "../discover/context";
 
 const WARNING_REASONS: Record<string, string> = {
   ambiguous_name: "dp.dl.warning.ambiguousName",

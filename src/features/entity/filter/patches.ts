@@ -1,12 +1,13 @@
 /**
- * The state section, mounted into Stash's own list sidebars.
+ * The state filter's wiring into Stash's own lists.
  *
  * Three lists — performers, studios, tags — each wrap their sidebar filters in
  * a patch container (`FilteredPerformerList.SidebarSections` and its siblings).
  * That container is handed nothing but children, so the live filter model has
  * to be found elsewhere: an `after` patch on the list component itself walks
- * its rendered output for the model and publishes it, and the sidebar patch —
- * which renders on the same pass, after the list — reads it.
+ * its rendered output, publishes the model, registers the edit-filters
+ * dialog's option and words the chips; the sidebar patch — which renders on
+ * the same pass, after the list — draws the section from that model.
  *
  * Publishing from the list's output rather than from a lower component is what
  * makes the ordering work: the list is rendered before its sidebar, so the
@@ -21,9 +22,9 @@ import {
   findListFilter,
   type ListFilterModel,
 } from "@/features/filter/state/model";
-import { registerStateCriterionOption } from "./edit-filter-card";
-import { patchStateCriteria } from "./state-filter-words";
-import { StateFilterSection } from "./state-filter-section";
+import { registerStateCriterionOption } from "./dialog";
+import { patchStateCriteria } from "./chip-words";
+import { StateFilterSection } from "./sidebar";
 
 interface ListPatch {
   /** The component whose props carry the filter model. */

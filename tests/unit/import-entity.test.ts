@@ -36,7 +36,7 @@ vi.mock("@/data/tag-links", () => ({
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
-import { ImportEntityButton } from "@/features/entity/import/import-entity";
+import { ImportEntityButton } from "@/features/entities/import-entity";
 import { installReactDom } from "./helpers/react-dom";
 
 beforeEach(() => {

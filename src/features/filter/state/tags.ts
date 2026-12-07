@@ -124,8 +124,9 @@ export function isStateChip(tag: Element): boolean {
   if (stamped && stamped.trim() === value) return true;
   if (value.toLowerCase().startsWith(STATE_FIELD.toLowerCase())) return true;
   // A chip whose label already came from the criterion's own wording (see
-  // state-filter-words) has neither the raw key nor this plugin's marker — its
-  // first word is this field's heading, which no other criterion uses.
+  // entity/filter/chip-words) has neither the raw key nor this plugin's
+  // marker — its first word is this field's heading, which no other criterion
+  // uses.
   return value.toLowerCase().startsWith(t("sdl.filter.state").toLowerCase());
 }
 

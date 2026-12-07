@@ -14,15 +14,8 @@
  * draws, so this section reads like the sections it is mounted among.
  */
 import { t } from "@/lib/i18n";
-import {
-  Button,
-  Collapse,
-  faChevronDown,
-  faChevronRight,
-  faSatelliteDish,
-  Icon,
-  useStashHistory,
-} from "@/native/stash";
+import { faSatelliteDish, Icon, useStashHistory } from "@/native/stash";
+import { CollapseButton } from "@/native/CollapseButton";
 import { React } from "@/ui/react";
 import {
   applyStateSelection,
@@ -38,7 +31,7 @@ import {
   type Option,
   SelectedList,
 } from "@/native/filter/SidebarListFilter";
-import { setApplyHandler } from "./edit-filter-card";
+import { setApplyHandler } from "./dialog";
 
 /** The open/closed click, kept where Stash keeps its own sections' state. */
 const SECTION_STATE_KEY = "stashDiscoverLiteStateOpen";
@@ -84,8 +77,7 @@ export function StateFilterSection(props: {
     });
   }
 
-  const toggleOpen = (): void => {
-    const next = !open;
+  const toggleOpen = (next: boolean): void => {
     setOpen(next);
     // Where Stash records its own sections: survives a reload, and is what
     // makes the section feel like it remembers rather than resetting.
@@ -96,28 +88,26 @@ export function StateFilterSection(props: {
   };
 
   return (
-    <div className="sidebar-section sidebar-list-filter">
-      <div className="collapse-header">
-        <Button className="minimal collapse-button" onClick={toggleOpen}>
-          <Icon icon={open ? faChevronDown : faChevronRight} fixedWidth />
+    // `outsideCollapse` is Stash's own slot: what is asked for stays visible
+    // while the candidates are folded away.
+    <CollapseButton
+      className="sidebar-section sidebar-list-filter"
+      text={
+        <>
           <span>{t("sdl.filter.state")}</span>
           <Icon className="sdl-sidebar-mark" icon={faSatelliteDish} />
-        </Button>
-      </div>
-
-      {/* Outside the collapse, like Stash's own sections: what is asked for
-          stays visible while the candidates are folded away. */}
-      <SelectedList items={chosen} onUnselect={toggle} />
-
-      <Collapse in={open} mountOnEnter unmountOnExit>
-        <div>
-          <CandidateList
-            items={candidates}
-            onSelect={(item) => toggle(item)}
-            singleValue
-          />
-        </div>
-      </Collapse>
-    </div>
+        </>
+      }
+      open={open}
+      onOpenChanged={toggleOpen}
+      outsideCollapse={<SelectedList items={chosen} onUnselect={toggle} />}
+      collapseProps={{ mountOnEnter: true, unmountOnExit: true }}
+    >
+      <CandidateList
+        items={candidates}
+        onSelect={(item) => toggle(item)}
+        singleValue
+      />
+    </CollapseButton>
   );
 }

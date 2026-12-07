@@ -23,7 +23,7 @@ import { EntityStateButtons } from "@/features/entity/state/entity-state-buttons
 import { useEntityState } from "@/features/entity/state/use-entity-state";
 import { IgnoredNotice } from "@/features/entity/state/ignored-notice";
 import { EntityActions } from "@/features/entity/links";
-import { ImportEntityButton } from "@/features/entity/import/import-entity";
+import { ImportEntityButton } from "./import-entity";
 import {
   EntitySceneTabs,
   entitySourceSwitch,

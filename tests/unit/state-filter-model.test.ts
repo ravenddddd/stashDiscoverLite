@@ -17,7 +17,7 @@ import {
   stateFilterQuery,
 } from "@/features/filter/state/model";
 import { isStateChip, relabelStateTags } from "@/features/filter/state/tags";
-import { patchStateCriteria } from "@/features/entity/filter/state-filter-words";
+import { patchStateCriteria } from "@/features/entity/filter/chip-words";
 import { setLocale, setNativeFormatter } from "@/lib/i18n";
 import { STATE_FIELD } from "@/data/state-field";
 
