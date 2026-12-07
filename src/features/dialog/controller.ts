@@ -33,7 +33,6 @@ import {
   type DecisionKind,
   type NavEntry,
 } from "./nav";
-import { localDateStr } from "@/lib/dates";
 import {
   openDialogSearch,
   requestDialogSearch,
@@ -217,11 +216,6 @@ export function openSceneDialog(item: DialogItem): void {
     index: nav.idx,
     count: nav.list.length,
     title: (item.scene.title || item.scene.code) ?? "",
-    // The dialog's header marks a scene that is not out yet, the same word
-    // its card wears.
-    upcoming:
-      !!item.scene.release_date &&
-      item.scene.release_date > localDateStr(new Date()),
     // "More cards this way" counts only the ones the list still shows: a
     // card decided while the dialog was open is out of the view, and the
     // arrows must not promise it.

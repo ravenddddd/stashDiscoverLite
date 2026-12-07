@@ -17,7 +17,6 @@ import {
   ModalBody,
   ModalFooter,
   ModalHeader,
-  Badge,
   ModalTitle,
 } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
@@ -31,8 +30,6 @@ export interface SceneDialogNav {
   count: number;
   /** In the header, so it can update when the detail arrives. */
   title: string;
-  /** The release date is still in the future: the header says so. */
-  upcoming?: boolean;
   /**
    * Whether a neighbouring page exists beyond the edge of this one. The
    * caller answers; the dialog only knows the cards it collected.
@@ -415,13 +412,8 @@ export function SceneDialog(): unknown {
       >
         <ModalHeader closeButton closeLabel={t("dialog.close")}>
           <ModalTitle>
-            {snapshot.nav.upcoming ? (
-              <Badge variant="secondary" className="mr-2 sdl-dialog-upcoming">
-                {t("card.preview")}
-              </Badge>
-            ) : null}
             {/* One flex item of its own: the title's own box is what the
-                truncation applies to, and the badge centres against it. */}
+                truncation applies to. */}
             <span className="sdl-dialog-title-text">{snapshot.nav.title}</span>
           </ModalTitle>
         </ModalHeader>

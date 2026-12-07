@@ -71,18 +71,12 @@ const ModalBootstrap = Object.assign(modalStub, {
   Title: withChildren("h4", "modal-title"),
 });
 
-function open(nav: {
-  index: number;
-  count: number;
-  title?: string;
-  upcoming?: boolean;
-}): void {
+function open(nav: { index: number; count: number; title?: string }): void {
   act(() => {
     presentSceneDialog({
       index: nav.index,
       count: nav.count,
       title: nav.title ?? "",
-      upcoming: nav.upcoming,
     });
   });
 }
@@ -94,7 +88,7 @@ beforeEach(() => {
   (
     globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
-  // The stub namespace from setup-dom stays: the header's badge is one of its
+  // The stub namespace from setup-dom stays: the frame's Modal parts are its
   // components, and replacing the namespace wholesale would draw nothing.
   const api = (
     window as unknown as {
@@ -127,27 +121,6 @@ afterEach(() => {
 });
 
 describe("the dialog frame", () => {
-  it("marks a scene that is not out yet in the header", () => {
-    open({ index: 0, count: 1, title: "Soon", upcoming: true });
-    const badge = document.querySelector(".modal-title .sdl-dialog-upcoming");
-    expect(badge?.textContent).toBe("Preview");
-    // At the head of the title, not trailing it.
-    expect(document.querySelector(".modal-title")?.firstElementChild).toBe(
-      badge
-    );
-    expect(document.querySelector(".modal-title")?.textContent).toBe(
-      "PreviewSoon"
-    );
-    // The title is its own box: the header lays the badge and the text out as
-    // two flex items, so the badge centres against the line box.
-    expect(
-      document.querySelector(".modal-title .sdl-dialog-title-text")?.textContent
-    ).toBe("Soon");
-
-    open({ index: 0, count: 1, title: "Out" });
-    expect(document.querySelector(".sdl-dialog-upcoming")).toBeNull();
-  });
-
   it("renders nothing until opened, then the native modal and body", () => {
     expect(document.querySelector(".sdl-scene-dialog")).toBeNull();
 
