@@ -911,12 +911,6 @@ body.modal-open .Lightbox { z-index: 1075; }
    does not collapse while the results are on their way. Before the first
    search the section stays empty and takes no space. */
 .sdl-dialog-section[data-sdl-search]:has(.sdl-search-bar) { min-height: 24rem; }
-.sdl-search-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1.5rem 0;
-}
 /* Jackett switched off in the settings: the panel says so where the bar was. */
 .sdl-search-off {
   color: var(--sdl-muted);

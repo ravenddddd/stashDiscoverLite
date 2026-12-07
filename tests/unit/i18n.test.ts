@@ -88,11 +88,11 @@ describe("formatting", () => {
     setIntlLibrary(null);
     expect(t("error.timeout", undefined, "ja-JP")).toBe("タイムアウトしました");
     expect(
-      t("sdl.dialog.search.query.loading", {
-        provider: "Jackett",
-        query: "abc",
+      t("sdl.general.failed", {
+        subject: "Jackett",
+        message: "abc",
       })
-    ).toBe("Searching via Jackett: abc");
+    ).toBe("Jackett failed: abc");
   });
 
   it("names a unit the way the locale counts it", () => {
@@ -150,14 +150,12 @@ describe("t", () => {
   it("leaves a placeholder visible when its value is missing", () => {
     setLocale("en-GB");
     expect(
-      t("sdl.dialog.search.query.loading", {
-        provider: "Jackett",
-        query: "abc",
+      t("sdl.general.failed", {
+        subject: "Jackett",
+        message: "abc",
       })
-    ).toBe("Searching via Jackett: abc");
-    expect(t("sdl.dialog.search.query.loading", {})).toBe(
-      "Searching via {provider}: {query}"
-    );
+    ).toBe("Jackett failed: abc");
+    expect(t("sdl.general.failed", {})).toBe("{subject} failed: {message}");
   });
 });
 

@@ -10,7 +10,7 @@ import {
   pluginErrorMessage,
   runPluginOp,
 } from "@/api/plugin-op";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { toast } from "@/ui/toast";
 import { React } from "@/ui/react";
 import { sceneDialogBody } from "../dialog-state";
@@ -123,7 +123,7 @@ export function useSearchRun(
         setIndexerDown(!!code?.startsWith("indexer."));
         toast(
           t("sdl.general.failed", {
-            subject: t("sdl.dialog.search.query.action"),
+            subject: tn("actions.search"),
             message: pluginErrorMessage(failure),
           }),
           {

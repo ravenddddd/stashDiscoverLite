@@ -28,7 +28,7 @@ import { type SearchResource } from "./state";
 
 function CopyMagnetButton(props: { magnet: string }): unknown {
   const [copied, setCopied] = React.useState(false);
-  const label = t("sdl.dialog.search.copy.magnet");
+  const label = t("sdl.dialog.search.results.action.copyMagnet");
   return (
     <Tip label={label}>
       <Button
@@ -37,7 +37,13 @@ function CopyMagnetButton(props: { magnet: string }): unknown {
         aria-label={label}
         onClick={() => {
           if (!copyTextToClipboard(props.magnet)) {
-            toast(t("sdl.dialog.search.copy.failed"), { variant: "danger" });
+            toast(
+              t("sdl.general.failed", {
+                subject: t("sdl.dialog.search.results.action.copyMagnet"),
+                message: t("sdl.dialog.search.results.action.writeFailed"),
+              }),
+              { variant: "danger" }
+            );
             return;
           }
           setCopied(true);
@@ -219,7 +225,7 @@ export function ResultRow(props: {
 }): unknown {
   const res = props.res;
   const shows = (key: ColumnKey) => !props.hiddenColumns.includes(key);
-  const title = res.title || t("sdl.dialog.search.results.untitled");
+  const title = res.title || "";
   const source = res.indexer || res.tracker || "";
   const seeders =
     typeof res.seeders === "number" && res.seeders >= 0 ? res.seeders : "";
@@ -285,7 +291,7 @@ export function ResultRow(props: {
       <td className="sdl-search-item-actions">
         {res.magnet ? <CopyMagnetButton magnet={res.magnet} /> : null}
         {!res.magnet && res.link ? (
-          <Tip label={t("sdl.dialog.search.results.openLink")}>
+          <Tip label={t("sdl.dialog.search.results.action.openLink")}>
             <Button
               as="a"
               href={res.link}
@@ -293,7 +299,7 @@ export function ResultRow(props: {
               rel="noopener noreferrer"
               size="sm"
               variant="secondary"
-              aria-label={t("sdl.dialog.search.results.openLink")}
+              aria-label={t("sdl.dialog.search.results.action.openLink")}
             >
               <Icon icon={faLink} />
             </Button>

@@ -384,7 +384,7 @@ describe("the search panel", () => {
     });
 
     expect(document.querySelector("[data-sdl-search-kind]")?.textContent).toBe(
-      "Custom"
+      tn("custom")
     );
   });
 
@@ -901,9 +901,10 @@ describe("the search panel", () => {
 
     await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
-    expect(toast).toHaveBeenCalledWith("Search failed: backend down", {
-      variant: "danger",
-    });
+    expect(toast).toHaveBeenCalledWith(
+      `${tn("actions.search")} failed: backend down`,
+      { variant: "danger" }
+    );
     // Nothing is drawn in the dialog for it.
     expect(document.querySelectorAll(".alert")).toHaveLength(0);
     expect(getDialogSearchState().indexerDown).toBe(false);

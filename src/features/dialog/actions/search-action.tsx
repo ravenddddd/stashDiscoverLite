@@ -46,8 +46,8 @@ export function SearchAction(): unknown {
       </span>
       <span className="sdl-dp-btxt" data-sdl-lbl="">
         {searching
-          ? t("sdl.dialog.search.query.searching")
-          : t("sdl.dialog.search.query.resources")}
+          ? t("sdl.dialog.action.searching")
+          : t("sdl.dialog.action.search")}
       </span>
     </Button>
   );

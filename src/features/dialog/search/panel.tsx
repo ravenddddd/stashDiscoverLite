@@ -9,7 +9,8 @@
  */
 import { t } from "@/lib/i18n";
 import { Pagination } from "@/native/Pagination";
-import { Spinner, Table } from "@/native/stash";
+import { Table } from "@/native/stash";
+import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { React } from "@/ui/react";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import {
@@ -25,7 +26,7 @@ import { type SearchKind } from "./query";
 import { ResultRow } from "./results";
 import { currentSearchScene, useDialogSearch } from "./state";
 import { useDownloadLock } from "./use-download-lock";
-import { INDEXER_NAMES, useProviders } from "./advanced/use-providers";
+import { useProviders } from "./advanced/use-providers";
 import { useSearchCatalog } from "./advanced/use-catalog";
 import { useSearchRun } from "./use-search-run";
 import { useSearchOptions } from "./advanced/use-options";
@@ -188,33 +189,24 @@ export function SearchPanel(): unknown {
         )
       ) : null}
 
-      {searching ? (
-        <div className="sdl-search-loading">
-          <Spinner animation="border" role="status">
-            <span className="sr-only">
-              {t("sdl.dialog.search.query.loading", {
-                provider: INDEXER_NAMES[provider] ?? provider,
-                query: input,
-              })}
-            </span>
-          </Spinner>
-        </div>
-      ) : null}
+      {searching ? <LoadingIndicator /> : null}
 
       {results && !searching ? (
         <>
           <h6 className="sdl-search-header">
             {visible.length !== results.items.length
-              ? t("sdl.dialog.search.results.filtered", {
+              ? t("sdl.dialog.search.results.header.filtered", {
                   shown: visible.length,
                   total: results.items.length,
                 })
-              : t("sdl.dialog.search.results.title", { count: visible.length })}
+              : t("sdl.dialog.search.results.header.title", {
+                  count: visible.length,
+                })}
           </h6>
 
           {results.truncated ? (
             <div className="sdl-search-truncated text-muted">
-              {t("sdl.dialog.search.results.truncated", {
+              {t("sdl.dialog.search.results.header.truncated", {
                 count: results.count,
                 shown: results.shown,
               })}
