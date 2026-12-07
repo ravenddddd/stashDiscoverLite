@@ -363,6 +363,15 @@ class MergeLinksTest(unittest.TestCase):
         )
 
 
+class EntityQueryTest(unittest.TestCase):
+    def test_every_entity_query_closes_its_selections(self):
+        for kind in importer.ENTITY_SPEC:
+            query, _root, _items = importer._entity_query(kind)
+            # A missing brace is only a GraphQL parse error at the server, so
+            # the shape is pinned here rather than by a mocked call.
+            self.assertEqual(query.count("{"), query.count("}"), kind)
+
+
 class ImportRunTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

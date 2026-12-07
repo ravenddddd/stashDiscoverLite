@@ -513,7 +513,7 @@ def _entity_query(kind, per_page=1):
         + field
         + ":$f){"
         + items
-        + "{id name stash_ids{endpoint stash_id}}}",
+        + "{id name stash_ids{endpoint stash_id}}}}",
         root,
         items,
     )
