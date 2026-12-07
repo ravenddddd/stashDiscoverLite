@@ -21,10 +21,10 @@
  * plugin believe something.
  */
 import { callGQL } from "@/api/stash";
+import type { EntityKind } from "@/data/entity-kind";
 import { STATE_FIELD, stateOf, type EntityState } from "@/data/state-field";
 
-export type { EntityState };
-export type EntityKind = "performer" | "studio" | "tag";
+export type { EntityKind, EntityState };
 
 interface EntityQueries {
   /** `findPerformer`, which takes an id */

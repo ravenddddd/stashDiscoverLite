@@ -455,25 +455,7 @@ export function PerfFilterView(): unknown {
             kind="performer"
             endpoint={endpoint}
             stashId={stashId}
-            profile={{
-              name: detail.name || performer.name,
-              image: detail.image || performer.image,
-              gender: detail.gender || performer.gender,
-              birthDate:
-                detail.birth_date || detail.birthdate || performer.birthdate,
-              country: detail.country || performer.country,
-              aliases: detail.alias_list || detail.aliases || performer.aliases,
-              ethnicity: detail.ethnicity,
-              hairColor: detail.hair_color,
-              eyeColor: detail.eye_color,
-              heightCm: detail.height_cm,
-              measurements: detail.measurements,
-              fakeTits: detail.fake_tits,
-              careerStart: detail.career_start,
-              careerEnd: detail.career_end,
-              tattoos: detail.tattoos,
-              piercings: detail.piercings,
-            }}
+            name={detail?.name ?? undefined}
             onImported={(id) =>
               setImported({ stashId: performerStashId, localId: id })
             }

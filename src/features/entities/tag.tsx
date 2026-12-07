@@ -182,7 +182,7 @@ export function TagFilterView(): unknown {
             kind="tag"
             endpoint={endpoint}
             stashId={wantedId}
-            profile={profile as unknown as Record<string, unknown>}
+            name={profile?.name}
             onImported={() => setImportVersion((v) => v + 1)}
           />
         ) : null

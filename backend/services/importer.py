@@ -456,6 +456,38 @@ def _aliases(values, name):
     return clean
 
 
+def _measurements(detail):
+    """The source's four numbers as Stash's one string (`86D-58-85`)."""
+    band = ""
+    if detail.get("band_size"):
+        band = "{}{}".format(detail["band_size"], detail.get("cup_size") or "")
+    waist = str(detail["waist_size"]) if detail.get("waist_size") else ""
+    hip = str(detail["hip_size"]) if detail.get("hip_size") else ""
+    return "-".join([band, waist, hip]).strip("-") or None
+
+
+def _body_mods(values):
+    """A source's `{location, description}` list as Stash's text field."""
+    lines = []
+    for item in values or []:
+        location = str((item or {}).get("location") or "").strip()
+        description = str((item or {}).get("description") or "").strip()
+        if location and description:
+            lines.append("{}: {}".format(location, description))
+        elif location or description:
+            lines.append(description or location)
+    return "\n".join(lines) or None
+
+
+def _year(value):
+    """A source's career year as the date string Stash's field takes."""
+    try:
+        year = int(value)
+    except (TypeError, ValueError):
+        return None
+    return str(year) if year else None
+
+
 ENTITY_SPEC = {
     "performer": (
         "PerformerFilterType",
@@ -481,7 +513,7 @@ def _entity_query(kind, per_page=1):
         + field
         + ":$f){"
         + items
-        + "{id name}}}",
+        + "{id name stash_ids{endpoint stash_id}}}",
         root,
         items,
     )
@@ -637,6 +669,12 @@ def _create_performer(stash, detail, endpoint, box_id, warnings=None):
         ("eye_color", detail.get("eye_color")),
         ("height_cm", detail.get("height")),
         ("image", _first_url(detail.get("images"))),
+        ("measurements", _measurements(detail)),
+        ("fake_tits", detail.get("breast_type")),
+        ("career_start", _year(detail.get("career_start_year"))),
+        ("career_end", _year(detail.get("career_end_year"))),
+        ("tattoos", _body_mods(detail.get("tattoos"))),
+        ("piercings", _body_mods(detail.get("piercings"))),
     ):
         if value:
             payload[key] = value
@@ -715,6 +753,8 @@ def _create_studio(
         payload["image"] = image
     if urls:
         payload["urls"] = urls
+    if detail.get("details"):
+        payload["details"] = detail.get("details")
     return _create_guarded(stash, "studio", name, payload, warnings)
 
 
@@ -730,6 +770,9 @@ def _create_tag(stash, detail, endpoint, box_id, warnings=None):
     }
     if detail.get("description"):
         payload["description"] = detail.get("description")
+    image = _first_url(detail.get("images"))
+    if image:
+        payload["image"] = image
     return _create_guarded(stash, "tag", name, payload, warnings)
 
 
@@ -833,6 +876,96 @@ def _resolve(
         "tag": _create_tag,
     }[kind]
     return creator(stash, detail, endpoint, box_id, warnings)
+
+
+_UPDATE = {
+    "performer": ("PerformerUpdateInput", "performerUpdate"),
+    "studio": ("StudioUpdateInput", "studioUpdate"),
+    "tag": ("TagUpdateInput", "tagUpdate"),
+}
+
+
+def _add_link(stash, kind, found, endpoint, box_id):
+    """Give a name/alias match this source link; True when it was added.
+
+    The quick import's page looks the entity up by its stash-box id after the
+    press, so a match found by name alone must carry the link or the page
+    still reads it as source-only.
+    """
+    merged = merge_links(found.get("stash_ids"), endpoint, box_id)
+    if merged is None:
+        return False
+    type_name, mutation = _UPDATE[kind]
+    stash.graphql(
+        "mutation($input:" + type_name + "!){" + mutation + "(input:$input){id}}",
+        {"input": {"id": str(found.get("id")), "stash_ids": merged}},
+    )
+    return True
+
+
+def import_entity(conn, payload, plugin_dir=None, stash=None):
+    """One source entity as a local record: linked, or created.
+
+    The quick-import op. It follows the download importer's rules — link, then
+    exact name, then exact alias; an ambiguous match is refused; creation uses
+    the source's own fields and a studio's parent is created first — and adds
+    what only the page needs: a name or alias match is linked to the source,
+    so the page that sent it becomes local.
+    """
+    kind = str(payload.get("kind") or "").strip().lower()
+    endpoint = str(payload.get("endpoint") or "").strip()
+    box_id = str(payload.get("stash_id") or "").strip()
+    name = str(payload.get("name") or "").strip()
+    if kind not in ENTITY_SPEC:
+        raise ValueError("unknown entity kind: {}".format(kind))
+    if not endpoint or not box_id:
+        raise ValueError("endpoint and stash id are required")
+    if stash is None:
+        raise RuntimeError("stash is unavailable")
+
+    warnings = []
+    found, reason = find_entity(stash, kind, endpoint, box_id, name)
+    if reason:
+        warnings.append(_warning(kind, name, reason))
+        return {
+            "id": None,
+            "created": False,
+            "linked": False,
+            "warnings": warnings,
+        }
+    if found:
+        linked = _add_link(stash, kind, found, endpoint, box_id)
+        return {
+            "id": str(found.get("id") or "") or None,
+            "created": False,
+            "linked": linked,
+            "warnings": warnings,
+        }
+
+    access = BoxAccess(stash, conn)
+    detail = access.detail(endpoint, kind, box_id) or {
+        "name": name,
+        "aliases": [],
+        "images": [],
+    }
+    if kind == "studio":
+        entity_id = _create_studio(
+            stash, access, detail, endpoint, box_id, 0, warnings
+        )
+    elif kind == "performer":
+        entity_id = _create_performer(
+            stash, detail, endpoint, box_id, warnings
+        )
+    else:
+        entity_id = _create_tag(stash, detail, endpoint, box_id, warnings)
+    if not entity_id and not warnings:
+        warnings.append(_warning(kind, name, "create_failed"))
+    return {
+        "id": str(entity_id) if entity_id else None,
+        "created": bool(entity_id),
+        "linked": False,
+        "warnings": warnings,
+    }
 
 
 def _cover_value(box, plugin_dir):

@@ -2,67 +2,63 @@
 /**
  * Importing a source-only entity into the library.
  *
- * The state lives on the local record, so a box-only performer, studio or tag
- * cannot be subscribed or ignored until it has one. This is the quick way to
- * give it one: create with the source's name, image and fields, linked by the
- * stash id that made the page reachable in the first place.
+ * The backend importer owns the create input and the parent studio, so this
+ * button only asks it to resolve one source entity: found by link, linked
+ * from a name/alias match, or created. A creation collision or an ambiguous
+ * match comes back as the importer's own warning, worded like the Downloads
+ * page words the same reasons.
  *
- * The button is deliberate about two things:
- *
- * - **It checks first.** A record may have appeared since the page loaded (or
- *   under another name); the same lookup the page used answers, and a hit
- *   simply refreshes the page instead of creating a duplicate.
- * - **It forgets the cached miss.** The page's lookup remembered "not in the
- *   library"; after a create that answer is wrong, and without forgetting it
- *   the refreshed page would still show the source's copy.
- *
- * One click, no dialog: the import copies what the source says and nothing the
- * reader must decide. Fields can be edited in Stash afterwards, which is what
- * the "open in Stash" button is for.
+ * The one cached answer the page keeps — "this box record is not linked" —
+ * is forgotten once the id comes back; the page then looks the entity up
+ * again and finds the local record.
  */
-import { createEntity, type CreateKind } from "@/api/entity-create";
-import { lookupPerformers } from "@/data/performer-links";
-import { lookupStudios } from "@/data/studio-links";
-import { lookupTags } from "@/data/tag-links";
+import { importEntity, type ImportWarning } from "@/api/entity-import";
+import { forgetPerformerLink } from "@/data/performer-links";
+import { forgetStudioLink } from "@/data/studio-links";
+import { forgetTagLink } from "@/data/tag-links";
+import type { EntityKind } from "@/features/entity/state/entity-state-api";
 import { t } from "@/lib/i18n";
 import { Button } from "@/native/stash";
 import { React } from "@/ui/react";
 import { pageActions } from "../../discover/context";
-import { forgetPerformerLink } from "@/data/performer-links";
-import { forgetStudioLink } from "@/data/studio-links";
-import { forgetTagLink } from "@/data/tag-links";
-import { importInput } from "./import-input";
 
-/** The page's own lookup, so "already there" is judged the way the page judges it. */
-async function existingId(
-  kind: CreateKind,
-  endpoint: string,
-  stashId: string
-): Promise<string | null> {
-  if (kind === "performer") {
-    const found = (await lookupPerformers(endpoint, [stashId])).get(stashId);
-    return found ? String(found.id) : null;
-  }
-  if (kind === "studio") {
-    const found = (await lookupStudios(endpoint, [stashId])).get(stashId);
-    return found ? String(found.id) : null;
-  }
-  const found = (await lookupTags(endpoint, [stashId])).get(stashId);
-  return found ? String(found.id) : null;
+const WARNING_REASONS: Record<string, string> = {
+  ambiguous_name: "dp.dl.warning.ambiguousName",
+  ambiguous_alias: "dp.dl.warning.ambiguousAlias",
+  alias_collision: "dp.dl.warning.aliasCollision",
+  name_exists: "dp.dl.warning.nameExists",
+  duplicate_alias: "dp.dl.warning.duplicateAlias",
+};
+
+/** Stash's own names for the three kinds the importer can skip. */
+const KIND_WORDS: Record<string, string> = {
+  performer: "Performer",
+  studio: "Studio",
+  tag: "Tag",
+};
+
+function warningText(warning: ImportWarning): string {
+  const key =
+    WARNING_REASONS[String(warning.reason ?? "")] ?? "dp.dl.warning.generic";
+  return t(key, {
+    kind: KIND_WORDS[String(warning.kind ?? "")] ?? String(warning.kind ?? ""),
+    name: String(warning.name ?? ""),
+    other: String(warning.other ?? ""),
+  });
 }
 
-function forget(kind: CreateKind, endpoint: string, stashId: string): void {
+function forget(kind: EntityKind, endpoint: string, stashId: string): void {
   if (kind === "performer") forgetPerformerLink(endpoint, stashId);
   else if (kind === "studio") forgetStudioLink(endpoint, stashId);
   else forgetTagLink(endpoint, stashId);
 }
 
 export function ImportEntityButton(props: {
-  kind: CreateKind;
+  kind: EntityKind;
   endpoint: string;
   stashId: string;
-  /** The source's profile, which the create input is built from. */
-  profile: Record<string, unknown>;
+  /** The source's name, for the importer's name/alias match. */
+  name?: string;
   /** The page re-reads the entity, which now has a local record. */
   onImported(localId: string): void;
 }): unknown {
@@ -73,25 +69,37 @@ export function ImportEntityButton(props: {
     setBusy(true);
     void (async () => {
       try {
-        const found = await existingId(
+        const result = await importEntity(
           props.kind,
           props.endpoint,
-          props.stashId
+          props.stashId,
+          props.name
         );
-        if (found) {
-          pageActions().toast(t("entity.importExists"));
+        if (result.id) {
           forget(props.kind, props.endpoint, props.stashId);
-          props.onImported(found);
+          props.onImported(result.id);
+          // A link added to an existing record is what this press was for:
+          // the page now has a local record, like a freshly created one.
+          pageActions().toast(
+            t(
+              result.created || result.linked
+                ? "entity.imported"
+                : "entity.importExists"
+            )
+          );
           return;
         }
-
-        const id = await createEntity(
-          props.kind,
-          importInput(props.kind, props.profile, props.endpoint, props.stashId)
+        const warning = result.warnings[0];
+        pageActions().toast(
+          warning
+            ? warningText(warning)
+            : t("dp.dl.warning.generic", {
+                kind: KIND_WORDS[props.kind] ?? props.kind,
+                name: "",
+                other: "",
+              }),
+          { variant: "warning" }
         );
-        forget(props.kind, props.endpoint, props.stashId);
-        pageActions().toast(t("entity.imported"));
-        props.onImported(id);
       } catch (error) {
         const message = String((error as Error)?.message ?? error);
         pageActions().toast(message, { variant: "danger" });

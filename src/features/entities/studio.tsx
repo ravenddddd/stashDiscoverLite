@@ -208,7 +208,7 @@ export function StudioFilterView(): unknown {
             kind="studio"
             endpoint={endpoint}
             stashId={wantedId}
-            profile={profile as unknown as Record<string, unknown>}
+            name={profile?.name}
             onImported={() => setImportVersion((v) => v + 1)}
           />
         ) : null
