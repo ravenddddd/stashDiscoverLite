@@ -10,13 +10,22 @@
  */
 import { pluginErrorMessage, runPluginOp } from "@/api/plugin-op";
 import { type DownloadRow } from "@/api/downloads";
+import { DISCOVER_PATH } from "@/constants";
 import {
   downloadProfiles,
   resolveDownloadProfile,
 } from "@/config/download-profiles";
 import { relativeAge } from "@/lib/dates";
 import { t } from "@/lib/i18n";
-import { Badge, Button, Icon, faDownload, faLink } from "@/native/stash";
+import { appUrl } from "@/lib/url";
+import {
+  Badge,
+  Button,
+  Icon,
+  Spinner,
+  faDownload,
+  faLink,
+} from "@/native/stash";
 import copyTextToClipboard from "copy-text-to-clipboard";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
@@ -135,13 +144,31 @@ function PushButton(props: {
   const onClick = () => push();
 
   // One download per scene: a live row locks the push, while search, copy and
-  // the source link keep working.
+  // the source link keep working. The status becomes a button to the downloads
+  // page; it spins while the download or import is actually running.
   if (props.download && !RETRYABLE_DOWNLOAD.has(props.download.status)) {
-    const locked = t(lockedLabelKey(props.download.status));
+    const status = props.download.status;
+    const locked = t(lockedLabelKey(status));
+    const busy = status === "downloading" || status === "importing";
     return (
-      <Badge variant="secondary" className="sdl-push-locked" title={locked}>
-        {locked}
-      </Badge>
+      <Tip label={locked}>
+        <Button
+          size="sm"
+          variant="secondary"
+          className="sdl-push-locked"
+          aria-label={locked}
+          onClick={() => {
+            // The downloads view is its own page; the dialog goes with it.
+            window.location.assign(appUrl(`${DISCOVER_PATH}/downloads`));
+          }}
+        >
+          {busy ? (
+            <Spinner animation="border" size="sm" role="status" />
+          ) : (
+            <Icon icon={faDownload} />
+          )}
+        </Button>
+      </Tip>
     );
   }
 

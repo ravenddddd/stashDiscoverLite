@@ -965,9 +965,10 @@ describe("the push lock", () => {
 
     const locked = document.querySelector(".sdl-push-locked");
     expect(locked).not.toBeNull();
-    // English catalog: the row says where the download is, and there is no
-    // push button to press.
-    expect(locked?.textContent).toBe("Downloading");
+    // The row's status is a button: its tip/aria-label names the state, and a
+    // running download spins. Pressing it opens the downloads page.
+    expect(locked?.getAttribute("aria-label")).toBe("Downloading");
+    expect(locked?.querySelector(".spinner-border")).not.toBeNull();
     const push = [
       ...document.querySelectorAll(".sdl-search-item-actions button"),
     ].find((node) => node.getAttribute("title") === "Push to DL");
