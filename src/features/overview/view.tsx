@@ -31,8 +31,6 @@ import { errText } from "@/lib/errors";
 import { StatePanel } from "@/ui/scene-list/state";
 import { subLatest } from "@/ui/sub-latest";
 
-// ─── Small pieces ─────────────────────────────────────────────────────────
-
 function Section(props: {
   mod: string;
   title: string;
@@ -105,8 +103,6 @@ function EmptyBody(props: { message: string }): unknown {
     </div>
   );
 }
-
-// ─── The modules ──────────────────────────────────────────────────────────
 
 /** The subscription feed, as the scene module reads it. */
 interface SubscribedData {
@@ -524,5 +520,3 @@ function retryDataset(key: string): void {
   (state.err as Record<string, unknown>)[key] = null;
   pageActions().ensureData([key]);
 }
-
-// ─── Co-stars and trending performers ─────────────────────────────────────

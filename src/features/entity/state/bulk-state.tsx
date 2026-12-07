@@ -79,8 +79,6 @@ interface Mounted {
 
 const mounted = new Map<EntityKind, Mounted>();
 
-// ──────────────────────────────── The row ────────────────────────────────
-
 /** The dropdown's one removal-like option: it deletes the key, not a value. */
 const REMOVE = "remove";
 
@@ -189,8 +187,6 @@ function StateBulkRow(): unknown {
   );
 }
 
-// ─────────────────────────── The dialog's presence ───────────────────────
-
 function mountRow(spec: DialogSpec, dialog: Element): void {
   const form = dialog.querySelector("form");
   if (!form) return;
@@ -246,8 +242,6 @@ function scan(): void {
     }
   }
 }
-
-// ─────────────────────────────── The link ────────────────────────────────
 
 let linkInstalled = false;
 
@@ -371,8 +365,6 @@ function installBulkLink(): void {
   client.setLink(Link.from([interceptor, previous]));
   linkInstalled = true;
 }
-
-// ──────────────────────────────── Startup ────────────────────────────────
 
 let observer: MutationObserver | null = null;
 

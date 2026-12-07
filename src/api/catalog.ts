@@ -445,8 +445,6 @@ export async function refreshBoxScene(input: {
   return result?.scene ?? null;
 }
 
-// ─── Decisions: ignored / wanted ──────────────────────────────────────────
-
 export type DecisionKind = "ignored" | "wanted";
 
 export interface Decision {
@@ -488,8 +486,6 @@ export async function decisionClear(
     payload: { kind, endpoint, scene_id: sceneId },
   });
 }
-
-// ─── Scheduling ───────────────────────────────────────────────────────────
 
 export interface SyncStatus {
   /** The subscription feed is older than its window. */

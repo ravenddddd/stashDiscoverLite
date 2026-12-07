@@ -87,9 +87,6 @@ GENDERS = {
 }
 
 
-# ─── Paths ────────────────────────────────────────────────────────────────
-
-
 def _split_key(scene_key):
     at = str(scene_key or "").rfind(":")
     if at <= 0:
@@ -169,9 +166,6 @@ def library_path(path, stashes):
         ):
             return text
     return ""
-
-
-# ─── Media ────────────────────────────────────────────────────────────────
 
 
 def _config_node(stash, query):
@@ -299,9 +293,6 @@ def pick_main(entries, expected):
     if not pool:
         return None, "no match"
     return None, "no match ({} candidates)".format(len(pool))
-
-
-# ─── Scanning ─────────────────────────────────────────────────────────────
 
 
 # Flags the category's `defaults` type does not expose: `imagePhashes` is in
@@ -437,9 +428,6 @@ def scene_for(scenes, paths):
             if _norm_path(item.get("path")) in wanted:
                 return scene
     return None
-
-
-# ─── Metadata ─────────────────────────────────────────────────────────────
 
 
 def _first_url(images):
@@ -1170,9 +1158,6 @@ def apply_metadata(conn, stash, access, scene, box, endpoint, options, plugin_di
         {"input": payload},
     )
     return warnings
-
-
-# ─── Running one import ───────────────────────────────────────────────────
 
 
 def _fail(conn, scene_key, reason):

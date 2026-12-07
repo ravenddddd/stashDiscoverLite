@@ -141,9 +141,6 @@ def record(
         return
 
 
-# ─── reads, for the settings page ───────────────────────────────────────────
-
-
 def _window(conn, since, until):
     """One window's totals; both ends are inclusive milliseconds."""
     row = conn.execute(

@@ -740,8 +740,6 @@ export async function scanLatest(): Promise<void> {
   }
 }
 
-// ─── View actions ─────────────────────────────────────────────────────────
-
 /**
  * The toolbar's tri-state cycle: normal → wanted → ignored → normal.
  *

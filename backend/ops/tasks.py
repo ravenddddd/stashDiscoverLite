@@ -476,7 +476,6 @@ def trailer(conn, ctx):
 # The tasks the manifest declares, by the name `runPluginTask` passes. Kept as
 # a constant so a test can hold it to the manifest's list.
 
-# ─── ClearFields: remove the state field this plugin wrote ──────────────────
 
 # The only custom field the plugin writes: performer/studio/tag carry
 # `subscribed` or `ignored`, and nothing else is ours.

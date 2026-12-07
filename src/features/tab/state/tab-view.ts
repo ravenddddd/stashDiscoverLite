@@ -146,8 +146,6 @@ export function publishTabView(
   useTabView.getState().publish(patch);
 }
 
-// ─── Handlers the DOM side still owns ─────────────────────────────────────
-
 export interface TabViewHandlers {
   /** A card was clicked; the scene dialog opens it. */
   onCard(item: unknown): void;

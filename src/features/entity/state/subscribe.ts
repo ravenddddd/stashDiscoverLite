@@ -112,8 +112,6 @@ function mount(parent: Element, node: unknown): Root | null {
   return root;
 }
 
-// ───────────────────────────── The buttons ─────────────────────────────
-
 let switchRoot: Root | null = null;
 let switchNode: HTMLElement | null = null;
 let switchFor = "";
@@ -191,8 +189,6 @@ function updateSwitch(): void {
   if (switchRoot) switchRoot.render(node);
   else switchRoot = mount(switchNode, node);
 }
-
-// ────────────────────── The "open in Discover" button ──────────────────────
 
 /**
  * The entity's links to its sources, so the button can name one.
@@ -303,8 +299,6 @@ function updateDiscoverButton(): void {
   }
   if (discoverNode.parentElement !== row) row.appendChild(discoverNode);
 }
-
-// ──────────────────────────── The card mark ────────────────────────────
 
 /** The mark on a card whose entity has a state. */
 function Mark(props: { state: EntityState }): unknown {
@@ -477,8 +471,6 @@ function sweepCards(): void {
     addMark(row, key, state, [rule, row]);
   }
 }
-
-// ───────────────────────────── Watching ─────────────────────────────
 
 let frame: number | null = null;
 let sweep: ReturnType<typeof setTimeout> | null = null;

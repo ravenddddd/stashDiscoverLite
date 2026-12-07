@@ -134,7 +134,6 @@ export const pageState: PageState = {
   },
 };
 
-// ─── The page's change signal ─────────────────────────────────────────────
 // The data layer writes this object directly, so React cannot own it as
 // component state. A version counter plus a listener set is enough for
 // `useSyncExternalStore`: every write the page must paint ends with

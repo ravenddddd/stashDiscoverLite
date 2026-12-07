@@ -223,8 +223,6 @@ function ViewHost(): unknown {
   );
 }
 
-// ─── Page start and navigation ────────────────────────────────────────────
-
 /** The last location the page looked at, so the poller can tell it changed. */
 let locSeen: string | null = null;
 

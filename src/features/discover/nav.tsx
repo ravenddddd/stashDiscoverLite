@@ -60,7 +60,6 @@ export function installDiscoverEntry(): void {
     (Api.libraries.ReactRouterDOM.NavLink as AnyComponent | undefined) ??
     NotRendered;
 
-  // ── The native "menu item" switch (2026-10-30, following binge) ─────
   // Stash's MainNavbar only renders the *built-in* entries listed in
   // interface.menuItems; a plugin entry never renders itself. To make ours
   // selectable like a built-in, two things are needed:

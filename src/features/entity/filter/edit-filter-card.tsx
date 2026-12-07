@@ -145,8 +145,6 @@ export function registerStateCriterionOption(filter: ListFilterModel): void {
   });
 }
 
-// ────────────────────────────── The card's value ─────────────────────────
-
 /**
  * What the card holds — one value for the whole dialog, because there is one
  * card and one chip. A store rather than React state so the chip (a DOM node
@@ -232,8 +230,6 @@ function flushApply(): void {
   };
   tick();
 }
-
-// ──────────────────────────────── The card ───────────────────────────────
 
 /**
  * The card: the two values, a chosen one first, in Stash's own
@@ -323,8 +319,6 @@ function dropCard(): void {
   card = null;
   selection = EMPTY_SELECTION;
 }
-
-// ──────────────────────────────── The chip ───────────────────────────────
 
 function buildChip(label: string): HTMLElement {
   const chip = document.createElement("span");
@@ -416,8 +410,6 @@ function syncChip(): void {
   const text = chip.querySelector(".sdl-state-chip-label");
   if (text && text.textContent !== label) text.textContent = label;
 }
-
-// ──────────────────────────────── Watching ───────────────────────────────
 
 function onDocumentClick(event: Event): void {
   const target = event.target as Element | null;
