@@ -271,6 +271,27 @@ describe("relabelStateTags", () => {
     expect(isStateChip(worded)).toBe(true);
   });
 
+  it("can be scoped to one row, leaving the rest for the model patch", () => {
+    document.body.innerHTML =
+      '<ul class="filter-tags" id="inside"></ul>' +
+      '<ul class="filter-tags" id="outside"></ul>';
+    const inside = tag(
+      `${STATE_FIELD} (custom field) 是 subscribed`,
+      "#inside"
+    );
+    const outside = tag(
+      `${STATE_FIELD} (custom field) 是 subscribed`,
+      "#outside"
+    );
+
+    relabelStateTags(document.querySelector("#inside") ?? document);
+
+    expect(inside.firstChild?.nodeValue).toBe("状态 是 订阅");
+    expect(outside.firstChild?.nodeValue).toBe(
+      `${STATE_FIELD} (custom field) 是 subscribed `
+    );
+  });
+
   it("leaves a chip that is not about this field alone", () => {
     document.body.innerHTML = '<ul class="filter-tags"></ul>';
     const other = tag("plugin.other.field (custom field) 是 x");

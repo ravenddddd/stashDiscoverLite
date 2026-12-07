@@ -131,7 +131,9 @@ export function isStateChip(tag: Element): boolean {
 }
 
 /**
- * Re-words every chip that describes this field, in every row on the page.
+ * Re-words every chip that describes this field, in every row on the page, or
+ * only under `root` when the caller has a narrower scope (the edit-filters
+ * dialog's own rows).
  *
  * Both ways of recognising one are needed, and the second is not a fallback for
  * an absent mark — it is what a **reused** chip looks like. Stash re-renders
@@ -140,8 +142,8 @@ export function isStateChip(tag: Element): boolean {
  * the old wording. Treating that as "not ours" left the chip raw until the next
  * page load.
  */
-export function relabelStateTags(): void {
-  const tags = document.querySelectorAll<HTMLElement>(TAG_SELECTOR);
+export function relabelStateTags(root: ParentNode = document): void {
+  const tags = root.querySelectorAll<HTMLElement>(TAG_SELECTOR);
   for (const tag of tags) {
     const text = tagText(tag);
     if (!text) continue;

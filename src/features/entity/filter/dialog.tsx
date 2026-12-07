@@ -134,8 +134,10 @@ export function registerStateCriterionOption(filter: ListFilterModel): void {
   const existing = options.find((one) => one.type === STATE_CRITERION_TYPE);
   if (existing) {
     // A language change re-renders the list, and the title is the search
-    // term: keep both in the language on screen.
-    existing.messageID = cardTitle();
+    // term: keep both in the language on screen. Touching the option only
+    // when the word changed keeps a plain render from rewriting Stash's table.
+    const title = cardTitle();
+    if (existing.messageID !== title) existing.messageID = title;
     return;
   }
   options.push({
@@ -458,7 +460,7 @@ function scan(): void {
   // Stash's own card reports the dialog's working copy, which this plugin
   // cannot read — but its text says which values, so it is worded from the
   // text itself.
-  relabelStateTags();
+  relabelStateTags(dialog);
   markCardHeader(cardElement);
   // React can replace the card body's children when the card is expanded or
   // collapsed; a slot it dropped is mounted again rather than left unfilled.
@@ -474,11 +476,21 @@ function currentSelection(): StateSelection {
 }
 
 let observer: MutationObserver | null = null;
+let scanTimer: number | null = null;
+
+/** One scan per task, however many mutations landed in it. */
+function scheduleScan(): void {
+  if (scanTimer !== null) return;
+  scanTimer = window.setTimeout(() => {
+    scanTimer = null;
+    scan();
+  }, 0);
+}
 
 export function installEditFilterCard(): void {
   if (typeof window === "undefined" || observer) return;
   document.addEventListener("click", onDocumentClick, true);
-  observer = new MutationObserver(scan);
+  observer = new MutationObserver(scheduleScan);
   observer.observe(document.body ?? document.documentElement, {
     childList: true,
     subtree: true,
