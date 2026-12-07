@@ -24,6 +24,11 @@ import {
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
 import {
+  ownedShape,
+  releasedShape,
+  sceneStateShape,
+} from "@/features/filter/quick";
+import {
   DATE_DESC,
   randomSeed,
   sortFromSearch,
@@ -152,10 +157,22 @@ export async function loadMissingScenes(): Promise<void> {
     film = seedSceneCriteria(film, defaults);
     _state.criteria = film.criteriaQueryParams();
     const read = readSceneCriteria(film, defaults, true);
-    _state.releasedOnly = !read.includeUpcoming;
-    _state.sceneState = read.sceneState;
+    // A first paint with a criterion the quick control cannot draw shows the
+    // settings' default; a representable one is the list's own truth.
+    const released = releasedShape(film);
+    const owned = ownedShape(film);
+    const state = sceneStateShape(film, defaults.sceneState, true);
+    _state.releasedOnly = released.representable
+      ? released.value
+      : !defaults.includeUpcoming;
+    _state.releasedFrozen = !released.representable;
+    _state.includeOwned = owned.representable
+      ? owned.value
+      : defaults.showOwned;
+    _state.ownedFrozen = !owned.representable;
+    _state.sceneState = state.representable ? state.value : defaults.sceneState;
+    _state.sceneStateFrozen = !state.representable;
     _state.cacheOnly = read.cacheOnly;
-    _state.includeOwned = read.includeOwned;
     // The address carries the criteria once they are seeded; a reload or a
     // shared link then opens the same list.
     if (_state.tabActive) syncPageUrl();
@@ -515,6 +532,7 @@ export function syncSceneStateFromCriteria(): void {
   // A deep link that names no criteria is a fresh list: the saved defaults
   // answer. Only an address with criteria (or the cleared marker) is the
   // reader's own, and there an absent entry is the widest answer.
+  const seeded = criteriaSeeded(_state.criteria);
   const read = readSceneCriteria(
     film,
     {
@@ -522,12 +540,20 @@ export function syncSceneStateFromCriteria(): void {
       sceneState: _state.sceneState,
       showOwned: _state.includeOwned,
     },
-    criteriaSeeded(_state.criteria)
+    seeded
   );
-  _state.releasedOnly = !read.includeUpcoming;
-  _state.sceneState = read.sceneState;
+  // A shape the control cannot draw keeps the last value it drew (the state
+  // field) and only marks itself frozen; a drawable one replaces it.
+  const released = releasedShape(film);
+  const owned = ownedShape(film);
+  const state = sceneStateShape(film, _state.sceneState ?? "normal", seeded);
+  if (released.representable) _state.releasedOnly = released.value;
+  _state.releasedFrozen = !released.representable;
+  if (owned.representable) _state.includeOwned = owned.value;
+  _state.ownedFrozen = !owned.representable;
+  if (state.representable) _state.sceneState = state.value;
+  _state.sceneStateFrozen = !state.representable;
   _state.cacheOnly = read.cacheOnly;
-  _state.includeOwned = read.includeOwned;
 }
 
 /** Rewrite the list's window/state/cache criteria, keeping the dialog's. */
@@ -549,7 +575,10 @@ function writeSceneCriteria(
  * page 1 and the address follows.
  */
 export async function setIncludeOwned(value: boolean): Promise<void> {
-  if (_state.includeOwned === value) return;
+  // A frozen switch shows a remembered value; pressing it writes that value
+  // even when the scalar already matches, which repairs the criterion.
+  if (!_state.ownedFrozen && _state.includeOwned === value) return;
+  _state.ownedFrozen = false;
   const model = setLibraryIncludeOwned(
     filterFromPage({ criteria: _state.criteria }, FilmListFilterOptions),
     value
@@ -569,7 +598,10 @@ export async function setIncludeOwned(value: boolean): Promise<void> {
 }
 
 export async function setReleasedOnly(value: boolean): Promise<void> {
-  if (_state.releasedOnly === value) return;
+  // A frozen switch shows a remembered value; pressing it writes that value
+  // even when the scalar already matches, which repairs the criterion.
+  if (!_state.releasedFrozen && _state.releasedOnly === value) return;
+  _state.releasedFrozen = false;
   _state.releasedOnly = value;
   // The toolbar toggle is the page layer: it rewrites the `released`
   // criterion and is forgotten with the page.
@@ -629,25 +661,9 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
   const page = filterToPage(next);
   _state.criteria = page.criteria;
   _state.searchQuery = page.search;
-  // The toolbar draws the three choices back off the criteria; the criteria
-  // stay the request's source of truth (see `tabCriteria`).
-  const film = filterFromPage(
-    { criteria: page.criteria },
-    FilmListFilterOptions
-  );
-  const read = readSceneCriteria(
-    film,
-    {
-      includeUpcoming: false,
-      sceneState: _state.sceneState,
-      showOwned: _state.includeOwned,
-    },
-    true
-  );
-  _state.releasedOnly = !read.includeUpcoming;
-  _state.sceneState = read.sceneState;
-  _state.cacheOnly = read.cacheOnly;
-  _state.includeOwned = read.includeOwned;
+  // The toolbar draws the three choices back off the criteria; a shape the
+  // quick control cannot draw keeps its previous value (see the sync).
+  syncSceneStateFromCriteria();
   _state.currentPage = 1;
   syncPageUrl();
   requestTabRepaint();
@@ -749,7 +765,10 @@ export async function scanLatest(): Promise<void> {
  * query — a page of the old list filtered here would be a lie about counts.
  */
 export async function setSceneState(next: SceneStateFilter): Promise<void> {
-  if (_state.sceneState === next) return;
+  // A frozen button shows a remembered state; pressing it writes that state
+  // even when the scalar already matches, which repairs the criterion.
+  if (!_state.sceneStateFrozen && _state.sceneState === next) return;
+  _state.sceneStateFrozen = false;
   // An explicit page value, even when it happens to equal the session pick or
   // the default: the address is the layer the click belongs to.
   _state.sceneState = next;

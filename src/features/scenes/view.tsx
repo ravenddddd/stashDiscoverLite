@@ -38,14 +38,18 @@ import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import {
-  includeOwnedOf,
   setIncludeOwned,
   setReleasedValues,
   setSceneStateValues,
 } from "@/features/filter/criteria";
 import {
+  ownedShape,
+  releasedShape,
+  sceneStateShape,
+  useQuickValue,
+} from "@/features/filter/quick";
+import {
   criteriaSeeded,
-  readSceneCriteria,
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
 import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
@@ -146,24 +150,8 @@ function SceneFeedList(props: {
   };
 
   // The window and the scene state are criteria on these lists; the session
-  // pick and the setting only seed a list that has none yet. A model over
-  // the address is enough to read them before the full one is built.
-  const addressModel = filterFromPage(
-    { criteria: state.criteria },
-    FilmListFilterOptions
-  );
-  // The list's own answers. Only an explicit released-only set hides the
-  // pre-orders; once the criteria are the list's own, an absent window is
-  // both ends and an absent state is every state, the way the server reads
-  // it. A list that names none opens from the saved answers.
+  // pick and the setting only seed a list that has none yet.
   const seeded = criteriaSeeded(state.criteria, window.location.search);
-  const read = readSceneCriteria(addressModel, defaults, seeded);
-  const releasedOnly =
-    (read.released?.length ?? 0) > 0 && !read.released?.includes("upcoming");
-  const listIncludeUpcoming = read.includeUpcoming;
-  // Null means the list applies no state filter; the toolbar then offers no
-  // state button rather than claiming the saved setting.
-  const quickSceneState = read.sceneState;
 
   // The scene dialog's page edges: the shared list shell registers them, and
   // finds the cards through this ref (see `ui/scene-list`).
@@ -236,6 +224,21 @@ function SceneFeedList(props: {
     },
     FilmListFilterOptions
   );
+  // The quick controls draw one value each; a criterion the dialog has in a
+  // shape they cannot draw freezes them until a press writes the shown value.
+  const released = useQuickValue(
+    releasedShape(filterModel),
+    !defaults.includeUpcoming
+  );
+  const stateQuick = useQuickValue(
+    sceneStateShape(filterModel, defaults.sceneState, seeded),
+    defaults.sceneState
+  );
+  const owned = useQuickValue(ownedShape(filterModel), defaults.showOwned);
+  const releasedOnly = released.value;
+  // Null means the list applies no state filter; the toolbar then offers no
+  // state button rather than claiming the saved setting.
+  const quickSceneState = stateQuick.value;
   // The saved preferences are the opening filter: seed a list whose address
   // names no criteria, once per mode. An address that names criteria (a back
   // step, an edited link) keeps its own, including the page it opens on; a
@@ -355,13 +358,7 @@ function SceneFeedList(props: {
   // box, and the one window the term answered. It shares this view's mode
   // switching, cards, dialog edges and address, not the list readings above.
   if (props.view === "search") {
-    return (
-      <SearchPane
-        modeTabs={modeTabs}
-        includeUpcoming={listIncludeUpcoming}
-        sceneState={quickSceneState ?? defaults.sceneState}
-      />
-    );
+    return <SearchPane modeTabs={modeTabs} />;
   }
 
   return (
@@ -405,16 +402,19 @@ function SceneFeedList(props: {
             // the pre-orders it can carry, so the toggle means the same here.
             showReleased
             releasedOnly={releasedOnly}
+            releasedFrozen={released.frozen}
             onReleasedOnly={(only) =>
               applyFilter(
                 setReleasedValues(filterModel, only ? ["released"] : [])
               )
             }
-            includeOwned={includeOwnedOf(filterModel)}
+            includeOwned={owned.value}
+            includeOwnedFrozen={owned.frozen}
             onIncludeOwned={(on) =>
               applyFilter(setIncludeOwned(filterModel, on))
             }
             sceneState={quickSceneState ?? undefined}
+            sceneStateFrozen={stateQuick.frozen}
             onSceneState={(next) =>
               applyFilter(setSceneStateValues(filterModel, [next]))
             }

@@ -37,13 +37,17 @@ function FilterToggle(props: {
   icon: unknown;
   label: string;
   pressed: boolean;
+  /** The criterion is not a shape this switch can draw; press applies it. */
+  frozen?: boolean;
   onClick(): void;
 }): unknown {
   return (
     <OverlayTrigger overlay={<Tooltip id={props.id}>{props.label}</Tooltip>}>
       <Button
         variant={props.pressed ? "primary" : "secondary"}
-        className="sdl-toggle-btn"
+        className={
+          "sdl-toggle-btn" + (props.frozen ? " sdl-toggle-frozen" : "")
+        }
         {...{ [props.dataAttr]: "" }}
         aria-pressed={props.pressed}
         aria-label={props.label}
@@ -100,9 +104,13 @@ export function FilteredToolbar(props: {
   /** Hide the released switch (a surface that is not date-windowed). */
   showReleased?: boolean;
   releasedOnly: boolean;
+  /** The criterion holds a shape the switch cannot draw. */
+  releasedFrozen?: boolean;
   onReleasedOnly(on: boolean): void;
   /** Whether scenes the library already owns are in the list. */
   includeOwned?: boolean;
+  /** The criterion holds a shape the switch cannot draw. */
+  includeOwnedFrozen?: boolean;
   onIncludeOwned?(on: boolean): void;
   /** A surface-specific control, e.g. the tab's "scan" button. */
   extra?: unknown;
@@ -119,6 +127,8 @@ export function FilteredToolbar(props: {
   filterButton?: unknown;
   /** The tri-state scene filter; null means no state filter is applied. */
   sceneState?: SceneStateFilter | null;
+  /** The criterion holds a shape the state button cannot draw. */
+  sceneStateFrozen?: boolean;
   onSceneState?(next: SceneStateFilter): void;
   /** The entity's source switch, drawn after the page size. */
   sourceSwitch?: unknown;
@@ -246,7 +256,12 @@ export function FilteredToolbar(props: {
           icon={faCalendarCheck}
           label={releasedLabel}
           pressed={props.releasedOnly}
-          onClick={() => props.onReleasedOnly(!props.releasedOnly)}
+          frozen={props.releasedFrozen}
+          onClick={() =>
+            props.onReleasedOnly(
+              props.releasedFrozen ? props.releasedOnly : !props.releasedOnly
+            )
+          }
         />
       )}
 
@@ -259,13 +274,21 @@ export function FilteredToolbar(props: {
           icon={faBox}
           label={ownedLabel}
           pressed={props.includeOwned === true}
-          onClick={() => props.onIncludeOwned?.(!props.includeOwned)}
+          frozen={props.includeOwnedFrozen}
+          onClick={() =>
+            props.onIncludeOwned?.(
+              props.includeOwnedFrozen
+                ? props.includeOwned === true
+                : !props.includeOwned
+            )
+          }
         />
       ) : null}
 
       {props.sceneState && props.onSceneState ? (
         <StateFilterButton
           state={props.sceneState}
+          frozen={props.sceneStateFrozen}
           onSelect={props.onSceneState}
         />
       ) : null}

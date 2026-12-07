@@ -203,6 +203,52 @@ describe("the search view", () => {
     );
   });
 
+  it("keeps the whole window and state set, not the one word the toolbar shows", () => {
+    setPageSize(10);
+    pageState.search = "query";
+    // A frozen quick control shows one word for each of these; the search
+    // window must still hold the rows the criteria name.
+    pageState.criteria = [
+      JSON.stringify({
+        type: "released",
+        modifier: "INCLUDES",
+        value: ["upcoming"],
+      }),
+      JSON.stringify({
+        type: "scene_state",
+        modifier: "INCLUDES",
+        value: ["wanted", "ignored"],
+      }),
+    ];
+    pageState.d = {
+      search: {
+        items: [
+          // Released rows are outside an upcoming-only window.
+          item(1),
+          item(2, { state: "wanted" }),
+          item(3, { state: "ignored" }),
+          // Both decided states survive, though the button shows one.
+          item(4, {
+            state: "wanted",
+            scene: { id: "4", title: "future", release_date: "2099-01-01" },
+          }),
+          item(5, {
+            state: "ignored",
+            scene: { id: "5", title: "later", release_date: "2099-01-01" },
+          }),
+        ],
+        total: 5,
+        source: { endpoint: "https://javstash.org/graphql" },
+      },
+    };
+
+    const content = renderTree(
+      React.createElement(SceneFeedView, { view: "search" })
+    ).container;
+
+    expect(cards(content)).toBe(2);
+  });
+
   it("pages the window it fetched", () => {
     setPageSize(2);
     pageState.search = "query";

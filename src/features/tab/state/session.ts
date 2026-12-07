@@ -67,12 +67,18 @@ export interface SessionState {
    * when the list applies no state filter and every state shows.
    */
   sceneState: SceneStateFilter | null;
+  /** The criteria hold a shape the state button cannot draw. */
+  sceneStateFrozen: boolean;
   /** Hide scenes that are not released yet (the toolbar toggle). */
   releasedOnly: boolean;
+  /** The criteria hold a shape the released switch cannot draw. */
+  releasedFrozen: boolean;
   /** Cache-only in use (config/list-preferences). */
   cacheOnly: boolean;
   /** The list includes scenes the library already owns. */
   includeOwned: boolean;
+  /** The criteria hold a shape the owned switch cannot draw. */
+  ownedFrozen: boolean;
   // sources
   queryBoxes: StashBox[];
   /** One source per tab, and every id that source links this entity to. */
@@ -132,9 +138,12 @@ export const sessionState: SessionState = {
   searchQuery: "",
   criteria: [],
   sceneState: "normal",
+  sceneStateFrozen: false,
   releasedOnly: true,
+  releasedFrozen: false,
   cacheOnly: false,
   includeOwned: false,
+  ownedFrozen: false,
   queryBoxes: [],
   boxStashIds: {},
   pageEndpoint: null,

@@ -529,7 +529,12 @@ def _where(payload):
         )
         params.append(today)
         params.extend(released)
-    if payload.get("missing_only") is True:
+    # A library criterion names the halves itself (missing / owned / both); a
+    # `missing_only` flag riding along is the older default. ANDing the two
+    # made an owned-only request ("NOT EXISTS" beside "EXISTS") match nothing,
+    # so the criterion wins when it is present.
+    library_named = isinstance(criteria_payload.get("library"), dict)
+    if payload.get("missing_only") is True and not library_named:
         clauses.append(
             "NOT EXISTS (SELECT 1 FROM owned_keys o WHERE o.key = s.stash_key)"
         )

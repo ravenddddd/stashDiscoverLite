@@ -20,6 +20,11 @@ beforeEach(() => {
   sessionState.performerId = null;
   sessionState.currentPage = 3;
   sessionState.sceneState = "normal";
+  sessionState.sceneStateFrozen = false;
+  sessionState.releasedOnly = true;
+  sessionState.releasedFrozen = false;
+  sessionState.includeOwned = true;
+  sessionState.ownedFrozen = false;
   sessionState.searchQuery = "";
   sessionState.zoom = 1;
 });
@@ -86,6 +91,82 @@ describe("seeding the window and the state", () => {
     expect(criterionValues("released")).toEqual(["upcoming"]);
     expect(criterionValues("scene_state")).toEqual(["wanted", "ignored"]);
     expect(criterionValues("cache")).toEqual(["cached"]);
+    // Neither shape is one the quick control can draw; each keeps the value
+    // it had until a press writes it back.
+    expect(sessionState.releasedFrozen).toBe(true);
+    expect(sessionState.sceneStateFrozen).toBe(true);
+    expect(sessionState.releasedOnly).toBe(true);
+    expect(sessionState.sceneState).toBe("normal");
+  });
+
+  it("unfreezes a criterion that is drawable again", () => {
+    sessionState.criteria = [
+      JSON.stringify({
+        type: "released",
+        value: ["upcoming"],
+        modifier: "INCLUDES",
+      }),
+      JSON.stringify({
+        type: "scene_state",
+        value: ["wanted", "ignored"],
+        modifier: "INCLUDES",
+      }),
+      JSON.stringify({
+        type: "library",
+        value: ["owned"],
+        modifier: "INCLUDES",
+      }),
+    ];
+    sessionState.releasedOnly = false;
+    sessionState.includeOwned = true;
+    syncSceneStateFromCriteria();
+    expect(sessionState.releasedFrozen).toBe(true);
+    expect(sessionState.sceneStateFrozen).toBe(true);
+    expect(sessionState.ownedFrozen).toBe(true);
+
+    sessionState.criteria = [
+      JSON.stringify({
+        type: "released",
+        value: ["released"],
+        modifier: "INCLUDES",
+      }),
+      JSON.stringify({
+        type: "scene_state",
+        value: ["wanted"],
+        modifier: "INCLUDES",
+      }),
+      JSON.stringify({
+        type: "library",
+        value: ["missing"],
+        modifier: "INCLUDES",
+      }),
+    ];
+    syncSceneStateFromCriteria();
+
+    expect(sessionState.releasedFrozen).toBe(false);
+    expect(sessionState.sceneStateFrozen).toBe(false);
+    expect(sessionState.ownedFrozen).toBe(false);
+    expect(sessionState.releasedOnly).toBe(true);
+    expect(sessionState.sceneState).toBe("wanted");
+    expect(sessionState.includeOwned).toBe(false);
+  });
+
+  it("repairs a frozen criterion when its button is pressed", async () => {
+    sessionState.criteria = [
+      JSON.stringify({
+        type: "scene_state",
+        value: ["wanted", "ignored"],
+        modifier: "INCLUDES",
+      }),
+    ];
+    syncSceneStateFromCriteria();
+    expect(sessionState.sceneStateFrozen).toBe(true);
+    expect(sessionState.sceneState).toBe("normal");
+
+    await setSceneState("normal");
+
+    expect(sessionState.sceneStateFrozen).toBe(false);
+    expect(criterionValues("scene_state")).toEqual(["normal"]);
   });
 
   it("fills only the entries an address does not name", () => {

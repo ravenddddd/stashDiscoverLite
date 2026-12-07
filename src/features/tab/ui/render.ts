@@ -18,6 +18,7 @@ import {
   isItemIgnored,
   knownPageCount,
   missingTotal,
+  sceneStateSet,
 } from "@/features/tab/data/sources";
 import { sessionState as _state } from "@/features/tab/state/session";
 import { publishTabView } from "@/features/tab/state/tab-view";
@@ -30,7 +31,8 @@ export function renderTabContent(): void {
   const pane = document.querySelector<HTMLElement>(".sdl-tab-pane");
   if (!pane) return;
 
-  const filtered = getFilteredMissing();
+  const states = sceneStateSet();
+  const filtered = getFilteredMissing(states);
   const total = missingTotal();
   // The page the read answered; the store paged it, so nothing is sliced here.
   const pageItems = filtered;
@@ -49,7 +51,9 @@ export function renderTabContent(): void {
     item: entry,
     view: buildSceneCardView(entry, {
       zoom: _state.zoom,
-      showIgnored: _state.sceneState === "ignored",
+      // The mark follows the criterion's set, not the toolbar's one word: a
+      // two-state selection still marks its ignored rows.
+      showIgnored: states?.has("ignored") === true,
       ignored: isItemIgnored(entry),
       owned: entry.state === "owned",
       decision: kindOf(
@@ -72,8 +76,11 @@ export function renderTabContent(): void {
       perPage: _state.perPage,
       zoom: _state.zoom,
       releasedOnly: _state.releasedOnly,
+      releasedFrozen: _state.releasedFrozen,
       includeOwned: _state.includeOwned,
+      ownedFrozen: _state.ownedFrozen,
       sceneState: _state.sceneState,
+      sceneStateFrozen: _state.sceneStateFrozen,
       sourceOptions: _state.sourceOptions,
       sourceEndpoint: _state.sourceEndpoint,
     },

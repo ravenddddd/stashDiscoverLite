@@ -35,6 +35,8 @@ export const STATE_LOOK: Record<
 
 export function StateFilterButton(props: {
   state: SceneStateFilter;
+  /** The criterion holds a shape this button cannot draw; press applies it. */
+  frozen?: boolean;
   onSelect(next: SceneStateFilter): void;
 }): unknown {
   const look = STATE_LOOK[props.state];
@@ -43,10 +45,16 @@ export function StateFilterButton(props: {
     <OverlayTrigger overlay={<Tooltip id="sdl-state-tooltip">{label}</Tooltip>}>
       <Button
         variant={look.variant}
-        className="sdl-toggle-btn"
+        className={
+          "sdl-toggle-btn" + (props.frozen ? " sdl-toggle-frozen" : "")
+        }
         data-sdl-state-toggle={props.state}
         aria-label={label}
-        onClick={() => props.onSelect(nextSceneState(props.state))}
+        onClick={() =>
+          props.onSelect(
+            props.frozen ? props.state : nextSceneState(props.state)
+          )
+        }
       >
         <Icon icon={look.icon} />
       </Button>

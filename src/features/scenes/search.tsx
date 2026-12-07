@@ -14,7 +14,11 @@
  * they mean on the other lists, so they are applied here too — over the window,
  * not as query conditions the source does not have.
  */
-import type { SceneStateFilter } from "@/config/scene-state";
+import {
+  defaultIncludeUpcoming,
+  defaultSceneState,
+} from "@/config/list-preferences";
+import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { localDateStr } from "@/lib/dates";
 import { t } from "@/lib/i18n";
@@ -23,6 +27,16 @@ import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { React } from "@/ui/react";
 import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
 import { pageActions } from "@/features/discover/context";
+import { criterionValuesOf } from "@/features/filter/criteria";
+import { filterFromPage } from "@/features/filter/host";
+import type { ListFilterModel } from "@/native/filter/filter";
+import {
+  releasedShape,
+  sceneStateShape,
+  useQuickValue,
+} from "@/features/filter/quick";
+import { criteriaSeeded } from "@/features/filter/scene-criteria";
+import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import type { SourceSearchResult } from "./data";
 import { DiscoverSceneCard, type SceneItem } from "@/features/scene-card";
 import {
@@ -35,28 +49,72 @@ import { SceneSourceSwitch } from "@/features/discover/ui/scene-source-switch";
 import { errText } from "@/lib/errors";
 import { StatePanel } from "@/ui/scene-list/state";
 
-/** A card's release date is on or before today (+ any date at all). */
-function releasedOk(item: SceneItem, includeUpcoming: boolean): boolean {
-  if (includeUpcoming) return true;
-  const date = String(
-    (item.scene as { release_date?: string } | undefined)?.release_date ?? ""
-  );
-  return !!date && date <= localDateStr(new Date());
+/** The release window's values this filter knows; anything else is both ends. */
+function releaseWindowValues(values: readonly string[]): string[] {
+  return values.filter((value) => value === "released" || value === "upcoming");
 }
 
 /**
- * The tri-state filter, over the window's cards.
+ * A card is inside the released window the criterion names.
  *
- * The store answers it server-side for the lists; a source
- * search carries no such condition, and the decision is the plugin's own, so
- * it is applied to the rows in hand. `normal` drops both intentions, ignored
- * included — the other lists hide ignored rows by default too.
+ * An empty window (or one naming both ends) keeps every row; one end keeps
+ * the rows of that side, a row without a date counting as upcoming the way
+ * the store reads it.
  */
-function stateOk(item: SceneItem, filter: SceneStateFilter): boolean {
+function releasedOk(item: SceneItem, values: readonly string[]): boolean {
+  const wanted = releaseWindowValues(values);
+  if (!wanted.length) return true;
+  if (wanted.includes("released") && wanted.includes("upcoming")) return true;
+  const date = String(
+    (item.scene as { release_date?: string } | undefined)?.release_date ?? ""
+  );
+  const upcoming = !date || date > localDateStr(new Date());
+  return upcoming ? wanted.includes("upcoming") : wanted.includes("released");
+}
+
+/**
+ * The decision filter, over the window's cards.
+ *
+ * The criterion names a set of states; a row whose state is neither wanted
+ * nor ignored is normal. An unnamed (or unrecognised) set is every state,
+ * which is what the server answers too.
+ */
+function stateOk(item: SceneItem, states: readonly string[] | null): boolean {
+  if (!states) return true;
+  const named = states.filter(
+    (value) => value === "normal" || value === "wanted" || value === "ignored"
+  );
+  if (!named.length) return true;
   const value = String((item as { state?: string }).state ?? "none");
-  if (filter === "wanted") return value === "wanted";
-  if (filter === "ignored") return value === "ignored";
-  return value !== "wanted" && value !== "ignored";
+  const kind =
+    value === "wanted" ? "wanted" : value === "ignored" ? "ignored" : "normal";
+  return named.includes(kind);
+}
+
+/**
+ * The release window the criteria name, or the saved answer a fresh list
+ * opens with (the lists seed their own window; before that the setting is
+ * what their read uses).
+ */
+function releaseWindowOf(
+  filter: ListFilterModel,
+  settings: Record<string, unknown>,
+  seeded: boolean
+): string[] {
+  const values = criterionValuesOf(filter, "released") ?? [];
+  if (values.length) return values;
+  return !seeded && !defaultIncludeUpcoming(settings) ? ["released"] : [];
+}
+
+/** The decision states the criteria name; null is every state. */
+function sceneStatesOf(
+  filter: ListFilterModel,
+  settings: Record<string, unknown>,
+  seeded: boolean
+): string[] | null {
+  const values = criterionValuesOf(filter, "scene_state") ?? [];
+  if (values.length) return values;
+  return seeded ? null : [defaultSceneState(settings)];
 }
 
 /** "The source has N · this window holds M · the filters leave K". */
@@ -71,19 +129,37 @@ function summaryText(total: number, fetched: number, shown: number): string {
 export function SearchPane(props: {
   /** The mode row, which stays on screen whatever the list is doing. */
   modeTabs: unknown;
-  includeUpcoming: boolean;
-  sceneState: SceneStateFilter;
 }): unknown {
   const data = state.d.search as SourceSearchResult | undefined;
   const error = (state.err as Record<string, unknown>).search;
   const busy = state.loading.search === true;
+  // The toolbar's quick controls draw one value each; the filters below still
+  // apply the criterion the address names.
+  const filterModel = filterFromPage(
+    { criteria: state.criteria },
+    FilmListFilterOptions
+  );
+  const settings = pluginSettingsSnapshot() ?? {};
+  const seeded = criteriaSeeded(state.criteria, window.location.search);
+  const released = useQuickValue(
+    releasedShape(filterModel),
+    !defaultIncludeUpcoming(settings)
+  );
+  const stateQuick = useQuickValue(
+    sceneStateShape(filterModel, defaultSceneState(settings), seeded),
+    defaultSceneState(settings)
+  );
 
   const perPage = pageSize();
   const choice = { key: state.sortKey, dir: state.sortDir };
   const rows = (data?.items ?? []) as unknown as SceneItem[];
+  // The window and the state the list is held to are the criteria's sets,
+  // not the toolbar's one-word view of them: an upcoming-only window or a
+  // two-state selection must keep every row it names.
+  const releasedWindow = releaseWindowOf(filterModel, settings, seeded);
+  const sceneStates = sceneStatesOf(filterModel, settings, seeded);
   const filtered = rows.filter(
-    (item) =>
-      releasedOk(item, props.includeUpcoming) && stateOk(item, props.sceneState)
+    (item) => releasedOk(item, releasedWindow) && stateOk(item, sceneStates)
   );
   const sorted = sortItems(filtered, choice, (item) =>
     markedAt(
@@ -147,9 +223,11 @@ export function SearchPane(props: {
       // decisions are the only filters that mean anything here; cache-only
       // and the list source switch are not offered.
       showReleased
-      releasedOnly={!props.includeUpcoming}
+      releasedOnly={released.value}
+      releasedFrozen={released.frozen}
       onReleasedOnly={(on) => pageActions().setIncludeUpcoming?.(!on)}
-      sceneState={props.sceneState}
+      sceneState={stateQuick.value ?? undefined}
+      sceneStateFrozen={stateQuick.frozen}
       onSceneState={(next) => pageActions().setSceneState?.(next)}
       status={summary}
       sourceSwitch={<SceneSourceSwitch />}

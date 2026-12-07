@@ -532,12 +532,10 @@ export function EntitySceneTabs(props: {
       page={page}
       error={error}
       onPage={(next) => props.onPage(which, next)}
-      releasedOnly={!props.includeUpcoming}
       onReleasedOnly={(releasedOnly) => {
         // The page layer: the address carries it, the shell re-reads with it.
         pageActions().setIncludeUpcoming?.(!releasedOnly);
       }}
-      sceneState={props.sceneState}
       onSceneState={(next) => pageActions().setSceneState?.(next)}
       sourceSwitch={props.sourceSwitch}
     />

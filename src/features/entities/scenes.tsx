@@ -13,12 +13,25 @@
  */
 import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
 import type { SceneStateFilter } from "@/config/scene-state";
+import {
+  defaultIncludeUpcoming,
+  defaultSceneState,
+  effectiveShowOwned,
+} from "@/config/list-preferences";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { React } from "@/ui/react";
+import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { pageActions } from "@/features/discover/context";
 import { pageSize, pageState, setPageSize } from "@/features/discover/state";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
-import { includeOwnedOf, setIncludeOwned } from "@/features/filter/criteria";
+import { setIncludeOwned } from "@/features/filter/criteria";
+import { criteriaSeeded } from "@/features/filter/scene-criteria";
+import {
+  ownedShape,
+  releasedShape,
+  sceneStateShape,
+  useQuickValue,
+} from "@/features/filter/quick";
 import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
@@ -39,10 +52,7 @@ export function FilterScenes(props: {
   error?: string | null;
   /** The pager's window changed: write the page and read it. */
   onPage(next: number): void | Promise<void>;
-  releasedOnly: boolean;
   onReleasedOnly(releasedOnly: boolean): void;
-  /** Null when the list applies no state filter (the toolbar then hides it). */
-  sceneState: SceneStateFilter | null;
   onSceneState(next: SceneStateFilter): void;
   /** A page-specific control, beside the shared ones. */
   extra?: unknown;
@@ -59,6 +69,24 @@ export function FilterScenes(props: {
       search: pageState.search,
     },
     FilmListFilterOptions
+  );
+  // The settings answer the frozen controls' default; the page repaints on
+  // its own reads, so a snapshot is enough here.
+  const settings = pluginSettingsSnapshot() ?? {};
+  const seeded = criteriaSeeded(pageState.criteria, window.location.search);
+  // The quick controls draw one value each; a criterion the dialog has in a
+  // shape they cannot draw freezes them until a press writes the shown value.
+  const released = useQuickValue(
+    releasedShape(filterModel),
+    !defaultIncludeUpcoming(settings)
+  );
+  const stateQuick = useQuickValue(
+    sceneStateShape(filterModel, defaultSceneState(settings), seeded),
+    defaultSceneState(settings)
+  );
+  const owned = useQuickValue(
+    ownedShape(filterModel),
+    effectiveShowOwned(settings)
   );
   const filterKit = useSceneFilter({
     endpoint: pageState.sourceEndpoint ?? "",
@@ -143,13 +171,16 @@ export function FilterScenes(props: {
             onZoom={list.setZoom}
             // These rows are the catalog's stored read: the list never asks a
             // source, so the switch is a statement.
-            releasedOnly={props.releasedOnly}
+            releasedOnly={released.value}
+            releasedFrozen={released.frozen}
             onReleasedOnly={props.onReleasedOnly}
-            includeOwned={includeOwnedOf(filterModel)}
+            includeOwned={owned.value}
+            includeOwnedFrozen={owned.frozen}
             onIncludeOwned={(on) =>
               pageActions().setFilter?.(setIncludeOwned(filterModel, on))
             }
-            sceneState={props.sceneState ?? undefined}
+            sceneState={stateQuick.value ?? undefined}
+            sceneStateFrozen={stateQuick.frozen}
             onSceneState={props.onSceneState}
             extra={props.extra}
             sourceSwitch={props.sourceSwitch}

@@ -30,10 +30,16 @@ export interface ToolbarView {
   zoom: number;
   /** "Released only" is on: scenes that are not out yet are hidden. */
   releasedOnly: boolean;
+  /** The criteria hold a shape the released switch cannot draw. */
+  releasedFrozen: boolean;
   /** The list includes scenes the library already owns. */
   includeOwned: boolean;
+  /** The criteria hold a shape the owned switch cannot draw. */
+  ownedFrozen: boolean;
   /** The tri-state scene filter; null means every state shows. */
   sceneState: SceneStateFilter | null;
+  /** The criteria hold a shape the state button cannot draw. */
+  sceneStateFrozen: boolean;
   /** The sources this entity is linked to, when there is a choice. */
   sourceOptions: EntitySource[];
   /** The source the tab is reading now. */
@@ -115,8 +121,11 @@ export const useTabView = create<TabViewStore>((set) => ({
     perPage: 40,
     zoom: 1,
     releasedOnly: true,
+    releasedFrozen: false,
     includeOwned: false,
+    ownedFrozen: false,
     sceneState: "normal",
+    sceneStateFrozen: false,
     sourceOptions: [],
     sourceEndpoint: "",
   },

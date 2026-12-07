@@ -46,29 +46,30 @@ import { SceneListView } from "@/ui/scene-list";
 import { SceneSourceSwitch } from "@/features/discover/ui/scene-source-switch";
 import {
   criteriaSeeded,
-  readSceneCriteria,
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
 import { subLatest } from "@/ui/sub-latest";
 import type { PerformersListData } from "./data";
 import {
-  libraryIncludedOf,
   PerformerListFilterOptions,
   removeLibraryFilter,
   setLibraryFilter,
 } from "@/features/filter/performers/model";
 import { filterFromPage, filterToPage } from "@/features/filter/host";
+import { setGenderFilter } from "@/features/filter/performers/gender";
 import {
-  genderBucketOf,
-  setGenderFilter,
-} from "@/features/filter/performers/gender";
+  genderShape,
+  performerLibraryShape,
+  releasedShape,
+  sceneStateShape,
+  useQuickValue,
+} from "@/features/filter/quick";
 import {
   setReleasedValues,
   setSceneStateValues,
 } from "@/features/filter/criteria";
 import { usePerformerFilter } from "@/features/filter/performers/filter";
 import type { ListFilterModel } from "@/native/filter/filter";
-import type { MultiStringCriterion } from "@/native/filter/criterion";
 
 function retryDataset(key: string): void {
   (state.err as Record<string, unknown>)[key] = null;
@@ -81,6 +82,11 @@ function PerformerToolbar(props: {
   perPage: number;
   zoom: number;
   releasedOnly: boolean;
+  /** The released/gender/library/state criteria hold shapes they cannot draw. */
+  releasedFrozen: boolean;
+  genderFrozen: boolean;
+  libraryFrozen: boolean;
+  sceneStateFrozen: boolean;
   sceneState?: SceneStateFilter;
   filter: PerformerFilter;
   libraryLocked: boolean;
@@ -100,17 +106,21 @@ function PerformerToolbar(props: {
       // the reader's to change here too.
       showReleased
       releasedOnly={props.releasedOnly}
+      releasedFrozen={props.releasedFrozen}
       onReleasedOnly={(only) => props.onReleasedOnly(only)}
       filters={
         <PerformerFilterButtons
           filter={props.filter}
           libraryLocked={props.libraryLocked}
+          genderFrozen={props.genderFrozen}
+          libraryFrozen={props.libraryFrozen}
           onGender={props.onGender}
           onTrans={props.onTrans}
           onLibrary={props.onLibrary}
         />
       }
       sceneState={props.sceneState}
+      sceneStateFrozen={props.sceneStateFrozen}
       onSceneState={(next) => props.onSceneState(next)}
       sortBy={state.perfSort}
       sortOptions={performerSortOptions()}
@@ -281,8 +291,7 @@ export function PerformersView(): unknown {
     sceneState: effectiveSceneState(null, settings),
     showOwned: effectiveShowOwned(settings),
   };
-  // The scenes page's filter stack, with the performer criterion set. The
-  // toolbar's quick buttons read and write the same criteria as the dialog
+  // The toolbar's quick buttons read and write the same criteria as the dialog
   // and the sidebar, so there is one filter with three ways into it.
   const filterModel = filterFromPage(
     {
@@ -291,22 +300,35 @@ export function PerformersView(): unknown {
     },
     PerformerListFilterOptions
   );
-  const genderCriterion = filterModel.criteria.find(
-    (criterion) => criterion.criterionOption.type === "gender"
-  ) as MultiStringCriterion | undefined;
+  // A quick control shows one value; `quick` keeps its last representable one
+  // while the dialog has the criterion in a shape it cannot draw.
+  const savedFilter = defaultPerformerFilter(settings);
+  const gender = useQuickValue(genderShape(filterModel), {
+    gender: savedFilter.gender,
+    trans: savedFilter.trans,
+  });
+  const library = useQuickValue(
+    performerLibraryShape(filterModel),
+    savedFilter.lib
+  );
   const filter: PerformerFilter = {
-    ...(genderCriterion
-      ? genderBucketOf(genderCriterion.value)
-      : { gender: "both" as const, trans: true }),
-    lib: libraryIncludedOf(filterModel),
+    gender: gender.value.gender,
+    trans: gender.value.trans,
+    lib: library.value,
   };
   const seeded = criteriaSeeded(state.criteria, window.location.search);
-  const read = readSceneCriteria(filterModel, sceneDefaults, seeded);
-  const releasedOnly =
-    read.released?.length === 1 && read.released[0] === "released";
+  const released = useQuickValue(
+    releasedShape(filterModel),
+    !sceneDefaults.includeUpcoming
+  );
+  const stateQuick = useQuickValue(
+    sceneStateShape(filterModel, sceneDefaults.sceneState, seeded),
+    sceneDefaults.sceneState
+  );
+  const releasedOnly = released.value;
   // Null: the list applies no state filter, and the toolbar then offers no
   // state button rather than claiming the saved setting.
-  const quickSceneState = read.sceneState;
+  const quickSceneState = stateQuick.value;
   const applyFilter = (next: ListFilterModel): void => {
     const page = filterToPage(next);
     pageActions().setPerformerFilter?.({
@@ -377,6 +399,10 @@ export function PerformersView(): unknown {
       perPage={perPage}
       zoom={zoom}
       releasedOnly={releasedOnly}
+      releasedFrozen={released.frozen}
+      genderFrozen={gender.frozen}
+      libraryFrozen={library.frozen}
+      sceneStateFrozen={stateQuick.frozen}
       sceneState={quickSceneState ?? undefined}
       filter={filter}
       libraryLocked={source === "local"}

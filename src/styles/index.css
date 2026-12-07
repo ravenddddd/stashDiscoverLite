@@ -63,6 +63,9 @@ body.sdl-dialog-metrics.modal-open {
   justify-content: center;
 }
 .sdl-toggle-btn svg { width: 14px; height: 14px; }
+/* The criterion has a shape this one-value control cannot draw. It still takes
+   a press: the press writes the value the control shows, repairing the filter. */
+.sdl-toggle-btn.sdl-toggle-frozen { opacity: 0.55; }
 /* A locked cache switch keeps the tooltip alive: disabled buttons eat the
    pointer events the overlay would listen for. */
 .sdl-locked-toggle { display: inline-flex; }

@@ -2194,6 +2194,29 @@ class StoreTest(unittest.TestCase):
         by_id = {row["id"]: row["state"] for row in states}
         self.assertEqual(by_id, {"s1": "owned", "s2": "none"})
 
+    def test_an_owned_criterion_wins_over_missing_only(self):
+        # A request can carry the older `missing_only` flag beside a library
+        # criterion (a tab's frozen switch used to). The criterion names the
+        # half the list is about; ANDing the two matched nothing.
+        self.upsert(scene("s1"), scene("s2"))
+        self.run_op(
+            "catalog.replace_owned", {"keys": ["{}:s1".format(ENDPOINT)]}
+        )
+        result = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "missing_only": True,
+                "criteria": {
+                    "library": {
+                        "value": ["owned"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+            },
+        )
+        self.assertEqual([row["id"] for row in result["scenes"]], ["s1"])
+
     def test_refresh_owned_reads_stash_links(self):
         self.upsert(scene("s1"), scene("s2"))
         path = os.path.join(self.dir, "stash-go.sqlite")

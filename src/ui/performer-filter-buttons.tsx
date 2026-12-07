@@ -37,6 +37,8 @@ const GENDER_ICON = {
 
 export function PerformerGenderButton(props: {
   gender: PerformerGender;
+  /** The criterion is not one of the buckets this pair can draw. */
+  frozen?: boolean;
   onSelect(gender: PerformerGender): void;
 }): unknown {
   const label = genderLabel(props.gender);
@@ -44,11 +46,17 @@ export function PerformerGenderButton(props: {
     <Tip label={label}>
       <Button
         variant={props.gender === "both" ? "primary" : "secondary"}
-        className="sdl-toggle-btn"
+        className={
+          "sdl-toggle-btn" + (props.frozen ? " sdl-toggle-frozen" : "")
+        }
         data-sdl-perf-gender={props.gender}
         aria-pressed={props.gender !== "both"}
         aria-label={label}
-        onClick={() => props.onSelect(nextPerformerGender(props.gender))}
+        onClick={() =>
+          props.onSelect(
+            props.frozen ? props.gender : nextPerformerGender(props.gender)
+          )
+        }
       >
         <Icon icon={GENDER_ICON[props.gender]} />
       </Button>
@@ -58,6 +66,8 @@ export function PerformerGenderButton(props: {
 
 export function PerformerTransButton(props: {
   trans: boolean;
+  /** The gender criterion is not one of the buckets this pair can draw. */
+  frozen?: boolean;
   onSelect(trans: boolean): void;
 }): unknown {
   const label = t(
@@ -69,11 +79,15 @@ export function PerformerTransButton(props: {
     <Tip label={label}>
       <Button
         variant={props.trans ? "primary" : "secondary"}
-        className="sdl-toggle-btn"
+        className={
+          "sdl-toggle-btn" + (props.frozen ? " sdl-toggle-frozen" : "")
+        }
         data-sdl-perf-trans={props.trans ? "1" : "0"}
         aria-pressed={props.trans}
         aria-label={label}
-        onClick={() => props.onSelect(!props.trans)}
+        onClick={() =>
+          props.onSelect(props.frozen ? props.trans : !props.trans)
+        }
       >
         <Icon icon={faTransgender} />
       </Button>
@@ -84,6 +98,8 @@ export function PerformerTransButton(props: {
 export function PerformerLibraryButton(props: {
   lib: boolean;
   locked?: boolean;
+  /** The criterion is not a shape this switch can draw. */
+  frozen?: boolean;
   onSelect(lib: boolean): void;
 }): unknown {
   const label = t(
@@ -113,11 +129,13 @@ export function PerformerLibraryButton(props: {
       ) : (
         <Button
           variant={props.lib ? "primary" : "secondary"}
-          className="sdl-toggle-btn"
+          className={
+            "sdl-toggle-btn" + (props.frozen ? " sdl-toggle-frozen" : "")
+          }
           data-sdl-perf-lib={props.lib ? "1" : "0"}
           aria-pressed={props.lib}
           aria-label={label}
-          onClick={() => props.onSelect(!props.lib)}
+          onClick={() => props.onSelect(props.frozen ? props.lib : !props.lib)}
         >
           <Icon icon={faBox} />
         </Button>
@@ -131,6 +149,10 @@ export function PerformerFilterButtons(props: {
   filter: PerformerFilter;
   /** The local list holds library performers by definition. */
   libraryLocked?: boolean;
+  /** The gender criterion is not one of the buckets the pair can draw. */
+  genderFrozen?: boolean;
+  /** The library criterion is not a shape the switch can draw. */
+  libraryFrozen?: boolean;
   onGender(gender: PerformerGender): void;
   onTrans(trans: boolean): void;
   onLibrary(lib: boolean): void;
@@ -140,14 +162,17 @@ export function PerformerFilterButtons(props: {
       <PerformerLibraryButton
         lib={props.filter.lib}
         locked={props.libraryLocked}
+        frozen={props.libraryFrozen}
         onSelect={props.onLibrary}
       />
       <PerformerGenderButton
         gender={props.filter.gender}
+        frozen={props.genderFrozen}
         onSelect={props.onGender}
       />
       <PerformerTransButton
         trans={props.filter.trans}
+        frozen={props.genderFrozen}
         onSelect={props.onTrans}
       />
     </>

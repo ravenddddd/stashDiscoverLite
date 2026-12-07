@@ -67,10 +67,13 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
       zoom={state.zoom}
       onZoom={setZoom}
       releasedOnly={state.releasedOnly}
+      releasedFrozen={state.releasedFrozen}
       onReleasedOnly={(on) => void setReleasedOnly(on)}
       includeOwned={state.includeOwned}
+      includeOwnedFrozen={state.ownedFrozen}
       onIncludeOwned={(on) => void setIncludeOwned(on)}
       sceneState={state.sceneState}
+      sceneStateFrozen={state.sceneStateFrozen}
       onSceneState={(next) => void setSceneState(next)}
       extra={
         // Both actions are about the source's list, not the rows on screen,

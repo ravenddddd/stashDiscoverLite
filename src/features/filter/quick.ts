@@ -1,0 +1,166 @@
+/**
+ * The toolbar's one-value quick controls, against the filter the dialog wrote.
+ *
+ * A quick button draws one value (the scene state, a released switch, the
+ * gender bucket); the dialog and the sidebar can write shapes it cannot draw —
+ * two states at once, an excluded gender, an unreleased-only window. Such a
+ * control freezes instead of lying: it keeps showing the last value it could
+ * draw (or the saved default on the first paint), takes a frozen style, and a
+ * press writes that shown value back, which repairs the filter into a shape it
+ * can draw again.
+ */
+import type { SceneStateFilter } from "@/config/scene-state";
+import type { PerformerGender } from "@/config/performer-filter";
+import { CriterionModifier } from "@/native/filter/types";
+import type { MultiStringCriterion } from "@/native/filter/criterion";
+import type { ListFilterModel } from "@/native/filter/filter";
+import { React } from "@/ui/react";
+import { genderBucketOf, genderValuesOf } from "./performers/gender";
+
+export interface QuickValue<T> {
+  /** What the control draws, and what a frozen press writes back. */
+  value: T;
+  frozen: boolean;
+}
+
+/** The value a criterion holds and whether the control can draw it. */
+export interface QuickShape<T> {
+  value: T;
+  representable: boolean;
+}
+
+/** The last value the control could draw, or the saved default. */
+export function useQuickValue<T>(
+  shape: QuickShape<T>,
+  fallback: T
+): QuickValue<T> {
+  const last = React.useRef<T | null>(null);
+  if (shape.representable) last.current = shape.value;
+  return {
+    value: shape.representable ? shape.value : (last.current ?? fallback),
+    frozen: !shape.representable,
+  };
+}
+
+interface CriterionShape {
+  present: boolean;
+  includes: boolean;
+  values: string[];
+}
+
+/** A criterion's modifier and values, or an absent/oddly shaped one. */
+export function criterionShape(
+  model: ListFilterModel,
+  type: string
+): CriterionShape {
+  const criterion = model.criteria.find(
+    (entry) => entry.criterionOption.type === type
+  ) as MultiStringCriterion | undefined;
+  if (!criterion) return { present: false, includes: true, values: [] };
+  return {
+    present: true,
+    includes: criterion.modifier === CriterionModifier.Includes,
+    values: Array.isArray(criterion.value) ? [...criterion.value] : [],
+  };
+}
+
+function sameSet(left: readonly string[], right: readonly string[]): boolean {
+  return (
+    left.length === right.length && left.every((one) => right.includes(one))
+  );
+}
+
+const SCENE_STATES = new Set(["normal", "wanted", "ignored"]);
+const RELEASED = new Set(["released", "upcoming"]);
+const OWNED = new Set(["owned", "missing"]);
+const LIBRARY = new Set(["local", "remote"]);
+
+/** The state button: one state, or no button (a cleared list). */
+export function sceneStateShape(
+  model: ListFilterModel,
+  fallback: SceneStateFilter,
+  seeded: boolean
+): QuickShape<SceneStateFilter | null> {
+  const shape = criterionShape(model, "scene_state");
+  const values = shape.values;
+  const known = values.every((value) => SCENE_STATES.has(value));
+  // No criterion is "every state": a list that has been seeded (or cleared)
+  // shows no state button; before that, the saved default is what it opens on.
+  if (!shape.present) {
+    return { value: seeded ? null : fallback, representable: true };
+  }
+  // An empty criterion is a cleared list: no filter, no button.
+  if (!values.length) return { value: null, representable: true };
+  const representable = shape.includes && known && values.length === 1;
+  const value = (values[0] as SceneStateFilter | undefined) ?? fallback;
+  return { value, representable };
+}
+
+/** The released switch: both ends, or released only. */
+export function releasedShape(model: ListFilterModel): QuickShape<boolean> {
+  const shape = criterionShape(model, "released");
+  const values = shape.values;
+  const known = values.every((value) => RELEASED.has(value));
+  // Upcoming-only is the one shape the switch cannot draw: it would read as
+  // "both ends" while the list hides every released scene.
+  const representable =
+    !shape.present ||
+    (shape.includes &&
+      known &&
+      (values.includes("released") || !values.length));
+  const value = values.length
+    ? values.includes("released") && !values.includes("upcoming")
+    : false;
+  return { value, representable };
+}
+
+/** The owned switch: both halves, or missing only. */
+export function ownedShape(model: ListFilterModel): QuickShape<boolean> {
+  const shape = criterionShape(model, "library");
+  const values = shape.values;
+  const known = values.every((value) => OWNED.has(value));
+  // Owned-only is the shape the switch cannot draw: it reads as "both" while
+  // every missing row is hidden.
+  const ownedOnly = values.includes("owned") && !values.includes("missing");
+  const representable =
+    !shape.present || (shape.includes && known && !ownedOnly);
+  const value = !(values.length === 1 && values[0] === "missing");
+  return { value, representable };
+}
+
+export interface GenderQuickValue {
+  gender: PerformerGender;
+  trans: boolean;
+}
+
+/** The gender pair: the six buckets the two buttons can draw. */
+export function genderShape(
+  model: ListFilterModel
+): QuickShape<GenderQuickValue> {
+  const shape = criterionShape(model, "gender");
+  const values = shape.values;
+  const value = values.length
+    ? genderBucketOf(values)
+    : { gender: "both" as const, trans: true };
+  const representable =
+    !shape.present ||
+    (shape.includes &&
+      sameSet(values, genderValuesOf(value.gender, value.trans)));
+  return { value, representable };
+}
+
+/** The performer library switch: both, or remote only. */
+export function performerLibraryShape(
+  model: ListFilterModel
+): QuickShape<boolean> {
+  const shape = criterionShape(model, "library");
+  const values = shape.values;
+  const known = values.every((value) => LIBRARY.has(value));
+  // Local-only is the shape the switch cannot draw: it reads as "both" while
+  // every remote performer is hidden.
+  const localOnly = values.includes("local") && !values.includes("remote");
+  const representable =
+    !shape.present || (shape.includes && known && !localOnly);
+  const value = !values.length || values.includes("local");
+  return { value, representable };
+}

@@ -17,7 +17,12 @@ import { sortMissingScenes } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
-import { cachedOnlyOf, setCachedOnly } from "@/features/filter/criteria";
+import {
+  cachedOnlyOf,
+  criterionValuesOf,
+  includeOwnedOf,
+  setCachedOnly,
+} from "@/features/filter/criteria";
 import { isIgnored, kindOf, markedAt } from "@/stores/decisions";
 import { sessionState as _state } from "@/features/tab/state/session";
 import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
@@ -71,6 +76,41 @@ export function tabCacheOnly(): boolean {
     !!(_state.searchQuery || "").trim() ||
     filterNeedsCache({ criteria: _state.criteria })
   );
+}
+
+/**
+ * The library half the read asks for, from the criteria.
+ *
+ * The toolbar's switch is a display over the criterion: when it cannot draw
+ * the criterion's shape it shows its last (or saved) value, and reading that
+ * value as `missing_only` while the criterion asks for the owned half made
+ * every row fail both clauses — an empty list. The criterion is the truth;
+ * an absent one is both halves, as the server reads it.
+ */
+export function includeOwnedForRead(): boolean {
+  return includeOwnedOf(
+    filterFromPage({ criteria: _state.criteria }, FilmListFilterOptions)
+  );
+}
+
+/**
+ * The decision states the list asks for, or null for every state.
+ *
+ * Same rule as the library half: a multi-valued criterion is one the toolbar
+ * can only display as a single word, and filtering the rows by that word
+ * dropped the set's other states. Absent (or unknown) values mean every
+ * state, which is what the server answers too.
+ */
+export function sceneStateSet(): ReadonlySet<string> | null {
+  const values =
+    criterionValuesOf(
+      filterFromPage({ criteria: _state.criteria }, FilmListFilterOptions),
+      "scene_state"
+    ) ?? [];
+  const named = values.filter(
+    (value) => value === "normal" || value === "wanted" || value === "ignored"
+  );
+  return named.length ? new Set(named) : null;
 }
 
 /** Re-sorts the cache by the current key and direction. */
@@ -155,7 +195,9 @@ function tabStream(found: {
     seed: _state.sortSeed,
     q: _state.searchQuery || undefined,
     criteria: tabCriteria(),
-    includeOwned: _state.includeOwned,
+    // The criterion is the read's truth; the toolbar's scalar is only what it
+    // can draw (see `includeOwnedForRead`).
+    includeOwned: includeOwnedForRead(),
   });
 }
 
@@ -289,30 +331,21 @@ function kindOfItem(item: EntityWorkItem): "wanted" | "ignored" | null {
 }
 
 /**
- * Whether a row belongs to the current filter.
- *
- * The server already filtered the read; this is about rows the page is still
- * holding. A decision written from the dialog updates the store before the
- * next read, and the card has to leave now for the click to feel landed.
- */
-function matchesState(item: EntityWorkItem): boolean {
-  // No criterion is every state, which the server has already applied.
-  if (_state.sceneState === null) return true;
-  const kind = kindOfItem(item);
-  if (_state.sceneState === "wanted") return kind === "wanted";
-  if (_state.sceneState === "ignored") return kind === "ignored";
-  return kind === null;
-}
-
-/**
  * The scenes the current view shows.
  *
  * The server already applied the ownership, decision and search filters (the
  * search is a stored-rows read, see `tabCacheOnly`), so only the reader's own
- * ignore records are left to drop.
+ * ignore records are left to drop. The decision filter is the criterion's
+ * set, not the toolbar's one-word display of it: re-filtering by that word
+ * dropped the states a frozen control cannot show.
  */
-export function getFilteredMissing(): EntityWorkItem[] {
-  return _state.cachedMissing.filter(matchesState);
+export function getFilteredMissing(
+  states: ReadonlySet<string> | null = sceneStateSet()
+): EntityWorkItem[] {
+  if (!states) return _state.cachedMissing;
+  return _state.cachedMissing.filter((item) =>
+    states.has(kindOfItem(item) ?? "normal")
+  );
 }
 
 /** The pager's numbers from the read's window, or the rows on screen. */
