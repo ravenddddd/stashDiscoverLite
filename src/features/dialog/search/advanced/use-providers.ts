@@ -90,7 +90,7 @@ export function useProviderUsage(): {
     const configured =
       kind === "indexer" ? configuredIndexer(type) : configuredDownloader(type);
     if (!configured) {
-      toast(t("search.advanced.notConfigured", { provider: name }), {
+      toast(t("sdl.dialog.search.advanced.notConfigured", { provider: name }), {
         variant: "danger",
       });
       return;
@@ -101,9 +101,9 @@ export function useProviderUsage(): {
           ? { indexerType: type, indexerEnabled: true }
           : { downloaderType: type, downloaderEnabled: true }
       );
-      toast(t("search.advanced.switched", { provider: name }));
+      toast(t("sdl.dialog.search.advanced.switched", { provider: name }));
     } catch {
-      toast(t("search.advanced.switchFailed"), {
+      toast(t("sdl.dialog.search.advanced.switchFailed"), {
         variant: "danger",
       });
     }

@@ -116,7 +116,8 @@ export function ImageCacheBody(props: {
       })
       .catch((error: unknown) => {
         toast(
-          t("sdl.settings.general.failed", {
+          t("sdl.general.failed", {
+            subject: t("sdl.settings.cache.clear.subject"),
             message: pluginErrorMessage(error),
           }),
           {

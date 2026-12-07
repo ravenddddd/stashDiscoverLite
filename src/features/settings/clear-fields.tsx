@@ -126,7 +126,8 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
       })
       .catch((cause: unknown) => {
         setError(
-          t("sdl.settings.general.failed", {
+          t("sdl.general.failed", {
+            subject: t("sdl.settings.database.clearFields.subject"),
             message: pluginErrorMessage(cause),
           })
         );
@@ -143,14 +144,15 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
       keyboard
       className="sdl-clear-fields-modal"
     >
-      <ModalHeader closeButton closeLabel={t("dialog.close")}>
+      <ModalHeader closeButton closeLabel={t("sdl.general.close")}>
         <ModalTitle>{t("sdl.settings.database.clearFields")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
         <p>{t("sdl.settings.database.clearFields.hint")}</p>
         {countError ? (
           <p className="text-danger">
-            {t("sdl.settings.general.failed", {
+            {t("sdl.general.failed", {
+              subject: t("sdl.settings.database.clearFields.subject"),
               message: countError,
             })}
           </p>

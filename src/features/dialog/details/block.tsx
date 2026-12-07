@@ -111,7 +111,7 @@ function PerformerRow(props: {
             type="button"
             className="sdl-performer-row-nav sdl-performer-row-prev"
             disabled={nav.start}
-            aria-label={t("detail.previousPerformers")}
+            aria-label={tn("pagination.previous")}
             onClick={() => page(-1)}
           >
             <span className="sdl-chevron sdl-chevron-prev" aria-hidden="true" />
@@ -120,7 +120,7 @@ function PerformerRow(props: {
             type="button"
             className="sdl-performer-row-nav sdl-performer-row-next"
             disabled={nav.end}
-            aria-label={t("detail.nextPerformers")}
+            aria-label={tn("pagination.next")}
             onClick={() => page(1)}
           >
             <span className="sdl-chevron sdl-chevron-next" aria-hidden="true" />
@@ -161,7 +161,7 @@ function TagChip(props: {
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          title={localId ? undefined : t("detail.notInLibrary")}
+          title={localId ? undefined : t("sdl.general.notInLibrary")}
         >
           {props.state ? (
             <span title={stateTitle} aria-label={stateTitle}>
@@ -304,7 +304,7 @@ export function DialogDetails(): unknown {
   const studioName = localStudio?.name || scene.studio?.name || "";
 
   const linkGroups = React.useMemo(
-    () => groupSceneUrls(scene.urls, t("detail.otherLinks")),
+    () => groupSceneUrls(scene.urls, t("sdl.dialog.details.otherLinks")),
     [scene.urls]
   );
 
@@ -316,10 +316,7 @@ export function DialogDetails(): unknown {
               its columns, and a missing value reads as "the source has none"
               rather than as a field this page never shows. */}
           <MetaItem label={tn("scene_code")} value={scene.code ?? ""} />
-          <MetaItem
-            label={t("detail.releaseDate")}
-            value={scene.release_date ?? ""}
-          />
+          <MetaItem label={tn("date")} value={scene.release_date ?? ""} />
           {scene.production_date ? (
             <MetaItem
               label={tn("production_date")}
@@ -419,7 +416,7 @@ export function DialogDetails(): unknown {
       ) : null}
 
       {current.item.boxName ? (
-        <Row label={t("detail.source")}>
+        <Row label={tn("stash_ids")}>
           <StashIdPill
             endpoint={String(current.item.endpoint ?? "")}
             endpointName={String(current.item.boxName)}

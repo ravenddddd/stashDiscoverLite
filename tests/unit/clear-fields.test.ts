@@ -134,7 +134,7 @@ describe("the clear-fields dialog", () => {
       confirm.click();
       for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
     });
-    expect(container.textContent).toContain("Failed: ");
+    expect(container.textContent).toContain("Field cleanup failed: ");
     expect(container.querySelector(".sdl-clear-fields-modal")).not.toBeNull();
   });
 });

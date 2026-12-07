@@ -312,8 +312,8 @@ function preloadImages(urls: readonly string[]): void {
 /** One danger toast for a failed screenshot fetch, the trailer's twin. */
 function toastShotsFailed(reason?: string): void {
   const text = reason
-    ? `${t("carousel.shotsFailed")}: ${reason}`
-    : t("carousel.shotsFailed");
+    ? `${t("sdl.dialog.carousel.shotsFailed")}: ${reason}`
+    : t("sdl.dialog.carousel.shotsFailed");
   actions?.toast(text, { variant: "danger" });
 }
 
@@ -416,10 +416,9 @@ async function refreshCurrentScene(): Promise<void> {
   const item = currentItem();
   const endpoint = String(item?.endpoint ?? "");
   const sceneId = item?.scene?.id;
-  if (!item || !endpoint || sceneId === undefined || sceneId === null) {
-    actions?.toast(t("dialog.refresh.unavailable"), { variant: "warning" });
-    return;
-  }
+  // Nothing to re-read: an item that names no source or scene id has no box
+  // to ask. The button stays harmless rather than explaining a corner case.
+  if (!item || !endpoint || sceneId === undefined || sceneId === null) return;
   // The refresh is several round trips. If the reader steps to another scene
   // (or closes the dialog) while it runs, the answer describes a scene that is
   // no longer on screen and must not paint it.
@@ -516,11 +515,12 @@ async function refreshCurrentScene(): Promise<void> {
       );
       if (stillCurrent()) toastShotsFailed(pluginErrorMessage(error));
     }
-    if (stillCurrent()) actions?.toast(t("dialog.refreshed"));
+    if (stillCurrent()) actions?.toast(t("sdl.dialog.action.refreshed"));
   } catch (error) {
     if (!stillCurrent()) return;
     actions?.toast(
-      t("dialog.refreshFailed", {
+      t("sdl.general.failed", {
+        subject: t("sdl.dialog.action.refresh"),
         message: pluginErrorMessage(error),
       }),
       { variant: "danger" }
@@ -530,7 +530,7 @@ async function refreshCurrentScene(): Promise<void> {
 
 /**
  * Registers the callbacks the dialog, its action row and its search panel need.
- * Called once at startup, after `main.ts` has defined the actions.
+ * Called once at startup by `init.ts`.
  */
 export function installDialogController(next: DialogActions): void {
   actions = next;

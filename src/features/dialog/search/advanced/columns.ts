@@ -23,13 +23,13 @@ export interface ColumnOption {
 }
 
 export const COLUMN_OPTIONS: ColumnOption[] = [
-  { key: "title", labelKey: "search.col.title", locked: true },
-  { key: "badge", labelKey: "search.col.discount" },
-  { key: "indexer", labelKey: "search.col.indexer" },
-  { key: "age", labelKey: "search.col.age" },
-  { key: "size", labelKey: "search.col.size" },
-  { key: "seeders", labelKey: "search.col.seeders" },
-  { key: "leechers", labelKey: "search.col.leechers" },
+  { key: "title", labelKey: "sdl.dialog.search.col.title", locked: true },
+  { key: "badge", labelKey: "sdl.dialog.search.col.discount" },
+  { key: "indexer", labelKey: "sdl.dialog.search.col.indexer" },
+  { key: "age", labelKey: "sdl.dialog.search.col.age" },
+  { key: "size", labelKey: "sdl.dialog.search.col.size" },
+  { key: "seeders", labelKey: "sdl.dialog.search.col.seeders" },
+  { key: "leechers", labelKey: "sdl.dialog.search.col.leechers" },
 ];
 
 const HIDEABLE = new Set<ColumnKey>(

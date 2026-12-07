@@ -159,7 +159,9 @@ export function SearchPanel(): unknown {
             ) : null}
           </>
         ) : (
-          <div className="sdl-search-off">{t("search.indexerOff")}</div>
+          <div className="sdl-search-off">
+            {t("sdl.dialog.search.indexerOff")}
+          </div>
         )
       ) : null}
 
@@ -167,7 +169,7 @@ export function SearchPanel(): unknown {
         <div className="sdl-search-loading">
           <Spinner animation="border" role="status">
             <span className="sr-only">
-              {t("search.loading", {
+              {t("sdl.dialog.search.loading", {
                 provider: INDEXER_NAMES[provider] ?? provider,
                 query: input,
               })}
@@ -180,16 +182,16 @@ export function SearchPanel(): unknown {
         <>
           <h6 className="sdl-search-header">
             {visible.length !== results.items.length
-              ? t("search.resultsFiltered", {
+              ? t("sdl.dialog.search.resultsFiltered", {
                   shown: visible.length,
                   total: results.items.length,
                 })
-              : t("search.results", { count: visible.length })}
+              : t("sdl.dialog.search.results", { count: visible.length })}
           </h6>
 
           {results.truncated ? (
             <div className="sdl-search-truncated text-muted">
-              {t("search.truncated", {
+              {t("sdl.dialog.search.truncated", {
                 count: results.count,
                 shown: results.shown,
               })}
@@ -205,29 +207,35 @@ export function SearchPanel(): unknown {
                       <th className="sdl-search-badge-cell" />
                     )}
                     <th className="sdl-search-col-title">
-                      {sortButton(t("search.col.title"), "title")}
+                      {sortButton(t("sdl.dialog.search.col.title"), "title")}
                     </th>
                     {hiddenColumns.includes("indexer") ? null : (
-                      <th>{t("search.col.indexer")}</th>
+                      <th>{t("sdl.dialog.search.col.indexer")}</th>
                     )}
                     {hiddenColumns.includes("age") ? null : (
                       <th className="text-end">
-                        {sortButton(t("search.col.age"), "age")}
+                        {sortButton(t("sdl.dialog.search.col.age"), "age")}
                       </th>
                     )}
                     {hiddenColumns.includes("size") ? null : (
                       <th className="text-end">
-                        {sortButton(t("search.col.size"), "size")}
+                        {sortButton(t("sdl.dialog.search.col.size"), "size")}
                       </th>
                     )}
                     {hiddenColumns.includes("seeders") ? null : (
                       <th className="text-end">
-                        {sortButton(t("search.col.seeders"), "seeders")}
+                        {sortButton(
+                          t("sdl.dialog.search.col.seeders"),
+                          "seeders"
+                        )}
                       </th>
                     )}
                     {hiddenColumns.includes("leechers") ? null : (
                       <th className="text-end">
-                        {sortButton(t("search.col.leechers"), "leechers")}
+                        {sortButton(
+                          t("sdl.dialog.search.col.leechers"),
+                          "leechers"
+                        )}
                       </th>
                     )}
                     <th />

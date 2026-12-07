@@ -239,7 +239,7 @@ export function PerformerCard(props: {
         {props.inLibrary === false ? (
           <StateMark
             icon={faCloud}
-            title={t("detail.notInLibrary")}
+            title={t("sdl.general.notInLibrary")}
             tip={props.tip}
           />
         ) : null}
@@ -283,11 +283,11 @@ export function PerformerCard(props: {
               ? tipped(
                   <span
                     className="sdl-title-cloud"
-                    aria-label={t("detail.notInLibrary")}
+                    aria-label={t("sdl.general.notInLibrary")}
                   >
                     <Icon icon={faCloud} />
                   </span>,
-                  t("detail.notInLibrary"),
+                  t("sdl.general.notInLibrary"),
                   props.tip
                 )
               : null}

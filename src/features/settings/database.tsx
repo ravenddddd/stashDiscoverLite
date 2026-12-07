@@ -97,7 +97,8 @@ export function DatabaseSection(): unknown {
       })
       .catch((error: unknown) => {
         toast(
-          t("sdl.settings.general.failed", {
+          t("sdl.general.failed", {
+            subject: label,
             message: pluginErrorMessage(error),
           }),
           {

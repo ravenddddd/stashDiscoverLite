@@ -116,9 +116,14 @@ export function useSearchRun(advanced: SearchAdvanced, provider: string) {
         // cannot complete until the settings change.
         const code = pluginErrorCode(failure);
         setIndexerDown(!!code?.startsWith("indexer."));
-        toast(t("search.failed", { message: pluginErrorMessage(failure) }), {
-          variant: "danger",
-        });
+        toast(
+          t("sdl.dialog.search.failed", {
+            message: pluginErrorMessage(failure),
+          }),
+          {
+            variant: "danger",
+          }
+        );
       })
       .then(() => {
         if (run !== runRef.current) return;
@@ -139,7 +144,7 @@ export function useSearchRun(advanced: SearchAdvanced, provider: string) {
     // A second press reuses the bar's text (it may have been edited).
     const query = request.query ?? (input.trim() || primary?.q || "");
     if (!query) {
-      toast(t("search.noQuery"), { variant: "danger" });
+      toast(t("sdl.dialog.search.noQuery"), { variant: "danger" });
       setSearchLoading(false);
       return;
     }

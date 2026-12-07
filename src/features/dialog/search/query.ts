@@ -53,11 +53,11 @@ export function queryDate(scene: QueryScene | null | undefined): string | null {
 export function searchKindLabel(kind: string): string {
   switch (kind) {
     case "code":
-      return t("search.kind.code");
+      return t("sdl.dialog.search.kind.code");
     case "date":
-      return t("search.kind.date");
+      return t("sdl.dialog.search.kind.date");
     case "title":
-      return t("search.kind.title");
+      return t("sdl.dialog.search.kind.title");
     default:
       return "";
   }

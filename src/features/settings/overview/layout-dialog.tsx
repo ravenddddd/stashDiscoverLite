@@ -144,7 +144,7 @@ function OverviewLayoutDialog(props: {
       className="sdl-overview-modal"
       size="lg"
     >
-      <ModalHeader closeButton closeLabel={t("dialog.close")}>
+      <ModalHeader closeButton closeLabel={t("sdl.general.close")}>
         <ModalTitle>{t("sdl.settings.browsing.overview.layout")}</ModalTitle>
       </ModalHeader>
       <ModalBody>

@@ -45,7 +45,9 @@ export function SearchAction(): unknown {
         <Icon icon={faMagnifyingGlass} />
       </span>
       <span className="sdl-dp-btxt" data-sdl-lbl="">
-        {searching ? t("search.searching") : t("search.searchResources")}
+        {searching
+          ? t("sdl.dialog.search.searching")
+          : t("sdl.dialog.search.searchResources")}
       </span>
     </Button>
   );

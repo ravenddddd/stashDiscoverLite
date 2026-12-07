@@ -124,8 +124,19 @@ function BackupDialog(props: { onClose(): void }): unknown {
       })
       .catch((cause: unknown) => {
         const message = pluginErrorMessage(cause);
-        setError(t("sdl.settings.general.failed", { message }));
-        toast(t("sdl.settings.general.failed", { message }), "danger");
+        setError(
+          t("sdl.general.failed", {
+            subject: t("sdl.settings.database.backup.subject"),
+            message,
+          })
+        );
+        toast(
+          t("sdl.general.failed", {
+            subject: t("sdl.settings.database.backup.subject"),
+            message,
+          }),
+          "danger"
+        );
       })
       .finally(() => setBusy(false));
   };
@@ -150,8 +161,19 @@ function BackupDialog(props: { onClose(): void }): unknown {
       })
       .catch((cause: unknown) => {
         const message = pluginErrorMessage(cause);
-        setError(t("sdl.settings.general.failed", { message }));
-        toast(t("sdl.settings.general.failed", { message }), "danger");
+        setError(
+          t("sdl.general.failed", {
+            subject: t("sdl.settings.database.backup.subject"),
+            message,
+          })
+        );
+        toast(
+          t("sdl.general.failed", {
+            subject: t("sdl.settings.database.backup.subject"),
+            message,
+          }),
+          "danger"
+        );
       })
       .finally(() => setBusy(false));
   };
@@ -163,7 +185,7 @@ function BackupDialog(props: { onClose(): void }): unknown {
       keyboard
       className="sdl-backup-modal"
     >
-      <ModalHeader closeButton closeLabel={t("dialog.close")}>
+      <ModalHeader closeButton closeLabel={t("sdl.general.close")}>
         <ModalTitle>{t("sdl.settings.database.backup")}</ModalTitle>
       </ModalHeader>
       <ModalBody>

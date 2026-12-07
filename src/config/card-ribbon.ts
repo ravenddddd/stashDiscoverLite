@@ -33,7 +33,7 @@ export interface RibbonEntry {
 /** Each kind's own name: the dialog row and the ribbon's word. */
 export const RIBBON_LABEL: Record<RibbonKind, string> = {
   preview: "card.preview",
-  wanted: "dialog.wanted",
+  wanted: "sdl.decision.wanted",
   ignored: "card.ignored",
   owned: "sdl.filter.library.owned",
   rank: "card.trending",

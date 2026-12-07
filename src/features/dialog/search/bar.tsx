@@ -33,7 +33,7 @@ export function SearchBar(props: {
   const currentKind = searchKindOf(props.candidates, props.value.trim());
   const label = currentKind
     ? searchKindLabel(currentKind)
-    : t("search.kind.custom");
+    : t("sdl.dialog.search.kind.custom");
   return (
     <div className="sdl-search-bar" data-sdl-search-bar="" ref={props.barRef}>
       <div className="clearable-input-group search-term-input">
@@ -43,7 +43,7 @@ export function SearchBar(props: {
           className="clearable-text-field"
           data-sdl-search-input=""
           value={props.value}
-          placeholder={t("search.placeholder")}
+          placeholder={t("sdl.dialog.search.placeholder")}
           onInput={(event: { target: { value: string } }) =>
             props.onChange(event.target.value)
           }
@@ -79,13 +79,13 @@ export function SearchBar(props: {
       </Dropdown>
       <Button variant="primary" onClick={props.onSubmit}>
         <Icon icon={faMagnifyingGlass} className="mr-2" />
-        {t("search.search")}
+        {t("sdl.dialog.search.search")}
       </Button>
-      <Tip label={t("search.advanced")}>
+      <Tip label={t("sdl.dialog.search.advanced")}>
         <Button
           variant="secondary"
           active={props.advancedOpen}
-          aria-label={t("search.advanced")}
+          aria-label={t("sdl.dialog.search.advanced")}
           aria-expanded={props.advancedOpen}
           onClick={props.onToggleAdvanced}
         >

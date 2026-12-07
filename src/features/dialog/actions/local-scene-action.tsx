@@ -34,7 +34,7 @@ function openLocalScene(id: string): void {
 
 export function OpenLocalScene(props: { scenes: LocalScene[] }): unknown {
   if (!props.scenes.length) return null;
-  const label = t("dialog.openInStash");
+  const label = t("sdl.dialog.action.openInStash");
   if (props.scenes.length === 1) {
     return (
       <Button
@@ -101,7 +101,7 @@ function LocalSceneSelect(props: {
   scenes: LocalScene[];
   onOpen(id: string): void;
 }): unknown {
-  const label = t("dialog.openInStash");
+  const label = t("sdl.dialog.action.openInStash");
   return (
     <Dropdown className="sdl-open-stash" drop="up">
       <DropdownToggle

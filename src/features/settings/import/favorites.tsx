@@ -355,7 +355,7 @@ export function ImportFavoritesDialog(props: {
 
   return (
     <Modal show onHide={props.onClose} keyboard className="sdl-favorites-modal">
-      <ModalHeader closeButton closeLabel={t("dialog.close")}>
+      <ModalHeader closeButton closeLabel={t("sdl.general.close")}>
         <ModalTitle>
           <Icon icon={faRss} /> {t("sdl.settings.plugin.favorites")}
         </ModalTitle>
@@ -364,7 +364,10 @@ export function ImportFavoritesDialog(props: {
         <p>{t("sdl.settings.plugin.favorites.intro")}</p>
         {loadError ? (
           <p className="text-danger">
-            {t("sdl.settings.general.failed", { message: loadError })}
+            {t("sdl.general.failed", {
+              subject: t("sdl.settings.plugin.favorites.subject"),
+              message: loadError,
+            })}
           </p>
         ) : plans ? (
           <div className="setting-section">

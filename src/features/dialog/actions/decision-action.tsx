@@ -90,9 +90,9 @@ export function WantButton(): unknown {
       iconClass="sdl-dp-bico"
       icon={faStar}
       activeVariant="primary"
-      activeLabel={t("dialog.wanted")}
-      confirmLabel={t("dialog.want.confirm")}
-      label={t("dialog.want")}
+      activeLabel={t("sdl.decision.wanted")}
+      confirmLabel={t("sdl.dialog.decision.want.confirm")}
+      label={t("sdl.decision.want")}
       isActive={() => sceneActionHandlers()?.wanted() ?? false}
       onToggle={() => sceneActionHandlers()?.want()}
     />
@@ -106,9 +106,9 @@ export function IgnoreButton(): unknown {
       iconClass="sdl-dp-banico"
       icon={faEyeSlash}
       activeVariant="warning"
-      activeLabel={t("dialog.ignored")}
-      confirmLabel={t("dialog.ignore.confirm")}
-      label={t("dialog.ignore")}
+      activeLabel={t("sdl.decision.ignored")}
+      confirmLabel={t("sdl.dialog.decision.ignore.confirm")}
+      label={t("sdl.decision.ignore")}
       isActive={() => sceneActionHandlers()?.ignored() ?? false}
       onToggle={() => sceneActionHandlers()?.ignore()}
     />

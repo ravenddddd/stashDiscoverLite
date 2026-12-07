@@ -198,8 +198,8 @@ export function TrailerSlide(props: { url: string }): unknown {
             options.force
           ).catch((error: unknown) => {
             fail(
-              t("carousel.trailerFailed"),
-              `${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
+              t("sdl.dialog.carousel.trailerFailed"),
+              `${t("sdl.dialog.carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
             );
           });
         }
@@ -208,10 +208,10 @@ export function TrailerSlide(props: { url: string }): unknown {
       if (result?.status === "error") {
         if (options.toastErrors) {
           fail(
-            t("carousel.noTrailer"),
+            t("sdl.dialog.carousel.noTrailer"),
             result.error
-              ? `${t("carousel.trailerFailed")}: ${result.error}`
-              : t("carousel.trailerFailed")
+              ? `${t("sdl.dialog.carousel.trailerFailed")}: ${result.error}`
+              : t("sdl.dialog.carousel.trailerFailed")
           );
           return;
         }
@@ -219,12 +219,12 @@ export function TrailerSlide(props: { url: string }): unknown {
         // retry rather than a second look that only finds the same error.
         fail(
           result.error
-            ? `${t("carousel.trailerFailed")}: ${result.error}`
-            : t("carousel.trailerFailed")
+            ? `${t("sdl.dialog.carousel.trailerFailed")}: ${result.error}`
+            : t("sdl.dialog.carousel.trailerFailed")
         );
         return;
       }
-      if (options.wantDownload) setError(t("carousel.noTrailer"));
+      if (options.wantDownload) setError(t("sdl.dialog.carousel.noTrailer"));
       finish();
     };
 
@@ -240,8 +240,8 @@ export function TrailerSlide(props: { url: string }): unknown {
           // patience an adopted download gets.
           if (initial && options.wantDownload) {
             fail(
-              t("carousel.trailerFailed"),
-              `${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
+              t("sdl.dialog.carousel.trailerFailed"),
+              `${t("sdl.dialog.carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
             );
             return;
           }
@@ -249,8 +249,8 @@ export function TrailerSlide(props: { url: string }): unknown {
           if (missed < POLL_MISSES) return;
           if (options.toastErrors) {
             fail(
-              t("carousel.trailerFailed"),
-              `${t("carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
+              t("sdl.dialog.carousel.trailerFailed"),
+              `${t("sdl.dialog.carousel.trailerFailed")}: ${pluginErrorMessage(error)}`
             );
           } else {
             stopTimer();
@@ -324,7 +324,7 @@ export function TrailerSlide(props: { url: string }): unknown {
     <button
       type="button"
       className="sdl-carousel-trailer"
-      aria-label={t("carousel.playTrailer")}
+      aria-label={t("sdl.dialog.carousel.playTrailer")}
       onClick={(event: { stopPropagation(): void }) => {
         event.stopPropagation();
         play();
@@ -339,11 +339,11 @@ export function TrailerSlide(props: { url: string }): unknown {
           <LoadingIndicator
             message={
               progress && progress.total > 0
-                ? t("carousel.trailerProgress", {
+                ? t("sdl.dialog.carousel.trailerProgress", {
                     done: megabytes(progress.done),
                     total: megabytes(progress.total),
                   })
-                : t("carousel.fetchingTrailer")
+                : t("sdl.dialog.carousel.fetchingTrailer")
             }
           />
           {progress && progress.total > 0 ? (
@@ -363,7 +363,7 @@ export function TrailerSlide(props: { url: string }): unknown {
         <span className="sdl-carousel-trailer-play">
           <Icon icon={error ? faRotate : faPlay} />
           <span className="sdl-carousel-trailer-note">
-            {error || t("carousel.playTrailer")}
+            {error || t("sdl.dialog.carousel.playTrailer")}
           </span>
         </span>
       )}

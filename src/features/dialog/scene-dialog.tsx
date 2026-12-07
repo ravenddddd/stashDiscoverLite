@@ -216,7 +216,9 @@ function NavArrow(props: {
   onStep(): void;
 }): unknown {
   const label =
-    props.side === "prev" ? t("dialog.previousScene") : t("dialog.nextScene");
+    props.side === "prev"
+      ? t("sdl.dialog.previousScene")
+      : t("sdl.dialog.nextScene");
   const style = props.placement
     ? {
         top: `${Math.round(props.placement.top)}px`,
@@ -410,7 +412,7 @@ export function SceneDialog(): unknown {
         size="lg"
         centered={false}
       >
-        <ModalHeader closeButton closeLabel={t("dialog.close")}>
+        <ModalHeader closeButton closeLabel={t("sdl.general.close")}>
           <ModalTitle>
             {/* One flex item of its own: the title's own box is what the
                 truncation applies to. */}

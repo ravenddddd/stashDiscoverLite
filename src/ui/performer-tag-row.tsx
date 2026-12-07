@@ -38,7 +38,7 @@ export function PerformerTagRow(props: {
   // plugin keeps on the local record.
   const title =
     performer.local === false
-      ? t("detail.notInLibrary")
+      ? t("sdl.general.notInLibrary")
       : performer.state
         ? t(
             performer.state === "subscribed"

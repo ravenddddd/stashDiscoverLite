@@ -252,7 +252,7 @@ function CardPopovers(props: {
                                     : "sub.mark.ignored"
                                 )
                               : undefined
-                            : t("detail.notInLibrary")
+                            : t("sdl.general.notInLibrary")
                         }
                       >
                         {tag.local ? null : (
@@ -363,14 +363,18 @@ function CardPopovers(props: {
           <div className="sdl-card-decision">
             <Tip
               label={t(
-                view.decision === "ignored" ? "card.ignored" : "dialog.wanted"
+                view.decision === "ignored"
+                  ? "card.ignored"
+                  : "sdl.decision.wanted"
               )}
               placement="bottom"
             >
               <Button
                 className="minimal"
                 aria-label={t(
-                  view.decision === "ignored" ? "card.ignored" : "dialog.wanted"
+                  view.decision === "ignored"
+                    ? "card.ignored"
+                    : "sdl.decision.wanted"
                 )}
               >
                 {/* The glyphs are the ones the toolbar and the dialog's footer

@@ -68,7 +68,7 @@ function SlideImage(props: { url: string; entries: LightboxEntry[] }): unknown {
     <button
       type="button"
       className="sdl-carousel-zoom"
-      aria-label={t("carousel.openImage")}
+      aria-label={t("sdl.dialog.carousel.openImage")}
       onClick={(event: { stopPropagation(): void }) => {
         event.stopPropagation();
         openLightbox(props.entries, at);
@@ -115,10 +115,12 @@ export function SceneCarousel(): unknown {
             role="status"
           >
             <Spinner animation="border" size="sm" />
-            <span>{t("carousel.fetchingShots")}</span>
+            <span>{t("sdl.dialog.carousel.fetchingShots")}</span>
           </div>
         ) : (
-          <div className="sdl-carousel-hero-empty">{t("carousel.noCover")}</div>
+          <div className="sdl-carousel-hero-empty">
+            {t("sdl.dialog.carousel.noCover")}
+          </div>
         )}
       </div>
     );
@@ -135,8 +137,8 @@ export function SceneCarousel(): unknown {
         keyboard={false}
         wrap
         slide={false}
-        prevLabel={t("carousel.previousImage")}
-        nextLabel={t("carousel.nextImage")}
+        prevLabel={t("sdl.dialog.carousel.previousImage")}
+        nextLabel={t("sdl.dialog.carousel.nextImage")}
       >
         {images.map((url) => (
           <CarouselItem key={url}>
@@ -152,11 +154,11 @@ export function SceneCarousel(): unknown {
           role="status"
         >
           <Spinner animation="border" size="sm" />
-          {t("carousel.fetchingShots")}
+          {t("sdl.dialog.carousel.fetchingShots")}
         </Badge>
       ) : shots === "none" ? (
         <Badge variant="secondary" className="sdl-carousel-noshots">
-          {t("carousel.noShots")}
+          {t("sdl.dialog.carousel.noShots")}
         </Badge>
       ) : null}
     </div>

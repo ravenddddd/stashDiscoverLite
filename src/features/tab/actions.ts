@@ -5,6 +5,7 @@
  * A decision is one row on the server (`decisions.set`), keyed by the source
  * and the scene; the UI's copy updates first so the card hides on the click.
  */
+import { pluginErrorMessage } from "@/api/plugin-op";
 import { afterDecision } from "@/config/modal-behavior";
 import { t } from "@/lib/i18n";
 import { closeSceneDialog, dialogNavStep } from "@/features/dialog/controller";
@@ -128,9 +129,13 @@ export function toggleIgnoreScene(item: SceneLike): void {
     // back, and they should show that rather than the click that failed.
     announceDecision();
     if (!result.ok) {
-      toast(t(wasIgnored ? "dialog.unignoreFailed" : "dialog.ignoreFailed"), {
-        variant: "danger",
-      });
+      toast(
+        t("sdl.general.failed", {
+          subject: t("sdl.decision.save"),
+          message: pluginErrorMessage(result.error),
+        }),
+        { variant: "danger" }
+      );
       return;
     }
 
@@ -159,7 +164,13 @@ export function toggleWantScene(item: SceneLike): void {
   void write.then((result) => {
     announceDecision();
     if (!result.ok) {
-      toast(t("dialog.wantFailed"), { variant: "danger" });
+      toast(
+        t("sdl.general.failed", {
+          subject: t("sdl.decision.save"),
+          message: pluginErrorMessage(result.error),
+        }),
+        { variant: "danger" }
+      );
       return;
     }
     pendingRepaint = item._dp ? "discover" : "tab";

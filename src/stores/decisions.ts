@@ -70,7 +70,7 @@ export async function set(
   kind: DecisionKind,
   endpoint: string,
   sceneId: string
-): Promise<{ ok: boolean; key: string; error?: string }> {
+): Promise<{ ok: boolean; key: string; error?: unknown }> {
   const key = decisionKey(endpoint, sceneId);
   const previous = kinds.get(key);
   kinds.set(key, kind);
@@ -82,11 +82,7 @@ export async function set(
     if (previous) kinds.set(key, previous);
     else kinds.delete(key);
     marks.delete(key);
-    return {
-      ok: false,
-      key,
-      error: String((error as Error)?.message ?? error),
-    };
+    return { ok: false, key, error };
   }
 }
 
@@ -95,7 +91,7 @@ export async function clear(
   kind: DecisionKind,
   endpoint: string,
   sceneId: string
-): Promise<{ ok: boolean; key: string }> {
+): Promise<{ ok: boolean; key: string; error?: unknown }> {
   const key = decisionKey(endpoint, sceneId);
   const previous = kinds.get(key);
   const previousMark = marks.get(key);
@@ -104,11 +100,11 @@ export async function clear(
   try {
     await decisionClear(kind, endpoint, sceneId);
     return { ok: true, key };
-  } catch {
+  } catch (error) {
     if (previous) {
       kinds.set(key, previous);
       if (previousMark !== undefined) marks.set(key, previousMark);
     }
-    return { ok: false, key };
+    return { ok: false, key, error };
   }
 }

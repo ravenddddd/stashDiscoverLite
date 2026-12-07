@@ -27,7 +27,7 @@ export function RefreshAction(): unknown {
       variant="secondary"
       className="sdl-refresh-btn"
       disabled={refreshing}
-      aria-label={t("dialog.refresh")}
+      aria-label={t("sdl.dialog.action.refresh")}
       onClick={refresh}
     >
       <span
@@ -37,7 +37,7 @@ export function RefreshAction(): unknown {
         <Icon icon={faRotate} />
       </span>
       <span className="sdl-dp-btxt" data-sdl-lbl="">
-        {t("dialog.refresh")}
+        {t("sdl.dialog.action.refresh")}
       </span>
     </Button>
   );

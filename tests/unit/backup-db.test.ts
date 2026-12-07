@@ -136,8 +136,8 @@ describe("the backup dialog", () => {
       ).click();
       for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
     });
-    expect(container.textContent).toContain("Failed: disk full");
-    expect(api.toast).toHaveBeenCalledWith("Failed: disk full", {
+    expect(container.textContent).toContain("Backup failed: disk full");
+    expect(api.toast).toHaveBeenCalledWith("Backup failed: disk full", {
       variant: "danger",
     });
   });

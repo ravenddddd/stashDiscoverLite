@@ -38,6 +38,7 @@ function renderDetails(item: unknown, scene: unknown): void {
 /** The labels Stash supplies for the ids this block asks for. */
 const NATIVE_LABELS: Record<string, string> = {
   scene_code: "Studio Code",
+  date: "Date",
   production_date: "Production Date",
   duration: "Duration",
   director: "Director",
@@ -46,6 +47,7 @@ const NATIVE_LABELS: Record<string, string> = {
   tags: "Tags",
   details: "Details",
   urls: "URLs",
+  stash_ids: "Stash IDs",
   age_on_date: "{age} at production",
 };
 
@@ -122,12 +124,7 @@ describe("the details block", () => {
       container.querySelectorAll(".sdl-detail-group .detail-item-title")
     ).map((element) => element.textContent);
     expect(labels).toEqual(
-      expect.arrayContaining([
-        "Studio Code",
-        "Release Date",
-        "Duration",
-        "Director",
-      ])
+      expect.arrayContaining(["Studio Code", "Date", "Duration", "Director"])
     );
   });
 

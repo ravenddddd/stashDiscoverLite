@@ -58,8 +58,8 @@ export function StudioCard(props: {
           {props.sourceOnly ? (
             <span
               className="sdl-title-cloud"
-              title={t("detail.notInLibrary")}
-              aria-label={t("detail.notInLibrary")}
+              title={t("sdl.general.notInLibrary")}
+              aria-label={t("sdl.general.notInLibrary")}
             >
               <Icon icon={faCloud} />
             </span>

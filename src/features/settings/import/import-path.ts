@@ -98,7 +98,10 @@ export function resultText(
     }
     default:
       return {
-        text: t("sdl.settings.general.failed", {
+        text: t("sdl.general.failed", {
+          subject: t(
+            "sdl.settings.integrations.downloader.policies.path.subject"
+          ),
           message: result.detail ?? "",
         }),
         ok: false,

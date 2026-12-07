@@ -102,8 +102,8 @@ export function SourceCloud(): unknown {
   return (
     <span
       className="sdl-title-cloud"
-      title={t("detail.notInLibrary")}
-      aria-label={t("detail.notInLibrary")}
+      title={t("sdl.general.notInLibrary")}
+      aria-label={t("sdl.general.notInLibrary")}
     >
       <Icon icon={faCloud} />
     </span>
