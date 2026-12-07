@@ -23,7 +23,7 @@ export function resultText(
   if (result.ok && result.warning === "not_in_library") {
     return {
       text: t(
-        "sdl.settings.integrations.downloader.policies.path.failure.notInLibrary",
+        "sdl.settings.providers.downloader.policies.path.failure.notInLibrary",
         {
           path: result.stash_path ?? "",
           stashes: (result.stashes ?? []).join(" / ") || "—",
@@ -44,7 +44,7 @@ export function resultText(
       // these only answer for a saved pair whose folder has since gone.
       return {
         text: t(
-          "sdl.settings.integrations.downloader.policies.path.failure.unusable",
+          "sdl.settings.providers.downloader.policies.path.failure.unusable",
           { path }
         ),
         ok: false,
@@ -52,7 +52,7 @@ export function resultText(
     case "no_write":
       return {
         text: t(
-          "sdl.settings.integrations.downloader.policies.path.failure.noWrite",
+          "sdl.settings.providers.downloader.policies.path.failure.noWrite",
           { path }
         ),
         ok: false,
@@ -60,7 +60,7 @@ export function resultText(
     case "not_visible":
       return {
         text: t(
-          "sdl.settings.integrations.downloader.policies.path.failure.notVisible",
+          "sdl.settings.providers.downloader.policies.path.failure.notVisible",
           {
             name: downloaderLabel(result),
             from: result.downloader_path ?? "",
@@ -72,7 +72,7 @@ export function resultText(
     case "no_downloader_path":
       return {
         text: t(
-          "sdl.settings.integrations.downloader.policies.path.failure.noDownloaderPath",
+          "sdl.settings.providers.downloader.policies.path.failure.noDownloaderPath",
           {
             name: downloaderLabel(result),
           }
@@ -85,7 +85,7 @@ export function resultText(
       // answer; either way this probe could not read it.
       return {
         text: t(
-          "sdl.settings.integrations.downloader.policies.path.failure.unreachable",
+          "sdl.settings.providers.downloader.policies.path.failure.unreachable",
           {
             name: downloaderLabel(result),
           }
@@ -96,9 +96,7 @@ export function resultText(
     default:
       return {
         text: t("sdl.general.failed", {
-          subject: t(
-            "sdl.settings.integrations.downloader.policies.path.subject"
-          ),
+          subject: t("sdl.settings.providers.downloader.policies.path.subject"),
           message: result.detail ?? "",
         }),
         ok: false,

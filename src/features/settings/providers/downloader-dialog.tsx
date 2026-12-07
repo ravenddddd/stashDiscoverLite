@@ -163,21 +163,21 @@ export function DownloaderDialog(props: {
     : !check
       ? {
           variant: "secondary",
-          text: t("sdl.settings.integrations.general.statusUntested"),
+          text: t("sdl.settings.providers.general.statusUntested"),
         }
       : !tested
         ? {
             variant: "warning",
-            text: t("sdl.settings.integrations.general.statusUntested"),
+            text: t("sdl.settings.providers.general.statusUntested"),
           }
         : check.state === "ok"
           ? {
               variant: "success",
-              text: t("sdl.settings.integrations.general.check.ok"),
+              text: t("sdl.settings.providers.general.check.ok"),
             }
           : {
               variant: "danger",
-              text: t("sdl.settings.integrations.general.check.fail"),
+              text: t("sdl.settings.providers.general.check.fail"),
             };
 
   return (
@@ -189,7 +189,7 @@ export function DownloaderDialog(props: {
         <div className="sdl-dialog-form">
           <div className="sdl-dialog-field">
             <label htmlFor="sdl-dl-url">
-              {t("sdl.settings.integrations.downloader.url")}
+              {t("sdl.settings.providers.downloader.url")}
             </label>
             <FormControl
               id="sdl-dl-url"
@@ -203,7 +203,7 @@ export function DownloaderDialog(props: {
           {showAuth ? (
             <div className="sdl-dialog-field">
               <label htmlFor="sdl-dl-auth">
-                {t("sdl.settings.integrations.downloader.auth")}
+                {t("sdl.settings.providers.downloader.auth")}
               </label>
               <FormControl
                 id="sdl-dl-auth"
@@ -215,10 +215,10 @@ export function DownloaderDialog(props: {
                 }
               >
                 <option value="credential">
-                  {t("sdl.settings.integrations.downloader.authCredentials")}
+                  {t("sdl.settings.providers.downloader.authCredentials")}
                 </option>
                 <option value="token">
-                  {t("sdl.settings.integrations.downloader.authToken")}
+                  {t("sdl.settings.providers.downloader.authToken")}
                 </option>
               </FormControl>
             </div>
@@ -226,7 +226,7 @@ export function DownloaderDialog(props: {
           {useToken ? (
             <div className="sdl-dialog-field">
               <label htmlFor="sdl-dl-token">
-                {t("sdl.settings.integrations.downloader.authToken")}
+                {t("sdl.settings.providers.downloader.authToken")}
               </label>
               <FormControl
                 id="sdl-dl-token"
@@ -242,7 +242,7 @@ export function DownloaderDialog(props: {
             <>
               <div className="sdl-dialog-field">
                 <label htmlFor="sdl-dl-user">
-                  {t("sdl.settings.integrations.downloader.user")}
+                  {t("sdl.settings.providers.downloader.user")}
                 </label>
                 <FormControl
                   id="sdl-dl-user"
@@ -255,7 +255,7 @@ export function DownloaderDialog(props: {
               </div>
               <div className="sdl-dialog-field">
                 <label htmlFor="sdl-dl-pass">
-                  {t("sdl.settings.integrations.downloader.pass")}
+                  {t("sdl.settings.providers.downloader.pass")}
                 </label>
                 <FormControl
                   id="sdl-dl-pass"
@@ -299,7 +299,7 @@ export function DownloaderDialog(props: {
           title={
             canSave
               ? undefined
-              : t("sdl.settings.integrations.general.saveNeedsTest")
+              : t("sdl.settings.providers.general.saveNeedsTest")
           }
           onClick={() => {
             if (!keys) return;
@@ -315,7 +315,7 @@ export function DownloaderDialog(props: {
             props.onSave(patch);
           }}
         >
-          {t("sdl.settings.integrations.general.save")}
+          {t("sdl.settings.providers.general.save")}
         </Button>
       </ModalFooter>
     </Modal>

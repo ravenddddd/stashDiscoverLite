@@ -108,14 +108,14 @@ async function mount(): Promise<void> {
   await settle();
 }
 
-function usage(): HTMLElement | null {
-  return document.querySelector<HTMLElement>(".sdl-adv-usage");
+function providersLine(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(".sdl-adv-providers");
 }
 
 function pick(label: string): void {
-  const item = [...(usage()?.querySelectorAll(".dropdown-item") ?? [])].find(
-    (node) => node.textContent?.startsWith(label)
-  );
+  const item = [
+    ...(providersLine()?.querySelectorAll(".dropdown-item") ?? []),
+  ].find((node) => node.textContent?.startsWith(label));
   if (!item) throw new Error(`No switcher item "${label}"`);
   act(() => (item as HTMLElement).click());
 }
@@ -143,12 +143,12 @@ afterEach(() => {
   cleanup();
 });
 
-describe("the usage line", () => {
-  it("names the current indexer and downloader with their status", async () => {
+describe("the providers line", () => {
+  it("names the current indexer and downloader", async () => {
     await mount();
-    expect(usage()?.textContent).toContain("This search uses:");
-    expect(usage()?.textContent).toContain("Jackett");
-    expect(usage()?.textContent).toContain("qBittorrent");
+    expect(providersLine()?.textContent).toContain("This search's providers:");
+    expect(providersLine()?.textContent).toContain("Jackett");
+    expect(providersLine()?.textContent).toContain("qBittorrent");
   });
 
   it("switches the indexer for this session only", async () => {
@@ -158,7 +158,7 @@ describe("the usage line", () => {
 
     expect(writes.calls).toEqual([]);
     expect(toast).not.toHaveBeenCalled();
-    expect(usage()?.textContent).toContain("Prowlarr");
+    expect(providersLine()?.textContent).toContain("Prowlarr");
     expect(getDialogSearchState().provider).toBe("prowlarr");
   });
 
@@ -166,7 +166,7 @@ describe("the usage line", () => {
     store.value = { ...BASE, prowlarrUrl: "" };
     await mount();
     const offered = [
-      ...(usage()?.querySelectorAll(".dropdown-item") ?? []),
+      ...(providersLine()?.querySelectorAll(".dropdown-item") ?? []),
     ].map((node) => node.textContent ?? "");
     expect(offered.some((text) => text.startsWith("Prowlarr"))).toBe(false);
     expect(offered.some((text) => text.startsWith("Jackett"))).toBe(true);
@@ -179,8 +179,8 @@ describe("the usage line", () => {
     await settle();
 
     expect(writes.calls).toEqual([]);
-    expect(usage()?.textContent).toContain("Transmission");
-    expect(usage()?.textContent).toContain("Jackett");
+    expect(providersLine()?.textContent).toContain("Transmission");
+    expect(providersLine()?.textContent).toContain("Jackett");
     expect(getDialogSearchState().downloader).toBe("transmission");
   });
 });

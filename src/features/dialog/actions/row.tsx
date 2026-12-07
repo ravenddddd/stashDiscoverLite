@@ -27,7 +27,7 @@ export function SceneActions(): unknown {
   // nothing to do, and the way out is Stash's own page.
   const owned = isOwnedScene(dialogState.item);
   const { scenes } = useLocalScenes(owned ? dialogState.item : null);
-  // Called even for owned scenes: the integration switch clears `indexerDown`
+  // Called even for owned scenes: the provider switch clears `indexerDown`
   // from here, whether or not the button ends up drawn.
   const searchable = useIndexerAvailability();
 

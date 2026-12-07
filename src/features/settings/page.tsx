@@ -10,7 +10,7 @@
  * ships them with the settings route.
  *
  * The rows themselves are the cards below: the plugin card (sources, defaults,
- * dialog behaviour, ignored counts), the two integrations, the scan, and the
+ * dialog behaviour, ignored counts), the two providers, the scan, and the
  * two refresh clocks before the subscription sync that shares one of them.
  */
 import { RequestStatsSection } from "./cache/request-stats";
@@ -19,7 +19,7 @@ import { ScraperChainSection } from "./scrapers";
 import { DatabaseSection } from "./database";
 
 import { PluginSettingsSection } from "./sections/plugin";
-import { IntegrationSettingsSection } from "./sections/integrations";
+import { ProviderSettingsSection } from "./sections/providers";
 import { RefreshSection } from "./sections/refresh";
 import { ScanSettingsSection } from "./sections/scan";
 import { SyncSection } from "./sections/sync";
@@ -34,7 +34,7 @@ export function SettingsView(): unknown {
 
       <SyncSection />
 
-      <IntegrationSettingsSection />
+      <ProviderSettingsSection />
 
       <ScanSettingsSection />
 

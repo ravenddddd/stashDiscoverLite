@@ -773,8 +773,7 @@ body.modal-open .Lightbox { z-index: 1075; }
   align-items: center;
   gap: 0.5rem;
 }
-/* The usage line's switches: the dot says whether the provider is enabled
-   and configured; the tooltip names which of the two it is. */
+/* The providers line's switches: a label and the current choice. */
 .sdl-adv-provider {
   display: flex;
   align-items: center;

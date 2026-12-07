@@ -17,7 +17,7 @@ export function toastCheckFailure(
   if (!reason) return;
   try {
     discoverBridge().toast?.(
-      t("sdl.settings.integrations.general.check.failedToast", {
+      t("sdl.settings.providers.general.check.failedToast", {
         name,
         message: reason,
       }),

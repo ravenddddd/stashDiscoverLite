@@ -23,7 +23,7 @@ import { SearchBar } from "./bar";
 import { ResultRow } from "./results";
 import { currentSearchScene, useDialogSearch } from "./state";
 import { useDownloadLock } from "./use-download-lock";
-import { INDEXER_NAMES, useProviderUsage } from "./advanced/use-providers";
+import { INDEXER_NAMES, useProviders } from "./advanced/use-providers";
 import { useSearchCatalog } from "./advanced/use-catalog";
 import { useSearchRun } from "./use-search-run";
 import { useSearchOptions } from "./advanced/use-options";
@@ -31,7 +31,7 @@ import { useSearchOptions } from "./advanced/use-options";
 export function SearchPanel(): unknown {
   const store = useDialogSearch();
   const scene = currentSearchScene(store.target);
-  const { provider, downloader, integrations, usage } = useProviderUsage();
+  const { provider, downloader, enabled, providers } = useProviders();
   const { advanced, hiddenColumns, updateAdvanced, updateHiddenColumns } =
     useSearchOptions(scene?.endpoint ?? "", provider);
   const {
@@ -50,7 +50,7 @@ export function SearchPanel(): unknown {
   const { indexerOptions, categoryOptions, indexersLoading, capsLoading } =
     useSearchCatalog({
       showBar,
-      indexerEnabled: integrations.indexer,
+      indexerEnabled: enabled.indexer,
       provider,
       advanced,
       results,
@@ -132,7 +132,7 @@ export function SearchPanel(): unknown {
   return (
     <div className="sdl-search-panel">
       {showBar ? (
-        integrations.indexer ? (
+        enabled.indexer ? (
           <>
             <SearchBar
               barRef={barRef}
@@ -156,7 +156,7 @@ export function SearchPanel(): unknown {
                 onHiddenColumnsChange={updateHiddenColumns}
                 onChange={updateAdvanced}
                 onReset={() => updateAdvanced(defaultAdvanced())}
-                usage={usage}
+                providers={providers}
               />
             ) : null}
           </>
@@ -249,7 +249,7 @@ export function SearchPanel(): unknown {
                       key={`${start + index}`}
                       res={res}
                       hiddenColumns={hiddenColumns}
-                      downloaderOn={integrations.downloader}
+                      downloaderOn={enabled.downloader}
                       downloader={downloader}
                       scene={scene}
                       download={download}

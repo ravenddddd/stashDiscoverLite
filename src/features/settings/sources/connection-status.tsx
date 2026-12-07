@@ -1,11 +1,11 @@
 // biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
- * One integration's self-check, drawn as a badge beside its switch.
+ * One provider's self-check, drawn as a badge beside its switch.
  *
  * The reader cannot tell a wrong URL or a stale credential from a working
  * setup until a search or a push fails, so each switch row checks itself: one
  * request from the Stash host, debounced, cached for a minute, said in a
- * badge. The badge is not drawn while the integration is off (the switch
+ * badge. The badge is not drawn while the provider is off (the switch
  * already says that), and the check never blocks the page — the row says
  * "checking" until the answer lands.
  *
@@ -101,7 +101,7 @@ function toastFailure(
       .join(" · ") || "";
   try {
     discoverBridge().toast?.(
-      t("sdl.settings.integrations.general.check.failedToast", {
+      t("sdl.settings.providers.general.check.failedToast", {
         name,
         message: reason,
       }),
@@ -113,9 +113,9 @@ function toastFailure(
 }
 
 export function ConnectionStatus(props: {
-  /** The integration's display name, as the toast and the version tip use it. */
+  /** The provider's display name, as the toast and the version tip use it. */
   name: string;
-  /** The integration switch, after its "configured means on" fallback. */
+  /** The provider switch, after its "configured means on" fallback. */
   enabled: boolean;
   /** Enough values to ask at all; when false, the failure shows at once. */
   ready: boolean;
@@ -267,7 +267,7 @@ export function ConnectionStatus(props: {
   const title =
     result?.state === "ok"
       ? result.version
-        ? t("sdl.settings.integrations.general.versionTip", {
+        ? t("sdl.settings.providers.general.versionTip", {
             name: props.name,
             version: result.version,
           })

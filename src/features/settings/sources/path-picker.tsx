@@ -144,7 +144,7 @@ export function PathPicker(props: {
           <Spinner animation="border" size="sm" role="status" />
         ) : !roots.length ? (
           <div className="sdl-path-error">
-            {t("sdl.settings.integrations.pick.noRoots", {
+            {t("sdl.settings.providers.pick.noRoots", {
               settings: tn("settings"),
               library: tn("library"),
             })}
@@ -176,11 +176,11 @@ export function PathPicker(props: {
             ) : null}
             {outside ? (
               <div className="sdl-path-error">
-                {t("sdl.settings.integrations.pick.outside")}
+                {t("sdl.settings.providers.pick.outside")}
               </div>
             ) : failed ? (
               <div className="sdl-path-error">
-                {t("sdl.settings.integrations.pick.error")}
+                {t("sdl.settings.providers.pick.error")}
               </div>
             ) : !listing ? (
               <Spinner animation="border" size="sm" role="status" />

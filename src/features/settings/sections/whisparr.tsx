@@ -19,8 +19,8 @@ import { Badge, Button } from "@/native/stash";
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 import { Setting } from "../fields/setting-section";
-import { WhisparrDialog } from "../integrations/whisparr-dialog";
-import { toastWhisparrFailure } from "../integrations/whisparr-toast";
+import { WhisparrDialog } from "../providers/whisparr-dialog";
+import { toastWhisparrFailure } from "../providers/whisparr-toast";
 import { Switch } from "./controls";
 import { useSettingsForm } from "./form";
 
@@ -92,18 +92,18 @@ export function WhisparrSettings(): unknown {
     : !check
       ? {
           variant: "secondary",
-          text: t("sdl.settings.integrations.general.statusUntested"),
+          text: t("sdl.settings.providers.general.statusUntested"),
           tip: "",
         }
       : check.state === "ok"
         ? {
             variant: "success",
-            text: t("sdl.settings.integrations.general.check.ok"),
+            text: t("sdl.settings.providers.general.check.ok"),
             tip: whisparrCheckTip(check, false),
           }
         : {
             variant: "danger",
-            text: t("sdl.settings.integrations.general.check.fail"),
+            text: t("sdl.settings.providers.general.check.fail"),
             tip: whisparrCheckTip(check, false),
           };
 
@@ -111,15 +111,15 @@ export function WhisparrSettings(): unknown {
     ? badge
     : {
         variant: "secondary",
-        text: t("sdl.settings.integrations.general.off"),
+        text: t("sdl.settings.providers.general.off"),
         tip: "",
       };
 
   return (
     <>
       <Setting
-        heading={t("sdl.settings.integrations.whisparr")}
-        sub={t("sdl.settings.integrations.whisparr.hint")}
+        heading={t("sdl.settings.providers.whisparr")}
+        sub={t("sdl.settings.providers.whisparr.hint")}
       >
         {loaded ? (
           <span className="sdl-dp-setting-controls">

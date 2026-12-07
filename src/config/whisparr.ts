@@ -1,7 +1,7 @@
 /**
- * The Whisparr integration as the page-side surfaces read it.
+ * The Whisparr provider as the page-side surfaces read it.
  *
- * Two questions live here: whether the integration is ready to act (the
+ * Two questions live here: whether the provider is ready to act (the
  * settings card's switch and its required choices), and whether a scene can be
  * handed to it at all. Whisparr v3 identifies a scene by its StashDB id, so a
  * JavStash or other-source row is not eligible — the action is not drawn for
@@ -90,8 +90,8 @@ export function whisparrCheckTip(
   if (stale) return "";
   if (!check) return "";
   if (check.state === "ok") {
-    return t("sdl.settings.integrations.general.versionTip", {
-      name: t("sdl.settings.integrations.whisparr"),
+    return t("sdl.settings.providers.general.versionTip", {
+      name: t("sdl.settings.providers.whisparr"),
       version: check.version ?? "",
     });
   }
@@ -99,7 +99,7 @@ export function whisparrCheckTip(
     .filter(Boolean)
     .join(" · ");
   return reason
-    ? t("sdl.settings.integrations.whisparr.tipReason", { reason })
+    ? t("sdl.settings.providers.whisparr.tipReason", { reason })
     : "";
 }
 

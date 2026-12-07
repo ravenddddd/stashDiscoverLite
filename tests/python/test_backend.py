@@ -153,7 +153,7 @@ class PushDownloadTest(unittest.TestCase):
         self.assertEqual(caught.exception.code, "downloader.disabled")
 
 
-class IntegrationSwitchTest(unittest.TestCase):
+class ProviderSwitchTest(unittest.TestCase):
     """The two settings switches, and what "unset" means for each."""
 
     def test_unset_means_on_when_configured(self):

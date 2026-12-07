@@ -9,7 +9,7 @@
  *
  * The accessors below are the only readers: `settingBool(settings, "autoScan")`
  * takes its default from the registry, so call sites no longer spell one.
- * `settingFlag` stays as the coercion primitive for the two integration
+ * `settingFlag` stays as the coercion primitive for the two provider
  * switches whose unset answer is "on when it was configured".
  */
 import registry from "./settings.json";

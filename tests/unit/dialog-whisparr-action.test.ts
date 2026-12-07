@@ -87,7 +87,7 @@ describe("the Whisparr action", () => {
     expect(button(mount())).toBeNull();
   });
 
-  it("is not drawn while the integration is not ready", () => {
+  it("is not drawn while the provider is not ready", () => {
     store.settings = { ...READY, whisparrEnabled: false };
     expect(button(mount())).toBeNull();
   });

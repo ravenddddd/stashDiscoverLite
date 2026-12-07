@@ -1,4 +1,4 @@
-"""The Whisparr integration's settings side: the client and the connection check.
+"""The Whisparr provider's settings side: the client and the connection check.
 
 The check is also the settings card's options source, so these cases cover
 both what it accepts (version, root folder, mapping) and what it passes back

@@ -146,7 +146,7 @@ describe("renderSettings", () => {
     const content = render();
     const text = content.textContent || "";
     expect(text).toContain("Plugin settings");
-    expect(text).toContain("Indexer and downloader");
+    expect(text).toContain("Providers");
     expect(text).toContain("Refresh");
     expect(text).toContain("Subscription sync");
     // The module labels come from the catalog, not from a missing `en` field.
@@ -154,7 +154,7 @@ describe("renderSettings", () => {
     expect(text).not.toContain("Scan all subscriptions");
   });
 
-  it("keeps the integration fields hidden while their control is off", async () => {
+  it("keeps the provider fields hidden while their control is off", async () => {
     const content = await renderLoaded();
     const headings = [...content.querySelectorAll("h3")].map((node) =>
       node.textContent?.trim()
@@ -199,8 +199,8 @@ describe("renderSettings", () => {
   });
 
   it("writes the provider and the switch in one pass", async () => {
-    // One decision, one write: a provider change also turns the integration
-    // on, and the page must not redraw between the two halves.
+    // One decision, one write: a provider change also turns the switch on,
+    // and the page must not redraw between the two halves.
     stubSettings({ jackettUrl: "http://jackett:9117", jackettApiKey: "k" });
     const content = await renderLoaded();
     const select = settingRow(content, "Indexer")?.querySelector(

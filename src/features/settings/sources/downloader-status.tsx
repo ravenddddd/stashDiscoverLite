@@ -28,7 +28,7 @@ export function DownloaderStatus(props: {
   url: string;
   username: string;
   password: string;
-  /** The integration switch, after its "configured means on" fallback. */
+  /** The provider switch, after its "configured means on" fallback. */
   on: boolean;
   /** qBittorrent's auth choice and key; ignored by the other providers. */
   authMode?: string;
@@ -75,8 +75,8 @@ export function DownloaderStatus(props: {
       }
       labels={{
         checking: t("sdl.settings.general.checking"),
-        ok: t("sdl.settings.integrations.general.check.ok"),
-        fail: t("sdl.settings.integrations.general.check.fail"),
+        ok: t("sdl.settings.providers.general.check.ok"),
+        fail: t("sdl.settings.providers.general.check.fail"),
       }}
       auto={armed}
       manualLabel={

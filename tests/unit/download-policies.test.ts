@@ -60,7 +60,7 @@ vi.mock("@/data/source-rows", () => ({
   getStashBoxes: () => Promise.resolve([]),
 }));
 
-import { DownloadPoliciesSetting } from "@/features/settings/integrations/download-policies";
+import { DownloadPoliciesSetting } from "@/features/settings/providers/download-policies";
 
 function button(root: ParentNode, label: string): HTMLButtonElement | null {
   return (

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "Every plugin setting Stash stores under configuration.plugins.stashDiscoverLite. Read from both the bundle and the Python backend; it is the one place a key's type and default are written down. `configured` marks the integration switches whose unset answer is 'on when it was configured' rather than a fixed value.",
+  "about": "Every plugin setting Stash stores under configuration.plugins.stashDiscoverLite. Read from both the bundle and the Python backend; it is the one place a key's type and default are written down. `configured` marks the provider switches whose unset answer is 'on when it was configured' rather than a fixed value.",
   "keys": {
     "sources": { "type": "json", "default": [] },
     "scraperBackend": { "type": "json", "default": {} },

@@ -1,5 +1,5 @@
 /**
- * The plugin's optional integrations, as one answer.
+ * Whether each optional provider is switched on, as one answer.
  *
  * The two switches default to "on when it was configured", and off otherwise.
  * Both the search panel (does it draw a bar?) and the dialog's action row
@@ -13,14 +13,14 @@ import { downloaderSpec } from "@/config/downloaders";
 import { indexerSpec } from "@/config/indexers";
 import { settingFlag } from "@/config/plugin-settings";
 
-export interface Integrations {
+export interface ProviderState {
   indexer: boolean;
   downloader: boolean;
 }
 
-export function integrationsOf(
+export function providerStateOf(
   settings: Record<string, unknown> | null | undefined
-): Integrations {
+): ProviderState {
   const text = (key: string): string => String(settings?.[key] ?? "").trim();
   const kind = text("indexerType").toLowerCase() || "jackett";
   const spec = indexerSpec(kind);

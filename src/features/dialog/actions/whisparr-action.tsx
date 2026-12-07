@@ -3,7 +3,7 @@
  * The scene dialog's Whisparr action.
  *
  * Only a StashDB scene can go to Whisparr (v3 identifies a scene by its
- * StashDB id), and only while the integration is ready — otherwise the action
+ * StashDB id), and only while the provider is ready — otherwise the action
  * is not drawn at all. A direct download owns the scene when its row exists;
  * a Whisparr row turns the button into its state.
  *

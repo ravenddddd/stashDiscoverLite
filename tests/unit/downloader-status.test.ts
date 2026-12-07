@@ -138,7 +138,7 @@ afterEach(() => {
 });
 
 describe("the downloader switch row's check", () => {
-  it("draws nothing while the integration is off", () => {
+  it("draws nothing while the provider is off", () => {
     const view = mount({ on: false });
     expect(view.container.textContent).toBe("");
     expect(downloaderCheck).not.toHaveBeenCalled();

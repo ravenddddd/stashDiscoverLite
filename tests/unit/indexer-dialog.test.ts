@@ -21,7 +21,7 @@ vi.mock("@/features/settings/sources/auto-check", async () => {
   return { ...actual, setAutoArmed: settingsApi.setAutoArmed };
 });
 
-import { IndexerDialog } from "@/features/settings/integrations/indexer-dialog";
+import { IndexerDialog } from "@/features/settings/providers/indexer-dialog";
 
 const JACKETT = {
   jackettUrl: "http://jackett:9117",

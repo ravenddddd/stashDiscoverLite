@@ -115,21 +115,21 @@ export function IndexerDialog(props: {
     : !check
       ? {
           variant: "secondary",
-          text: t("sdl.settings.integrations.general.statusUntested"),
+          text: t("sdl.settings.providers.general.statusUntested"),
         }
       : !tested
         ? {
             variant: "warning",
-            text: t("sdl.settings.integrations.general.statusUntested"),
+            text: t("sdl.settings.providers.general.statusUntested"),
           }
         : check.state === "ok"
           ? {
               variant: "success",
-              text: t("sdl.settings.integrations.general.check.ok"),
+              text: t("sdl.settings.providers.general.check.ok"),
             }
           : {
               variant: "danger",
-              text: t("sdl.settings.integrations.general.check.fail"),
+              text: t("sdl.settings.providers.general.check.fail"),
             };
 
   return (
@@ -141,7 +141,7 @@ export function IndexerDialog(props: {
         <div className="sdl-dialog-form">
           <div className="sdl-dialog-field">
             <label htmlFor="sdl-idx-url">
-              {t("sdl.settings.integrations.indexer.url")}
+              {t("sdl.settings.providers.indexer.url")}
             </label>
             <FormControl
               id="sdl-idx-url"
@@ -154,7 +154,7 @@ export function IndexerDialog(props: {
           </div>
           <div className="sdl-dialog-field">
             <label htmlFor="sdl-idx-key">
-              {t("sdl.settings.integrations.indexer.key")}
+              {t("sdl.settings.providers.indexer.key")}
             </label>
             <FormControl
               id="sdl-idx-key"
@@ -196,7 +196,7 @@ export function IndexerDialog(props: {
           title={
             canSave
               ? undefined
-              : t("sdl.settings.integrations.general.saveNeedsTest")
+              : t("sdl.settings.providers.general.saveNeedsTest")
           }
           onClick={() => {
             props.onSave({
@@ -205,7 +205,7 @@ export function IndexerDialog(props: {
             });
           }}
         >
-          {t("sdl.settings.integrations.general.save")}
+          {t("sdl.settings.providers.general.save")}
         </Button>
       </ModalFooter>
     </Modal>

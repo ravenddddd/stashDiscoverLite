@@ -56,7 +56,7 @@ test("the Discover settings page draws its sections", async ({ page }) => {
   await page.goto("/plugins/stashDiscoverLite/settings");
   // The settings are the page's own sections. The downloader's automatic
   // check runs only after a manual test arms it (see
-  // `features/settings/connection-status`); the other integrations keep their
+  // `features/settings/connection-status`); the other providers keep their
   // automatic check.
   await expect(
     page.locator(".sdl-dp-page .setting-section").first()

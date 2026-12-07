@@ -185,27 +185,27 @@ export function WhisparrDialog(props: {
     : !check
       ? {
           variant: "secondary",
-          text: t("sdl.settings.integrations.general.statusUntested"),
+          text: t("sdl.settings.providers.general.statusUntested"),
         }
       : stale
         ? {
             variant: "warning",
-            text: t("sdl.settings.integrations.general.statusUntested"),
+            text: t("sdl.settings.providers.general.statusUntested"),
           }
         : check.state === "ok"
           ? {
               variant: "success",
-              text: t("sdl.settings.integrations.general.check.ok"),
+              text: t("sdl.settings.providers.general.check.ok"),
             }
           : {
               variant: "danger",
-              text: t("sdl.settings.integrations.general.check.fail"),
+              text: t("sdl.settings.providers.general.check.fail"),
             };
 
   const profileOptions = withPlaceholder(
     profiles.map((entry) => [String(entry.id), entry.name || String(entry.id)]),
     profileId,
-    t("sdl.settings.integrations.whisparr.choose")
+    t("sdl.settings.providers.whisparr.choose")
   );
 
   const movieTagOptions: MultiOption[] = whisparrTags.map((entry) => ({
@@ -226,7 +226,7 @@ export function WhisparrDialog(props: {
     if (current && !options.some(([value]) => value === current)) {
       options.push([current, current]);
     }
-    return [["", t("sdl.settings.integrations.whisparr.choose")], ...options];
+    return [["", t("sdl.settings.providers.whisparr.choose")], ...options];
   };
 
   const unusedRoot = rootOptions.find(
@@ -274,13 +274,13 @@ export function WhisparrDialog(props: {
         className="sdl-whisparr-dialog"
       >
         <ModalHeader closeButton closeLabel={t("dp.download.close")}>
-          <ModalTitle>{t("sdl.settings.integrations.whisparr")}</ModalTitle>
+          <ModalTitle>{t("sdl.settings.providers.whisparr")}</ModalTitle>
         </ModalHeader>
         <ModalBody>
           <div ref={setMenuHost} className="sdl-dialog-form">
             <div className="sdl-dialog-field">
               <label htmlFor="sdl-wr-url">
-                {t("sdl.settings.integrations.whisparr.url")}
+                {t("sdl.settings.providers.whisparr.url")}
               </label>
               <FormControl
                 id="sdl-wr-url"
@@ -293,7 +293,7 @@ export function WhisparrDialog(props: {
             </div>
             <div className="sdl-dialog-field">
               <label htmlFor="sdl-wr-key">
-                {t("sdl.settings.integrations.whisparr.key")}
+                {t("sdl.settings.providers.whisparr.key")}
               </label>
               <FormControl
                 id="sdl-wr-key"
@@ -306,7 +306,7 @@ export function WhisparrDialog(props: {
               />
             </div>
             <div className="sdl-dialog-field">
-              <label>{t("sdl.settings.integrations.whisparr.profile")}</label>
+              <label>{t("sdl.settings.providers.whisparr.profile")}</label>
               <Select
                 value={profileId}
                 options={profileOptions}
@@ -314,7 +314,7 @@ export function WhisparrDialog(props: {
               />
             </div>
             <div className="sdl-dialog-field">
-              <label>{t("sdl.settings.integrations.whisparr.movieTags")}</label>
+              <label>{t("sdl.settings.providers.whisparr.movieTags")}</label>
               <MultiSelect
                 options={movieTagOptions}
                 value={movieTags}
@@ -326,7 +326,7 @@ export function WhisparrDialog(props: {
 
             <div className="sdl-dialog-section">
               <div className="sdl-dialog-section-head">
-                <span>{t("sdl.settings.integrations.whisparr.root")}</span>
+                <span>{t("sdl.settings.providers.whisparr.root")}</span>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -343,7 +343,7 @@ export function WhisparrDialog(props: {
                     ]);
                   }}
                 >
-                  {t("sdl.settings.integrations.whisparr.addRoot")}
+                  {t("sdl.settings.providers.whisparr.addRoot")}
                 </Button>
               </div>
               <div className="sdl-dialog-rows" ref={hostRef}>
@@ -352,7 +352,7 @@ export function WhisparrDialog(props: {
                     <span
                       className="sdl-source-grip"
                       aria-hidden="true"
-                      title={t("sdl.settings.integrations.whisparr.root")}
+                      title={t("sdl.settings.providers.whisparr.root")}
                     >
                       ⠿
                     </span>
@@ -376,9 +376,7 @@ export function WhisparrDialog(props: {
                     <FormControl
                       className="input-control"
                       value={entry.stashPath}
-                      placeholder={t(
-                        "sdl.settings.integrations.whisparr.mapping"
-                      )}
+                      placeholder={t("sdl.settings.providers.whisparr.mapping")}
                       readOnly
                     />
                     <Button
@@ -386,22 +384,20 @@ export function WhisparrDialog(props: {
                       size="sm"
                       onClick={() => setPicking(index)}
                     >
-                      {t("sdl.settings.integrations.general.browse")}
+                      {t("sdl.settings.providers.general.browse")}
                     </Button>
                     <span className="sdl-dialog-default">
                       {index === 0 ? (
                         <Badge variant="primary">
-                          {t("sdl.settings.integrations.whisparr.defaultTag")}
+                          {t("sdl.settings.providers.whisparr.defaultTag")}
                         </Badge>
                       ) : null}
                     </span>
                     <Button
                       variant="secondary"
                       className="minimal"
-                      title={t("sdl.settings.integrations.whisparr.remove")}
-                      aria-label={t(
-                        "sdl.settings.integrations.whisparr.remove"
-                      )}
+                      title={t("sdl.settings.providers.whisparr.remove")}
+                      aria-label={t("sdl.settings.providers.whisparr.remove")}
                       onClick={() =>
                         setRoots((list) =>
                           list.filter((_entry, at) => at !== index)
@@ -472,7 +468,7 @@ export function WhisparrDialog(props: {
             title={
               canSave
                 ? undefined
-                : t("sdl.settings.integrations.general.saveNeedsTest")
+                : t("sdl.settings.providers.general.saveNeedsTest")
             }
             onClick={() => {
               props.onSave({
@@ -492,7 +488,7 @@ export function WhisparrDialog(props: {
               });
             }}
           >
-            {t("sdl.settings.integrations.general.save")}
+            {t("sdl.settings.providers.general.save")}
           </Button>
         </ModalFooter>
       </Modal>

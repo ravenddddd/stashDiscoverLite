@@ -5,9 +5,9 @@
  * The button is only useful while Jackett is configured and the last attempt
  * did not prove it unreachable. The availability hook is called by the row on
  * every render — including owned scenes, where the button itself is not drawn —
- * so turning the integration back on clears the remembered failure.
+ * so turning the provider back on clears the remembered failure.
  */
-import { integrationsOf } from "@/config/integrations";
+import { providerStateOf } from "@/config/provider-state";
 import { t } from "@/lib/i18n";
 import { Button, faMagnifyingGlass, Icon } from "@/native/stash";
 import { React } from "@/ui/react";
@@ -20,10 +20,10 @@ export function useIndexerAvailability(): boolean {
   // configured setup does not flash the button out.
   const settings = usePluginSettings();
   const jackettOn = Object.keys(settings).length
-    ? integrationsOf(settings).indexer
+    ? providerStateOf(settings).indexer
     : true;
   const indexerDown = useDialogSearch((state) => state.indexerDown);
-  // Turning the integration back on is the way out; merely opening another
+  // Turning the provider back on is the way out; merely opening another
   // scene is not — the failure is remembered until something changes.
   const wasOn = React.useRef(jackettOn);
   React.useEffect(() => {

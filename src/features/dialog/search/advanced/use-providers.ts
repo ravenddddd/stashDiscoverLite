@@ -3,7 +3,7 @@
  *
  * The choice belongs to the page session, not to the settings: switching here
  * changes what this dialog asks and where it pushes, and the settings keep the
- * default. The integrations' switches still decide whether there is a search
+ * default. The provider switches still decide whether there is a search
  * bar or a push button at all; they are optimistic until the settings answer,
  * so a configured setup does not flash an empty bar.
  */
@@ -19,11 +19,11 @@ import {
   DOWNLOADER_SPECS,
   downloaderSpec,
 } from "@/config/downloaders";
-import { integrationsOf } from "@/config/integrations";
+import { providerStateOf } from "@/config/provider-state";
 import { React } from "@/ui/react";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { setDialogProvider, useDialogSearch } from "../state";
-import { type ProviderUsage } from "./panel";
+import { type ProviderChoices } from "./panel";
 
 /** Display names for the provider kinds; the settings hold the slugs. */
 export const INDEXER_NAMES: Record<string, string> = Object.fromEntries(
@@ -33,11 +33,11 @@ export const DOWNLOADER_NAMES: Record<string, string> = Object.fromEntries(
   DOWNLOADER_SPECS.map((spec) => [spec.id, spec.name])
 );
 
-export function useProviderUsage(): {
+export function useProviders(): {
   provider: string;
   downloader: string;
-  integrations: { indexer: boolean; downloader: boolean };
-  usage: ProviderUsage;
+  enabled: { indexer: boolean; downloader: boolean };
+  providers: ProviderChoices;
 } {
   const settings = usePluginSettings();
   // A provider switched in this session wins; the settings hold the default.
@@ -51,7 +51,7 @@ export function useProviderUsage(): {
       .toLowerCase();
 
   // Read once per panel (the settings module caches).
-  const [integrations, setIntegrations] = React.useState({
+  const [enabled, setEnabled] = React.useState({
     indexer: true,
     downloader: true,
   });
@@ -59,7 +59,7 @@ export function useProviderUsage(): {
     let live = true;
     readPluginSettings()
       .then((cfg) => {
-        if (live) setIntegrations(integrationsOf(cfg));
+        if (live) setEnabled(providerStateOf(cfg));
       })
       .catch(() => undefined);
     return () => {
@@ -81,7 +81,7 @@ export function useProviderUsage(): {
     return !!spec && Boolean(settingText(settings, spec.urlKey).trim());
   };
 
-  const usage: ProviderUsage = {
+  const providers: ProviderChoices = {
     indexer: {
       type: provider,
       name: INDEXER_NAMES[provider] ?? provider,
@@ -109,5 +109,5 @@ export function useProviderUsage(): {
     onSwitchDownloader: (type) => setDialogProvider("downloader", type),
   };
 
-  return { provider, downloader, integrations, usage };
+  return { provider, downloader, enabled, providers };
 }

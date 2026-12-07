@@ -1,5 +1,5 @@
 /**
- * Whether an integration's connection is allowed to check itself.
+ * Whether a provider's connection is allowed to check itself.
  *
  * qBittorrent's WebUI bans an IP after repeated failed logins, so an automatic
  * check against a wrong credential is an attack on the reader's own access.
@@ -9,7 +9,7 @@
  * uses the same shape so the two switch rows read alike.
  *
  * The state lives in the plugin settings map (Stash's configuration, not the
- * plugin's SQLite) under one key per integration. It carries a fingerprint of
+ * plugin's SQLite) under one key per provider. It carries a fingerprint of
  * the values it was armed for: editing any of them changes the fingerprint,
  * which pauses the automatic check without a write on every keystroke.
  */
@@ -17,7 +17,7 @@
 /** Stash's `configurePlugin` replaces the whole map, so writes are serialized. */
 import { writePluginSetting } from "@/config/plugin-settings";
 
-/** `qbAutoCheck`, `jackettAutoCheck`: one key per integration. */
+/** `qbAutoCheck`, `jackettAutoCheck`: one key per provider. */
 export function autoCheckKey(id: string): string {
   return `${id}AutoCheck`;
 }
@@ -100,7 +100,7 @@ export function isAutoArmed(
 let queue: Promise<void> = Promise.resolve();
 
 /**
- * Write one integration's state, one write at a time. `writePluginSetting`
+ * Write one provider's state, one write at a time. `writePluginSetting`
  * reads the whole map before writing it back; two overlapping calls could
  * drop a key.
  */

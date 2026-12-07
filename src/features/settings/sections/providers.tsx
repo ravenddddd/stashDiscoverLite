@@ -1,6 +1,6 @@
 // biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 /**
- * The two optional integrations: an indexer to search for download sources,
+ * The two optional providers: an indexer to search for download sources,
  * and a downloader to push them to.
  *
  * Each is one row whose control is a select — the provider, or off — and the
@@ -27,17 +27,17 @@ import { Setting, SettingSection } from "../fields/setting-section";
 import { IndexerStatus } from "../sources/indexer-status";
 import { DownloaderStatus } from "../sources/downloader-status";
 import type { ConnectionResult } from "../sources/connection-status";
-import { DownloadPoliciesSetting } from "../integrations/download-policies";
-import { DownloaderDialog } from "../integrations/downloader-dialog";
-import { IndexerDialog } from "../integrations/indexer-dialog";
+import { DownloadPoliciesSetting } from "../providers/download-policies";
+import { DownloaderDialog } from "../providers/downloader-dialog";
+import { IndexerDialog } from "../providers/indexer-dialog";
 import { Select } from "./controls";
 import { useSettingsForm } from "./form";
 import { WhisparrSettings } from "./whisparr";
 
-export function IntegrationSettingsSection(): unknown {
+export function ProviderSettingsSection(): unknown {
   const { settings, loaded, save, saveMany, note } = useSettingsForm();
   const text = (key: SettingKey): string => settingText(settings, key);
-  /** The two integration switches: unset means "on when it was configured". */
+  /** The two provider switches: unset means "on when it was configured". */
   const enabled = (key: SettingKey, fallback: boolean): boolean =>
     settingFlag(settings[key], fallback);
   // The indexer's provider and its values. Each provider keeps its own pair,
@@ -83,10 +83,10 @@ export function IntegrationSettingsSection(): unknown {
   const [downloaderOpen, setDownloaderOpen] = React.useState(false);
 
   return (
-    <SettingSection heading={t("sdl.settings.section.integrations")}>
+    <SettingSection heading={t("sdl.settings.section.providers")}>
       <Setting
         heading={t("sdl.general.indexer")}
-        sub={t("sdl.settings.integrations.indexer.hint")}
+        sub={t("sdl.settings.providers.indexer.hint")}
       >
         {loaded ? (
           <span className="sdl-dp-setting-controls">
@@ -110,14 +110,14 @@ export function IntegrationSettingsSection(): unknown {
             >
               {t("sdl.settings.general.settings")}
             </Button>
-            {/* One control for the whole integration: which provider, or off.
+            {/* One control for the whole row: which provider, or off.
                 The stored provider survives an "off", so turning it back on
                 restores the pair it was using — hence the switch's key and the
                 type's are written together. */}
             <Select
               value={indexerOn() ? indexerType : "off"}
               options={[
-                ["off", t("sdl.settings.integrations.general.off")],
+                ["off", t("sdl.settings.providers.general.off")],
                 ...INDEXER_SPECS.map(
                   (spec) => [spec.id, spec.name] as [string, string]
                 ),
@@ -147,7 +147,7 @@ export function IntegrationSettingsSection(): unknown {
       ) : null}
       <Setting
         heading={t("sdl.general.downloader")}
-        sub={t("sdl.settings.integrations.downloader.hint")}
+        sub={t("sdl.settings.providers.downloader.hint")}
       >
         {loaded ? (
           <span className="sdl-dp-setting-controls">
@@ -185,7 +185,7 @@ export function IntegrationSettingsSection(): unknown {
             <Select
               value={downloaderOn() ? downloaderKind : "off"}
               options={[
-                ["off", t("sdl.settings.integrations.general.off")],
+                ["off", t("sdl.settings.providers.general.off")],
                 ...DOWNLOADER_SPECS.map(
                   (spec) => [spec.id, spec.name] as [string, string]
                 ),

@@ -44,7 +44,7 @@ describe("the stored armed state", () => {
     expect(readAutoCheck(null, "qbAutoCheck")).toBeNull();
   });
 
-  it("namespaces the key per integration", () => {
+  it("namespaces the key per provider", () => {
     expect(autoCheckKey("qb")).toBe("qbAutoCheck");
     expect(autoCheckKey("jackett")).toBe("jackettAutoCheck");
   });

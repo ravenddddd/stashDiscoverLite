@@ -28,13 +28,13 @@ export interface IndexerOption {
   name: string;
 }
 
-/** One choice on the "this search uses" line. */
+/** One choice on the providers line. */
 export interface ProviderChoice {
   type: string;
   name: string;
 }
 
-export interface ProviderUsage {
+export interface ProviderChoices {
   indexer: ProviderChoice;
   downloader: ProviderChoice;
   indexers: ProviderChoice[];
@@ -192,18 +192,17 @@ export function SearchAdvancedPanel(props: {
   onHiddenColumnsChange(next: ColumnKey[]): void;
   onChange(next: SearchAdvanced): void;
   onReset(): void;
-  usage: ProviderUsage;
+  providers: ProviderChoices;
 }): unknown {
   const toggle = (list: string[], id: string): string[] =>
     list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
   // Stash's own word for a box that narrows a list ("Search…").
   const filterPlaceholder = `${tn("actions.search")}…`;
 
-  const summaryOf = (
-    count: number,
-    key = "sdl.dialog.search.advanced.selected"
-  ): string =>
-    count ? t(key, { count }) : t("sdl.dialog.search.advanced.all");
+  const summaryOf = (count: number): string =>
+    count
+      ? t("sdl.dialog.search.advanced.selected", { count })
+      : t("sdl.dialog.search.advanced.all");
   const trackerSummary = summaryOf(props.value.indexers.length);
   const categorySummary = summaryOf(props.value.categories.length);
   const categoryOptions = props.categories.map((category) => ({
@@ -219,10 +218,6 @@ export function SearchAdvancedPanel(props: {
   // The shortcut is on when every chosen category is one of the 60xx ids, so
   // it cannot stay lit while the category picker reads "all".
   const xxxPressed = isXxxOnly(props.value.categories);
-  const columnsSummary = summaryOf(
-    props.hiddenColumns.length,
-    "sdl.dialog.search.columns.hidden"
-  );
   const columnOptions = COLUMN_OPTIONS.map((column) => ({
     value: column.key,
     label: t(column.labelKey),
@@ -231,40 +226,49 @@ export function SearchAdvancedPanel(props: {
   const visibleColumns = COLUMN_OPTIONS.filter(
     (column) => column.locked || !props.hiddenColumns.includes(column.key)
   ).map((column) => column.key);
+  // "All" means nothing hidden; once something is, the summary counts the
+  // columns still shown — the same "N selected" wording the other pickers use.
+  const columnsSummary = props.hiddenColumns.length
+    ? t("sdl.dialog.search.advanced.selected", {
+        count: visibleColumns.length,
+      })
+    : t("sdl.dialog.search.advanced.all");
   const hideableColumns = COLUMN_OPTIONS.filter((column) => !column.locked).map(
     (column) => column.key
   );
 
   return (
     <div className="sdl-search-advanced" data-sdl-search-advanced="">
-      <div className="sdl-adv-line sdl-adv-usage">
+      <div className="sdl-adv-line sdl-adv-providers">
         <span className="sdl-adv-line-title">
-          {t("sdl.dialog.search.advanced.usage")}
+          {t("sdl.dialog.search.advanced.providers.title")}
         </span>
         <ProviderSwitch
           label={t("sdl.general.indexer")}
-          current={props.usage.indexer}
-          choices={props.usage.indexers}
-          onPick={props.usage.onSwitchIndexer}
+          current={props.providers.indexer}
+          choices={props.providers.indexers}
+          onPick={props.providers.onSwitchIndexer}
         />
         <ProviderSwitch
           label={t("sdl.general.downloader")}
-          current={props.usage.downloader}
-          choices={props.usage.downloaders}
-          onPick={props.usage.onSwitchDownloader}
+          current={props.providers.downloader}
+          choices={props.providers.downloaders}
+          onPick={props.providers.onSwitchDownloader}
         />
       </div>
 
       <div className="sdl-adv-line">
         <span className="sdl-adv-line-title">
-          {t("sdl.dialog.search.advanced.requestFilters")}
+          {t("sdl.dialog.search.advanced.request.title")}
         </span>
         <div className="sdl-adv-group">
           <span className="sdl-adv-title">
-            {t("sdl.dialog.search.advanced.categories")}
+            {t("sdl.dialog.search.advanced.request.categories")}
           </span>
           {props.categoriesLoading && !props.categories.length ? (
-            <LoadingMenu label={t("sdl.dialog.search.advanced.categories")} />
+            <LoadingMenu
+              label={t("sdl.dialog.search.advanced.request.categories")}
+            />
           ) : props.categories.length ? (
             <OptionMenu
               idPrefix="categories"
@@ -291,16 +295,18 @@ export function SearchAdvancedPanel(props: {
             />
           ) : (
             <EmptyMenu
-              hint={t("sdl.dialog.search.advanced.categories.empty")}
+              hint={t("sdl.dialog.search.advanced.request.categories.empty")}
             />
           )}
         </div>
         <div className="sdl-adv-group">
           <span className="sdl-adv-title">
-            {t("sdl.dialog.search.advanced.indexers")}
+            {t("sdl.dialog.search.advanced.request.indexers")}
           </span>
           {props.indexersLoading ? (
-            <LoadingMenu label={t("sdl.dialog.search.advanced.indexers")} />
+            <LoadingMenu
+              label={t("sdl.dialog.search.advanced.request.indexers")}
+            />
           ) : props.indexers.length ? (
             <OptionMenu
               idPrefix="indexers"
@@ -330,8 +336,8 @@ export function SearchAdvancedPanel(props: {
             />
           ) : (
             <EmptyMenu
-              hint={t("sdl.dialog.search.advanced.indexers.empty", {
-                provider: props.usage.indexer.name,
+              hint={t("sdl.dialog.search.advanced.request.indexers.empty", {
+                provider: props.providers.indexer.name,
               })}
             />
           )}
@@ -341,7 +347,7 @@ export function SearchAdvancedPanel(props: {
           variant={xxxPressed ? "primary" : "secondary"}
           data-sdl-quick-xxx=""
           disabled={!xxxPressed && !xxxIds.length}
-          aria-label={t("sdl.dialog.search.advanced.onlyXxx")}
+          aria-label={t("sdl.dialog.search.advanced.request.onlyXxx")}
           aria-pressed={xxxPressed}
           onClick={() =>
             props.onChange({
@@ -350,17 +356,17 @@ export function SearchAdvancedPanel(props: {
             })
           }
         >
-          {t("sdl.dialog.search.advanced.onlyXxx")}
+          {t("sdl.dialog.search.advanced.request.onlyXxx")}
         </Button>
       </div>
 
       <div className="sdl-adv-line">
         <span className="sdl-adv-line-title">
-          {t("sdl.dialog.search.advanced.resultFilters")}
+          {t("sdl.dialog.search.advanced.result.title")}
         </span>
         <div className="sdl-adv-group">
           <span className="sdl-adv-title">
-            {t("sdl.dialog.search.columns")}
+            {t("sdl.dialog.search.advanced.result.columns")}
           </span>
           <OptionMenu
             idPrefix="columns"
@@ -395,7 +401,7 @@ export function SearchAdvancedPanel(props: {
             })
           }
         >
-          {t("sdl.dialog.search.advanced.onlyFree")}
+          {t("sdl.dialog.search.advanced.result.onlyFree")}
         </Button>
         <Button
           size="sm"
@@ -409,7 +415,7 @@ export function SearchAdvancedPanel(props: {
             })
           }
         >
-          {t("sdl.dialog.search.advanced.onlyAlive")}
+          {t("sdl.dialog.search.advanced.result.onlyAlive")}
         </Button>
         <Button
           size="sm"

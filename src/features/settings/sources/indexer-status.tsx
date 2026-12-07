@@ -26,7 +26,7 @@ export function IndexerStatus(props: {
   type: string;
   url: string;
   apiKey: string;
-  /** The integration switch, after its "configured means on" fallback. */
+  /** The provider switch, after its "configured means on" fallback. */
   on: boolean;
   /** Whether this surface draws the manual test button (the row does not). */
   manual?: boolean;
@@ -63,8 +63,8 @@ export function IndexerStatus(props: {
       }
       labels={{
         checking: t("sdl.settings.general.checking"),
-        ok: t("sdl.settings.integrations.general.check.ok"),
-        fail: t("sdl.settings.integrations.general.check.fail"),
+        ok: t("sdl.settings.providers.general.check.ok"),
+        fail: t("sdl.settings.providers.general.check.fail"),
       }}
       auto={armed}
       manualLabel={
