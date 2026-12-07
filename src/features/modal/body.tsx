@@ -13,7 +13,7 @@ import { isOwnedScene } from "@/data/scenes";
 import { React } from "@/ui/react";
 import { modalState } from "./modal-state";
 import { SceneCarousel } from "./carousel/carousel";
-import { ModalDetails } from "./details/details";
+import { ModalDetails } from "./details/block";
 import { SearchPanel } from "./search/panel";
 
 export function SceneModalBody(): unknown {

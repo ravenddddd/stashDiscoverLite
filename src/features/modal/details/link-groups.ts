@@ -9,7 +9,6 @@
 export interface SceneUrlSite {
   name?: string | null;
   icon?: string | null;
-  icon_local?: string | null;
   category?: {
     name?: string | null;
     sort_order?: number | null;

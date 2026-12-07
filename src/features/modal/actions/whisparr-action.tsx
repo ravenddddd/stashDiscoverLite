@@ -20,13 +20,28 @@ import {
 } from "@/config/whisparr";
 import { t } from "@/lib/i18n";
 import { Button } from "@/native/stash";
-import { discoverBridge } from "@/stores/discover-bridge";
 import { React } from "@/ui/react";
+import { toast } from "@/ui/toast";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { modalState } from "../modal-state";
-import { WhisparrPushChoice } from "./whisparr-push-choice";
+import { WhisparrPushChoice } from "./whisparr-choice";
 
-const DONE_STATUSES = new Set(["done", "error", "cancelled"]);
+/** What the ledger row, if any, lets the button do. */
+type Phase = "push" | "retry" | "import" | "status";
+
+/** The wording for each actionable phase; `status` draws the row's own line. */
+const PHASE_LABEL: Record<Exclude<Phase, "status">, string> = {
+  push: "dp.whisparr.push",
+  retry: "dp.whisparr.retry",
+  import: "dp.whisparr.import",
+};
+
+function phaseOf(row: { status: string } | null): Phase {
+  if (!row) return "push";
+  if (row.status === "done") return "import";
+  if (row.status === "error" || row.status === "cancelled") return "retry";
+  return "status";
+}
 
 interface SceneRow {
   endpoint?: unknown;
@@ -51,14 +66,6 @@ function currentScene(): {
   };
 }
 
-function toast(message: string, variant?: "danger"): void {
-  try {
-    discoverBridge().toast?.(message, variant ? { variant } : undefined);
-  } catch {
-    /* a page without the toast bridge keeps the button's state */
-  }
-}
-
 export function WhisparrAction(): unknown {
   const settings = usePluginSettings();
   const scene = currentScene();
@@ -69,70 +76,80 @@ export function WhisparrAction(): unknown {
     status: string;
     progress: number;
   } | null>(null);
+  const [loaded, setLoaded] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [choosing, setChoosing] = React.useState(false);
 
   const load = React.useCallback((): void => {
     if (!sceneKey) return;
     listDownloads([sceneKey])
-      .then((rows) => setRow(rows[0] ?? null))
-      .catch(() => setRow(null));
+      .then((rows) => {
+        setRow(rows[0] ?? null);
+        setLoaded(true);
+      })
+      .catch(() => {
+        setRow(null);
+        setLoaded(true);
+      });
   }, [sceneKey]);
 
   React.useEffect(() => {
     setRow(null);
+    setLoaded(false);
     load();
   }, [load]);
 
   if (!ready || !scene || !isStashDbScene(scene.endpoint)) return null;
-  // A direct download owns the scene; Whisparr must not compete for it.
+  // The ledger read decides whether the action exists at all: drawing the push
+  // button first would flash it out for a scene a direct download owns.
+  if (!loaded) return null;
   if (row && row.provider !== "whisparr") return null;
 
   const status = String(row?.status ?? "");
-  const push = (overrides?: WhisparrPushOverrides): void => {
+  /** Runs one ledger-backed action and reports it the same way. */
+  const run = (request: () => Promise<unknown>, done: string): void => {
     if (busy) return;
     setBusy(true);
+    request()
+      .then(() => {
+        toast(t(done));
+        load();
+      })
+      .catch((error: unknown) =>
+        toast(pluginErrorMessage(error), { variant: "danger" })
+      )
+      .finally(() => setBusy(false));
+  };
+  const push = (overrides?: WhisparrPushOverrides): void => {
     const input = {
       endpoint: scene.endpoint,
       sceneId: scene.sceneId,
       title: scene.title,
       code: scene.code,
     };
-    whisparrPush(overrides ? { ...input, overrides } : input)
-      .then(() => {
-        toast(t("dp.whisparr.pushed"));
-        load();
-      })
-      .catch((error: unknown) => toast(pluginErrorMessage(error), "danger"))
-      .finally(() => setBusy(false));
+    run(
+      () => whisparrPush(overrides ? { ...input, overrides } : input),
+      "dp.whisparr.pushed"
+    );
   };
   const importNow = (): void => {
-    if (busy || !sceneKey) return;
-    setBusy(true);
-    startImport(sceneKey)
-      .then(() => {
-        toast(t("dp.dl.importStarted"));
-        load();
-      })
-      .catch((error: unknown) => toast(pluginErrorMessage(error), "danger"))
-      .finally(() => setBusy(false));
+    if (!sceneKey) return;
+    run(() => startImport(sceneKey), "dp.dl.importStarted");
   };
 
   const percent = Math.round(Number(row?.progress ?? 0) * 100);
-  const label = !row
-    ? t("dp.whisparr.push")
-    : status === "done"
-      ? t("dp.whisparr.import")
-      : status === "error" || status === "cancelled"
-        ? t("dp.whisparr.retry")
-        : status === "downloading" && percent > 0
-          ? `${whisparrStatusLabel(status)} ${percent}%`
-          : whisparrStatusLabel(status);
-  const actionable = !row || DONE_STATUSES.has(status);
+  const phase = phaseOf(row);
+  const label =
+    phase === "status"
+      ? status === "downloading" && percent > 0
+        ? `${whisparrStatusLabel(status)} ${percent}%`
+        : whisparrStatusLabel(status)
+      : t(PHASE_LABEL[phase]);
+  const actionable = phase !== "status";
   const onClick =
-    !row || status === "error" || status === "cancelled"
+    phase === "push" || phase === "retry"
       ? push
-      : status === "done"
+      : phase === "import"
         ? importNow
         : undefined;
 

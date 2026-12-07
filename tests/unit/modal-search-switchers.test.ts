@@ -59,16 +59,17 @@ import {
   requestModalSearch,
   resetModalSearch,
 } from "@/features/modal/search/state";
-import {
-  SearchPanel,
-  setSearchPanelHandlers,
-} from "@/features/modal/search/panel";
+import { SearchPanel } from "@/features/modal/search/panel";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, render } from "@testing-library/react";
 
-const toast = vi.fn();
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("@/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/ui/toast")>()),
+  toast,
+}));
 
 const BASE = {
   indexerType: "jackett",
@@ -132,7 +133,6 @@ beforeEach(() => {
     if (mode === "caps") return { caps: {} };
     return { results: [], count: 0 };
   });
-  setSearchPanelHandlers({ toast });
   resetIndexerSites();
   resetIndexerCaps();
   resetModalSearch();

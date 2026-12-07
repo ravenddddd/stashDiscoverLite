@@ -26,7 +26,7 @@ vi.mock("@/config/plugin-settings", () => ({
 import {
   defaultAdvanced,
   type SearchAdvanced,
-} from "@/features/modal/search/advanced";
+} from "@/features/modal/search/advanced/model";
 import {
   advancedFor,
   parsePrefs,
@@ -36,7 +36,7 @@ import {
   readSource,
   saveAdvancedState,
   sourceKeyOf,
-} from "@/features/modal/search/storage";
+} from "@/features/modal/search/advanced/storage";
 
 function advanced(patch: Partial<SearchAdvanced> = {}): SearchAdvanced {
   return { ...defaultAdvanced(), ...patch };

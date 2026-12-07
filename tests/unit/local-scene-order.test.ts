@@ -5,8 +5,8 @@
  * be the one at the top.
  */
 import { describe, expect, it } from "vitest";
-import type { LocalScene } from "@/features/modal/actions/owned-scenes";
-import { orderOwnedScenes } from "@/features/modal/actions/owned-scenes";
+import type { LocalScene } from "@/features/modal/actions/local-scenes";
+import { orderLocalScenes } from "@/features/modal/actions/local-scenes";
 
 function scene(overrides: Partial<LocalScene>): LocalScene {
   return {
@@ -31,7 +31,7 @@ describe("the owned-scene order", () => {
       organized: true,
       updatedAt: "2025-01-01T00:00:00Z",
     });
-    expect(orderOwnedScenes([newer, curated]).map((s) => s.id)).toEqual([
+    expect(orderLocalScenes([newer, curated]).map((s) => s.id)).toEqual([
       "curated",
       "new",
     ]);
@@ -48,7 +48,7 @@ describe("the owned-scene order", () => {
       organized: true,
       updatedAt: "2026-01-01T00:00:00Z",
     });
-    expect(orderOwnedScenes([older, newer]).map((s) => s.id)).toEqual([
+    expect(orderLocalScenes([older, newer]).map((s) => s.id)).toEqual([
       "newer",
       "older",
     ]);
@@ -57,12 +57,12 @@ describe("the owned-scene order", () => {
   it("keeps a stable order when Stash touched them at once", () => {
     const a = scene({ id: "a" });
     const b = scene({ id: "b" });
-    expect(orderOwnedScenes([b, a]).map((s) => s.id)).toEqual(["a", "b"]);
+    expect(orderLocalScenes([b, a]).map((s) => s.id)).toEqual(["a", "b"]);
   });
 
   it("leaves the caller's array alone", () => {
     const rows = [scene({ id: "b" }), scene({ id: "a" })];
-    orderOwnedScenes(rows);
+    orderLocalScenes(rows);
     expect(rows.map((s) => s.id)).toEqual(["b", "a"]);
   });
 });

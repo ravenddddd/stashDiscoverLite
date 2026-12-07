@@ -2,7 +2,7 @@
  * Which result columns are hidden.
  *
  * The layout is a long-lived reader preference: it is stored in the
- * `searchPrefs` setting (see `search/storage`), not in the
+ * `searchPrefs` setting (see `search/advanced/storage`), not in the
  * session-scoped search options. The title column identifies a row and cannot
  * be hidden.
  */

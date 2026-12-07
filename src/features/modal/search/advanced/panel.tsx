@@ -1,4 +1,3 @@
-import { React } from "@/ui/react";
 /**
  * The advanced search controls, opened from the search bar.
  *
@@ -7,6 +6,7 @@ import { React } from "@/ui/react";
  * comes back. The controls are Bootstrap form elements inside the dialog,
  * with the two long lists as dropdowns that stay open while ticking.
  */
+import { React } from "@/ui/react";
 import { t } from "@/lib/i18n";
 import {
   Button,
@@ -19,7 +19,7 @@ import {
 } from "@/native/stash";
 import { type CategoryOption } from "@/api/caps";
 import { type ColumnKey, COLUMN_OPTIONS } from "./columns";
-import { type SearchAdvanced } from "./advanced";
+import { isXxxOnly, type SearchAdvanced } from "./model";
 
 export interface IndexerOption {
   id: string;
@@ -68,7 +68,6 @@ function StatusDot(props: { status: ProviderChoice["status"] }): unknown {
 
 /** The indexer or downloader in use, and the other one to switch to. */
 function ProviderSwitch(props: {
-  idPrefix: string;
   label: string;
   current: ProviderChoice;
   choices: ProviderChoice[];
@@ -190,12 +189,12 @@ export function SearchAdvancedPanel(props: {
   const toggle = (list: string[], id: string): string[] =>
     list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
 
-  const trackerSummary = props.value.indexers.length
-    ? t("search.advanced.selected", { count: props.value.indexers.length })
-    : t("search.advanced.all");
-  const categorySummary = props.value.categories.length
-    ? t("search.advanced.selected", { count: props.value.categories.length })
-    : t("search.advanced.all");
+  const summaryOf = (
+    count: number,
+    key = "search.advanced.selected"
+  ): string => (count ? t(key, { count }) : t("search.advanced.all"));
+  const trackerSummary = summaryOf(props.value.indexers.length);
+  const categorySummary = summaryOf(props.value.categories.length);
   const categoryOptions = props.categories.map((category) => ({
     value: category.id,
     label: `${category.id} (${category.name})`,
@@ -208,12 +207,11 @@ export function SearchAdvancedPanel(props: {
     .map((category) => category.id);
   // The shortcut is on when every chosen category is one of the 60xx ids, so
   // it cannot stay lit while the category picker reads "all".
-  const xxxPressed =
-    props.value.categories.length > 0 &&
-    props.value.categories.every((id) => id.startsWith("60"));
-  const columnsSummary = props.hiddenColumns.length
-    ? t("search.columns.hidden", { count: props.hiddenColumns.length })
-    : t("search.advanced.all");
+  const xxxPressed = isXxxOnly(props.value.categories);
+  const columnsSummary = summaryOf(
+    props.hiddenColumns.length,
+    "search.columns.hidden"
+  );
   const columnOptions = COLUMN_OPTIONS.map((column) => ({
     value: column.key,
     label: t(column.labelKey),
@@ -231,14 +229,12 @@ export function SearchAdvancedPanel(props: {
       <div className="sdl-adv-line sdl-adv-usage">
         <span className="sdl-adv-line-title">{t("search.advanced.usage")}</span>
         <ProviderSwitch
-          idPrefix="indexer-provider"
           label={t("search.advanced.indexerProvider")}
           current={props.usage.indexer}
           choices={props.usage.indexers}
           onPick={props.usage.onSwitchIndexer}
         />
         <ProviderSwitch
-          idPrefix="downloader-provider"
           label={t("search.advanced.downloaderProvider")}
           current={props.usage.downloader}
           choices={props.usage.downloaders}

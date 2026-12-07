@@ -61,7 +61,7 @@ const FIND_SCENE = `query($id: ID!) {
 const cache = new Map<string, LocalScene[]>();
 
 /** The picker's order: organized, else the most recently updated. */
-export function orderOwnedScenes(scenes: LocalScene[]): LocalScene[] {
+export function orderLocalScenes(scenes: LocalScene[]): LocalScene[] {
   // An organized record is the one the reader curated, so it leads; the id is
   // a stable last word between records Stash touched at the same instant.
   return [...scenes].sort(
@@ -89,7 +89,7 @@ function normalize(rows: Row[] | undefined): LocalScene[] {
       height: Number(row?.files?.[0]?.height) || 0,
     });
   }
-  return orderOwnedScenes(out);
+  return orderLocalScenes(out);
 }
 
 function targetOf(item: unknown): {
@@ -111,7 +111,7 @@ function targetOf(item: unknown): {
   return { endpoint, sceneId, localId };
 }
 
-export function useOwnedScenes(item: unknown): {
+export function useLocalScenes(item: unknown): {
   scenes: LocalScene[];
   loading: boolean;
 } {

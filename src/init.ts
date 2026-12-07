@@ -26,7 +26,7 @@ import {
   installModalController,
   openModal,
 } from "@/features/modal/controller";
-import { setModalDetailsHandlers } from "@/features/modal/details/details";
+import { setModalDetailsHandlers } from "@/features/modal/details/state";
 import { toast, installToastBridge } from "@/ui/toast";
 import {
   flushPendingDecisionRepaint,
@@ -162,9 +162,6 @@ export function installPlugin(): void {
         "_blank",
         "noopener,noreferrer"
       );
-    },
-    toast: (text, options) => {
-      toast(text, options);
     },
   });
 

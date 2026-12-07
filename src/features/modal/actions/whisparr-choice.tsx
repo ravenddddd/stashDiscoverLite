@@ -107,7 +107,10 @@ export function WhisparrPushChoice(props: {
       [
         String(index),
         index === 0
-          ? `${entry.root}（${t("sdl.settings.integrations.whisparr.defaultTag")}）`
+          ? t("sdl.settings.integrations.whisparr.rootDefaultOption", {
+              root: entry.root,
+              tag: t("sdl.settings.integrations.whisparr.defaultTag"),
+            })
           : entry.root,
       ] as [string, string]
   );

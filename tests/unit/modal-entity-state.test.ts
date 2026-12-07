@@ -12,7 +12,7 @@ import { cleanup, render } from "@testing-library/react";
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { StudioCard } from "@/native/StudioCard";
-import { entityStateIn } from "@/features/modal/details/details";
+import { entityStateIn } from "@/features/modal/details/state";
 
 beforeEach(() => {
   const target = window as unknown as { PluginApi: Record<string, unknown> };

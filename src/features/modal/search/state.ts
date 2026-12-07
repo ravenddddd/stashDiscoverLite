@@ -36,6 +36,16 @@ export interface SearchPayload {
   query?: string;
 }
 
+/** The panel's view of one answer: rows, counts and the query that produced them. */
+export interface SearchResults {
+  items: SearchResource[];
+  count: number;
+  /** How many rows the backend actually sent (for the truncation hint). */
+  shown: number;
+  truncated: boolean;
+  query: string;
+}
+
 export interface SearchRequest {
   seq: number;
   /** Set only when the request carries a query of its own. */
@@ -66,6 +76,30 @@ export const useModalSearch = create<ModalSearchState>(() => ({
 /** The state itself, for code that is not a component. */
 export function getModalSearchState(): ModalSearchState {
   return useModalSearch.getState();
+}
+
+/**
+ * The scene a search belongs to, from the store's target.
+ *
+ * The box id and the code are what a query is built from; a target without
+ * either has no search to offer.
+ */
+export function currentSearchScene(
+  target: ModalSearchState["target"]
+): { endpoint: string; sceneId: string; code: string } | null {
+  const item = target?.item as
+    | { endpoint?: unknown; scene?: { id?: unknown; code?: unknown } }
+    | null
+    | undefined;
+  const endpoint = String(item?.endpoint ?? "");
+  const rawId = item?.scene?.id;
+  const sceneId = rawId === undefined || rawId === null ? "" : String(rawId);
+  if (!endpoint || !sceneId) return null;
+  return {
+    endpoint,
+    sceneId,
+    code: String(target?.scene?.code ?? item?.scene?.code ?? ""),
+  };
 }
 
 export const subscribeModalSearch = useModalSearch.subscribe;

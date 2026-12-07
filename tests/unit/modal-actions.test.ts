@@ -2,18 +2,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  runSceneAction,
   SceneActions,
   setSceneActionHandlers,
-} from "@/features/modal/actions/actions";
+} from "@/features/modal/actions/row";
 import { modalState } from "@/features/modal/modal-state";
 import {
   openModalSearch,
   requestModalSearch,
 } from "@/features/modal/search/state";
 
-vi.mock("@/features/modal/actions/owned-scenes", () => ({
-  useOwnedScenes: () => ({
+vi.mock("@/features/modal/actions/local-scenes", () => ({
+  useLocalScenes: () => ({
     scenes: [
       {
         id: "local-1",
@@ -232,20 +231,6 @@ describe("the scene action row", () => {
     expect(document.querySelector(".sdl-want-btn")).toBeNull();
     expect(document.querySelector(".sdl-ban-btn")).toBeNull();
     expect(document.querySelector(".sdl-open-stash-btn")).not.toBeNull();
-  });
-
-  it("ignores the want/ignore shortcuts for an owned scene", () => {
-    modalState.modal = {
-      state: "owned",
-      endpoint: "https://javstash.org/graphql",
-      scene: { id: "s1" },
-    };
-    act(() => {
-      runSceneAction("want");
-      runSceneAction("ignore");
-    });
-    expect(want).not.toHaveBeenCalled();
-    expect(ignore).not.toHaveBeenCalled();
   });
 
   it("disarms without confirming after four seconds", () => {

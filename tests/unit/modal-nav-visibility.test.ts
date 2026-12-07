@@ -10,7 +10,7 @@
  * recorded kind (clearing it in the normal view) is visible again.
  */
 import { describe, expect, it } from "vitest";
-import { nextVisibleEntry } from "@/features/modal/controller";
+import { nextVisibleEntry } from "@/features/modal/nav";
 
 type Kind = "wanted" | "ignored" | null;
 

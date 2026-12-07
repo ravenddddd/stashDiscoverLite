@@ -6,10 +6,10 @@
  * `.close` button — so the dialog follows the active theme, community themes
  * included, instead of carrying its own palette. What stays custom is what the
  * theme has no opinion about: the full-bleed image hero, the arrows outside the
- * dialog, and the gestures (Esc/arrows, swipe, guarded backdrop click).
+ * dialog, and the gestures (Escape, swipe, a guarded backdrop click).
  *
- * The body itself is built by `main.ts` and mounted into the host below; see
- * `buildModalBody`.
+ * The body is `SceneModalBody` from `body.tsx`, rendered into the ModalBody
+ * below; this module only owns the frame around it.
  */
 import { t } from "@/lib/i18n";
 import {
@@ -23,8 +23,7 @@ import {
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 import { sceneModalBody, setSceneModalBody } from "./body-element";
-import { useCarousel } from "./carousel/state";
-import { runSceneAction, SceneActions } from "./actions/actions";
+import { SceneActions } from "./actions/row";
 import { SceneModalBody } from "./body";
 
 export interface SceneModalNav {
@@ -212,6 +211,47 @@ function measureSceneModalNav(dialog: Element | null): NavPlacement | null {
   };
 }
 
+/** One outside arrow, placed from the dialog's measured box. */
+function NavArrow(props: {
+  side: "prev" | "next";
+  placement: NavPlacement | null;
+  disabled: boolean;
+  onStep(): void;
+}): unknown {
+  const label =
+    props.side === "prev" ? t("modal.previousScene") : t("modal.nextScene");
+  const style = props.placement
+    ? {
+        top: `${Math.round(props.placement.top)}px`,
+        left: `${Math.round(
+          props.side === "prev"
+            ? props.placement.prevLeft
+            : props.placement.nextLeft
+        )}px`,
+      }
+    : { display: "none" as const };
+  return (
+    <Tip label={label}>
+      <button
+        type="button"
+        className={`sdl-modal-nav sdl-modal-nav-${props.side}`}
+        style={style}
+        aria-label={label}
+        disabled={props.disabled}
+        onClick={(event: { stopPropagation(): void }) => {
+          event.stopPropagation();
+          props.onStep();
+        }}
+      >
+        <span
+          className={`sdl-chevron sdl-chevron-${props.side}`}
+          aria-hidden="true"
+        />
+      </button>
+    </Tip>
+  );
+}
+
 function isTypingTarget(target: EventTarget | null): boolean {
   const element = target as HTMLElement | null;
   if (!element) return false;
@@ -220,74 +260,6 @@ function isTypingTarget(target: EventTarget | null): boolean {
     element.tagName === "TEXTAREA" ||
     element.isContentEditable
   );
-}
-
-/** The four arrow keys the shortcuts are built on. */
-const ARROWS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
-
-/**
- * The carousel step for a horizontal key.
- *
- * Strict mapping: the horizontal keys only ever move the images, so a scene
- * with a single image leaves them without a job — falling back to the scenes
- * would make the same key mean two things from one card to the next.
- */
-function stepImage(direction: 1 | -1): void {
-  const carousel = useCarousel.getState();
-  const count = carousel.images.length;
-  if (count < 2) return;
-  carousel.select((carousel.index + direction + count) % count);
-}
-
-/** The element the dialog scrolls: the body, or the content around it. */
-function scrollHost(): HTMLElement | null {
-  const body = sceneModalBody();
-  if (body && body.scrollHeight > body.clientHeight + 1) return body;
-  const content = body?.closest<HTMLElement>(".modal-content") ?? null;
-  return content && content.scrollHeight > content.clientHeight + 1
-    ? content
-    : null;
-}
-
-let scrollTarget: HTMLElement | null = null;
-let scrollDirection = 0;
-let scrollFrame = 0;
-
-function stopScroll(): void {
-  scrollDirection = 0;
-  if (scrollFrame) cancelAnimationFrame(scrollFrame);
-  scrollFrame = 0;
-  scrollTarget = null;
-}
-
-/**
- * Hold-to-scroll: one glide while the key is down, not the browser's
- * press-by-press jump. A vertical key starts it; the key-up stops it.
- */
-function beginScroll(direction: 1 | -1): void {
-  const host = scrollHost();
-  if (!host) return;
-  stopScroll();
-  scrollTarget = host;
-  scrollDirection = direction;
-  const step = (): void => {
-    if (!scrollTarget?.isConnected || !scrollDirection) {
-      stopScroll();
-      return;
-    }
-    scrollTarget.scrollTop += scrollDirection * 8;
-    const atEnd =
-      scrollDirection > 0
-        ? scrollTarget.scrollTop + scrollTarget.clientHeight >=
-          scrollTarget.scrollHeight - 1
-        : scrollTarget.scrollTop <= 0;
-    if (atEnd) {
-      stopScroll();
-      return;
-    }
-    scrollFrame = requestAnimationFrame(step);
-  };
-  scrollFrame = requestAnimationFrame(step);
 }
 
 export function SceneModal(): unknown {
@@ -383,59 +355,19 @@ export function SceneModal(): unknown {
     };
   }, [snapshot.open, snapshot.seq]);
 
-  // The dialog's shortcuts, bound once for the module's lifetime:
-  //   ←/→            the carousel's images (strictly — never the scenes)
-  //   Ctrl/Shift + ←/→  the previous / next scene, page edges included
-  //   ↑/↓            scroll the dialog, held down
-  //   Ctrl/Shift + ↑/↓  want / ignore, one press, no confirmation
-  //   Esc            close
+  // Escape closes the dialog. Stash's lightbox stacks its own Escape on top,
+  // and a plugin dialog stacked over this one owns the key while it is open;
+  // a typing target (the search box) keeps the key for itself.
   React.useEffect(() => {
     function onKey(event: KeyboardEvent): void {
-      if (!state.open || isTypingTarget(event.target)) return;
-      // Stash's lightbox handles its own keys (Escape closes it); the dialog
-      // must not close underneath it or step its carousel.
+      if (!state.open || event.key !== "Escape") return;
+      if (isTypingTarget(event.target)) return;
       if (document.querySelector(".Lightbox")) return;
-      // A plugin dialog stacked over this one (the download picker) marks
-      // itself; while it is on top, Escape closes it and the arrows and
-      // Ctrl/Shift actions belong to it, not to the scene underneath.
       if (document.querySelector(".sdl-stacked-dialog")) return;
-      if (event.key === "Escape") {
-        handlers?.onClose();
-        return;
-      }
-      if (!ARROWS.has(event.key)) return;
-      const selection = window.getSelection?.();
-      if (selection && String(selection).length) return;
-      const modified = event.ctrlKey || event.shiftKey;
-      if (modified) {
-        event.preventDefault();
-        if (event.repeat) return;
-        if (event.key === "ArrowLeft") handlers?.onPrev();
-        else if (event.key === "ArrowRight") handlers?.onNext();
-        else if (event.key === "ArrowUp") runSceneAction("want");
-        else runSceneAction("ignore");
-        return;
-      }
-      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-        event.preventDefault();
-        if (!event.repeat) stepImage(event.key === "ArrowLeft" ? -1 : 1);
-        return;
-      }
-      event.preventDefault();
-      if (!event.repeat) beginScroll(event.key === "ArrowUp" ? -1 : 1);
-    }
-    function onKeyUp(event: KeyboardEvent): void {
-      if (event.key === "ArrowUp" || event.key === "ArrowDown") stopScroll();
+      handlers?.onClose();
     }
     document.addEventListener("keydown", onKey);
-    document.addEventListener("keyup", onKeyUp);
-    window.addEventListener("blur", stopScroll);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("keyup", onKeyUp);
-      window.removeEventListener("blur", stopScroll);
-      stopScroll();
-    };
+    return () => document.removeEventListener("keydown", onKey);
   }, []);
 
   const showNav =
@@ -448,52 +380,20 @@ export function SceneModal(): unknown {
   return (
     <>
       {showNav ? (
-        <Tip label={t("modal.previousScene")}>
-          <button
-            type="button"
-            className="sdl-modal-nav sdl-modal-nav-prev"
-            style={
-              navPlacement
-                ? {
-                    top: `${Math.round(navPlacement.top)}px`,
-                    left: `${Math.round(navPlacement.prevLeft)}px`,
-                  }
-                : { display: "none" }
-            }
-            aria-label={t("modal.previousScene")}
+        <>
+          <NavArrow
+            side="prev"
+            placement={navPlacement}
             disabled={!canPrev}
-            onClick={(event: { stopPropagation(): void }) => {
-              event.stopPropagation();
-              handlers?.onPrev();
-            }}
-          >
-            <span className="sdl-chevron sdl-chevron-prev" aria-hidden="true" />
-          </button>
-        </Tip>
-      ) : null}
-      {showNav ? (
-        <Tip label={t("modal.nextScene")}>
-          <button
-            type="button"
-            className="sdl-modal-nav sdl-modal-nav-next"
-            style={
-              navPlacement
-                ? {
-                    top: `${Math.round(navPlacement.top)}px`,
-                    left: `${Math.round(navPlacement.nextLeft)}px`,
-                  }
-                : { display: "none" }
-            }
-            aria-label={t("modal.nextScene")}
+            onStep={() => handlers?.onPrev()}
+          />
+          <NavArrow
+            side="next"
+            placement={navPlacement}
             disabled={!canNext}
-            onClick={(event: { stopPropagation(): void }) => {
-              event.stopPropagation();
-              handlers?.onNext();
-            }}
-          >
-            <span className="sdl-chevron sdl-chevron-next" aria-hidden="true" />
-          </button>
-        </Tip>
+            onStep={() => handlers?.onNext()}
+          />
+        </>
       ) : null}
 
       <Modal

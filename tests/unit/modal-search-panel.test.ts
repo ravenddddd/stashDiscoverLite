@@ -6,6 +6,10 @@ const { runPluginOp, pluginErrorCode, toast } = vi.hoisted(() => ({
   pluginErrorCode: vi.fn(() => null as string | null),
   toast: vi.fn(),
 }));
+vi.mock("@/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/ui/toast")>()),
+  toast,
+}));
 vi.mock("@/api/plugin-op", () => ({
   runPluginOp: (...args: unknown[]) => runPluginOp(...args),
   pluginErrorCode: () => pluginErrorCode(),
@@ -16,10 +20,7 @@ vi.mock("@/api/plugin-op", () => ({
 import { resetIndexerCaps } from "@/api/caps";
 import { resetIndexerSites } from "@/api/indexers";
 import type { QueryScene } from "@/features/modal/search/query";
-import {
-  SearchPanel,
-  setSearchPanelHandlers,
-} from "@/features/modal/search/panel";
+import { SearchPanel } from "@/features/modal/search/panel";
 import {
   getModalSearchState,
   openModalSearch,
@@ -278,7 +279,6 @@ beforeEach(() => {
   ).IS_REACT_ACT_ENVIRONMENT = true;
   document.body.innerHTML = "";
   pluginErrorCode.mockReturnValue(null);
-  setSearchPanelHandlers({ toast: (...args: unknown[]) => toast(...args) });
   mount();
 });
 

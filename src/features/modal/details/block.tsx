@@ -1,13 +1,13 @@
 /**
  * The scene modal's metadata block, React-owned.
  *
- * Mounted into the modal's details section by `main.ts`; the detail request
- * arrives later and republishes the store. The performer pills open the
- * floating avatar card, which is still DOM and is handed the pill element.
+ * The modal's body renders it; the controller publishes the scene and its
+ * detail as they arrive. Performer cards are the native port and open the
+ * plugin's performer page through the registered handler.
  */
-import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";
-import { lookupStudios, type LocalStudio } from "@/data/studio-links";
-import { lookupTags, type LocalTag } from "@/data/tag-links";
+import { lookupPerformers } from "@/data/performer-links";
+import { lookupStudios } from "@/data/studio-links";
+import { lookupTags } from "@/data/tag-links";
 import { formatDuration } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
@@ -17,131 +17,21 @@ import {
   discoverStudioPath,
   discoverTagPath,
 } from "@/lib/url";
-import { groupSceneUrls } from "./link-groups";
 import { PerformerCard } from "@/native/PerformerCard";
 import { StashIdPill } from "@/native/StashIdPill";
 import { StudioCard } from "@/native/StudioCard";
 import { Badge, Icon, faCloud, faEyeSlash, faRss } from "@/native/stash";
-import { React } from "@/ui/react";
-import { create } from "zustand";
-import {
-  type EntityKind,
-  type EntityState,
-  entityStateKey,
-} from "@/features/entity/state/api";
+import type { EntityState } from "@/features/entity/state/api";
 import { useKnownEntityStates } from "@/features/entity/state/hooks";
-
-export interface DetailPerformer {
-  id?: string | number;
-  name?: string | null;
-  gender?: string | null;
-  birth_date?: string | null;
-  country?: string | null;
-  images?: Array<{ url?: string | null }> | null;
-  /** Set when the box performer is linked to a local library performer. */
-  localId?: string;
-  /** The local record's subscribed/ignored state, when it has one. */
-  state?: EntityState | null;
-}
-
-/**
- * One entity's state out of the shared map, by local id.
- *
- * The dialog's entities are identified by their box ids; the state lives on
- * the local record, so a row without a `localId` has none (it shows the cloud
- * instead).
- */
-export function entityStateIn(
-  states: ReadonlyMap<string, EntityState>,
-  kind: EntityKind,
-  localId: string | null | undefined
-): EntityState | null {
-  return localId ? (states.get(entityStateKey(kind, localId)) ?? null) : null;
-}
-
-const EMPTY_LINKS = new Map<string, LocalPerformer>();
-const EMPTY_TAGS = new Map<string, LocalTag>();
-const EMPTY_STUDIOS = new Map<string, LocalStudio>();
-
-interface DetailScene {
-  id?: string | number;
-  title?: string | null;
-  code?: string | null;
-  release_date?: string | null;
-  production_date?: string | null;
-  duration?: number | null;
-  director?: string | null;
-  studio?: {
-    id?: string;
-    name?: string | null;
-    image?: string | null;
-  } | null;
-  performers?: Array<{ performer?: DetailPerformer | null }> | null;
-  tags?: Array<{
-    id?: string;
-    name?: string | null;
-    /** Set when the box tag is linked to a local tag. */
-    localId?: string;
-  }> | null;
-  details?: string | null;
-  urls?: Array<{
-    url?: string | null;
-    site?: {
-      name?: string | null;
-      icon?: string | null;
-      icon_local?: string | null;
-      category?: {
-        name?: string | null;
-        sort_order?: number | null;
-      } | null;
-    } | null;
-  }> | null;
-}
-
-interface DetailItem {
-  boxName?: string;
-  /** The source, for links back to its tag pages. */
-  endpoint?: string;
-}
-
-interface DetailsState {
-  item: DetailItem;
-  scene: DetailScene;
-  revision: number;
-}
-
-export interface DetailsHandlers {
-  /** Opens the local performer page when `localId` is set, else the source. */
-  onPerformer(item: unknown, performer: DetailPerformer): void;
-  toast(text: string, options?: Record<string, unknown>): void;
-}
-
-interface DetailsStore extends DetailsState {
-  publish(item: unknown, scene: unknown): void;
-}
-
-const useDetails = create<DetailsStore>((set, get) => ({
-  item: {},
-  scene: {},
-  revision: 0,
-  publish(item, scene) {
-    set({
-      item: (item ?? {}) as DetailItem,
-      scene: (scene ?? {}) as DetailScene,
-      revision: get().revision + 1,
-    });
-  },
-}));
-
-let handlers: DetailsHandlers | null = null;
-
-export function setModalDetailsHandlers(next: DetailsHandlers): void {
-  handlers = next;
-}
-
-export function setModalDetails(item: unknown, scene: unknown): void {
-  useDetails.getState().publish(item, scene);
-}
+import { React } from "@/ui/react";
+import { groupSceneUrls } from "./link-groups";
+import {
+  detailsHandlers,
+  entityStateIn,
+  useDetails,
+  type DetailPerformer,
+} from "./state";
+import { useLocalLinks } from "./use-local-links";
 
 /**
  * A horizontal row of native performer cards. When the row overflows, the two
@@ -172,9 +62,19 @@ function PerformerRow(props: {
   };
 
   React.useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
     update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+    // The row's width changes with its container (the dialog, a sidebar);
+    // observing it catches those, where a window resize alone did not.
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    observer?.observe(row);
+    if (!observer) window.addEventListener("resize", update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", update);
+    };
   }, [props.performers.length]);
 
   const page = (delta: number) => {
@@ -300,20 +200,34 @@ function Row(props: { label: string; children: unknown }): unknown {
   );
 }
 
+/**
+ * The box list resolved against the library, one entry per local record.
+ *
+ * Two box entities the library merged into one local record are the same
+ * entity, so the second is dropped. `merge` folds the local facts into the
+ * box row; a miss keeps the box row as it came.
+ */
+function resolveLinked<T, L extends { id: string }>(
+  items: readonly T[],
+  links: ReadonlyMap<string, L>,
+  keyOf: (item: T) => string,
+  merge: (item: T, local: L | undefined) => T
+): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of items) {
+    const key = keyOf(item);
+    const local = links.get(key);
+    const unique = local?.id ? `local:${local.id}` : `box:${key}`;
+    if (seen.has(unique)) continue;
+    seen.add(unique);
+    out.push(merge(item, local));
+  }
+  return out;
+}
+
 export function ModalDetails(): unknown {
   const current = useDetails((state) => state);
-  const [localLinks, setLocalLinks] = React.useState<{
-    endpoint: string;
-    byId: Map<string, LocalPerformer>;
-  }>({ endpoint: "", byId: EMPTY_LINKS });
-  const [localTags, setLocalTags] = React.useState<{
-    endpoint: string;
-    byId: Map<string, LocalTag>;
-  }>({ endpoint: "", byId: EMPTY_TAGS });
-  const [localStudios, setLocalStudios] = React.useState<{
-    endpoint: string;
-    byId: Map<string, LocalStudio>;
-  }>({ endpoint: "", byId: EMPTY_STUDIOS });
   const scene = current.scene;
   const endpoint = String(current.item.endpoint ?? "");
   // One read of the session's states; the dialog lists several entities and
@@ -327,40 +241,23 @@ export function ModalDetails(): unknown {
         .filter((entry): entry is DetailPerformer => !!entry?.name),
     [scene.performers]
   );
-
+  const performerIds = React.useMemo(
+    () =>
+      boxPerformers
+        .map((performer) => String(performer.id ?? ""))
+        .filter(Boolean),
+    [boxPerformers]
+  );
   // Which box performers are already in the library. Until the answer lands,
   // the cards keep the box's data and behave as before.
-  React.useEffect(() => {
-    const ids = boxPerformers
-      .map((performer) => String(performer.id ?? ""))
-      .filter(Boolean);
-    if (!endpoint || !ids.length) return;
-    let live = true;
-    lookupPerformers(endpoint, ids).then((byId) => {
-      if (live) setLocalLinks({ endpoint, byId });
-    });
-    return () => {
-      live = false;
-    };
-  }, [endpoint, boxPerformers]);
-
-  const links =
-    localLinks.endpoint === endpoint ? localLinks.byId : EMPTY_LINKS;
+  const links = useLocalLinks(endpoint, performerIds, lookupPerformers);
   // One entry per local record: two box performers the library merged into
   // one local performer are the same person, shown once.
-  const seenPerformers = new Set<string>();
-  const performers = boxPerformers
-    .filter((performer) => {
-      const local = links.get(String(performer.id ?? ""));
-      const key = local?.id
-        ? `local:${local.id}`
-        : `box:${performer.id ?? performer.name}`;
-      if (seenPerformers.has(key)) return false;
-      seenPerformers.add(key);
-      return true;
-    })
-    .map((performer) => {
-      const local = links.get(String(performer.id ?? ""));
+  const performers = resolveLinked(
+    boxPerformers,
+    links,
+    (performer) => String(performer.id ?? performer.name),
+    (performer, local) => {
       const state = entityStateIn(knownStates, "performer", local?.id);
       if (!local) return { ...performer, state };
       return {
@@ -375,62 +272,36 @@ export function ModalDetails(): unknown {
           : performer.images,
         state,
       };
-    });
+    }
+  );
 
+  const boxTags = React.useMemo(() => scene.tags ?? [], [scene.tags]);
+  const tagIds = React.useMemo(
+    () => boxTags.map((tag) => String(tag.id ?? "")).filter(Boolean),
+    [boxTags]
+  );
+  const tagLinks = useLocalLinks(endpoint, tagIds, lookupTags);
   // The same resolution for tags: a linked tag takes the local name and
   // links in-app; the rest keep the box name and point at the box.
-  const boxTags = React.useMemo(() => scene.tags ?? [], [scene.tags]);
-
-  React.useEffect(() => {
-    const ids = boxTags.map((tag) => String(tag.id ?? "")).filter(Boolean);
-    if (!endpoint || !ids.length) return;
-    let live = true;
-    lookupTags(endpoint, ids).then((byId) => {
-      if (live) setLocalTags({ endpoint, byId });
-    });
-    return () => {
-      live = false;
-    };
-  }, [endpoint, boxTags]);
-
-  const tagLinks =
-    localTags.endpoint === endpoint ? localTags.byId : EMPTY_TAGS;
-  // The same one-entry-per-local-record rule as the performers.
-  const seenTags = new Set<string>();
-  const tags = boxTags
-    .filter((tag) => {
-      const local = tagLinks.get(String(tag.id ?? ""));
-      const key = local?.id ? `local:${local.id}` : `box:${tag.id ?? tag.name}`;
-      if (seenTags.has(key)) return false;
-      seenTags.add(key);
-      return true;
-    })
-    .map((tag) => {
-      const local = tagLinks.get(String(tag.id ?? ""));
-      return local
-        ? { ...tag, name: local.name || tag.name, localId: local.id }
-        : tag;
-    });
+  const tags = resolveLinked(
+    boxTags,
+    tagLinks,
+    (tag) => String(tag.id ?? tag.name),
+    (tag, local) =>
+      local ? { ...tag, name: local.name || tag.name, localId: local.id } : tag
+  );
 
   // The scene's studio, resolved against the library: a linked studio opens
   // its local page and carries no source marker; a source-only one keeps the
   // box's name and opens the box studio page.
   const studioBoxId = String(scene.studio?.id ?? "");
-  const studioLinks =
-    localStudios.endpoint === endpoint ? localStudios.byId : EMPTY_STUDIOS;
+  const studioIds = React.useMemo(
+    () => (studioBoxId ? [studioBoxId] : []),
+    [studioBoxId]
+  );
+  const studioLinks = useLocalLinks(endpoint, studioIds, lookupStudios);
   const localStudio = studioBoxId ? studioLinks.get(studioBoxId) : undefined;
   const studioName = localStudio?.name || scene.studio?.name || "";
-
-  React.useEffect(() => {
-    if (!endpoint || !studioBoxId) return;
-    let live = true;
-    lookupStudios(endpoint, [studioBoxId]).then((byId) => {
-      if (live) setLocalStudios({ endpoint, byId });
-    });
-    return () => {
-      live = false;
-    };
-  }, [endpoint, studioBoxId]);
 
   const linkGroups = React.useMemo(
     () => groupSceneUrls(scene.urls, t("detail.otherLinks")),
@@ -515,7 +386,7 @@ export function ModalDetails(): unknown {
                       : ""
                   }
                   onOpen={(performer) =>
-                    handlers?.onPerformer(current.item, performer)
+                    detailsHandlers()?.onPerformer(current.item, performer)
                   }
                 />
               </div>

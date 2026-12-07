@@ -14,12 +14,8 @@ import { refreshBoxScene, catalogScene, sceneShots } from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { getStashBoxes } from "@/data/source-rows";
 import { catalogDetailToScene } from "@/data/catalog-scene";
-import { modalState } from "./modal-state";
-import {
-  canTurnListPage,
-  pagerForList,
-  turnListPage,
-} from "@/ui/scene-list/pager";
+import { modalState, type ModalItem, type ModalScene } from "./modal-state";
+import { canTurnListPage, turnListPage } from "@/ui/scene-list/pager";
 import { dedupeUrls } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import {
@@ -30,15 +26,21 @@ import {
 import { ensureHostVerdict, hostnameOf } from "@/stores/scraper-network";
 import { isVideo } from "./carousel/media";
 import { useCarousel } from "./carousel/state";
+import {
+  collectNav,
+  itemKind,
+  nextVisibleEntry,
+  type DecisionKind,
+  type NavEntry,
+} from "./nav";
 import { localDateStr } from "@/lib/dates";
 import {
   openModalSearch,
   requestModalSearch,
   updateModalSearchScene,
 } from "./search/state";
-import { kindOf } from "@/stores/decisions";
-import { setSceneActionHandlers } from "./actions/actions";
-import { setModalDetails } from "./details/details";
+import { setSceneActionHandlers } from "./actions/row";
+import { setModalDetails } from "./details/state";
 import {
   closeSceneModal,
   mountSceneModal,
@@ -46,26 +48,9 @@ import {
   setSceneModalHandlers,
   setSceneModalTitle,
 } from "./scene-modal";
-import { setSearchPanelHandlers } from "./search/panel";
 import { lightboxJustClosed } from "@/ui/lightbox";
 
-export interface ModalScene {
-  id?: string | number;
-  title?: string | null;
-  code?: string | null;
-  [key: string]: unknown;
-}
-
-export interface ModalItem {
-  endpoint?: string | null;
-  scene: ModalScene;
-  images?: Array<{ url?: string | null } | null> | null;
-  /** The box record, needed for the performer profile lookup. */
-  box?: unknown;
-  /** The last `shots.fetch` verdict, carried on the catalog item. */
-  shotsStatus?: string;
-  [key: string]: unknown;
-}
+export type { ModalItem, ModalScene } from "./modal-state";
 
 export interface ModalActions {
   /** The footer's "ignore" action. */
@@ -79,23 +64,6 @@ export interface ModalActions {
    */
   closed?(): void;
   toast(text: string, options?: Record<string, unknown>): void;
-}
-
-interface NavEntry {
-  item: ModalItem;
-  /**
-   * The decision kind this card had the first time the dialog saw it.
-   *
-   * The dialog's snapshot is taken at open, and a decision made while it is
-   * open only removes the card from the grid when the dialog closes — so
-   * stepping has to know which cards the list behind no longer shows. A card
-   * whose kind differs from the one recorded here was decided during this
-   * dialog, and every decision takes the scene out of the view it was opened
-   * under (normal hides both kinds; the wanted and ignored views hide
-   * everything else). A second press that lands back on the recorded kind —
-   * clearing it in the normal view, say — is visible again.
-   */
-  kind: "wanted" | "ignored" | null;
 }
 
 let actions: ModalActions | null = null;
@@ -115,7 +83,7 @@ let modalSeq = 0;
  * The kind each card had when this dialog first saw it. Reset for a fresh
  * dialog, kept across the scene changes made while it stays open.
  */
-let seenKinds: Map<string, "wanted" | "ignored" | null> | null = null;
+let seenKinds: Map<string, DecisionKind> | null = null;
 const preloaded: Record<string, true> = Object.create(null);
 
 // Back leaves the page now; keep the modal from outliving the route it was
@@ -138,95 +106,14 @@ function currentItem(): ModalItem | null {
 }
 
 /** The decision kind the modal's scene carries now, or null. */
-function currentDecisionKind(): "wanted" | "ignored" | null {
+function currentDecisionKind(): DecisionKind | null {
   const item = currentItem();
-  if (!item) return null;
-  const box = item.box as { endpoint?: unknown } | undefined;
-  const endpoint = String(item.endpoint ?? box?.endpoint ?? "");
-  const id = String(item.scene?.id ?? "");
-  if (!endpoint || !id) return null;
-  return kindOf(endpoint, id);
+  return item ? itemKind(item) : null;
 }
 
-/** `<endpoint>:<scene id>` for an item, empty when it names no scene. */
-function itemKey(item: ModalItem): string {
-  const box = item.box as { endpoint?: unknown } | undefined;
-  const endpoint = String(item.endpoint ?? box?.endpoint ?? "").toLowerCase();
-  const id = String(item.scene?.id ?? "").toLowerCase();
-  return endpoint && id ? `${endpoint}:${id}` : "";
-}
-
-/** The decision kind an item carries now. */
-function itemKind(item: ModalItem): "wanted" | "ignored" | null {
-  const box = item.box as { endpoint?: unknown } | undefined;
-  const endpoint = String(item.endpoint ?? box?.endpoint ?? "");
-  const id = String(item.scene?.id ?? "");
-  if (!endpoint || !id) return null;
-  return kindOf(endpoint, id);
-}
-
-/**
- * The nearest card in one direction whose decision kind still matches the
- * one recorded when the dialog saw it — i.e. one the list still shows.
- *
- * Exported for the test: the rule is the fix for a decided scene being
- * stepped back into, and it is easy to state without the dialog's machinery.
- */
-export function nextVisibleEntry(
-  from: number,
-  delta: 1 | -1,
-  list: readonly NavEntry[] = nav.list,
-  kindNow: (item: ModalItem) => "wanted" | "ignored" | null = itemKind
-): NavEntry | null {
-  for (let i = from + delta; i >= 0 && i < list.length; i += delta) {
-    const entry = list[i];
-    if (entry && kindNow(entry.item) === entry.kind) return entry;
-  }
-  return null;
-}
-
-/** The nearest visible card in one direction, skipping decided ones. */
+/** The nearest visible card in one direction, in the dialog's snapshot. */
 function nextVisible(from: number, delta: 1 | -1): NavEntry | null {
-  return nextVisibleEntry(from, delta);
-}
-
-/**
- * The pages the modal can step through are the sibling cards in the same
- * container. Each surface registers the rows it draws (`ui/scene-list/pager`),
- * so
- * the performer tab, studio tab, discover page and performer modal all work
- * without knowing about this.
- */
-function collectNav(item?: ModalItem): void {
-  nav = { list: [], idx: -1 };
-  // The clicked item names its list: every surface registers the items it
-  // draws while it is mounted (`ui/scene-list/pager`).
-  const registered = item ? pagerForList(item)?.items() : null;
-  if (!registered?.length) return;
-
-  if (!seenKinds) seenKinds = new Map();
-  const seen = seenKinds;
-  const key = item ? itemKey(item) : "";
-  const list: NavEntry[] = [];
-  let idx = -1;
-  for (const entry of registered) {
-    const candidate = entry as ModalItem;
-    if (!candidate?.scene) continue;
-    const entryKey = itemKey(candidate);
-    // First sighting wins: a later collection happens after decisions have
-    // been written, and would otherwise bless the new kind as the baseline.
-    if (entryKey && !seen.has(entryKey)) {
-      seen.set(entryKey, itemKind(candidate));
-    }
-    if (candidate === item) idx = list.length;
-    list.push({
-      item: candidate,
-      kind: entryKey ? (seen.get(entryKey) ?? null) : itemKind(candidate),
-    });
-  }
-  // An equal-but-not-identical item (a rebuilt row) still names its position.
-  if (idx < 0 && key) idx = list.findIndex((e) => itemKey(e.item) === key);
-  nav = { list, idx };
+  return nextVisibleEntry(from, delta, nav.list);
 }
 
 /**
@@ -280,7 +167,8 @@ export function openModal(item: ModalItem): void {
   const seq = ++modalSeq;
   modalState.modal = item;
   modalState.modalDetail = null;
-  collectNav(item);
+  if (!seenKinds) seenKinds = new Map();
+  nav = collectNav(item, seenKinds);
 
   const list = (item.images ?? [])
     .map((image) => image?.url)
@@ -290,7 +178,6 @@ export function openModal(item: ModalItem): void {
   // refresh bumps it too, and reusing `seq` let a refresh's generation equal
   // the next open's, so an old shots answer could pass the guard.
   gallerySeq += 1;
-  keep = [];
   extra = [];
 
   // The cover uses the cached file when the last sync downloaded one, and the
@@ -670,9 +557,5 @@ export function installModalController(next: ModalActions): void {
     wanted: () => currentDecisionKind() === "wanted",
     ignored: () => currentDecisionKind() === "ignored",
     refresh: refreshCurrentScene,
-  });
-
-  setSearchPanelHandlers({
-    toast: (text, options) => actions?.toast(text, options),
   });
 }

@@ -6,7 +6,6 @@ import * as React from "react";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { installReactDom } from "./helpers/react-dom";
 import { setLocale } from "@/lib/i18n";
-import { setDiscoverBridge } from "@/stores/discover-bridge";
 
 const store = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
@@ -31,6 +30,12 @@ vi.mock("@/api/downloads", async (importOriginal) => {
 const push = vi.hoisted(() => vi.fn());
 vi.mock("@/api/whisparr", () => ({ whisparrPush: push }));
 
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("@/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/ui/toast")>()),
+  toast,
+}));
+
 import { WhisparrAction } from "@/features/modal/actions/whisparr-action";
 import { modalState } from "@/features/modal/modal-state";
 
@@ -50,8 +55,6 @@ const SCENE = {
   state: "none",
 };
 
-const toast = vi.fn();
-
 beforeEach(() => {
   store.settings = { ...READY };
   api.listDownloads.mockReset();
@@ -63,12 +66,6 @@ beforeEach(() => {
   installReactDom();
   setLocale("");
   modalState.modal = { ...SCENE };
-  setDiscoverBridge({
-    boxes: () => [],
-    setBoxes: () => undefined,
-    reload: () => undefined,
-    toast,
-  });
 });
 
 afterEach(cleanup);
@@ -103,6 +100,7 @@ describe("the Whisparr action", () => {
         { provider: "whisparr", status: "requested", progress: 0 },
       ]);
     const container = mount();
+    await waitFor(() => expect(button(container)).toBeTruthy());
     const action = button(container);
     expect(action?.textContent).toContain("Push to Whisparr");
     fireEvent.click(action as HTMLButtonElement);

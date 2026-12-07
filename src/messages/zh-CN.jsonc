@@ -461,6 +461,7 @@
   "sdl.settings.integrations.whisparr.profile": "质量配置",
   "sdl.settings.integrations.whisparr.remove": "移除",
   "sdl.settings.integrations.whisparr.root": "根目录",
+  "sdl.settings.integrations.whisparr.rootDefaultOption": "{root}（{tag}）",
   "sdl.settings.integrations.whisparr.tipReason": "原因：{reason}",
   "sdl.settings.integrations.whisparr.url": "Whisparr 地址",
   // The subscribed and ignored counts beside the source list.

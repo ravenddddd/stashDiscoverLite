@@ -6,7 +6,7 @@ import {
   filterResults,
   sortResults,
   type SearchAdvanced,
-} from "@/features/modal/search/advanced";
+} from "@/features/modal/search/advanced/model";
 
 function advanced(patch: Partial<SearchAdvanced> = {}): SearchAdvanced {
   return { ...defaultAdvanced(), ...patch };

@@ -52,7 +52,7 @@ vi.mock("@/stores/scraper-network", () => ({
   hostOf: () => "box.test",
 }));
 
-vi.mock("@/features/modal/details/details", () => ({
+vi.mock("@/features/modal/details/state", () => ({
   setModalDetails: (...args: unknown[]) => api.setDetails(...args),
 }));
 
@@ -70,14 +70,10 @@ vi.mock("@/features/modal/search/state", () => ({
   updateModalSearchScene: (...args: unknown[]) => api.updateSearch(...args),
 }));
 
-vi.mock("@/features/modal/actions/actions", () => ({
+vi.mock("@/features/modal/actions/row", () => ({
   setSceneActionHandlers: (next: Record<string, unknown>) => {
     captured.handlers = next;
   },
-}));
-
-vi.mock("@/features/modal/search/panel", () => ({
-  setSearchPanelHandlers: vi.fn(),
 }));
 
 import {

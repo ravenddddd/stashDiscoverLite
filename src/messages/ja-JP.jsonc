@@ -461,6 +461,7 @@
   "sdl.settings.integrations.whisparr.profile": "品質プロファイル",
   "sdl.settings.integrations.whisparr.remove": "削除",
   "sdl.settings.integrations.whisparr.root": "ルートフォルダ",
+  "sdl.settings.integrations.whisparr.rootDefaultOption": "{root}（{tag}）",
   "sdl.settings.integrations.whisparr.tipReason": "理由：{reason}",
   "sdl.settings.integrations.whisparr.url": "Whisparr の URL",
   // The subscribed and ignored counts beside the source list.

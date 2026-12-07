@@ -465,6 +465,7 @@
   "sdl.settings.integrations.whisparr.profile": "Quality profile",
   "sdl.settings.integrations.whisparr.remove": "Remove",
   "sdl.settings.integrations.whisparr.root": "Root folder",
+  "sdl.settings.integrations.whisparr.rootDefaultOption": "{root} ({tag})",
   "sdl.settings.integrations.whisparr.tipReason": "Reason: {reason}",
   "sdl.settings.integrations.whisparr.url": "Whisparr URL",
   // The subscribed and ignored counts beside the source list.

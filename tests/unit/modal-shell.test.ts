@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useCarousel } from "@/features/modal/carousel/state";
-import { setSceneActionHandlers } from "@/features/modal/actions/actions";
+import { setSceneActionHandlers } from "@/features/modal/actions/row";
 import {
   SceneModal,
   closeSceneModal,
@@ -273,130 +273,10 @@ describe("the modal frame", () => {
     try {
       act(() => {
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-        document.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: "ArrowRight",
-            ctrlKey: true,
-            bubbles: true,
-          })
-        );
       });
       expect(onClose).not.toHaveBeenCalled();
-      expect(onNext).not.toHaveBeenCalled();
     } finally {
       stacked.remove();
     }
-  });
-
-  it("moves between scenes with a modifier plus a horizontal arrow", () => {
-    open({ index: 1, count: 3 });
-    act(() => {
-      document.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "ArrowRight",
-          ctrlKey: true,
-          bubbles: true,
-        })
-      );
-    });
-    expect(onNext).toHaveBeenCalledTimes(1);
-    act(() => {
-      document.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "ArrowLeft",
-          shiftKey: true,
-          bubbles: true,
-        })
-      );
-    });
-    expect(onPrev).toHaveBeenCalledTimes(1);
-  });
-
-  it("moves the carousel with the plain horizontal keys, wrapping", () => {
-    act(() => {
-      useCarousel.getState().reset(["a", "b", "c"]);
-    });
-    open({ index: 1, count: 3 });
-    const press = (key: string) => {
-      act(() => {
-        document.dispatchEvent(
-          new KeyboardEvent("keydown", { key, bubbles: true })
-        );
-      });
-    };
-    press("ArrowRight");
-    expect(useCarousel.getState().index).toBe(1);
-    press("ArrowRight");
-    expect(useCarousel.getState().index).toBe(2);
-    // The last image wraps around to the first.
-    press("ArrowRight");
-    expect(useCarousel.getState().index).toBe(0);
-    press("ArrowLeft");
-    expect(useCarousel.getState().index).toBe(2);
-    // Strict mapping: the scenes never move on the plain horizontal keys.
-    expect(onNext).not.toHaveBeenCalled();
-    expect(onPrev).not.toHaveBeenCalled();
-  });
-
-  it("wants and ignores with a modifier plus a vertical arrow", () => {
-    open({ index: 1, count: 3 });
-    act(() => {
-      document.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "ArrowUp",
-          ctrlKey: true,
-          bubbles: true,
-        })
-      );
-    });
-    expect(want).toHaveBeenCalledTimes(1);
-    act(() => {
-      document.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "ArrowDown",
-          shiftKey: true,
-          bubbles: true,
-        })
-      );
-    });
-    expect(ignore).toHaveBeenCalledTimes(1);
-  });
-
-  it("leaves a single image without a carousel move", () => {
-    act(() => {
-      useCarousel.getState().reset(["only"]);
-    });
-    open({ index: 1, count: 3 });
-    act(() => {
-      document.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })
-      );
-    });
-    expect(useCarousel.getState().index).toBe(0);
-    expect(onNext).not.toHaveBeenCalled();
-  });
-
-  it("leaves the arrow keys alone while typing", () => {
-    open({ index: 1, count: 3 });
-    const input = document.createElement("input");
-    document.body.appendChild(input);
-    act(() => {
-      input.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "ArrowRight",
-          ctrlKey: true,
-          bubbles: true,
-        })
-      );
-      input.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "ArrowDown",
-          ctrlKey: true,
-          bubbles: true,
-        })
-      );
-    });
-    expect(onNext).not.toHaveBeenCalled();
-    expect(ignore).not.toHaveBeenCalled();
   });
 });

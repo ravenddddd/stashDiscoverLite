@@ -14,11 +14,11 @@ vi.mock("@/data/studio-links", () => ({
   lookupStudios: () => Promise.resolve(new Map()),
 }));
 
+import { ModalDetails } from "@/features/modal/details/block";
 import {
-  ModalDetails,
   setModalDetails,
   setModalDetailsHandlers,
-} from "@/features/modal/details/details";
+} from "@/features/modal/details/state";
 import { setNativeFormatter } from "@/lib/i18n";
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
@@ -28,7 +28,6 @@ import { act, cleanup, render } from "@testing-library/react";
 
 let container: HTMLElement;
 const onPerformer = vi.fn();
-const toast = vi.fn();
 
 function renderDetails(item: unknown, scene: unknown): void {
   act(() => {
@@ -65,7 +64,7 @@ beforeEach(() => {
   (
     globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
-  setModalDetailsHandlers({ onPerformer, toast });
+  setModalDetailsHandlers({ onPerformer });
   container = render(React.createElement(ModalDetails, null)).container;
 });
 

@@ -1,13 +1,17 @@
+// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
- * The local-scene picker for the "in the library" dialog.
+ * "Open in Stash" from the action row.
  *
- * The action row's button is the toggle; the menu is a plain Bootstrap
- * dropdown whose items are drawn with Stash's own `scene-select-*` classes
- * (screenshot, title, studio, date, code), so it reads like the gallery
- * editor's scene picker without react-select's input box.
+ * One local record opens directly; several — the same box id can be linked to
+ * duplicates — open a plain Bootstrap dropdown whose items are drawn with
+ * Stash's own `scene-select-*` classes (screenshot, title, studio, date, code),
+ * so it reads like the gallery editor's scene picker without react-select's
+ * input box.
  */
 import { t } from "@/lib/i18n";
+import { appUrl } from "@/lib/url";
 import {
+  Button,
   Dropdown,
   DropdownItem,
   DropdownMenu,
@@ -16,9 +20,40 @@ import {
   Icon,
 } from "@/native/stash";
 import { TruncatedText } from "@/native/TruncatedText";
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
-import type { LocalScene } from "./owned-scenes";
+import type { LocalScene } from "./local-scenes";
+
+function openLocalScene(id: string): void {
+  if (!id) return;
+  window.open(
+    appUrl(`/scenes/${encodeURIComponent(id)}`),
+    "_blank",
+    "noopener,noreferrer"
+  );
+}
+
+export function OpenLocalScene(props: { scenes: LocalScene[] }): unknown {
+  if (!props.scenes.length) return null;
+  const label = t("modal.openInStash");
+  if (props.scenes.length === 1) {
+    return (
+      <Button
+        variant="primary"
+        className="sdl-open-stash-btn"
+        aria-label={label}
+        onClick={() => openLocalScene(props.scenes[0]?.id ?? "")}
+      >
+        <span className="sdl-action-icon">
+          <Icon icon={faArrowUpRightFromSquare} />
+        </span>
+        <span className="sdl-dp-btxt" data-sdl-lbl="">
+          {label}
+        </span>
+      </Button>
+    );
+  }
+  return <LocalSceneSelect scenes={props.scenes} onOpen={openLocalScene} />;
+}
 
 function titleOf(scene: LocalScene): string {
   return scene.title || scene.code || `#${scene.id}`;
@@ -62,7 +97,7 @@ function SceneOption({ scene }: { scene: LocalScene }): unknown {
   );
 }
 
-export function LocalSceneSelect(props: {
+function LocalSceneSelect(props: {
   scenes: LocalScene[];
   onOpen(id: string): void;
 }): unknown {
