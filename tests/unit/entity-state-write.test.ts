@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
   entityStateKey: (kind: string, id: string) => `${kind}:${id}`,
 }));
 
-vi.mock("@/features/entity/state/entity-state-api", () => ({
+vi.mock("@/features/entity/state/api", () => ({
   entityStateKey: api.entityStateKey,
   writeState: api.writeState,
   fetchState: api.fetchState,
@@ -25,8 +25,8 @@ import {
   refreshEntityStates,
   refreshOne,
   setEntityState,
-} from "@/features/entity/state/entity-state-store";
-import type { EntityState } from "@/features/entity/state/entity-state-api";
+} from "@/features/entity/state/store";
+import type { EntityState } from "@/features/entity/state/api";
 
 function deferred<T = void>(): {
   promise: Promise<T>;

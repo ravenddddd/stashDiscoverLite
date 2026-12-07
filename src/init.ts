@@ -17,9 +17,9 @@ import { syncStickyEnv } from "./features/discover/sticky";
 import { reload as reloadDecisions } from "./stores/decisions";
 import { getBackendHealth, setBackendHealth } from "./stores/backend-health";
 import { readPluginSettings } from "@/config/plugin-settings";
-import { installSubscriptionUI } from "./features/entity/state/subscribe";
+import { installNativePages } from "./features/entity/native-pages";
 import { installNativeStateFilters } from "./features/entity/filter/patches";
-import { installBulkStateRow } from "./features/entity/state/bulk-state";
+import { installBulkStateRow } from "./features/entity/state/bulk";
 import { installEditFilterCard } from "./features/entity/filter/dialog";
 import {
   type ModalItem,
@@ -128,7 +128,7 @@ export function installPlugin(): void {
     // synchronously (the after-decision choice).
     void readPluginSettings().catch(() => undefined);
     // The subscription switch on Stash's own performer and studio pages.
-    installSubscriptionUI();
+    installNativePages();
     // The state section in those pages' lists, through Stash's patch containers.
     installNativeStateFilters();
     // The state row inside Stash's bulk edit dialogs.

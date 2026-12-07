@@ -5,7 +5,7 @@ import {
   fetchState,
   fetchStates,
   writeState,
-} from "@/features/entity/state/entity-state-api";
+} from "@/features/entity/state/api";
 
 type Reply = (query: string) => unknown;
 

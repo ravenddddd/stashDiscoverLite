@@ -1,20 +1,20 @@
 /**
  * The state of one entity, as a component reads and writes it.
  *
- * The value comes from the session store (`entity-state-store`), so every
+ * The value comes from the session store (see store.ts), so every
  * surface in the same bundle shows the same answer the moment one of them
  * writes. The store may be older than Stash's field — an edit made in another
  * tab, or before this session started — so the hook asks once per entity.
  */
 import { React } from "@/ui/react";
-import type { EntityKind, EntityState } from "./entity-state-api";
+import type { EntityKind, EntityState } from "./api";
 import {
   entityStateOf,
   knownEntityStates,
   refreshOne,
   setEntityState,
   subscribeEntityStates,
-} from "./entity-state-store";
+} from "./store";
 
 interface EntityStateView {
   state: EntityState | null;

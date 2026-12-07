@@ -35,8 +35,8 @@ import {
   type EntityKind,
   type EntityState,
   writeState,
-} from "@/features/entity/state/entity-state-api";
-import { refreshEntityStates } from "@/features/entity/state/entity-state-store";
+} from "@/features/entity/state/api";
+import { refreshEntityStates } from "@/features/entity/state/store";
 
 /** One favourite, as Stash answers for the list. */
 export interface FavoriteRow {

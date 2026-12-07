@@ -2,11 +2,11 @@
  * What this session knows about each entity's subscribed/ignored state, and
  * the one path a write takes.
  *
- * The truth is Stash's custom field (`entity-state-api`); this store is the
+ * The truth is Stash's custom field (see api.ts); this store is the
  * answer as the page last saw it, so a button, a card mark and the injected
  * tab all read the same value instead of each asking Stash again. Every
  * surface subscribes and re-renders when one of them writes: the native
- * entity page's buttons (features/entity/state/subscribe), the Discover entity
+ * entity page's buttons (features/entity/native-pages), the Discover entity
  * pages and the injected tab.
  *
  * **Nothing polls.** The store is filled at install by one query for the
@@ -22,7 +22,7 @@ import {
   fetchState,
   fetchStates,
   writeState,
-} from "./entity-state-api";
+} from "./api";
 
 /** `performer:12` -> the state this session knows for that entity. */
 const states = new Map<string, EntityState>();

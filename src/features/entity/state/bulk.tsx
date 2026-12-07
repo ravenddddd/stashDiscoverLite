@@ -33,8 +33,8 @@ import {
 } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { STATE_FIELD } from "@/data/state-field";
-import type { EntityKind } from "./entity-state-api";
-import { refreshEntityStates } from "./entity-state-store";
+import type { EntityKind } from "./api";
+import { refreshEntityStates } from "./store";
 
 /** What the row is about to write: nothing, one state, or the key's removal. */
 type BulkChoice = "" | "subscribed" | "ignored" | "remove";

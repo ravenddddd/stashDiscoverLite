@@ -2,7 +2,7 @@
  * The two buttons that set an entity's state, as one presentational pair.
  *
  * Used on Stash's own entity page (mounted into the title row by
- * `features/entity/state/subscribe.ts`) and on the Discover entity page
+ * `features/entity/native-pages.ts`) and on the Discover entity page
  * (rendered by the panels), so the two surfaces cannot drift apart. The caller
  * owns the state and the write; this only draws it.
  *
@@ -13,7 +13,7 @@
 import { t } from "@/lib/i18n";
 import { Button, faEyeSlash, faRss, Icon } from "@/native/stash";
 import { React } from "@/ui/react";
-import type { EntityState } from "./entity-state-api";
+import type { EntityState } from "./api";
 
 function button(
   icon: unknown,

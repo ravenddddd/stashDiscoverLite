@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   bulkOperationName,
   mergeStateIntoBulk,
-} from "@/features/entity/state/bulk-state";
+} from "@/features/entity/state/bulk";
 import { STATE_FIELD } from "@/data/state-field";
 
 function operation(

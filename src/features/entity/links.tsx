@@ -17,7 +17,7 @@ import { stashListUrl } from "@/lib/stash-list";
 import { RouterLink } from "@/native/stash";
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
-import type { EntityKind, EntityState } from "./state/entity-state-api";
+import type { EntityKind, EntityState } from "./state/api";
 
 /** The plural Stash's own URLs use for each kind. */
 const LIST_PATH: Record<EntityKind, string> = {

@@ -1,39 +1,43 @@
 /**
- * The subscribed/ignored state, on Stash's own pages.
+ * The plugin's UI on Stash's own entity pages.
  *
- * The state is one custom field on the performer, studio or tag, so the only
- * surface it needs is a pair of buttons on the entity's own page and a mark on
- * its cards. Both are DOM work: Stash renders those pages itself and exposes
- * no slot for either, so the plugin finds the two places it knows — the
- * `name-icons` row beside the title and the `card-popovers` row under a card —
- * and puts a small React tree in each.
+ * Stash draws a performer, studio or tag page itself and gives the plugin no
+ * slot for anything it wants to place beside the entity, so the module finds
+ * the places it knows and keeps a node in each while Stash re-renders:
  *
- * **Two buttons, one state.** The pair itself is `entity-state-buttons.tsx`,
- * shared with the Discover entity page; this module only owns where it goes
- * and what a click writes.
+ * - the `name-icons` row beside the title carries the state's two buttons;
+ * - the `card-popovers` row under a card carries the state's mark;
+ * - the `details-edit` action row carries the link to the plugin's page for
+ *   the same entity.
+ *
+ * **Content is elsewhere.** The buttons are `state/buttons.tsx`; the module
+ * owns where they go and what a click writes. A second field's controls are
+ * another group of calls in `schedule`, not another mechanism.
  *
  * **Drawn the way Stash draws its own.** A `minimal btn btn-secondary` button
  * with the glyph centred — no padding, margin or size of ours — dimmed while
  * inactive and in the page's own colour while active; the card mark is one
- * `minimal` button at the end of the row. Anything else here is a colour, and
- * the colours are the only rules this plugin adds.
+ * `minimal` button at the end of the row; the action link wears the buttons'
+ * own `btn btn-secondary`. Anything else here is a colour, and the colours are
+ * the only rules this plugin adds.
  *
  * **Nothing polls and nothing waits.** The state is one id lookup against
- * Stash's own GraphQL (see entity-state-api.ts); the buttons are drawn before
- * that answer arrives, using what this session last saw, and corrected when it
+ * Stash's own GraphQL (see state/api.ts); the buttons are drawn before that
+ * answer arrives, using what this session last saw, and corrected when it
  * lands. A click changes them immediately and the write either confirms it or
- * puts it back. And because Stash's React tree redraws the rows this module
- * adds to, a MutationObserver re-places the same node before the browser
- * paints — the buttons never blink out and back.
+ * puts it back. The Discover link asks for the entity's source links once per
+ * page. And because Stash's React tree redraws the rows this module adds to, a
+ * MutationObserver re-places the same nodes before the browser paints — the
+ * buttons never blink out and back.
  */
+import { callGQL } from "@/api/stash";
 import { LOCALE_CHANGED_EVENT, t } from "@/lib/i18n";
 import { appUrl, discoverEntityPath } from "@/lib/url";
 import { Button, faEyeSlash, faRss, Icon, iconSvg } from "@/native/stash";
-import { callGQL } from "@/api/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
-import { EntityStateButtons } from "./entity-state-buttons";
-import type { EntityKind, EntityState } from "./entity-state-api";
-import { entityStateKey } from "./entity-state-api";
+import type { EntityKind, EntityState } from "./state/api";
+import { entityStateKey } from "./state/api";
+import { EntityStateButtons } from "./state/buttons";
 import {
   entityStateOf,
   knownEntityStates,
@@ -41,29 +45,33 @@ import {
   refreshOne,
   setEntityState,
   subscribeEntityStates,
-} from "./entity-state-store";
-
-type EntityType = EntityKind;
+} from "./state/store";
 
 interface EntityRef {
-  type: EntityType;
+  type: EntityKind;
   id: string;
 }
+
+const PATH_KIND: Record<string, EntityKind> = {
+  performers: "performer",
+  studios: "studio",
+  tags: "tag",
+};
 
 /** The entity the address names, if the address names one. */
 function entityFromPath(pathname: string): EntityRef | null {
   const match = /^\/(performers|studios|tags)\/(\d+)/.exec(pathname);
   if (!match) return null;
-  const kinds: Record<string, EntityType> = {
-    performers: "performer",
-    studios: "studio",
-    tags: "tag",
-  };
-  return {
-    type: kinds[match[1] as string] as EntityType,
-    id: match[2] as string,
-  };
+  const type = PATH_KIND[match[1] as string];
+  if (!type) return null;
+  return { type, id: match[2] as string };
 }
+
+const KIND_PATH: Record<EntityKind, string> = {
+  performer: "/performers/",
+  studio: "/studios/",
+  tag: "/tags/",
+};
 
 /**
  * The performer, studio or tag a card is a card *of*, from the card's own
@@ -85,13 +93,9 @@ function entityFromCard(card: Element): EntityRef | null {
         ? "tag"
         : null;
   if (!type) return null;
-  const path =
-    type === "performer"
-      ? "/performers/"
-      : type === "studio"
-        ? "/studios/"
-        : "/tags/";
-  const anchor = card.querySelector<HTMLAnchorElement>(`a[href*="${path}"]`);
+  const anchor = card.querySelector<HTMLAnchorElement>(
+    `a[href*="${KIND_PATH[type]}"]`
+  );
   if (!anchor) return null;
   const entity = entityFromPath(
     new URL(anchor.href, window.location.href).pathname
@@ -152,8 +156,7 @@ function placeSwitch(): void {
   }
 }
 
-function updateSwitch(): void {
-  const entity = entityFromPath(window.location.pathname);
+function updateSwitch(entity: EntityRef | null): void {
   if (!entity) {
     clearSwitch();
     return;
@@ -174,9 +177,9 @@ function updateSwitch(): void {
   const state = entityStateOf(entity.type, entity.id);
   if (!switchNode || state === switchDrawn) return;
   switchDrawn = state;
-  const node = EntityStateButtons({
+  const node = React.createElement(EntityStateButtons, {
     state,
-    onSet: (next) => {
+    onSet: (next: EntityState | null) => {
       // The address is the truth at click time. Stash can have navigated while
       // this node was still the previous page's — the observer re-renders the
       // buttons a frame later — and a write must never land on an entity the
@@ -188,116 +191,6 @@ function updateSwitch(): void {
   });
   if (switchRoot) switchRoot.render(node);
   else switchRoot = mount(switchNode, node);
-}
-
-/**
- * The entity's links to its sources, so the button can name one.
- *
- * The Discover page is keyed by a box id, which is the same id the entity's
- * `stash_ids` carry; the first link is the address's own. Asked once per
- * entity page, like the state is.
- */
-const sourceLinks = new Map<
-  string,
-  Array<{ endpoint: string; stash_id: string }>
->();
-
-const LINK_QUERIES: Record<EntityType, string> = {
-  performer:
-    "query($id:ID!){findPerformer(id:$id){stash_ids{endpoint stash_id}}}",
-  studio: "query($id:ID!){findStudio(id:$id){stash_ids{endpoint stash_id}}}",
-  tag: "query($id:ID!){findTag(id:$id){stash_ids{endpoint stash_id}}}",
-};
-
-const LINK_FIELDS: Record<EntityType, string> = {
-  performer: "findPerformer",
-  studio: "findStudio",
-  tag: "findTag",
-};
-
-async function refreshLinks(entity: EntityRef): Promise<void> {
-  const key = entityStateKey(entity.type, entity.id);
-  try {
-    const data = await callGQL<
-      Record<
-        string,
-        { stash_ids?: Array<{ endpoint?: string; stash_id?: string }> } | null
-      >
-    >(LINK_QUERIES[entity.type], { id: entity.id });
-    const rows = (data?.[LINK_FIELDS[entity.type]]?.stash_ids ?? [])
-      .filter((link) => link?.endpoint && link?.stash_id)
-      .map((link) => ({
-        endpoint: String(link.endpoint),
-        stash_id: String(link.stash_id),
-      }));
-    sourceLinks.set(key, rows);
-    updateDiscoverButton();
-  } catch {
-    // No answer is not an answer: the button simply does not appear.
-  }
-}
-
-let discoverFor = "";
-let discoverNode: HTMLElement | null = null;
-
-/**
- * Puts the plugin's own button into Stash's action row.
- *
- * Stash draws an entity page's actions as `.details-edit` (edit, auto-tag,
- * delete); our page for the same entity belongs there, after them, in the
- * shape they use. A plain anchor: this node is its own React root, outside
- * Stash's router, and a link that reloads the page is the honest navigation
- * from here.
- *
- * Re-placed like the state buttons are — React replaces the row's children and
- * the same node is put back before the next paint.
- */
-function updateDiscoverButton(): void {
-  const entity = entityFromPath(window.location.pathname);
-  if (!entity) {
-    discoverNode?.remove();
-    discoverNode = null;
-    discoverFor = "";
-    return;
-  }
-
-  const key = entityStateKey(entity.type, entity.id);
-  if (key !== discoverFor) {
-    discoverNode?.remove();
-    discoverNode = null;
-    discoverFor = key;
-    if (!sourceLinks.has(key)) void refreshLinks(entity);
-  }
-
-  const links = sourceLinks.get(key) ?? [];
-  const row = document.querySelector(".details-edit");
-  const first = links[0];
-  if (!row || !first) {
-    discoverNode?.remove();
-    return;
-  }
-
-  if (!discoverNode) {
-    const link = document.createElement("a");
-    link.className = "btn btn-secondary sdl-open-discover";
-    const icon = iconSvg("faSatelliteDish");
-    if (icon) {
-      icon.classList.add("sdl-discover-icon");
-      link.appendChild(icon);
-    }
-    const label = document.createElement("span");
-    label.textContent = t("entity.openDiscover");
-    link.appendChild(label);
-    discoverNode = link;
-  }
-
-  const href = appUrl(
-    discoverEntityPath(entity.type, first.stash_id, first.endpoint)
-  );
-  if (discoverNode.getAttribute("href") !== href) {
-    discoverNode.setAttribute("href", href);
-  }
-  if (discoverNode.parentElement !== row) row.appendChild(discoverNode);
 }
 
 /** The mark on a card whose entity has a state. */
@@ -357,6 +250,7 @@ function removeMarker(node: HTMLElement): void {
   if (marker) {
     dropMarker(marker);
     markers.splice(index, 1);
+    return;
   }
   node.remove();
 }
@@ -372,7 +266,7 @@ function addMark(
   node.dataset.key = key;
   node.dataset.state = state;
   row.appendChild(node);
-  const root = mount(node, Mark({ state }));
+  const root = mount(node, React.createElement(Mark, { state }));
   if (root) {
     markers.push({ node, root, made });
     return;
@@ -384,13 +278,13 @@ function addMark(
 
 /** Drops the marks nothing on this page stands behind any more. */
 function pruneMarkers(): void {
+  const known = knownEntityStates();
   markers = markers.filter((marker) => {
-    if (marker.node.isConnected) return true;
-    marker.root.unmount();
-    return false;
-  });
-  markers = markers.filter((marker) => {
-    if (knownEntityStates().has(marker.node.dataset.key ?? "")) return true;
+    if (!marker.node.isConnected) {
+      marker.root.unmount();
+      return false;
+    }
+    if (known.has(marker.node.dataset.key ?? "")) return true;
     dropMarker(marker);
     return false;
   });
@@ -472,6 +366,124 @@ function sweepCards(): void {
   }
 }
 
+/**
+ * The entity's links to its sources, so the button can name one.
+ *
+ * The Discover page is keyed by a box id, which is the same id the entity's
+ * `stash_ids` carry; the first link is the address's own. Asked once per
+ * entity page.
+ */
+const sourceLinks = new Map<
+  string,
+  Array<{ endpoint: string; stash_id: string }>
+>();
+
+const LINK_QUERIES: Record<EntityKind, string> = {
+  performer:
+    "query($id:ID!){findPerformer(id:$id){stash_ids{endpoint stash_id}}}",
+  studio: "query($id:ID!){findStudio(id:$id){stash_ids{endpoint stash_id}}}",
+  tag: "query($id:ID!){findTag(id:$id){stash_ids{endpoint stash_id}}}",
+};
+
+const LINK_FIELDS: Record<EntityKind, string> = {
+  performer: "findPerformer",
+  studio: "findStudio",
+  tag: "findTag",
+};
+
+async function refreshLinks(entity: EntityRef): Promise<void> {
+  const key = entityStateKey(entity.type, entity.id);
+  try {
+    const data = await callGQL<
+      Record<
+        string,
+        { stash_ids?: Array<{ endpoint?: string; stash_id?: string }> } | null
+      >
+    >(LINK_QUERIES[entity.type], { id: entity.id });
+    const rows = (data?.[LINK_FIELDS[entity.type]]?.stash_ids ?? [])
+      .filter((link) => link?.endpoint && link?.stash_id)
+      .map((link) => ({
+        endpoint: String(link.endpoint),
+        stash_id: String(link.stash_id),
+      }));
+    sourceLinks.set(key, rows);
+    // The answer may arrive after the reader navigated on; ask the address
+    // again rather than trusting the one this query was made for.
+    updateDiscoverLink(entityFromPath(window.location.pathname));
+  } catch {
+    // No answer is not an answer: the button simply does not appear.
+  }
+}
+
+let discoverFor = "";
+let discoverNode: HTMLElement | null = null;
+
+/**
+ * Puts the plugin's own button into Stash's action row.
+ *
+ * Stash draws an entity page's actions as `.details-edit` (edit, auto-tag,
+ * delete); our page for the same entity belongs there, after them, in the
+ * shape they use. A plain anchor: this node is its own React root, outside
+ * Stash's router, and a link that reloads the page is the honest navigation
+ * from here.
+ *
+ * Re-placed like the state buttons are — React replaces the row's children and
+ * the same node is put back before the next paint.
+ */
+function updateDiscoverLink(entity: EntityRef | null): void {
+  if (!entity) {
+    discoverNode?.remove();
+    discoverNode = null;
+    discoverFor = "";
+    return;
+  }
+
+  const key = entityStateKey(entity.type, entity.id);
+  if (key !== discoverFor) {
+    discoverNode?.remove();
+    discoverNode = null;
+    discoverFor = key;
+    if (!sourceLinks.has(key)) void refreshLinks(entity);
+  }
+
+  const links = sourceLinks.get(key) ?? [];
+  const row = document.querySelector(".details-edit");
+  const first = links[0];
+  if (!row || !first) {
+    discoverNode?.remove();
+    return;
+  }
+
+  if (!discoverNode) {
+    const link = document.createElement("a");
+    link.className = "btn btn-secondary sdl-open-discover";
+    const icon = iconSvg("faSatelliteDish");
+    if (icon) {
+      icon.classList.add("sdl-discover-icon");
+      link.appendChild(icon);
+    }
+    const label = document.createElement("span");
+    label.textContent = t("entity.openDiscover");
+    link.appendChild(label);
+    discoverNode = link;
+  }
+
+  const href = appUrl(
+    discoverEntityPath(entity.type, first.stash_id, first.endpoint)
+  );
+  if (discoverNode.getAttribute("href") !== href) {
+    discoverNode.setAttribute("href", href);
+  }
+  if (discoverNode.parentElement !== row) row.appendChild(discoverNode);
+}
+
+/** Drops the link, so the next pass draws it in the current language. */
+function resetDiscoverLink(): void {
+  discoverNode?.remove();
+  discoverNode = null;
+  discoverFor = "";
+}
+
 let frame: number | null = null;
 let sweep: ReturnType<typeof setTimeout> | null = null;
 
@@ -494,8 +506,11 @@ function schedule(): void {
   if (frame !== null) return;
   frame = window.requestAnimationFrame(() => {
     frame = null;
-    updateSwitch();
-    updateDiscoverButton();
+    // One answer to "which entity is this page" per frame, shared by the
+    // surfaces that each place something beside it.
+    const entity = entityFromPath(window.location.pathname);
+    updateSwitch(entity);
+    updateDiscoverLink(entity);
     drawMarkers();
     scheduleSweep();
   });
@@ -531,22 +546,21 @@ function redrawForLocale(): void {
   switchDrawn = undefined;
   for (const marker of markers) dropMarker(marker);
   markers = [];
-  discoverNode?.remove();
-  discoverNode = null;
-  discoverFor = "";
+  resetDiscoverLink();
   schedule();
 }
 
-export function installSubscriptionUI(): void {
-  if (typeof window === "undefined") return;
+let installed = false;
+
+export function installNativePages(): void {
+  if (typeof window === "undefined" || installed) return;
+  installed = true;
   // One store, several surfaces: a write from any of them repaints the
-  // buttons and the card marks here.
-  subscribeEntityStates(() => {
-    updateSwitch();
-    drawMarkers();
-  });
+  // buttons and the card marks on the next frame, with any DOM mutations in
+  // the same turn — not synchronously inside the click.
+  subscribeEntityStates(schedule);
   window.addEventListener(LOCALE_CHANGED_EVENT, redrawForLocale);
-  updateSwitch();
+  updateSwitch(entityFromPath(window.location.pathname));
   drawMarkers();
   sweepCards();
   installObservers();

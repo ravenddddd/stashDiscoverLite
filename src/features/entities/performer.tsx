@@ -19,9 +19,9 @@ import type { SceneItemLike } from "./scenes";
 import { StatePanel } from "@/ui/scene-list/state";
 import type { PerformerDetail } from "@/native/PerformerPage";
 import { PerformerPage } from "@/native/PerformerPage";
-import { EntityStateButtons } from "@/features/entity/state/entity-state-buttons";
-import { useEntityState } from "@/features/entity/state/use-entity-state";
-import { IgnoredNotice } from "@/features/entity/state/ignored-notice";
+import { EntityStateButtons } from "@/features/entity/state/buttons";
+import { useEntityState } from "@/features/entity/state/hooks";
+import { IgnoredNotice } from "@/features/entity/state/notice";
 import { EntityActions } from "@/features/entity/links";
 import { ImportEntityButton } from "./import-entity";
 import {
