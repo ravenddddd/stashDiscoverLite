@@ -1,14 +1,13 @@
 /**
- * Which indexer and downloader this panel is using, and what a switch would do.
+ * Which indexer and downloader this panel is using.
  *
- * The integrations have switches in the plugin settings. An off indexer has no
- * search bar, an off downloader has no push button; the switches are optimistic
- * until the settings answer, so a configured setup does not flash an empty bar.
+ * The choice belongs to the page session, not to the settings: switching here
+ * changes what this dialog asks and where it pushes, and the settings keep the
+ * default. The integrations' switches still decide whether there is a search
+ * bar or a push button at all; they are optimistic until the settings answer,
+ * so a configured setup does not flash an empty bar.
  */
-import {
-  readPluginSettings,
-  writePluginSettings,
-} from "@/config/plugin-settings";
+import { readPluginSettings } from "@/config/plugin-settings";
 import {
   settingEnum,
   settingText,
@@ -21,10 +20,9 @@ import {
   downloaderSpec,
 } from "@/config/downloaders";
 import { integrationsOf } from "@/config/integrations";
-import { t } from "@/lib/i18n";
-import { toast } from "@/ui/toast";
 import { React } from "@/ui/react";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
+import { setDialogProvider, useDialogSearch } from "../state";
 import { type ProviderUsage } from "./panel";
 
 /** Display names for the provider kinds; the settings hold the slugs. */
@@ -37,11 +35,20 @@ export const DOWNLOADER_NAMES: Record<string, string> = Object.fromEntries(
 
 export function useProviderUsage(): {
   provider: string;
+  downloader: string;
   integrations: { indexer: boolean; downloader: boolean };
   usage: ProviderUsage;
 } {
   const settings = usePluginSettings();
-  const provider = settingEnum(settings, "indexerType");
+  // A provider switched in this session wins; the settings hold the default.
+  const switchedProvider = useDialogSearch((state) => state.provider);
+  const switchedDownloader = useDialogSearch((state) => state.downloader);
+  const provider = switchedProvider ?? settingEnum(settings, "indexerType");
+  const downloader =
+    switchedDownloader ??
+    String(settingValue(settings, "downloaderType") ?? "")
+      .trim()
+      .toLowerCase();
 
   // Read once per panel (the settings module caches).
   const [integrations, setIntegrations] = React.useState({
@@ -60,11 +67,6 @@ export function useProviderUsage(): {
     };
   }, []);
 
-  // Which provider a switch would use, before the settings say it does. The
-  // downloader switch changes where pushes go, not the search itself.
-  const downloader = String(settingValue(settings, "downloaderType") ?? "")
-    .trim()
-    .toLowerCase();
   const configuredIndexer = (type: string): boolean => {
     const spec = indexerSpec(type);
     if (!spec) return false;
@@ -79,68 +81,33 @@ export function useProviderUsage(): {
     return !!spec && Boolean(settingText(settings, spec.urlKey).trim());
   };
 
-  // The write is the switch: nothing moves until the settings answer, so a
-  // failed write leaves the panel on the provider it was using.
-  const switchProvider = async (
-    kind: "indexer" | "downloader",
-    type: string
-  ): Promise<void> => {
-    const names = kind === "indexer" ? INDEXER_NAMES : DOWNLOADER_NAMES;
-    const name = names[type] ?? type;
-    const configured =
-      kind === "indexer" ? configuredIndexer(type) : configuredDownloader(type);
-    if (!configured) {
-      toast(t("sdl.dialog.search.advanced.notConfigured", { provider: name }), {
-        variant: "danger",
-      });
-      return;
-    }
-    try {
-      await writePluginSettings(
-        kind === "indexer"
-          ? { indexerType: type, indexerEnabled: true }
-          : { downloaderType: type, downloaderEnabled: true }
-      );
-      toast(t("sdl.dialog.search.advanced.switched", { provider: name }));
-    } catch {
-      toast(t("sdl.dialog.search.advanced.switchFailed"), {
-        variant: "danger",
-      });
-    }
-  };
-
   const usage: ProviderUsage = {
     indexer: {
       type: provider,
       name: INDEXER_NAMES[provider] ?? provider,
-      status: !integrations.indexer
-        ? "off"
-        : configuredIndexer(provider)
-          ? "on"
-          : "missing",
     },
     downloader: {
       type: downloader,
       name: DOWNLOADER_NAMES[downloader] ?? downloader,
-      status: !integrations.downloader
-        ? "off"
-        : configuredDownloader(downloader)
-          ? "on"
-          : "missing",
     },
-    indexers: INDEXER_IDS.map((type) => ({
+    // Only the providers this setup can actually use; the one in use stays
+    // even when its configuration has gone, so the switch never loses its
+    // current choice. Configuring a provider is a settings job, not this one.
+    indexers: INDEXER_IDS.filter(
+      (type) => type === provider || configuredIndexer(type)
+    ).map((type) => ({
       type,
       name: INDEXER_NAMES[type] ?? type,
-      status: configuredIndexer(type) ? "on" : "missing",
     })),
-    downloaders: DOWNLOADER_IDS.map((type) => ({
+    downloaders: DOWNLOADER_IDS.filter(
+      (type) => type === downloader || configuredDownloader(type)
+    ).map((type) => ({
       type,
       name: DOWNLOADER_NAMES[type] ?? type,
-      status: configuredDownloader(type) ? "on" : "missing",
     })),
-    onSwitchIndexer: (type) => void switchProvider("indexer", type),
-    onSwitchDownloader: (type) => void switchProvider("downloader", type),
+    onSwitchIndexer: (type) => setDialogProvider("indexer", type),
+    onSwitchDownloader: (type) => setDialogProvider("downloader", type),
   };
 
-  return { provider, integrations, usage };
+  return { provider, downloader, integrations, usage };
 }

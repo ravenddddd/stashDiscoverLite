@@ -55,6 +55,7 @@ vi.mock("@/api/plugin-op", () => ({
 import { resetIndexerCaps } from "@/api/caps";
 import { resetIndexerSites } from "@/api/indexers";
 import {
+  getDialogSearchState,
   openDialogSearch,
   requestDialogSearch,
   resetDialogSearch,
@@ -148,37 +149,28 @@ describe("the usage line", () => {
     expect(usage()?.textContent).toContain("This search uses:");
     expect(usage()?.textContent).toContain("Jackett");
     expect(usage()?.textContent).toContain("qBittorrent");
-    // The toggles only: the stub keeps every menu item in the DOM too.
-    expect(
-      usage()?.querySelectorAll(".dropdown-toggle .sdl-adv-dot-on").length
-    ).toBe(2);
   });
 
-  it("switches the indexer and persists it", async () => {
-    await mount();
-    pick("Prowlarr");
-    await settle();
-
-    expect(writes.calls).toContainEqual({
-      indexerType: "prowlarr",
-      indexerEnabled: true,
-    });
-    expect(toast).toHaveBeenCalledWith("Switched to Prowlarr");
-    expect(usage()?.textContent).toContain("Prowlarr");
-  });
-
-  it("refuses a provider that is not configured", async () => {
-    store.value = { ...BASE, prowlarrUrl: "" };
+  it("switches the indexer for this session only", async () => {
     await mount();
     pick("Prowlarr");
     await settle();
 
     expect(writes.calls).toEqual([]);
-    expect(toast).toHaveBeenCalledWith(
-      "Prowlarr is not configured yet. Fill in its address in the settings first.",
-      { variant: "danger" }
-    );
-    expect(usage()?.textContent).toContain("Jackett");
+    expect(toast).not.toHaveBeenCalled();
+    expect(usage()?.textContent).toContain("Prowlarr");
+    expect(getDialogSearchState().provider).toBe("prowlarr");
+  });
+
+  it("does not offer a provider that is not configured", async () => {
+    store.value = { ...BASE, prowlarrUrl: "" };
+    await mount();
+    const offered = [
+      ...(usage()?.querySelectorAll(".dropdown-item") ?? []),
+    ].map((node) => node.textContent ?? "");
+    expect(offered.some((text) => text.startsWith("Prowlarr"))).toBe(false);
+    expect(offered.some((text) => text.startsWith("Jackett"))).toBe(true);
+    expect(writes.calls).toEqual([]);
   });
 
   it("switches the downloader without touching the search", async () => {
@@ -186,21 +178,9 @@ describe("the usage line", () => {
     pick("Transmission");
     await settle();
 
-    expect(writes.calls).toContainEqual({
-      downloaderType: "transmission",
-      downloaderEnabled: true,
-    });
+    expect(writes.calls).toEqual([]);
     expect(usage()?.textContent).toContain("Transmission");
-  });
-
-  it("marks an integration that is switched off", async () => {
-    store.value = { ...BASE, downloaderEnabled: false };
-    await mount();
-    const off = [
-      ...(usage()?.querySelectorAll(
-        ".dropdown-toggle .sdl-adv-dot[title='Off']"
-      ) ?? []),
-    ];
-    expect(off.length).toBe(1);
+    expect(usage()?.textContent).toContain("Jackett");
+    expect(getDialogSearchState().downloader).toBe("transmission");
   });
 });

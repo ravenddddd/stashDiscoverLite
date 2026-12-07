@@ -13,10 +13,7 @@ import { t } from "@/lib/i18n";
 
 /** The provider's display name, or the generic word when it names none. */
 function downloaderLabel(result: PathProbeResult): string {
-  return (
-    downloaderName(result.provider ?? "") ||
-    t("sdl.settings.integrations.downloader")
-  );
+  return downloaderName(result.provider ?? "") || t("sdl.general.downloader");
 }
 
 /** The sentence for a probe answer; a clean success needs none. */

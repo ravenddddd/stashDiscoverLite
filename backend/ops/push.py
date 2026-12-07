@@ -24,14 +24,22 @@ def _scene_key(ctx):
     return fields.stash_key(endpoint, scene_id), scene_id
 
 
-def categories(conn, _payload, _plugin_dir=None, stash=None):
+def categories(conn, payload, _plugin_dir=None, stash=None):
     """`downloader.categories` — the provider's categories and default path."""
     cfg = stash.config() if stash is not None else {}
+    kind = protocol.safe_text((payload or {}).get("provider", "")).strip().lower()
+    if kind:
+        cfg = {**cfg, "downloaderType": kind}
     return downloader.categories(cfg)
 
 
 def run(ctx):
     cfg = ctx.config
+    # The push may name its downloader for this one item; the settings hold the
+    # default. Every downloader helper reads the same key off the copy.
+    kind = protocol.safe_text(ctx.arg("downloader", "")).strip().lower()
+    if kind:
+        cfg = {**cfg, "downloaderType": kind}
     dl_url = downloader.url(cfg)
 
     # The settings switch comes before "configured": an off downloader is a

@@ -27,7 +27,10 @@ export function indexerSites(provider: string): Promise<IndexerSite[]> {
     .toLowerCase();
   const cached = pending.get(key);
   if (cached) return cached;
-  const request = runPluginOp<{ indexers?: unknown }>({ mode: "indexers" })
+  const request = runPluginOp<{ indexers?: unknown }>({
+    mode: "indexers",
+    provider,
+  })
     .then((result) => {
       const list = Array.isArray(result?.indexers) ? result.indexers : [];
       const indexers = list.filter((item): item is IndexerSite => {

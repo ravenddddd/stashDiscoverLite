@@ -257,14 +257,11 @@
   "sdl.dialog.search.advanced.all": "すべて",
   "sdl.dialog.search.advanced.categories": "カテゴリ",
   "sdl.dialog.search.advanced.categories.empty": "このサイトはカテゴリを提供していません",
-  "sdl.dialog.search.advanced.downloaderProvider": "ダウンローダー",
   "sdl.dialog.search.advanced.filter": "絞り込み…",
-  "sdl.dialog.search.advanced.indexerProvider": "インデクサー",
   "sdl.dialog.search.advanced.indexers": "サイト",
   "sdl.dialog.search.advanced.indexers.hint": "{provider} から設定済みサイトが返されませんでした",
   "sdl.dialog.search.advanced.loading": "カテゴリを読み込み中…",
   "sdl.dialog.search.advanced.noMatches": "一致する項目がありません",
-  "sdl.dialog.search.advanced.notConfigured": "{provider} はまだ設定されていません。先に設定でアドレスを入力してください。",
   "sdl.dialog.search.advanced.onlyAlive": "シードありのみ",
   "sdl.dialog.search.advanced.onlyFree": "無料のみ",
   "sdl.dialog.search.advanced.onlyXxx": "XXX 内容のみ",
@@ -272,15 +269,9 @@
   "sdl.dialog.search.advanced.reset": "すべてリセット",
   "sdl.dialog.search.advanced.resultFilters": "結果内フィルタ：",
   "sdl.dialog.search.advanced.selected": "{count} 件選択",
-  "sdl.dialog.search.advanced.statusMissing": "未設定",
-  "sdl.dialog.search.advanced.statusOff": "オフ",
-  "sdl.dialog.search.advanced.statusOn": "有効",
-  "sdl.dialog.search.advanced.switchFailed": "切り替えできませんでした。もう一度お試しください。",
-  "sdl.dialog.search.advanced.switched": "{provider} に切り替えました",
   "sdl.dialog.search.advanced.usage": "今回の使用：",
   "sdl.dialog.search.col.age": "経過時間",
   "sdl.dialog.search.col.discount": "割引",
-  "sdl.dialog.search.col.indexer": "インデクサー",
   "sdl.dialog.search.col.leechers": "リーチ",
   "sdl.dialog.search.col.seeders": "シード",
   "sdl.dialog.search.col.size": "サイズ",
@@ -346,11 +337,13 @@
   "sdl.filter.state": "状態",
   "sdl.filter.state.clear": "クリア",
   "sdl.filter.state.keep": "変更しない",
-  // Shared interface words: the close label every dialog uses, and "not in
-  // library".
+  // Shared interface words: the close label every dialog uses, "not in
+  // library", and the provider names.
   "sdl.general.close": "閉じる",
+  "sdl.general.downloader": "ダウンローダー",
   // The one failure sentence: a subject noun and the reason.
   "sdl.general.failed": "{subject}に失敗しました：{message}",
+  "sdl.general.indexer": "インデクサー",
   // Relative ages shared by the settings page and the panel.
   "sdl.general.joiner": "、",
   "sdl.general.labelValue": "{label}：{value}",
@@ -465,7 +458,6 @@
   // The Downloader row and its editor: the client that carries pushed
   // downloads, its credentials and the connection test. Drawn by
   // sections/integrations.tsx and integrations/downloader-dialog.tsx.
-  "sdl.settings.integrations.downloader": "ダウンローダー",
   "sdl.settings.integrations.downloader.auth": "認証方式",
   "sdl.settings.integrations.downloader.authCredentials": "ユーザー名とパスワード",
   "sdl.settings.integrations.downloader.authToken": "API トークン",
@@ -510,7 +502,6 @@
   // The Indexer row and its editor: the indexer that answers searches, its
   // key and the connection test. Drawn by sections/integrations.tsx and
   // integrations/indexer-dialog.tsx.
-  "sdl.settings.integrations.indexer": "インデクサー",
   "sdl.settings.integrations.indexer.hint": "シーンダイアログからダウンロード元を検索します。",
   "sdl.settings.integrations.indexer.key": "インデクサーの API キー",
   "sdl.settings.integrations.indexer.url": "インデクサーの URL",

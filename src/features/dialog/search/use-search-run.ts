@@ -92,6 +92,7 @@ export function useSearchRun(advanced: SearchAdvanced, provider: string) {
       query,
       cat: advanced.categories.join(","),
       indexers: advanced.indexers,
+      type: provider,
     })
       .then((payload) => {
         if (run !== runRef.current) return;

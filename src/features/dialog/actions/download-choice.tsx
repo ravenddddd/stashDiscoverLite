@@ -132,7 +132,7 @@ export function DownloadChoiceDialog(props: {
   React.useEffect(() => {
     if (spec?.location !== "directory") return;
     let live = true;
-    downloaderCategories()
+    downloaderCategories(props.provider)
       .then((data) => {
         if (live) setDefaultPath(String(data?.defaultPath ?? ""));
       })
@@ -140,7 +140,7 @@ export function DownloadChoiceDialog(props: {
     return () => {
       live = false;
     };
-  }, [spec?.location]);
+  }, [spec?.location, props.provider]);
   // The preview lists what an import will add; the ids alone mean nothing to
   // the reader, so their current names are fetched once per policy.
   const groupsKey = profile?.groupIds.join(",") ?? "";

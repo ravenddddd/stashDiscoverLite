@@ -257,14 +257,11 @@
   "sdl.dialog.search.advanced.all": "全部",
   "sdl.dialog.search.advanced.categories": "分类",
   "sdl.dialog.search.advanced.categories.empty": "该站点没有提供分类",
-  "sdl.dialog.search.advanced.downloaderProvider": "下载器",
   "sdl.dialog.search.advanced.filter": "筛选…",
-  "sdl.dialog.search.advanced.indexerProvider": "索引器",
   "sdl.dialog.search.advanced.indexers": "站点",
   "sdl.dialog.search.advanced.indexers.hint": "{provider} 没有返回已配置的站点",
   "sdl.dialog.search.advanced.loading": "正在加载分类…",
   "sdl.dialog.search.advanced.noMatches": "没有匹配项",
-  "sdl.dialog.search.advanced.notConfigured": "{provider} 还没配置，请先在设置里填写地址",
   "sdl.dialog.search.advanced.onlyAlive": "仅活种",
   "sdl.dialog.search.advanced.onlyFree": "仅免费",
   "sdl.dialog.search.advanced.onlyXxx": "仅筛选 XXX 内容",
@@ -272,15 +269,9 @@
   "sdl.dialog.search.advanced.reset": "重置全部",
   "sdl.dialog.search.advanced.resultFilters": "结果内筛选：",
   "sdl.dialog.search.advanced.selected": "已选 {count}",
-  "sdl.dialog.search.advanced.statusMissing": "未配置",
-  "sdl.dialog.search.advanced.statusOff": "已关闭",
-  "sdl.dialog.search.advanced.statusOn": "已启用",
-  "sdl.dialog.search.advanced.switchFailed": "未能切换，请稍后再试",
-  "sdl.dialog.search.advanced.switched": "已切换到 {provider}",
   "sdl.dialog.search.advanced.usage": "本次使用：",
   "sdl.dialog.search.col.age": "年龄",
   "sdl.dialog.search.col.discount": "折扣",
-  "sdl.dialog.search.col.indexer": "索引器",
   "sdl.dialog.search.col.leechers": "下载",
   "sdl.dialog.search.col.seeders": "做种",
   "sdl.dialog.search.col.size": "大小",
@@ -346,11 +337,13 @@
   "sdl.filter.state": "状态",
   "sdl.filter.state.clear": "清除",
   "sdl.filter.state.keep": "保持不变",
-  // Shared interface words: the close label every dialog uses, and "not in
-  // library".
+  // Shared interface words: the close label every dialog uses, "not in
+  // library", and the provider names.
   "sdl.general.close": "关闭",
+  "sdl.general.downloader": "下载器",
   // The one failure sentence: a subject noun and the reason.
   "sdl.general.failed": "{subject}失败：{message}",
+  "sdl.general.indexer": "索引器",
   // Relative ages shared by the settings page and the panel.
   "sdl.general.joiner": "、",
   "sdl.general.labelValue": "{label}：{value}",
@@ -465,7 +458,6 @@
   // The Downloader row and its editor: the client that carries pushed
   // downloads, its credentials and the connection test. Drawn by
   // sections/integrations.tsx and integrations/downloader-dialog.tsx.
-  "sdl.settings.integrations.downloader": "下载器",
   "sdl.settings.integrations.downloader.auth": "认证方式",
   "sdl.settings.integrations.downloader.authCredentials": "用户名密码",
   "sdl.settings.integrations.downloader.authToken": "API 令牌",
@@ -510,7 +502,6 @@
   // The Indexer row and its editor: the indexer that answers searches, its
   // key and the connection test. Drawn by sections/integrations.tsx and
   // integrations/indexer-dialog.tsx.
-  "sdl.settings.integrations.indexer": "索引器",
   "sdl.settings.integrations.indexer.hint": "在短片弹窗里搜索下载来源。",
   "sdl.settings.integrations.indexer.key": "索引器 API 密钥",
   "sdl.settings.integrations.indexer.url": "索引器地址",

@@ -107,7 +107,7 @@ export function useSearchCatalog(input: {
   React.useEffect(() => {
     if (!showBar || !capIds.length) return;
     let live = true;
-    indexerCaps(capIds).then((next) => {
+    indexerCaps(capIds, provider).then((next) => {
       if (!live) return;
       setCaps((previous) => ({ ...previous, ...next }));
       setCapsLoadedKey(capIds.join(","));
@@ -115,7 +115,7 @@ export function useSearchCatalog(input: {
     return () => {
       live = false;
     };
-  }, [indexerKey, showBar]);
+  }, [indexerKey, showBar, provider]);
 
   const capsLoading = capIds.length > 0 && capsLoadedKey !== indexerKey;
 

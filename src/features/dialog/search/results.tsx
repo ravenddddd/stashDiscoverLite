@@ -12,7 +12,6 @@ import { pluginErrorMessage, runPluginOp } from "@/api/plugin-op";
 import { type DownloadRow } from "@/api/downloads";
 import {
   downloadProfiles,
-  providerOf,
   resolveDownloadProfile,
 } from "@/config/download-profiles";
 import { relativeAge } from "@/lib/dates";
@@ -71,6 +70,8 @@ function PushButton(props: {
   magnet?: string | null;
   link?: string | null;
   title?: string | null;
+  /** The downloader this panel is using, for this push only. */
+  downloader: string;
   /** The scene the push is for; a push without one is not tracked. */
   scene: { endpoint: string; sceneId: string; code: string } | null;
   /** The scene's ledger row, when it already has a download. */
@@ -100,6 +101,7 @@ function PushButton(props: {
       title: props.title ?? "",
       code: props.scene?.code ?? "",
       profile_id: profileId ?? "",
+      downloader: props.downloader,
     }).then(
       (result: { downloader?: string } | null | undefined) => {
         setState("ok");
@@ -180,7 +182,7 @@ function PushButton(props: {
         <DownloadChoiceDialog
           profiles={profiles}
           initialId={resolved.profile?.id ?? ""}
-          provider={providerOf(settings)}
+          provider={props.downloader}
           onPick={(id) => {
             setChoosing(false);
             push(id);
@@ -210,6 +212,8 @@ export function ResultRow(props: {
   hiddenColumns: ColumnKey[];
   /** The downloader switch: off means there is nowhere to push to. */
   downloaderOn: boolean;
+  /** The downloader this panel is using, for this push only. */
+  downloader: string;
   /** The scene every result in this panel belongs to. */
   scene: { endpoint: string; sceneId: string; code: string } | null;
   /** The scene's download, when it already has one. */
@@ -303,6 +307,7 @@ export function ResultRow(props: {
             magnet={res.magnet}
             link={res.link}
             title={res.title}
+            downloader={props.downloader}
             scene={props.scene}
             download={props.download}
             onPushed={props.onPushed}

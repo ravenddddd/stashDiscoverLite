@@ -85,7 +85,7 @@ export function IntegrationSettingsSection(): unknown {
   return (
     <SettingSection heading={t("sdl.settings.section.integrations")}>
       <Setting
-        heading={t("sdl.settings.integrations.indexer")}
+        heading={t("sdl.general.indexer")}
         sub={t("sdl.settings.integrations.indexer.hint")}
       >
         {loaded ? (
@@ -146,7 +146,7 @@ export function IntegrationSettingsSection(): unknown {
         />
       ) : null}
       <Setting
-        heading={t("sdl.settings.integrations.downloader")}
+        heading={t("sdl.general.downloader")}
         sub={t("sdl.settings.integrations.downloader.hint")}
       >
         {loaded ? (

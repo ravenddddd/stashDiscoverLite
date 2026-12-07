@@ -785,14 +785,6 @@ body.modal-open .Lightbox { z-index: 1075; }
   align-items: center;
   gap: 0.4rem;
 }
-.sdl-adv-dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  display: inline-block;
-  flex: 0 0 auto;
-  background: var(--sdl-muted);
-}
 .sdl-adv-menu .dropdown-item {
   display: flex;
   align-items: center;

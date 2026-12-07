@@ -25,7 +25,7 @@ export interface ColumnOption {
 export const COLUMN_OPTIONS: ColumnOption[] = [
   { key: "title", labelKey: "sdl.dialog.search.col.title", locked: true },
   { key: "badge", labelKey: "sdl.dialog.search.col.discount" },
-  { key: "indexer", labelKey: "sdl.dialog.search.col.indexer" },
+  { key: "indexer", labelKey: "sdl.general.indexer" },
   { key: "age", labelKey: "sdl.dialog.search.col.age" },
   { key: "size", labelKey: "sdl.dialog.search.col.size" },
   { key: "seeders", labelKey: "sdl.dialog.search.col.seeders" },

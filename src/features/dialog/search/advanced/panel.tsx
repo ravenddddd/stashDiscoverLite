@@ -30,7 +30,6 @@ export interface IndexerOption {
 export interface ProviderChoice {
   type: string;
   name: string;
-  status: "on" | "off" | "missing";
 }
 
 export interface ProviderUsage {
@@ -40,30 +39,6 @@ export interface ProviderUsage {
   downloaders: ProviderChoice[];
   onSwitchIndexer(type: string): void;
   onSwitchDownloader(type: string): void;
-}
-
-const STATUS_WORDS: Record<ProviderChoice["status"], string> = {
-  on: "sdl.dialog.search.advanced.statusOn",
-  off: "sdl.dialog.search.advanced.statusOff",
-  missing: "sdl.dialog.search.advanced.statusMissing",
-};
-
-/** Stash's Bootstrap hue for the one status that has a colour. */
-const STATUS_HUE: Record<ProviderChoice["status"], string> = {
-  on: " bg-success",
-  off: "",
-  missing: "",
-};
-
-function StatusDot(props: { status: ProviderChoice["status"] }): unknown {
-  const word = t(STATUS_WORDS[props.status]);
-  return (
-    <span
-      className={`sdl-adv-dot sdl-adv-dot-${props.status}${STATUS_HUE[props.status]}`}
-      title={word}
-      aria-label={word}
-    />
-  );
 }
 
 /** The indexer or downloader in use, and the other one to switch to. */
@@ -78,8 +53,7 @@ function ProviderSwitch(props: {
       <span className="sdl-adv-title">{props.label}</span>
       <Dropdown autoClose="outside" className="sdl-adv-select">
         <DropdownToggle variant="secondary" size="sm">
-          <span>{props.current.name}</span>
-          <StatusDot status={props.current.status} />
+          {props.current.name}
         </DropdownToggle>
         <DropdownMenu className="sdl-adv-menu">
           {props.choices.map((choice) => (
@@ -92,8 +66,7 @@ function ProviderSwitch(props: {
                 }
               }}
             >
-              <span>{choice.name}</span>
-              <StatusDot status={choice.status} />
+              {choice.name}
             </DropdownItem>
           ))}
         </DropdownMenu>
@@ -232,13 +205,13 @@ export function SearchAdvancedPanel(props: {
           {t("sdl.dialog.search.advanced.usage")}
         </span>
         <ProviderSwitch
-          label={t("sdl.dialog.search.advanced.indexerProvider")}
+          label={t("sdl.general.indexer")}
           current={props.usage.indexer}
           choices={props.usage.indexers}
           onPick={props.usage.onSwitchIndexer}
         />
         <ProviderSwitch
-          label={t("sdl.dialog.search.advanced.downloaderProvider")}
+          label={t("sdl.general.downloader")}
           current={props.usage.downloader}
           choices={props.usage.downloaders}
           onPick={props.usage.onSwitchDownloader}

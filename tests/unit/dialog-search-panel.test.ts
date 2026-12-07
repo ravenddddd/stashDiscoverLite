@@ -311,6 +311,7 @@ describe("the search panel", () => {
 
     expect(runPluginOp).toHaveBeenCalledWith({
       mode: "search",
+      type: "jackett",
       query: "SSIS-001",
       cat: "",
       indexers: [],
@@ -403,6 +404,7 @@ describe("the search panel", () => {
     ).toBe("A title");
     expect(runPluginOp).toHaveBeenLastCalledWith({
       mode: "search",
+      type: "jackett",
       query: "A title",
       cat: "",
       indexers: [],
@@ -436,6 +438,7 @@ describe("the search panel", () => {
 
     expect(runPluginOp).toHaveBeenLastCalledWith({
       mode: "search",
+      type: "jackett",
       query: "SSIS-001",
       cat: "2000",
       indexers: ["nyaasi"],
@@ -592,6 +595,7 @@ describe("the search panel", () => {
     });
     expect(runPluginOp).toHaveBeenLastCalledWith({
       mode: "search",
+      type: "jackett",
       query: "SSIS-001",
       cat: "6000,6010,6020,6030,6040,6045,6050,6060,6070,6080,6090",
       indexers: [],
@@ -607,6 +611,7 @@ describe("the search panel", () => {
     });
     expect(runPluginOp).toHaveBeenLastCalledWith({
       mode: "search",
+      type: "jackett",
       query: "SSIS-001",
       cat: "",
       indexers: [],
@@ -691,7 +696,10 @@ describe("the search panel", () => {
     await startSearch({}, { code: "SSIS-001" });
     await settle();
 
-    expect(runPluginOp).toHaveBeenCalledWith({ mode: "indexers" });
+    expect(runPluginOp).toHaveBeenCalledWith({
+      mode: "indexers",
+      provider: "jackett",
+    });
     // Still closed: the prefetch is what the first open will reuse.
     expect(document.querySelector(".sdl-search-advanced")).toBeNull();
   });
@@ -711,7 +719,10 @@ describe("the search panel", () => {
       await new Promise((done) => setTimeout(done, 0));
     });
 
-    expect(runPluginOp).toHaveBeenCalledWith({ mode: "indexers" });
+    expect(runPluginOp).toHaveBeenCalledWith({
+      mode: "indexers",
+      provider: "jackett",
+    });
     const labels = [
       ...document.querySelectorAll(".sdl-search-advanced label"),
     ].map((label) => label.textContent);

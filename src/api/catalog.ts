@@ -517,11 +517,13 @@ export interface DownloadCategories {
   version?: string;
 }
 
-export async function downloaderCategories(): Promise<DownloadCategories> {
+export async function downloaderCategories(
+  provider = ""
+): Promise<DownloadCategories> {
   return runPluginOp<DownloadCategories>({
     mode: "store",
     op: "downloader.categories",
-    payload: {},
+    payload: { provider },
   });
 }
 

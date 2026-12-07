@@ -231,6 +231,51 @@ class IntegrationSwitchTest(unittest.TestCase):
             search_ops.run(ctx)
         self.assertEqual(caught.exception.code, "indexer.disabled")
 
+    def test_a_search_can_name_its_provider(self):
+        # The panel's "this search uses" line overrides the settings for one
+        # request; the settings themselves stay as the default.
+        from unittest import mock
+
+        from backend.ops import search as search_ops
+        from backend.services import indexer
+
+        ctx = FakeCtx(
+            {
+                "jackettUrl": "http://j",
+                "jackettApiKey": "k",
+                "torznabUrl": "http://t",
+            },
+            {"query": "ABC-001", "type": "torznab"},
+        )
+        with mock.patch.object(
+            indexer, "search", return_value={"ok": True}
+        ) as search:
+            self.assertEqual(search_ops.run(ctx), {"ok": True})
+        self.assertEqual(search.call_args.args[0]["indexerType"], "torznab")
+        self.assertNotIn("indexerType", ctx.config)
+
+    def test_the_site_list_can_name_its_provider(self):
+        from unittest import mock
+
+        from backend.ops import jackett_ops
+        from backend.services import indexer
+
+        ctx = FakeCtx(
+            {
+                "jackettUrl": "http://j",
+                "jackettApiKey": "k",
+                "torznabUrl": "http://t",
+            },
+            {"provider": "torznab"},
+        )
+        with mock.patch.object(
+            indexer, "fetch_indexers", return_value=[]
+        ) as fetch:
+            self.assertEqual(
+                jackett_ops.indexers(ctx), {"mode": "indexers", "indexers": []}
+            )
+        self.assertEqual(fetch.call_args.args[0]["indexerType"], "torznab")
+
     def test_the_auto_jackett_check_uses_the_typed_values(self):
         # The row checks what it holds, not only what was saved: a URL that
         # was just saved is what the reader is looking at.

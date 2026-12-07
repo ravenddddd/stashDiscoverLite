@@ -261,14 +261,11 @@
   "sdl.dialog.search.advanced.all": "All",
   "sdl.dialog.search.advanced.categories": "Categories",
   "sdl.dialog.search.advanced.categories.empty": "This site did not list any categories",
-  "sdl.dialog.search.advanced.downloaderProvider": "Downloader",
   "sdl.dialog.search.advanced.filter": "Filter…",
-  "sdl.dialog.search.advanced.indexerProvider": "Indexer",
   "sdl.dialog.search.advanced.indexers": "Sites",
   "sdl.dialog.search.advanced.indexers.hint": "{provider} did not return any configured sites.",
   "sdl.dialog.search.advanced.loading": "Loading categories…",
   "sdl.dialog.search.advanced.noMatches": "No matches",
-  "sdl.dialog.search.advanced.notConfigured": "{provider} is not configured yet. Fill in its address in the settings first.",
   "sdl.dialog.search.advanced.onlyAlive": "Only seeded",
   "sdl.dialog.search.advanced.onlyFree": "Only free",
   "sdl.dialog.search.advanced.onlyXxx": "Only XXX",
@@ -276,15 +273,9 @@
   "sdl.dialog.search.advanced.reset": "Reset all",
   "sdl.dialog.search.advanced.resultFilters": "Result filters:",
   "sdl.dialog.search.advanced.selected": "{count} selected",
-  "sdl.dialog.search.advanced.statusMissing": "Not configured",
-  "sdl.dialog.search.advanced.statusOff": "Off",
-  "sdl.dialog.search.advanced.statusOn": "Enabled",
-  "sdl.dialog.search.advanced.switchFailed": "Could not switch. Try again.",
-  "sdl.dialog.search.advanced.switched": "Switched to {provider}",
   "sdl.dialog.search.advanced.usage": "This search uses:",
   "sdl.dialog.search.col.age": "Age",
   "sdl.dialog.search.col.discount": "Discount",
-  "sdl.dialog.search.col.indexer": "Indexer",
   "sdl.dialog.search.col.leechers": "Leechers",
   "sdl.dialog.search.col.seeders": "Seeders",
   "sdl.dialog.search.col.size": "Size",
@@ -350,11 +341,13 @@
   "sdl.filter.state": "State",
   "sdl.filter.state.clear": "Clear",
   "sdl.filter.state.keep": "Leave unchanged",
-  // Shared interface words: the close label every dialog uses, and "not in
-  // library".
+  // Shared interface words: the close label every dialog uses, "not in
+  // library", and the provider names.
   "sdl.general.close": "Close",
+  "sdl.general.downloader": "Downloader",
   // The one failure sentence: a subject noun and the reason.
   "sdl.general.failed": "{subject} failed: {message}",
+  "sdl.general.indexer": "Indexer",
   // Relative ages shared by the settings page and the panel.
   "sdl.general.joiner": ", ",
   "sdl.general.labelValue": "{label}: {value}",
@@ -469,7 +462,6 @@
   // The Downloader row and its editor: the client that carries pushed
   // downloads, its credentials and the connection test. Drawn by
   // sections/integrations.tsx and integrations/downloader-dialog.tsx.
-  "sdl.settings.integrations.downloader": "Downloader",
   "sdl.settings.integrations.downloader.auth": "Authentication",
   "sdl.settings.integrations.downloader.authCredentials": "Username and password",
   "sdl.settings.integrations.downloader.authToken": "API Token",
@@ -514,7 +506,6 @@
   // The Indexer row and its editor: the indexer that answers searches, its
   // key and the connection test. Drawn by sections/integrations.tsx and
   // integrations/indexer-dialog.tsx.
-  "sdl.settings.integrations.indexer": "Indexer",
   "sdl.settings.integrations.indexer.hint": "Search download sources from the scene dialog.",
   "sdl.settings.integrations.indexer.key": "Indexer API key",
   "sdl.settings.integrations.indexer.url": "Indexer URL",

@@ -31,7 +31,7 @@ import { useSearchOptions } from "./advanced/use-options";
 export function SearchPanel(): unknown {
   const store = useDialogSearch();
   const scene = currentSearchScene(store.target);
-  const { provider, integrations, usage } = useProviderUsage();
+  const { provider, downloader, integrations, usage } = useProviderUsage();
   const { advanced, hiddenColumns, updateAdvanced, updateHiddenColumns } =
     useSearchOptions(scene?.endpoint ?? "", provider);
   const {
@@ -210,7 +210,7 @@ export function SearchPanel(): unknown {
                       {sortButton(t("sdl.dialog.search.col.title"), "title")}
                     </th>
                     {hiddenColumns.includes("indexer") ? null : (
-                      <th>{t("sdl.dialog.search.col.indexer")}</th>
+                      <th>{t("sdl.general.indexer")}</th>
                     )}
                     {hiddenColumns.includes("age") ? null : (
                       <th className="text-end">
@@ -248,6 +248,7 @@ export function SearchPanel(): unknown {
                       res={res}
                       hiddenColumns={hiddenColumns}
                       downloaderOn={integrations.downloader}
+                      downloader={downloader}
                       scene={scene}
                       download={download}
                       onPushed={reload}

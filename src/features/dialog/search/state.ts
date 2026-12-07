@@ -62,6 +62,13 @@ export interface DialogSearchState {
    * a button that can only fail is worse than no button.
    */
   indexerDown: boolean;
+  /**
+   * The providers this page session switched to, or null to follow the
+   * settings. The dialog's "this search uses" line is a per-session choice,
+   * never a settings write.
+   */
+  provider: string | null;
+  downloader: string | null;
 }
 
 let nextSeq = 0;
@@ -71,6 +78,8 @@ export const useDialogSearch = create<DialogSearchState>(() => ({
   request: null,
   loading: false,
   indexerDown: false,
+  provider: null,
+  downloader: null,
 }));
 
 /** The state itself, for code that is not a component. */
@@ -111,6 +120,8 @@ export function resetDialogSearch(): void {
     request: null,
     loading: false,
     indexerDown: false,
+    provider: null,
+    downloader: null,
   });
 }
 
@@ -139,6 +150,16 @@ export function requestDialogSearch(query: string | null = null): void {
     request: { seq: nextSeq, query: query?.trim() ? query : null },
     loading: true,
   });
+}
+
+/** The reader switched a provider for this session; nothing is persisted. */
+export function setDialogProvider(
+  kind: "indexer" | "downloader",
+  type: string
+): void {
+  useDialogSearch.setState(
+    kind === "indexer" ? { provider: type } : { downloader: type }
+  );
 }
 
 export function setSearchLoading(loading: boolean): void {
