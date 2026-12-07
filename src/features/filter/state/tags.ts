@@ -43,9 +43,12 @@ const TAG_MARK = "data-sdl-state";
 
 /** What a value reads as: the same two words the buttons and marks use. */
 export function stateValueLabel(value: unknown): string {
-  return t(
-    String(value) === "subscribed" ? "sub.state.subscribe" : "sub.state.ignore"
-  );
+  const text = String(value ?? "");
+  if (text === "subscribed") return t("sub.state.subscribe");
+  if (text === "ignored") return t("sub.state.ignore");
+  // An unknown value is shown as it comes; calling it "ignored" would name
+  // a state the chip is not actually describing.
+  return text;
 }
 
 /**
@@ -55,7 +58,9 @@ export function stateValueLabel(value: unknown): string {
  * a filter should look like the value's word everywhere else in the plugin.
  */
 export function stateValueIcon(value: string): unknown {
-  return value === "subscribed" ? faRss : faEyeSlash;
+  if (value === "subscribed") return faRss;
+  if (value === "ignored") return faEyeSlash;
+  return undefined;
 }
 
 /**
@@ -125,9 +130,16 @@ export function isStateChip(tag: Element): boolean {
   if (value.toLowerCase().startsWith(STATE_FIELD.toLowerCase())) return true;
   // A chip whose label already came from the criterion's own wording (see
   // entity/filter/chip-words) has neither the raw key nor this plugin's
-  // marker — its first word is this field's heading, which no other criterion
-  // uses.
-  return value.toLowerCase().startsWith(t("sdl.filter.state").toLowerCase());
+  // marker — its first word is this field's heading. The value word has to
+  // follow as well, so a chip that merely starts with the heading (another
+  // criterion may share the word in some locale) is not mistaken for ours.
+  const heading = t("sdl.filter.state").toLowerCase();
+  return (
+    value.toLowerCase().startsWith(heading) &&
+    [t("sub.state.subscribe"), t("sub.state.ignore")].some((label) =>
+      value.includes(label)
+    )
+  );
 }
 
 /**

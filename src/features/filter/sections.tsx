@@ -236,7 +236,15 @@ export function EntitySection(props: {
   // A feed always has one source once it has answered; asking before that
   // would list every source's entities and then swap them for one source's.
   const waitingForSource = props.scope?.stream !== undefined && !props.endpoint;
-  const useResults = makeEntityResults(props.kind, props.endpoint, scope);
+  const scopeKey = React.useMemo(() => JSON.stringify(scope ?? {}), [scope]);
+  // The results hook is a factory; keying it on the scope's contents keeps a
+  // repaint (a new filter model, a new scope object) from handing the list a
+  // new identity for the same question.
+  const useResults = React.useMemo(
+    () => makeEntityResults(props.kind, props.endpoint, scope),
+    // scopeKey stands in for scope: same contents, a new object.
+    [props.kind, props.endpoint, scopeKey]
+  );
   const { results } = useResults(query, !opened || waitingForSource);
 
   const { criterion, setCriterion } = useCriterion(
