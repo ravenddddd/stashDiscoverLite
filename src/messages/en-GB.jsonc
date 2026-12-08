@@ -138,11 +138,8 @@
   "sdl.dialog.details.linkGroup.other": "Other",
   "sdl.dialog.details.linkGroup.primary": "Primary sources",
   // The push dialog's own frame.
-  "sdl.dialog.download.download": "Download",
+  "sdl.dialog.download": "Download",
   "sdl.dialog.download.hint": "The policy this download uses.",
-  "sdl.dialog.download.mappingMissing": "This policy has no path mapping: the import will fail as not in the library.",
-  "sdl.dialog.download.startNow": "Start immediately",
-  "sdl.dialog.download.title": "Download",
   // The dialog's indexer search: the bar, its advanced options, the push
   // states and the result table.
   "sdl.dialog.search.advanced": "Advanced",
@@ -177,6 +174,7 @@
   "sdl.dialog.search.results.header.title": "Search Results ({count})",
   "sdl.dialog.search.results.header.truncated": "Showing the first {shown} of {count} results",
   // Row actions: the buttons and the dialogs they open.
+  "sdl.downloads.action.cancel.done": "Cancelled. Whisparr no longer monitors this movie.",
   "sdl.downloads.action.import": "Import",
   "sdl.downloads.action.import.hint": "Automatic matching found no file; choose one to import below.",
   "sdl.downloads.action.import.title": "Choose the file to import",
@@ -196,6 +194,8 @@
   "sdl.downloads.action.remove.record": "Delete this record",
   "sdl.downloads.action.remove.title": "Remove download",
   "sdl.downloads.action.resume": "Resume",
+  "sdl.downloads.action.retry": "Retry",
+  "sdl.downloads.action.retry.done": "Whisparr is searching again",
   "sdl.downloads.action.steps": "Metadata and generate",
   "sdl.downloads.action.steps.body": "Run these steps on “{title}”?",
   "sdl.downloads.action.steps.done": "Done.",
@@ -235,6 +235,7 @@
   "sdl.downloads.note.error.noMatchCandidates": "The folder has {n} files whose durations match. Choose the file to import by hand.",
   "sdl.downloads.note.error.notConfigured": "{provider} is no longer in the settings, so it cannot be reached. You can push it again.",
   "sdl.downloads.note.error.notInLibrary": "This folder is not under any of Stash's library paths, so its scan is skipped. Add it as a library path or fix the scan path mapping.",
+  "sdl.downloads.note.error.notInWhisparr": "Whisparr no longer has this movie. You can push it again.",
   "sdl.downloads.note.error.sceneNotFound": "The scan found no scene for this file. Check the library's exclude rules, or choose another file by hand.",
   // Badge words, then the status filter's colour groups.
   "sdl.downloads.status.attention": "Needs attention",
@@ -301,7 +302,7 @@
   // Relative ages shared by the settings page and the panel.
   "sdl.general.time.justNow": "just now",
   "sdl.general.time.never": "never",
-  // Options that belong to the downloader clients.
+  // Downloader client options: shared by the push dialog and the policy editor.
   "sdl.provider.downloader.category": "{provider} category",
   "sdl.provider.downloader.downloadDir": "Download directory",
   "sdl.provider.downloader.downloadOnly": "Download only",
@@ -311,18 +312,16 @@
   "sdl.provider.downloader.name": "Name",
   "sdl.provider.downloader.previewFlags": "Parameters",
   "sdl.provider.downloader.sequential": "Sequential download",
-  // Policy fields every provider's dialog reads.
+  "sdl.provider.downloader.startNow": "Start immediately",
+  // Import-policy fields shared by every provider's dialog.
   "sdl.provider.policy.addAfter": "Add {subject} after import",
   "sdl.provider.policy.mapping": "Scan path mapping",
   "sdl.provider.policy.pick": "Choose {subject}",
-  // Whisparr's words, shared by its dialogs and the downloads page.
-  "sdl.provider.whisparr.cancelledToast": "Cancelled. Whisparr no longer monitors this movie.",
-  "sdl.provider.whisparr.import": "Import from Whisparr",
-  "sdl.provider.whisparr.movieGone": "Whisparr no longer has this movie. You can push it again.",
+  // Whisparr's push button and the one-off dialog its caret opens.
   "sdl.provider.whisparr.push": "Push to Whisparr",
   "sdl.provider.whisparr.pushHint": "These apply to this push only; anything left alone uses the saved Whisparr settings.",
-  "sdl.provider.whisparr.retriedToast": "Whisparr is searching again",
-  "sdl.provider.whisparr.retry": "Retry",
+  // The service's own queue states: the downloads badge, the search lock
+  // and the dialog's status link.
   "sdl.provider.whisparr.status.blocked": "Import blocked",
   "sdl.provider.whisparr.status.cancelled": "Cancelled",
   "sdl.provider.whisparr.status.importPending": "Waiting for import",

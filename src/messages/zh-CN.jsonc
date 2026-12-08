@@ -138,11 +138,8 @@
   "sdl.dialog.details.linkGroup.other": "其他",
   "sdl.dialog.details.linkGroup.primary": "主要来源",
   // The push dialog's own frame.
-  "sdl.dialog.download.download": "下载",
+  "sdl.dialog.download": "下载",
   "sdl.dialog.download.hint": "选择这次下载使用的策略。",
-  "sdl.dialog.download.mappingMissing": "这个策略没有路径映射：导入会以「不在收藏库路径内」失败。",
-  "sdl.dialog.download.startNow": "立刻开始",
-  "sdl.dialog.download.title": "下载",
   // The dialog's indexer search: the bar, its advanced options, the push
   // states and the result table.
   "sdl.dialog.search.advanced": "高级",
@@ -177,6 +174,7 @@
   "sdl.dialog.search.results.header.title": "搜索结果 ({count})",
   "sdl.dialog.search.results.header.truncated": "共 {count} 条，仅显示前 {shown} 条",
   // Row actions: the buttons and the dialogs they open.
+  "sdl.downloads.action.cancel.done": "已取消。Whisparr 不再监视这部影片。",
   "sdl.downloads.action.import": "导入",
   "sdl.downloads.action.import.hint": "自动匹配没有选出文件；请从下面选择要导入的文件。",
   "sdl.downloads.action.import.title": "选择要导入的文件",
@@ -196,6 +194,8 @@
   "sdl.downloads.action.remove.record": "删除这条记录",
   "sdl.downloads.action.remove.title": "删除下载",
   "sdl.downloads.action.resume": "继续",
+  "sdl.downloads.action.retry": "重试",
+  "sdl.downloads.action.retry.done": "已让 Whisparr 重新搜索",
   "sdl.downloads.action.steps": "元数据与生成",
   "sdl.downloads.action.steps.body": "为「{title}」执行以下步骤？",
   "sdl.downloads.action.steps.done": "已完成处理。",
@@ -235,6 +235,7 @@
   "sdl.downloads.note.error.noMatchCandidates": "文件夹里有 {n} 个时长匹配的文件；请手动选择要导入的文件。",
   "sdl.downloads.note.error.notConfigured": "{provider} 已不在设置里，无法连接。可以重新推送。",
   "sdl.downloads.note.error.notInLibrary": "这个目录不在 Stash 的收藏库路径里，扫描会被跳过。把它加入收藏库路径，或修正扫描路径映射。",
+  "sdl.downloads.note.error.notInWhisparr": "Whisparr 里已经没有这部电影了。可以重新推送。",
   "sdl.downloads.note.error.sceneNotFound": "扫描没有找到这个文件对应的短片；检查收藏库的排除规则，或手动选择其它文件。",
   // Badge words, then the status filter's colour groups.
   "sdl.downloads.status.attention": "需处理",
@@ -301,7 +302,7 @@
   // Relative ages shared by the settings page and the panel.
   "sdl.general.time.justNow": "刚刚",
   "sdl.general.time.never": "从未",
-  // Options that belong to the downloader clients.
+  // Downloader client options: shared by the push dialog and the policy editor.
   "sdl.provider.downloader.category": "{provider} 分类",
   "sdl.provider.downloader.downloadDir": "下载目录",
   "sdl.provider.downloader.downloadOnly": "仅下载",
@@ -311,18 +312,16 @@
   "sdl.provider.downloader.name": "名称",
   "sdl.provider.downloader.previewFlags": "参数",
   "sdl.provider.downloader.sequential": "顺序下载",
-  // Policy fields every provider's dialog reads.
+  "sdl.provider.downloader.startNow": "立刻开始",
+  // Import-policy fields shared by every provider's dialog.
   "sdl.provider.policy.addAfter": "入库后添加{subject}",
   "sdl.provider.policy.mapping": "扫描路径映射",
   "sdl.provider.policy.pick": "选择{subject}",
-  // Whisparr's words, shared by its dialogs and the downloads page.
-  "sdl.provider.whisparr.cancelledToast": "已取消。Whisparr 不再监视这部影片。",
-  "sdl.provider.whisparr.import": "从 Whisparr 导入",
-  "sdl.provider.whisparr.movieGone": "Whisparr 里已经没有这部电影了。可以重新推送。",
+  // Whisparr's push button and the one-off dialog its caret opens.
   "sdl.provider.whisparr.push": "推送到 Whisparr",
   "sdl.provider.whisparr.pushHint": "只对这次推送生效；未改动项沿用 Whisparr 集成设置。",
-  "sdl.provider.whisparr.retriedToast": "已让 Whisparr 重新搜索",
-  "sdl.provider.whisparr.retry": "重试",
+  // The service's own queue states: the downloads badge, the search lock
+  // and the dialog's status link.
   "sdl.provider.whisparr.status.blocked": "导入被阻断",
   "sdl.provider.whisparr.status.cancelled": "已取消",
   "sdl.provider.whisparr.status.importPending": "等待导入",

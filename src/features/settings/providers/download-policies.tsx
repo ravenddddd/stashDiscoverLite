@@ -573,7 +573,7 @@ function DownloadPoliciesDialog(props: {
                           checked={current.startNow}
                           onChange={(on) => update({ startNow: on })}
                         />
-                        {t("sdl.dialog.download.startNow")}
+                        {t("sdl.provider.downloader.startNow")}
                       </label>
                       <label>
                         <Tip label={versionTip}>

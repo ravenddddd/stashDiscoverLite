@@ -138,11 +138,8 @@
   "sdl.dialog.details.linkGroup.other": "其他",
   "sdl.dialog.details.linkGroup.primary": "主要來源",
   // The push dialog's own frame.
-  "sdl.dialog.download.download": "下載",
+  "sdl.dialog.download": "下載",
   "sdl.dialog.download.hint": "選擇這次下載使用的策略。",
-  "sdl.dialog.download.mappingMissing": "這個策略沒有路徑對應：匯入會以「不在收藏庫路徑內」失敗。",
-  "sdl.dialog.download.startNow": "立刻開始",
-  "sdl.dialog.download.title": "下載",
   // The dialog's indexer search: the bar, its advanced options, the push
   // states and the result table.
   "sdl.dialog.search.advanced": "進階",
@@ -177,6 +174,7 @@
   "sdl.dialog.search.results.header.title": "搜尋結果 ({count})",
   "sdl.dialog.search.results.header.truncated": "共 {count} 條，僅顯示前 {shown} 條",
   // Row actions: the buttons and the dialogs they open.
+  "sdl.downloads.action.cancel.done": "已取消。Whisparr 不再監視這部影片。",
   "sdl.downloads.action.import": "匯入",
   "sdl.downloads.action.import.hint": "自動比對沒有選出檔案；請從下面選擇要匯入的檔案。",
   "sdl.downloads.action.import.title": "選擇要匯入的檔案",
@@ -196,6 +194,8 @@
   "sdl.downloads.action.remove.record": "刪除這條記錄",
   "sdl.downloads.action.remove.title": "刪除下載",
   "sdl.downloads.action.resume": "繼續",
+  "sdl.downloads.action.retry": "重試",
+  "sdl.downloads.action.retry.done": "已讓 Whisparr 重新搜尋",
   "sdl.downloads.action.steps": "中繼資料與生成",
   "sdl.downloads.action.steps.body": "為「{title}」執行以下步驟？",
   "sdl.downloads.action.steps.done": "已完成處理。",
@@ -235,6 +235,7 @@
   "sdl.downloads.note.error.noMatchCandidates": "資料夾裡有 {n} 個時長符合的檔案；請手動選擇要匯入的檔案。",
   "sdl.downloads.note.error.notConfigured": "{provider} 已不在設定裡，無法連線。可以重新推送。",
   "sdl.downloads.note.error.notInLibrary": "這個目錄不在 Stash 的收藏庫路徑裡，掃描會被跳過。把它加入收藏庫路徑，或修正掃描路徑對應。",
+  "sdl.downloads.note.error.notInWhisparr": "Whisparr 裡已經沒有這部電影了。可以重新推送。",
   "sdl.downloads.note.error.sceneNotFound": "掃描沒有找到這個檔案對應的短片；檢查收藏庫的排除規則，或手動選擇其它檔案。",
   // Badge words, then the status filter's colour groups.
   "sdl.downloads.status.attention": "需處理",
@@ -301,7 +302,7 @@
   // Relative ages shared by the settings page and the panel.
   "sdl.general.time.justNow": "剛剛",
   "sdl.general.time.never": "從未",
-  // Options that belong to the downloader clients.
+  // Downloader client options: shared by the push dialog and the policy editor.
   "sdl.provider.downloader.category": "{provider} 分類",
   "sdl.provider.downloader.downloadDir": "下載目錄",
   "sdl.provider.downloader.downloadOnly": "僅下載",
@@ -311,18 +312,16 @@
   "sdl.provider.downloader.name": "名稱",
   "sdl.provider.downloader.previewFlags": "參數",
   "sdl.provider.downloader.sequential": "順序下載",
-  // Policy fields every provider's dialog reads.
+  "sdl.provider.downloader.startNow": "立刻開始",
+  // Import-policy fields shared by every provider's dialog.
   "sdl.provider.policy.addAfter": "入庫後新增{subject}",
   "sdl.provider.policy.mapping": "掃描路徑對應",
   "sdl.provider.policy.pick": "選擇{subject}",
-  // Whisparr's words, shared by its dialogs and the downloads page.
-  "sdl.provider.whisparr.cancelledToast": "已取消。Whisparr 不再監視這部影片。",
-  "sdl.provider.whisparr.import": "從 Whisparr 匯入",
-  "sdl.provider.whisparr.movieGone": "Whisparr 裡已經沒有這部電影了。可以重新推送。",
+  // Whisparr's push button and the one-off dialog its caret opens.
   "sdl.provider.whisparr.push": "推送到 Whisparr",
   "sdl.provider.whisparr.pushHint": "只對這次推送生效；未改動項沿用 Whisparr 整合設定。",
-  "sdl.provider.whisparr.retriedToast": "已讓 Whisparr 重新搜尋",
-  "sdl.provider.whisparr.retry": "重試",
+  // The service's own queue states: the downloads badge, the search lock
+  // and the dialog's status link.
   "sdl.provider.whisparr.status.blocked": "匯入被阻擋",
   "sdl.provider.whisparr.status.cancelled": "已取消",
   "sdl.provider.whisparr.status.importPending": "等待匯入",

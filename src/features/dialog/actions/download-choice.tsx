@@ -61,7 +61,7 @@ function previewRows(
       value: tn(on ? "true" : "false"),
     });
   const flags = [
-    flagWords(t("sdl.dialog.download.startNow"), profile.startNow),
+    flagWords(t("sdl.provider.downloader.startNow"), profile.startNow),
     flagWords(t("sdl.provider.downloader.sequential"), profile.sequential),
   ];
   if (spec?.caps.firstLast) {
@@ -206,7 +206,7 @@ export function DownloadChoiceDialog(props: {
       className="sdl-download-choice sdl-stacked-dialog"
     >
       <ModalHeader closeButton closeLabel={tn("actions.cancel")}>
-        <ModalTitle>{t("sdl.dialog.download.title")}</ModalTitle>
+        <ModalTitle>{t("sdl.dialog.download")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
         <p className="sdl-dp-hint">{t("sdl.dialog.download.hint")}</p>
@@ -236,11 +236,6 @@ export function DownloadChoiceDialog(props: {
             )}
           </div>
         ) : null}
-        {profile && !profile.downloadOnly && !profile.pathTo ? (
-          <div className="sdl-dp-error text-danger">
-            {t("sdl.dialog.download.mappingMissing")}
-          </div>
-        ) : null}
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" onClick={props.onClose}>
@@ -251,7 +246,7 @@ export function DownloadChoiceDialog(props: {
           disabled={!profile}
           onClick={() => props.onPick(chosen)}
         >
-          {t("sdl.dialog.download.download")}
+          {t("sdl.dialog.download")}
         </Button>
       </ModalFooter>
     </Modal>

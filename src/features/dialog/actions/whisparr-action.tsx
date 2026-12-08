@@ -5,12 +5,13 @@
  * Only a StashDB scene can go to Whisparr (v3 identifies a scene by its
  * StashDB id), and only while the provider is ready — otherwise the action
  * is not drawn at all. A direct download owns the scene when its row exists;
- * a Whisparr row turns the button into its state.
+ * a Whisparr row turns the button into a link to that row on the downloads
+ * page, where every action on it lives.
  *
  * The row here is the ledger's, read once on open and after an action. Live
  * progress arrives with the poller's own refresh, not from this component.
  */
-import { listDownloads, sceneKeyOf, startImport } from "@/api/downloads";
+import { listDownloads, sceneKeyOf } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrPush, type WhisparrPushOverrides } from "@/api/whisparr";
 import { downloadStatusKey } from "@/config/download-status";
@@ -25,23 +26,6 @@ import { toast } from "@/ui/toast";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { dialogState } from "../dialog-state";
 import { WhisparrPushChoice } from "./whisparr-choice";
-
-/** What the ledger row, if any, lets the button do. */
-type Phase = "push" | "retry" | "import" | "status";
-
-/** The wording for each actionable phase; `status` draws the row's own line. */
-const PHASE_LABEL: Record<Exclude<Phase, "status">, string> = {
-  push: "sdl.provider.whisparr.push",
-  retry: "sdl.provider.whisparr.retry",
-  import: "sdl.provider.whisparr.import",
-};
-
-function phaseOf(row: { status: string } | null): Phase {
-  if (!row) return "push";
-  if (row.status === "done") return "import";
-  if (row.status === "error" || row.status === "cancelled") return "retry";
-  return "status";
-}
 
 interface SceneRow {
   endpoint?: unknown;
@@ -129,10 +113,6 @@ export function WhisparrAction(): unknown {
     };
     run(() => whisparrPush(overrides ? { ...input, overrides } : input));
   };
-  const importNow = (): void => {
-    if (!sceneKey) return;
-    run(() => startImport(sceneKey));
-  };
   // The row keeps its own page: the downloads list, narrowed by the same
   // search and source the toolbar shows, so the reader can widen it again.
   const downloadsUrl = appUrl(
@@ -140,32 +120,23 @@ export function WhisparrAction(): unknown {
   );
 
   const percent = Math.round(Number(row?.progress ?? 0) * 100);
-  const phase = owned ? "status" : phaseOf(row);
-  const label =
-    phase === "status"
-      ? status === "downloading" && percent > 0
-        ? `${t(downloadStatusKey(status))} ${percent}%`
-        : t(downloadStatusKey(status))
-      : t(PHASE_LABEL[phase]);
+  const label = !row
+    ? t("sdl.provider.whisparr.push")
+    : status === "downloading" && percent > 0
+      ? `${t(downloadStatusKey(status))} ${percent}%`
+      : t(downloadStatusKey(status));
   // A state that has not finished yet leads with a spinner: the button is a
   // link to the row, not an action, so the spinner is the only sign it moves.
-  const working = phase === "status" && status !== "imported";
-  const actionable = phase !== "status";
-  const onClick =
-    phase === "push" || phase === "retry"
-      ? push
-      : phase === "import"
-        ? importNow
-        : undefined;
-  // A status row is a link to its own downloads row; the other phases run
-  // their action on the button itself.
-  const buttonProps = actionable
-    ? { disabled: busy, onClick: () => onClick?.() }
-    : { href: downloadsUrl };
+  const working = !!row && status !== "imported";
+  // Before a row exists the button pushes; afterwards it is only the way to
+  // that row, where the downloads page owns every action on it.
+  const buttonProps = row
+    ? { href: downloadsUrl }
+    : { disabled: busy, onClick: () => push() };
 
   const mainButton = (
     <Button
-      variant={actionable ? "primary" : "secondary"}
+      variant={row ? "secondary" : "primary"}
       className="sdl-whisparr-btn sdl-push-main"
       aria-label={label}
       {...buttonProps}

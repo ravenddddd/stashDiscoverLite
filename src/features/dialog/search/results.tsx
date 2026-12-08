@@ -225,7 +225,7 @@ function PushButton(props: {
           variant={variant}
           className="sdl-push-caret"
           disabled={pushing}
-          aria-label={t("sdl.dialog.download.title")}
+          aria-label={t("sdl.dialog.download")}
           onClick={() => setChoosing(true)}
         >
           ▾

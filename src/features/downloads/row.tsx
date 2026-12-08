@@ -72,8 +72,8 @@ const CANCELLABLE = new Set([
 const RETRYABLE = new Set(["error", "cancelled"]);
 
 const WHISPARR_TOASTS: Record<string, string> = {
-  cancel: "sdl.provider.whisparr.cancelledToast",
-  retry: "sdl.provider.whisparr.retriedToast",
+  cancel: "sdl.downloads.action.cancel.done",
+  retry: "sdl.downloads.action.retry.done",
 };
 
 function IconButton(props: {
@@ -164,9 +164,7 @@ export function Row(props: {
     setBusy(true);
     whisparrAct(row.scene_key, action)
       .then(() => {
-        toast(
-          t(WHISPARR_TOASTS[action] ?? "sdl.provider.whisparr.retriedToast")
-        );
+        toast(t(WHISPARR_TOASTS[action] ?? "sdl.downloads.action.retry.done"));
         props.onChanged();
       })
       .catch((error: unknown) =>
@@ -434,7 +432,7 @@ export function Row(props: {
           {whisparr && (RETRYABLE.has(row.status) || movieGone) ? (
             <IconButton
               icon={faRotate}
-              title={t("sdl.provider.whisparr.retry")}
+              title={t("sdl.downloads.action.retry")}
               disabled={busy}
               onClick={() => whisparrDo("retry")}
             />

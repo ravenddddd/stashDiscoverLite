@@ -165,19 +165,18 @@ describe("the Whisparr action", () => {
     expect(button(container)).toBeNull();
   });
 
-  it("imports a file Whisparr already holds", async () => {
+  it("links a done row instead of importing it here", async () => {
     api.listDownloads.mockResolvedValue([
       { provider: "whisparr", status: "done", progress: 0 },
     ]);
     const container = mount();
     await waitFor(() => expect(button(container)).toBeTruthy());
-    const action = button(container) as HTMLButtonElement;
-    expect(action.textContent).toContain("Import from Whisparr");
-    fireEvent.click(action);
-    await waitFor(() =>
-      expect(api.startImport).toHaveBeenCalledWith(
-        "https://stashdb.org/graphql:abc"
-      )
+    const action = button(container) as unknown as HTMLElement;
+    // Importing is the downloads page's action on the row, not this button's.
+    expect(action.textContent).toContain("Done");
+    expect(action.getAttribute("href")).toContain(
+      "/plugins/stashDiscoverLite/downloads?source="
     );
+    expect(api.startImport).not.toHaveBeenCalled();
   });
 });

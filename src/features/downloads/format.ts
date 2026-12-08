@@ -32,7 +32,7 @@ const IMPORT_ERRORS: Record<string, string> = {
   "scene not found": "sdl.downloads.note.error.sceneNotFound",
   "not configured": "sdl.downloads.note.error.notConfigured",
   claim_timeout: "sdl.downloads.note.error.claimTimeout",
-  "movie gone": "sdl.provider.whisparr.movieGone",
+  "movie gone": "sdl.downloads.note.error.notInWhisparr",
 };
 
 /** Import failures only a manual pick can get past. */

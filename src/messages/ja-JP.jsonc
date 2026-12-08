@@ -138,11 +138,8 @@
   "sdl.dialog.details.linkGroup.other": "その他",
   "sdl.dialog.details.linkGroup.primary": "主要ソース",
   // The push dialog's own frame.
-  "sdl.dialog.download.download": "ダウンロード",
+  "sdl.dialog.download": "ダウンロード",
   "sdl.dialog.download.hint": "このダウンロードで使うポリシー。",
-  "sdl.dialog.download.mappingMissing": "このポリシーにはパス対応がありません。取り込みは「ライブラリ内にない」で失敗します。",
-  "sdl.dialog.download.startNow": "すぐ開始",
-  "sdl.dialog.download.title": "ダウンロード",
   // The dialog's indexer search: the bar, its advanced options, the push
   // states and the result table.
   "sdl.dialog.search.advanced": "詳細",
@@ -177,6 +174,7 @@
   "sdl.dialog.search.results.header.title": "検索結果 ({count})",
   "sdl.dialog.search.results.header.truncated": "全 {count} 件のうち先頭 {shown} 件を表示しています",
   // Row actions: the buttons and the dialogs they open.
+  "sdl.downloads.action.cancel.done": "キャンセルしました。Whisparr はこの映画の監視をやめます。",
   "sdl.downloads.action.import": "取り込み",
   "sdl.downloads.action.import.hint": "自動照合ではファイルを特定できませんでした。下から取り込むファイルを選択してください。",
   "sdl.downloads.action.import.title": "取り込むファイルを選択",
@@ -196,6 +194,8 @@
   "sdl.downloads.action.remove.record": "この記録を削除",
   "sdl.downloads.action.remove.title": "ダウンロードの削除",
   "sdl.downloads.action.resume": "再開",
+  "sdl.downloads.action.retry": "再試行",
+  "sdl.downloads.action.retry.done": "Whisparr に再検索させました",
   "sdl.downloads.action.steps": "メタデータと生成",
   "sdl.downloads.action.steps.body": "「{title}」に以下の手順を実行しますか？",
   "sdl.downloads.action.steps.done": "完了しました。",
@@ -235,6 +235,7 @@
   "sdl.downloads.note.error.noMatchCandidates": "フォルダーに再生時間が一致するファイルが {n} 個あります。手動で選択してください。",
   "sdl.downloads.note.error.notConfigured": "{provider} は設定にありません。再プッシュできます。",
   "sdl.downloads.note.error.notInLibrary": "このフォルダは Stash のライブラリパスに含まれていないため、スキャンはスキップされます。ライブラリパスに追加するか、スキャンのパス対応を修正してください。",
+  "sdl.downloads.note.error.notInWhisparr": "Whisparr にこの作品がもうありません。再プッシュできます。",
   "sdl.downloads.note.error.sceneNotFound": "スキャンでこのファイルに対応するシーンが見つかりませんでした。ライブラリの除外設定を確認するか、手動で別のファイルを選択してください。",
   // Badge words, then the status filter's colour groups.
   "sdl.downloads.status.attention": "要対応",
@@ -301,7 +302,7 @@
   // Relative ages shared by the settings page and the panel.
   "sdl.general.time.justNow": "たった今",
   "sdl.general.time.never": "なし",
-  // Options that belong to the downloader clients.
+  // Downloader client options: shared by the push dialog and the policy editor.
   "sdl.provider.downloader.category": "{provider} のカテゴリ",
   "sdl.provider.downloader.downloadDir": "ダウンロード先ディレクトリ",
   "sdl.provider.downloader.downloadOnly": "ダウンロードのみ",
@@ -311,18 +312,16 @@
   "sdl.provider.downloader.name": "名前",
   "sdl.provider.downloader.previewFlags": "パラメータ",
   "sdl.provider.downloader.sequential": "順次ダウンロード",
-  // Policy fields every provider's dialog reads.
+  "sdl.provider.downloader.startNow": "すぐ開始",
+  // Import-policy fields shared by every provider's dialog.
   "sdl.provider.policy.addAfter": "取り込み後に{subject}を追加",
   "sdl.provider.policy.mapping": "スキャンパス対応",
   "sdl.provider.policy.pick": "{subject}を選択",
-  // Whisparr's words, shared by its dialogs and the downloads page.
-  "sdl.provider.whisparr.cancelledToast": "キャンセルしました。Whisparr はこの映画の監視をやめます。",
-  "sdl.provider.whisparr.import": "Whisparr から取り込む",
-  "sdl.provider.whisparr.movieGone": "Whisparr にこの作品がもうありません。再プッシュできます。",
+  // Whisparr's push button and the one-off dialog its caret opens.
   "sdl.provider.whisparr.push": "Whisparr に送る",
   "sdl.provider.whisparr.pushHint": "このプッシュだけに適用されます。変更しない項目は保存済みの設定を使います。",
-  "sdl.provider.whisparr.retriedToast": "Whisparr に再検索させました",
-  "sdl.provider.whisparr.retry": "再試行",
+  // The service's own queue states: the downloads badge, the search lock
+  // and the dialog's status link.
   "sdl.provider.whisparr.status.blocked": "取り込みがブロック",
   "sdl.provider.whisparr.status.cancelled": "キャンセル済み",
   "sdl.provider.whisparr.status.importPending": "取り込み待ち",
