@@ -310,7 +310,6 @@
   "sdl.provider.downloader.categoryNone": "Uncategorised",
   "sdl.provider.downloader.downloadDir": "Download directory",
   "sdl.provider.downloader.downloadDirHint": "Empty uses {provider}'s default download directory.",
-  // Policy fields every provider's dialog reads.
   "sdl.provider.downloader.downloadOnly": "Download only",
   "sdl.provider.downloader.firstLast": "First/last pieces first",
   "sdl.provider.downloader.labelsField": "Labels",
@@ -318,6 +317,7 @@
   "sdl.provider.downloader.name": "Name",
   "sdl.provider.downloader.previewFlags": "Parameters",
   "sdl.provider.downloader.sequential": "Sequential download",
+  // Policy fields every provider's dialog reads.
   "sdl.provider.policy.addAfter": "Add {subject} after import",
   "sdl.provider.policy.mapping": "Scan path mapping",
   "sdl.provider.policy.pick": "Choose {subject}",

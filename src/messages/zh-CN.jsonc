@@ -306,7 +306,6 @@
   "sdl.provider.downloader.categoryNone": "未分类",
   "sdl.provider.downloader.downloadDir": "下载目录",
   "sdl.provider.downloader.downloadDirHint": "留空则使用 {provider} 的默认下载目录。",
-  // Policy fields every provider's dialog reads.
   "sdl.provider.downloader.downloadOnly": "仅下载",
   "sdl.provider.downloader.firstLast": "头尾优先",
   "sdl.provider.downloader.labelsField": "标签",
@@ -314,6 +313,7 @@
   "sdl.provider.downloader.name": "名称",
   "sdl.provider.downloader.previewFlags": "参数",
   "sdl.provider.downloader.sequential": "顺序下载",
+  // Policy fields every provider's dialog reads.
   "sdl.provider.policy.addAfter": "入库后添加{subject}",
   "sdl.provider.policy.mapping": "扫描路径映射",
   "sdl.provider.policy.pick": "选择{subject}",

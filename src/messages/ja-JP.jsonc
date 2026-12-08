@@ -306,7 +306,6 @@
   "sdl.provider.downloader.categoryNone": "未分類",
   "sdl.provider.downloader.downloadDir": "ダウンロード先ディレクトリ",
   "sdl.provider.downloader.downloadDirHint": "{provider} の既定のダウンロードディレクトリを使います。",
-  // Policy fields every provider's dialog reads.
   "sdl.provider.downloader.downloadOnly": "ダウンロードのみ",
   "sdl.provider.downloader.firstLast": "先頭・末尾優先",
   "sdl.provider.downloader.labelsField": "ラベル",
@@ -314,6 +313,7 @@
   "sdl.provider.downloader.name": "名前",
   "sdl.provider.downloader.previewFlags": "パラメータ",
   "sdl.provider.downloader.sequential": "順次ダウンロード",
+  // Policy fields every provider's dialog reads.
   "sdl.provider.policy.addAfter": "取り込み後に{subject}を追加",
   "sdl.provider.policy.mapping": "スキャンパス対応",
   "sdl.provider.policy.pick": "{subject}を選択",

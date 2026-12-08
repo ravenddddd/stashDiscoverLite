@@ -306,7 +306,6 @@
   "sdl.provider.downloader.categoryNone": "未分類",
   "sdl.provider.downloader.downloadDir": "下載目錄",
   "sdl.provider.downloader.downloadDirHint": "留空則使用 {provider} 的預設下載目錄。",
-  // Policy fields every provider's dialog reads.
   "sdl.provider.downloader.downloadOnly": "僅下載",
   "sdl.provider.downloader.firstLast": "頭尾優先",
   "sdl.provider.downloader.labelsField": "標籤",
@@ -314,6 +313,7 @@
   "sdl.provider.downloader.name": "名稱",
   "sdl.provider.downloader.previewFlags": "參數",
   "sdl.provider.downloader.sequential": "順序下載",
+  // Policy fields every provider's dialog reads.
   "sdl.provider.policy.addAfter": "入庫後新增{subject}",
   "sdl.provider.policy.mapping": "掃描路徑對應",
   "sdl.provider.policy.pick": "選擇{subject}",
