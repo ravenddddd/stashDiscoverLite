@@ -224,6 +224,26 @@ def remove_queue_entry(cfg, queue_id, timeout=DEFAULT_TIMEOUT):
     )
 
 
+def remove_movie(cfg, movie_id, delete_files=False, timeout=DEFAULT_TIMEOUT):
+    """`DELETE /movie/{id}`: drop the movie, and its files only when asked.
+
+    `deleteFiles` is explicit in Whisparr's API and defaults to false, so a
+    removal that should keep the files sends the false. The movie is not
+    added to the import exclusion list: the reader can push it again later.
+    """
+    wanted = urllib.parse.quote(str(movie_id or "").strip(), safe="")
+    if not wanted:
+        return None
+    return call(
+        cfg,
+        "DELETE",
+        "/movie/{}?deleteFiles={}&addImportExclusion=false".format(
+            wanted, "true" if delete_files else "false"
+        ),
+        timeout=timeout,
+    )
+
+
 def set_monitored(cfg, movie_id, monitored, timeout=DEFAULT_TIMEOUT):
     """Turn a movie's monitoring on or off, keeping the rest of the record."""
     found = movie(cfg, movie_id, timeout=timeout)

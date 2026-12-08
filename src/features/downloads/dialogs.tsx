@@ -12,6 +12,7 @@ import {
   type DownloadRow,
 } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
+import { whisparrAct } from "@/api/whisparr";
 import { downloaderSpec } from "@/config/downloaders";
 import { t, tn } from "@/lib/i18n";
 import {
@@ -41,20 +42,26 @@ export function DeleteDialog(props: {
   const [files, setFiles] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const id = React.useId();
+  const whisperr = row.provider === "whisparr";
   const spec = downloaderSpec(row.provider);
   const configured = Boolean(
     spec && String(settings?.[spec.urlKey] ?? "").trim()
   );
   const hasKey = !!(row.torrent_hash || row.torrent_id);
-  const canRemove = hasKey && configured && spec !== undefined;
+  const canRemove = whisperr
+    ? !!String(row.external_id || "")
+    : hasKey && configured && spec !== undefined;
   const canFiles = canRemove && remove && row.status !== "imported";
-  const reason =
-    row.provider === "whisparr"
-      ? t("sdl.downloads.action.remove.hint.noKeyWhisparr")
+  const reason = canRemove
+    ? ""
+    : whisperr
+      ? t("sdl.downloads.action.remove.hint.noMovie")
       : !configured
         ? t("sdl.downloads.action.remove.hint.unconfigured")
         : !hasKey
-          ? t("sdl.downloads.action.remove.hint.noKey")
+          ? t("sdl.downloads.action.remove.hint.noTorrent", {
+              provider: providerName(row.provider),
+            })
           : "";
   // The files option hangs off the client removal; its own note explains why
   // it cannot be used, and the row above already names the blocker otherwise.
@@ -74,13 +81,20 @@ export function DeleteDialog(props: {
     setBusy(true);
     const removing = canRemove && remove;
     const action = removing
-      ? downloadAction(row.scene_key, "remove", files)
+      ? whisperr
+        ? whisparrAct(row.scene_key, "remove", { files })
+        : downloadAction(row.scene_key, "remove", files)
       : clearDownload(row.scene_key);
     action
       .then(() => {
         // The row disappears either way; only the client-side removal needs
         // a word, because that change is outside this page.
-        if (removing) toast(t("sdl.downloads.action.remove.done"));
+        if (removing)
+          toast(
+            t("sdl.downloads.action.remove.done", {
+              provider: providerName(row.provider),
+            })
+          );
         props.onDone();
       })
       .catch((error: unknown) =>

@@ -104,16 +104,18 @@ export function whisparrPush(input: {
   return runPluginOp<WhisparrPushResult>(args);
 }
 
-export type WhisparrAction = "cancel" | "retry" | "track" | "untrack";
+export type WhisparrAction = "cancel" | "retry" | "remove";
 
-/** Cancel or retry one Whisparr row (the downloads page's own controls). */
+/** One Whisparr row's action (the downloads page's own controls). */
 export function whisparrAct(
   sceneKey: string,
-  action: WhisparrAction
+  action: WhisparrAction,
+  options?: { files?: boolean }
 ): Promise<{ state: string }> {
   return runPluginOp<{ state: string }>({
     mode: "whisparr_action",
     scene_key: sceneKey,
     action,
+    ...(options?.files ? { files: true } : {}),
   });
 }

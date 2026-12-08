@@ -596,12 +596,65 @@ describe("the downloads view", () => {
     });
     expect(
       document.querySelector(".modal [title]")?.getAttribute("title")
-    ).toContain("use Cancel");
+    ).toContain("No movie identity");
     await act(async () => {
       byText(document, "Remove download")?.click();
       await Promise.resolve();
       await Promise.resolve();
     });
     expect(api.clear).toHaveBeenCalledWith(KEY);
+  });
+
+  it("removes the movie from Whisparr when the box is checked", async () => {
+    api.rows = [
+      row({ provider: "whisparr", status: "downloading", external_id: "9" }),
+    ];
+    const container = await mount();
+    await act(async () => {
+      button(container, "Remove download")?.click();
+      await Promise.resolve();
+    });
+    const boxes = document.querySelectorAll(".modal input[type=checkbox]");
+    await act(async () => {
+      (boxes[1] as HTMLElement).click();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      byText(document, "Remove download")?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(whisparrApi.act).toHaveBeenCalledWith(KEY, "remove", {
+      files: false,
+    });
+    expect(api.clear).not.toHaveBeenCalled();
+  });
+
+  it("deletes the movie's files when both boxes are checked", async () => {
+    api.rows = [
+      row({ provider: "whisparr", status: "downloading", external_id: "9" }),
+    ];
+    await mount();
+    await act(async () => {
+      button(document.body, "Remove download")?.click();
+      await Promise.resolve();
+    });
+    const boxes = document.querySelectorAll(".modal input[type=checkbox]");
+    await act(async () => {
+      (boxes[1] as HTMLElement).click();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      (boxes[2] as HTMLElement).click();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      byText(document, "Remove download")?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(whisparrApi.act).toHaveBeenCalledWith(KEY, "remove", {
+      files: true,
+    });
   });
 });

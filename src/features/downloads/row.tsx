@@ -73,8 +73,6 @@ const RETRYABLE = new Set(["error", "cancelled"]);
 const WHISPARR_TOASTS: Record<string, string> = {
   cancel: "dp.whisparr.cancelledToast",
   retry: "dp.whisparr.retriedToast",
-  track: "dp.whisparr.trackedToast",
-  untrack: "dp.whisparr.untrackedToast",
 };
 
 function IconButton(props: {

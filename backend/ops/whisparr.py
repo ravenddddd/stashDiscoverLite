@@ -426,7 +426,7 @@ def _profile_id(value):
 
 
 def action(ctx):
-    """Cancel or retry one Whisparr row."""
+    """Cancel, retry or remove one Whisparr row."""
     cfg = ctx.config or {}
     whisparr_service.require_enabled(cfg)
     scene_key = str(ctx.arg("scene_key", "") or "").strip()
@@ -474,24 +474,18 @@ def action(ctx):
                 },
             )
             return {"mode": "whisparr_action", "state": "cancelled"}
-        if what in ("track", "untrack"):
+        if what == "remove":
             if not movie_id:
                 raise PluginError("whisparr.movieMissing")
-            want = what == "track"
-            whisparr_service.set_monitored(cfg, _profile_id(movie_id), want)
-            downloads.update(
-                conn,
-                scene_key,
-                {
-                    "track_upgrades": 1 if want else 0,
-                    "checked_at": now,
-                },
-            )
-            return {
-                "mode": "whisparr_action",
-                "state": row["status"],
-                "track_upgrades": want,
-            }
+            delete_files = ctx.arg("files", False) is True
+            # A movie that is already gone has nothing left to delete; the
+            # ledger row still goes.
+            if whisparr_service.movie(cfg, _profile_id(movie_id)):
+                whisparr_service.remove_movie(
+                    cfg, _profile_id(movie_id), delete_files
+                )
+            downloads.clear(conn, scene_key)
+            return {"mode": "whisparr_action", "state": "removed"}
         if what == "retry":
             if str(row.get("error") or "") == "movie gone":
                 # The movie record vanished from Whisparr (deleted, or re-added

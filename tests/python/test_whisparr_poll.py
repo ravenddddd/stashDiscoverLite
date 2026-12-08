@@ -116,6 +116,8 @@ class TestBase(unittest.TestCase):
                 return 200, json.dumps(movies[0] if movies else {}), {}
             if path.startswith("/movie/") and method == "PUT":
                 return 200, data or "{}", {}
+            if path.startswith("/movie/") and method == "DELETE":
+                return 200, "", {}
             if path == "/command" and method == "POST":
                 return 201, json.dumps({"id": 7}), {}
             if path.startswith("/queue/") and method == "DELETE":
@@ -284,20 +286,20 @@ class PollTest(TestBase):
 
 
 class ActionTest(TestBase):
-    def ctx(self, action="cancel"):
+    def ctx(self, action="cancel", files=False):
         return FakeCtx(
             config=Stash().config(),
-            args={"scene_key": KEY, "action": action},
+            args={"scene_key": KEY, "action": action, "files": files},
             plugin_dir=self.folder.name,
         )
 
-    def run_action(self, action="cancel", queue=None, movies=None):
+    def run_action(self, action="cancel", queue=None, movies=None, files=False):
         with mock.patch.object(
             whisparr_service.net,
             "request",
             side_effect=self.router(queue, movies),
         ):
-            return whisparr_ops.action(self.ctx(action))
+            return whisparr_ops.action(self.ctx(action, files))
 
     def test_cancel_removes_the_queue_entry_and_unmonitors(self):
         self.scene()
@@ -324,6 +326,41 @@ class ActionTest(TestBase):
             if method == "DELETE" and "/queue/5" in url
         )
         self.assertNotIn("blocklist", delete)
+
+    def test_remove_deletes_the_movie_and_clears_the_row(self):
+        self.scene()
+        self.row(status="imported")
+        self.run_action("remove", movies=[{"id": 42}])
+        delete = next(
+            url
+            for method, url, _data in self.requests
+            if method == "DELETE"
+        )
+        self.assertIn("/api/v3/movie/42", delete)
+        self.assertIn("deleteFiles=false", delete)
+        self.assertIn("addImportExclusion=false", delete)
+        self.assertIsNone(downloads.get(self.conn, KEY))
+
+    def test_remove_can_delete_the_files_too(self):
+        self.scene()
+        self.row(status="downloading")
+        self.run_action("remove", movies=[{"id": 42}], files=True)
+        delete = next(
+            url
+            for method, url, _data in self.requests
+            if method == "DELETE"
+        )
+        self.assertIn("deleteFiles=true", delete)
+        self.assertIsNone(downloads.get(self.conn, KEY))
+
+    def test_remove_clears_a_row_whose_movie_is_already_gone(self):
+        self.scene()
+        self.row(status="error")
+        self.run_action("remove", movies=[])
+        self.assertFalse(
+            any(method == "DELETE" for method, _url, _data in self.requests)
+        )
+        self.assertIsNone(downloads.get(self.conn, KEY))
 
     def test_retry_relinks_a_movie_that_came_back(self):
         self.scene()
@@ -585,29 +622,3 @@ class TrackingActionTest(TestBase):
         ):
             return whisparr_ops.action(self.ctx(action))
 
-    def test_untrack_turns_monitoring_and_tracking_off(self):
-        self.scene()
-        self.row(status="imported")
-        result = self.run_action("untrack", movies=[{"id": 42}])
-        put = next(
-            data
-            for method, url, data in self.requests
-            if method == "PUT" and "/api/v3/movie/42" in url
-        )
-        self.assertFalse(json.loads(put)["monitored"])
-        self.assertFalse(result["track_upgrades"])
-        self.assertEqual(downloads.get(self.conn, KEY)["track_upgrades"], 0)
-
-    def test_track_restores_both(self):
-        self.scene()
-        self.row(status="imported")
-        downloads.update(self.conn, KEY, {"track_upgrades": 0})
-        result = self.run_action("track", movies=[{"id": 42}])
-        put = next(
-            data
-            for method, url, data in self.requests
-            if method == "PUT" and "/api/v3/movie/42" in url
-        )
-        self.assertTrue(json.loads(put)["monitored"])
-        self.assertTrue(result["track_upgrades"])
-        self.assertEqual(downloads.get(self.conn, KEY)["track_upgrades"], 1)
