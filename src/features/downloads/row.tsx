@@ -341,7 +341,9 @@ export function Row(props: {
               />
               <span className="sdl-dl-speed">
                 {percent}%
-                {isPaused(row) ? ` · ${t("sdl.downloads.paused")}` : ""}
+                {isPaused(row)
+                  ? ` · ${t("sdl.downloads.downloading.paused")}`
+                  : ""}
                 {!isPaused(row) && speed ? ` · ${speed}` : ""}
                 {!isPaused(row) && eta ? ` · ${eta}` : ""}
               </span>

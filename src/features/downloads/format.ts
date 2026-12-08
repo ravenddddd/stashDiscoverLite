@@ -108,7 +108,9 @@ export function importWarnings(row: DownloadRow): string[] {
 /** The provider's name as a reader knows it, not the settings slug. */
 export function providerName(provider: string): string {
   if (provider === "whisparr") return "Whisparr";
-  return downloaderSpec(provider)?.name || t("sdl.downloads.unknownProvider");
+  return (
+    downloaderSpec(provider)?.name || t("sdl.downloads.general.unknownProvider")
+  );
 }
 
 /** The scene's cover: the cached file when there is one, else the source. */
@@ -164,7 +166,7 @@ function etaTime(seconds: number): string {
 
 export function etaText(seconds: number): string {
   if (!seconds || seconds <= 0) return "";
-  return t("sdl.downloads.eta", { time: etaTime(seconds) });
+  return t("sdl.downloads.downloading.eta", { time: etaTime(seconds) });
 }
 
 /** The service's own page: downloaders open their home, Whisparr its API root. */
