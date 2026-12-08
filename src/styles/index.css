@@ -2224,19 +2224,6 @@ button.sdl-dl-cover {
   min-width: 9.75rem;
 }
 
-/* Dialog helpers: an option's label and the info tooltip beside it. */
-.sdl-dl-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.sdl-dl-info {
-  display: inline-flex;
-  align-items: center;
-  font-size: 0.9rem;
-  opacity: 0.7;
-  cursor: help;
-}
 
 /* Narrow screens: the cover stays beside the title block; the status line and
    the footer each take a full row. */

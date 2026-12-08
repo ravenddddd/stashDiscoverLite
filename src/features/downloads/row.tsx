@@ -452,7 +452,7 @@ export function Row(props: {
           {row.status !== "importing" ? (
             <IconButton
               icon={faTrashCan}
-              title={t("sdl.downloads.remove")}
+              title={t("sdl.downloads.action.remove")}
               onClick={() => props.onDelete(row)}
             />
           ) : null}

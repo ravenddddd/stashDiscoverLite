@@ -455,7 +455,8 @@ describe("the downloads view", () => {
     const dialog = document.querySelector(".modal") as HTMLElement;
     const boxes = dialog.querySelectorAll("input[type=checkbox]");
     await act(async () => {
-      (boxes[0] as HTMLElement).click();
+      // [0] is the disabled "delete this record" row; [1] is the client one.
+      (boxes[1] as HTMLElement).click();
       await Promise.resolve();
     });
     await act(async () => {
@@ -593,6 +594,9 @@ describe("the downloads view", () => {
       button(container, "Remove download")?.click();
       await Promise.resolve();
     });
+    expect(
+      document.querySelector(".modal [title]")?.getAttribute("title")
+    ).toContain("use Cancel");
     await act(async () => {
       byText(document, "Remove download")?.click();
       await Promise.resolve();

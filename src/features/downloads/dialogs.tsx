@@ -16,9 +16,7 @@ import { downloaderSpec } from "@/config/downloaders";
 import { t, tn } from "@/lib/i18n";
 import {
   Button,
-  faCircleInfo,
   FormCheck,
-  Icon,
   Modal,
   ModalBody,
   ModalFooter,
@@ -31,27 +29,6 @@ import { Tip } from "@/ui/tip";
 import { toast } from "@/ui/toast";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { providerName, rowTitle } from "./format";
-
-/** A short explanation kept behind a tooltip, not printed into the dialog. */
-function HintIcon(props: { label: string }): unknown {
-  return (
-    <Tip label={props.label}>
-      <span className="sdl-dl-info" tabIndex={0} aria-label={props.label}>
-        <Icon icon={faCircleInfo} />
-      </span>
-    </Tip>
-  );
-}
-
-function OptionLabel(props: { text: string; hint?: string }): unknown {
-  if (!props.hint) return <>{props.text}</>;
-  return (
-    <span className="sdl-dl-option">
-      {props.text}
-      <HintIcon label={props.hint} />
-    </span>
-  );
-}
 
 export function DeleteDialog(props: {
   row: DownloadRow;
@@ -71,13 +48,27 @@ export function DeleteDialog(props: {
   const hasKey = !!(row.torrent_hash || row.torrent_id);
   const canRemove = hasKey && configured && spec !== undefined;
   const canFiles = canRemove && remove && row.status !== "imported";
-  const reason = !configured
-    ? t("sdl.downloads.removeUnconfigured")
-    : !hasKey
-      ? row.provider === "whisparr"
-        ? t("sdl.downloads.removeNoKeyWhisparr")
-        : t("sdl.downloads.removeNoKey")
-      : "";
+  const reason =
+    row.provider === "whisparr"
+      ? t("sdl.downloads.action.remove.hint.noKeyWhisparr")
+      : !configured
+        ? t("sdl.downloads.action.remove.hint.unconfigured")
+        : !hasKey
+          ? t("sdl.downloads.action.remove.hint.noKey")
+          : "";
+  // The files option hangs off the client removal; its own note explains why
+  // it cannot be used, and the row above already names the blocker otherwise.
+  const filesNote = !canRemove
+    ? ""
+    : !remove
+      ? t("sdl.downloads.action.remove.hint.requiresDownloader", {
+          action: t("sdl.downloads.action.remove.downloader", {
+            provider: providerName(row.provider),
+          }),
+        })
+      : row.status === "imported"
+        ? t("sdl.downloads.action.remove.hint.importedFiles")
+        : "";
 
   const confirm = (): void => {
     setBusy(true);
@@ -89,12 +80,13 @@ export function DeleteDialog(props: {
       .then(() => {
         // The row disappears either way; only the client-side removal needs
         // a word, because that change is outside this page.
-        if (removing) toast(t("sdl.downloads.removedToast"));
+        if (removing) toast(t("sdl.downloads.action.remove.done"));
         props.onDone();
       })
       .catch((error: unknown) =>
         toast(
-          t("sdl.downloads.removeFailed", {
+          t("sdl.general.failed", {
+            subject: t("sdl.downloads.action.remove"),
             message: pluginErrorMessage(error),
           }),
           {
@@ -108,16 +100,21 @@ export function DeleteDialog(props: {
   return (
     <Modal show onHide={props.onClose} centered keyboard>
       <ModalHeader closeButton closeLabel={tn("actions.close")}>
-        <ModalTitle>{t("sdl.downloads.removeTitle")}</ModalTitle>
+        <ModalTitle>{t("sdl.downloads.action.remove.title")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
         <p>
-          {t("sdl.downloads.removeBody", {
-            provider: providerName(row.provider),
+          {t("sdl.downloads.action.remove.body", {
             title: rowTitle(row),
-          })}{" "}
-          <HintIcon label={t("sdl.downloads.removeLocalNote")} />
+          })}
         </p>
+        <FormCheck
+          id={`${id}-record`}
+          type="checkbox"
+          checked
+          disabled
+          label={t("sdl.downloads.action.remove.record")}
+        />
         <FormCheck
           id={`${id}-remove`}
           type="checkbox"
@@ -125,12 +122,19 @@ export function DeleteDialog(props: {
           disabled={!canRemove}
           onChange={() => setRemove(!remove)}
           label={
-            <OptionLabel
-              text={t("sdl.downloads.removeFrom", {
+            canRemove ? (
+              t("sdl.downloads.action.remove.downloader", {
                 provider: providerName(row.provider),
-              })}
-              hint={canRemove ? undefined : reason}
-            />
+              })
+            ) : (
+              <Tip label={reason}>
+                <span>
+                  {t("sdl.downloads.action.remove.downloader", {
+                    provider: providerName(row.provider),
+                  })}
+                </span>
+              </Tip>
+            )
           }
         />
         <FormCheck
@@ -140,18 +144,19 @@ export function DeleteDialog(props: {
           disabled={!canFiles}
           onChange={() => setFiles(!files)}
           label={
-            <OptionLabel
-              text={t("sdl.downloads.removeFiles")}
-              hint={
-                canFiles
-                  ? undefined
-                  : canRemove && !remove
-                    ? t("sdl.downloads.removeFileFirst")
-                    : row.status === "imported"
-                      ? t("sdl.downloads.removeImportedFiles")
-                      : reason
-              }
-            />
+            filesNote ? (
+              <Tip label={filesNote}>
+                <span>
+                  {t("sdl.downloads.action.remove.files", {
+                    provider: providerName(row.provider),
+                  })}
+                </span>
+              </Tip>
+            ) : (
+              t("sdl.downloads.action.remove.files", {
+                provider: providerName(row.provider),
+              })
+            )
           }
         />
       </ModalBody>
@@ -163,7 +168,7 @@ export function DeleteDialog(props: {
           {busy ? (
             <Spinner animation="border" size="sm" role="status" />
           ) : (
-            t("sdl.downloads.remove")
+            t("sdl.downloads.action.remove")
           )}
         </Button>
       </ModalFooter>
@@ -204,7 +209,7 @@ export function StepsDialog(props: {
         <ModalTitle>{t("sdl.downloads.action.steps")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <p>{rowTitle(row)}</p>
+        <p>{t("sdl.downloads.action.steps.body", { title: rowTitle(row) })}</p>
         <FormCheck
           id={`${id}-metadata`}
           type="checkbox"
