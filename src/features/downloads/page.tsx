@@ -20,7 +20,6 @@ import { orderedSources, type SourceBox } from "@/config/source-order";
 import { getStashBoxes } from "@/data/source-rows";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { noteImage, prefetchImages } from "@/lib/image-cache";
-import { t } from "@/lib/i18n";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
 import { Pagination, PaginationIndex } from "@/native/Pagination";
 import { React } from "@/ui/react";
@@ -138,11 +137,6 @@ export function DownloadsView(): unknown {
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / params.per));
   const page = Math.min(params.page, totalPages);
-  const filtered =
-    Boolean(params.q) ||
-    Boolean(params.source) ||
-    Boolean(params.downloader) ||
-    params.statuses.length > 0;
 
   // Clamp once the backend has answered; before that the page is unknown.
   React.useEffect(() => {
@@ -170,24 +164,16 @@ export function DownloadsView(): unknown {
               rowCount={rows.length}
             />
           </div>
-          {total === 0 ? (
-            filtered ? null : (
-              <div className="sdl-dl-empty">{t("sdl.downloads.empty")}</div>
-            )
-          ) : (
-            <div>
-              {rows.map((row) => (
-                <Row
-                  key={row.scene_key}
-                  row={row}
-                  onChanged={load}
-                  onDelete={setDeleting}
-                  onMore={setMore}
-                  onFiles={(next, files) => setPicking({ row: next, files })}
-                />
-              ))}
-            </div>
-          )}
+          {rows.map((row) => (
+            <Row
+              key={row.scene_key}
+              row={row}
+              onChanged={load}
+              onDelete={setDeleting}
+              onMore={setMore}
+              onFiles={(next, files) => setPicking({ row: next, files })}
+            />
+          ))}
           <div className="sdl-dl-pager">
             <Pagination
               itemsPerPage={params.per}

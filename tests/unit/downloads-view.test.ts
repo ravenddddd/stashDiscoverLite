@@ -165,9 +165,9 @@ async function mount(): Promise<HTMLElement> {
 }
 
 describe("the downloads view", () => {
-  it("shows an empty list with a hint", async () => {
+  it("shows the zero index for an empty ledger", async () => {
     const container = await mount();
-    expect(container.textContent).toContain("No downloads yet");
+    expect(container.textContent).toContain("0-0 of 0");
   });
 
   it("draws a downloading row with its progress, chips and cover", async () => {

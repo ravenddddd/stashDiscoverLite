@@ -228,7 +228,6 @@
   "sdl.dialog.search.results.header.truncated": "共 {count} 條，僅顯示前 {shown} 條",
   "sdl.downloads.awaitingImport": "下載完成，等待掃描。",
   "sdl.downloads.downloadOnly": "下載完成；依策略僅下載，不入庫。",
-  "sdl.downloads.empty": "還沒有下載紀錄。在短片彈窗的搜尋結果裡點擊推送即可開始。",
   "sdl.downloads.errorClaimTimeout": "追蹤逾時：還沒能在下載器裡識別這個種子，可以重新推送。",
   "sdl.downloads.errorDurationsUnreadable": "來源站和檔案的片長都讀不出來，無法確定主檔案；之後需要在下載頁手動指定。",
   "sdl.downloads.errorGeneric": "讀取下載器失敗。",

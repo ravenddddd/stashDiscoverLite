@@ -228,7 +228,6 @@
   "sdl.dialog.search.results.header.truncated": "全 {count} 件のうち先頭 {shown} 件を表示しています",
   "sdl.downloads.awaitingImport": "ダウンロード完了。スキャン待ちです。",
   "sdl.downloads.downloadOnly": "ダウンロード完了。このポリシーはダウンロードのみで、Stash には追加されません。",
-  "sdl.downloads.empty": "ダウンロードはまだありません。シーンダイアログの検索結果から送信してください。",
   "sdl.downloads.errorClaimTimeout": "追跡がタイムアウトしました。ダウンローダーでこのトレントを識別できませんでした。再プッシュできます。",
   "sdl.downloads.errorDurationsUnreadable": "シーンとファイルのどちらからも再生時間を取得できず、メインファイルを決められません。後でダウンロード画面から手動で指定します。",
   "sdl.downloads.errorGeneric": "ダウンローダーを読み取れませんでした。",

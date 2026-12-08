@@ -232,7 +232,6 @@
   "sdl.dialog.search.results.header.truncated": "Showing the first {shown} of {count} results",
   "sdl.downloads.awaitingImport": "Download finished. Waiting to be scanned.",
   "sdl.downloads.downloadOnly": "Download finished; this policy downloads only, so it is not added to Stash.",
-  "sdl.downloads.empty": "No downloads yet. Push a result from the scene dialog search to start one.",
   "sdl.downloads.errorClaimTimeout": "Tracking timed out: the torrent could not be identified in the downloader. You can push it again.",
   "sdl.downloads.errorDurationsUnreadable": "Neither the scene nor the file has a readable duration, so the main file cannot be chosen. Pick it by hand later.",
   "sdl.downloads.errorGeneric": "The downloader could not be read.",

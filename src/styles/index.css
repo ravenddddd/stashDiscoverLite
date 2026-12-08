@@ -2279,11 +2279,6 @@ button.sdl-dl-cover {
     min-width: 0;
   }
 }
-.sdl-dl-empty {
-  padding: 18px 4px;
-  font-size: 1rem;
-  opacity: 0.8;
-}
 
 /* The page's content keeps the gutter; a filtered view hands its left edge to
  * the column, which takes it and the content takes it back inside the pane. */
