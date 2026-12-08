@@ -39,7 +39,11 @@ def _entity_reach(
     if store_only or decision_view:
         return matched
     if include_owned:
-        reach = max(total, matched)
+        # The source's total counts rows this list's local filters may hide
+        # (an ignored entity), so it is an upper bound, not this view's row
+        # count: promising it showed "1-40 of ~1,758" over 865 visible rows.
+        # What the walk can still add is the only honest reach.
+        reach = max(matched, min(total, matched + max(0, total - stored)))
         if budget > 0:
             reach = min(reach, max(budget, matched))
         return reach

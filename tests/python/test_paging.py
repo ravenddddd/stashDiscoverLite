@@ -66,9 +66,38 @@ class EntityWindowTest(unittest.TestCase):
         self.assertEqual(result["reach"], 420)
         self.assertFalse(result["whole"])
 
-    def test_including_the_library_half_takes_the_source_count(self):
+    def test_including_the_library_half_still_answers_what_the_filters_hide(self):
+        # The source says 800, the store holds 500 and the filters leave 120.
+        # The walk's budget is the only thing that may add rows: 300.
         result = entity(include_owned=True, budget=300)
         self.assertEqual(result["reach"], 300)
+
+    def test_an_included_half_does_not_promise_rows_its_filters_hide(self):
+        # 1,779 at the source, 1,758 stored, 865 visible after the ignored
+        # entities took 893 out: the honest reach is 865 + the 21 rows still
+        # unwalked, not the source's count.
+        result = entity(
+            include_owned=True,
+            total=1779,
+            stored=1758,
+            rows=1758,
+            budget=1758,
+            count=865,
+        )
+        self.assertEqual(result["matched"], 865)
+        self.assertEqual(result["reach"], 886)
+
+    def test_a_fully_walked_filtered_half_ends_at_its_visible_rows(self):
+        # Every source row is stored, so the filters are the whole reach.
+        result = entity(
+            include_owned=True,
+            total=1779,
+            stored=1779,
+            rows=1779,
+            budget=1779,
+            count=865,
+        )
+        self.assertEqual(result["reach"], 865)
 
     def test_an_unreadable_owned_mirror_stops_at_the_rows_on_screen(self):
         result = entity(owned_ok=False)
