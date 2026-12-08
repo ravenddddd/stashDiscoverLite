@@ -291,6 +291,23 @@ class IgnoredScenesTest(unittest.TestCase):
             [row["id"] for row in self.scenes()["scenes"]], ["s2"]
         )
 
+    def test_counts_the_rows_ignores_hide_for_a_performer(self):
+        self.upsert(
+            self.scene("s1", "p1", "st1", "t1"),
+            self.scene("s2", "p1", "st2", "t2"),
+            self.scene("s3", "p2", "st3", "t3"),
+        )
+        self.mark("tag", "t1", "ignored")
+        result = self.run_op(
+            "entities.excluded",
+            {"endpoint": ENDPOINT, "kind": "performer", "box_id": "p1"},
+        )
+        self.assertEqual(result["stored"], 2)
+        self.assertEqual(result["excluded"], 1)
+        self.assertEqual(result["byTag"], 1)
+        self.assertEqual(result["byPerformer"], 0)
+        self.assertEqual(result["byStudio"], 0)
+
     def test_a_subscribed_entity_hides_nothing(self):
         self.setUpScenes()
         self.mark("performer", "p1", "subscribed")
