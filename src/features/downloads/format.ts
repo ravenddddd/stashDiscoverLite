@@ -21,17 +21,17 @@ import { formatNumber, t, tn } from "@/lib/i18n";
  * token into a translated page.
  */
 const IMPORT_ERRORS: Record<string, string> = {
-  missing: "sdl.downloads.errorMissing",
-  "import stopped": "sdl.downloads.errorImportStopped",
-  "not in library": "sdl.downloads.errorNotInLibrary",
-  "no duration": "sdl.downloads.errorNoDuration",
-  "no match": "sdl.downloads.errorNoMatch",
-  "no files": "sdl.downloads.errorNoFiles",
-  "no folder": "sdl.downloads.errorNoFolder",
-  "durations unreadable": "sdl.downloads.errorDurationsUnreadable",
-  "scene not found": "sdl.downloads.errorSceneNotFound",
-  "not configured": "sdl.downloads.errorNotConfigured",
-  claim_timeout: "sdl.downloads.errorClaimTimeout",
+  missing: "sdl.downloads.note.error.missing",
+  "import stopped": "sdl.downloads.note.error.importStopped",
+  "not in library": "sdl.downloads.note.error.notInLibrary",
+  "no duration": "sdl.downloads.note.error.noDuration",
+  "no match": "sdl.downloads.note.error.noMatch",
+  "no files": "sdl.downloads.note.error.noFiles",
+  "no folder": "sdl.downloads.note.error.noFolder",
+  "durations unreadable": "sdl.downloads.note.error.durationsUnreadable",
+  "scene not found": "sdl.downloads.note.error.sceneNotFound",
+  "not configured": "sdl.downloads.note.error.notConfigured",
+  claim_timeout: "sdl.downloads.note.error.claimTimeout",
   "movie gone": "dp.whisparr.movieGone",
 };
 
@@ -47,13 +47,15 @@ export function errorText(row: DownloadRow): string {
   const token = String(row.error || "");
   const counted = /^no match \((\d+) candidates\)$/.exec(token);
   if (counted)
-    return t("sdl.downloads.errorNoMatchCandidates", { n: counted[1] ?? "" });
-  return t(IMPORT_ERRORS[token] ?? "sdl.downloads.errorGeneric");
+    return t("sdl.downloads.note.error.noMatchCandidates", {
+      n: counted[1] ?? "",
+    });
+  return t(IMPORT_ERRORS[token] ?? "sdl.downloads.note.error.generic");
 }
 
 /** The reason a file-listing token gives, as a sentence. */
 export function fileErrorText(token: string): string {
-  return t(IMPORT_ERRORS[token] ?? "sdl.downloads.errorGeneric");
+  return t(IMPORT_ERRORS[token] ?? "sdl.downloads.note.error.generic");
 }
 
 /** An entity the importer left out, as the backend recorded it. */

@@ -343,26 +343,32 @@ export function Row(props: {
               {row.error
                 ? errorText(row)
                 : row.import_enabled
-                  ? t("sdl.downloads.awaitingImport")
-                  : t("sdl.downloads.downloadOnly")}
+                  ? t("sdl.downloads.note.active.awaitingImport")
+                  : t("sdl.downloads.note.completed.downloadOnly")}
             </span>
           ) : null}
           {row.status === "importing" ? (
             <span className="sdl-dl-note">
-              {t("sdl.downloads.importingHint")}
+              {t("sdl.downloads.note.active.importing")}
             </span>
           ) : null}
           {row.status === "imported" ? (
             warnings.length === 0 ? (
-              <span className="sdl-dl-note">{t("sdl.downloads.scanned")}</span>
+              <span className="sdl-dl-note">
+                {t("sdl.downloads.note.completed.scanned")}
+              </span>
             ) : warnings.length === 1 ? (
               <span className="sdl-dl-note">
-                {t("sdl.downloads.scannedOne", { detail: warnings[0] ?? "" })}
+                {t("sdl.downloads.note.attention.scannedOne", {
+                  detail: warnings[0] ?? "",
+                })}
               </span>
             ) : (
               <Tip label={warnings.join("\n")}>
                 <span className="sdl-dl-note sdl-dl-tip" tabIndex={0}>
-                  {t("sdl.downloads.scannedMany", { n: warnings.length })}
+                  {t("sdl.downloads.note.attention.scannedMany", {
+                    n: warnings.length,
+                  })}
                 </span>
               </Tip>
             )
@@ -372,7 +378,7 @@ export function Row(props: {
           ) : null}
           {row.status === "untracked" ? (
             <span className="sdl-dl-note">
-              {t("sdl.downloads.untrackedHint")}
+              {t("sdl.downloads.note.active.untracked")}
             </span>
           ) : null}
         </div>
