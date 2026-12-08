@@ -31,6 +31,27 @@ export interface AddressChanges {
 }
 
 export function applyAddress(address: Address): AddressChanges {
+  if (address.view === "downloads") {
+    // The downloads page writes its ledger's own filters (`q`, `sort`, `dir`,
+    // `page`, `per`, `status`, `source`, `downloader`) into the same address.
+    // They are not this page's list state, so only the view switch applies;
+    // otherwise a downloads search would follow the reader to the scene list.
+    return {
+      viewChanged: address.view !== _dp.view,
+      pageChanged: false,
+      sourceChanged: false,
+      sortChanged: false,
+      searchChanged: false,
+      criteriaChanged: false,
+      performerChanged: false,
+      tabChanged: false,
+      samePerformer: true,
+      sameStudio: true,
+      sameTag: true,
+      resetPerformerGroup: false,
+    };
+  }
+
   const group = _dp.perfGroup as {
     performer?: { stashId?: string };
   } | null;

@@ -123,6 +123,31 @@ describe("applyAddress", () => {
     });
   });
 
+  it("keeps the downloads page's filters out of the list state", () => {
+    pageState.view = "newest";
+    pageState.search = "kept";
+    pageState.sortKey = "date";
+    pageState.sortDir = "desc";
+
+    const changes = applyAddress(
+      parseAddress(
+        "/plugins/stashDiscoverLite/downloads",
+        "?q=ledger&sort=title&dir=asc&page=3&per=20&status=error&downloader=whisparr"
+      )
+    );
+
+    expect(pageState.search).toBe("kept");
+    expect(pageState.sortKey).toBe("date");
+    expect(pageState.sortDir).toBe("desc");
+    expect(pageState.page).toBe(1);
+    expect(changes).toMatchObject({
+      viewChanged: true,
+      pageChanged: false,
+      sortChanged: false,
+      searchChanged: false,
+    });
+  });
+
   it("reports no change for the address already applied", () => {
     pageState.view = "newest";
     pageState.page = 1;
