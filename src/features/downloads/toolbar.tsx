@@ -18,7 +18,7 @@ import {
   DropdownToggle,
 } from "@/native/stash";
 import { React } from "@/ui/react";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { downloaderSpec } from "@/config/downloaders";
 import {
@@ -71,17 +71,10 @@ export function DownloadsToolbar(props: {
   const sourceName =
     props.sources.find((entry) => entry.endpoint === params.source)?.name ||
     (params.source ? boxNameForEndpoint(params.source) : "");
+  // Date and title are Stash's own words; status is ours.
   const sortOptions = [
-    {
-      value: "date",
-      messageID: "",
-      label: t("sdl.downloads.toolbar.sortDate"),
-    },
-    {
-      value: "title",
-      messageID: "",
-      label: t("sdl.downloads.toolbar.sortTitle"),
-    },
+    { value: "date", messageID: "date" },
+    { value: "title", messageID: "title" },
     {
       value: "status",
       messageID: "",
@@ -95,7 +88,10 @@ export function DownloadsToolbar(props: {
         className="search-term-input sdl-dl-search"
         value={draft}
         setValue={setDraft}
-        placeholder={t("sdl.downloads.toolbar.search")}
+        placeholder={t("sdl.downloads.toolbar.search", {
+          title: tn("title"),
+          code: tn("scene_code"),
+        })}
       />
       <SortBySelect
         sortBy={params.sort}

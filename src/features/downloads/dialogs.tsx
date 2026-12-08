@@ -53,15 +53,6 @@ function OptionLabel(props: { text: string; hint?: string }): unknown {
   );
 }
 
-/**
- * A word Stash's own catalog carries, or the English fallback when the host
- * does not expose react-intl (`tn` answers with the id in that case).
- */
-function nativeWord(id: string, fallback: string): string {
-  const text = tn(id);
-  return text && text !== id ? text : fallback;
-}
-
 export function DeleteDialog(props: {
   row: DownloadRow;
   onClose(): void;
@@ -90,19 +81,15 @@ export function DeleteDialog(props: {
 
   const confirm = (): void => {
     setBusy(true);
-    const action =
-      canRemove && remove
-        ? downloadAction(row.scene_key, "remove", files)
-        : clearDownload(row.scene_key);
+    const removing = canRemove && remove;
+    const action = removing
+      ? downloadAction(row.scene_key, "remove", files)
+      : clearDownload(row.scene_key);
     action
       .then(() => {
-        toast(
-          t(
-            canRemove && remove
-              ? "sdl.downloads.removedToast"
-              : "sdl.downloads.stoppedToast"
-          )
-        );
+        // The row disappears either way; only the client-side removal needs
+        // a word, because that change is outside this page.
+        if (removing) toast(t("sdl.downloads.removedToast"));
         props.onDone();
       })
       .catch((error: unknown) =>
@@ -120,10 +107,7 @@ export function DeleteDialog(props: {
 
   return (
     <Modal show onHide={props.onClose} centered keyboard>
-      <ModalHeader
-        closeButton
-        closeLabel={nativeWord("actions.close", "Close")}
-      >
+      <ModalHeader closeButton closeLabel={tn("actions.close")}>
         <ModalTitle>{t("sdl.downloads.removeTitle")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
@@ -173,7 +157,7 @@ export function DeleteDialog(props: {
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" onClick={props.onClose}>
-          {nativeWord("actions.cancel", "Cancel")}
+          {tn("actions.cancel")}
         </Button>
         <Button variant="danger" disabled={busy} onClick={confirm}>
           {busy ? (
@@ -216,10 +200,7 @@ export function MoreDialog(props: {
 
   return (
     <Modal show onHide={props.onClose} centered keyboard>
-      <ModalHeader
-        closeButton
-        closeLabel={nativeWord("actions.close", "Close")}
-      >
+      <ModalHeader closeButton closeLabel={tn("actions.close")}>
         <ModalTitle>{t("sdl.downloads.moreTitle")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
@@ -261,7 +242,7 @@ export function MoreDialog(props: {
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" onClick={props.onClose}>
-          {nativeWord("actions.cancel", "Cancel")}
+          {tn("actions.cancel")}
         </Button>
         <Button variant="primary" disabled={busy || nothing} onClick={run}>
           {busy ? (
@@ -302,10 +283,7 @@ export function FilesDialog(props: {
 
   return (
     <Modal show onHide={props.onClose} centered size="lg" keyboard>
-      <ModalHeader
-        closeButton
-        closeLabel={nativeWord("actions.close", "Close")}
-      >
+      <ModalHeader closeButton closeLabel={tn("actions.close")}>
         <ModalTitle>{t("sdl.downloads.pickTitle")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
@@ -328,7 +306,7 @@ export function FilesDialog(props: {
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" onClick={props.onClose}>
-          {nativeWord("actions.cancel", "Cancel")}
+          {tn("actions.cancel")}
         </Button>
         <Button variant="primary" disabled={busy} onClick={run}>
           {busy ? (

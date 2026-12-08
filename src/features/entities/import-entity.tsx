@@ -23,11 +23,8 @@ import { React } from "@/ui/react";
 import { pageActions } from "../discover/context";
 
 const WARNING_REASONS: Record<string, string> = {
-  ambiguous_name: "sdl.downloads.warning.ambiguousName",
-  ambiguous_alias: "sdl.downloads.warning.ambiguousAlias",
   alias_collision: "sdl.downloads.warning.aliasCollision",
   name_exists: "sdl.downloads.warning.nameExists",
-  duplicate_alias: "sdl.downloads.warning.duplicateAlias",
 };
 
 /** Stash's own names for the three kinds the importer can skip. */

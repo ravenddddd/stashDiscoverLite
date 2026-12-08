@@ -33,9 +33,6 @@ const IMPORT_ERRORS: Record<string, string> = {
   "not configured": "sdl.downloads.note.error.notConfigured",
   claim_timeout: "sdl.downloads.note.error.claimTimeout",
   "movie gone": "dp.whisparr.movieGone",
-  // File-listing reasons (`downloads.files`), not import failures.
-  "download only": "sdl.downloads.note.error.downloadOnly",
-  "not done": "sdl.downloads.note.error.notDone",
 };
 
 /** Import failures only a manual pick can get past. */
@@ -74,11 +71,8 @@ interface ImportWarning {
 }
 
 const WARNING_REASONS: Record<string, string> = {
-  ambiguous_name: "sdl.downloads.warning.ambiguousName",
-  ambiguous_alias: "sdl.downloads.warning.ambiguousAlias",
   alias_collision: "sdl.downloads.warning.aliasCollision",
   name_exists: "sdl.downloads.warning.nameExists",
-  duplicate_alias: "sdl.downloads.warning.duplicateAlias",
 };
 
 /** Stash's own names for the three kinds the importer can skip. */

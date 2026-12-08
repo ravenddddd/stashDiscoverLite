@@ -141,25 +141,20 @@ export function Row(props: {
     setBusy(true);
     downloadAction(row.scene_key, action)
       .then(() => {
-        toast(
-          t(
-            action === "pause"
-              ? "sdl.downloads.pausedToast"
-              : "sdl.downloads.resumedToast"
-          )
-        );
+        // The row itself shows the new state (the icon and the paused mark);
+        // a toast would only repeat it.
         props.onChanged();
       })
       .catch((error: unknown) =>
         toast(
-          t(
-            action === "pause"
-              ? "sdl.downloads.pauseFailed"
-              : "sdl.downloads.resumeFailed",
-            {
-              message: pluginErrorMessage(error),
-            }
-          ),
+          t("sdl.general.failed", {
+            subject: t(
+              action === "pause"
+                ? "sdl.downloads.pause"
+                : "sdl.downloads.resume"
+            ),
+            message: pluginErrorMessage(error),
+          }),
           { variant: "danger" }
         )
       )
