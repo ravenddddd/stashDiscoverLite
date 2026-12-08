@@ -16,7 +16,6 @@ import {
   clearDownload,
   downloadAction,
   type DownloadFile,
-  type DownloadGroup,
   type DownloadPage,
   type DownloadRow,
   downloadsPage,
@@ -72,7 +71,6 @@ import {
   writeDownloadParams,
   type DownloadParams,
 } from "./address";
-import { DOWNLOAD_GROUPS } from "./status-groups";
 import { DownloadsToolbar, type DownloadSourceOption } from "./toolbar";
 
 const POLL_MS = 2500;
@@ -972,12 +970,6 @@ function FilesDialog(props: {
   );
 }
 
-function emptyCounts(): Record<DownloadGroup, number> {
-  return Object.fromEntries(
-    DOWNLOAD_GROUPS.map((group) => [group, 0])
-  ) as Record<DownloadGroup, number>;
-}
-
 export function DownloadsView(): unknown {
   const [data, setData] = React.useState<DownloadPage | null>(null);
   const [deleting, setDeleting] = React.useState<DownloadRow | null>(null);
@@ -1015,12 +1007,7 @@ export function DownloadsView(): unknown {
       })
       .catch(() => {
         if (id === request.current) {
-          setData({
-            rows: [],
-            total: 0,
-            counts: emptyCounts(),
-            downloaders: [],
-          });
+          setData({ rows: [], total: 0, downloaders: [] });
         }
       });
   }, [params]);

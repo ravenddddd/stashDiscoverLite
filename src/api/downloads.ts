@@ -108,7 +108,6 @@ export async function listDownloads(
 export interface DownloadPage {
   rows: DownloadRow[];
   total: number;
-  counts: Record<DownloadGroup, number>;
   downloaders: string[];
 }
 
@@ -130,7 +129,6 @@ export async function downloadsPage(
   const result = await runPluginOp<{
     downloads?: DownloadRow[];
     total?: number;
-    counts?: Record<string, number>;
     downloaders?: string[];
   }>({
     mode: "store",
@@ -149,7 +147,6 @@ export async function downloadsPage(
   return {
     rows: Array.isArray(result?.downloads) ? result.downloads : [],
     total: Number(result?.total) || 0,
-    counts: (result?.counts ?? {}) as Record<DownloadGroup, number>,
     downloaders: Array.isArray(result?.downloaders) ? result.downloaders : [],
   };
 }

@@ -36,7 +36,7 @@ def _warnings_count(row):
 
 
 def _group(row):
-    """The row's colour group, for the filter and its counts.
+    """The row's colour group, for the filter and the badge.
 
     The page's badge text stays finer grained (awaiting import, conflict, …);
     the colour is the group's, so a filter and the badges it keeps always
@@ -118,10 +118,10 @@ def list_rows(conn, payload, plugin_dir=None):
 
     `scene_keys` is the push lock's read: those rows come back whole. Without
     it the page's own query applies: a search over title/scene title/code, a
-    source endpoint, a downloader provider, status groups (counts are taken
-    before that filter), a sort and a page. The distinct providers ride along
-    for the toolbar's downloader menu. Only the page rows get the catalog join
-    unless the search or title sort needs the scene fields first.
+    source endpoint, a downloader provider, status groups, a sort and a page.
+    The distinct providers ride along for the toolbar's downloader menu. Only
+    the page rows get the catalog join unless the search or title sort needs
+    the scene fields first.
     """
     payload = payload if isinstance(payload, dict) else {}
     scene_keys = payload.get("scene_keys")
@@ -153,9 +153,6 @@ def list_rows(conn, payload, plugin_dir=None):
         if query:
             rows = [row for row in rows if query in _search_text(row)]
 
-    counts = {group: 0 for group in GROUPS}
-    for row in rows:
-        counts[row["group"]] += 1
     downloaders = sorted(
         {
             str(row.get("provider") or "").lower()
@@ -194,7 +191,6 @@ def list_rows(conn, payload, plugin_dir=None):
     return {
         "downloads": rows,
         "total": total,
-        "counts": counts,
         "downloaders": downloaders,
     }
 

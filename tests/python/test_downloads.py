@@ -519,7 +519,7 @@ class LedgerListingTest(unittest.TestCase):
         self.conn.commit()
         return key
 
-    def test_each_row_carries_its_group_and_counts(self):
+    def test_each_row_carries_its_group(self):
         self.seed("a", status="downloading", title="A")
         self.seed("b", status="imported", title="B")
         self.seed("c", status="done", error="no match", title="C")
@@ -528,12 +528,9 @@ class LedgerListingTest(unittest.TestCase):
             [row["group"] for row in result["downloads"]],
             ["active", "completed", "attention"],
         )
-        self.assertEqual(result["counts"]["active"], 1)
-        self.assertEqual(result["counts"]["attention"], 1)
-        self.assertEqual(result["counts"]["error"], 0)
         self.assertEqual(result["total"], 3)
 
-    def test_status_filter_keeps_the_counts_before_it(self):
+    def test_status_filter_keeps_only_matching_rows(self):
         self.seed("a", status="downloading", title="A")
         self.seed("b", status="done", error="no match", title="B")
         result = downloads_ops.list_rows(
@@ -541,8 +538,6 @@ class LedgerListingTest(unittest.TestCase):
         )
         self.assertEqual([row["title"] for row in result["downloads"]], ["B"])
         self.assertEqual(result["total"], 1)
-        self.assertEqual(result["counts"]["active"], 1)
-        self.assertEqual(result["counts"]["attention"], 1)
 
     def test_search_matches_title_scene_title_and_code(self):
         self.seed("a", title="Release A", code="ABC-123")

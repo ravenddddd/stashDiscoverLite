@@ -18,7 +18,7 @@ const api = vi.hoisted(() => ({
   rows: [] as unknown[],
   files: { files: [] as unknown[], error: "" },
   page: vi.fn((..._args: unknown[]) =>
-    Promise.resolve({ rows: [] as unknown[], total: 0, counts: {} })
+    Promise.resolve({ rows: [] as unknown[], total: 0 })
   ),
   clear: vi.fn((..._args: unknown[]) => Promise.resolve(1)),
   action: vi.fn((..._args: unknown[]) => Promise.resolve()),
@@ -131,7 +131,7 @@ beforeEach(() => {
   api.rows = [];
   api.files = { files: [] as unknown[], error: "" };
   api.page.mockImplementation(() =>
-    Promise.resolve({ rows: api.rows, total: api.rows.length, counts: {} })
+    Promise.resolve({ rows: api.rows, total: api.rows.length })
   );
   api.clear.mockClear();
   api.action.mockClear();
@@ -545,7 +545,6 @@ describe("the downloads view", () => {
       Promise.resolve({
         rows: api.rows,
         total: 41,
-        counts: { active: 1 },
       })
     );
     const container = await mount();
