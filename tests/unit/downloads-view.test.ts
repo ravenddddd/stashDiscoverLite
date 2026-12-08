@@ -526,6 +526,40 @@ describe("the downloads view", () => {
     });
   });
 
+  it("skips the beat while the tab is hidden and reads on return", async () => {
+    vi.useFakeTimers();
+    const hidden = document.hidden;
+    try {
+      await mount();
+      const calls = api.page.mock.calls.length;
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value: true,
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(7500);
+        await Promise.resolve();
+      });
+      expect(api.page).toHaveBeenCalledTimes(calls);
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value: false,
+      });
+      await act(async () => {
+        document.dispatchEvent(new window.Event("visibilitychange"));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(api.page).toHaveBeenCalledTimes(calls + 1);
+    } finally {
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        value: hidden,
+      });
+      vi.useRealTimers();
+    }
+  });
+
   it("names a source the settings no longer list", async () => {
     window.history.replaceState(
       null,

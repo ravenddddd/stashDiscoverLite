@@ -1014,8 +1014,20 @@ export function DownloadsView(): unknown {
 
   React.useEffect(() => {
     load();
-    const timer = window.setInterval(load, POLL_MS);
-    return () => window.clearInterval(timer);
+    // A hidden tab has no reader to show the ledger to; the browser would
+    // throttle the beat anyway. Skipping it keeps the checks honest, and
+    // coming back refreshes once immediately instead of waiting a tick.
+    const timer = window.setInterval(() => {
+      if (!document.hidden) load();
+    }, POLL_MS);
+    const onVisible = (): void => {
+      if (!document.hidden) load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [load]);
 
   React.useEffect(() => {
