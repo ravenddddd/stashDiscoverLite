@@ -2044,43 +2044,35 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 /* The downloads view: rows read from the plugin's ledger (the heartbeat
    refreshes them; the page never asks a downloader). Surfaces and separators
    come from currentColor, like the rest of the page, so a theme follows. */
-.sdl-dl {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 4px;
-}
-/* The row is one independent card; the whole card opens the scene, so it is a
-   pointer target without a hover repaint. Surfaces follow the theme. */
-.sdl-dl-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
+/* The downloads view: one card per ledger row. The surface (background,
+   radius, ring) is Bootstrap's `.card`; this block is the layout and pieces. */
 .sdl-dl-row {
   display: flex;
+  flex-direction: row;
   align-items: stretch;
   gap: 16px;
   padding: 14px 16px;
-  border-radius: 8px;
-  background: var(--sdl-card-2);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
   cursor: pointer;
 }
+
+/* A fixed 16:9 cover. `min-height: 0` keeps a themed image rule from
+   stretching the flex item; the box is a link once imported, a button before. */
 .sdl-dl-cover {
-  flex: 0 0 auto;
-  width: 176px;
-  aspect-ratio: 16 / 9;
-  border-radius: 6px;
-  overflow: hidden;
-  background: rgba(138, 155, 168, 0.18);
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.95;
   align-self: center;
+  flex: 0 0 auto;
+  width: 176px;
+  height: 99px;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  opacity: 0.95;
 }
 .sdl-dl-cover img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -2088,12 +2080,31 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 .sdl-dl-cover svg {
   opacity: 0.45;
 }
+a.sdl-dl-cover,
+button.sdl-dl-cover {
+  color: inherit;
+  text-decoration: none;
+}
+button.sdl-dl-cover {
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* The text column: the title and chips block, then the status line. */
 .sdl-dl-main {
-  flex: 1 1 auto;
-  min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 8px;
+}
+.sdl-dl-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 8px;
 }
 .sdl-dl-title-row {
   display: flex;
@@ -2103,53 +2114,40 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 }
 .sdl-dl-title {
   font-weight: 600;
-  font-size: 15px;
-  color: inherit;
+  font-size: 1.2rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
-  text-align: left;
-}
-a.sdl-dl-cover {
-  color: inherit;
-  text-decoration: none;
-}
-button.sdl-dl-cover {
-  border: 0;
-  padding: 0;
-  color: inherit;
-  cursor: pointer;
 }
 .sdl-dl-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 4px;
 }
 .sdl-dl-chip {
   display: inline-block;
   padding: 0 6px;
   border-radius: 4px;
-  font-size: 11px;
-  line-height: 18px;
+  font-size: 0.9rem;
+  line-height: 1.6;
   white-space: nowrap;
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, currentColor 9%, transparent);
 }
-.sdl-dl-chip-link {
+.sdl-dl-chip-link,
+.sdl-dl-chip-link:hover,
+.sdl-dl-chip-link:focus {
   color: inherit;
   text-decoration: none;
-  cursor: pointer;
 }
-.sdl-dl-chip-link:hover {
-  text-decoration: underline;
+.sdl-dl-chip-link {
+  cursor: pointer;
 }
 .sdl-dl-line {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 10px;
 }
 .sdl-dl-bar {
   width: min(280px, 40vw);
@@ -2158,13 +2156,16 @@ button.sdl-dl-cover {
 }
 .sdl-dl-speed,
 .sdl-dl-note {
-  font-size: 12.5px;
+  font-size: 0.9rem;
   opacity: 0.8;
 }
 .sdl-dl-tip {
   cursor: help;
   border-bottom: 1px dotted currentColor;
 }
+
+/* The right side. The action column reserves three default buttons, so the
+   time sits at the same x on every row. */
 .sdl-dl-aside {
   display: flex;
   align-items: center;
@@ -2172,29 +2173,35 @@ button.sdl-dl-cover {
   flex: 0 0 auto;
 }
 .sdl-dl-time {
-  font-size: 12.5px;
+  font-size: 0.9rem;
   opacity: 0.7;
   white-space: nowrap;
 }
 .sdl-dl-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 6px;
   flex: 0 0 auto;
-  min-width: 108px;
-  justify-content: flex-end;
+  min-width: 9.75rem;
 }
-.sdl-dl-button {
+
+/* Dialog helpers: an option's label and the info tooltip beside it. */
+.sdl-dl-option {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: 32px;
+  gap: 6px;
 }
-.sdl-dl-dialog-note {
-  font-size: 12px;
-  opacity: 0.75;
-  margin: 4px 0 8px;
+.sdl-dl-info {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.9rem;
+  opacity: 0.7;
+  cursor: help;
 }
+
+/* Narrow screens: the cover stays beside the title block; the status line and
+   the footer each take a full row. */
 @media (max-width: 640px) {
   .sdl-dl-row {
     flex-wrap: wrap;
@@ -2204,18 +2211,23 @@ button.sdl-dl-cover {
   }
   .sdl-dl-cover {
     width: 96px;
+    height: 54px;
   }
   .sdl-dl-main {
+    display: contents;
+  }
+  .sdl-dl-text {
     flex: 1 1 0;
-    min-width: 0;
+  }
+  .sdl-dl-line {
+    flex: 1 1 100%;
   }
   .sdl-dl-title {
-    white-space: normal;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
-    overflow: hidden;
-    font-size: 14px;
+    white-space: normal;
+    font-size: 1rem;
   }
   .sdl-dl-bar {
     width: 100%;
@@ -2223,22 +2235,15 @@ button.sdl-dl-cover {
   }
   .sdl-dl-aside {
     flex: 1 1 100%;
-    margin-top: 8px;
-    padding-top: 9px;
-    border-top: 1px solid var(--sdl-line);
     justify-content: space-between;
   }
   .sdl-dl-actions {
     min-width: 0;
   }
-  .sdl-dl-actions .sdl-dl-button {
-    min-height: 36px;
-    min-width: 36px;
-  }
 }
 .sdl-dl-empty {
   padding: 18px 4px;
-  font-size: 13px;
+  font-size: 1rem;
   opacity: 0.8;
 }
 

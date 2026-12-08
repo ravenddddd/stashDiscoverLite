@@ -41,6 +41,7 @@ import {
   Button,
   FormCheck,
   faArrowUpRightFromSquare,
+  faCircleInfo,
   faEllipsis,
   faImage,
   faMagnifyingGlass,
@@ -302,6 +303,27 @@ function canPickFile(row: DownloadRow): boolean {
   );
 }
 
+/** A short explanation kept behind a tooltip, not printed into the dialog. */
+function HintIcon(props: { label: string }): unknown {
+  return (
+    <Tip label={props.label}>
+      <span className="sdl-dl-info" tabIndex={0} aria-label={props.label}>
+        <Icon icon={faCircleInfo} />
+      </span>
+    </Tip>
+  );
+}
+
+function OptionLabel(props: { text: string; hint?: string }): unknown {
+  if (!props.hint) return <>{props.text}</>;
+  return (
+    <span className="sdl-dl-option">
+      {props.text}
+      <HintIcon label={props.hint} />
+    </span>
+  );
+}
+
 /**
  * A word Stash's own catalog carries, or the English fallback when the host
  * does not expose react-intl (`tn` answers with the id in that case).
@@ -321,9 +343,7 @@ function IconButton(props: {
   return (
     <Tip label={props.title}>
       <Button
-        size="sm"
         variant="secondary"
-        className="sdl-dl-button"
         aria-label={props.title}
         disabled={props.disabled || props.busy}
         onClick={props.onClick}
@@ -471,7 +491,7 @@ function Row(props: {
     (row.metadata_at === 0 || row.generate_at === 0);
 
   return (
-    <div className="sdl-dl-row" onClick={onCardClick}>
+    <div className="sdl-dl-row card" onClick={onCardClick}>
       {importedLink ? (
         <a
           className="sdl-dl-cover"
@@ -507,34 +527,36 @@ function Row(props: {
         </button>
       )}
       <div className="sdl-dl-main">
-        <div className="sdl-dl-title-row">
-          <div className="sdl-dl-title">{titleContent}</div>
-          {qualityText(row.quality) ? (
-            <span className="sdl-dl-chip">{qualityText(row.quality)}</span>
-          ) : null}
-        </div>
-        <div className="sdl-dl-meta">
-          {home ? (
-            <a
-              className="sdl-dl-chip sdl-dl-chip-link"
-              href={home}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={t("dp.dl.openProvider", {
-                provider: providerName(row.provider),
-              })}
-              onClick={(event: { stopPropagation(): void }) =>
-                event.stopPropagation()
-              }
-            >
-              {providerName(row.provider)}
-            </a>
-          ) : (
-            <span className="sdl-dl-chip">{providerName(row.provider)}</span>
-          )}
-          {row.indexer ? (
-            <span className="sdl-dl-chip">{row.indexer}</span>
-          ) : null}
+        <div className="sdl-dl-text">
+          <div className="sdl-dl-title-row">
+            <div className="sdl-dl-title">{titleContent}</div>
+            {qualityText(row.quality) ? (
+              <span className="sdl-dl-chip">{qualityText(row.quality)}</span>
+            ) : null}
+          </div>
+          <div className="sdl-dl-meta">
+            {home ? (
+              <a
+                className="sdl-dl-chip sdl-dl-chip-link"
+                href={home}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={t("dp.dl.openProvider", {
+                  provider: providerName(row.provider),
+                })}
+                onClick={(event: { stopPropagation(): void }) =>
+                  event.stopPropagation()
+                }
+              >
+                {providerName(row.provider)}
+              </a>
+            ) : (
+              <span className="sdl-dl-chip">{providerName(row.provider)}</span>
+            )}
+            {row.indexer ? (
+              <span className="sdl-dl-chip">{row.indexer}</span>
+            ) : null}
+          </div>
         </div>
         <div className="sdl-dl-line">
           <Badge variant={badge.variant}>{badge.text}</Badge>
@@ -727,7 +749,8 @@ function DeleteDialog(props: {
           {t("dp.dl.removeBody", {
             provider: providerName(row.provider),
             title: rowTitle(row),
-          })}
+          })}{" "}
+          <HintIcon label={t("dp.dl.removeLocalNote")} />
         </p>
         <FormCheck
           id={`${id}-remove`}
@@ -735,29 +758,36 @@ function DeleteDialog(props: {
           checked={remove}
           disabled={!canRemove}
           onChange={() => setRemove(!remove)}
-          label={t("dp.dl.removeFrom", {
-            provider: providerName(row.provider),
-          })}
+          label={
+            <OptionLabel
+              text={t("dp.dl.removeFrom", {
+                provider: providerName(row.provider),
+              })}
+              hint={canRemove ? undefined : reason}
+            />
+          }
         />
-        {reason ? <p className="sdl-dl-dialog-note">{reason}</p> : null}
         <FormCheck
           id={`${id}-files`}
           type="checkbox"
           checked={files}
           disabled={!canFiles}
           onChange={() => setFiles(!files)}
-          label={t("dp.dl.removeFiles")}
+          label={
+            <OptionLabel
+              text={t("dp.dl.removeFiles")}
+              hint={
+                canFiles
+                  ? undefined
+                  : canRemove && !remove
+                    ? t("dp.dl.removeFileFirst")
+                    : row.status === "imported"
+                      ? t("dp.dl.removeImportedFiles")
+                      : reason
+              }
+            />
+          }
         />
-        {!canFiles ? (
-          <p className="sdl-dl-dialog-note">
-            {canRemove && !remove
-              ? t("dp.dl.removeFileFirst")
-              : row.status === "imported"
-                ? t("dp.dl.removeImportedFiles")
-                : reason}
-          </p>
-        ) : null}
-        <p className="sdl-dl-dialog-note">{t("dp.dl.removeLocalNote")}</p>
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" onClick={props.onClose}>
@@ -818,26 +848,34 @@ function MoreDialog(props: {
           checked={metadataDone ? true : metadata}
           disabled={metadataDone}
           onChange={() => setMetadata(!metadata)}
-          label={t("dp.dl.moreMetadata")}
+          label={
+            <OptionLabel
+              text={t("dp.dl.moreMetadata")}
+              hint={
+                metadataDone
+                  ? t("dp.dl.moreDoneMetadata")
+                  : t("dp.dl.moreMetadataHint")
+              }
+            />
+          }
         />
-        <p className="sdl-dl-dialog-note">
-          {metadataDone
-            ? t("dp.dl.moreDoneMetadata")
-            : t("dp.dl.moreMetadataHint")}
-        </p>
         <FormCheck
           id={`${id}-generate`}
           type="checkbox"
           checked={generateDone ? true : generate}
           disabled={generateDone}
           onChange={() => setGenerate(!generate)}
-          label={t("dp.dl.moreGenerate")}
+          label={
+            <OptionLabel
+              text={t("dp.dl.moreGenerate")}
+              hint={
+                generateDone
+                  ? t("dp.dl.moreDoneGenerate")
+                  : t("dp.dl.moreGenerateHint")
+              }
+            />
+          }
         />
-        <p className="sdl-dl-dialog-note">
-          {generateDone
-            ? t("dp.dl.moreDoneGenerate")
-            : t("dp.dl.moreGenerateHint")}
-        </p>
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" onClick={props.onClose}>
@@ -955,13 +993,13 @@ export function DownloadsView(): unknown {
   const all = rows ?? [];
 
   return (
-    <div className="sdl-dl">
+    <div>
       {rows === null ? (
         <LoadingIndicator />
       ) : all.length === 0 ? (
         <div className="sdl-dl-empty">{t("dp.dl.empty")}</div>
       ) : (
-        <div className="sdl-dl-card">
+        <div>
           {all.map((row) => (
             <Row
               key={row.scene_key}
