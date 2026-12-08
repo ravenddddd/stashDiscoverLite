@@ -4,6 +4,7 @@ import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
   readDownloadParams,
+  sceneDownloadsPath,
   writeDownloadParams,
 } from "@/features/downloads/address";
 
@@ -62,6 +63,12 @@ describe("the downloads address", () => {
 
   it("caps the page size at the backend's slice", () => {
     expect(readDownloadParams("?per=5000").per).toBe(MAX_PAGE_SIZE);
+  });
+
+  it("narrows the downloads page to one scene by source and id", () => {
+    expect(sceneDownloadsPath("https://box.test/graphql", "scene-1")).toBe(
+      "/plugins/stashDiscoverLite/downloads?source=https%3A%2F%2Fbox.test%2Fgraphql&q=scene-1"
+    );
   });
 
   it("writes non-defaults and removes the rest", () => {

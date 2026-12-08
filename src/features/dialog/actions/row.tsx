@@ -11,7 +11,8 @@
  */
 import { isOwnedScene } from "@/data/scenes";
 import { React } from "@/ui/react";
-import { dialogState } from "../dialog-state";
+import { dialogSceneRef, dialogState } from "../dialog-state";
+import { useDownloadLock } from "../search/use-download-lock";
 import { IgnoreButton, WantButton } from "./decision-action";
 import { useLocalScenes } from "./local-scenes";
 import { OpenLocalScene } from "./local-scene-action";
@@ -26,6 +27,10 @@ export function SceneActions(): unknown {
   // An owned scene is a library fact: the acquisition half of the row has
   // nothing to do, and the way out is Stash's own page.
   const owned = isOwnedScene(dialogState.item);
+  // An owned scene keeps the search only while it still has a download row:
+  // the resources pushed from here stay reachable after the import.
+  const { download } = useDownloadLock(dialogSceneRef());
+  const acquirable = !owned || !!download;
   const { scenes } = useLocalScenes(owned ? dialogState.item : null);
   // Called even for owned scenes: the provider switch clears `indexerDown`
   // from here, whether or not the button ends up drawn.
@@ -34,7 +39,7 @@ export function SceneActions(): unknown {
   return (
     <div className="sdl-dialog-acts">
       <RefreshAction />
-      {!owned && searchable ? <SearchAction /> : null}
+      {acquirable && searchable ? <SearchAction /> : null}
       <WhisparrAction />
       {owned ? <OpenLocalScene scenes={scenes} /> : null}
       {owned ? null : (

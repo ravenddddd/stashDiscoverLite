@@ -27,6 +27,14 @@ vi.mock("@/features/dialog/actions/local-scenes", () => ({
   }),
 }));
 
+const listDownloads = vi.hoisted(() =>
+  vi.fn(() => Promise.resolve([] as unknown[]))
+);
+vi.mock("@/api/downloads", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/downloads")>()),
+  listDownloads,
+}));
+
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
@@ -67,6 +75,7 @@ function button(selector: string): HTMLButtonElement {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  listDownloads.mockResolvedValue([]);
   vi.useFakeTimers();
   dialogState.item = null;
   (
@@ -231,6 +240,38 @@ describe("the scene action row", () => {
     expect(document.querySelector(".sdl-want-btn")).toBeNull();
     expect(document.querySelector(".sdl-ban-btn")).toBeNull();
     expect(document.querySelector(".sdl-open-stash-btn")).not.toBeNull();
+  });
+
+  it("keeps the search button on an owned scene that has a download row", async () => {
+    cleanup();
+    dialogState.item = {
+      state: "owned",
+      endpoint: "https://javstash.org/graphql",
+      scene: { id: "s1" },
+    };
+    listDownloads.mockResolvedValue([
+      { provider: "qbittorrent", status: "imported" },
+    ]);
+    await act(async () => {
+      render(React.createElement(SceneActions));
+      await Promise.resolve();
+    });
+    // The resources pushed from here stay reachable after the import.
+    expect(document.querySelector(".sdl-dp-bico")).not.toBeNull();
+  });
+
+  it("hides the search button on an owned scene without a row", async () => {
+    cleanup();
+    dialogState.item = {
+      state: "owned",
+      endpoint: "https://javstash.org/graphql",
+      scene: { id: "s1" },
+    };
+    await act(async () => {
+      render(React.createElement(SceneActions));
+      await Promise.resolve();
+    });
+    expect(document.querySelector(".sdl-dp-bico")).toBeNull();
   });
 
   it("disarms without confirming after four seconds", () => {

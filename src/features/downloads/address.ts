@@ -6,6 +6,7 @@
  * shareable and survives a reload without adding history entries. Leaving the
  * view drops them, which is what the Discover address does for its own views.
  */
+import { DISCOVER_PATH } from "@/constants";
 import { isDownloadGroup, type DownloadGroup } from "./status-groups";
 
 export type DownloadSort = "date" | "title" | "status";
@@ -39,6 +40,17 @@ const KEYS = [
 
 export function defaultDirFor(sort: DownloadSort): "asc" | "desc" {
   return sort === "date" ? "desc" : "asc";
+}
+
+/**
+ * The downloads page narrowed to one scene, through the toolbar's own search.
+ *
+ * The scene id is the term: titles repeat, ids do not. Both parameters are
+ * the controls the reader can clear to widen the list again.
+ */
+export function sceneDownloadsPath(endpoint: string, sceneId: string): string {
+  const search = new URLSearchParams({ source: endpoint, q: sceneId });
+  return `${DISCOVER_PATH}/downloads?${search.toString()}`;
 }
 
 function intParam(raw: string | null, fallback: number, max: number): number {

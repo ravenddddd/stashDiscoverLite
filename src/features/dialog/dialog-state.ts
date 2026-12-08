@@ -40,6 +40,17 @@ export const dialogState: {
   detail: null,
 };
 
+/** The scene identity the download ledger keys by, from the open item. */
+export function dialogSceneRef(): { endpoint: string; sceneId: string } | null {
+  const item = dialogState.item as {
+    endpoint?: unknown;
+    scene?: { id?: unknown };
+  } | null;
+  const endpoint = String(item?.endpoint ?? "");
+  const sceneId = String(item?.scene?.id ?? "");
+  return endpoint && sceneId ? { endpoint, sceneId } : null;
+}
+
 /**
  * The dialog's scrolling body, while it is mounted.
  *

@@ -975,6 +975,25 @@ describe("the push lock", () => {
     expect(push).toBeUndefined();
   });
 
+  it("keeps the locked link on a completed download", async () => {
+    mockOps({
+      store: () => ({
+        downloads: [
+          { scene_key: "https://box.test/graphql:s1", status: "imported" },
+        ],
+      }),
+      search: () => ({ results: [result], count: 1, query: "SSIS-001" }),
+    });
+
+    await startSearch(sceneItem, { code: "SSIS-001", title: "A title" });
+    await settle();
+
+    const locked = document.querySelector(".sdl-push-locked");
+    expect(locked).not.toBeNull();
+    expect(locked?.getAttribute("aria-label")).toBe("Done");
+    expect(locked?.querySelector(".spinner-border")).toBeNull();
+  });
+
   it("still pushes from a failed download", async () => {
     mockOps({
       store: () => ({

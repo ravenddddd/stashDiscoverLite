@@ -13,10 +13,10 @@
 import { listDownloads, sceneKeyOf, startImport } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrPush, type WhisparrPushOverrides } from "@/api/whisparr";
-import { DISCOVER_PATH } from "@/constants";
 import { downloadStatusKey } from "@/config/download-status";
 import { isStashDbScene, whisparrReady } from "@/config/whisparr";
 import { isOwnedScene } from "@/data/scenes";
+import { sceneDownloadsPath } from "@/features/downloads/address";
 import { appUrl } from "@/lib/url";
 import { t } from "@/lib/i18n";
 import { Button } from "@/native/stash";
@@ -141,12 +141,9 @@ export function WhisparrAction(): unknown {
   };
   // The row keeps its own page: the downloads list, narrowed by the same
   // search and source the toolbar shows, so the reader can widen it again.
-  // The scene id is the search term — titles repeat, ids do not.
-  const query = new URLSearchParams({
-    source: scene.endpoint,
-    q: scene.sceneId,
-  });
-  const downloadsUrl = appUrl(`${DISCOVER_PATH}/downloads?${query.toString()}`);
+  const downloadsUrl = appUrl(
+    sceneDownloadsPath(scene.endpoint, scene.sceneId)
+  );
 
   const percent = Math.round(Number(row?.progress ?? 0) * 100);
   const phase = owned ? "status" : phaseOf(row);

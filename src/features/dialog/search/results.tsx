@@ -13,6 +13,7 @@ import { type DownloadRow } from "@/api/downloads";
 import { DISCOVER_PATH } from "@/constants";
 import { downloadStatusKey, isActiveDownload } from "@/config/download-status";
 import { type DownloadProfile } from "@/config/download-profiles";
+import { sceneDownloadsPath } from "@/features/downloads/address";
 import { relativeAge } from "@/lib/dates";
 import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
@@ -21,6 +22,7 @@ import {
   Button,
   Icon,
   Spinner,
+  faCheckCircle,
   faDownload,
   faLink,
 } from "@/native/stash";
@@ -151,9 +153,14 @@ function PushButton(props: {
   // the source link keep working. The status becomes a button to the downloads
   // page; it spins while the download or import is actually running.
   if (props.download && !RETRYABLE_DOWNLOAD.has(props.download.status)) {
-    const status = props.download.status;
+    const row = props.download;
+    const status = row.status;
     const locked = t(downloadStatusKey(status));
     const busy = isActiveDownload(status);
+    // A download-only policy is final at `done`; an importing one finishes at
+    // `imported`. Either way the icon says the resource is in hand.
+    const completed =
+      status === "imported" || (status === "done" && !row.import_enabled);
     return (
       <Tip label={locked}>
         <Button
@@ -162,12 +169,22 @@ function PushButton(props: {
           className="sdl-push-locked"
           aria-label={locked}
           onClick={() => {
-            // The downloads view is its own page; the dialog goes with it.
-            window.location.assign(appUrl(`${DISCOVER_PATH}/downloads`));
+            // The downloads view is its own page; the dialog goes with it,
+            // narrowed to this scene by the toolbar's own search.
+            const scene = props.scene;
+            window.location.assign(
+              appUrl(
+                scene
+                  ? sceneDownloadsPath(scene.endpoint, scene.sceneId)
+                  : `${DISCOVER_PATH}/downloads`
+              )
+            );
           }}
         >
           {busy ? (
             <Spinner animation="border" size="sm" role="status" />
+          ) : completed ? (
+            <Icon icon={faCheckCircle} />
           ) : (
             <Icon icon={faDownload} />
           )}

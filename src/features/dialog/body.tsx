@@ -11,15 +11,19 @@ import { isOwnedScene } from "@/data/scenes";
 // what puts `React` in scope, but Biome only sees it as unused.
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
-import { dialogState } from "./dialog-state";
+import { dialogSceneRef, dialogState } from "./dialog-state";
 import { SceneCarousel } from "./carousel/carousel";
 import { DialogDetails } from "./details/block";
 import { SearchPanel } from "./search/panel";
+import { useDownloadLock } from "./search/use-download-lock";
 
 export function SceneDialogBody(): unknown {
-  // An owned scene has nothing to acquire; the search panel stays out of the
-  // dialog entirely, the same way its action button does.
+  // An owned scene has nothing left to acquire, so its search panel stays
+  // out — unless a download row exists, which is what keeps the resources
+  // that were pushed from here visible after the import.
+  const { download } = useDownloadLock(dialogSceneRef());
   const owned = isOwnedScene(dialogState.item);
+  const acquirable = !owned || !!download;
   return (
     <>
       <div className="sdl-dialog-section" style={{ padding: "0" }}>
@@ -28,11 +32,11 @@ export function SceneDialogBody(): unknown {
       <div className="sdl-dialog-section">
         <DialogDetails />
       </div>
-      {owned ? null : (
+      {acquirable ? (
         <div className="sdl-dialog-section" data-sdl-search="">
           <SearchPanel />
         </div>
-      )}
+      ) : null}
     </>
   );
 }
