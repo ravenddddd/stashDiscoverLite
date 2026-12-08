@@ -281,7 +281,6 @@ export function FilesDialog(props: {
     setBusy(true);
     pickFile(props.row.scene_key, file.path)
       .then(() => {
-        toast(t("sdl.downloads.pickStarted"));
         props.onDone();
       })
       .catch((error: unknown) =>
@@ -293,10 +292,10 @@ export function FilesDialog(props: {
   return (
     <Modal show onHide={props.onClose} centered size="lg" keyboard>
       <ModalHeader closeButton closeLabel={tn("actions.close")}>
-        <ModalTitle>{t("sdl.downloads.pickTitle")}</ModalTitle>
+        <ModalTitle>{t("sdl.downloads.action.import.title")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <p>{t("sdl.downloads.pickHint")}</p>
+        <p>{t("sdl.downloads.action.import.hint")}</p>
         {props.files.map((file, index) => (
           <FormCheck
             key={file.path}
@@ -321,7 +320,7 @@ export function FilesDialog(props: {
           {busy ? (
             <Spinner animation="border" size="sm" role="status" />
           ) : (
-            t("sdl.downloads.pickConfirm")
+            tn("actions.apply")
           )}
         </Button>
       </ModalFooter>

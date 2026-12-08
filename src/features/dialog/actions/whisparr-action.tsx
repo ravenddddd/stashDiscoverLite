@@ -107,12 +107,12 @@ export function WhisparrAction(): unknown {
 
   const status = String(row?.status ?? "");
   /** Runs one ledger-backed action and reports it the same way. */
-  const run = (request: () => Promise<unknown>, done: string): void => {
+  const run = (request: () => Promise<unknown>, done?: string): void => {
     if (busy) return;
     setBusy(true);
     request()
       .then(() => {
-        toast(t(done));
+        if (done) toast(t(done));
         load();
       })
       .catch((error: unknown) =>
@@ -134,7 +134,7 @@ export function WhisparrAction(): unknown {
   };
   const importNow = (): void => {
     if (!sceneKey) return;
-    run(() => startImport(sceneKey), "sdl.downloads.importStarted");
+    run(() => startImport(sceneKey));
   };
 
   const percent = Math.round(Number(row?.progress ?? 0) * 100);

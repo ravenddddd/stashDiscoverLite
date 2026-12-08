@@ -259,7 +259,7 @@ describe("the downloads view", () => {
     );
     const tip = container.querySelector(".sdl-dl-tip");
     expect(tip?.getAttribute("title")).toContain("ハイビジョン");
-    expect(tip?.getAttribute("title")).toContain("Performer A");
+    expect(tip?.getAttribute("title")).toContain("A was skipped");
   });
 
   it("shows a single conflict inline", async () => {
@@ -281,7 +281,7 @@ describe("the downloads view", () => {
     api.rows = [row({ status: "done" })];
     const container = await mount();
     await act(async () => {
-      button(container, "Scan now")?.click();
+      button(container, "Import")?.click();
       await Promise.resolve();
       await Promise.resolve();
     });
@@ -294,7 +294,7 @@ describe("the downloads view", () => {
     expect(container.textContent).toContain(
       "Download finished; this policy downloads only"
     );
-    expect(button(container, "Scan now")).toBeNull();
+    expect(button(container, "Import")).toBeNull();
   });
 
   it("links the cover to Stash once imported, and the card opens the dialog", async () => {
@@ -367,12 +367,12 @@ describe("the downloads view", () => {
     };
     const container = await mount();
     await act(async () => {
-      button(container, "Scan now")?.click();
+      button(container, "Import")?.click();
       await Promise.resolve();
       await Promise.resolve();
     });
     expect(api.listFiles).toHaveBeenCalledWith(KEY);
-    const run = byText(document, "Scan this file");
+    const run = byText(document, tn("actions.apply"));
     await act(async () => {
       run?.click();
       await Promise.resolve();
@@ -389,11 +389,11 @@ describe("the downloads view", () => {
     };
     const container = await mount();
     await act(async () => {
-      button(container, "Scan now")?.click();
+      button(container, "Import")?.click();
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(byText(document, "Scan this file")).toBeNull();
+    expect(byText(document, tn("actions.apply"))).toBeNull();
     expect(api.pickFile).toHaveBeenCalledWith(KEY, "A.mp4");
   });
 

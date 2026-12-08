@@ -39,6 +39,11 @@ import { ImportIdentifySetting } from "@/features/settings/import/import-identif
  */
 const NATIVE: Record<string, string> = {
   "actions.use_default": "Use default",
+  "actions.merge": "Merge",
+  "actions.overwrite": "Overwrite",
+  "actions.ignore": "Ignore",
+  true: "True",
+  false: "False",
 };
 
 const ENDPOINT = "https://stashdb.org/graphql";
@@ -159,13 +164,13 @@ describe("the import options dialog", () => {
     expect(rows()).toHaveLength(11);
     // Stash's server defaults: merge, and no creation for the creatable fields.
     expect(rows()[0]?.children[1]?.textContent).toBe("Merge");
-    expect(rows()[7]?.children[2]?.textContent).toBe("No");
+    expect(rows()[7]?.children[2]?.textContent).toBe("False");
     // All six genders, the cover on and the organized flag off, as text.
     const genders = optionRows()[0]?.children[1]?.textContent ?? "";
     expect(genders.split("·").length).toBeGreaterThanOrEqual(6);
     expect(optionRows()[0]?.children[0]?.textContent).toContain("genders");
-    expect(optionRows()[1]?.children[1]?.textContent).toBe("Yes");
-    expect(optionRows()[2]?.children[1]?.textContent).toBe("No");
+    expect(optionRows()[1]?.children[1]?.textContent).toBe("True");
+    expect(optionRows()[2]?.children[1]?.textContent).toBe("False");
     // Read-only: the footer only says where to change things.
     const footer = modal().querySelector(".modal-footer");
     expect(footer?.textContent).toContain("Read-only");
@@ -185,11 +190,11 @@ describe("the import options dialog", () => {
     // Title inherits the default merge strategy.
     expect(rows()[0]?.children[1]?.textContent).toBe("Use default (Merge)");
     // The two switches are the source's own values.
-    expect(optionRows()[1]?.children[1]?.textContent).toBe("Yes");
-    expect(optionRows()[2]?.children[1]?.textContent).toBe("No");
+    expect(optionRows()[1]?.children[1]?.textContent).toBe("True");
+    expect(optionRows()[2]?.children[1]?.textContent).toBe("False");
     // A field that inherits reads the inherited create-missing value.
     const studio = rows()[7];
-    expect(studio?.children[2]?.textContent).toBe("Use default (No)");
+    expect(studio?.children[2]?.textContent).toBe("Use default (False)");
     // JavStash is offered as a tab but its options inherit everything.
     await openTab(container, "JavStash");
     expect(rows()[0]?.children[1]?.textContent).toBe("Use default (Merge)");
@@ -224,7 +229,7 @@ describe("the import options dialog", () => {
     await openTab(container, "StashDB");
     const studio = rows()[7];
     expect(studio?.children[1]?.textContent).toBe("Not set (treated as Merge)");
-    expect(studio?.children[2]?.textContent).toBe("Not set (treated as No)");
+    expect(studio?.children[2]?.textContent).toBe("Not set (treated as False)");
   });
 
   it("inherits the default layer when the source has no entry for the field", async () => {
@@ -256,6 +261,6 @@ describe("the import options dialog", () => {
     await openTab(container, "StashDB");
     const studio = rows()[7];
     expect(studio?.children[1]?.textContent).toBe("Use default (Overwrite)");
-    expect(studio?.children[2]?.textContent).toBe("Use default (Yes)");
+    expect(studio?.children[2]?.textContent).toBe("Use default (True)");
   });
 });

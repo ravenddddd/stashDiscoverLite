@@ -20,17 +20,6 @@ import {
 } from "@/native/stash";
 import { React } from "@/ui/react";
 
-/**
- * A word Stash's own catalog carries, or the English fallback when the host
- * does not expose react-intl (`tn` answers with the id in that case). The
- * dialog reuses Stash's `actions.*` strings rather than growing the plugin's
- * catalog with words every language already has.
- */
-function nativeWord(id: string, fallback: string): string {
-  const text = tn(id);
-  return text && text !== id ? text : fallback;
-}
-
 export function ConfirmDialog(props: {
   /** The action's own name, as Stash titles its task dialogs. */
   title: string;
@@ -51,10 +40,7 @@ export function ConfirmDialog(props: {
       centered
       className="sdl-confirm-modal"
     >
-      <ModalHeader
-        closeButton
-        closeLabel={nativeWord("actions.close", "Close")}
-      >
+      <ModalHeader closeButton closeLabel={tn("actions.close")}>
         <ModalTitle>{props.title}</ModalTitle>
       </ModalHeader>
       <ModalBody>{props.children}</ModalBody>
@@ -64,7 +50,7 @@ export function ConfirmDialog(props: {
           disabled={props.busy}
           onClick={props.onClose}
         >
-          {nativeWord("actions.cancel", "Cancel")}
+          {tn("actions.cancel")}
         </Button>
         <Button
           variant="danger"
@@ -74,7 +60,7 @@ export function ConfirmDialog(props: {
           {props.busy ? (
             <Spinner animation="border" size="sm" role="status" />
           ) : (
-            nativeWord("actions.confirm", "Confirm")
+            tn("actions.confirm")
           )}
         </Button>
       </ModalFooter>

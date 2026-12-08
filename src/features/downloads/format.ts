@@ -75,20 +75,6 @@ const WARNING_REASONS: Record<string, string> = {
   name_exists: "sdl.downloads.warning.nameExists",
 };
 
-/** Stash's own names for the three kinds the importer can skip. */
-const KIND_FALLBACKS: Record<string, string> = {
-  performer: "Performer",
-  studio: "Studio",
-  tag: "Tag",
-};
-
-function kindWord(kind: string): string {
-  const fallback = KIND_FALLBACKS[kind];
-  if (!fallback) return t("sdl.downloads.kind.unknown");
-  const text = tn(kind);
-  return text && text !== kind ? text : fallback;
-}
-
 /**
  * The skipped entities as sentences.
  *
@@ -112,7 +98,7 @@ export function importWarnings(row: DownloadRow): string[] {
       WARNING_REASONS[String(warning.reason ?? "")] ??
       "sdl.downloads.warning.generic";
     return t(reason, {
-      kind: kindWord(String(warning.kind ?? "")),
+      kind: tn(String(warning.kind ?? "")),
       name: String(warning.name ?? ""),
       other: String(warning.other ?? ""),
     });

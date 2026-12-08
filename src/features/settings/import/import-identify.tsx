@@ -104,33 +104,21 @@ const FIELDS = [
 /** The fields whose missing entities can be created. */
 const CREATE_MISSING = new Set(["studio", "performers", "tags"]);
 /** Field labels: Stash's own catalog first, then ours as the fallback. */
-const FIELD_WORDS: Record<string, { id: string; fallback: string }> = {
-  title: { id: "title", fallback: "Title" },
-  code: { id: "scene_code", fallback: "Code" },
-  date: { id: "date", fallback: "Date" },
-  production_date: { id: "production_date", fallback: "Production date" },
-  director: { id: "director", fallback: "Director" },
-  details: { id: "details", fallback: "Details" },
-  url: { id: "url", fallback: "URL" },
-  studio: { id: "studio_and_parent", fallback: "Studio and parent" },
-  performers: { id: "performers", fallback: "Performers" },
-  tags: { id: "tags", fallback: "Tags" },
-  stash_ids: { id: "stash_ids", fallback: "Stash IDs" },
-};
-const GENDER_WORDS: Record<string, string> = {
-  FEMALE: "Female",
-  MALE: "Male",
-  TRANSGENDER_FEMALE: "Transgender female",
-  TRANSGENDER_MALE: "Transgender male",
-  INTERSEX: "Intersex",
-  NON_BINARY: "Non-binary",
+/** The Stash message id for each identify option field. */
+const FIELD_WORDS: Record<string, string> = {
+  title: "title",
+  code: "scene_code",
+  date: "date",
+  production_date: "production_date",
+  director: "director",
+  details: "details",
+  url: "url",
+  studio: "studio_and_parent",
+  performers: "performers",
+  tags: "tags",
+  stash_ids: "stash_ids",
 };
 const STRATEGIES: readonly Strategy[] = ["MERGE", "OVERWRITE", "IGNORE"];
-const STRATEGY_WORDS: Record<Strategy, string> = {
-  MERGE: "Merge",
-  OVERWRITE: "Overwrite",
-  IGNORE: "Skip",
-};
 
 /** Stash treats a missing or invalid strategy as MERGE. */
 function strategyOf(value: unknown): Strategy {
@@ -151,12 +139,6 @@ const READ_QUERY =
   "}} options{" +
   OPTION_FIELDS +
   "}}}}}";
-
-/** A word from Stash's catalog, or the English fallback. */
-function nativeWord(id: string, fallback: string): string {
-  const text = tn(id);
-  return text && text !== id ? text : fallback;
-}
 
 /** An endpoint as a comparison key: no case, no trailing slash. */
 function endpointKey(value: string | null | undefined): string {
@@ -271,13 +253,10 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
     load();
   }, [load]);
 
-  const yes = nativeWord("true", "Yes");
-  const no = nativeWord("false", "No");
+  const yes = tn("true");
+  const no = tn("false");
   const strategyWord = (value: Strategy | null | undefined): string =>
-    nativeWord(
-      `actions.${String(value ?? "MERGE").toLowerCase()}`,
-      STRATEGY_WORDS[(value ?? "MERGE") as Strategy]
-    );
+    tn(`actions.${String(value ?? "MERGE").toLowerCase()}`);
   const booleanWord = (value: boolean | null | undefined): string =>
     value ? yes : no;
   const inheritLabel = (inherited?: string): string =>
@@ -287,12 +266,8 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
           value: inherited,
         })
       : tn("actions.use_default");
-  const fieldLabel = (field: string): string => {
-    const words = FIELD_WORDS[field] ?? { id: field, fallback: field };
-    return nativeWord(words.id, words.fallback);
-  };
-  const genderLabel = (gender: string): string =>
-    nativeWord(`gender_types.${gender}`, GENDER_WORDS[gender] ?? gender);
+  const fieldLabel = (field: string): string => tn(FIELD_WORDS[field] ?? field);
+  const genderLabel = (gender: string): string => tn(`gender_types.${gender}`);
   const genderList = (genders: readonly string[]): string =>
     genders.map((gender) => genderLabel(gender)).join(" · ");
 

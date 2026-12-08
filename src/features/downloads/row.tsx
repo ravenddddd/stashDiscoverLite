@@ -187,12 +187,12 @@ export function Row(props: {
     setBusy(true);
     startImport(row.scene_key)
       .then(() => {
-        toast(t("sdl.downloads.importStarted"));
         props.onChanged();
       })
       .catch((error: unknown) =>
         toast(
-          t("sdl.downloads.importFailed", {
+          t("sdl.general.failed", {
+            subject: t("sdl.downloads.action.import"),
             message: pluginErrorMessage(error),
           }),
           {
@@ -224,7 +224,6 @@ export function Row(props: {
           // One video is its own choice: queue it without a dialog.
           return pickFile(row.scene_key, only.path)
             .then(() => {
-              toast(t("sdl.downloads.pickStarted"));
               props.onChanged();
             })
             .catch((error: unknown) =>
@@ -235,7 +234,10 @@ export function Row(props: {
       })
       .catch((error: unknown) =>
         toast(
-          t("sdl.downloads.pickFailed", { message: pluginErrorMessage(error) }),
+          t("sdl.general.failed", {
+            subject: t("sdl.downloads.action.import"),
+            message: pluginErrorMessage(error),
+          }),
           {
             variant: "danger",
           }
@@ -284,7 +286,7 @@ export function Row(props: {
         <button
           type="button"
           className="sdl-dl-cover"
-          aria-label={t("sdl.downloads.openScene")}
+          aria-label={titleContent}
           onClick={(event: { stopPropagation(): void }) => {
             event.stopPropagation();
             openScene();
@@ -312,9 +314,6 @@ export function Row(props: {
                 href={home}
                 target="_blank"
                 rel="noopener noreferrer"
-                title={t("sdl.downloads.openProvider", {
-                  provider: providerName(row.provider),
-                })}
                 onClick={(event: { stopPropagation(): void }) =>
                   event.stopPropagation()
                 }
@@ -413,7 +412,7 @@ export function Row(props: {
           {row.status === "done" && !!row.import_enabled ? (
             <IconButton
               icon={faMagnifyingGlass}
-              title={t("sdl.downloads.importNow")}
+              title={t("sdl.downloads.action.import")}
               busy={busy}
               onClick={canPickFile(row) ? pickScan : queueImport}
             />
