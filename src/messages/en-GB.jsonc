@@ -227,6 +227,7 @@
   "sdl.dialog.search.results.header.filtered": "Search Results ({shown} / {total})",
   "sdl.dialog.search.results.header.title": "Search Results ({count})",
   "sdl.dialog.search.results.header.truncated": "Showing the first {shown} of {count} results",
+  // Row actions: the buttons and the dialogs they open.
   "sdl.downloads.action.import": "Import",
   "sdl.downloads.action.import.hint": "Automatic matching found no file; choose one to import below.",
   "sdl.downloads.action.import.title": "Choose the file to import",
@@ -252,15 +253,19 @@
   "sdl.downloads.action.steps.generate.done": "Generated",
   "sdl.downloads.action.steps.metadata": "Write metadata; fields and entity creation follow Stash's identify options.",
   "sdl.downloads.action.steps.metadata.done": "Metadata written",
+  // Why an imported row's entities were skipped (the conflict badge).
   "sdl.downloads.conflict.warning.aliasCollision": "{kind} {name} was skipped: the name is already an alias of {other}.",
   "sdl.downloads.conflict.warning.ambiguousAlias": "{kind} {name} was skipped: {other} local records use it as an alias, so the match is ambiguous.",
   "sdl.downloads.conflict.warning.ambiguousName": "{kind} {name} was skipped: {other} local records share this name, so the match is ambiguous.",
   "sdl.downloads.conflict.warning.duplicateAlias": "{kind} {name} was skipped: the alias {other} is repeated.",
   "sdl.downloads.conflict.warning.generic": "{kind} {name} was skipped while matching.",
   "sdl.downloads.conflict.warning.nameExists": "{kind} {name} was skipped: a local record with that name already exists.",
+  // The downloading row's progress line.
   "sdl.downloads.downloading.eta": "{time} left",
   "sdl.downloads.downloading.paused": "Paused",
+  // Words shared by the page, with no state of their own.
   "sdl.downloads.general.unknownProvider": "Unknown downloader",
+  // The line beside the badge, grouped by the badge's colour.
   "sdl.downloads.note.active.awaitingImport": "Download finished. Waiting to be scanned.",
   "sdl.downloads.note.active.importing": "Scanning the files…",
   "sdl.downloads.note.active.untracked": "Matching this torrent; progress appears once it is matched.",
@@ -281,6 +286,7 @@
   "sdl.downloads.note.error.notConfigured": "{provider} is no longer in the settings, so it cannot be reached. You can push it again.",
   "sdl.downloads.note.error.notInLibrary": "This folder is not under any of Stash's library paths, so its scan is skipped. Add it as a library path or fix the scan path mapping.",
   "sdl.downloads.note.error.sceneNotFound": "The scan found no scene for this file. Check the library's exclude rules, or choose another file by hand.",
+  // Badge words, then the status filter's colour groups.
   "sdl.downloads.status.attention": "Needs attention",
   "sdl.downloads.status.awaiting": "Awaiting scan",
   "sdl.downloads.status.conflict": "Conflicts",
@@ -295,6 +301,7 @@
   "sdl.downloads.status.importing": "Importing",
   "sdl.downloads.status.unknown": "Unknown",
   "sdl.downloads.status.untracked": "Pending tracking",
+  // The list toolbar.
   "sdl.downloads.toolbar.downloaderAll": "All downloaders",
   "sdl.downloads.toolbar.search": "Search {title} or {code}…",
   "sdl.downloads.toolbar.sortStatus": "Status",

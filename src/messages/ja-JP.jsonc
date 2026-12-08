@@ -223,6 +223,7 @@
   "sdl.dialog.search.results.header.filtered": "検索結果 ({shown} / {total})",
   "sdl.dialog.search.results.header.title": "検索結果 ({count})",
   "sdl.dialog.search.results.header.truncated": "全 {count} 件のうち先頭 {shown} 件を表示しています",
+  // Row actions: the buttons and the dialogs they open.
   "sdl.downloads.action.import": "取り込み",
   "sdl.downloads.action.import.hint": "自動照合ではファイルを特定できませんでした。下から取り込むファイルを選択してください。",
   "sdl.downloads.action.import.title": "取り込むファイルを選択",
@@ -248,15 +249,19 @@
   "sdl.downloads.action.steps.generate.done": "生成実行済み",
   "sdl.downloads.action.steps.metadata": "メタデータを書き込む。フィールドとエンティティの作成は Stash の識別オプションに従います。",
   "sdl.downloads.action.steps.metadata.done": "メタデータ書き込み済み",
+  // Why an imported row's entities were skipped (the conflict badge).
   "sdl.downloads.conflict.warning.aliasCollision": "{kind}「{name}」をスキップしました：この名前は「{other}」の別名になっています。",
   "sdl.downloads.conflict.warning.ambiguousAlias": "{kind}「{name}」をスキップしました：{other} 件のローカルレコードがこれを別名にしているため、一致先を決められません。",
   "sdl.downloads.conflict.warning.ambiguousName": "{kind}「{name}」をスキップしました：同じ名前のローカルレコードが {other} 件あり、一致先を決められません。",
   "sdl.downloads.conflict.warning.duplicateAlias": "{kind}「{name}」をスキップしました：別名「{other}」が重複しています。",
   "sdl.downloads.conflict.warning.generic": "{kind}「{name}」は照合時にスキップされました。",
   "sdl.downloads.conflict.warning.nameExists": "{kind}「{name}」をスキップしました：同じ名前のローカルレコードが既にあります。",
+  // The downloading row's progress line.
   "sdl.downloads.downloading.eta": "残り {time}",
   "sdl.downloads.downloading.paused": "一時停止中",
+  // Words shared by the page, with no state of their own.
   "sdl.downloads.general.unknownProvider": "不明なダウンローダー",
+  // The line beside the badge, grouped by the badge's colour.
   "sdl.downloads.note.active.awaitingImport": "ダウンロード完了。スキャン待ちです。",
   "sdl.downloads.note.active.importing": "ファイルをスキャン中…",
   "sdl.downloads.note.active.untracked": "このトレントを照合しています。照合できると進捗が表示されます。",
@@ -277,6 +282,7 @@
   "sdl.downloads.note.error.notConfigured": "{provider} は設定にありません。再プッシュできます。",
   "sdl.downloads.note.error.notInLibrary": "このフォルダは Stash のライブラリパスに含まれていないため、スキャンはスキップされます。ライブラリパスに追加するか、スキャンのパス対応を修正してください。",
   "sdl.downloads.note.error.sceneNotFound": "スキャンでこのファイルに対応するシーンが見つかりませんでした。ライブラリの除外設定を確認するか、手動で別のファイルを選択してください。",
+  // Badge words, then the status filter's colour groups.
   "sdl.downloads.status.attention": "要対応",
   "sdl.downloads.status.awaiting": "取り込み待ち",
   "sdl.downloads.status.conflict": "競合あり",
@@ -291,6 +297,7 @@
   "sdl.downloads.status.importing": "取り込み中",
   "sdl.downloads.status.unknown": "不明",
   "sdl.downloads.status.untracked": "追跡待ち",
+  // The list toolbar.
   "sdl.downloads.toolbar.downloaderAll": "すべてのダウンローダー",
   "sdl.downloads.toolbar.search": "{title} または {code} を検索…",
   "sdl.downloads.toolbar.sortStatus": "状態",

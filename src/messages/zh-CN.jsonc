@@ -223,6 +223,7 @@
   "sdl.dialog.search.results.header.filtered": "搜索结果 ({shown} / {total})",
   "sdl.dialog.search.results.header.title": "搜索结果 ({count})",
   "sdl.dialog.search.results.header.truncated": "共 {count} 条，仅显示前 {shown} 条",
+  // Row actions: the buttons and the dialogs they open.
   "sdl.downloads.action.import": "导入",
   "sdl.downloads.action.import.hint": "自动匹配没有选出文件；请从下面选择要导入的文件。",
   "sdl.downloads.action.import.title": "选择要导入的文件",
@@ -248,15 +249,19 @@
   "sdl.downloads.action.steps.generate.done": "已运行生成",
   "sdl.downloads.action.steps.metadata": "写入元数据，字段与是否新建实体跟随 Stash 的识别选项。",
   "sdl.downloads.action.steps.metadata.done": "已写入元数据",
+  // Why an imported row's entities were skipped (the conflict badge).
   "sdl.downloads.conflict.warning.aliasCollision": "{kind}「{name}」已跳过：这个名字已经是「{other}」的别名。",
   "sdl.downloads.conflict.warning.ambiguousAlias": "{kind}「{name}」已跳过：本地有 {other} 条记录把它当作别名，无法确定匹配哪一条。",
   "sdl.downloads.conflict.warning.ambiguousName": "{kind}「{name}」已跳过：本地有 {other} 条同名记录，无法确定匹配哪一条。",
   "sdl.downloads.conflict.warning.duplicateAlias": "{kind}「{name}」已跳过：别名「{other}」重复。",
   "sdl.downloads.conflict.warning.generic": "{kind}「{name}」在匹配时被跳过。",
   "sdl.downloads.conflict.warning.nameExists": "{kind}「{name}」已跳过：本地已有同名记录。",
+  // The downloading row's progress line.
   "sdl.downloads.downloading.eta": "剩余 {time}",
   "sdl.downloads.downloading.paused": "已暂停",
+  // Words shared by the page, with no state of their own.
   "sdl.downloads.general.unknownProvider": "未知下载器",
+  // The line beside the badge, grouped by the badge's colour.
   "sdl.downloads.note.active.awaitingImport": "下载完成，等待扫描。",
   "sdl.downloads.note.active.importing": "正在扫描文件…",
   "sdl.downloads.note.active.untracked": "正在匹配这个种子；匹配后会显示进度。",
@@ -277,6 +282,7 @@
   "sdl.downloads.note.error.notConfigured": "{provider} 已不在设置里，无法连接。可以重新推送。",
   "sdl.downloads.note.error.notInLibrary": "这个目录不在 Stash 的收藏库路径里，扫描会被跳过。把它加入收藏库路径，或修正扫描路径映射。",
   "sdl.downloads.note.error.sceneNotFound": "扫描没有找到这个文件对应的短片；检查收藏库的排除规则，或手动选择其它文件。",
+  // Badge words, then the status filter's colour groups.
   "sdl.downloads.status.attention": "需处理",
   "sdl.downloads.status.awaiting": "待入库",
   "sdl.downloads.status.conflict": "有冲突",
@@ -291,6 +297,7 @@
   "sdl.downloads.status.importing": "入库中",
   "sdl.downloads.status.unknown": "未知",
   "sdl.downloads.status.untracked": "待跟踪",
+  // The list toolbar.
   "sdl.downloads.toolbar.downloaderAll": "全部下载器",
   "sdl.downloads.toolbar.search": "搜索{title}或{code}…",
   "sdl.downloads.toolbar.sortStatus": "状态",
