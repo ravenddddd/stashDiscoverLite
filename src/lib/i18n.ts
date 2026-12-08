@@ -2,7 +2,7 @@
  * Message catalogs and the locale Stash reports.
  *
  * Text lives in `src/messages/<locale>.jsonc`, keyed by a dotted path
- * (`error.timeout`, `panel.loading`). Code asks for a key; it never holds a
+ * (`sdl.general.close`, `sdl.downloads.status.downloading`). Code asks for a key; it never holds a
  * language pair. A key missing from the chosen catalog reads English rather
  * than showing the key.
  *

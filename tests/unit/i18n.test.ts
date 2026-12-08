@@ -56,7 +56,7 @@ afterEach(() => {
 describe("locale selection", () => {
   it("starts in English, before Stash has reported anything", () => {
     expect(getLocale()).toBe("");
-    expect(t("error.timeout")).toBe("Timed out");
+    expect(t("sdl.general.close")).toBe("Close");
   });
 });
 
@@ -81,12 +81,12 @@ describe("formatting", () => {
     setIntlLibrary({
       createIntl: () => ({ formatMessage: () => "formatted" }),
     });
-    expect(t("error.timeout")).toBe("formatted");
+    expect(t("sdl.general.close")).toBe("formatted");
   });
 
   it("falls back to plain substitution without a library", () => {
     setIntlLibrary(null);
-    expect(t("error.timeout", undefined, "ja-JP")).toBe("タイムアウトしました");
+    expect(t("sdl.general.close", undefined, "ja-JP")).toBe("閉じる");
     expect(
       t("sdl.general.failed", {
         subject: "Jackett",
@@ -135,12 +135,12 @@ describe("formatting", () => {
 
 describe("t", () => {
   it("reads the current locale unless one is given", () => {
-    expect(t("error.timeout", undefined, "ja-JP")).toBe("タイムアウトしました");
-    expect(t("error.timeout", undefined, "zh-TW")).toBe("請求逾時");
-    expect(t("error.timeout", undefined, "zh-CN")).toBe("请求超时");
+    expect(t("sdl.general.close", undefined, "ja-JP")).toBe("閉じる");
+    expect(t("sdl.general.close", undefined, "zh-TW")).toBe("關閉");
+    expect(t("sdl.general.close", undefined, "zh-CN")).toBe("关闭");
 
     setLocale("ja-JP");
-    expect(t("error.timeout")).toBe("タイムアウトしました");
+    expect(t("sdl.general.close")).toBe("閉じる");
   });
 
   it("returns the key when no catalog has it", () => {

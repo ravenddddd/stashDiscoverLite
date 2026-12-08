@@ -71,11 +71,11 @@ interface ImportWarning {
 }
 
 const WARNING_REASONS: Record<string, string> = {
-  alias_collision: "sdl.downloads.warning.aliasCollision",
-  ambiguous_alias: "sdl.downloads.warning.ambiguousAlias",
-  ambiguous_name: "sdl.downloads.warning.ambiguousName",
-  duplicate_alias: "sdl.downloads.warning.duplicateAlias",
-  name_exists: "sdl.downloads.warning.nameExists",
+  alias_collision: "sdl.downloads.conflict.warning.aliasCollision",
+  ambiguous_alias: "sdl.downloads.conflict.warning.ambiguousAlias",
+  ambiguous_name: "sdl.downloads.conflict.warning.ambiguousName",
+  duplicate_alias: "sdl.downloads.conflict.warning.duplicateAlias",
+  name_exists: "sdl.downloads.conflict.warning.nameExists",
 };
 
 /**
@@ -99,7 +99,7 @@ export function importWarnings(row: DownloadRow): string[] {
     const warning = (entry ?? {}) as ImportWarning;
     const reason =
       WARNING_REASONS[String(warning.reason ?? "")] ??
-      "sdl.downloads.warning.generic";
+      "sdl.downloads.conflict.warning.generic";
     return t(reason, {
       kind: tn(String(warning.kind ?? "")),
       name: String(warning.name ?? ""),
