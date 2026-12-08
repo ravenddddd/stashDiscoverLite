@@ -10,7 +10,7 @@ import { downloadStatusKey } from "@/config/download-status";
 import { downloaderSpec } from "@/config/downloaders";
 import { whisparrBaseUrl } from "@/config/whisparr";
 import { localImage, noteImage } from "@/lib/image-cache";
-import { t, tn } from "@/lib/i18n";
+import { formatNumber, t, tn } from "@/lib/i18n";
 
 /**
  * The reasons the importer writes, and where they are worded.
@@ -152,13 +152,30 @@ export function speedText(bytes: number): string {
   return `${Math.round(bytes)} B/s`;
 }
 
+/** The time part of an ETA, in the locale's own unit spelling ("5 hrs"). */
+function etaTime(seconds: number): string {
+  if (seconds >= 3600)
+    return formatNumber(Math.round(seconds / 3600), {
+      style: "unit",
+      unit: "hour",
+      unitDisplay: "short",
+    });
+  if (seconds >= 60)
+    return formatNumber(Math.round(seconds / 60), {
+      style: "unit",
+      unit: "minute",
+      unitDisplay: "short",
+    });
+  return formatNumber(Math.round(seconds), {
+    style: "unit",
+    unit: "second",
+    unitDisplay: "short",
+  });
+}
+
 export function etaText(seconds: number): string {
   if (!seconds || seconds <= 0) return "";
-  if (seconds >= 3600)
-    return t("sdl.downloads.etaHours", { n: Math.round(seconds / 3600) });
-  if (seconds >= 60)
-    return t("sdl.downloads.etaMinutes", { n: Math.round(seconds / 60) });
-  return t("sdl.downloads.etaSeconds", { n: Math.round(seconds) });
+  return t("sdl.downloads.eta", { time: etaTime(seconds) });
 }
 
 /** The service's own page: downloaders open their home, Whisparr its API root. */
