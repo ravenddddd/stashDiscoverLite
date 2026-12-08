@@ -1,0 +1,434 @@
+/**
+ * One ledger row as a card.
+ *
+ * The whole card opens the scene (the dialog before the import, Stash's own
+ * scene page after it), the cover and the title are the pointer target, and
+ * the action group holds only what the current state can do. The provider chip
+ * is the way into that service's own page.
+ */
+import {
+  downloadAction,
+  listFiles,
+  startImport,
+  type DownloadFile,
+  type DownloadRow,
+} from "@/api/downloads";
+import { pluginErrorMessage } from "@/api/plugin-op";
+import { whisparrAct } from "@/api/whisparr";
+import { whisparrBaseUrl } from "@/config/whisparr";
+import { openSceneDialog } from "@/features/dialog/controller";
+import { ageText } from "@/lib/age";
+import { boxNameForEndpoint } from "@/lib/box-name";
+import { t } from "@/lib/i18n";
+import { appUrl } from "@/lib/url";
+import {
+  Badge,
+  Button,
+  faArrowUpRightFromSquare,
+  faEllipsis,
+  faImage,
+  faMagnifyingGlass,
+  faPause,
+  faPlay,
+  faRotate,
+  faTimes,
+  faTrashCan,
+  Icon,
+  ProgressBar,
+  Spinner,
+} from "@/native/stash";
+import { React } from "@/ui/react";
+import { Tip } from "@/ui/tip";
+import { toast } from "@/ui/toast";
+import { usePluginSettings } from "@/ui/use-plugin-settings";
+import {
+  badgeFor,
+  canPickFile,
+  coverUrl,
+  errorText,
+  etaText,
+  fileErrorText,
+  importWarnings,
+  isPaused,
+  keyParts,
+  providerHomeUrl,
+  providerName,
+  qualityText,
+  rowTitle,
+  speedText,
+} from "./format";
+
+/** Whisparr rows the service still owns; cancel stops them there. */
+const CANCELLABLE = new Set([
+  "waiting_release",
+  "requested",
+  "searching",
+  "downloading",
+  "import_pending",
+  "blocked",
+  "no_release",
+]);
+const RETRYABLE = new Set(["error", "cancelled"]);
+
+const WHISPARR_TOASTS: Record<string, string> = {
+  cancel: "dp.whisparr.cancelledToast",
+  retry: "dp.whisparr.retriedToast",
+  track: "dp.whisparr.trackedToast",
+  untrack: "dp.whisparr.untrackedToast",
+};
+
+function IconButton(props: {
+  icon?: unknown;
+  title: string;
+  disabled?: boolean;
+  busy?: boolean;
+  onClick(): void;
+}): unknown {
+  return (
+    <Tip label={props.title}>
+      <Button
+        variant="secondary"
+        aria-label={props.title}
+        disabled={props.disabled || props.busy}
+        onClick={props.onClick}
+      >
+        {props.busy ? (
+          <Spinner animation="border" size="sm" role="status" />
+        ) : (
+          <Icon icon={props.icon} />
+        )}
+      </Button>
+    </Tip>
+  );
+}
+
+export function Row(props: {
+  row: DownloadRow;
+  onChanged(): void;
+  onDelete(row: DownloadRow): void;
+  onMore(row: DownloadRow): void;
+  onFiles(row: DownloadRow, files: DownloadFile[]): void;
+}): unknown {
+  const row = props.row;
+  const settings = usePluginSettings();
+  const [busy, setBusy] = React.useState(false);
+  const parts = keyParts(row.scene_key);
+  const cover = coverUrl(row);
+  const percent = Math.round(Math.max(0, Math.min(1, row.progress)) * 100);
+  const speed = speedText(row.dlspeed);
+  const eta = etaText(row.eta);
+  const tracked = !!(row.torrent_hash || row.torrent_id);
+  const whisparr = row.provider === "whisparr";
+  const movieGone = String(row.error || "") === "movie gone";
+  const warnings =
+    row.status === "imported" ? importWarnings(row) : ([] as string[]);
+  const badge = badgeFor(row);
+  const home = providerHomeUrl(row, settings);
+
+  const openScene = (): void => {
+    if (!parts.endpoint || !parts.sceneId) return;
+    const localId = String(row.local_id || "");
+    openSceneDialog({
+      endpoint: parts.endpoint,
+      boxName: boxNameForEndpoint(parts.endpoint),
+      scene: { id: parts.sceneId, title: rowTitle(row) },
+      images: cover ? [{ url: cover }] : [],
+      ...(localId ? { state: "owned", localId } : {}),
+    });
+  };
+
+  const act = (action: "pause" | "resume"): void => {
+    setBusy(true);
+    downloadAction(row.scene_key, action)
+      .then(() => {
+        toast(
+          t(action === "pause" ? "dp.dl.pausedToast" : "dp.dl.resumedToast")
+        );
+        props.onChanged();
+      })
+      .catch((error: unknown) =>
+        toast(
+          t(action === "pause" ? "dp.dl.pauseFailed" : "dp.dl.resumeFailed", {
+            message: pluginErrorMessage(error),
+          }),
+          { variant: "danger" }
+        )
+      )
+      .finally(() => setBusy(false));
+  };
+
+  const whisparrDo = (action: "cancel" | "retry"): void => {
+    setBusy(true);
+    whisparrAct(row.scene_key, action)
+      .then(() => {
+        toast(t(WHISPARR_TOASTS[action] ?? "dp.whisparr.retriedToast"));
+        props.onChanged();
+      })
+      .catch((error: unknown) =>
+        toast(pluginErrorMessage(error), { variant: "danger" })
+      )
+      .finally(() => setBusy(false));
+  };
+
+  const openWhisparr = (): void => {
+    const base = whisparrBaseUrl(settings);
+    if (!base || !row.external_id) return;
+    window.open(
+      `${base}/movie/${encodeURIComponent(row.external_id)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  };
+
+  const queueImport = (): void => {
+    setBusy(true);
+    startImport(row.scene_key)
+      .then(() => {
+        toast(t("dp.dl.importStarted"));
+        props.onChanged();
+      })
+      .catch((error: unknown) =>
+        toast(t("dp.dl.importFailed", { message: pluginErrorMessage(error) }), {
+          variant: "danger",
+        })
+      )
+      .finally(() => setBusy(false));
+  };
+
+  const pickScan = (): void => {
+    setBusy(true);
+    listFiles(row.scene_key)
+      .then((result) => {
+        if (result.error) {
+          toast(fileErrorText(result.error), { variant: "danger" });
+          return;
+        }
+        if (result.files.length <= 1) {
+          toast(t("dp.dl.pickSingle"));
+          return;
+        }
+        props.onFiles(row, result.files);
+      })
+      .catch((error: unknown) =>
+        toast(t("dp.dl.pickFailed", { message: pluginErrorMessage(error) }), {
+          variant: "danger",
+        })
+      )
+      .finally(() => setBusy(false));
+  };
+
+  const onCardClick = (event: { target: unknown }): void => {
+    if (window.getSelection?.()?.toString()) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("a,button,input,label")) return;
+    openScene();
+  };
+
+  const titleContent = rowTitle(row);
+  const importedLink =
+    row.status === "imported" && !!String(row.local_id || "")
+      ? appUrl(`/scenes/${encodeURIComponent(String(row.local_id))}`)
+      : "";
+
+  const moreVisible =
+    row.status === "imported" &&
+    (row.metadata_at === 0 || row.generate_at === 0);
+
+  return (
+    <div className="sdl-dl-row card" onClick={onCardClick}>
+      {importedLink ? (
+        <a
+          className="sdl-dl-cover"
+          href={importedLink}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t("sdl.dialog.action.openInStash")}
+          onClick={(event: { stopPropagation(): void }) =>
+            event.stopPropagation()
+          }
+        >
+          {cover ? (
+            <img src={cover} alt="" loading="lazy" />
+          ) : (
+            <Icon icon={faImage} />
+          )}
+        </a>
+      ) : (
+        <button
+          type="button"
+          className="sdl-dl-cover"
+          aria-label={t("dp.dl.openScene")}
+          onClick={(event: { stopPropagation(): void }) => {
+            event.stopPropagation();
+            openScene();
+          }}
+        >
+          {cover ? (
+            <img src={cover} alt="" loading="lazy" />
+          ) : (
+            <Icon icon={faImage} />
+          )}
+        </button>
+      )}
+      <div className="sdl-dl-main">
+        <div className="sdl-dl-text">
+          <div className="sdl-dl-title-row">
+            <div className="sdl-dl-title">{titleContent}</div>
+            {qualityText(row.quality) ? (
+              <span className="sdl-dl-chip">{qualityText(row.quality)}</span>
+            ) : null}
+          </div>
+          <div className="sdl-dl-meta">
+            {home ? (
+              <a
+                className="sdl-dl-chip sdl-dl-chip-link"
+                href={home}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={t("dp.dl.openProvider", {
+                  provider: providerName(row.provider),
+                })}
+                onClick={(event: { stopPropagation(): void }) =>
+                  event.stopPropagation()
+                }
+              >
+                {providerName(row.provider)}
+              </a>
+            ) : (
+              <span className="sdl-dl-chip">{providerName(row.provider)}</span>
+            )}
+            {row.indexer ? (
+              <span className="sdl-dl-chip">{row.indexer}</span>
+            ) : null}
+          </div>
+        </div>
+        <div className="sdl-dl-line">
+          <Badge variant={badge.variant}>{badge.text}</Badge>
+          {row.status === "downloading" ? (
+            <>
+              <ProgressBar
+                className="sdl-dl-bar"
+                variant={isPaused(row) ? "secondary" : undefined}
+                now={percent}
+                animated={!isPaused(row)}
+                striped
+              />
+              <span className="sdl-dl-speed">
+                {percent}%{isPaused(row) ? ` · ${t("dp.dl.paused")}` : ""}
+                {!isPaused(row) && speed ? ` · ${speed}` : ""}
+                {!isPaused(row) && eta ? ` · ${eta}` : ""}
+              </span>
+            </>
+          ) : null}
+          {row.status === "done" ? (
+            <span className="sdl-dl-note">
+              {row.error
+                ? errorText(row)
+                : row.import_enabled
+                  ? t("dp.dl.awaitingImport")
+                  : t("dp.dl.downloadOnly")}
+            </span>
+          ) : null}
+          {row.status === "importing" ? (
+            <span className="sdl-dl-note">{t("dp.dl.importingHint")}</span>
+          ) : null}
+          {row.status === "imported" ? (
+            warnings.length === 0 ? (
+              <span className="sdl-dl-note">{t("dp.dl.scanned")}</span>
+            ) : warnings.length === 1 ? (
+              <span className="sdl-dl-note">
+                {t("dp.dl.scannedOne", { detail: warnings[0] ?? "" })}
+              </span>
+            ) : (
+              <Tip label={warnings.join("\n")}>
+                <span className="sdl-dl-note sdl-dl-tip" tabIndex={0}>
+                  {t("dp.dl.scannedMany", { n: warnings.length })}
+                </span>
+              </Tip>
+            )
+          ) : null}
+          {row.status === "error" || row.status === "blocked" ? (
+            <span className="sdl-dl-note">{errorText(row)}</span>
+          ) : null}
+          {row.status === "untracked" ? (
+            <span className="sdl-dl-note">{t("dp.dl.untrackedHint")}</span>
+          ) : null}
+        </div>
+      </div>
+      <div className="sdl-dl-aside">
+        <span className="sdl-dl-time">
+          {ageText(Date.now() - Number(row.added_at))}
+        </span>
+        <div className="sdl-dl-actions">
+          {row.status === "downloading" && tracked && !whisparr ? (
+            <IconButton
+              icon={isPaused(row) ? faPlay : faPause}
+              title={isPaused(row) ? t("dp.dl.resume") : t("dp.dl.pause")}
+              disabled={busy}
+              onClick={() => act(isPaused(row) ? "resume" : "pause")}
+            />
+          ) : null}
+          {row.status === "done" && !!row.import_enabled ? (
+            <IconButton
+              icon={faMagnifyingGlass}
+              title={t("dp.dl.importNow")}
+              busy={busy}
+              onClick={canPickFile(row) ? pickScan : queueImport}
+            />
+          ) : null}
+          {whisparr && CANCELLABLE.has(row.status) ? (
+            <IconButton
+              icon={faTimes}
+              title={t("dp.whisparr.cancel")}
+              disabled={busy}
+              onClick={() => whisparrDo("cancel")}
+            />
+          ) : null}
+          {whisparr && (RETRYABLE.has(row.status) || movieGone) ? (
+            <IconButton
+              icon={faRotate}
+              title={t("dp.whisparr.retry")}
+              disabled={busy}
+              onClick={() => whisparrDo("retry")}
+            />
+          ) : null}
+          {whisparr &&
+          row.external_id &&
+          !movieGone &&
+          row.status !== "error" &&
+          whisparrBaseUrl(settings) ? (
+            <IconButton
+              icon={faArrowUpRightFromSquare}
+              title={t("dp.whisparr.open")}
+              disabled={busy}
+              onClick={openWhisparr}
+            />
+          ) : null}
+          {row.status === "imported" && warnings.length > 0 ? (
+            <IconButton
+              icon={faRotate}
+              title={t("dp.dl.reimport")}
+              disabled={busy}
+              onClick={queueImport}
+            />
+          ) : null}
+          {moreVisible ? (
+            <IconButton
+              icon={faEllipsis}
+              title={t("dp.dl.more")}
+              disabled={busy}
+              onClick={() => props.onMore(row)}
+            />
+          ) : null}
+          {row.status !== "importing" ? (
+            <IconButton
+              icon={faTrashCan}
+              title={t("dp.dl.remove")}
+              onClick={() => props.onDelete(row)}
+            />
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
