@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_PAGE_SIZE,
+  MAX_PAGE_SIZE,
   readDownloadParams,
   writeDownloadParams,
 } from "@/features/downloads/address";
@@ -57,6 +58,10 @@ describe("the downloads address", () => {
       page: 1,
       per: DEFAULT_PAGE_SIZE,
     });
+  });
+
+  it("caps the page size at the backend's slice", () => {
+    expect(readDownloadParams("?per=5000").per).toBe(MAX_PAGE_SIZE);
   });
 
   it("writes non-defaults and removes the rest", () => {

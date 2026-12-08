@@ -526,6 +526,19 @@ describe("the downloads view", () => {
     });
   });
 
+  it("names a source the settings no longer list", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/?source=https%3A%2F%2Fold.test%2Fgraphql"
+    );
+    const container = await mount();
+    const toggles = [
+      ...(container.querySelectorAll(".sdl-dl-toolbar .dropdown-toggle") ?? []),
+    ].map((node) => node.textContent ?? "");
+    expect(toggles).toContain("old.test");
+  });
+
   it("renders the page the backend answers", async () => {
     api.rows = [row({ title: "Second page row" })];
     api.page.mockImplementation(() =>

@@ -2041,11 +2041,10 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   vertical-align: -0.08em;
 }
 
-/* The downloads view: rows read from the plugin's ledger (the heartbeat
-   refreshes them; the page never asks a downloader). Surfaces and separators
-   come from currentColor, like the rest of the page, so a theme follows. */
-/* The downloads view: one card per ledger row. The surface (background,
-   radius, ring) is Bootstrap's `.card`; this block is the layout and pieces. */
+/* The downloads view: one card per ledger row, read from the plugin's own
+   ledger (the heartbeat refreshes them; the page never asks a downloader).
+   The surface (background, radius, ring) is Bootstrap's `.card`; this block
+   is the layout and the pieces, drawn from currentColor so a theme follows. */
 .sdl-dl-row {
   display: flex;
   flex-direction: row;

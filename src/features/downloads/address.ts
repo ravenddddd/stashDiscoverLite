@@ -23,6 +23,9 @@ export interface DownloadParams {
 
 export const DEFAULT_PAGE_SIZE = 40;
 
+/** The backend slices at most this many rows; the control cannot ask for more. */
+export const MAX_PAGE_SIZE = 1000;
+
 const KEYS = [
   "q",
   "source",
@@ -64,7 +67,7 @@ export function readDownloadParams(search: string): DownloadParams {
     sort,
     dir,
     page: intParam(params.get("page"), 1, 100000),
-    per: intParam(params.get("per"), DEFAULT_PAGE_SIZE, 1000),
+    per: intParam(params.get("per"), DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE),
   };
 }
 

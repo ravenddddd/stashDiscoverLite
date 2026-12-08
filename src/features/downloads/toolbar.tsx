@@ -19,9 +19,11 @@ import {
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { t } from "@/lib/i18n";
+import { boxNameForEndpoint } from "@/lib/box-name";
 import { downloaderSpec } from "@/config/downloaders";
 import {
   defaultDirFor,
+  MAX_PAGE_SIZE,
   type DownloadParams,
   type DownloadSort,
 } from "./address";
@@ -64,8 +66,11 @@ export function DownloadsToolbar(props: {
   }, [draft, params.q, onChange]);
 
   const status = params.statuses[0] ?? "";
+  // An address can name a source the settings no longer enable; the toggle
+  // still names it rather than reading "all" while the list is filtered.
   const sourceName =
-    props.sources.find((entry) => entry.endpoint === params.source)?.name ?? "";
+    props.sources.find((entry) => entry.endpoint === params.source)?.name ||
+    (params.source ? boxNameForEndpoint(params.source) : "");
   const sortOptions = [
     { value: "date", messageID: "", label: t("dp.dl.toolbar.sortDate") },
     { value: "title", messageID: "", label: t("dp.dl.toolbar.sortTitle") },
@@ -94,7 +99,9 @@ export function DownloadsToolbar(props: {
       />
       <PageSizeSelector
         pageSize={params.per}
-        setPageSize={(size) => onChange({ per: size }, true)}
+        setPageSize={(size) =>
+          onChange({ per: Math.min(size, MAX_PAGE_SIZE) }, true)
+        }
       />
       <Dropdown>
         <DropdownToggle variant="secondary">
