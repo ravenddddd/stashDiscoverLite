@@ -117,21 +117,46 @@ describe("the Whisparr action", () => {
     ]);
   });
 
-  it("shows the row's state instead of pushing again", async () => {
+  it("links a row in flight to its downloads row", async () => {
     api.listDownloads.mockResolvedValue([
       { provider: "whisparr", status: "downloading", progress: 0.45 },
     ]);
     const container = mount();
     await waitFor(() => expect(button(container)).toBeTruthy());
-    const action = button(container) as HTMLButtonElement;
+    const action = button(container) as unknown as HTMLElement;
     expect(action.textContent).toContain("Downloading 45%");
-    expect(action.disabled).toBe(true);
+    expect(action.getAttribute("href")).toContain(
+      "/plugins/stashDiscoverLite/downloads?source=https%3A%2F%2Fstashdb.org%2Fgraphql&q=abc"
+    );
   });
 
   it("does not compete with a direct download", async () => {
     api.listDownloads.mockResolvedValue([
       { provider: "qbittorrent", status: "downloading", progress: 0.2 },
     ]);
+    const container = mount();
+    await waitFor(() => expect(api.listDownloads).toHaveBeenCalled());
+    expect(button(container)).toBeNull();
+  });
+
+  it("links an owned scene's row as its state", async () => {
+    dialogState.item = { ...SCENE, state: "owned" };
+    api.listDownloads.mockResolvedValue([
+      { provider: "whisparr", status: "imported", progress: 1 },
+    ]);
+    const container = mount();
+    await waitFor(() => expect(button(container)).toBeTruthy());
+    const action = button(container) as unknown as HTMLElement;
+    expect(action.textContent).toContain("Done");
+    expect(action.getAttribute("href")).toContain(
+      "/plugins/stashDiscoverLite/downloads?source=https%3A%2F%2Fstashdb.org%2Fgraphql&q=abc"
+    );
+    expect(container.querySelector(".sdl-push-caret")).toBeNull();
+  });
+
+  it("draws nothing on an owned scene without a row", async () => {
+    dialogState.item = { ...SCENE, state: "owned" };
+    api.listDownloads.mockResolvedValue([]);
     const container = mount();
     await waitFor(() => expect(api.listDownloads).toHaveBeenCalled());
     expect(button(container)).toBeNull();

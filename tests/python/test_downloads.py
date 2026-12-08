@@ -564,6 +564,15 @@ class LedgerListingTest(unittest.TestCase):
             0,
         )
 
+    def test_search_matches_the_scene_id(self):
+        self.seed("scene-uuid-a", title="Release A")
+        self.seed("scene-uuid-b", title="Release B")
+        result = downloads_ops.list_rows(
+            self.conn, {"q": "SCENE-UUID-A"}, self.dir
+        )
+        self.assertEqual([row["title"] for row in result["downloads"]], ["Release A"])
+        self.assertEqual(result["total"], 1)
+
     def test_source_filter_uses_the_row_s_endpoint(self):
         self.seed("a", title="A", endpoint=ENDPOINT)
         self.seed(

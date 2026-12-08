@@ -484,6 +484,15 @@ describe("the downloads view", () => {
     expect(container.textContent).toContain("HD-1080p");
     expect(container.textContent).toContain("Prowlarr");
     await act(async () => {
+      button(container, "Open Whisparr")?.click();
+      await Promise.resolve();
+    });
+    expect(openApi.open).toHaveBeenCalledWith(
+      "http://whisparr.test:6969/movie/scene-1",
+      "_blank",
+      "noopener,noreferrer"
+    );
+    await act(async () => {
       button(container, tn("actions.cancel"))?.click();
       await Promise.resolve();
       await Promise.resolve();

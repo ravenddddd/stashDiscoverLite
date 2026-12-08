@@ -175,11 +175,13 @@ export function Row(props: {
       .finally(() => setBusy(false));
   };
 
+  // The movie page's slug is the StashDB scene id (MovieResource's
+  // TitleSlug = ForeignId), not the numeric internal id.
   const openWhisparr = (): void => {
     const base = whisparrBaseUrl(settings);
-    if (!base || !row.external_id) return;
+    if (!base || !parts.sceneId) return;
     window.open(
-      `${base}/movie/${encodeURIComponent(row.external_id)}`,
+      `${base}/movie/${encodeURIComponent(parts.sceneId)}`,
       "_blank",
       "noopener,noreferrer"
     );
@@ -438,7 +440,7 @@ export function Row(props: {
             />
           ) : null}
           {whisparr &&
-          row.external_id &&
+          parts.sceneId &&
           !movieGone &&
           row.status !== "error" &&
           whisparrBaseUrl(settings) ? (

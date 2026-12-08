@@ -85,8 +85,13 @@ def _attach_scene(rows, cards):
 
 def _search_text(row):
     return " ".join(
-        str(row.get(field) or "")
-        for field in ("title", "scene_title", "scene_code")
+        str(value or "")
+        for value in (
+            row.get("title"),
+            row.get("scene_title"),
+            row.get("scene_code"),
+            _scene_id(row),
+        )
     ).casefold()
 
 
@@ -117,8 +122,9 @@ def list_rows(conn, payload, plugin_dir=None):
     """The ledger, filtered, sorted and paged here rather than on the page.
 
     `scene_keys` is the push lock's read: those rows come back whole. Without
-    it the page's own query applies: a search over title/scene title/code, a
-    source endpoint, a downloader provider, status groups, a sort and a page.
+    it the page's own query applies: a search over title/scene title/code and
+    the scene id, a source endpoint, a downloader provider, status groups, a
+    sort and a page.
     The distinct providers ride along for the toolbar's downloader menu. Only
     the page rows get the catalog join unless the search or title sort needs
     the scene fields first.

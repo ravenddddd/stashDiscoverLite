@@ -13,8 +13,11 @@
 import { listDownloads, sceneKeyOf, startImport } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrPush, type WhisparrPushOverrides } from "@/api/whisparr";
+import { DISCOVER_PATH } from "@/constants";
 import { downloadStatusKey } from "@/config/download-status";
 import { isStashDbScene, whisparrReady } from "@/config/whisparr";
+import { isOwnedScene } from "@/data/scenes";
+import { appUrl } from "@/lib/url";
 import { t } from "@/lib/i18n";
 import { Button } from "@/native/stash";
 import { React } from "@/ui/react";
@@ -76,6 +79,8 @@ export function WhisparrAction(): unknown {
   const [loaded, setLoaded] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [choosing, setChoosing] = React.useState(false);
+  // An owned scene has no acquisition half; only its ledger row is drawn.
+  const owned = isOwnedScene(dialogState.item);
 
   const load = React.useCallback((): void => {
     if (!sceneKey) return;
@@ -101,6 +106,7 @@ export function WhisparrAction(): unknown {
   // button first would flash it out for a scene a direct download owns.
   if (!loaded) return null;
   if (row && row.provider !== "whisparr") return null;
+  if (owned && !row) return null;
 
   const status = String(row?.status ?? "");
   /** Runs one ledger-backed action and reports it the same way. */
@@ -133,9 +139,17 @@ export function WhisparrAction(): unknown {
     if (!sceneKey) return;
     run(() => startImport(sceneKey));
   };
+  // The row keeps its own page: the downloads list, narrowed by the same
+  // search and source the toolbar shows, so the reader can widen it again.
+  // The scene id is the search term — titles repeat, ids do not.
+  const query = new URLSearchParams({
+    source: scene.endpoint,
+    q: scene.sceneId,
+  });
+  const downloadsUrl = appUrl(`${DISCOVER_PATH}/downloads?${query.toString()}`);
 
   const percent = Math.round(Number(row?.progress ?? 0) * 100);
-  const phase = phaseOf(row);
+  const phase = owned ? "status" : phaseOf(row);
   const label =
     phase === "status"
       ? status === "downloading" && percent > 0
@@ -149,33 +163,45 @@ export function WhisparrAction(): unknown {
       : phase === "import"
         ? importNow
         : undefined;
+  // A status row is a link to its own downloads row; the other phases run
+  // their action on the button itself.
+  const buttonProps = actionable
+    ? { disabled: busy, onClick: () => onClick?.() }
+    : { href: downloadsUrl };
+
+  const mainButton = (
+    <Button
+      variant={actionable ? "primary" : "secondary"}
+      className="sdl-whisparr-btn sdl-push-main"
+      aria-label={label}
+      {...buttonProps}
+    >
+      <span>{label}</span>
+    </Button>
+  );
 
   return (
     <>
-      <span className="sdl-push-split">
-        <Button
-          variant={actionable ? "primary" : "secondary"}
-          className="sdl-whisparr-btn sdl-push-main"
-          disabled={busy || !actionable}
-          aria-label={label}
-          onClick={() => onClick?.()}
-        >
-          <span>{label}</span>
-        </Button>
-        {!row ? (
-          <Button
-            variant="primary"
-            className="sdl-push-caret"
-            disabled={busy}
-            aria-label={t("sdl.provider.whisparr.push")}
-            title={t("sdl.provider.whisparr.push")}
-            onClick={() => setChoosing(true)}
-          >
-            ▾
-          </Button>
-        ) : null}
-      </span>
-      {choosing ? (
+      {owned ? (
+        mainButton
+      ) : (
+        <span className="sdl-push-split">
+          {mainButton}
+          {!row ? (
+            <Button
+              variant="primary"
+              className="sdl-push-caret"
+              disabled={busy}
+              aria-label={t("sdl.provider.whisparr.push")}
+              title={t("sdl.provider.whisparr.push")}
+              onClick={() => setChoosing(true)}
+            >
+              ▾
+            </Button>
+          ) : null}
+        </span>
+      )}
+      {choosing && !owned ? (
         <WhisparrPushChoice
           settings={settings}
           onClose={() => setChoosing(false)}
