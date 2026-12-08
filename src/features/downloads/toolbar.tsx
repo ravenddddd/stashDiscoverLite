@@ -72,9 +72,21 @@ export function DownloadsToolbar(props: {
     props.sources.find((entry) => entry.endpoint === params.source)?.name ||
     (params.source ? boxNameForEndpoint(params.source) : "");
   const sortOptions = [
-    { value: "date", messageID: "", label: t("dp.dl.toolbar.sortDate") },
-    { value: "title", messageID: "", label: t("dp.dl.toolbar.sortTitle") },
-    { value: "status", messageID: "", label: t("dp.dl.toolbar.sortStatus") },
+    {
+      value: "date",
+      messageID: "",
+      label: t("sdl.downloads.toolbar.sortDate"),
+    },
+    {
+      value: "title",
+      messageID: "",
+      label: t("sdl.downloads.toolbar.sortTitle"),
+    },
+    {
+      value: "status",
+      messageID: "",
+      label: t("sdl.downloads.toolbar.sortStatus"),
+    },
   ];
 
   return (
@@ -83,7 +95,7 @@ export function DownloadsToolbar(props: {
         className="search-term-input sdl-dl-search"
         value={draft}
         setValue={setDraft}
-        placeholder={t("dp.dl.toolbar.search")}
+        placeholder={t("sdl.downloads.toolbar.search")}
       />
       <SortBySelect
         sortBy={params.sort}
@@ -105,14 +117,14 @@ export function DownloadsToolbar(props: {
       />
       <Dropdown>
         <DropdownToggle variant="secondary">
-          {sourceName || t("dp.dl.toolbar.sourceAll")}
+          {sourceName || t("sdl.downloads.toolbar.sourceAll")}
         </DropdownToggle>
         <DropdownMenu>
           <DropdownItem
             active={!params.source}
             onClick={() => onChange({ source: "" }, true)}
           >
-            {t("dp.dl.toolbar.sourceAll")}
+            {t("sdl.downloads.toolbar.sourceAll")}
           </DropdownItem>
           {props.sources.map((entry) => (
             <DropdownItem
@@ -129,14 +141,14 @@ export function DownloadsToolbar(props: {
         <DropdownToggle variant="secondary">
           {params.downloader
             ? downloaderLabel(params.downloader)
-            : t("dp.dl.toolbar.downloaderAll")}
+            : t("sdl.downloads.toolbar.downloaderAll")}
         </DropdownToggle>
         <DropdownMenu>
           <DropdownItem
             active={!params.downloader}
             onClick={() => onChange({ downloader: "" }, true)}
           >
-            {t("dp.dl.toolbar.downloaderAll")}
+            {t("sdl.downloads.toolbar.downloaderAll")}
           </DropdownItem>
           {props.downloaders.map((id) => (
             <DropdownItem
@@ -160,7 +172,7 @@ export function DownloadsToolbar(props: {
               {groupLabel(status)}
             </span>
           ) : (
-            t("dp.dl.toolbar.statusAll")
+            t("sdl.downloads.toolbar.statusAll")
           )}
         </DropdownToggle>
         <DropdownMenu>
@@ -170,7 +182,7 @@ export function DownloadsToolbar(props: {
           >
             <span className="sdl-dl-status-option">
               <span className="sdl-dl-dot-spacer" aria-hidden="true" />
-              {t("dp.dl.toolbar.statusAll")}
+              {t("sdl.downloads.toolbar.statusAll")}
             </span>
           </DropdownItem>
           {DOWNLOAD_GROUPS.map((group) => (

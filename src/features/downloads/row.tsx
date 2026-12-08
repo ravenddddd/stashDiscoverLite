@@ -142,15 +142,24 @@ export function Row(props: {
     downloadAction(row.scene_key, action)
       .then(() => {
         toast(
-          t(action === "pause" ? "dp.dl.pausedToast" : "dp.dl.resumedToast")
+          t(
+            action === "pause"
+              ? "sdl.downloads.pausedToast"
+              : "sdl.downloads.resumedToast"
+          )
         );
         props.onChanged();
       })
       .catch((error: unknown) =>
         toast(
-          t(action === "pause" ? "dp.dl.pauseFailed" : "dp.dl.resumeFailed", {
-            message: pluginErrorMessage(error),
-          }),
+          t(
+            action === "pause"
+              ? "sdl.downloads.pauseFailed"
+              : "sdl.downloads.resumeFailed",
+            {
+              message: pluginErrorMessage(error),
+            }
+          ),
           { variant: "danger" }
         )
       )
@@ -184,13 +193,18 @@ export function Row(props: {
     setBusy(true);
     startImport(row.scene_key)
       .then(() => {
-        toast(t("dp.dl.importStarted"));
+        toast(t("sdl.downloads.importStarted"));
         props.onChanged();
       })
       .catch((error: unknown) =>
-        toast(t("dp.dl.importFailed", { message: pluginErrorMessage(error) }), {
-          variant: "danger",
-        })
+        toast(
+          t("sdl.downloads.importFailed", {
+            message: pluginErrorMessage(error),
+          }),
+          {
+            variant: "danger",
+          }
+        )
       )
       .finally(() => setBusy(false));
   };
@@ -204,15 +218,18 @@ export function Row(props: {
           return;
         }
         if (result.files.length <= 1) {
-          toast(t("dp.dl.pickSingle"));
+          toast(t("sdl.downloads.pickSingle"));
           return;
         }
         props.onFiles(row, result.files);
       })
       .catch((error: unknown) =>
-        toast(t("dp.dl.pickFailed", { message: pluginErrorMessage(error) }), {
-          variant: "danger",
-        })
+        toast(
+          t("sdl.downloads.pickFailed", { message: pluginErrorMessage(error) }),
+          {
+            variant: "danger",
+          }
+        )
       )
       .finally(() => setBusy(false));
   };
@@ -257,7 +274,7 @@ export function Row(props: {
         <button
           type="button"
           className="sdl-dl-cover"
-          aria-label={t("dp.dl.openScene")}
+          aria-label={t("sdl.downloads.openScene")}
           onClick={(event: { stopPropagation(): void }) => {
             event.stopPropagation();
             openScene();
@@ -285,7 +302,7 @@ export function Row(props: {
                 href={home}
                 target="_blank"
                 rel="noopener noreferrer"
-                title={t("dp.dl.openProvider", {
+                title={t("sdl.downloads.openProvider", {
                   provider: providerName(row.provider),
                 })}
                 onClick={(event: { stopPropagation(): void }) =>
@@ -314,7 +331,8 @@ export function Row(props: {
                 striped
               />
               <span className="sdl-dl-speed">
-                {percent}%{isPaused(row) ? ` · ${t("dp.dl.paused")}` : ""}
+                {percent}%
+                {isPaused(row) ? ` · ${t("sdl.downloads.paused")}` : ""}
                 {!isPaused(row) && speed ? ` · ${speed}` : ""}
                 {!isPaused(row) && eta ? ` · ${eta}` : ""}
               </span>
@@ -325,24 +343,26 @@ export function Row(props: {
               {row.error
                 ? errorText(row)
                 : row.import_enabled
-                  ? t("dp.dl.awaitingImport")
-                  : t("dp.dl.downloadOnly")}
+                  ? t("sdl.downloads.awaitingImport")
+                  : t("sdl.downloads.downloadOnly")}
             </span>
           ) : null}
           {row.status === "importing" ? (
-            <span className="sdl-dl-note">{t("dp.dl.importingHint")}</span>
+            <span className="sdl-dl-note">
+              {t("sdl.downloads.importingHint")}
+            </span>
           ) : null}
           {row.status === "imported" ? (
             warnings.length === 0 ? (
-              <span className="sdl-dl-note">{t("dp.dl.scanned")}</span>
+              <span className="sdl-dl-note">{t("sdl.downloads.scanned")}</span>
             ) : warnings.length === 1 ? (
               <span className="sdl-dl-note">
-                {t("dp.dl.scannedOne", { detail: warnings[0] ?? "" })}
+                {t("sdl.downloads.scannedOne", { detail: warnings[0] ?? "" })}
               </span>
             ) : (
               <Tip label={warnings.join("\n")}>
                 <span className="sdl-dl-note sdl-dl-tip" tabIndex={0}>
-                  {t("dp.dl.scannedMany", { n: warnings.length })}
+                  {t("sdl.downloads.scannedMany", { n: warnings.length })}
                 </span>
               </Tip>
             )
@@ -351,7 +371,9 @@ export function Row(props: {
             <span className="sdl-dl-note">{errorText(row)}</span>
           ) : null}
           {row.status === "untracked" ? (
-            <span className="sdl-dl-note">{t("dp.dl.untrackedHint")}</span>
+            <span className="sdl-dl-note">
+              {t("sdl.downloads.untrackedHint")}
+            </span>
           ) : null}
         </div>
       </div>
@@ -363,7 +385,11 @@ export function Row(props: {
           {row.status === "downloading" && tracked && !whisparr ? (
             <IconButton
               icon={isPaused(row) ? faPlay : faPause}
-              title={isPaused(row) ? t("dp.dl.resume") : t("dp.dl.pause")}
+              title={
+                isPaused(row)
+                  ? t("sdl.downloads.resume")
+                  : t("sdl.downloads.pause")
+              }
               disabled={busy}
               onClick={() => act(isPaused(row) ? "resume" : "pause")}
             />
@@ -371,7 +397,7 @@ export function Row(props: {
           {row.status === "done" && !!row.import_enabled ? (
             <IconButton
               icon={faMagnifyingGlass}
-              title={t("dp.dl.importNow")}
+              title={t("sdl.downloads.importNow")}
               busy={busy}
               onClick={canPickFile(row) ? pickScan : queueImport}
             />
@@ -407,7 +433,7 @@ export function Row(props: {
           {row.status === "imported" && warnings.length > 0 ? (
             <IconButton
               icon={faRotate}
-              title={t("dp.dl.reimport")}
+              title={t("sdl.downloads.reimport")}
               disabled={busy}
               onClick={queueImport}
             />
@@ -415,7 +441,7 @@ export function Row(props: {
           {moreVisible ? (
             <IconButton
               icon={faEllipsis}
-              title={t("dp.dl.more")}
+              title={t("sdl.downloads.more")}
               disabled={busy}
               onClick={() => props.onMore(row)}
             />
@@ -423,7 +449,7 @@ export function Row(props: {
           {row.status !== "importing" ? (
             <IconButton
               icon={faTrashCan}
-              title={t("dp.dl.remove")}
+              title={t("sdl.downloads.remove")}
               onClick={() => props.onDelete(row)}
             />
           ) : null}

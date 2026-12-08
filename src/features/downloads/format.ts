@@ -21,17 +21,17 @@ import { t, tn } from "@/lib/i18n";
  * token into a translated page.
  */
 const IMPORT_ERRORS: Record<string, string> = {
-  missing: "dp.dl.errorMissing",
-  "import stopped": "dp.dl.errorImportStopped",
-  "not in library": "dp.dl.errorNotInLibrary",
-  "no duration": "dp.dl.errorNoDuration",
-  "no match": "dp.dl.errorNoMatch",
-  "no files": "dp.dl.errorNoFiles",
-  "no folder": "dp.dl.errorNoFolder",
-  "durations unreadable": "dp.dl.errorDurationsUnreadable",
-  "scene not found": "dp.dl.errorSceneNotFound",
-  "not configured": "dp.dl.errorNotConfigured",
-  claim_timeout: "dp.dl.errorClaimTimeout",
+  missing: "sdl.downloads.errorMissing",
+  "import stopped": "sdl.downloads.errorImportStopped",
+  "not in library": "sdl.downloads.errorNotInLibrary",
+  "no duration": "sdl.downloads.errorNoDuration",
+  "no match": "sdl.downloads.errorNoMatch",
+  "no files": "sdl.downloads.errorNoFiles",
+  "no folder": "sdl.downloads.errorNoFolder",
+  "durations unreadable": "sdl.downloads.errorDurationsUnreadable",
+  "scene not found": "sdl.downloads.errorSceneNotFound",
+  "not configured": "sdl.downloads.errorNotConfigured",
+  claim_timeout: "sdl.downloads.errorClaimTimeout",
   "movie gone": "dp.whisparr.movieGone",
 };
 
@@ -47,13 +47,13 @@ export function errorText(row: DownloadRow): string {
   const token = String(row.error || "");
   const counted = /^no match \((\d+) candidates\)$/.exec(token);
   if (counted)
-    return t("dp.dl.errorNoMatchCandidates", { n: counted[1] ?? "" });
-  return t(IMPORT_ERRORS[token] ?? "dp.dl.errorGeneric");
+    return t("sdl.downloads.errorNoMatchCandidates", { n: counted[1] ?? "" });
+  return t(IMPORT_ERRORS[token] ?? "sdl.downloads.errorGeneric");
 }
 
 /** The reason a file-listing token gives, as a sentence. */
 export function fileErrorText(token: string): string {
-  return t(IMPORT_ERRORS[token] ?? "dp.dl.errorGeneric");
+  return t(IMPORT_ERRORS[token] ?? "sdl.downloads.errorGeneric");
 }
 
 /** An entity the importer left out, as the backend recorded it. */
@@ -65,11 +65,11 @@ interface ImportWarning {
 }
 
 const WARNING_REASONS: Record<string, string> = {
-  ambiguous_name: "dp.dl.warning.ambiguousName",
-  ambiguous_alias: "dp.dl.warning.ambiguousAlias",
-  alias_collision: "dp.dl.warning.aliasCollision",
-  name_exists: "dp.dl.warning.nameExists",
-  duplicate_alias: "dp.dl.warning.duplicateAlias",
+  ambiguous_name: "sdl.downloads.warning.ambiguousName",
+  ambiguous_alias: "sdl.downloads.warning.ambiguousAlias",
+  alias_collision: "sdl.downloads.warning.aliasCollision",
+  name_exists: "sdl.downloads.warning.nameExists",
+  duplicate_alias: "sdl.downloads.warning.duplicateAlias",
 };
 
 /** Stash's own names for the three kinds the importer can skip. */
@@ -81,7 +81,7 @@ const KIND_FALLBACKS: Record<string, string> = {
 
 function kindWord(kind: string): string {
   const fallback = KIND_FALLBACKS[kind];
-  if (!fallback) return t("dp.dl.kind.unknown");
+  if (!fallback) return t("sdl.downloads.kind.unknown");
   const text = tn(kind);
   return text && text !== kind ? text : fallback;
 }
@@ -106,7 +106,8 @@ export function importWarnings(row: DownloadRow): string[] {
   return parsed.map((entry) => {
     const warning = (entry ?? {}) as ImportWarning;
     const reason =
-      WARNING_REASONS[String(warning.reason ?? "")] ?? "dp.dl.warning.generic";
+      WARNING_REASONS[String(warning.reason ?? "")] ??
+      "sdl.downloads.warning.generic";
     return t(reason, {
       kind: kindWord(String(warning.kind ?? "")),
       name: String(warning.name ?? ""),
@@ -118,7 +119,7 @@ export function importWarnings(row: DownloadRow): string[] {
 /** The provider's name as a reader knows it, not the settings slug. */
 export function providerName(provider: string): string {
   if (provider === "whisparr") return "Whisparr";
-  return downloaderSpec(provider)?.name || t("dp.dl.unknownProvider");
+  return downloaderSpec(provider)?.name || t("sdl.downloads.unknownProvider");
 }
 
 /** The scene's cover: the cached file when there is one, else the source. */
@@ -154,10 +155,10 @@ export function speedText(bytes: number): string {
 export function etaText(seconds: number): string {
   if (!seconds || seconds <= 0) return "";
   if (seconds >= 3600)
-    return t("dp.dl.etaHours", { n: Math.round(seconds / 3600) });
+    return t("sdl.downloads.etaHours", { n: Math.round(seconds / 3600) });
   if (seconds >= 60)
-    return t("dp.dl.etaMinutes", { n: Math.round(seconds / 60) });
-  return t("dp.dl.etaSeconds", { n: Math.round(seconds) });
+    return t("sdl.downloads.etaMinutes", { n: Math.round(seconds / 60) });
+  return t("sdl.downloads.etaSeconds", { n: Math.round(seconds) });
 }
 
 /** The service's own page: downloaders open their home, Whisparr its API root. */
@@ -200,23 +201,23 @@ export function rowTitle(row: DownloadRow): string {
 export function badgeFor(row: DownloadRow): { variant: string; text: string } {
   if (row.status === "done") {
     if (row.error)
-      return { variant: "warning", text: t("dp.dl.status.attention") };
+      return { variant: "warning", text: t("sdl.downloads.status.attention") };
     if (row.import_enabled)
-      return { variant: "info", text: t("dp.dl.status.awaiting") };
-    return { variant: "success", text: t("dp.dl.status.imported") };
+      return { variant: "info", text: t("sdl.downloads.status.awaiting") };
+    return { variant: "success", text: t("sdl.downloads.status.imported") };
   }
   if (row.status === "imported") {
     const conflicts = importWarnings(row).length > 0;
     return conflicts
-      ? { variant: "warning", text: t("dp.dl.status.conflict") }
-      : { variant: "success", text: t("dp.dl.status.imported") };
+      ? { variant: "warning", text: t("sdl.downloads.status.conflict") }
+      : { variant: "success", text: t("sdl.downloads.status.imported") };
   }
   if (row.status === "importing")
-    return { variant: "info", text: t("dp.dl.status.importing") };
+    return { variant: "info", text: t("sdl.downloads.status.importing") };
   if (row.status === "untracked")
-    return { variant: "info", text: t("dp.dl.status.untracked") };
+    return { variant: "info", text: t("sdl.downloads.status.untracked") };
   if (row.status === "error" || row.status === "unknown")
-    return { variant: "danger", text: t("dp.dl.status.error") };
+    return { variant: "danger", text: t("sdl.downloads.status.error") };
   if (row.status === "blocked")
     return { variant: "danger", text: t("dp.whisparr.blocked") };
   if (row.status === "no_release")

@@ -81,11 +81,11 @@ export function DeleteDialog(props: {
   const canRemove = hasKey && configured && spec !== undefined;
   const canFiles = canRemove && remove && row.status !== "imported";
   const reason = !configured
-    ? t("dp.dl.removeUnconfigured")
+    ? t("sdl.downloads.removeUnconfigured")
     : !hasKey
       ? row.provider === "whisparr"
-        ? t("dp.dl.removeNoKeyWhisparr")
-        : t("dp.dl.removeNoKey")
+        ? t("sdl.downloads.removeNoKeyWhisparr")
+        : t("sdl.downloads.removeNoKey")
       : "";
 
   const confirm = (): void => {
@@ -97,14 +97,23 @@ export function DeleteDialog(props: {
     action
       .then(() => {
         toast(
-          t(canRemove && remove ? "dp.dl.removedToast" : "dp.dl.stoppedToast")
+          t(
+            canRemove && remove
+              ? "sdl.downloads.removedToast"
+              : "sdl.downloads.stoppedToast"
+          )
         );
         props.onDone();
       })
       .catch((error: unknown) =>
-        toast(t("dp.dl.removeFailed", { message: pluginErrorMessage(error) }), {
-          variant: "danger",
-        })
+        toast(
+          t("sdl.downloads.removeFailed", {
+            message: pluginErrorMessage(error),
+          }),
+          {
+            variant: "danger",
+          }
+        )
       )
       .finally(() => setBusy(false));
   };
@@ -115,15 +124,15 @@ export function DeleteDialog(props: {
         closeButton
         closeLabel={nativeWord("actions.close", "Close")}
       >
-        <ModalTitle>{t("dp.dl.removeTitle")}</ModalTitle>
+        <ModalTitle>{t("sdl.downloads.removeTitle")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
         <p>
-          {t("dp.dl.removeBody", {
+          {t("sdl.downloads.removeBody", {
             provider: providerName(row.provider),
             title: rowTitle(row),
           })}{" "}
-          <HintIcon label={t("dp.dl.removeLocalNote")} />
+          <HintIcon label={t("sdl.downloads.removeLocalNote")} />
         </p>
         <FormCheck
           id={`${id}-remove`}
@@ -133,7 +142,7 @@ export function DeleteDialog(props: {
           onChange={() => setRemove(!remove)}
           label={
             <OptionLabel
-              text={t("dp.dl.removeFrom", {
+              text={t("sdl.downloads.removeFrom", {
                 provider: providerName(row.provider),
               })}
               hint={canRemove ? undefined : reason}
@@ -148,14 +157,14 @@ export function DeleteDialog(props: {
           onChange={() => setFiles(!files)}
           label={
             <OptionLabel
-              text={t("dp.dl.removeFiles")}
+              text={t("sdl.downloads.removeFiles")}
               hint={
                 canFiles
                   ? undefined
                   : canRemove && !remove
-                    ? t("dp.dl.removeFileFirst")
+                    ? t("sdl.downloads.removeFileFirst")
                     : row.status === "imported"
-                      ? t("dp.dl.removeImportedFiles")
+                      ? t("sdl.downloads.removeImportedFiles")
                       : reason
               }
             />
@@ -170,7 +179,7 @@ export function DeleteDialog(props: {
           {busy ? (
             <Spinner animation="border" size="sm" role="status" />
           ) : (
-            t("dp.dl.remove")
+            t("sdl.downloads.remove")
           )}
         </Button>
       </ModalFooter>
@@ -196,7 +205,7 @@ export function MoreDialog(props: {
     setBusy(true);
     refreshRow(row.scene_key, { metadata, generate })
       .then(() => {
-        toast(t("dp.dl.moreDone"));
+        toast(t("sdl.downloads.moreDone"));
         props.onDone();
       })
       .catch((error: unknown) =>
@@ -211,7 +220,7 @@ export function MoreDialog(props: {
         closeButton
         closeLabel={nativeWord("actions.close", "Close")}
       >
-        <ModalTitle>{t("dp.dl.moreTitle")}</ModalTitle>
+        <ModalTitle>{t("sdl.downloads.moreTitle")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
         <p>{rowTitle(row)}</p>
@@ -223,11 +232,11 @@ export function MoreDialog(props: {
           onChange={() => setMetadata(!metadata)}
           label={
             <OptionLabel
-              text={t("dp.dl.moreMetadata")}
+              text={t("sdl.downloads.moreMetadata")}
               hint={
                 metadataDone
-                  ? t("dp.dl.moreDoneMetadata")
-                  : t("dp.dl.moreMetadataHint")
+                  ? t("sdl.downloads.moreDoneMetadata")
+                  : t("sdl.downloads.moreMetadataHint")
               }
             />
           }
@@ -240,11 +249,11 @@ export function MoreDialog(props: {
           onChange={() => setGenerate(!generate)}
           label={
             <OptionLabel
-              text={t("dp.dl.moreGenerate")}
+              text={t("sdl.downloads.moreGenerate")}
               hint={
                 generateDone
-                  ? t("dp.dl.moreDoneGenerate")
-                  : t("dp.dl.moreGenerateHint")
+                  ? t("sdl.downloads.moreDoneGenerate")
+                  : t("sdl.downloads.moreGenerateHint")
               }
             />
           }
@@ -258,7 +267,7 @@ export function MoreDialog(props: {
           {busy ? (
             <Spinner animation="border" size="sm" role="status" />
           ) : (
-            t("dp.dl.moreRun")
+            t("sdl.downloads.moreRun")
           )}
         </Button>
       </ModalFooter>
@@ -282,7 +291,7 @@ export function FilesDialog(props: {
     setBusy(true);
     pickFile(props.row.scene_key, file.path)
       .then(() => {
-        toast(t("dp.dl.pickStarted"));
+        toast(t("sdl.downloads.pickStarted"));
         props.onDone();
       })
       .catch((error: unknown) =>
@@ -297,10 +306,10 @@ export function FilesDialog(props: {
         closeButton
         closeLabel={nativeWord("actions.close", "Close")}
       >
-        <ModalTitle>{t("dp.dl.pickTitle")}</ModalTitle>
+        <ModalTitle>{t("sdl.downloads.pickTitle")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <p>{t("dp.dl.pickHint")}</p>
+        <p>{t("sdl.downloads.pickHint")}</p>
         {props.files.map((file, index) => (
           <FormCheck
             key={file.path}
@@ -325,7 +334,7 @@ export function FilesDialog(props: {
           {busy ? (
             <Spinner animation="border" size="sm" role="status" />
           ) : (
-            t("dp.dl.pickConfirm")
+            t("sdl.downloads.pickConfirm")
           )}
         </Button>
       </ModalFooter>

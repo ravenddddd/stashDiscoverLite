@@ -172,7 +172,7 @@ export function DownloadsView(): unknown {
           </div>
           {total === 0 ? (
             filtered ? null : (
-              <div className="sdl-dl-empty">{t("dp.dl.empty")}</div>
+              <div className="sdl-dl-empty">{t("sdl.downloads.empty")}</div>
             )
           ) : (
             <div>

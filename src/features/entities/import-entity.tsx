@@ -23,11 +23,11 @@ import { React } from "@/ui/react";
 import { pageActions } from "../discover/context";
 
 const WARNING_REASONS: Record<string, string> = {
-  ambiguous_name: "dp.dl.warning.ambiguousName",
-  ambiguous_alias: "dp.dl.warning.ambiguousAlias",
-  alias_collision: "dp.dl.warning.aliasCollision",
-  name_exists: "dp.dl.warning.nameExists",
-  duplicate_alias: "dp.dl.warning.duplicateAlias",
+  ambiguous_name: "sdl.downloads.warning.ambiguousName",
+  ambiguous_alias: "sdl.downloads.warning.ambiguousAlias",
+  alias_collision: "sdl.downloads.warning.aliasCollision",
+  name_exists: "sdl.downloads.warning.nameExists",
+  duplicate_alias: "sdl.downloads.warning.duplicateAlias",
 };
 
 /** Stash's own names for the three kinds the importer can skip. */
@@ -39,7 +39,8 @@ const KIND_WORDS: Record<string, string> = {
 
 function warningText(warning: ImportWarning): string {
   const key =
-    WARNING_REASONS[String(warning.reason ?? "")] ?? "dp.dl.warning.generic";
+    WARNING_REASONS[String(warning.reason ?? "")] ??
+    "sdl.downloads.warning.generic";
   return t(key, {
     kind: KIND_WORDS[String(warning.kind ?? "")] ?? String(warning.kind ?? ""),
     name: String(warning.name ?? ""),
@@ -93,7 +94,7 @@ export function ImportEntityButton(props: {
         pageActions().toast(
           warning
             ? warningText(warning)
-            : t("dp.dl.warning.generic", {
+            : t("sdl.downloads.warning.generic", {
                 kind: KIND_WORDS[props.kind] ?? props.kind,
                 name: "",
                 other: "",

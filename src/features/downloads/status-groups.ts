@@ -32,5 +32,5 @@ export function isDownloadGroup(value: string): value is DownloadGroup {
 }
 
 export function groupLabel(group: DownloadGroup): string {
-  return t(`dp.dl.group.${group}`);
+  return t(`sdl.downloads.group.${group}`);
 }

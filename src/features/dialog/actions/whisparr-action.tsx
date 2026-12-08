@@ -134,7 +134,7 @@ export function WhisparrAction(): unknown {
   };
   const importNow = (): void => {
     if (!sceneKey) return;
-    run(() => startImport(sceneKey), "dp.dl.importStarted");
+    run(() => startImport(sceneKey), "sdl.downloads.importStarted");
   };
 
   const percent = Math.round(Number(row?.progress ?? 0) * 100);

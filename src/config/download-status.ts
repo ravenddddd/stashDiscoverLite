@@ -6,13 +6,13 @@
  * same where they overlap; the rest are the *arr service's half of the wait.
  */
 const STATUS_KEYS: Record<string, string> = {
-  downloading: "dp.dl.status.downloading",
-  done: "dp.dl.status.done",
-  importing: "dp.dl.status.importing",
-  imported: "dp.dl.status.imported",
-  untracked: "dp.dl.status.untracked",
-  unknown: "dp.dl.status.unknown",
-  error: "dp.dl.status.error",
+  downloading: "sdl.downloads.status.downloading",
+  done: "sdl.downloads.status.done",
+  importing: "sdl.downloads.status.importing",
+  imported: "sdl.downloads.status.imported",
+  untracked: "sdl.downloads.status.untracked",
+  unknown: "sdl.downloads.status.unknown",
+  error: "sdl.downloads.status.error",
   waiting_release: "dp.whisparr.waitingRelease",
   requested: "dp.whisparr.requested",
   searching: "dp.whisparr.searching",
@@ -24,7 +24,7 @@ const STATUS_KEYS: Record<string, string> = {
 
 /** The catalog key for a stored status; an unknown one reads as unknown. */
 export function downloadStatusKey(status: string): string {
-  return STATUS_KEYS[status] ?? "dp.dl.status.unknown";
+  return STATUS_KEYS[status] ?? "sdl.downloads.status.unknown";
 }
 
 /** A download or import that is still running (the row's button spins). */
