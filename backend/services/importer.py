@@ -1512,8 +1512,6 @@ def run_one(
         return _fail(conn, scene_key, "bad scene key")
     box = _box_row(conn, endpoint, box_id)
     expected = int(float(box.get("duration") or 0))
-    if expected <= 0:
-        return _fail(conn, scene_key, "no duration")
 
     target = library_path(map_path(stored, mapping), stash_paths(stash))
     if not target:
@@ -1533,16 +1531,24 @@ def run_one(
         info = system_info(stash)
         local = filesystem_path(target, info.get("workingDir"))
         manual = str(file or "").strip()
-        if manual and os.path.isdir(local):
-            relative = manual.replace("\\", "/").lstrip("/")
-            local_file = os.path.join(local, *relative.split("/"))
+        if manual:
+            # The reader named the file, so the box's duration is not needed:
+            # a scene without one still gets its single chosen file scanned.
+            if os.path.isdir(local):
+                relative = manual.replace("\\", "/").lstrip("/")
+                local_file = os.path.join(local, *relative.split("/"))
+                scan = str(target).rstrip("/") + "/" + relative
+            else:
+                # The row's content path is a file already; the choice is it.
+                local_file = local
+                scan = target
             if not os.path.isfile(local_file):
                 return _fail(conn, scene_key, "missing")
             entries = [
                 {
                     "path": local_file,
                     "size": os.path.getsize(local_file),
-                    "scan": str(target).rstrip("/") + "/" + relative,
+                    "scan": scan,
                 }
             ]
             chosen, reason = entries, ""

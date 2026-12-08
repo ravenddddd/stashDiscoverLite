@@ -490,6 +490,30 @@ class ImportRunTest(unittest.TestCase):
         self.assertEqual(row["status"], "imported")
         self.assertEqual(row["local_id"], "scene-9")
 
+    def test_a_manual_choice_imports_a_box_scene_without_a_duration(self):
+        self.conn.execute("UPDATE scenes SET duration=0")
+        self.conn.commit()
+        stash = self.stash()
+        with mock.patch.object(
+            importer,
+            "probe_duration",
+            side_effect=AssertionError("a manual pick must not probe"),
+        ):
+            result = importer.run_one(
+                self.conn,
+                stash,
+                KEY,
+                self.dir,
+                None,
+                {"metadata": True, "generate": False},
+                file="main.mp4",
+            )
+        self.assertEqual(result["status"], "imported")
+        self.assertEqual(
+            importer._norm_path(stash.scanned["paths"][0]),
+            importer._norm_path(str(self.main)),
+        )
+
     def test_a_split_release_is_not_scanned(self):
         self.main.unlink()
         self.ad.unlink()
