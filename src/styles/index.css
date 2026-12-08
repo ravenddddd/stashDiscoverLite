@@ -1797,6 +1797,48 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   text-align: right;
 }
 @media (max-width: 720px) {
+  /* The source picker keeps the title's row; the tabs take a row of their
+     own instead of wrapping the picker below them. */
+  .sdl-dp-head-tools { order: 1; }
+  .sdl-dp-head .sdl-dp-tabs { order: 2; flex: 0 0 100%; }
+  /* A narrower gutter on a small screen, on both sides of the filtered
+     view too (native lists keep their 15px there as well). */
+  .sdl-dp-page .sdl-dp-head,
+  .sdl-dp-page .sdl-dp-content,
+  .sdl-dp-page .sdl-dp-content:has(> .sdl-filter-pane) {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  /* The grid stops cancelling the gutter here: full-bleed cards overflowed
+     a phone, and native cards sit inside the page's own 15px. */
+  .sdl-dp-page .sdl-dp-content .sdl-card-grid,
+  .sdl-dp-page .sdl-dp-content .sdl-dp-grid {
+    margin-left: 0;
+    margin-right: 0;
+  }
+  /* The filter pane stops reserving its 2rem: the content starts at the page
+     gutter like native's, and the toggle hangs in that 1rem instead. */
+  .sdl-dp-page .sdl-filter-pane.hide-sidebar > .sidebar + div,
+  .sdl-dp-page .sdl-filter-pane:not(.hide-sidebar) > .sidebar + div {
+    padding-left: 0;
+  }
+  /* An open column is an overlay, not a column: it takes no width from the
+     flex row, so the list keeps its full width underneath, like native's
+     fixed sidebar. It stays inside the page (not fixed) so the plugin's own
+     header and tabs are not covered. */
+  .sdl-dp-page .sdl-filter-pane:not(.hide-sidebar) > .sidebar {
+    margin-right: -250px;
+    z-index: 100;
+  }
+  .sdl-dp-page .sdl-filter-pane:not(.hide-sidebar) > .sidebar + div {
+    width: 100%;
+  }
+  .sdl-dp-page
+    .sdl-filter-pane.sidebar-pane.hide-sidebar
+    .sidebar-toggle-button-container
+    .sidebar-toggle-button {
+    margin-left: -1rem;
+  }
   .sdl-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     margin-left: 0;
@@ -1816,11 +1858,7 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
 }
 .sdl-card-grid .card-section-title .TruncatedText { -webkit-line-clamp: 2; }
 .sdl-card-grid .scene-card__description { -webkit-line-clamp: 3; }
-@media (min-width: 481px) and (max-width: 720px) {.sdl-dp-page { padding-left: 10px; padding-right: 10px; }}
-@media (max-width: 480px) {.sdl-dp-page {
-    padding-left: max(8px, env(safe-area-inset-left));
-    padding-right: max(8px, env(safe-area-inset-right));
-  }
+@media (max-width: 480px) {
 .sdl-dp-page .sdl-card-grid .card-section-title {
     font-size: 12px;
     line-height: 1.3;
