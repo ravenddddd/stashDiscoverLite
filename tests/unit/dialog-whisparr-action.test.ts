@@ -92,7 +92,7 @@ describe("the Whisparr action", () => {
     expect(button(mount())).toBeNull();
   });
 
-  it("pushes an eligible scene and says so", async () => {
+  it("pushes an eligible scene and reads its row back", async () => {
     push.mockResolvedValue({ state: "requested", movie_id: "42" });
     api.listDownloads
       .mockResolvedValueOnce([])
@@ -111,10 +111,11 @@ describe("the Whisparr action", () => {
       title: "A scene",
       code: "ABC-1",
     });
-    await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(api.listDownloads).toHaveBeenCalledWith([
-      "https://stashdb.org/graphql:abc",
-    ]);
+    await waitFor(() =>
+      expect(api.listDownloads).toHaveBeenCalledWith([
+        "https://stashdb.org/graphql:abc",
+      ])
+    );
   });
 
   it("links a row in flight to its downloads row", async () => {
@@ -128,6 +129,7 @@ describe("the Whisparr action", () => {
     expect(action.getAttribute("href")).toContain(
       "/plugins/stashDiscoverLite/downloads?source=https%3A%2F%2Fstashdb.org%2Fgraphql&q=abc"
     );
+    expect(container.querySelector(".spinner-border")).not.toBeNull();
   });
 
   it("does not compete with a direct download", async () => {
@@ -152,6 +154,7 @@ describe("the Whisparr action", () => {
       "/plugins/stashDiscoverLite/downloads?source=https%3A%2F%2Fstashdb.org%2Fgraphql&q=abc"
     );
     expect(container.querySelector(".sdl-push-caret")).toBeNull();
+    expect(container.querySelector(".spinner-border")).toBeNull();
   });
 
   it("draws nothing on an owned scene without a row", async () => {

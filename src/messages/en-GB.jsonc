@@ -321,7 +321,6 @@
   "sdl.provider.whisparr.movieGone": "Whisparr no longer has this movie. You can push it again.",
   "sdl.provider.whisparr.push": "Push to Whisparr",
   "sdl.provider.whisparr.pushHint": "These apply to this push only; anything left alone uses the saved Whisparr settings.",
-  "sdl.provider.whisparr.pushed": "Sent to Whisparr",
   "sdl.provider.whisparr.retriedToast": "Whisparr is searching again",
   "sdl.provider.whisparr.retry": "Retry",
   "sdl.provider.whisparr.status.blocked": "Import blocked",

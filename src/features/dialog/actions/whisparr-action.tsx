@@ -19,7 +19,7 @@ import { isOwnedScene } from "@/data/scenes";
 import { sceneDownloadsPath } from "@/features/downloads/address";
 import { appUrl } from "@/lib/url";
 import { t } from "@/lib/i18n";
-import { Button } from "@/native/stash";
+import { Button, Spinner } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
@@ -109,15 +109,12 @@ export function WhisparrAction(): unknown {
   if (owned && !row) return null;
 
   const status = String(row?.status ?? "");
-  /** Runs one ledger-backed action and reports it the same way. */
-  const run = (request: () => Promise<unknown>, done?: string): void => {
+  /** Runs one ledger-backed action; the reloaded row is its own report. */
+  const run = (request: () => Promise<unknown>): void => {
     if (busy) return;
     setBusy(true);
     request()
-      .then(() => {
-        if (done) toast(t(done));
-        load();
-      })
+      .then(() => load())
       .catch((error: unknown) =>
         toast(pluginErrorMessage(error), { variant: "danger" })
       )
@@ -130,10 +127,7 @@ export function WhisparrAction(): unknown {
       title: scene.title,
       code: scene.code,
     };
-    run(
-      () => whisparrPush(overrides ? { ...input, overrides } : input),
-      "sdl.provider.whisparr.pushed"
-    );
+    run(() => whisparrPush(overrides ? { ...input, overrides } : input));
   };
   const importNow = (): void => {
     if (!sceneKey) return;
@@ -153,6 +147,9 @@ export function WhisparrAction(): unknown {
         ? `${t(downloadStatusKey(status))} ${percent}%`
         : t(downloadStatusKey(status))
       : t(PHASE_LABEL[phase]);
+  // A state that has not finished yet leads with a spinner: the button is a
+  // link to the row, not an action, so the spinner is the only sign it moves.
+  const working = phase === "status" && status !== "imported";
   const actionable = phase !== "status";
   const onClick =
     phase === "push" || phase === "retry"
@@ -173,6 +170,7 @@ export function WhisparrAction(): unknown {
       aria-label={label}
       {...buttonProps}
     >
+      {working ? <Spinner animation="border" size="sm" role="status" /> : null}
       <span>{label}</span>
     </Button>
   );

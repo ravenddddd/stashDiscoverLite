@@ -321,7 +321,6 @@
   "sdl.provider.whisparr.movieGone": "Whisparr にこの作品がもうありません。再プッシュできます。",
   "sdl.provider.whisparr.push": "Whisparr に送る",
   "sdl.provider.whisparr.pushHint": "このプッシュだけに適用されます。変更しない項目は保存済みの設定を使います。",
-  "sdl.provider.whisparr.pushed": "Whisparr に送信しました",
   "sdl.provider.whisparr.retriedToast": "Whisparr に再検索させました",
   "sdl.provider.whisparr.retry": "再試行",
   "sdl.provider.whisparr.status.blocked": "取り込みがブロック",

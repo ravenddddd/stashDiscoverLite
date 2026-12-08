@@ -321,7 +321,6 @@
   "sdl.provider.whisparr.movieGone": "Whisparr 裡已經沒有這部電影了。可以重新推送。",
   "sdl.provider.whisparr.push": "推送到 Whisparr",
   "sdl.provider.whisparr.pushHint": "只對這次推送生效；未改動項沿用 Whisparr 整合設定。",
-  "sdl.provider.whisparr.pushed": "已交給 Whisparr",
   "sdl.provider.whisparr.retriedToast": "已讓 Whisparr 重新搜尋",
   "sdl.provider.whisparr.retry": "重試",
   "sdl.provider.whisparr.status.blocked": "匯入被阻擋",

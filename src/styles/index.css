@@ -2504,6 +2504,8 @@ button.sdl-dl-cover {
 }
 
 /* ── download policies ─────────────────────────────────────────────── */
+/* A state button that is still working: the spinner leads the word. */
+.sdl-push-main .spinner-border { margin-inline-end: 6px; }
 .sdl-push-split { display: inline-flex; }
 .sdl-push-split .sdl-push-main { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .sdl-push-split .sdl-push-caret {
