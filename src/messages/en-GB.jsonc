@@ -16,8 +16,6 @@
   "dp.card.coScenes": "{n} co-starred scenes",
   "dp.card.newWorks": "{n} new works",
   "dp.card.trendingScenes": "{n} trending scenes",
-  "dp.detail.collapse": "Collapse",
-  "dp.detail.expand": "Expand",
   "dp.download.cancel": "Cancel",
   "dp.download.category": "qBittorrent category",
   // qBittorrent's own word for a torrent without a category: "Uncategorized"

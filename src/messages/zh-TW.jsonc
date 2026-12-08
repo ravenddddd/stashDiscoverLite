@@ -16,8 +16,6 @@
   "dp.card.coScenes": "{n} 部共同出演短片",
   "dp.card.newWorks": "{n} 部新作",
   "dp.card.trendingScenes": "{n} 部熱門短片",
-  "dp.detail.collapse": "收合",
-  "dp.detail.expand": "展開",
   "dp.download.cancel": "取消",
   "dp.download.category": "qBittorrent 分類",
   // qBittorrent's own word for a torrent without a category ("Uncategorized").

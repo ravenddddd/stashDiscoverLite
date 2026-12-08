@@ -16,8 +16,6 @@
   "dp.card.coScenes": "共演シーン {n} 件",
   "dp.card.newWorks": "新作 {n} 本",
   "dp.card.trendingScenes": "トレンドシーン {n} 件",
-  "dp.detail.collapse": "折りたたむ",
-  "dp.detail.expand": "展開",
   "dp.download.cancel": "キャンセル",
   "dp.download.category": "qBittorrent カテゴリ",
   // qBittorrent's own word for a torrent without a category ("Uncategorized").
