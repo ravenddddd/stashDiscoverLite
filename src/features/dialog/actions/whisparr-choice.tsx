@@ -246,7 +246,7 @@ export function WhisparrPushChoice(props: {
             })
           }
         >
-          {t("sdl.provider.whisparr.pushConfirm")}
+          {tn("actions.apply")}
         </Button>
       </ModalFooter>
     </Modal>

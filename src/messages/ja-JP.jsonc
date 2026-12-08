@@ -315,9 +315,7 @@
   "sdl.provider.policy.mapping": "スキャンパス対応",
   "sdl.provider.policy.pick": "{subject}を選択",
   // Whisparr's words, shared by its dialogs and the downloads page.
-  "sdl.provider.whisparr.actionHint": "Whisparr が StashDB のシーンを検索・ダウンロード・整理し、プラグインが Stash に取り込みます。",
   "sdl.provider.whisparr.blocked": "取り込みがブロック",
-  "sdl.provider.whisparr.cancel": "キャンセル",
   "sdl.provider.whisparr.cancelled": "キャンセル済み",
   "sdl.provider.whisparr.cancelledToast": "キャンセルしました。Whisparr はこの映画の監視をやめます",
   "sdl.provider.whisparr.downloading": "ダウンロード中",
@@ -330,7 +328,6 @@
   "sdl.provider.whisparr.noRelease": "リリースなし",
   "sdl.provider.whisparr.open": "Whisparr を開く",
   "sdl.provider.whisparr.push": "Whisparr に送る",
-  "sdl.provider.whisparr.pushConfirm": "プッシュ",
   "sdl.provider.whisparr.pushHint": "このプッシュだけに適用されます。変更しない項目は保存済みの設定を使います。",
   "sdl.provider.whisparr.pushed": "Whisparr に送信しました",
   "sdl.provider.whisparr.requested": "リクエスト済み",

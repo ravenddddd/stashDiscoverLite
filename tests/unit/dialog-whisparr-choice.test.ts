@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { installReactDom } from "./helpers/react-dom";
-import { setLocale } from "@/lib/i18n";
+import { setLocale, tn } from "@/lib/i18n";
 
 const check = vi.hoisted(() => vi.fn());
 vi.mock("@/api/whisparr", () => ({ whisparrCheck: check }));
@@ -102,8 +102,10 @@ describe("the Whisparr push choice", () => {
   it("pushes the saved defaults", async () => {
     const onPush = vi.fn();
     const container = mount(onPush);
-    await waitFor(() => expect(button(container, "Push").disabled).toBe(false));
-    fireEvent.click(button(container, "Push"));
+    await waitFor(() =>
+      expect(button(container, tn("actions.apply")).disabled).toBe(false)
+    );
+    fireEvent.click(button(container, tn("actions.apply")));
     expect(onPush).toHaveBeenCalledWith({
       root: "/stash/archived",
       stashPath: "/data/Downloads/archived",
@@ -118,13 +120,15 @@ describe("the Whisparr push choice", () => {
   it("pushes the chosen root and profile", async () => {
     const onPush = vi.fn();
     const container = mount(onPush);
-    await waitFor(() => expect(button(container, "Push").disabled).toBe(false));
+    await waitFor(() =>
+      expect(button(container, tn("actions.apply")).disabled).toBe(false)
+    );
     fireEvent.change(rootSelect(container), { target: { value: "1" } });
     const profile = [...container.querySelectorAll("select")].find((select) =>
       [...select.options].some((option) => option.textContent === "4K")
     ) as HTMLSelectElement;
     fireEvent.change(profile, { target: { value: "2" } });
-    fireEvent.click(button(container, "Push"));
+    fireEvent.click(button(container, tn("actions.apply")));
     expect(onPush).toHaveBeenCalledWith(
       expect.objectContaining({
         root: "/stash/incoming",
@@ -137,10 +141,12 @@ describe("the Whisparr push choice", () => {
   it("restores the saved values", async () => {
     const onPush = vi.fn();
     const container = mount(onPush);
-    await waitFor(() => expect(button(container, "Push").disabled).toBe(false));
+    await waitFor(() =>
+      expect(button(container, tn("actions.apply")).disabled).toBe(false)
+    );
     fireEvent.change(rootSelect(container), { target: { value: "1" } });
     fireEvent.click(button(container, "Restore defaults"));
-    fireEvent.click(button(container, "Push"));
+    fireEvent.click(button(container, tn("actions.apply")));
     expect(onPush).toHaveBeenCalledWith(
       expect.objectContaining({ root: "/stash/archived" })
     );
@@ -155,6 +161,6 @@ describe("the Whisparr push choice", () => {
     await waitFor(() =>
       expect(container.textContent).toContain("API key rejected")
     );
-    expect(button(container, "Push").disabled).toBe(true);
+    expect(button(container, tn("actions.apply")).disabled).toBe(true);
   });
 });

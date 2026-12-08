@@ -478,13 +478,13 @@ describe("the downloads view", () => {
       }),
     ];
     const container = await mount();
-    expect(button(container, "Cancel")).not.toBeNull();
+    expect(button(container, tn("actions.cancel"))).not.toBeNull();
     expect(button(container, "Open Whisparr")).not.toBeNull();
     expect(button(container, "Pause")).toBeNull();
     expect(container.textContent).toContain("HD-1080p");
     expect(container.textContent).toContain("Prowlarr");
     await act(async () => {
-      button(container, "Cancel")?.click();
+      button(container, tn("actions.cancel"))?.click();
       await Promise.resolve();
       await Promise.resolve();
     });

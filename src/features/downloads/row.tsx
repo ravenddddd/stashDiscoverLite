@@ -20,7 +20,7 @@ import { whisparrBaseUrl } from "@/config/whisparr";
 import { openSceneDialog } from "@/features/dialog/controller";
 import { ageText } from "@/lib/age";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import {
   Badge,
@@ -424,7 +424,7 @@ export function Row(props: {
           {whisparr && CANCELLABLE.has(row.status) ? (
             <IconButton
               icon={faTimes}
-              title={t("sdl.provider.whisparr.cancel")}
+              title={tn("actions.cancel")}
               disabled={busy}
               onClick={() => whisparrDo("cancel")}
             />

@@ -161,7 +161,6 @@ export function WhisparrAction(): unknown {
           className="sdl-whisparr-btn sdl-push-main"
           disabled={busy || !actionable}
           aria-label={label}
-          title={t("sdl.provider.whisparr.actionHint")}
           onClick={() => onClick?.()}
         >
           <span>{label}</span>

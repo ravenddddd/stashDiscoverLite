@@ -315,9 +315,7 @@
   "sdl.provider.policy.mapping": "Scan path mapping",
   "sdl.provider.policy.pick": "Choose {subject}",
   // Whisparr's words, shared by its dialogs and the downloads page.
-  "sdl.provider.whisparr.actionHint": "Whisparr searches, downloads and organizes the StashDB scene; the plugin imports it into Stash.",
   "sdl.provider.whisparr.blocked": "Import blocked",
-  "sdl.provider.whisparr.cancel": "Cancel",
   "sdl.provider.whisparr.cancelled": "Cancelled",
   "sdl.provider.whisparr.cancelledToast": "Cancelled — Whisparr no longer monitors this movie",
   "sdl.provider.whisparr.downloading": "Downloading",
@@ -330,7 +328,6 @@
   "sdl.provider.whisparr.noRelease": "No release yet",
   "sdl.provider.whisparr.open": "Open Whisparr",
   "sdl.provider.whisparr.push": "Push to Whisparr",
-  "sdl.provider.whisparr.pushConfirm": "Push",
   "sdl.provider.whisparr.pushHint": "These apply to this push only; anything left alone uses the saved Whisparr settings.",
   "sdl.provider.whisparr.pushed": "Sent to Whisparr",
   "sdl.provider.whisparr.requested": "Requested",

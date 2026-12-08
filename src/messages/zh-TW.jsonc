@@ -315,9 +315,7 @@
   "sdl.provider.policy.mapping": "掃描路徑對應",
   "sdl.provider.policy.pick": "選擇{subject}",
   // Whisparr's words, shared by its dialogs and the downloads page.
-  "sdl.provider.whisparr.actionHint": "Whisparr 負責搜尋、下載並整理 StashDB 短片，外掛負責匯入 Stash。",
   "sdl.provider.whisparr.blocked": "匯入被阻擋",
-  "sdl.provider.whisparr.cancel": "取消",
   "sdl.provider.whisparr.cancelled": "已取消",
   "sdl.provider.whisparr.cancelledToast": "已取消——Whisparr 不再監視這部影片",
   "sdl.provider.whisparr.downloading": "下載中",
@@ -330,7 +328,6 @@
   "sdl.provider.whisparr.noRelease": "暫無發佈",
   "sdl.provider.whisparr.open": "開啟 Whisparr",
   "sdl.provider.whisparr.push": "推送到 Whisparr",
-  "sdl.provider.whisparr.pushConfirm": "推送",
   "sdl.provider.whisparr.pushHint": "只對這次推送生效；未改動項沿用 Whisparr 整合設定。",
   "sdl.provider.whisparr.pushed": "已交給 Whisparr",
   "sdl.provider.whisparr.requested": "已請求",
