@@ -61,31 +61,40 @@ function previewRows(
       value: tn(on ? "true" : "false"),
     });
   const flags = [
-    flagWords(t("dp.download.startNow"), profile.startNow),
-    flagWords(t("dp.download.sequential"), profile.sequential),
+    flagWords(t("sdl.dialog.download.startNow"), profile.startNow),
+    flagWords(t("sdl.provider.downloader.sequential"), profile.sequential),
   ];
   if (spec?.caps.firstLast) {
-    flags.push(flagWords(t("dp.download.firstLast"), profile.firstLast));
+    flags.push(
+      flagWords(t("sdl.provider.downloader.firstLast"), profile.firstLast)
+    );
   }
   const category = spec?.location === "category";
   const rows: Array<[string, unknown]> = [
     [
-      category ? t("dp.download.category") : t("dp.download.downloadDir"),
       category
-        ? profile.category || t("dp.download.categoryNone")
+        ? t("sdl.provider.downloader.category")
+        : t("sdl.provider.downloader.downloadDir"),
+      category
+        ? profile.category || t("sdl.provider.downloader.categoryNone")
         : profile.downloadDir ||
           defaultPath ||
-          t("dp.download.downloadDirHint"),
+          t("sdl.provider.downloader.downloadDirHint", {
+            provider: spec?.name || t("sdl.general.downloader"),
+          }),
     ],
-    [t("dp.download.previewFlags"), flags.join(t("sdl.general.joiner"))],
+    [
+      t("sdl.provider.downloader.previewFlags"),
+      flags.join(t("sdl.general.joiner")),
+    ],
   ];
   // An empty row says nothing the reader needs before a push; the downloader
   // shows the labels it actually got.
   if (profile.tags) {
     rows.push([
       spec?.labelField === "labels"
-        ? t("dp.download.labelsField")
-        : t("dp.download.tagsField"),
+        ? t("sdl.provider.downloader.labelsField")
+        : tn("tags"),
       profile.tags,
     ]);
   }
@@ -93,17 +102,26 @@ function previewRows(
   // are not shown as empty rows, the mode replaces them. An importing one
   // lists its collections and tags by name, each on its own row.
   if (profile.downloadOnly) {
-    rows.push([t("dp.download.mode"), t("dp.download.downloadOnly")]);
+    rows.push([
+      t("sdl.provider.downloader.mode"),
+      t("sdl.provider.downloader.downloadOnly"),
+    ]);
   } else {
     rows.push([
-      t("dp.download.mapping"),
+      t("sdl.provider.policy.mapping"),
       `${profile.pathFrom || "—"} → ${profile.pathTo || "—"}`,
     ]);
     if (profile.groupIds.length) {
-      rows.push([t("dp.download.group"), pills(profile.groupIds, names)]);
+      rows.push([
+        t("sdl.provider.policy.addAfter", { subject: tn("groups") }),
+        pills(profile.groupIds, names),
+      ]);
     }
     if (profile.tagIds.length) {
-      rows.push([t("dp.download.importTags"), pills(profile.tagIds, names)]);
+      rows.push([
+        t("sdl.provider.policy.addAfter", { subject: tn("tags") }),
+        pills(profile.tagIds, names),
+      ]);
     }
   }
   return rows;
@@ -183,11 +201,11 @@ export function DownloadChoiceDialog(props: {
       centered
       className="sdl-download-choice sdl-stacked-dialog"
     >
-      <ModalHeader closeButton closeLabel={t("dp.download.cancel")}>
-        <ModalTitle>{t("dp.download.pushTitle")}</ModalTitle>
+      <ModalHeader closeButton closeLabel={tn("actions.cancel")}>
+        <ModalTitle>{t("sdl.dialog.download.title")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <p className="sdl-dp-hint">{t("dp.download.pushHint")}</p>
+        <p className="sdl-dp-hint">{t("sdl.dialog.download.hint")}</p>
         <FormControl
           className="input-control"
           as="select"
@@ -198,7 +216,7 @@ export function DownloadChoiceDialog(props: {
         >
           {props.profiles.map((item) => (
             <option key={item.id} value={item.id}>
-              {item.builtin ? t("dp.download.defaultProfile") : item.name}
+              {item.builtin ? tn("actions.use_default") : item.name}
             </option>
           ))}
         </FormControl>
@@ -216,20 +234,20 @@ export function DownloadChoiceDialog(props: {
         ) : null}
         {profile && !profile.downloadOnly && !profile.pathTo ? (
           <div className="sdl-dp-error text-danger">
-            {t("dp.download.mappingMissing")}
+            {t("sdl.dialog.download.mappingMissing")}
           </div>
         ) : null}
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" onClick={props.onClose}>
-          {t("dp.download.cancel")}
+          {tn("actions.cancel")}
         </Button>
         <Button
           variant="primary"
           disabled={!profile}
           onClick={() => props.onPick(chosen)}
         >
-          {t("dp.download.download")}
+          {t("sdl.dialog.download.download")}
         </Button>
       </ModalFooter>
     </Modal>

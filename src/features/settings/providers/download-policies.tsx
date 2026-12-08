@@ -9,7 +9,7 @@
  * mirrors the old per-provider mapping row above, and is what a source with
  * no policy falls back to.
  */
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import {
   Button,
   FormControl,
@@ -375,7 +375,7 @@ function DownloadPoliciesDialog(props: {
         centered
         className="sdl-download-policies"
       >
-        <ModalHeader closeButton closeLabel={t("dp.download.close")}>
+        <ModalHeader closeButton closeLabel={tn("actions.close")}>
           <ModalTitle>
             {t("sdl.settings.providers.downloader.policies.title", {
               provider: providerName,
@@ -400,9 +400,7 @@ function DownloadPoliciesDialog(props: {
                   }}
                 >
                   <span>
-                    {profile.builtin
-                      ? t("dp.download.defaultProfile")
-                      : profile.name}
+                    {profile.builtin ? tn("actions.use_default") : profile.name}
                   </span>
                   {profile.builtin ? (
                     <small>
@@ -453,7 +451,7 @@ function DownloadPoliciesDialog(props: {
               ) : current ? (
                 <>
                   <div className="sdl-dialog-field">
-                    <label>{t("dp.download.name")}</label>
+                    <label>{t("sdl.provider.downloader.name")}</label>
                     <FormControl
                       className="input-control"
                       value={current.name}
@@ -472,14 +470,16 @@ function DownloadPoliciesDialog(props: {
                         options={sourceOptions}
                         value={current.sources}
                         onChange={(next) => update({ sources: next })}
-                        placeholder={t("dp.download.sourcesPick")}
+                        placeholder={t("sdl.provider.policy.pick", {
+                          subject: t("sdl.general.sources"),
+                        })}
                         excluded={takenByOther}
                         portalTarget={menuHost}
                       />
                     </div>
                   )}
                   <div className="sdl-dialog-field">
-                    <label>{t("dp.download.mode")}</label>
+                    <label>{t("sdl.provider.downloader.mode")}</label>
                     <div className="sdl-dp-toggles">
                       <label>
                         <Switch
@@ -487,17 +487,17 @@ function DownloadPoliciesDialog(props: {
                           checked={current.downloadOnly}
                           onChange={(on) => update({ downloadOnly: on })}
                         />
-                        {t("dp.download.downloadOnly")}
+                        {t("sdl.provider.downloader.downloadOnly")}
                       </label>
                     </div>
                   </div>
                   {categoryLocation ? (
                     <div className="sdl-dialog-field">
-                      <label>{t("dp.download.category")}</label>
+                      <label>{t("sdl.provider.downloader.category")}</label>
                       <Select
                         value={current.category}
                         options={[
-                          ["", t("dp.download.categoryNone")],
+                          ["", t("sdl.provider.downloader.categoryNone")],
                           ...categories.map(
                             (item) => [item.name, item.name] as [string, string]
                           ),
@@ -514,11 +514,14 @@ function DownloadPoliciesDialog(props: {
                     </div>
                   ) : (
                     <div className="sdl-dialog-field">
-                      <label>{t("dp.download.downloadDir")}</label>
+                      <label>{t("sdl.provider.downloader.downloadDir")}</label>
                       <FormControl
                         className="input-control"
                         value={current.downloadDir}
-                        placeholder={t("dp.download.downloadDirHint")}
+                        placeholder={t(
+                          "sdl.provider.downloader.downloadDirHint",
+                          { provider: providerName }
+                        )}
                         onChange={(event: Event) => {
                           // Transmission cannot verify its own side, so a
                           // directory change only clears the old answer: the
@@ -535,8 +538,8 @@ function DownloadPoliciesDialog(props: {
                   <div className="sdl-dialog-field">
                     <label>
                       {spec?.labelField === "labels"
-                        ? t("dp.download.labelsField")
-                        : t("dp.download.tagsField")}
+                        ? t("sdl.provider.downloader.labelsField")
+                        : tn("tags")}
                     </label>
                     <FormControl
                       className="input-control"
@@ -558,7 +561,7 @@ function DownloadPoliciesDialog(props: {
                     />
                   </div>
                   <div className="sdl-dialog-field">
-                    <label>{t("dp.download.previewFlags")}</label>
+                    <label>{t("sdl.provider.downloader.previewFlags")}</label>
                     <div className="sdl-dp-toggles">
                       <label>
                         <Switch
@@ -566,7 +569,7 @@ function DownloadPoliciesDialog(props: {
                           checked={current.startNow}
                           onChange={(on) => update({ startNow: on })}
                         />
-                        {t("dp.download.startNow")}
+                        {t("sdl.dialog.download.startNow")}
                       </label>
                       <label>
                         <Tip label={versionTip}>
@@ -577,7 +580,7 @@ function DownloadPoliciesDialog(props: {
                             onChange={(on) => update({ sequential: on })}
                           />
                         </Tip>
-                        {t("dp.download.sequential")}
+                        {t("sdl.provider.downloader.sequential")}
                       </label>
                       {categoryLocation ? (
                         <label>
@@ -589,7 +592,7 @@ function DownloadPoliciesDialog(props: {
                               onChange={(on) => update({ firstLast: on })}
                             />
                           </Tip>
-                          {t("dp.download.firstLast")}
+                          {t("sdl.provider.downloader.firstLast")}
                         </label>
                       ) : null}
                     </div>
@@ -598,7 +601,7 @@ function DownloadPoliciesDialog(props: {
                   {current.downloadOnly ? null : (
                     <>
                       <div className="sdl-dialog-field">
-                        <label>{t("dp.download.mapping")}</label>
+                        <label>{t("sdl.provider.policy.mapping")}</label>
                         <div className="sdl-dp-mapping">
                           <div className="sdl-dp-pair-inputs">
                             <FormControl
@@ -647,22 +650,34 @@ function DownloadPoliciesDialog(props: {
                       </div>
 
                       <div className="sdl-dialog-field">
-                        <label>{t("dp.download.group")}</label>
+                        <label>
+                          {t("sdl.provider.policy.addAfter", {
+                            subject: tn("groups"),
+                          })}
+                        </label>
                         <MultiSelect
                           options={groupOptions}
                           value={current.groupIds}
                           portalTarget={menuHost}
                           onChange={(next) => update({ groupIds: next })}
-                          placeholder={t("dp.download.groupPick")}
+                          placeholder={t("sdl.provider.policy.pick", {
+                            subject: tn("groups"),
+                          })}
                         />
                       </div>
                       <div className="sdl-dialog-field">
-                        <label>{t("dp.download.importTags")}</label>
+                        <label>
+                          {t("sdl.provider.policy.addAfter", {
+                            subject: tn("tags"),
+                          })}
+                        </label>
                         <MultiSelect
                           options={tagOptions}
                           value={current.tagIds}
                           onChange={(next) => update({ tagIds: next })}
-                          placeholder={t("dp.download.tagsPick")}
+                          placeholder={t("sdl.provider.policy.pick", {
+                            subject: tn("tags"),
+                          })}
                           portalTarget={menuHost}
                         />
                       </div>
@@ -689,7 +704,7 @@ function DownloadPoliciesDialog(props: {
             </Button>
           ) : null}
           <Button variant="secondary" onClick={props.onClose}>
-            {t("dp.download.cancel")}
+            {tn("actions.cancel")}
           </Button>
           <Button
             variant="primary"
@@ -728,7 +743,7 @@ function DownloadPoliciesDialog(props: {
         >
           <ModalHeader
             closeButton
-            closeLabel={t("dp.download.close")}
+            closeLabel={tn("actions.close")}
             onHide={() => setAsking(false)}
           >
             <ModalTitle>
@@ -744,7 +759,7 @@ function DownloadPoliciesDialog(props: {
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={() => setAsking(false)}>
-              {t("dp.download.cancel")}
+              {tn("actions.cancel")}
             </Button>
             <Button
               variant="secondary"

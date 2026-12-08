@@ -21,7 +21,7 @@ import {
 } from "@/config/whisparr";
 import { settingText } from "@/config/settings-registry";
 import { useImportOptions } from "@/ui/use-import-options";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import {
   Badge,
   Button,
@@ -273,7 +273,7 @@ export function WhisparrDialog(props: {
         centered
         className="sdl-whisparr-dialog"
       >
-        <ModalHeader closeButton closeLabel={t("dp.download.close")}>
+        <ModalHeader closeButton closeLabel={tn("actions.close")}>
           <ModalTitle>{t("sdl.settings.providers.whisparr")}</ModalTitle>
         </ModalHeader>
         <ModalBody>
@@ -319,7 +319,9 @@ export function WhisparrDialog(props: {
                 options={movieTagOptions}
                 value={movieTags}
                 onChange={setMovieTags}
-                placeholder={t("dp.download.tagsPick")}
+                placeholder={t("sdl.provider.policy.pick", {
+                  subject: tn("tags"),
+                })}
                 portalTarget={menuHost}
               />
             </div>
@@ -412,7 +414,9 @@ export function WhisparrDialog(props: {
             </div>
 
             <div className="sdl-dialog-field">
-              <label>{t("dp.download.group")}</label>
+              <label>
+                {t("sdl.provider.policy.addAfter", { subject: tn("groups") })}
+              </label>
               <MultiSelect
                 options={groupOptions}
                 value={groupId ? [groupId] : []}
@@ -425,16 +429,22 @@ export function WhisparrDialog(props: {
                     groups.find((group) => group.id === id)?.name ?? ""
                   );
                 }}
-                placeholder={t("dp.download.groupPick")}
+                placeholder={t("sdl.provider.policy.pick", {
+                  subject: tn("groups"),
+                })}
               />
             </div>
             <div className="sdl-dialog-field">
-              <label>{t("dp.download.importTags")}</label>
+              <label>
+                {t("sdl.provider.policy.addAfter", { subject: tn("tags") })}
+              </label>
               <MultiSelect
                 options={tagOptions}
                 value={stashTags}
                 onChange={setStashTags}
-                placeholder={t("dp.download.tagsPick")}
+                placeholder={t("sdl.provider.policy.pick", {
+                  subject: tn("tags"),
+                })}
                 portalTarget={menuHost}
               />
             </div>
@@ -460,7 +470,7 @@ export function WhisparrDialog(props: {
             </Button>
           </span>
           <Button variant="secondary" onClick={props.onClose}>
-            {t("dp.download.cancel")}
+            {tn("actions.cancel")}
           </Button>
           <Button
             variant="primary"

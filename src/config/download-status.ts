@@ -13,13 +13,13 @@ const STATUS_KEYS: Record<string, string> = {
   untracked: "sdl.downloads.status.untracked",
   unknown: "sdl.downloads.status.unknown",
   error: "sdl.downloads.status.error",
-  waiting_release: "dp.whisparr.waitingRelease",
-  requested: "dp.whisparr.requested",
-  searching: "dp.whisparr.searching",
-  import_pending: "dp.whisparr.importPending",
-  blocked: "dp.whisparr.blocked",
-  no_release: "dp.whisparr.noRelease",
-  cancelled: "dp.whisparr.cancelled",
+  waiting_release: "sdl.provider.whisparr.waitingRelease",
+  requested: "sdl.provider.whisparr.requested",
+  searching: "sdl.provider.whisparr.searching",
+  import_pending: "sdl.provider.whisparr.importPending",
+  blocked: "sdl.provider.whisparr.blocked",
+  no_release: "sdl.provider.whisparr.noRelease",
+  cancelled: "sdl.provider.whisparr.cancelled",
 };
 
 /** The catalog key for a stored status; an unknown one reads as unknown. */

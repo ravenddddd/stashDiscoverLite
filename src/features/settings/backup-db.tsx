@@ -18,7 +18,7 @@
  */
 import { pluginErrorMessage, runPluginOp } from "@/api/plugin-op";
 import { discoverBridge } from "@/stores/discover-bridge";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import {
   Button,
@@ -220,7 +220,7 @@ function BackupDialog(props: { onClose(): void }): unknown {
           {t("sdl.settings.database.backup.download")}
         </Button>
         <Button variant="secondary" onClick={() => props.onClose()}>
-          {t("dp.download.close")}
+          {tn("actions.close")}
         </Button>
       </ModalFooter>
     </Modal>

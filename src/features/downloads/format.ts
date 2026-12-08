@@ -32,7 +32,7 @@ const IMPORT_ERRORS: Record<string, string> = {
   "scene not found": "sdl.downloads.note.error.sceneNotFound",
   "not configured": "sdl.downloads.note.error.notConfigured",
   claim_timeout: "sdl.downloads.note.error.claimTimeout",
-  "movie gone": "dp.whisparr.movieGone",
+  "movie gone": "sdl.provider.whisparr.movieGone",
 };
 
 /** Import failures only a manual pick can get past. */
@@ -230,11 +230,11 @@ export function badgeFor(row: DownloadRow): { variant: string; text: string } {
   if (row.status === "error" || row.status === "unknown")
     return { variant: "danger", text: t("sdl.downloads.status.error") };
   if (row.status === "blocked")
-    return { variant: "danger", text: t("dp.whisparr.blocked") };
+    return { variant: "danger", text: t("sdl.provider.whisparr.blocked") };
   if (row.status === "no_release")
-    return { variant: "warning", text: t("dp.whisparr.noRelease") };
+    return { variant: "warning", text: t("sdl.provider.whisparr.noRelease") };
   if (row.status === "cancelled")
-    return { variant: "warning", text: t("dp.whisparr.cancelled") };
+    return { variant: "warning", text: t("sdl.provider.whisparr.cancelled") };
   return { variant: "info", text: t(downloadStatusKey(row.status)) };
 }
 

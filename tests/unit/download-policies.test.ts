@@ -17,6 +17,10 @@ import {
   render as renderTree,
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
+import {
+  clearNativeMessages,
+  installNativeMessages,
+} from "./helpers/native-messages";
 import { installReactDom } from "./helpers/react-dom";
 
 const probeApi = vi.hoisted(() => ({
@@ -141,6 +145,7 @@ const TRANSMISSION = {
 
 beforeEach(() => {
   setLocale("");
+  installNativeMessages();
   probeApi.probeDownloadPath.mockReset();
   catalogApi.downloaderCategories.mockReset();
   catalogApi.downloaderCategories.mockResolvedValue({
@@ -151,6 +156,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  clearNativeMessages();
   cleanup();
 });
 
@@ -467,7 +473,7 @@ describe("the scan path mapping in the policies dialog", () => {
     expect(only.checked).toBe(true);
     // Nothing import-related is offered: no mapping, group or tags.
     expect(container.textContent).not.toContain("Scan path mapping");
-    expect(container.textContent).not.toContain("Add to group");
+    expect(container.textContent).not.toContain("Add groups after import");
     expect(container.textContent).not.toContain("Add tags after import");
     expect(button(container, "Save")?.disabled).toBe(false);
   });
@@ -489,7 +495,7 @@ describe("the scan path mapping in the policies dialog", () => {
     });
     await flush();
     expect(container.textContent).toContain("Scan path mapping");
-    expect(container.textContent).toContain("Add to group");
+    expect(container.textContent).toContain("Add groups after import");
     // No Stash-side path yet, so the importing policy cannot be saved.
     expect(button(container, "Save")?.disabled).toBe(true);
   });

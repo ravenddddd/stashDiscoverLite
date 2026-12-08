@@ -14,7 +14,7 @@ import { pluginErrorMessage, serverText } from "@/api/plugin-op";
 import { downloaderKeys, downloaderSpec } from "@/config/downloaders";
 import { settingText } from "@/config/settings-registry";
 import { versionAtLeast } from "@/lib/versions";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import {
   autoCheckKey,
   autoFingerprint,
@@ -182,7 +182,7 @@ export function DownloaderDialog(props: {
 
   return (
     <Modal show onHide={props.onClose} centered>
-      <ModalHeader closeButton closeLabel={t("dp.download.close")}>
+      <ModalHeader closeButton closeLabel={tn("actions.close")}>
         <ModalTitle>{spec?.name ?? props.kind}</ModalTitle>
       </ModalHeader>
       <ModalBody>
@@ -291,7 +291,7 @@ export function DownloaderDialog(props: {
           </Button>
         </span>
         <Button variant="secondary" onClick={props.onClose}>
-          {t("dp.download.cancel")}
+          {tn("actions.cancel")}
         </Button>
         <Button
           variant="primary"

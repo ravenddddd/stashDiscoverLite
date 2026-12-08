@@ -72,8 +72,8 @@ const CANCELLABLE = new Set([
 const RETRYABLE = new Set(["error", "cancelled"]);
 
 const WHISPARR_TOASTS: Record<string, string> = {
-  cancel: "dp.whisparr.cancelledToast",
-  retry: "dp.whisparr.retriedToast",
+  cancel: "sdl.provider.whisparr.cancelledToast",
+  retry: "sdl.provider.whisparr.retriedToast",
 };
 
 function IconButton(props: {
@@ -164,7 +164,9 @@ export function Row(props: {
     setBusy(true);
     whisparrAct(row.scene_key, action)
       .then(() => {
-        toast(t(WHISPARR_TOASTS[action] ?? "dp.whisparr.retriedToast"));
+        toast(
+          t(WHISPARR_TOASTS[action] ?? "sdl.provider.whisparr.retriedToast")
+        );
         props.onChanged();
       })
       .catch((error: unknown) =>
@@ -422,7 +424,7 @@ export function Row(props: {
           {whisparr && CANCELLABLE.has(row.status) ? (
             <IconButton
               icon={faTimes}
-              title={t("dp.whisparr.cancel")}
+              title={t("sdl.provider.whisparr.cancel")}
               disabled={busy}
               onClick={() => whisparrDo("cancel")}
             />
@@ -430,7 +432,7 @@ export function Row(props: {
           {whisparr && (RETRYABLE.has(row.status) || movieGone) ? (
             <IconButton
               icon={faRotate}
-              title={t("dp.whisparr.retry")}
+              title={t("sdl.provider.whisparr.retry")}
               disabled={busy}
               onClick={() => whisparrDo("retry")}
             />
@@ -442,7 +444,7 @@ export function Row(props: {
           whisparrBaseUrl(settings) ? (
             <IconButton
               icon={faArrowUpRightFromSquare}
-              title={t("dp.whisparr.open")}
+              title={t("sdl.provider.whisparr.open")}
               disabled={busy}
               onClick={openWhisparr}
             />

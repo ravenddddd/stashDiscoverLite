@@ -31,9 +31,9 @@ type Phase = "push" | "retry" | "import" | "status";
 
 /** The wording for each actionable phase; `status` draws the row's own line. */
 const PHASE_LABEL: Record<Exclude<Phase, "status">, string> = {
-  push: "dp.whisparr.push",
-  retry: "dp.whisparr.retry",
-  import: "dp.whisparr.import",
+  push: "sdl.provider.whisparr.push",
+  retry: "sdl.provider.whisparr.retry",
+  import: "sdl.provider.whisparr.import",
 };
 
 function phaseOf(row: { status: string } | null): Phase {
@@ -129,7 +129,7 @@ export function WhisparrAction(): unknown {
     };
     run(
       () => whisparrPush(overrides ? { ...input, overrides } : input),
-      "dp.whisparr.pushed"
+      "sdl.provider.whisparr.pushed"
     );
   };
   const importNow = (): void => {
@@ -161,7 +161,7 @@ export function WhisparrAction(): unknown {
           className="sdl-whisparr-btn sdl-push-main"
           disabled={busy || !actionable}
           aria-label={label}
-          title={t("dp.whisparr.actionHint")}
+          title={t("sdl.provider.whisparr.actionHint")}
           onClick={() => onClick?.()}
         >
           <span>{label}</span>
@@ -171,8 +171,8 @@ export function WhisparrAction(): unknown {
             variant="primary"
             className="sdl-push-caret"
             disabled={busy}
-            aria-label={t("dp.whisparr.push")}
-            title={t("dp.whisparr.push")}
+            aria-label={t("sdl.provider.whisparr.push")}
+            title={t("sdl.provider.whisparr.push")}
             onClick={() => setChoosing(true)}
           >
             ▾

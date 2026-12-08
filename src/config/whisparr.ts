@@ -116,17 +116,17 @@ export function isStashDbScene(endpoint: string): boolean {
 
 /** How an internal ledger status reads on a button or a row. */
 const STATUS_LABELS: Record<string, string> = {
-  waiting_release: "dp.whisparr.waitingRelease",
-  requested: "dp.whisparr.requested",
-  searching: "dp.whisparr.searching",
-  downloading: "dp.whisparr.downloading",
-  import_pending: "dp.whisparr.importPending",
-  blocked: "dp.whisparr.blocked",
-  importing: "dp.whisparr.importing",
-  imported: "dp.whisparr.imported",
-  no_release: "dp.whisparr.noRelease",
-  cancelled: "dp.whisparr.cancelled",
-  error: "dp.whisparr.failed",
+  waiting_release: "sdl.provider.whisparr.waitingRelease",
+  requested: "sdl.provider.whisparr.requested",
+  searching: "sdl.provider.whisparr.searching",
+  downloading: "sdl.provider.whisparr.downloading",
+  import_pending: "sdl.provider.whisparr.importPending",
+  blocked: "sdl.provider.whisparr.blocked",
+  importing: "sdl.provider.whisparr.importing",
+  imported: "sdl.provider.whisparr.imported",
+  no_release: "sdl.provider.whisparr.noRelease",
+  cancelled: "sdl.provider.whisparr.cancelled",
+  error: "sdl.provider.whisparr.failed",
 };
 
 export function whisparrStatusLabel(status: string): string {

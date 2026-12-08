@@ -10,7 +10,7 @@ import { pluginErrorMessage, serverText } from "@/api/plugin-op";
 import { indexerCheck, type IndexerCheck } from "@/api/indexers";
 import { indexerKeys, indexerSpec } from "@/config/indexers";
 import { settingText } from "@/config/settings-registry";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import {
   Badge,
   Button,
@@ -134,7 +134,7 @@ export function IndexerDialog(props: {
 
   return (
     <Modal show onHide={props.onClose} centered>
-      <ModalHeader closeButton closeLabel={t("dp.download.close")}>
+      <ModalHeader closeButton closeLabel={tn("actions.close")}>
         <ModalTitle>{spec.name}</ModalTitle>
       </ModalHeader>
       <ModalBody>
@@ -188,7 +188,7 @@ export function IndexerDialog(props: {
           </Button>
         </span>
         <Button variant="secondary" onClick={props.onClose}>
-          {t("dp.download.cancel")}
+          {tn("actions.cancel")}
         </Button>
         <Button
           variant="primary"
