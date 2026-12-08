@@ -171,7 +171,7 @@ export function DeleteDialog(props: {
   );
 }
 
-export function MoreDialog(props: {
+export function StepsDialog(props: {
   row: DownloadRow;
   onClose(): void;
   onDone(): void;
@@ -189,7 +189,7 @@ export function MoreDialog(props: {
     setBusy(true);
     refreshRow(row.scene_key, { metadata, generate })
       .then(() => {
-        toast(t("sdl.downloads.moreDone"));
+        toast(t("sdl.downloads.action.steps.done"));
         props.onDone();
       })
       .catch((error: unknown) =>
@@ -201,7 +201,7 @@ export function MoreDialog(props: {
   return (
     <Modal show onHide={props.onClose} centered keyboard>
       <ModalHeader closeButton closeLabel={tn("actions.close")}>
-        <ModalTitle>{t("sdl.downloads.moreTitle")}</ModalTitle>
+        <ModalTitle>{t("sdl.downloads.action.steps")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
         <p>{rowTitle(row)}</p>
@@ -212,14 +212,9 @@ export function MoreDialog(props: {
           disabled={metadataDone}
           onChange={() => setMetadata(!metadata)}
           label={
-            <OptionLabel
-              text={t("sdl.downloads.moreMetadata")}
-              hint={
-                metadataDone
-                  ? t("sdl.downloads.moreDoneMetadata")
-                  : t("sdl.downloads.moreMetadataHint")
-              }
-            />
+            metadataDone
+              ? t("sdl.downloads.action.steps.metadata.done")
+              : t("sdl.downloads.action.steps.metadata")
           }
         />
         <FormCheck
@@ -229,14 +224,9 @@ export function MoreDialog(props: {
           disabled={generateDone}
           onChange={() => setGenerate(!generate)}
           label={
-            <OptionLabel
-              text={t("sdl.downloads.moreGenerate")}
-              hint={
-                generateDone
-                  ? t("sdl.downloads.moreDoneGenerate")
-                  : t("sdl.downloads.moreGenerateHint")
-              }
-            />
+            generateDone
+              ? t("sdl.downloads.action.steps.generate.done")
+              : t("sdl.downloads.action.steps.generate")
           }
         />
       </ModalBody>
@@ -248,7 +238,7 @@ export function MoreDialog(props: {
           {busy ? (
             <Spinner animation="border" size="sm" role="status" />
           ) : (
-            t("sdl.downloads.moreRun")
+            tn("actions.apply")
           )}
         </Button>
       </ModalFooter>

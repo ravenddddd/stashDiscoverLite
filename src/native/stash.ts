@@ -422,6 +422,7 @@ export const faTags = iconDefinition("faTags");
 export const faThLarge = iconDefinition("faThLarge");
 export const faMagnifyingGlass = iconDefinition("faMagnifyingGlass");
 export const faEllipsis = iconDefinition("faEllipsis");
+export const faWandMagicSparkles = iconDefinition("faWandMagicSparkles");
 export const faArrowUpRightFromSquare = iconDefinition(
   "faArrowUpRightFromSquare"
 );

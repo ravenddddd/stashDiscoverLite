@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, render as renderTree } from "@testing-library/react";
-import { setLocale } from "@/lib/i18n";
+import { setLocale, tn } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import { DownloadsView } from "@/features/downloads/page";
 
@@ -397,14 +397,14 @@ describe("the downloads view", () => {
     expect(toastApi.toast).toHaveBeenCalled();
   });
 
-  it("shows the catch-up dialog and runs the checked steps", async () => {
+  it("shows the manual steps dialog and runs the checked ones", async () => {
     api.rows = [row({ status: "imported", local_id: "scene-9" })];
     const container = await mount();
     await act(async () => {
-      button(container, "More")?.click();
+      button(container, "Metadata and generate")?.click();
       await Promise.resolve();
     });
-    const run = byText(document, "Run");
+    const run = byText(document, tn("actions.apply"));
     await act(async () => {
       run?.click();
       await Promise.resolve();
@@ -416,7 +416,7 @@ describe("the downloads view", () => {
     });
   });
 
-  it("hides the catch-up button once both steps ran", async () => {
+  it("hides the manual steps button once both ran", async () => {
     api.rows = [
       row({
         status: "imported",
@@ -426,7 +426,7 @@ describe("the downloads view", () => {
       }),
     ];
     const container = await mount();
-    expect(button(container, "More")).toBeNull();
+    expect(button(container, "Metadata and generate")).toBeNull();
   });
 
   it("deletes only the record by default", async () => {

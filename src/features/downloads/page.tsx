@@ -29,7 +29,7 @@ import {
   writeDownloadParams,
   type DownloadParams,
 } from "./address";
-import { DeleteDialog, FilesDialog, MoreDialog } from "./dialogs";
+import { DeleteDialog, FilesDialog, StepsDialog } from "./dialogs";
 import { Row } from "./row";
 import { DownloadsToolbar, type DownloadSourceOption } from "./toolbar";
 
@@ -38,7 +38,7 @@ const POLL_MS = 2500;
 export function DownloadsView(): unknown {
   const [data, setData] = React.useState<DownloadPage | null>(null);
   const [deleting, setDeleting] = React.useState<DownloadRow | null>(null);
-  const [more, setMore] = React.useState<DownloadRow | null>(null);
+  const [steps, setSteps] = React.useState<DownloadRow | null>(null);
   const [picking, setPicking] = React.useState<{
     row: DownloadRow;
     files: DownloadFile[];
@@ -170,7 +170,7 @@ export function DownloadsView(): unknown {
               row={row}
               onChanged={load}
               onDelete={setDeleting}
-              onMore={setMore}
+              onSteps={setSteps}
               onFiles={(next, files) => setPicking({ row: next, files })}
             />
           ))}
@@ -195,12 +195,12 @@ export function DownloadsView(): unknown {
           }}
         />
       ) : null}
-      {more ? (
-        <MoreDialog
-          row={more}
-          onClose={() => setMore(null)}
+      {steps ? (
+        <StepsDialog
+          row={steps}
+          onClose={() => setSteps(null)}
           onDone={() => {
-            setMore(null);
+            setSteps(null);
             load();
           }}
         />

@@ -25,7 +25,7 @@ import {
   Badge,
   Button,
   faArrowUpRightFromSquare,
-  faEllipsis,
+  faWandMagicSparkles,
   faImage,
   faMagnifyingGlass,
   faPause,
@@ -106,7 +106,7 @@ export function Row(props: {
   row: DownloadRow;
   onChanged(): void;
   onDelete(row: DownloadRow): void;
-  onMore(row: DownloadRow): void;
+  onSteps(row: DownloadRow): void;
   onFiles(row: DownloadRow, files: DownloadFile[]): void;
 }): unknown {
   const row = props.row;
@@ -244,7 +244,7 @@ export function Row(props: {
       ? appUrl(`/scenes/${encodeURIComponent(String(row.local_id))}`)
       : "";
 
-  const moreVisible =
+  const stepsVisible =
     row.status === "imported" &&
     (row.metadata_at === 0 || row.generate_at === 0);
 
@@ -441,12 +441,12 @@ export function Row(props: {
               onClick={queueImport}
             />
           ) : null}
-          {moreVisible ? (
+          {stepsVisible ? (
             <IconButton
-              icon={faEllipsis}
-              title={t("sdl.downloads.more")}
+              icon={faWandMagicSparkles}
+              title={t("sdl.downloads.action.steps")}
               disabled={busy}
-              onClick={() => props.onMore(row)}
+              onClick={() => props.onSteps(row)}
             />
           ) : null}
           {row.status !== "importing" ? (
