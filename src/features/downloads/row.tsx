@@ -214,7 +214,9 @@ export function Row(props: {
     listFiles(row.scene_key)
       .then((result) => {
         if (result.error) {
-          toast(fileErrorText(result.error), { variant: "danger" });
+          toast(fileErrorText(result.error, providerName(row.provider)), {
+            variant: "danger",
+          });
           return;
         }
         if (result.files.length <= 1) {

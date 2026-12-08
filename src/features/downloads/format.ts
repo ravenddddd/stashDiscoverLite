@@ -33,6 +33,9 @@ const IMPORT_ERRORS: Record<string, string> = {
   "not configured": "sdl.downloads.note.error.notConfigured",
   claim_timeout: "sdl.downloads.note.error.claimTimeout",
   "movie gone": "dp.whisparr.movieGone",
+  // File-listing reasons (`downloads.files`), not import failures.
+  "download only": "sdl.downloads.note.error.downloadOnly",
+  "not done": "sdl.downloads.note.error.notDone",
 };
 
 /** Import failures only a manual pick can get past. */
@@ -50,12 +53,16 @@ export function errorText(row: DownloadRow): string {
     return t("sdl.downloads.note.error.noMatchCandidates", {
       n: counted[1] ?? "",
     });
-  return t(IMPORT_ERRORS[token] ?? "sdl.downloads.note.error.generic");
+  return t(IMPORT_ERRORS[token] ?? "sdl.downloads.note.error.generic", {
+    provider: providerName(row.provider),
+  });
 }
 
 /** The reason a file-listing token gives, as a sentence. */
-export function fileErrorText(token: string): string {
-  return t(IMPORT_ERRORS[token] ?? "sdl.downloads.note.error.generic");
+export function fileErrorText(token: string, provider: string): string {
+  return t(IMPORT_ERRORS[token] ?? "sdl.downloads.note.error.generic", {
+    provider,
+  });
 }
 
 /** An entity the importer left out, as the backend recorded it. */

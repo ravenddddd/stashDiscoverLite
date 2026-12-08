@@ -224,11 +224,11 @@ describe("the downloads view", () => {
     ];
     const container = await mount();
     const text = container.textContent ?? "";
-    expect(text).toContain("The scan found no files");
+    expect(text).toContain("has no video files Stash recognizes");
     expect(text).toContain("did not report a folder");
     expect(text).toContain("no file whose duration matches");
     expect(text).not.toContain("brand new reason");
-    expect(text).toContain("The downloader could not be read.");
+    expect(text).toContain("Something went wrong with this download.");
   });
 
   it("shows the conflict note and the skipped entities", async () => {
