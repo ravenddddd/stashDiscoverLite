@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from "vitest";
+import {
+  DEFAULT_PAGE_SIZE,
+  readDownloadParams,
+  writeDownloadParams,
+} from "@/features/downloads/address";
+
+describe("the downloads address", () => {
+  beforeEach(() => {
+    window.history.replaceState(
+      null,
+      "",
+      "/plugins/stashDiscoverLite/downloads"
+    );
+  });
+
+  it("defaults to no filters, date desc, page 1 and 40 per page", () => {
+    expect(readDownloadParams("")).toEqual({
+      q: "",
+      source: "",
+      statuses: [],
+      sort: "date",
+      dir: "desc",
+      page: 1,
+      per: DEFAULT_PAGE_SIZE,
+    });
+  });
+
+  it("reads every parameter", () => {
+    expect(
+      readDownloadParams(
+        "?q=ABC&source=https%3A%2F%2Fbox.test%2Fgraphql&status=attention,error&sort=title&dir=desc&page=2&per=20"
+      )
+    ).toEqual({
+      q: "ABC",
+      source: "https://box.test/graphql",
+      statuses: ["attention", "error"],
+      sort: "title",
+      dir: "desc",
+      page: 2,
+      per: 20,
+    });
+  });
+
+  it("drops unknown groups and values", () => {
+    expect(
+      readDownloadParams(
+        "?status=nope,error&sort=nope&dir=sideways&page=0&per=abc"
+      )
+    ).toMatchObject({
+      statuses: ["error"],
+      sort: "date",
+      dir: "desc",
+      page: 1,
+      per: DEFAULT_PAGE_SIZE,
+    });
+  });
+
+  it("writes non-defaults and removes the rest", () => {
+    writeDownloadParams({
+      q: "",
+      source: "https://box.test/graphql",
+      statuses: ["attention"],
+      sort: "date",
+      dir: "desc",
+      page: 1,
+      per: 20,
+    });
+    expect(window.location.search).toBe(
+      "?source=https%3A%2F%2Fbox.test%2Fgraphql&status=attention&per=20"
+    );
+    writeDownloadParams({
+      q: "",
+      source: "",
+      statuses: [],
+      sort: "date",
+      dir: "desc",
+      page: 1,
+      per: DEFAULT_PAGE_SIZE,
+    });
+    expect(window.location.search).toBe("");
+  });
+});

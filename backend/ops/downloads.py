@@ -5,43 +5,183 @@ heartbeat is what refreshes the rows. `downloads.clear` is the reader's
 "stop tracking", which also lifts the scene's lock.
 """
 
+import json
+
 from ..core.errors import PluginError
 from ..services import downloads_poll, importer
 from ..store import catalog, db, downloads
 
+# The status groups the filter menu offers, in its display order. The front
+# end keeps only the labels; the mapping lives here so a badge, a filter and a
+# sort never disagree.
+GROUPS = (
+    "active",
+    "awaiting",
+    "completed",
+    "conflict",
+    "attention",
+    "untracked",
+    "cancelled",
+    "no_release",
+    "blocked",
+    "error",
+)
+GROUP_ORDER = {group: index for index, group in enumerate(GROUPS)}
+SORTS = ("date", "title", "status")
 
-def _cover(conn, scene_key, plugin_dir):
-    """The scene's cover and title from the catalog.
 
-    A row whose scene the catalog no longer holds — removed, or never stored —
-    simply has no cover, and the page draws its placeholder.
-    """
-    endpoint, _, scene_id = str(scene_key or "").rpartition(":")
-    if not endpoint or not scene_id:
-        return "", "", ""
-    card = catalog.card(conn, endpoint, scene_id, plugin_dir)
-    if not card:
-        return "", "", ""
-    images = card.get("images") or []
+def _endpoint(row):
+    return str(row.get("scene_key") or "").rpartition(":")[0]
+
+
+def _scene_id(row):
+    return str(row.get("scene_key") or "").rpartition(":")[2]
+
+
+def _warnings_count(row):
+    try:
+        parsed = json.loads(row.get("warnings") or "[]")
+    except ValueError:
+        return 0
+    return len(parsed) if isinstance(parsed, list) else 0
+
+
+def _group(row):
+    """The row's badge group, for the filter and its counts."""
+    status = str(row.get("status") or "")
+    if status in (
+        "downloading",
+        "importing",
+        "waiting_release",
+        "requested",
+        "searching",
+        "import_pending",
+    ):
+        return "active"
+    if status == "done":
+        if row.get("error"):
+            return "attention"
+        return "awaiting" if int(row.get("import_enabled") or 0) else "completed"
+    if status == "imported":
+        return "conflict" if _warnings_count(row) else "completed"
+    if status in ("untracked", "cancelled", "no_release", "blocked"):
+        return status
+    return "error"
+
+
+def _cards(conn, rows, plugin_dir):
+    pairs = [
+        (_endpoint(row), _scene_id(row))
+        for row in rows
+        if _endpoint(row) and _scene_id(row)
+    ]
+    return catalog.cards_for(conn, pairs, plugin_dir) if pairs else {}
+
+
+def _attach_scene(rows, cards):
+    for row in rows:
+        card = cards.get((_endpoint(row), _scene_id(row))) or {}
+        images = card.get("images") or []
+        row["cover"] = images[0] if images else ""
+        row["cover_local"] = str(card.get("cover_local") or "")
+        row["scene_title"] = str(card.get("title") or "")
+        row["scene_code"] = str(card.get("code") or "")
+
+
+def _search_text(row):
+    return " ".join(
+        str(row.get(field) or "")
+        for field in ("title", "scene_title", "scene_code")
+    ).casefold()
+
+
+def _title_key(row):
     return (
-        (images[0] if images else ""),
-        str(card.get("cover_local") or ""),
-        str(card.get("title") or ""),
-    )
+        str(row.get("title") or "")
+        or str(row.get("scene_title") or "")
+        or _scene_id(row)
+    ).casefold()
+
+
+def _int(value, fallback, low, high):
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return fallback
+    return max(low, min(high, number))
+
+
+def _list(value):
+    if isinstance(value, list):
+        return [str(item).strip() for item in value if str(item).strip()]
+    text = str(value or "")
+    return [part.strip() for part in text.split(",") if part.strip()]
 
 
 def list_rows(conn, payload, plugin_dir=None):
+    """The ledger, filtered, sorted and paged here rather than on the page.
+
+    `scene_keys` is the push lock's read: those rows come back whole. Without
+    it the page's own query applies: a search over title/scene title/code, a
+    source endpoint, status groups (counts are taken before that filter), a
+    sort and a page. Only the page rows get the catalog join unless the search
+    or title sort needs the scene fields first.
+    """
     payload = payload if isinstance(payload, dict) else {}
     scene_keys = payload.get("scene_keys")
-    if not isinstance(scene_keys, list):
-        scene_keys = None
-    rows = downloads.listing(conn, scene_keys)
+    paged = not isinstance(scene_keys, list)
+    rows = downloads.listing(conn, scene_keys if not paged else None)
     for row in rows:
-        cover, local, title = _cover(conn, row.get("scene_key"), plugin_dir)
-        row["cover"] = cover
-        row["cover_local"] = local
-        row["scene_title"] = title
-    return {"downloads": rows}
+        row["group"] = _group(row)
+
+    source = str(payload.get("source") or "").strip().lower()
+    if source:
+        rows = [row for row in rows if _endpoint(row).lower() == source]
+    query = str(payload.get("q") or "").strip().casefold()
+    sort = str(payload.get("sort") or "date")
+    if sort not in SORTS:
+        sort = "date"
+    direction = "asc" if str(payload.get("dir") or "") == "asc" else "desc"
+    statuses = {value for value in _list(payload.get("status")) if value in GROUPS}
+    page = _int(payload.get("page"), 1, 1, 100000)
+    per = _int(payload.get("per"), 40, 1, 1000)
+
+    cards = {}
+    if not paged:
+        cards = _cards(conn, rows, plugin_dir)
+        _attach_scene(rows, cards)
+    elif query or sort == "title":
+        cards = _cards(conn, rows, plugin_dir)
+        _attach_scene(rows, cards)
+        if query:
+            rows = [row for row in rows if query in _search_text(row)]
+
+    counts = {group: 0 for group in GROUPS}
+    for row in rows:
+        counts[row["group"]] += 1
+    if statuses:
+        rows = [row for row in rows if row["group"] in statuses]
+    total = len(rows)
+
+    if sort == "title":
+        rows.sort(key=_title_key, reverse=direction == "desc")
+    elif sort == "status":
+        rows.sort(
+            key=lambda row: GROUP_ORDER.get(row["group"], 0),
+            reverse=direction == "desc",
+        )
+    else:
+        rows.sort(
+            key=lambda row: int(row.get("added_at") or 0),
+            reverse=direction == "desc",
+        )
+
+    if paged:
+        start = (page - 1) * per
+        rows = rows[start : start + per]
+        if not cards:
+            _attach_scene(rows, _cards(conn, rows, plugin_dir))
+    return {"downloads": rows, "total": total, "counts": counts}
 
 
 def import_now(conn, payload, plugin_dir=None):

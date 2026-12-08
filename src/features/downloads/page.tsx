@@ -16,8 +16,10 @@ import {
   clearDownload,
   downloadAction,
   type DownloadFile,
+  type DownloadGroup,
+  type DownloadPage,
   type DownloadRow,
-  listDownloads,
+  downloadsPage,
   listFiles,
   pickFile,
   refreshRow,
@@ -26,8 +28,10 @@ import {
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { downloaderSpec } from "@/config/downloaders";
 import { downloadStatusKey } from "@/config/download-status";
+import { orderedSources, type SourceBox } from "@/config/source-order";
 import { whisparrBaseUrl } from "@/config/whisparr";
 import { whisparrAct } from "@/api/whisparr";
+import { getStashBoxes } from "@/data/source-rows";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { openSceneDialog } from "@/features/dialog/controller";
 import { ageText } from "@/lib/age";
@@ -36,6 +40,7 @@ import { localImage, noteImage, prefetchImages } from "@/lib/image-cache";
 import { t, tn } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import { LoadingIndicator } from "@/native/LoadingIndicator";
+import { Pagination, PaginationIndex } from "@/native/Pagination";
 import {
   Badge,
   Button,
@@ -62,6 +67,13 @@ import {
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 import { toast } from "@/ui/toast";
+import {
+  readDownloadParams,
+  writeDownloadParams,
+  type DownloadParams,
+} from "./address";
+import { DOWNLOAD_GROUPS } from "./status-groups";
+import { DownloadsToolbar, type DownloadSourceOption } from "./toolbar";
 
 const POLL_MS = 2500;
 
@@ -960,29 +972,52 @@ function FilesDialog(props: {
   );
 }
 
+function emptyCounts(): Record<DownloadGroup, number> {
+  return Object.fromEntries(
+    DOWNLOAD_GROUPS.map((group) => [group, 0])
+  ) as Record<DownloadGroup, number>;
+}
+
 export function DownloadsView(): unknown {
-  const [rows, setRows] = React.useState<DownloadRow[] | null>(null);
+  const [data, setData] = React.useState<DownloadPage | null>(null);
   const [deleting, setDeleting] = React.useState<DownloadRow | null>(null);
   const [more, setMore] = React.useState<DownloadRow | null>(null);
   const [picking, setPicking] = React.useState<{
     row: DownloadRow;
     files: DownloadFile[];
   } | null>(null);
+  const [params, setParams] = React.useState<DownloadParams>(() =>
+    readDownloadParams(window.location.search)
+  );
+  const settings = usePluginSettings();
+  const [boxes, setBoxes] = React.useState<SourceBox[]>([]);
+  const request = React.useRef(0);
 
   const load = React.useCallback((): void => {
-    listDownloads()
+    const id = request.current + 1;
+    request.current = id;
+    downloadsPage({
+      q: params.q,
+      source: params.source,
+      statuses: params.statuses,
+      sort: params.sort,
+      dir: params.dir,
+      page: params.page,
+      per: params.per,
+    })
       .then((next) => {
-        setRows(next);
-        // The ledger rows carry the catalog's covers; queueing them here fills
-        // the image pool the same way the lists do. Seed the local paths
-        // first, or covers already on disk would be queued for an op that
-        // only confirms them; the queue also skips what it tried this
-        // session, so the 2.5s poll does not ask twice.
-        for (const row of next) noteImage(row.cover, row.cover_local);
-        prefetchImages(next.map((row) => row.cover));
+        // A slow answer for an older query must not overwrite a newer one.
+        if (id !== request.current) return;
+        setData(next);
+        for (const row of next.rows) noteImage(row.cover, row.cover_local);
+        prefetchImages(next.rows.map((row) => row.cover));
       })
-      .catch(() => setRows([]));
-  }, []);
+      .catch(() => {
+        if (id === request.current) {
+          setData({ rows: [], total: 0, counts: emptyCounts() });
+        }
+      });
+  }, [params]);
 
   React.useEffect(() => {
     load();
@@ -990,27 +1025,106 @@ export function DownloadsView(): unknown {
     return () => window.clearInterval(timer);
   }, [load]);
 
-  const all = rows ?? [];
+  React.useEffect(() => {
+    let live = true;
+    getStashBoxes()
+      .then((next) => {
+        if (live) setBoxes(next as SourceBox[]);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const update = React.useCallback(
+    (patch: Partial<DownloadParams>, resetPage = false): void => {
+      setParams((prev) => {
+        const next: DownloadParams = {
+          ...prev,
+          ...patch,
+          ...(resetPage ? { page: 1 } : {}),
+        };
+        writeDownloadParams(next);
+        return next;
+      });
+    },
+    []
+  );
+
+  const sources = React.useMemo<DownloadSourceOption[]>(
+    () =>
+      orderedSources(settings, boxes)
+        .filter((entry) => entry.enabled)
+        .map((entry) => ({
+          endpoint: entry.endpoint,
+          name: boxNameForEndpoint(entry.endpoint),
+        })),
+    [settings, boxes]
+  );
+
+  const rows = data?.rows ?? [];
+  const total = data?.total ?? 0;
+  const counts = { ...emptyCounts(), ...(data?.counts ?? {}) };
+  const totalPages = Math.max(1, Math.ceil(total / params.per));
+  const page = Math.min(params.page, totalPages);
+  const filtered =
+    Boolean(params.q) || Boolean(params.source) || params.statuses.length > 0;
+
+  // Clamp once the backend has answered; before that the page is unknown.
+  React.useEffect(() => {
+    if (data === null) return;
+    if (params.page > totalPages) update({ page: totalPages });
+  }, [data, params.page, totalPages, update]);
 
   return (
     <div>
-      {rows === null ? (
+      <DownloadsToolbar
+        params={params}
+        counts={counts}
+        sources={sources}
+        onChange={update}
+      />
+      {data === null ? (
         <LoadingIndicator />
-      ) : all.length === 0 ? (
-        <div className="sdl-dl-empty">{t("dp.dl.empty")}</div>
       ) : (
-        <div>
-          {all.map((row) => (
-            <Row
-              key={row.scene_key}
-              row={row}
-              onChanged={load}
-              onDelete={setDeleting}
-              onMore={setMore}
-              onFiles={(next, files) => setPicking({ row: next, files })}
+        <>
+          <div className="sdl-dl-index">
+            <PaginationIndex
+              itemsPerPage={params.per}
+              currentPage={page}
+              totalItems={total}
+              rowCount={rows.length}
             />
-          ))}
-        </div>
+          </div>
+          {total === 0 ? (
+            <div className="sdl-dl-empty">
+              {filtered ? t("dp.dl.emptyFiltered") : t("dp.dl.empty")}
+            </div>
+          ) : (
+            <div>
+              {rows.map((row) => (
+                <Row
+                  key={row.scene_key}
+                  row={row}
+                  onChanged={load}
+                  onDelete={setDeleting}
+                  onMore={setMore}
+                  onFiles={(next, files) => setPicking({ row: next, files })}
+                />
+              ))}
+            </div>
+          )}
+          <div className="sdl-dl-pager">
+            <Pagination
+              itemsPerPage={params.per}
+              currentPage={page}
+              totalItems={total}
+              onChangePage={(next) => update({ page: next })}
+              pagePopupPlacement="top"
+            />
+          </div>
+        </>
       )}
       {deleting ? (
         <DeleteDialog

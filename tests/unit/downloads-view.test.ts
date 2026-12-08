@@ -17,6 +17,9 @@ import { DownloadsView } from "@/features/downloads/page";
 const api = vi.hoisted(() => ({
   rows: [] as unknown[],
   files: { files: [] as unknown[], error: "" },
+  page: vi.fn((..._args: unknown[]) =>
+    Promise.resolve({ rows: [] as unknown[], total: 0, counts: {} })
+  ),
   clear: vi.fn((..._args: unknown[]) => Promise.resolve(1)),
   action: vi.fn((..._args: unknown[]) => Promise.resolve()),
   start: vi.fn((..._args: unknown[]) => Promise.resolve()),
@@ -28,7 +31,7 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/downloads", () => ({
-  listDownloads: () => Promise.resolve(api.rows),
+  downloadsPage: (...args: unknown[]) => api.page(...args),
   clearDownload: (...args: unknown[]) => api.clear(...args),
   downloadAction: (...args: unknown[]) => api.action(...args),
   startImport: (...args: unknown[]) => api.start(...args),
@@ -40,6 +43,11 @@ vi.mock("@/api/downloads", () => ({
 const whisparrApi = vi.hoisted(() => ({ act: vi.fn() }));
 vi.mock("@/api/whisparr", () => ({
   whisparrAct: (...args: unknown[]) => whisparrApi.act(...args),
+}));
+
+vi.mock("@/data/source-rows", () => ({
+  getStashBoxes: () =>
+    Promise.resolve([{ endpoint: "https://box.test/graphql", name: "Box" }]),
 }));
 
 vi.mock("@/ui/use-plugin-settings", () => ({
@@ -83,6 +91,7 @@ function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     provider: "qbittorrent",
     title: "ABC-002 The Scene",
     scene_title: "",
+    scene_code: "",
     status: "downloading",
     progress: 0.42,
     dlspeed: 2 * 1024 * 1024,
@@ -118,10 +127,15 @@ function byText(container: ParentNode, text: string): HTMLElement | null {
 
 beforeEach(() => {
   setLocale("");
+  window.history.replaceState(null, "", "/");
   api.rows = [];
   api.files = { files: [] as unknown[], error: "" };
+  api.page.mockImplementation(() =>
+    Promise.resolve({ rows: api.rows, total: api.rows.length, counts: {} })
+  );
   api.clear.mockClear();
   api.action.mockClear();
+  api.page.mockClear();
   api.start.mockClear();
   api.listFiles.mockClear();
   api.pickFile.mockClear();
@@ -491,6 +505,38 @@ describe("the downloads view", () => {
       await Promise.resolve();
     });
     expect(whisparrApi.act).toHaveBeenCalledWith(KEY, "retry");
+  });
+
+  it("passes the address's query to the backend", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/?q=xyz&status=attention&source=https%3A%2F%2Fbox.test%2Fgraphql&sort=title&dir=asc&page=2&per=20"
+    );
+    await mount();
+    expect(api.page).toHaveBeenCalledWith({
+      q: "xyz",
+      source: "https://box.test/graphql",
+      statuses: ["attention"],
+      sort: "title",
+      dir: "asc",
+      page: 2,
+      per: 20,
+    });
+  });
+
+  it("renders the page the backend answers", async () => {
+    api.rows = [row({ title: "Second page row" })];
+    api.page.mockImplementation(() =>
+      Promise.resolve({
+        rows: api.rows,
+        total: 41,
+        counts: { active: 1 },
+      })
+    );
+    const container = await mount();
+    expect(container.textContent).toContain("Second page row");
+    expect(container.textContent).toContain("1-1 of 41");
   });
 
   it("removes a Whisparr row locally", async () => {

@@ -2164,6 +2164,42 @@ button.sdl-dl-cover {
   border-bottom: 1px dotted currentColor;
 }
 
+/* The toolbar: search grows, the two filters and the native selects wrap. */
+.sdl-dl-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.sdl-dl-search {
+  flex: 1 1 240px;
+  min-width: 180px;
+}
+.sdl-dl-status-menu {
+  min-width: 220px;
+  padding: 8px 10px;
+}
+.sdl-dl-filter-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 160px;
+}
+.sdl-dl-filter-count {
+  color: var(--bs-secondary-color, var(--sdl-muted));
+  font-variant-numeric: tabular-nums;
+}
+.sdl-dl-index {
+  margin: 2px 0 6px;
+}
+.sdl-dl-pager {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
 /* The right side. The action column reserves three default buttons, so the
    time sits at the same x on every row. */
 .sdl-dl-aside {

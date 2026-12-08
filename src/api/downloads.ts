@@ -8,6 +8,21 @@
  */
 import { runPluginOp } from "./plugin-op";
 
+/** The badge groups the filter and the row summary share. */
+export type DownloadGroup =
+  | "active"
+  | "awaiting"
+  | "completed"
+  | "conflict"
+  | "attention"
+  | "untracked"
+  | "cancelled"
+  | "no_release"
+  | "blocked"
+  | "error";
+
+export type DownloadSort = "date" | "title" | "status";
+
 export type DownloadStatus =
   | "downloading"
   | "done"
@@ -63,8 +78,11 @@ export interface DownloadRow {
   /** The release's quality and indexer, once a queue entry names them. */
   quality: string;
   indexer: string;
-  /** The catalog scene's title, used when the row has no torrent title. */
+  /** The catalog scene's title and code, used by the row and its search. */
   scene_title: string;
+  scene_code: string;
+  /** The badge group the backend assigned; the filter uses the same value. */
+  group: DownloadGroup;
   /** Which catch-up steps already ran on the imported scene. */
   metadata_at: number;
   generate_at: number;
@@ -95,6 +113,50 @@ export async function listDownloads(
     payload: sceneKeys ? { scene_keys: sceneKeys } : {},
   });
   return Array.isArray(result?.downloads) ? result.downloads : [];
+}
+
+export interface DownloadPage {
+  rows: DownloadRow[];
+  total: number;
+  counts: Record<DownloadGroup, number>;
+}
+
+/** The page's query: the backend filters, sorts and slices the ledger. */
+export interface DownloadQuery {
+  q?: string;
+  source?: string;
+  statuses?: DownloadGroup[];
+  sort?: DownloadSort;
+  dir?: "asc" | "desc";
+  page?: number;
+  per?: number;
+}
+
+export async function downloadsPage(
+  query: DownloadQuery
+): Promise<DownloadPage> {
+  const result = await runPluginOp<{
+    downloads?: DownloadRow[];
+    total?: number;
+    counts?: Record<string, number>;
+  }>({
+    mode: "store",
+    op: "downloads.list",
+    payload: {
+      q: query.q ?? "",
+      source: query.source ?? "",
+      status: query.statuses ?? [],
+      sort: query.sort ?? "date",
+      dir: query.dir ?? "desc",
+      page: query.page ?? 1,
+      per: query.per ?? 40,
+    },
+  });
+  return {
+    rows: Array.isArray(result?.downloads) ? result.downloads : [],
+    total: Number(result?.total) || 0,
+    counts: (result?.counts ?? {}) as Record<DownloadGroup, number>,
+  };
 }
 
 /** Stops tracking a scene's download; this also lifts the push lock. */

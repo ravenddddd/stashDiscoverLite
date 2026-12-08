@@ -463,6 +463,152 @@ class LedgerListingTest(unittest.TestCase):
         self.assertEqual(rows[0]["cover"], "")
 
 
+    def seed(
+        self,
+        scene_id,
+        *,
+        status="downloading",
+        error="",
+        title="",
+        code="",
+        endpoint=ENDPOINT,
+        added_at=1000,
+        import_enabled=1,
+        warnings="",
+    ):
+        catalog.upsert(
+            self.conn,
+            {
+                "endpoint": endpoint,
+                "scenes": [
+                    {
+                        "id": scene_id,
+                        "title": title,
+                        "code": code,
+                        "images": [],
+                    }
+                ],
+            },
+            self.dir,
+        )
+        key = endpoint + ":" + scene_id
+        downloads.record(
+            self.conn,
+            key,
+            "qbittorrent",
+            "magnet:?xt=abc",
+            title,
+            "/downloads/sdl-x",
+            "h" + scene_id,
+            "",
+            status,
+        )
+        downloads.update(
+            self.conn,
+            key,
+            {
+                "error": error,
+                "warnings": warnings,
+                "import_enabled": import_enabled,
+            },
+        )
+        self.conn.execute(
+            "UPDATE downloads SET added_at=? WHERE scene_key=?", (added_at, key)
+        )
+        self.conn.commit()
+        return key
+
+    def test_each_row_carries_its_group_and_counts(self):
+        self.seed("a", status="downloading", title="A")
+        self.seed("b", status="imported", title="B")
+        self.seed("c", status="done", error="no match", title="C")
+        result = downloads_ops.list_rows(self.conn, {}, self.dir)
+        self.assertEqual(
+            [row["group"] for row in result["downloads"]],
+            ["active", "completed", "attention"],
+        )
+        self.assertEqual(result["counts"]["active"], 1)
+        self.assertEqual(result["counts"]["attention"], 1)
+        self.assertEqual(result["counts"]["error"], 0)
+        self.assertEqual(result["total"], 3)
+
+    def test_status_filter_keeps_the_counts_before_it(self):
+        self.seed("a", status="downloading", title="A")
+        self.seed("b", status="done", error="no match", title="B")
+        result = downloads_ops.list_rows(
+            self.conn, {"status": ["attention"]}, self.dir
+        )
+        self.assertEqual([row["title"] for row in result["downloads"]], ["B"])
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(result["counts"]["active"], 1)
+        self.assertEqual(result["counts"]["attention"], 1)
+
+    def test_search_matches_title_scene_title_and_code(self):
+        self.seed("a", title="Release A", code="ABC-123")
+        self.seed("b", title="Release B", code="XYZ-999", status="imported")
+        self.assertEqual(
+            [
+                row["title"]
+                for row in downloads_ops.list_rows(
+                    self.conn, {"q": "abc"}, self.dir
+                )["downloads"]
+            ],
+            ["Release A"],
+        )
+        self.assertEqual(
+            len(
+                downloads_ops.list_rows(self.conn, {"q": "release"}, self.dir)[
+                    "downloads"
+                ]
+            ),
+            2,
+        )
+        self.assertEqual(
+            downloads_ops.list_rows(self.conn, {"q": "zzz"}, self.dir)["total"],
+            0,
+        )
+
+    def test_source_filter_uses_the_row_s_endpoint(self):
+        self.seed("a", title="A", endpoint=ENDPOINT)
+        self.seed(
+            "b", title="B", endpoint="https://other.test/graphql"
+        )
+        result = downloads_ops.list_rows(
+            self.conn, {"source": ENDPOINT.lower()}, self.dir
+        )
+        self.assertEqual([row["title"] for row in result["downloads"]], ["A"])
+
+    def test_paging_and_sort(self):
+        self.seed("a", title="Old", added_at=1000)
+        self.seed("b", title="Middle", added_at=2000)
+        self.seed("c", title="New", added_at=3000)
+        page1 = downloads_ops.list_rows(
+            self.conn, {"sort": "date", "dir": "desc", "page": 1, "per": 1}, self.dir
+        )
+        self.assertEqual([row["title"] for row in page1["downloads"]], ["New"])
+        self.assertEqual(page1["total"], 3)
+        page2 = downloads_ops.list_rows(
+            self.conn, {"sort": "date", "dir": "desc", "page": 2, "per": 1}, self.dir
+        )
+        self.assertEqual([row["title"] for row in page2["downloads"]], ["Middle"])
+        by_title = downloads_ops.list_rows(
+            self.conn, {"sort": "title", "dir": "asc", "page": 1, "per": 3}, self.dir
+        )
+        self.assertEqual(
+            [row["title"] for row in by_title["downloads"]],
+            ["Middle", "New", "Old"],
+        )
+
+    def test_the_scene_key_read_returns_the_whole_row(self):
+        key = self.seed("a", title="A")
+        result = downloads_ops.list_rows(
+            self.conn, {"scene_keys": [key]}, self.dir
+        )
+        self.assertEqual(len(result["downloads"]), 1)
+        self.assertEqual(result["downloads"][0]["title"], "A")
+        self.assertEqual(result["downloads"][0]["group"], "active")
+
+
 class HashParseTest(unittest.TestCase):
     def test_hex(self):
         self.assertEqual(
