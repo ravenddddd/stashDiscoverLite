@@ -138,20 +138,6 @@ describe("the Whisparr push choice", () => {
     );
   });
 
-  it("restores the saved values", async () => {
-    const onPush = vi.fn();
-    const container = mount(onPush);
-    await waitFor(() =>
-      expect(button(container, tn("actions.apply")).disabled).toBe(false)
-    );
-    fireEvent.change(rootSelect(container), { target: { value: "1" } });
-    fireEvent.click(button(container, "Restore defaults"));
-    fireEvent.click(button(container, tn("actions.apply")));
-    expect(onPush).toHaveBeenCalledWith(
-      expect.objectContaining({ root: "/stash/archived" })
-    );
-  });
-
   it("refuses to push when the check fails", async () => {
     check.mockResolvedValue({
       state: "fail",

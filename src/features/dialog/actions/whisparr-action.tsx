@@ -13,11 +13,8 @@
 import { listDownloads, sceneKeyOf, startImport } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrPush, type WhisparrPushOverrides } from "@/api/whisparr";
-import {
-  isStashDbScene,
-  whisparrReady,
-  whisparrStatusLabel,
-} from "@/config/whisparr";
+import { downloadStatusKey } from "@/config/download-status";
+import { isStashDbScene, whisparrReady } from "@/config/whisparr";
 import { t } from "@/lib/i18n";
 import { Button } from "@/native/stash";
 import { React } from "@/ui/react";
@@ -142,8 +139,8 @@ export function WhisparrAction(): unknown {
   const label =
     phase === "status"
       ? status === "downloading" && percent > 0
-        ? `${whisparrStatusLabel(status)} ${percent}%`
-        : whisparrStatusLabel(status)
+        ? `${t(downloadStatusKey(status))} ${percent}%`
+        : t(downloadStatusKey(status))
       : t(PHASE_LABEL[phase]);
   const actionable = phase !== "status";
   const onClick =

@@ -444,7 +444,9 @@ export function Row(props: {
           whisparrBaseUrl(settings) ? (
             <IconButton
               icon={faArrowUpRightFromSquare}
-              title={t("sdl.provider.whisparr.open")}
+              title={t("sdl.downloads.action.openProvider", {
+                provider: providerName(row.provider),
+              })}
               disabled={busy}
               onClick={openWhisparr}
             />

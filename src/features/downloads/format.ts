@@ -230,11 +230,20 @@ export function badgeFor(row: DownloadRow): { variant: string; text: string } {
   if (row.status === "error" || row.status === "unknown")
     return { variant: "danger", text: t("sdl.downloads.status.error") };
   if (row.status === "blocked")
-    return { variant: "danger", text: t("sdl.provider.whisparr.blocked") };
+    return {
+      variant: "danger",
+      text: t("sdl.provider.whisparr.status.blocked"),
+    };
   if (row.status === "no_release")
-    return { variant: "warning", text: t("sdl.provider.whisparr.noRelease") };
+    return {
+      variant: "warning",
+      text: t("sdl.provider.whisparr.status.noRelease"),
+    };
   if (row.status === "cancelled")
-    return { variant: "warning", text: t("sdl.provider.whisparr.cancelled") };
+    return {
+      variant: "warning",
+      text: t("sdl.provider.whisparr.status.cancelled"),
+    };
   return { variant: "info", text: t(downloadStatusKey(row.status)) };
 }
 

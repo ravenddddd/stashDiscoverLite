@@ -116,15 +116,6 @@ export function WhisparrPushChoice(props: {
   );
   const root = savedRoots[rootIndex] ?? savedRoots[0];
 
-  const restore = (): void => {
-    setRootIndex(0);
-    setProfileId(savedProfile);
-    setMovieTags([...savedMovieTags]);
-    setGroupId(savedGroupId);
-    setGroupName(savedGroupName);
-    setStashTags([...savedStashTags]);
-  };
-
   return (
     <Modal
       show
@@ -225,9 +216,6 @@ export function WhisparrPushChoice(props: {
         </div>
       </ModalBody>
       <ModalFooter>
-        <Button variant="secondary" className="mr-auto" onClick={restore}>
-          {t("sdl.provider.whisparr.restoreDefaults")}
-        </Button>
         <Button variant="secondary" onClick={props.onClose}>
           {tn("actions.cancel")}
         </Button>
