@@ -2164,17 +2164,18 @@ button.sdl-dl-cover {
   border-bottom: 1px dotted currentColor;
 }
 
-/* The toolbar: search grows, the two filters and the native selects wrap. */
+/* The toolbar follows the scene list's: a centred, wrapping row. */
 .sdl-dl-toolbar {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 .sdl-dl-search {
-  flex: 1 1 240px;
-  min-width: 180px;
+  flex: 0 0 15rem;
+  width: 15rem;
 }
 .sdl-dl-status-menu {
   min-width: 220px;

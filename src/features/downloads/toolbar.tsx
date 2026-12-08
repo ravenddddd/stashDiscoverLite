@@ -1,5 +1,5 @@
 /**
- * The downloads toolbar: search, source, status, sort and page size.
+ * The downloads toolbar: search, sort, page size, source and status.
  *
  * The controls are Stash's own (ClearableInput, SortBySelect,
  * PageSizeSelector); the two filters are native Dropdowns. The shared
@@ -15,7 +15,9 @@ import {
   DropdownItem,
   DropdownMenu,
   DropdownToggle,
+  faFilter,
   FormCheck,
+  Icon,
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { t } from "@/lib/i18n";
@@ -87,6 +89,22 @@ export function DownloadsToolbar(props: {
         setValue={setDraft}
         placeholder={t("dp.dl.toolbar.search")}
       />
+      <SortBySelect
+        sortBy={params.sort}
+        sortDirection={params.dir}
+        options={sortOptions}
+        onChangeSortBy={(value: string | null) => {
+          const sort = (value || "date") as DownloadSort;
+          onChange({ sort, dir: defaultDirFor(sort) }, true);
+        }}
+        onChangeSortDirection={() =>
+          onChange({ dir: params.dir === "asc" ? "desc" : "asc" }, true)
+        }
+      />
+      <PageSizeSelector
+        pageSize={params.per}
+        setPageSize={(size) => onChange({ per: size }, true)}
+      />
       <Dropdown>
         <DropdownToggle variant="secondary">
           {sourceName || t("dp.dl.toolbar.sourceAll")}
@@ -110,7 +128,8 @@ export function DownloadsToolbar(props: {
         </DropdownMenu>
       </Dropdown>
       <Dropdown autoClose="outside">
-        <DropdownToggle variant="secondary">
+        <DropdownToggle variant="primary">
+          <Icon icon={faFilter} />
           {params.statuses.length
             ? t("dp.dl.toolbar.statusSelected", { n: params.statuses.length })
             : t("dp.dl.toolbar.statusAll")}
@@ -147,22 +166,6 @@ export function DownloadsToolbar(props: {
           ))}
         </DropdownMenu>
       </Dropdown>
-      <SortBySelect
-        sortBy={params.sort}
-        sortDirection={params.dir}
-        options={sortOptions}
-        onChangeSortBy={(value: string | null) => {
-          const sort = (value || "date") as DownloadSort;
-          onChange({ sort, dir: defaultDirFor(sort) }, true);
-        }}
-        onChangeSortDirection={() =>
-          onChange({ dir: params.dir === "asc" ? "desc" : "asc" }, true)
-        }
-      />
-      <PageSizeSelector
-        pageSize={params.per}
-        setPageSize={(size) => onChange({ per: size }, true)}
-      />
     </ButtonToolbar>
   );
 }
