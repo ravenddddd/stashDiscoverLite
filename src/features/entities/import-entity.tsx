@@ -24,6 +24,9 @@ import { pageActions } from "../discover/context";
 
 const WARNING_REASONS: Record<string, string> = {
   alias_collision: "sdl.downloads.warning.aliasCollision",
+  ambiguous_alias: "sdl.downloads.warning.ambiguousAlias",
+  ambiguous_name: "sdl.downloads.warning.ambiguousName",
+  duplicate_alias: "sdl.downloads.warning.duplicateAlias",
   name_exists: "sdl.downloads.warning.nameExists",
 };
 

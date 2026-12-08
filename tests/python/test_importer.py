@@ -372,6 +372,22 @@ class EntityQueryTest(unittest.TestCase):
             self.assertEqual(query.count("{"), query.count("}"), kind)
 
 
+class CollisionTest(unittest.TestCase):
+    def test_a_duplicate_alias_keeps_its_name(self):
+        self.assertEqual(
+            importer._collision(
+                "performer contains duplicate alias 'Drama'"
+            ),
+            ("duplicate_alias", "Drama"),
+        )
+
+    def test_an_alias_owner_is_kept(self):
+        self.assertEqual(
+            importer._collision("name 'X' is used as alias for 'Y'"),
+            ("alias_collision", "Y"),
+        )
+
+
 class ScenesUnderTest(unittest.TestCase):
     """The scene lookup asks for the whole path, not its words."""
 
@@ -780,7 +796,7 @@ class ImportRunTest(unittest.TestCase):
                     "kind": "tag",
                     "name": "Drama",
                     "reason": "ambiguous_alias",
-                    "other": "",
+                    "other": "2",
                 }
             ],
         )
@@ -797,9 +813,8 @@ class ImportRunTest(unittest.TestCase):
         )
         self.run_import(stash)
         self.assertNotIn("performer_ids", stash.updated)
-        self.assertEqual(
-            self.warnings()[0]["reason"], "ambiguous_name"
-        )
+        self.assertEqual(self.warnings()[0]["reason"], "ambiguous_name")
+        self.assertEqual(self.warnings()[0]["other"], "2")
 
     def test_a_creation_collision_skips_only_that_entity(self):
         stash = self.stash(

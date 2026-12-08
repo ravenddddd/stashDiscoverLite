@@ -571,8 +571,9 @@ def find_entity(stash, kind, endpoint, box_id, name):
     would be a guess, so the caller skips it with a warning. The comparison is
     Stash's own SQL, so no folding happens here.
 
-    Returns `(entity, reason)`; `reason` is empty when an entity was found or
-    when nothing matched at all.
+    Returns `(entity, reason, other)`: `reason` is empty when an entity was
+    found or when nothing matched; for an ambiguous match `other` is how many
+    local records answered.
     """
     if box_id:
         query, root, items = _entity_query(kind, 2)
@@ -591,26 +592,26 @@ def find_entity(stash, kind, endpoint, box_id, name):
             )
             found = ((data or {}).get(root) or {}).get(items) or []
             if found:
-                return found[0], ""
+                return found[0], "", ""
         except Exception:  # noqa: BLE001 - older Stash: fall back to the name
             pass
     if not name:
-        return None, ""
+        return None, "", ""
     found = _query_entities(
         stash,
         kind,
         {"name": {"value": str(name), "modifier": "EQUALS"}},
     )
     if len(found) > 1:
-        return None, "ambiguous_name"
+        return None, "ambiguous_name", str(len(found))
     if found:
-        return found[0], ""
+        return found[0], "", ""
     found = _find_by_alias(stash, kind, name)
     if len(found) > 1:
-        return None, "ambiguous_alias"
+        return None, "ambiguous_alias", str(len(found))
     if found:
-        return found[0], ""
-    return None, ""
+        return found[0], "", ""
+    return None, "", ""
 
 
 def _create(stash, kind, payload):
@@ -637,6 +638,7 @@ def _link_input(endpoint, box_id):
 
 
 _ALIAS_OWNER = re.compile(r"is used as alias for '([^']*)'")
+_DUPLICATE_ALIAS = re.compile(r"contains duplicate alias '([^']*)'")
 
 
 def _collision(error):
@@ -646,7 +648,8 @@ def _collision(error):
         found = _ALIAS_OWNER.search(text)
         return "alias_collision", found.group(1) if found else ""
     if "contains duplicate alias" in text:
-        return "duplicate_alias", ""
+        found = _DUPLICATE_ALIAS.search(text)
+        return "duplicate_alias", found.group(1) if found else ""
     if "already exists" in text and "with name" in text:
         return "name_exists", ""
     return "", ""
@@ -716,11 +719,11 @@ def _parent_studio(stash, access, parent, endpoint, depth, warnings=None):
     parent_name = str(parent.get("name") or "").strip()
     if not parent_id and not parent_name:
         return None
-    found, reason = find_entity(
+    found, reason, other = find_entity(
         stash, "studio", endpoint, parent_id, parent_name
     )
     if reason:
-        warnings.append(_warning("studio", parent_name, reason))
+        warnings.append(_warning("studio", parent_name, reason, other))
         return None
     if found:
         return found.get("id")
@@ -866,9 +869,9 @@ def _resolve(
     box_row = box_row or {}
     box_id = str(box_row.get("id") or "").strip()
     name = str(box_row.get("name") or "").strip()
-    found, reason = find_entity(stash, kind, endpoint, box_id, name)
+    found, reason, other = find_entity(stash, kind, endpoint, box_id, name)
     if reason:
-        warnings.append(_warning(kind, name, reason))
+        warnings.append(_warning(kind, name, reason, other))
         return None
     if found:
         return found.get("id")
@@ -943,9 +946,9 @@ def import_entity(conn, payload, plugin_dir=None, stash=None):
         raise RuntimeError("stash is unavailable")
 
     warnings = []
-    found, reason = find_entity(stash, kind, endpoint, box_id, name)
+    found, reason, other = find_entity(stash, kind, endpoint, box_id, name)
     if reason:
-        warnings.append(_warning(kind, name, reason))
+        warnings.append(_warning(kind, name, reason, other))
         return {
             "id": None,
             "created": False,
