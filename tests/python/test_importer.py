@@ -372,6 +372,40 @@ class EntityQueryTest(unittest.TestCase):
             self.assertEqual(query.count("{"), query.count("}"), kind)
 
 
+class ScenesUnderTest(unittest.TestCase):
+    """The scene lookup asks for the whole path, not its words."""
+
+    def test_the_exact_path_is_asked_first(self):
+        calls = []
+
+        class Stash:
+            def graphql(self, query, variables=None):
+                calls.append((query, variables))
+                return {"findScenes": {"scenes": [{"id": "1", "files": []}]}}
+
+        scenes = importer.scenes_under(Stash(), "/data/a file.mp4")
+        self.assertEqual(len(calls), 1)
+        self.assertIn("modifier:EQUALS", calls[0][0])
+        self.assertEqual(calls[0][1]["p"], "/data/a file.mp4")
+        self.assertEqual(scenes, [{"id": "1", "files": []}])
+
+    def test_a_missing_exact_path_falls_back_to_the_quoted_search(self):
+        calls = []
+
+        class Stash:
+            def graphql(self, query, variables=None):
+                calls.append((query, variables))
+                if "modifier:EQUALS" in query:
+                    return {"findScenes": {"scenes": []}}
+                return {"findScenes": {"scenes": [{"id": "2", "files": []}]}}
+
+        scenes = importer.scenes_under(Stash(), "/data/a file.mp4")
+        self.assertEqual(len(calls), 2)
+        self.assertIn("modifier:INCLUDES", calls[1][0])
+        self.assertEqual(calls[1][1]["p"], '"/data/a file.mp4"')
+        self.assertEqual(scenes, [{"id": "2", "files": []}])
+
+
 class ImportRunTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

@@ -409,15 +409,34 @@ SCENE_FIELDS = (
 )
 
 
+SCENES_UNDER = (
+    "query($p:String!){findScenes(scene_filter:{path:{value:$p,"
+    "modifier:%s}},filter:{per_page:100}){scenes{" + SCENE_FIELDS + "}}}"
+)
+
+
 def scenes_under(stash, path):
-    data = stash.graphql(
-        "query($p:String!){findScenes(scene_filter:{path:{value:$p,"
-        "modifier:INCLUDES}},filter:{per_page:100}){scenes{"
-        + SCENE_FIELDS
-        + "}}}",
-        {"p": str(path)},
-    )
-    return ((data or {}).get("findScenes") or {}).get("scenes") or []
+    """The scenes Stash has for one scanned path.
+
+    The path criterion's INCLUDES modifier splits the value on whitespace and
+    ORs the words (Stash keeps that for compatibility), so a long release path
+    answers with a page of unrelated scenes and can hide the scene just
+    scanned. EQUALS compares the whole file path instead; the quoted INCLUDES
+    is the fallback for a path Stash stored with another spelling.
+    """
+    text = str(path)
+    for modifier, value in (
+        ("EQUALS", text),
+        ("INCLUDES", '"' + text + '"'),
+    ):
+        try:
+            data = stash.graphql(SCENES_UNDER % modifier, {"p": value}) or {}
+        except Exception:  # noqa: BLE001 - try the other modifier
+            continue
+        scenes = (data.get("findScenes") or {}).get("scenes") or []
+        if scenes:
+            return scenes
+    return []
 
 
 def scene_for(scenes, paths):
