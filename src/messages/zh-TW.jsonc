@@ -279,7 +279,6 @@
   "sdl.downloads.pickConfirm": "掃描這個檔案",
   "sdl.downloads.pickFailed": "無法讀取資料夾：{message}",
   "sdl.downloads.pickHint": "這些失敗不會自動挑檔案；選一個掃描。",
-  "sdl.downloads.pickSingle": "這個種子只有這一個影片檔案。再次掃描它不會有變化：Stash 沒有把這個檔案收進庫裡，檢查庫路徑的排除規則和掃描路徑對應。",
   "sdl.downloads.pickStarted": "已開始掃描這個檔案。",
   "sdl.downloads.pickTitle": "選擇主檔案",
   "sdl.downloads.reimport": "重新匯入",

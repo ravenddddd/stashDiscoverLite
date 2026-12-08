@@ -283,7 +283,6 @@
   "sdl.downloads.pickConfirm": "Scan this file",
   "sdl.downloads.pickFailed": "Could not read the folder: {message}",
   "sdl.downloads.pickHint": "These failures do not choose a file automatically; pick one to scan.",
-  "sdl.downloads.pickSingle": "This torrent has only one video file. Scanning it again changes nothing: Stash did not take this file into the library. Check the library path's exclude rules and the scan path mapping.",
   "sdl.downloads.pickStarted": "Scanning this file.",
   "sdl.downloads.pickTitle": "Choose the main file",
   "sdl.downloads.reimport": "Re-import",

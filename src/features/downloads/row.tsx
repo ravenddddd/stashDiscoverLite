@@ -9,6 +9,7 @@
 import {
   downloadAction,
   listFiles,
+  pickFile,
   startImport,
   type DownloadFile,
   type DownloadRow,
@@ -212,9 +213,23 @@ export function Row(props: {
           });
           return;
         }
-        if (result.files.length <= 1) {
-          toast(t("sdl.downloads.pickSingle"));
+        if (result.files.length === 0) {
+          toast(fileErrorText("no files", providerName(row.provider)), {
+            variant: "danger",
+          });
           return;
+        }
+        const only = result.files[0];
+        if (result.files.length === 1 && only) {
+          // One video is its own choice: queue it without a dialog.
+          return pickFile(row.scene_key, only.path)
+            .then(() => {
+              toast(t("sdl.downloads.pickStarted"));
+              props.onChanged();
+            })
+            .catch((error: unknown) =>
+              toast(pluginErrorMessage(error), { variant: "danger" })
+            );
         }
         props.onFiles(row, result.files);
       })

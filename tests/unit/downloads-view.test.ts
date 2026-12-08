@@ -381,7 +381,7 @@ describe("the downloads view", () => {
     expect(api.pickFile).toHaveBeenCalledWith(KEY, "A.mp4");
   });
 
-  it("toasts instead of opening the picker for a single file", async () => {
+  it("imports the only file without opening the picker", async () => {
     api.rows = [row({ status: "done", error: "scene not found" })];
     api.files = {
       files: [{ path: "A.mp4", size: 4 * 1024 * 1024, duration: 7200 }],
@@ -394,7 +394,7 @@ describe("the downloads view", () => {
       await Promise.resolve();
     });
     expect(byText(document, "Scan this file")).toBeNull();
-    expect(toastApi.toast).toHaveBeenCalled();
+    expect(api.pickFile).toHaveBeenCalledWith(KEY, "A.mp4");
   });
 
   it("shows the manual steps dialog and runs the checked ones", async () => {

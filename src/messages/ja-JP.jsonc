@@ -279,7 +279,6 @@
   "sdl.downloads.pickConfirm": "このファイルをスキャン",
   "sdl.downloads.pickFailed": "フォルダーを読み込めません: {message}",
   "sdl.downloads.pickHint": "この失敗ではファイルを自動選択しません。スキャンするファイルを選んでください。",
-  "sdl.downloads.pickSingle": "このトレントには動画ファイルが 1 つだけです。もう一度スキャンしても変わりません。Stash がこのファイルをライブラリに取り込んでいません。ライブラリパスの除外設定とスキャンパスの対応を確認してください。",
   "sdl.downloads.pickStarted": "このファイルのスキャンを開始しました。",
   "sdl.downloads.pickTitle": "メインファイルを選択",
   "sdl.downloads.reimport": "再取り込み",

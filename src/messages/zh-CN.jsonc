@@ -279,7 +279,6 @@
   "sdl.downloads.pickConfirm": "扫描这个文件",
   "sdl.downloads.pickFailed": "无法读取文件夹：{message}",
   "sdl.downloads.pickHint": "这些失败不会自动挑文件；选一个扫描。",
-  "sdl.downloads.pickSingle": "这个种子只有这一个视频文件。再次扫描它不会有变化：Stash 没有把这个文件收进库里，检查库路径的排除规则和扫描路径映射。",
   "sdl.downloads.pickStarted": "已开始扫描这个文件。",
   "sdl.downloads.pickTitle": "选择主文件",
   "sdl.downloads.reimport": "重新导入",
