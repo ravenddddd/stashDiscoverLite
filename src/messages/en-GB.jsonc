@@ -301,18 +301,11 @@
   "sdl.general.time.justNow": "just now",
   "sdl.general.time.never": "never",
   // Options that belong to the downloader clients.
-  "sdl.provider.downloader.category": "qBittorrent category",
-  // qBittorrent's own word for a torrent without a category: "Uncategorized"
-  // in categoryfiltermodel.cpp, translated as shown below in en_GB. The option
-  // means "no category", not "use a path" — qB decides the default path.
-  // Sources: qBittorrent/src/lang (qbittorrent_en_GB.ts, 0aa2490) and the
-  // filter model that emits it.
-  "sdl.provider.downloader.categoryNone": "Uncategorised",
+  "sdl.provider.downloader.category": "{provider} category",
   "sdl.provider.downloader.downloadDir": "Download directory",
-  "sdl.provider.downloader.downloadDirHint": "Empty uses {provider}'s default download directory.",
   "sdl.provider.downloader.downloadOnly": "Download only",
   "sdl.provider.downloader.firstLast": "First/last pieces first",
-  "sdl.provider.downloader.labelsField": "Labels",
+  "sdl.provider.downloader.labels": "{provider} labels",
   "sdl.provider.downloader.mode": "Mode",
   "sdl.provider.downloader.name": "Name",
   "sdl.provider.downloader.previewFlags": "Parameters",
@@ -507,8 +500,9 @@
   "sdl.settings.providers.downloader.policies.action.edit": "Edit policies…",
   "sdl.settings.providers.downloader.policies.action.new": "New policy",
   "sdl.settings.providers.downloader.policies.builtin": "built in",
+  "sdl.settings.providers.downloader.policies.downloadDir.hint": "Empty uses {provider}'s default download directory.",
+  "sdl.settings.providers.downloader.policies.downloadDir.hintWithPath": "Empty uses {provider}'s default download directory ({path}).",
   "sdl.settings.providers.downloader.policies.hint": "How a push is downloaded and where it lands. A source can use one policy by default.",
-  "sdl.settings.providers.downloader.policies.labelsField.hint": "Comma separated, optional; written as the client's labels.",
   "sdl.settings.providers.downloader.policies.needsVersion": "Requires {name} {version}+",
   // The path test: whether the downloader and Stash open the same folder.
   // The sentence behind a failed mapping's badge.
@@ -523,7 +517,7 @@
   "sdl.settings.providers.downloader.policies.path.testSkip": "Connect without the test",
   "sdl.settings.providers.downloader.policies.path.testTitle": "Test the path mapping",
   "sdl.settings.providers.downloader.policies.saveNeedsTest": "Test the path mapping first, or leave it empty.",
-  "sdl.settings.providers.downloader.policies.tagsField.hint": "Comma separated, optional; they do not change behaviour.",
+  "sdl.settings.providers.downloader.policies.tags.hint": "Comma separated, optional.",
   "sdl.settings.providers.downloader.policies.title": "{provider} download policies",
   "sdl.settings.providers.downloader.url": "Downloader URL",
   "sdl.settings.providers.downloader.user": "Downloader username",

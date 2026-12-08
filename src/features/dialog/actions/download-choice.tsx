@@ -73,15 +73,17 @@ function previewRows(
   const rows: Array<[string, unknown]> = [
     [
       category
-        ? t("sdl.provider.downloader.category")
-        : t("sdl.provider.downloader.downloadDir"),
-      category
-        ? profile.category || t("sdl.provider.downloader.categoryNone")
-        : profile.downloadDir ||
-          defaultPath ||
-          t("sdl.provider.downloader.downloadDirHint", {
+        ? t("sdl.provider.downloader.category", {
             provider: spec?.name || t("sdl.general.downloader"),
-          }),
+          })
+        : t("sdl.provider.downloader.downloadDir"),
+      // The row states where the push lands: the policy's own directory, else
+      // the downloader's default one. "—" says it could not be read, the same
+      // way the mapping row does; a sentence about the field would read as a
+      // value.
+      category
+        ? profile.category || tn("none")
+        : profile.downloadDir || defaultPath || "—",
     ],
     [
       t("sdl.provider.downloader.previewFlags"),
@@ -93,7 +95,9 @@ function previewRows(
   if (profile.tags) {
     rows.push([
       spec?.labelField === "labels"
-        ? t("sdl.provider.downloader.labelsField")
+        ? t("sdl.provider.downloader.labels", {
+            provider: spec?.name || t("sdl.general.downloader"),
+          })
         : tn("tags"),
       profile.tags,
     ]);
@@ -144,8 +148,8 @@ export function DownloadChoiceDialog(props: {
   const profile =
     props.profiles.find((item) => item.id === chosen) ?? props.profiles[0];
   const spec = downloaderSpec(props.provider);
-  // A directory provider has one session-wide default; an empty policy asks
-  // for it rather than telling the reader to leave the field empty.
+  // A directory provider has one session-wide default; an empty policy shows
+  // that path rather than a sentence about the field.
   const [defaultPath, setDefaultPath] = React.useState("");
   React.useEffect(() => {
     if (spec?.location !== "directory") return;

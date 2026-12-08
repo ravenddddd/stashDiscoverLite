@@ -137,8 +137,8 @@ function DownloadPoliciesDialog(props: {
   const [defaultPath, setDefaultPath] = React.useState("");
   const [version, setVersion] = React.useState("");
   // The four picker reads below paint the editor only after all of them settle.
-  // Otherwise the first frame shows "未分类", an empty source list and a saved
-  // badge evaluated against a downloader path that has not arrived yet.
+  // Otherwise the first frame shows an empty category, an empty source list and
+  // a saved badge evaluated against a downloader path that has not arrived yet.
   const [editorReady, setEditorReady] = React.useState(false);
   // The downloader side is read from the category list; until it answers a
   // test would fall back to the provider's default path and prove the wrong
@@ -493,11 +493,17 @@ function DownloadPoliciesDialog(props: {
                   </div>
                   {categoryLocation ? (
                     <div className="sdl-dialog-field">
-                      <label>{t("sdl.provider.downloader.category")}</label>
+                      <label>
+                        {t("sdl.provider.downloader.category", {
+                          provider: providerName,
+                        })}
+                      </label>
                       <Select
                         value={current.category}
                         options={[
-                          ["", t("sdl.provider.downloader.categoryNone")],
+                          // No category is not a path: qBittorrent files the
+                          // torrent under its default save path.
+                          ["", tn("none")],
                           ...categories.map(
                             (item) => [item.name, item.name] as [string, string]
                           ),
@@ -519,8 +525,10 @@ function DownloadPoliciesDialog(props: {
                         className="input-control"
                         value={current.downloadDir}
                         placeholder={t(
-                          "sdl.provider.downloader.downloadDirHint",
-                          { provider: providerName }
+                          defaultPath
+                            ? "sdl.settings.providers.downloader.policies.downloadDir.hintWithPath"
+                            : "sdl.settings.providers.downloader.policies.downloadDir.hint",
+                          { provider: providerName, path: defaultPath }
                         )}
                         onChange={(event: Event) => {
                           // Transmission cannot verify its own side, so a
@@ -538,21 +546,17 @@ function DownloadPoliciesDialog(props: {
                   <div className="sdl-dialog-field">
                     <label>
                       {spec?.labelField === "labels"
-                        ? t("sdl.provider.downloader.labelsField")
+                        ? t("sdl.provider.downloader.labels", {
+                            provider: providerName,
+                          })
                         : tn("tags")}
                     </label>
                     <FormControl
                       className="input-control"
                       value={current.tags}
-                      placeholder={
-                        spec?.labelField === "labels"
-                          ? t(
-                              "sdl.settings.providers.downloader.policies.labelsField.hint"
-                            )
-                          : t(
-                              "sdl.settings.providers.downloader.policies.tagsField.hint"
-                            )
-                      }
+                      placeholder={t(
+                        "sdl.settings.providers.downloader.policies.tags.hint"
+                      )}
                       onChange={(event: Event) =>
                         update({
                           tags: (event.target as HTMLInputElement).value,

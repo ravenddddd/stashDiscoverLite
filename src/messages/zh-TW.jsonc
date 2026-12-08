@@ -301,14 +301,11 @@
   "sdl.general.time.justNow": "剛剛",
   "sdl.general.time.never": "從未",
   // Options that belong to the downloader clients.
-  "sdl.provider.downloader.category": "qBittorrent 分類",
-  // qBittorrent's own word for a torrent without a category ("Uncategorized").
-  "sdl.provider.downloader.categoryNone": "未分類",
+  "sdl.provider.downloader.category": "{provider} 分類",
   "sdl.provider.downloader.downloadDir": "下載目錄",
-  "sdl.provider.downloader.downloadDirHint": "留空則使用 {provider} 的預設下載目錄。",
   "sdl.provider.downloader.downloadOnly": "僅下載",
   "sdl.provider.downloader.firstLast": "頭尾優先",
-  "sdl.provider.downloader.labelsField": "標籤",
+  "sdl.provider.downloader.labels": "{provider} 標籤",
   "sdl.provider.downloader.mode": "模式",
   "sdl.provider.downloader.name": "名稱",
   "sdl.provider.downloader.previewFlags": "參數",
@@ -503,8 +500,9 @@
   "sdl.settings.providers.downloader.policies.action.edit": "編輯策略…",
   "sdl.settings.providers.downloader.policies.action.new": "新增策略",
   "sdl.settings.providers.downloader.policies.builtin": "內建",
+  "sdl.settings.providers.downloader.policies.downloadDir.hint": "留空則使用 {provider} 的預設下載目錄。",
+  "sdl.settings.providers.downloader.policies.downloadDir.hintWithPath": "留空則使用 {provider} 的預設下載目錄（{path}）。",
   "sdl.settings.providers.downloader.policies.hint": "策略決定推送時使用的下載參數、路徑對應與入庫動作；每個資料來源可以指定一個預設策略。",
-  "sdl.settings.providers.downloader.policies.labelsField.hint": "逗號分隔，可留空；寫入下載器的標籤。",
   "sdl.settings.providers.downloader.policies.needsVersion": "需要 {name} {version}+",
   // The path test: whether the downloader and Stash open the same folder.
   // The sentence behind a failed mapping's badge.
@@ -519,7 +517,7 @@
   "sdl.settings.providers.downloader.policies.path.testSkip": "不測試直接連線",
   "sdl.settings.providers.downloader.policies.path.testTitle": "測試路徑對應",
   "sdl.settings.providers.downloader.policies.saveNeedsTest": "請先測試路徑對應，或留空。",
-  "sdl.settings.providers.downloader.policies.tagsField.hint": "逗號分隔，可留空；不影響下載行為。",
+  "sdl.settings.providers.downloader.policies.tags.hint": "逗號分隔，可留空。",
   "sdl.settings.providers.downloader.policies.title": "{provider} 下載策略",
   "sdl.settings.providers.downloader.url": "下載器位址",
   "sdl.settings.providers.downloader.user": "下載器使用者名稱",

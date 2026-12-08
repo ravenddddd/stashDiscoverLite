@@ -301,14 +301,11 @@
   "sdl.general.time.justNow": "たった今",
   "sdl.general.time.never": "なし",
   // Options that belong to the downloader clients.
-  "sdl.provider.downloader.category": "qBittorrent カテゴリ",
-  // qBittorrent's own word for a torrent without a category ("Uncategorized").
-  "sdl.provider.downloader.categoryNone": "未分類",
+  "sdl.provider.downloader.category": "{provider} のカテゴリ",
   "sdl.provider.downloader.downloadDir": "ダウンロード先ディレクトリ",
-  "sdl.provider.downloader.downloadDirHint": "{provider} の既定のダウンロードディレクトリを使います。",
   "sdl.provider.downloader.downloadOnly": "ダウンロードのみ",
   "sdl.provider.downloader.firstLast": "先頭・末尾優先",
-  "sdl.provider.downloader.labelsField": "ラベル",
+  "sdl.provider.downloader.labels": "{provider} のラベル",
   "sdl.provider.downloader.mode": "モード",
   "sdl.provider.downloader.name": "名前",
   "sdl.provider.downloader.previewFlags": "パラメータ",
@@ -503,8 +500,9 @@
   "sdl.settings.providers.downloader.policies.action.edit": "ポリシーを編集…",
   "sdl.settings.providers.downloader.policies.action.new": "新規ポリシー",
   "sdl.settings.providers.downloader.policies.builtin": "組み込み",
+  "sdl.settings.providers.downloader.policies.downloadDir.hint": "{provider} の既定のダウンロードディレクトリを使います。",
+  "sdl.settings.providers.downloader.policies.downloadDir.hintWithPath": "{provider} の既定のダウンロードディレクトリ（{path}）を使います。",
   "sdl.settings.providers.downloader.policies.hint": "プッシュ時のダウンロード設定・パス対応・取り込み動作。データソースごとに既定のポリシーを決められます。",
-  "sdl.settings.providers.downloader.policies.labelsField.hint": "カンマ区切り、空でも可。クライアントのラベルとして書き込みます。",
   "sdl.settings.providers.downloader.policies.needsVersion": "{name} {version}+ が必要です",
   // The path test: whether the downloader and Stash open the same folder.
   // The sentence behind a failed mapping's badge.
@@ -519,7 +517,7 @@
   "sdl.settings.providers.downloader.policies.path.testSkip": "テストなしで接続",
   "sdl.settings.providers.downloader.policies.path.testTitle": "パス対応をテスト",
   "sdl.settings.providers.downloader.policies.saveNeedsTest": "パス対応をテストするか、空欄にしてください。",
-  "sdl.settings.providers.downloader.policies.tagsField.hint": "カンマ区切り、空でも可。動作には影響しません。",
+  "sdl.settings.providers.downloader.policies.tags.hint": "カンマ区切り、空でも可。",
   "sdl.settings.providers.downloader.policies.title": "{provider} ダウンロードポリシー",
   "sdl.settings.providers.downloader.url": "ダウンローダー URL",
   "sdl.settings.providers.downloader.user": "ダウンローダーのユーザー名",
