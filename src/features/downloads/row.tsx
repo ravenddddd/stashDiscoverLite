@@ -149,8 +149,8 @@ export function Row(props: {
           t("sdl.general.failed", {
             subject: t(
               action === "pause"
-                ? "sdl.downloads.pause"
-                : "sdl.downloads.resume"
+                ? "sdl.downloads.action.pause"
+                : "sdl.downloads.action.resume"
             ),
             message: pluginErrorMessage(error),
           }),
@@ -403,8 +403,8 @@ export function Row(props: {
               icon={isPaused(row) ? faPlay : faPause}
               title={
                 isPaused(row)
-                  ? t("sdl.downloads.resume")
-                  : t("sdl.downloads.pause")
+                  ? t("sdl.downloads.action.resume")
+                  : t("sdl.downloads.action.pause")
               }
               disabled={busy}
               onClick={() => act(isPaused(row) ? "resume" : "pause")}
@@ -449,7 +449,7 @@ export function Row(props: {
           {row.status === "imported" && warnings.length > 0 ? (
             <IconButton
               icon={faRotate}
-              title={t("sdl.downloads.reimport")}
+              title={t("sdl.downloads.action.reimport")}
               disabled={busy}
               onClick={queueImport}
             />
