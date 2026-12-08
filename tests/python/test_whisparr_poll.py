@@ -108,6 +108,8 @@ class TestBase(unittest.TestCase):
             if path.startswith("/queue"):
                 # Whisparr answers the queue as a paged resource.
                 return 200, json.dumps({"page": 1, "records": queue or []}), {}
+            if path.startswith("/movie?stashId=") and method == "GET":
+                return 200, json.dumps(movies), {}
             if path == "/movie" and method == "GET":
                 return 200, json.dumps(movies), {}
             if path.startswith("/movie/") and method == "GET":
@@ -261,11 +263,24 @@ class PollTest(TestBase):
             self.assertTrue(whisparr_poll.refresh(self.conn, Stash()))
         self.assertEqual(downloads.get(self.conn, KEY)["status"], "requested")
 
-    def test_a_deleted_movie_is_marked(self):
+    def test_a_deleted_movie_becomes_an_error(self):
         self.scene()
         self.row()
         self.run_poll(movies=[])
-        self.assertEqual(downloads.get(self.conn, KEY)["state"], "movie-gone")
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["state"], "movie-gone")
+        self.assertEqual(row["status"], "error")
+        self.assertEqual(row["error"], "movie gone")
+
+    def test_a_deleted_movie_on_an_imported_row_only_stops_upgrades(self):
+        self.scene()
+        self.row(status="imported", track_upgrades=True)
+        downloads.update(self.conn, KEY, {"local_id": "12"})
+        self.run_poll(movies=[])
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "imported")
+        self.assertEqual(row["track_upgrades"], 0)
+        self.assertEqual(row["state"], "movie-gone")
 
 
 class ActionTest(TestBase):
@@ -303,6 +318,35 @@ class ActionTest(TestBase):
         )
         self.assertFalse(json.loads(put)["monitored"])
         self.assertEqual(downloads.get(self.conn, KEY)["status"], "cancelled")
+        delete = next(
+            url
+            for method, url, _data in self.requests
+            if method == "DELETE" and "/queue/5" in url
+        )
+        self.assertNotIn("blocklist", delete)
+
+    def test_retry_relinks_a_movie_that_came_back(self):
+        self.scene()
+        self.row(status="error", external_id="")
+        downloads.update(self.conn, KEY, {"error": "movie gone"})
+        result = self.run_action("retry", movies=[{"id": 43}])
+        self.assertEqual(result["state"], "requested")
+        self.assertEqual(downloads.get(self.conn, KEY)["external_id"], "43")
+        self.assertTrue(
+            any(
+                method == "POST" and url.endswith("/command")
+                for method, url, _data in self.requests
+            )
+        )
+
+    def test_retry_keeps_an_error_when_the_movie_is_still_gone(self):
+        self.scene()
+        self.row(status="error", external_id="")
+        downloads.update(self.conn, KEY, {"error": "movie gone"})
+        with self.assertRaises(PluginError) as raised:
+            self.run_action("retry", movies=[])
+        self.assertIn("relinkMissing", str(raised.exception))
+        self.assertEqual(downloads.get(self.conn, KEY)["status"], "error")
 
     def test_cancel_finds_the_queue_entry_when_the_row_has_none(self):
         self.scene()

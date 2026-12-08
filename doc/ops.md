@@ -57,9 +57,11 @@ in one of them, and when an op is missing from this file.
 | `decisions.list` | `backend.store.decisions.list_op` |  |
 | `decisions.set` | `backend.store.decisions.set_op` |  |
 | `downloads.clear` | `backend.ops.downloads.clear_row` |  |
+| `downloads.files` | `backend.ops.downloads.list_files` | The videos a row can pick from, for the manual import dialog. |
 | `downloads.import_now` | `backend.ops.downloads.import_now` | Queues one row for the heartbeat's import pass. |
 | `downloads.list` | `backend.ops.downloads.list_rows` |  |
-| `downloads.reset_import` | `backend.ops.downloads.reset_import` | Hands a stuck `importing` row back without waiting for the heartbeat. |
+| `downloads.pick_file` | `backend.ops.downloads.pick_file` | Records the reader's file and queues the import for it. |
+| `downloads.refresh` | `backend.ops.downloads.refresh_row` | Runs the catch-up steps on a row that is already imported. |
 | `entities.list` | `backend.ops.entities.list_states` | The states on record, refreshed first when Stash can be read. |
 | `entity.import` | `backend.services.importer.import_entity` | The quick import: find the source entity by link, name or alias; link a name match; or create it, with a studio's parent first. |
 | `image.ensure` | `backend.store.images.ensure` |  |

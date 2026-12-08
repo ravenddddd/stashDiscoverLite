@@ -78,6 +78,13 @@ class PollTest(unittest.TestCase):
         )
         return downloads.get(self.conn, KEY)
 
+    def age(self, seconds):
+        self.conn.execute(
+            "UPDATE downloads SET added_at=? WHERE scene_key=?",
+            (db.now_ms() - seconds * 1000, KEY),
+        )
+        self.conn.commit()
+
     def poll(self, provider, stash=None, cfg=None):
         with mock.patch.object(
             downloader,
@@ -160,6 +167,29 @@ class PollTest(unittest.TestCase):
         self.assertEqual(provider.tag_calls, [(["hash9"], ["sdl-abc123"])])
         # qB keeps the tag definition after it leaves the torrent.
         self.assertEqual(provider.deleted_tags, [["sdl-abc123"]])
+
+    def test_a_young_untracked_row_keeps_the_fast_beat(self):
+        self.seed(status="untracked", hash="")
+        self.age(seconds=60)
+        active = self.poll(FakeProvider([]))
+        self.assertTrue(active)
+        self.assertEqual(downloads.get(self.conn, KEY)["status"], "untracked")
+
+    def test_a_mid_untracked_row_drops_to_the_idle_beat(self):
+        self.seed(status="untracked", hash="")
+        self.age(seconds=6 * 60)
+        active = self.poll(FakeProvider([]))
+        self.assertFalse(active)
+        self.assertEqual(downloads.get(self.conn, KEY)["status"], "untracked")
+
+    def test_an_old_untracked_row_times_out(self):
+        self.seed(status="untracked", hash="")
+        self.age(seconds=11 * 60)
+        active = self.poll(FakeProvider([]))
+        row = downloads.get(self.conn, KEY)
+        self.assertFalse(active)
+        self.assertEqual(row["status"], "error")
+        self.assertEqual(row["error"], "claim_timeout")
 
     def test_an_untracked_row_is_claimed_by_its_save_folder(self):
         self.seed(status="untracked", hash="")
@@ -247,6 +277,37 @@ class PollTest(unittest.TestCase):
         provider = FakeProvider([])
         self.assertFalse(self.poll(provider))
         self.assertEqual(provider.calls, [])
+
+
+class CancelledScanTest(unittest.TestCase):
+    def test_a_cancelled_scan_is_handed_back(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        conn = db.connect(db.db_path(folder.name))
+        self.addCleanup(conn.close)
+        schema.ensure_schema(conn)
+        downloads.record(
+            conn,
+            KEY,
+            "qbittorrent",
+            "magnet:?xt=abc",
+            "ABC-002",
+            "/downloads/sdl-ABC-002",
+            "hash1",
+            "",
+            "importing",
+        )
+        downloads.update(conn, KEY, {"scan_job_id": "job-9"})
+
+        class Stash:
+            def graphql(self, _query, _variables=None):
+                return {"findJob": {"status": "CANCELLED"}}
+
+        downloads_poll.refresh(conn, {}, Stash())
+        row = downloads.get(conn, KEY)
+        self.assertEqual(row["status"], "done")
+        self.assertEqual(row["error"], "import stopped")
+        self.assertEqual(row["scan_job_id"], "")
 
 
 class StaleImportTest(unittest.TestCase):

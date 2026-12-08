@@ -5,24 +5,29 @@ heartbeat is what refreshes the rows. `downloads.clear` is the reader's
 "stop tracking", which also lifts the scene's lock.
 """
 
-from ..services import downloads_poll
+from ..core.errors import PluginError
+from ..services import downloads_poll, importer
 from ..store import catalog, db, downloads
 
 
 def _cover(conn, scene_key, plugin_dir):
-    """The scene's cover from the catalog: (url, cached file path).
+    """The scene's cover and title from the catalog.
 
     A row whose scene the catalog no longer holds — removed, or never stored —
     simply has no cover, and the page draws its placeholder.
     """
     endpoint, _, scene_id = str(scene_key or "").rpartition(":")
     if not endpoint or not scene_id:
-        return "", ""
+        return "", "", ""
     card = catalog.card(conn, endpoint, scene_id, plugin_dir)
     if not card:
-        return "", ""
+        return "", "", ""
     images = card.get("images") or []
-    return (images[0] if images else ""), str(card.get("cover_local") or "")
+    return (
+        (images[0] if images else ""),
+        str(card.get("cover_local") or ""),
+        str(card.get("title") or ""),
+    )
 
 
 def list_rows(conn, payload, plugin_dir=None):
@@ -32,9 +37,10 @@ def list_rows(conn, payload, plugin_dir=None):
         scene_keys = None
     rows = downloads.listing(conn, scene_keys)
     for row in rows:
-        cover, local = _cover(conn, row.get("scene_key"), plugin_dir)
+        cover, local, title = _cover(conn, row.get("scene_key"), plugin_dir)
         row["cover"] = cover
         row["cover_local"] = local
+        row["scene_title"] = title
     return {"downloads": rows}
 
 
@@ -65,33 +71,46 @@ def import_now(conn, payload, plugin_dir=None):
     return {"queued": True, "status": "importing"}
 
 
-def reset_import(conn, payload, _plugin_dir=None):
-    """Hands a stuck `importing` row back without waiting for the heartbeat.
-
-    A task the reader canceled in Stash's queue never reaches the code that
-    writes its row, and the heartbeat's own recovery waits out the scan's
-    timeout. Pressing reset drops the row to "done, needs a look", where the
-    manual import is offered again.
-    """
+def list_files(conn, payload, _plugin_dir=None, stash=None):
+    """The videos a row can pick from, for the manual import dialog."""
     payload = payload if isinstance(payload, dict) else {}
     scene_key = str(payload.get("scene_key") or "").strip()
     if not scene_key:
         raise ValueError("scene_key is required")
-    row = downloads.get(conn, scene_key)
-    if row is None:
-        raise ValueError("no such download")
-    if row["status"] != "importing":
-        return {"reset": False, "status": row["status"]}
-    downloads.update(
+    return importer.candidates(conn, stash, scene_key)
+
+
+def pick_file(conn, payload, plugin_dir=None, stash=None):
+    """Records the reader's file and queues the import for it."""
+    payload = payload if isinstance(payload, dict) else {}
+    scene_key = str(payload.get("scene_key") or "").strip()
+    path = str(payload.get("path") or "").strip()
+    if not scene_key:
+        raise ValueError("scene_key is required")
+    row = importer.choose_file(conn, stash, scene_key, path)
+    downloads_poll.wake(plugin_dir or "")
+    return {"row": row}
+
+
+def refresh_row(conn, payload, plugin_dir=None, stash=None):
+    """Runs the catch-up steps on a row that is already imported."""
+    payload = payload if isinstance(payload, dict) else {}
+    scene_key = str(payload.get("scene_key") or "").strip()
+    if not scene_key:
+        raise ValueError("scene_key is required")
+    metadata = payload.get("metadata") is True
+    generate = payload.get("generate") is True
+    if not metadata and not generate:
+        raise ValueError("nothing to do")
+    row = importer.refresh(
         conn,
+        stash,
         scene_key,
-        {
-            "status": "done",
-            "error": "import stopped",
-            "checked_at": db.now_ms(),
-        },
+        metadata=metadata,
+        generate=generate,
+        plugin_dir=plugin_dir or "",
     )
-    return {"reset": True, "row": downloads.get(conn, scene_key)}
+    return {"row": row}
 
 
 def clear_row(conn, payload, _plugin_dir=None):
@@ -99,4 +118,7 @@ def clear_row(conn, payload, _plugin_dir=None):
     scene_key = str(payload.get("scene_key") or "").strip()
     if not scene_key:
         raise ValueError("scene_key is required")
+    row = downloads.get(conn, scene_key)
+    if row is not None and row["status"] == "importing":
+        raise PluginError("downloads.actionImporting")
     return {"removed": downloads.clear(conn, scene_key)}

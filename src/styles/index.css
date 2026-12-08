@@ -2050,52 +2050,35 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   gap: 12px;
   padding-top: 4px;
 }
-/* The row is Bootstrap's `nav nav-pills`; only the compact pill size is ours,
-   so the active pill keeps whatever the theme gives a selected nav link. */
-.sdl-dl-filters {
-  justify-content: center;
-  gap: 2px;
-}
-.sdl-dl-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 13px;
-  cursor: pointer;
-}
-.sdl-dl-count {
-  opacity: 0.7;
-  font-variant-numeric: tabular-nums;
-}
+/* The row is one independent card; the whole card opens the scene, so it is a
+   pointer target without a hover repaint. Surfaces follow the theme. */
 .sdl-dl-card {
-  border-radius: 6px;
-  background: rgba(138, 155, 168, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 .sdl-dl-row {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 14px;
-  border-bottom: 1px solid rgba(138, 155, 168, 0.22);
+  align-items: stretch;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--sdl-card-2);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
 }
-.sdl-dl-row:last-child {
-  border-bottom: 0;
-}
-/* A 16:9 cover beside the row; the placeholder keeps the same box so the
-   text column never jumps when a cover is missing. */
 .sdl-dl-cover {
   flex: 0 0 auto;
-  width: 112px;
+  width: 176px;
   aspect-ratio: 16 / 9;
-  border-radius: 4px;
+  border-radius: 6px;
   overflow: hidden;
   background: rgba(138, 155, 168, 0.18);
   display: flex;
   align-items: center;
   justify-content: center;
   opacity: 0.95;
+  align-self: center;
 }
 .sdl-dl-cover img {
   width: 100%;
@@ -2108,24 +2091,65 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 .sdl-dl-main {
   flex: 1 1 auto;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.sdl-dl-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 .sdl-dl-title {
   font-weight: 600;
+  font-size: 15px;
+  color: inherit;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
+  text-align: left;
+}
+a.sdl-dl-cover {
+  color: inherit;
+  text-decoration: none;
+}
+button.sdl-dl-cover {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
 }
 .sdl-dl-meta {
-  font-size: 12.5px;
-  opacity: 0.7;
-  margin-top: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.sdl-dl-chip {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.05);
+}
+.sdl-dl-chip-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.sdl-dl-chip-link:hover {
+  text-decoration: underline;
 }
 .sdl-dl-line {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 .sdl-dl-bar {
   width: min(280px, 40vw);
@@ -2137,20 +2161,28 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   font-size: 12.5px;
   opacity: 0.8;
 }
-.sdl-dl-warnings {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 4px;
+.sdl-dl-tip {
+  cursor: help;
+  border-bottom: 1px dotted currentColor;
 }
-.sdl-dl-warning {
+.sdl-dl-aside {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+.sdl-dl-time {
   font-size: 12.5px;
+  opacity: 0.7;
+  white-space: nowrap;
 }
 .sdl-dl-actions {
   display: flex;
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
+  min-width: 108px;
+  justify-content: flex-end;
 }
 .sdl-dl-button {
   display: inline-flex;
@@ -2158,18 +2190,50 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   justify-content: center;
   min-width: 32px;
 }
+.sdl-dl-dialog-note {
+  font-size: 12px;
+  opacity: 0.75;
+  margin: 4px 0 8px;
+}
 @media (max-width: 640px) {
-  .sdl-dl-cover {
-    width: 84px;
-  }
   .sdl-dl-row {
-    gap: 10px;
-    padding: 10px;
     flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+  }
+  .sdl-dl-cover {
+    width: 96px;
+  }
+  .sdl-dl-main {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .sdl-dl-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 14px;
+  }
+  .sdl-dl-bar {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  .sdl-dl-aside {
+    flex: 1 1 100%;
+    margin-top: 8px;
+    padding-top: 9px;
+    border-top: 1px solid var(--sdl-line);
+    justify-content: space-between;
   }
   .sdl-dl-actions {
-    width: 100%;
-    justify-content: flex-end;
+    min-width: 0;
+  }
+  .sdl-dl-actions .sdl-dl-button {
+    min-height: 36px;
+    min-width: 36px;
   }
 }
 .sdl-dl-empty {

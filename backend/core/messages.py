@@ -31,6 +31,7 @@ PARAMS = {
     "downloads.actionMissing": (),
     "downloads.actionUnconfigured": ("provider",),
     "downloads.actionUntracked": (),
+    "downloads.actionImporting": (),
     "main.unknownMode": ("mode",),
     # Connection test: Jackett.
     "jackett.missing": (),
@@ -84,6 +85,7 @@ PARAMS = {
     "whisparr.sceneMissing": (),
     "whisparr.notStashdb": (),
     "whisparr.movieMissing": (),
+    "whisparr.relinkMissing": (),
     "whisparr.rowMissing": (),
     "whisparr.actionUnknown": ("action",),
     # Connection test: Transmission.

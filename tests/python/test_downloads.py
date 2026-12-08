@@ -406,47 +406,6 @@ class PushLedgerTest(unittest.TestCase):
         self.assertEqual(result["torrent_hash"], "providerhash")
 
 
-class ResetImportTest(unittest.TestCase):
-    """A canceled Import task leaves its row `importing`; reset hands it back."""
-
-    def setUp(self):
-        self._tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self._tmp.cleanup)
-        self.conn = db.connect(db.db_path(self._tmp.name))
-        self.addCleanup(self.conn.close)
-        schema.ensure_schema(self.conn)
-        downloads.record(
-            self.conn,
-            "e:s",
-            "qbittorrent",
-            "magnet:?xt=abc",
-            "ABC-002",
-            "/downloads/sdl-ABC-002",
-            "h1",
-            "",
-            "importing",
-        )
-
-    def test_a_stuck_row_goes_back_to_done(self):
-        result = downloads_ops.reset_import(self.conn, {"scene_key": "e:s"})
-        self.assertTrue(result["reset"])
-        row = downloads.get(self.conn, "e:s")
-        self.assertEqual(row["status"], "done")
-        self.assertEqual(row["error"], "import stopped")
-
-    def test_a_row_that_is_not_importing_is_left_alone(self):
-        downloads.update(self.conn, "e:s", {"status": "downloading"})
-        result = downloads_ops.reset_import(self.conn, {"scene_key": "e:s"})
-        self.assertFalse(result["reset"])
-        self.assertEqual(
-            downloads.get(self.conn, "e:s")["status"], "downloading"
-        )
-
-    def test_an_unknown_row_is_an_error(self):
-        with self.assertRaises(ValueError):
-            downloads_ops.reset_import(self.conn, {"scene_key": "e:none"})
-
-
 class LedgerListingTest(unittest.TestCase):
     """The page's read joins each row to its scene's cover."""
 

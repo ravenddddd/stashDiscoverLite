@@ -231,6 +231,17 @@ def is_stashdb(endpoint):
     return host.lower() == "stashdb.org"
 
 
+def _relink(cfg, scene_key):
+    """The Whisparr movie id for a row's StashDB scene, or ""."""
+    endpoint, _, scene_id = str(scene_key or "").rpartition(":")
+    if not endpoint or not scene_id or not is_stashdb(endpoint):
+        return ""
+    movie = whisparr_service.movie_by_stash_id(cfg, scene_id)
+    if not movie:
+        return ""
+    return str(movie.get("id") or "")
+
+
 def _policy(saved):
     """The import half of the policy, resolved once at push time.
 
@@ -482,6 +493,16 @@ def action(ctx):
                 "track_upgrades": want,
             }
         if what == "retry":
+            if str(row.get("error") or "") == "movie gone":
+                # The movie record vanished from Whisparr (deleted, or re-added
+                # with a new id). Resolve it again by its StashDB id before the
+                # ordinary retry; a movie that is still absent fails here.
+                movie_id = _relink(cfg, scene_key)
+                if not movie_id:
+                    raise PluginError("whisparr.relinkMissing")
+                downloads.update(
+                    conn, scene_key, {"external_id": movie_id}
+                )
             if not movie_id:
                 raise PluginError("whisparr.movieMissing")
             whisparr_service.set_monitored(cfg, _profile_id(movie_id), True)

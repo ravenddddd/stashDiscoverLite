@@ -1303,6 +1303,8 @@ def _fail(conn, scene_key, reason):
             "error": str(reason or "failed")[:200],
             "warnings": "[]",
             "checked_at": db.now_ms(),
+            "import_file": "",
+            "scan_job_id": "",
         },
     )
     log.warn("import {}: {}".format(scene_key, str(reason or "failed")[:200]))
@@ -1466,8 +1468,21 @@ def _apply_policy_actions(stash, scene, row):
     return True, ""
 
 
-def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
-    """Imports one row; the row's status is the only state it keeps."""
+def run_one(
+    conn,
+    stash,
+    scene_key,
+    plugin_dir="",
+    path_map=None,
+    options=None,
+    file="",
+):
+    """Imports one row; the row's status is the only state it keeps.
+
+    `file` is the reader's manual choice from the picker, relative to the
+    row's folder. It bypasses the duration match: the reader already decided
+    which file is the scene, so only that file is scanned.
+    """
     options = options or {}
     scene_key = str(scene_key or "").strip()
     if not scene_key:
@@ -1477,6 +1492,9 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
         return {"status": "missing"}
     if row["status"] in ("downloading", "untracked"):
         return {"status": "not done"}
+    # The picker queues the import by writing `import_file`; the daemon only
+    # names the row, so the file choice is read back here.
+    file = str(file or row.get("import_file") or "").strip()
 
     # The qB path comes from its category, so the content path the poll read
     # is the exact file or folder; a folder-prefix mapping from before that
@@ -1514,45 +1532,65 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
     try:
         info = system_info(stash)
         local = filesystem_path(target, info.get("workingDir"))
-        if os.path.isfile(local):
-            # A single-file torrent under a category can land directly in the
-            # category folder; scanning that folder would sweep in other
-            # torrents' files, so only this file is looked at.
+        manual = str(file or "").strip()
+        if manual and os.path.isdir(local):
+            relative = manual.replace("\\", "/").lstrip("/")
+            local_file = os.path.join(local, *relative.split("/"))
+            if not os.path.isfile(local_file):
+                return _fail(conn, scene_key, "missing")
             entries = [
                 {
-                    "path": local,
-                    "size": os.path.getsize(local),
-                    "scan": target,
+                    "path": local_file,
+                    "size": os.path.getsize(local_file),
+                    "scan": str(target).rstrip("/") + "/" + relative,
                 }
             ]
+            chosen, reason = entries, ""
+            flags = scan_flags(stash)
         else:
-            if not os.path.isdir(local):
-                return _fail(conn, scene_key, "missing")
-            entries = videos(local, video_extensions(stash))
-            if not entries:
-                return _fail(conn, scene_key, "no files")
-            # `path` is what this process can open; `scan` is the spelling
-            # Stash's scan accepts (the configured library form).
+            if os.path.isfile(local):
+                # A single-file torrent under a category can land directly in
+                # the category folder; scanning that folder would sweep in
+                # other torrents' files, so only this file is looked at.
+                entries = [
+                    {
+                        "path": local,
+                        "size": os.path.getsize(local),
+                        "scan": target,
+                    }
+                ]
+            else:
+                if not os.path.isdir(local):
+                    return _fail(conn, scene_key, "missing")
+                entries = videos(local, video_extensions(stash))
+                if not entries:
+                    return _fail(conn, scene_key, "no files")
+                # `path` is what this process can open; `scan` is the spelling
+                # Stash's scan accepts (the configured library form).
+                for entry in entries:
+                    relative = os.path.relpath(entry["path"], local).replace(
+                        "\\", "/"
+                    )
+                    entry["scan"] = str(target).rstrip("/") + "/" + relative
+            ffprobe = ffprobe_binary(stash, info)
             for entry in entries:
-                relative = os.path.relpath(entry["path"], local).replace(
-                    "\\", "/"
-                )
-                entry["scan"] = str(target).rstrip("/") + "/" + relative
-        ffprobe = ffprobe_binary(stash, info)
-        for entry in entries:
-            entry["duration"] = probe_duration(ffprobe, entry["path"])
+                entry["duration"] = probe_duration(ffprobe, entry["path"])
 
-        flags = scan_flags(stash)
-        chosen, reason = select_files(entries, expected)
-        if not chosen and all(entry.get("duration") is None for entry in entries):
-            # Nothing could be probed, so nothing can be verified. Scanning the
-            # folder to find out would put every file in the library before the
-            # match is known; the reader matches the file by hand instead.
-            return _fail(conn, scene_key, "durations unreadable")
-        if not chosen:
-            return _fail(conn, scene_key, reason)
+            flags = scan_flags(stash)
+            chosen, reason = select_files(entries, expected)
+            if not chosen and all(
+                entry.get("duration") is None for entry in entries
+            ):
+                # Nothing could be probed, so nothing can be verified.
+                # Scanning the folder to find out would put every file in the
+                # library before the match is known; the reader matches the
+                # file by hand instead.
+                return _fail(conn, scene_key, "durations unreadable")
+            if not chosen:
+                return _fail(conn, scene_key, reason)
         paths = [entry["scan"] for entry in chosen]
         job_id = _scan(stash, paths, flags)
+        downloads.update(conn, scene_key, {"scan_job_id": str(job_id)})
         _wait_scan(stash, job_id)
         scene = scene_for(scenes_under(stash, paths[0]), paths)
         if scene is None:
@@ -1572,6 +1610,7 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
             if not ok:
                 return _fail(conn, scene_key, reason)
 
+        generated = False
         if options.get("generate"):
             flags = generate_flags(stash)
             if flags:
@@ -1582,24 +1621,186 @@ def run_one(conn, stash, scene_key, plugin_dir="", path_map=None, options=None):
                     "{metadataGenerate(input:$input)}",
                     {"input": payload},
                 )
+                generated = True
 
         now = db.now_ms()
         files = scene.get("files") or []
         content = str((files[0] or {}).get("path") if files else paths[0])
-        downloads.update(
-            conn,
-            scene_key,
-            {
-                "status": "imported",
-                "local_id": str(scene.get("id")),
-                "content_path": content,
-                "error": "",
-                "warnings": json.dumps(warnings, ensure_ascii=False),
-                "imported_at": now,
-                "checked_at": now,
-            },
-        )
+        values = {
+            "status": "imported",
+            "local_id": str(scene.get("id")),
+            "content_path": content,
+            "error": "",
+            "warnings": json.dumps(warnings, ensure_ascii=False),
+            "imported_at": now,
+            "checked_at": now,
+            "import_file": "",
+            "scan_job_id": "",
+        }
+        if options.get("metadata"):
+            values["metadata_at"] = now
+        if generated:
+            values["generate_at"] = now
+        downloads.update(conn, scene_key, values)
         log.info("import {}: imported {}".format(scene_key, scene.get("id")))
         return {"status": "imported", "local_id": str(scene.get("id"))}
     except Exception as exc:  # noqa: BLE001 - the row records the failure
         return _fail(conn, scene_key, str(exc) or "failed")
+
+
+def scene_by_id(stash, scene_id):
+    """One scene by its library id, or None."""
+    data = stash.graphql(
+        "query($id:ID!){findScene(id:$id){" + SCENE_FIELDS + "}}",
+        {"id": str(scene_id or "")},
+    )
+    return (data or {}).get("findScene")
+
+
+def _row_folder(conn, stash, row):
+    """(target, local, reason): the row's folder in both spellings."""
+    stored = str(row.get("content_path") or "").rstrip("/\\")
+    if not stored:
+        stored = str(row.get("save_path") or "").rstrip("/\\")
+    if not stored:
+        return "", "", "no folder"
+    row_from = str(row.get("path_from") or "")
+    row_to = str(row.get("path_to") or "")
+    mapping = (row_from, row_to) if (row_from or row_to) else ("", "")
+    target = library_path(map_path(stored, mapping), stash_paths(stash))
+    if not target:
+        return "", "", "not in library"
+    info = system_info(stash)
+    local = filesystem_path(target, info.get("workingDir"))
+    if not os.path.exists(local):
+        return "", "", "missing"
+    return target, local, ""
+
+
+def _pickable(conn, row):
+    """The reason a row cannot pick a file, or "" when it can."""
+    if row is None:
+        return "missing"
+    if not int(row.get("import_enabled", 1) or 0):
+        return "download only"
+    if row.get("status") in ("downloading", "untracked", "importing"):
+        return "not done"
+    return ""
+
+
+def _video_entries(stash, local):
+    """(relative path, size) for the videos under the row's folder."""
+    if os.path.isfile(local):
+        return [{"path": os.path.basename(local), "size": os.path.getsize(local)}]
+    entries = []
+    for item in videos(local, video_extensions(stash)):
+        relative = os.path.relpath(item["path"], local).replace("\\", "/")
+        entries.append({"path": relative, "size": item["size"]})
+    return entries
+
+
+def candidates(conn, stash, scene_key):
+    """The row's videos for the manual picker, with best-effort durations."""
+    row = downloads.get(conn, scene_key)
+    reason = _pickable(conn, row)
+    if reason:
+        return {"error": reason}
+    _target, local, reason = _row_folder(conn, stash, row)
+    if reason:
+        return {"error": reason}
+    entries = _video_entries(stash, local)
+    if not entries:
+        return {"error": "no files"}
+    entries.sort(key=lambda item: item["size"], reverse=True)
+    entries = entries[:50]
+    info = system_info(stash)
+    ffprobe = ffprobe_binary(stash, info)
+    for entry in entries:
+        entry["duration"] = probe_duration(
+            ffprobe, os.path.join(local, *entry["path"].split("/"))
+        )
+    return {"files": entries}
+
+
+def choose_file(conn, stash, scene_key, relative):
+    """Records the reader's manual file and queues the import for it.
+
+    The path is checked against the row's own folder, not trusted: a crafted
+    value must not make the importer scan a file elsewhere on the disk.
+    """
+    row = downloads.get(conn, scene_key)
+    reason = _pickable(conn, row)
+    if reason:
+        raise ValueError(reason)
+    _target, local, reason = _row_folder(conn, stash, row)
+    if reason:
+        raise ValueError(reason)
+    relative = str(relative or "").replace("\\", "/").strip().lstrip("/")
+    if not relative:
+        raise ValueError("file is required")
+    base = local if os.path.isdir(local) else os.path.dirname(local)
+    base = os.path.realpath(base)
+    full = os.path.realpath(os.path.join(base, *relative.split("/")))
+    if os.path.commonpath([base, full]) != base:
+        raise ValueError("file outside the folder")
+    if not os.path.isfile(full):
+        raise ValueError("file is missing")
+    extension = relative.rsplit(".", 1)[-1].lower() if "." in relative else ""
+    if extension not in video_extensions(stash):
+        raise ValueError("not a video")
+    downloads.update(
+        conn,
+        scene_key,
+        {
+            "import_file": relative,
+            "status": "importing",
+            "error": "",
+            "checked_at": db.now_ms(),
+        },
+    )
+    return downloads.get(conn, scene_key)
+
+
+def refresh(conn, stash, scene_key, metadata=False, generate=False, plugin_dir=""):
+    """Runs the catch-up import steps on a row that is already imported."""
+    row = downloads.get(conn, scene_key)
+    if row is None:
+        raise ValueError("no such download")
+    scene_id = str(row.get("local_id") or "")
+    if row.get("status") != "imported" or not scene_id:
+        raise ValueError("not imported")
+    values = {}
+    if metadata:
+        endpoint, box_id = _split_key(scene_key)
+        box = _box_row(conn, endpoint, box_id)
+        if not box:
+            raise RuntimeError("box row is gone")
+        scene = scene_by_id(stash, scene_id)
+        if not scene:
+            raise RuntimeError("scene is gone")
+        options = {"metadata": True}
+        options.update(identify_options(stash, endpoint))
+        warnings = apply_metadata(
+            conn, stash, BoxAccess(stash, conn), scene, box, endpoint,
+            options, plugin_dir,
+        )
+        ok, reason = _apply_policy_actions(stash, scene, row)
+        if not ok:
+            raise RuntimeError(reason)
+        values["warnings"] = json.dumps(warnings, ensure_ascii=False)
+        values["metadata_at"] = db.now_ms()
+    if generate:
+        flags = generate_flags(stash)
+        if not flags:
+            raise ValueError("no generate flags")
+        payload = dict(flags)
+        payload["sceneIDs"] = [scene_id]
+        stash.graphql(
+            "mutation($input:GenerateMetadataInput!)"
+            "{metadataGenerate(input:$input)}",
+            {"input": payload},
+        )
+        values["generate_at"] = db.now_ms()
+    if values:
+        downloads.update(conn, scene_key, values)
+    return downloads.get(conn, scene_key)

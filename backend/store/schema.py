@@ -110,7 +110,7 @@ import sqlite3
 
 from ..core.urls import redact_source
 
-SCHEMA_VERSION = 52
+SCHEMA_VERSION = 53
 
 _TABLES = (
     "scenes",
@@ -443,7 +443,11 @@ CREATE TABLE IF NOT EXISTS downloads (
   quality TEXT NOT NULL DEFAULT '',
   indexer TEXT NOT NULL DEFAULT '',
   external_path TEXT NOT NULL DEFAULT '',
-  external_size INTEGER NOT NULL DEFAULT 0
+  external_size INTEGER NOT NULL DEFAULT 0,
+  import_file TEXT NOT NULL DEFAULT '',
+  metadata_at INTEGER NOT NULL DEFAULT 0,
+  generate_at INTEGER NOT NULL DEFAULT 0,
+  scan_job_id TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
 """
 
@@ -1126,6 +1130,27 @@ def _migrate_v52(conn):
         )
 
 
+def _migrate_v53(conn):
+    """v53 records what an import did and how it was started.
+
+    `import_file` is the manually chosen main file (relative to the row's
+    folder), `metadata_at` / `generate_at` say which catch-up steps already
+    ran, and `scan_job_id` lets the heartbeat notice a cancelled Stash scan.
+    """
+    _create(conn)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(downloads)")}
+    for name, ddl in (
+        ("import_file", "TEXT NOT NULL DEFAULT ''"),
+        ("metadata_at", "INTEGER NOT NULL DEFAULT 0"),
+        ("generate_at", "INTEGER NOT NULL DEFAULT 0"),
+        ("scan_job_id", "TEXT NOT NULL DEFAULT ''"),
+    ):
+        if name not in columns:
+            conn.execute(
+                "ALTER TABLE downloads ADD COLUMN {} {}".format(name, ddl)
+            )
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -1160,6 +1185,7 @@ MIGRATIONS = (
     (50, _migrate_v50),
     (51, _migrate_v51),
     (52, _migrate_v52),
+    (53, _migrate_v53),
 )
 
 

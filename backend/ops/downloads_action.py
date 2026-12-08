@@ -44,6 +44,8 @@ def run(ctx):
             raise PluginError("downloads.actionUntracked")
         token = downloader.provider_token(ctx.config, provider)
 
+        if action == "remove" and row["status"] == "importing":
+            raise PluginError("downloads.actionImporting")
         if action == "remove":
             downloader.with_token(
                 module.remove,

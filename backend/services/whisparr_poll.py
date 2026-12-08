@@ -91,6 +91,8 @@ def _queue_values(entry):
         or (entry.get("quality") or {}).get("name")
         or ""
     )
+    if quality.strip().lower() == "unknown":
+        quality = ""
     return {
         "status": status,
         "state": state,
@@ -353,12 +355,22 @@ def refresh(conn, stash=None):
             continue
         movie = by_movie.get(movie_id)
         if movie is None:
-            # The movie was deleted in Whisparr: nothing is watching this row.
-            downloads.update(
-                conn,
-                row["scene_key"],
-                {"state": "movie-gone", "checked_at": now},
-            )
+            # The movie is gone from Whisparr: nothing is watching this row.
+            # An imported row keeps its success — the scene is in the library —
+            # and only stops the upgrade watch; every other row fails, because
+            # the request can never continue.
+            values = {"state": "movie-gone", "checked_at": now}
+            if row["status"] == "imported":
+                values["track_upgrades"] = 0
+            else:
+                values.update(
+                    {
+                        "status": "error",
+                        "error": "movie gone",
+                        "queue_id": "",
+                    }
+                )
+            downloads.update(conn, row["scene_key"], values)
             continue
         entry = queued.get(movie_id)
         if entry is not None:

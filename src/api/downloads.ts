@@ -63,6 +63,11 @@ export interface DownloadRow {
   /** The release's quality and indexer, once a queue entry names them. */
   quality: string;
   indexer: string;
+  /** The catalog scene's title, used when the row has no torrent title. */
+  scene_title: string;
+  /** Which catch-up steps already ran on the imported scene. */
+  metadata_at: number;
+  generate_at: number;
 }
 
 /** What the downloads page asks of the client that holds a torrent. */
@@ -118,22 +123,6 @@ export async function startImport(sceneKey: string): Promise<void> {
 }
 
 /**
- * Hands an `importing` row back to the reader.
- *
- * The Import task is a Stash job; canceling it in the queue kills it before it
- * writes its row, and nothing would move the row again until the heartbeat's
- * own recovery window. This is the immediate way out.
- */
-export async function resetImport(sceneKey: string): Promise<boolean> {
-  const result = await runPluginOp<{ reset?: boolean }>({
-    mode: "store",
-    op: "downloads.reset_import",
-    payload: { scene_key: sceneKey },
-  });
-  return result?.reset === true;
-}
-
-/**
  * Pause, resume or remove the torrent on the client that took it.
  *
  * A removal also drops the ledger row (the scene's lock with it); the client
@@ -149,5 +138,61 @@ export async function downloadAction(
     scene_key: sceneKey,
     action,
     delete_files: deleteFiles,
+  });
+}
+
+/** A video under a row's folder, as the manual picker lists it. */
+export interface DownloadFile {
+  path: string;
+  size: number;
+  duration: number | null;
+}
+
+/**
+ * The videos a failed row can pick from.
+ *
+ * `error` is the importer's reason token ("no files", "not in library", …),
+ * not a sentence: the page words it.
+ */
+export async function listFiles(sceneKey: string): Promise<{
+  files: DownloadFile[];
+  error: string;
+}> {
+  const result = await runPluginOp<{
+    files?: DownloadFile[];
+    error?: string;
+  }>({
+    mode: "store",
+    op: "downloads.files",
+    payload: { scene_key: sceneKey },
+  });
+  return {
+    files: Array.isArray(result?.files) ? result.files : [],
+    error: String(result?.error || ""),
+  };
+}
+
+/** Records the reader's file and queues the import for it. */
+export async function pickFile(sceneKey: string, path: string): Promise<void> {
+  await runPluginOp({
+    mode: "store",
+    op: "downloads.pick_file",
+    payload: { scene_key: sceneKey, path },
+  });
+}
+
+/** Runs the catch-up import steps on an already imported row. */
+export async function refreshRow(
+  sceneKey: string,
+  steps: { metadata: boolean; generate: boolean }
+): Promise<void> {
+  await runPluginOp({
+    mode: "store",
+    op: "downloads.refresh",
+    payload: {
+      scene_key: sceneKey,
+      metadata: steps.metadata,
+      generate: steps.generate,
+    },
   });
 }

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 /**
  * The downloads view reads the plugin's ledger and nothing else: the rows are
- * the heartbeat's answers, a filter narrows them, the quick buttons reach the
- * client that holds the torrent, and a row opens its scene dialog.
+ * the heartbeat's answers, the quick buttons reach the client that holds the
+ * torrent, and the whole card opens the scene (the dialog before the import,
+ * Stash's own scene page after it).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
@@ -15,18 +16,25 @@ import { DownloadsView } from "@/features/downloads/page";
 
 const api = vi.hoisted(() => ({
   rows: [] as unknown[],
+  files: { files: [] as unknown[], error: "" },
   clear: vi.fn((..._args: unknown[]) => Promise.resolve(1)),
   action: vi.fn((..._args: unknown[]) => Promise.resolve()),
-  reset: vi.fn((..._args: unknown[]) => Promise.resolve(true)),
   start: vi.fn((..._args: unknown[]) => Promise.resolve()),
+  listFiles: vi.fn((..._args: unknown[]) =>
+    Promise.resolve({ files: [] as unknown[], error: "" })
+  ),
+  pickFile: vi.fn((..._args: unknown[]) => Promise.resolve()),
+  refresh: vi.fn((..._args: unknown[]) => Promise.resolve()),
 }));
 
 vi.mock("@/api/downloads", () => ({
   listDownloads: () => Promise.resolve(api.rows),
   clearDownload: (...args: unknown[]) => api.clear(...args),
   downloadAction: (...args: unknown[]) => api.action(...args),
-  resetImport: (...args: unknown[]) => api.reset(...args),
   startImport: (...args: unknown[]) => api.start(...args),
+  listFiles: (...args: unknown[]) => api.listFiles(...args),
+  pickFile: (...args: unknown[]) => api.pickFile(...args),
+  refreshRow: (...args: unknown[]) => api.refresh(...args),
 }));
 
 const whisparrApi = vi.hoisted(() => ({ act: vi.fn() }));
@@ -35,7 +43,10 @@ vi.mock("@/api/whisparr", () => ({
 }));
 
 vi.mock("@/ui/use-plugin-settings", () => ({
-  usePluginSettings: () => ({ whisparrUrl: "http://whisparr.test:6969" }),
+  usePluginSettings: () => ({
+    whisparrUrl: "http://whisparr.test:6969",
+    qbittorrentUrl: "http://qb.test:8080",
+  }),
 }));
 
 const toastApi = vi.hoisted(() => ({ toast: vi.fn() }));
@@ -48,8 +59,9 @@ vi.mock("@/features/dialog/controller", () => ({
   openSceneDialog: (...args: unknown[]) => modalApi.openSceneDialog(...args),
 }));
 
-// The cache module is real (the cover fallback reads it); only the queue is
-// watched, so the view's prefetch is asserted without touching the network.
+const openApi = vi.hoisted(() => ({ open: vi.fn() }));
+vi.stubGlobal("open", openApi.open);
+
 const cacheApi = vi.hoisted(() => ({ prefetch: vi.fn(), note: vi.fn() }));
 vi.mock("@/lib/image-cache", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/image-cache")>();
@@ -70,6 +82,7 @@ function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     scene_key: KEY,
     provider: "qbittorrent",
     title: "ABC-002 The Scene",
+    scene_title: "",
     status: "downloading",
     progress: 0.42,
     dlspeed: 2 * 1024 * 1024,
@@ -81,7 +94,12 @@ function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     cover: "",
     cover_local: "",
     torrent_hash: "hash1",
+    torrent_id: "",
+    external_id: "",
+    local_id: "",
     import_enabled: 1,
+    metadata_at: 0,
+    generate_at: 0,
     ...overrides,
   };
 }
@@ -90,17 +108,30 @@ function button(container: HTMLElement, title: string): HTMLElement | null {
   return container.querySelector(`button[title="${title}"]`);
 }
 
+function byText(container: ParentNode, text: string): HTMLElement | null {
+  return (
+    [...container.querySelectorAll("button")].find(
+      (node) => node.textContent === text
+    ) ?? null
+  );
+}
+
 beforeEach(() => {
   setLocale("");
   api.rows = [];
+  api.files = { files: [] as unknown[], error: "" };
   api.clear.mockClear();
   api.action.mockClear();
-  api.reset.mockClear();
   api.start.mockClear();
+  api.listFiles.mockClear();
+  api.pickFile.mockClear();
+  api.refresh.mockClear();
+  api.listFiles.mockImplementation(() => Promise.resolve(api.files));
   whisparrApi.act.mockClear();
   whisparrApi.act.mockResolvedValue({ state: "cancelled" });
   toastApi.toast.mockClear();
   modalApi.openSceneDialog.mockClear();
+  openApi.open.mockClear();
   cacheApi.prefetch.mockClear();
   cacheApi.note.mockClear();
   installReactDom();
@@ -125,7 +156,7 @@ describe("the downloads view", () => {
     expect(container.textContent).toContain("No downloads yet");
   });
 
-  it("draws a downloading row with its progress and cover", async () => {
+  it("draws a downloading row with its progress, chips and cover", async () => {
     api.rows = [
       row({ cover: "https://img.test/a.jpg", cover_local: "cache/a.jpg" }),
     ];
@@ -149,8 +180,6 @@ describe("the downloads view", () => {
   });
 
   it("seeds a cover's local path before queueing it", async () => {
-    // A cover already on disk must not be queued: the queue only skips what
-    // the local-image map knows, so the seeding has to run first.
     api.rows = [
       row({ cover: "https://img.test/a.jpg", cover_local: "cache/a.jpg" }),
     ];
@@ -164,62 +193,31 @@ describe("the downloads view", () => {
     );
   });
 
-  it("counts each state on its filter", async () => {
-    api.rows = [
-      row(),
-      row({ scene_key: "e:2", status: "done", title: "Done One" }),
-      row({ scene_key: "e:3", status: "imported", title: "Imported One" }),
-      row({
-        scene_key: "e:4",
-        status: "error",
-        error: "missing",
-        title: "Bad One",
-      }),
-    ];
+  it("opens the provider's home page from its chip", async () => {
+    api.rows = [row()];
     const container = await mount();
-    const chips = [...container.querySelectorAll(".sdl-dl-filter")];
-    expect(chips.map((chip) => chip.textContent)).toEqual([
-      "All4",
-      "Downloading1",
-      "Completed1",
-      "In library1",
-      "Needs attention1",
-    ]);
-
-    const attention = chips[4] as HTMLElement;
-    await act(async () => {
-      attention.click();
-      await Promise.resolve();
-    });
-    expect(container.querySelectorAll(".sdl-dl-row")).toHaveLength(1);
-    expect(container.textContent).toContain(
-      "The downloader no longer has this torrent."
-    );
+    const chip = container.querySelector(".sdl-dl-chip-link");
+    expect(chip?.getAttribute("href")).toBe("http://qb.test:8080");
+    expect(chip?.getAttribute("target")).toBe("_blank");
   });
 
   it("words each import failure, and hides a token it does not know", async () => {
-    // The ledger keeps the backend's tokens; the row is where they become
-    // sentences. An unknown token must not leak into the page as English.
     api.rows = [
       row({ scene_key: "e:1", status: "error", error: "no files" }),
       row({ scene_key: "e:2", status: "error", error: "no folder" }),
-      row({
-        scene_key: "e:3",
-        status: "error",
-        error: "durations unreadable",
-      }),
+      row({ scene_key: "e:3", status: "error", error: "no match" }),
       row({ scene_key: "e:4", status: "error", error: "brand new reason" }),
     ];
     const container = await mount();
     const text = container.textContent ?? "";
     expect(text).toContain("The scan found no files");
     expect(text).toContain("did not report a folder");
-    expect(text).toContain("Neither the scene nor the file");
+    expect(text).toContain("no file whose duration matches");
     expect(text).not.toContain("brand new reason");
     expect(text).toContain("The downloader could not be read.");
   });
 
-  it("words the entities an import skipped", async () => {
+  it("shows the conflict note and the skipped entities", async () => {
     api.rows = [
       row({
         status: "imported",
@@ -241,19 +239,28 @@ describe("the downloads view", () => {
       }),
     ];
     const container = await mount();
-    const text = container.textContent ?? "";
-    expect(text).toContain(
-      "Tag ハイビジョン was skipped: the name is already an alias of HD Available."
+    expect(container.textContent).toContain("Conflicts");
+    expect(container.textContent).toContain(
+      "Scanned and in the library (skipped 2 entities during the import)"
     );
-    expect(text).toContain(
-      "Performer A was skipped: more than one local record uses it as an alias."
-    );
+    const tip = container.querySelector(".sdl-dl-tip");
+    expect(tip?.getAttribute("title")).toContain("ハイビジョン");
+    expect(tip?.getAttribute("title")).toContain("Performer A");
   });
 
-  it("ignores a warnings value it cannot parse", async () => {
-    api.rows = [row({ status: "imported", warnings: "not json" })];
+  it("shows a single conflict inline", async () => {
+    api.rows = [
+      row({
+        status: "imported",
+        local_id: "scene-9",
+        warnings: JSON.stringify([
+          { kind: "performer", name: "美咲", reason: "name_exists", other: "" },
+        ]),
+      }),
+    ];
     const container = await mount();
-    expect(container.textContent).not.toContain("not json");
+    expect(container.textContent).toContain("Scanned and in the library (");
+    expect(container.textContent).toContain("美咲");
   });
 
   it("queues the scan from a completed row", async () => {
@@ -270,50 +277,47 @@ describe("the downloads view", () => {
   it("leaves a download-only row unimported", async () => {
     api.rows = [row({ status: "done", import_enabled: 0 })];
     const container = await mount();
-    expect(container.textContent).toContain("Downloaded only");
+    expect(container.textContent).toContain(
+      "Download finished; this policy downloads only"
+    );
     expect(button(container, "Scan now")).toBeNull();
   });
 
-  it("opens the scene dialog instead of a link", async () => {
+  it("links the cover to Stash once imported, and the card opens the dialog", async () => {
     api.rows = [row({ status: "imported", local_id: "scene-9" })];
     const container = await mount();
-    expect(container.querySelector("a")).toBeNull();
+    const cover = container.querySelector("a.sdl-dl-cover");
+    expect(cover?.getAttribute("href")).toContain("/scenes/scene-9");
+    expect(container.querySelector("a.sdl-dl-title")).toBeNull();
+    const card = container.querySelector(".sdl-dl-row") as HTMLElement;
     await act(async () => {
-      button(container, "Open scene")?.click();
+      card.click();
       await Promise.resolve();
     });
     expect(modalApi.openSceneDialog).toHaveBeenCalledTimes(1);
     const [item] = modalApi.openSceneDialog.mock.calls[0] as [
-      {
-        endpoint: string;
-        boxName?: string;
-        scene: { id: string };
-        state?: string;
-        localId?: string;
-      },
-    ];
-    expect(item.endpoint).toBe("https://box.test/graphql");
-    // The details block's source row needs the box name.
-    expect(item.boxName).toBeTruthy();
-    expect(item.scene.id).toBe("scene-1");
-    // The imported row names its local record, so the dialog takes the
-    // in-library branch even without a source link.
-    expect(item.state).toBe("owned");
-    expect(item.localId).toBe("scene-9");
-  });
-
-  it("opens a not-yet-imported row without the owned branch", async () => {
-    api.rows = [row({ status: "downloading" })];
-    const container = await mount();
-    await act(async () => {
-      button(container, "Open scene")?.click();
-      await Promise.resolve();
-    });
-    const [item] = modalApi.openSceneDialog.mock.calls[0] as [
       { state?: string; localId?: string },
     ];
+    expect(item.state).toBe("owned");
+    expect(item.localId).toBe("scene-9");
+    expect(openApi.open).not.toHaveBeenCalled();
+  });
+
+  it("opens the scene dialog from a row that is not imported", async () => {
+    api.rows = [row({ status: "downloading" })];
+    const container = await mount();
+    const card = container.querySelector(".sdl-dl-row") as HTMLElement;
+    await act(async () => {
+      card.click();
+      await Promise.resolve();
+    });
+    expect(modalApi.openSceneDialog).toHaveBeenCalledTimes(1);
+    const [item] = modalApi.openSceneDialog.mock.calls[0] as [
+      { endpoint: string; scene: { id: string }; state?: string },
+    ];
+    expect(item.endpoint).toBe("https://box.test/graphql");
+    expect(item.scene.id).toBe("scene-1");
     expect(item.state).toBeUndefined();
-    expect(item.localId).toBeUndefined();
   });
 
   it("pauses a downloading row through the client", async () => {
@@ -325,34 +329,127 @@ describe("the downloads view", () => {
       await Promise.resolve();
     });
     expect(api.action).toHaveBeenCalledWith(KEY, "pause");
-    // A paused row offers the way back.
     api.rows = [row({ state: "pausedDL" })];
     const paused = await mount();
     expect(button(paused, "Resume")).not.toBeNull();
+    expect(paused.textContent).toContain("Paused");
   });
 
-  it("hands a stuck scan back from its row", async () => {
+  it("offers no reset button while the import runs", async () => {
     api.rows = [row({ status: "importing" })];
     const container = await mount();
+    expect(button(container, "Reset the scan")).toBeNull();
+    expect(button(container, "Remove download")).toBeNull();
+  });
+
+  it("opens the picker and records the chosen file", async () => {
+    api.rows = [row({ status: "done", error: "scene not found" })];
+    api.files = {
+      files: [
+        { path: "A.mp4", size: 4 * 1024 * 1024, duration: 7200 },
+        { path: "B.mp4", size: 2 * 1024 * 1024, duration: 3600 },
+      ],
+      error: "",
+    };
+    const container = await mount();
     await act(async () => {
-      button(container, "Reset the scan")?.click();
+      button(container, "Scan now")?.click();
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(api.reset).toHaveBeenCalledWith(KEY);
+    expect(api.listFiles).toHaveBeenCalledWith(KEY);
+    const run = byText(document, "Scan this file");
+    await act(async () => {
+      run?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(api.pickFile).toHaveBeenCalledWith(KEY, "A.mp4");
+  });
+
+  it("toasts instead of opening the picker for a single file", async () => {
+    api.rows = [row({ status: "done", error: "scene not found" })];
+    api.files = {
+      files: [{ path: "A.mp4", size: 4 * 1024 * 1024, duration: 7200 }],
+      error: "",
+    };
+    const container = await mount();
+    await act(async () => {
+      button(container, "Scan now")?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(byText(document, "Scan this file")).toBeNull();
     expect(toastApi.toast).toHaveBeenCalled();
   });
 
-  it("stops tracking through the ledger op", async () => {
+  it("shows the catch-up dialog and runs the checked steps", async () => {
+    api.rows = [row({ status: "imported", local_id: "scene-9" })];
+    const container = await mount();
+    await act(async () => {
+      button(container, "More")?.click();
+      await Promise.resolve();
+    });
+    const run = byText(document, "Run");
+    await act(async () => {
+      run?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(api.refresh).toHaveBeenCalledWith(KEY, {
+      metadata: true,
+      generate: true,
+    });
+  });
+
+  it("hides the catch-up button once both steps ran", async () => {
+    api.rows = [
+      row({
+        status: "imported",
+        local_id: "scene-9",
+        metadata_at: 1,
+        generate_at: 1,
+      }),
+    ];
+    const container = await mount();
+    expect(button(container, "More")).toBeNull();
+  });
+
+  it("deletes only the record by default", async () => {
     api.rows = [row()];
     const container = await mount();
     await act(async () => {
-      button(container, "Stop tracking")?.click();
+      button(container, "Remove download")?.click();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      byText(document, "Remove download")?.click();
       await Promise.resolve();
       await Promise.resolve();
     });
     expect(api.clear).toHaveBeenCalledWith(KEY);
-    expect(toastApi.toast).toHaveBeenCalled();
+    expect(api.action).not.toHaveBeenCalled();
+  });
+
+  it("removes the torrent when the box is checked", async () => {
+    api.rows = [row()];
+    const container = await mount();
+    await act(async () => {
+      button(container, "Remove download")?.click();
+      await Promise.resolve();
+    });
+    const dialog = document.querySelector(".modal") as HTMLElement;
+    const boxes = dialog.querySelectorAll("input[type=checkbox]");
+    await act(async () => {
+      (boxes[0] as HTMLElement).click();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      byText(document, "Remove download")?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(api.action).toHaveBeenCalledWith(KEY, "remove", false);
   });
 
   it("offers cancel and open on a Whisparr row, not the client controls", async () => {
@@ -369,7 +466,6 @@ describe("the downloads view", () => {
     expect(button(container, "Cancel")).not.toBeNull();
     expect(button(container, "Open Whisparr")).not.toBeNull();
     expect(button(container, "Pause")).toBeNull();
-    expect(button(container, "Remove download")).toBeNull();
     expect(container.textContent).toContain("HD-1080p");
     expect(container.textContent).toContain("Prowlarr");
     await act(async () => {
@@ -378,48 +474,17 @@ describe("the downloads view", () => {
       await Promise.resolve();
     });
     expect(whisparrApi.act).toHaveBeenCalledWith(KEY, "cancel");
-    expect(toastApi.toast).toHaveBeenCalled();
   });
 
-  it("stops and resumes upgrade tracking on an imported row", async () => {
+  it("retries a movie-gone row through the same button", async () => {
     api.rows = [
-      row({
-        provider: "whisparr",
-        status: "imported",
-        external_id: "9",
-        track_upgrades: 1,
-      }),
+      row({ provider: "whisparr", status: "error", error: "movie gone" }),
     ];
     const container = await mount();
-    await act(async () => {
-      button(container, "Stop tracking upgrades")?.click();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    expect(whisparrApi.act).toHaveBeenCalledWith(KEY, "untrack");
-
-    api.rows = [
-      row({
-        provider: "whisparr",
-        status: "imported",
-        external_id: "9",
-        track_upgrades: 0,
-      }),
-    ];
-    const again = await mount();
-    await act(async () => {
-      button(again, "Track upgrades")?.click();
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    expect(whisparrApi.act).toHaveBeenCalledWith(KEY, "track");
-  });
-
-  it("offers retry on a cancelled Whisparr row", async () => {
-    api.rows = [
-      row({ provider: "whisparr", status: "cancelled", external_id: "9" }),
-    ];
-    const container = await mount();
+    expect(container.textContent).toContain(
+      "Whisparr no longer has this movie"
+    );
+    expect(button(container, "Open Whisparr")).toBeNull();
     await act(async () => {
       button(container, "Retry")?.click();
       await Promise.resolve();
@@ -428,22 +493,18 @@ describe("the downloads view", () => {
     expect(whisparrApi.act).toHaveBeenCalledWith(KEY, "retry");
   });
 
-  it("removes the torrent after a confirmation", async () => {
-    api.rows = [row()];
+  it("removes a Whisparr row locally", async () => {
+    api.rows = [row({ provider: "whisparr", status: "cancelled" })];
     const container = await mount();
     await act(async () => {
       button(container, "Remove download")?.click();
       await Promise.resolve();
     });
-    const confirm = [...document.querySelectorAll("button")].find(
-      (node) => node.textContent === "Confirm"
-    );
-    expect(confirm).not.toBeUndefined();
     await act(async () => {
-      confirm?.click();
+      byText(document, "Remove download")?.click();
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(api.action).toHaveBeenCalledWith(KEY, "remove", false);
+    expect(api.clear).toHaveBeenCalledWith(KEY);
   });
 });

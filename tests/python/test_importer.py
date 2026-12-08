@@ -978,3 +978,66 @@ class ImportRunTest(unittest.TestCase):
         ):
             result = self.run_import(stash)
         self.assertEqual(result["status"], "imported")
+
+
+class ManualPickTest(unittest.TestCase):
+    """The picker lists the row's videos and guards the chosen path."""
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.conn = db.connect(db.db_path(self.folder.name))
+        self.addCleanup(self.conn.close)
+        schema.ensure_schema(self.conn)
+        self.root = os.path.join(self.folder.name, "lib")
+        self.scene = os.path.join(self.root, "sdl-ABC")
+        os.makedirs(self.scene)
+        for name, size in (("a.mp4", 20), ("b.mp4", 10), ("notes.txt", 1)):
+            with open(os.path.join(self.scene, name), "wb") as handle:
+                handle.write(b"x" * size)
+        self.outside = os.path.join(self.folder.name, "outside.mp4")
+        with open(self.outside, "wb") as handle:
+            handle.write(b"x")
+        downloads.record(
+            self.conn,
+            KEY,
+            "qbittorrent",
+            "magnet:?xt=1",
+            "T",
+            "/downloads/sdl-ABC",
+            "h1",
+            status="done",
+        )
+        downloads.update(self.conn, KEY, {"content_path": self.scene})
+        self.stash = FakeStash(stashes=[self.root])
+
+    def test_lists_videos_largest_first(self):
+        with mock.patch.object(importer, "probe_duration", return_value=None):
+            result = importer.candidates(self.conn, self.stash, KEY)
+        self.assertEqual(
+            [item["path"] for item in result["files"]], ["a.mp4", "b.mp4"]
+        )
+        self.assertEqual(result["files"][0]["size"], 20)
+
+    def test_records_the_chosen_file(self):
+        row = importer.choose_file(self.conn, self.stash, KEY, "b.mp4")
+        self.assertEqual(row["import_file"], "b.mp4")
+        self.assertEqual(row["status"], "importing")
+
+    def test_refuses_a_path_outside_the_folder(self):
+        with self.assertRaises(ValueError):
+            importer.choose_file(
+                self.conn, self.stash, KEY, "../outside.mp4"
+            )
+
+    def test_refuses_a_file_that_is_not_a_video(self):
+        with self.assertRaises(ValueError):
+            importer.choose_file(self.conn, self.stash, KEY, "notes.txt")
+
+    def test_refuses_a_missing_file(self):
+        with self.assertRaises(ValueError):
+            importer.choose_file(self.conn, self.stash, KEY, "gone.mp4")
+
+    def test_refresh_needs_an_imported_row(self):
+        with self.assertRaises(ValueError):
+            importer.refresh(self.conn, self.stash, KEY, metadata=True)

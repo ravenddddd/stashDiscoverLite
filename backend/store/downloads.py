@@ -45,7 +45,8 @@ _COLUMNS = (
     " added_at, checked_at, completed_at, imported_at, local_id, profile,"
     " path_from, path_to, group_id, tag_ids, claim_tag,"
     " import_enabled, external_id, queue_id, command_id, track_upgrades,"
-    " upgraded_at, quality, indexer, external_path, external_size"
+    " upgraded_at, quality, indexer, external_path, external_size,"
+    " import_file, metadata_at, generate_at, scan_job_id"
 )
 
 
@@ -152,6 +153,10 @@ def record(
         "indexer = ''",
         "external_path = ''",
         "external_size = 0",
+        "import_file = ''",
+        "metadata_at = 0",
+        "generate_at = 0",
+        "scan_job_id = ''",
     ]
     with conn:
         conn.execute(
@@ -203,6 +208,10 @@ def update(conn, scene_key, values):
             "indexer",
             "external_path",
             "external_size",
+            "import_file",
+            "metadata_at",
+            "generate_at",
+            "scan_job_id",
         )
     }
     if not allowed:

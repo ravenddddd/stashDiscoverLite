@@ -207,14 +207,19 @@ def queue(cfg, timeout=DEFAULT_TIMEOUT):
 
 
 def remove_queue_entry(cfg, queue_id, timeout=DEFAULT_TIMEOUT):
-    """Cancel one queue entry: remove it from the client and blocklist it."""
+    """Cancel one queue entry: remove it from the client.
+
+    The release is not blocklisted: cancelling means "not this time", not
+    "this release is bad", and blocklisting it would make a later retry fail
+    when that release is the only one available.
+    """
     wanted = urllib.parse.quote(str(queue_id or "").strip(), safe="")
     if not wanted:
         return None
     return call(
         cfg,
         "DELETE",
-        "/queue/{}?removeFromClient=true&blocklist=true".format(wanted),
+        "/queue/{}?removeFromClient=true".format(wanted),
         timeout=timeout,
     )
 

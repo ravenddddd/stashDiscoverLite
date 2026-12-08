@@ -28,6 +28,16 @@ WATCHED = ("downloading", "untracked")
 # row `importing`; past this window the row is handed back to the reader.
 IMPORT_STALE_MS = 15 * 60 * 1000
 
+# An untracked row is claimed by a full client list, so it keeps the fast beat
+# only while claiming is plausible; after that it is still tried, just on the
+# idle beat, and past the timeout it becomes an error the reader can act on.
+UNTRACKED_ACTIVE_MS = 5 * 60 * 1000
+UNTRACKED_TIMEOUT_MS = 10 * 60 * 1000
+
+# How often the heartbeat asks Stash about an import's scan job. The job id
+# is known, so a cancelled scan is noticed long before the stale window.
+IMPORT_JOB_CHECK_MS = 30 * 1000
+
 # Leftover claim tags are swept at most this often per provider: the tag menu
 # is cosmetic, and a sweep is two calls to the client.
 CLEANUP_INTERVAL_MS = 60 * 60 * 1000
@@ -341,6 +351,50 @@ def _release_claim(conn, cfg, provider, row, extracted):
         downloader.delete_tags(cfg, provider, [claim])
 
 
+def _unstick_cancelled(conn, stash, running):
+    """A row whose scan was cancelled or failed is handed back at once.
+
+    `unstick_imports` waits out the stale window; this asks Stash about the
+    job it recorded, so the reader is not left with a silent "importing" row
+    for fifteen minutes. A job still running (or a row this process is
+    importing) is left alone.
+    """
+    if stash is None:
+        return
+    for row in downloads.listing(conn):
+        if row["status"] != "importing":
+            continue
+        if row["scene_key"] in (running or set()):
+            continue
+        job_id = str(row.get("scan_job_id") or "").strip()
+        if not job_id:
+            continue
+        checked = int(row.get("checked_at") or 0)
+        if db.now_ms() - checked < IMPORT_JOB_CHECK_MS:
+            continue
+        try:
+            data = stash.graphql(
+                "query($id:ID!){findJob(input:{id:$id}){status}}",
+                {"id": job_id},
+            ) or {}
+        except Exception:  # noqa: BLE001 - Stash down leaves the row alone
+            continue
+        status = str((data.get("findJob") or {}).get("status") or "")
+        if status not in ("CANCELLED", "FAILED", "STOPPING"):
+            downloads.update(conn, row["scene_key"], {"checked_at": db.now_ms()})
+            continue
+        downloads.update(
+            conn,
+            row["scene_key"],
+            {
+                "status": "done",
+                "error": "import stopped",
+                "checked_at": db.now_ms(),
+                "scan_job_id": "",
+            },
+        )
+
+
 def refresh(conn, cfg, stash=None, running=None):
     """One pass over the ledger; returns whether anything still needs watching.
 
@@ -352,6 +406,7 @@ def refresh(conn, cfg, stash=None, running=None):
     # A crashed import is not a row to watch: it is a row to un-stick, so the
     # manual button can try again.
     unstick_imports(conn, now, running)
+    _unstick_cancelled(conn, stash, running)
     # A Whisparr row is watched by its own poller: the downloader providers
     # here would answer "unknown", which is retryable, and a heartbeat could
     # then lift the scene's lock mid-download.
@@ -429,4 +484,28 @@ def refresh(conn, cfg, stash=None, running=None):
     remaining = [
         row for row in downloads.listing(conn) if row["status"] in WATCHED
     ]
-    return bool(remaining)
+    # Claiming is attempted every pass; the timeout only fires after a pass
+    # that did not claim the row, so a fresh match is never timed out.
+    for row in remaining:
+        if row["status"] != "untracked":
+            continue
+        if now - (row["added_at"] or 0) < UNTRACKED_TIMEOUT_MS:
+            continue
+        downloads.update(
+            conn,
+            row["scene_key"],
+            {
+                "status": "error",
+                "error": "claim_timeout",
+                "checked_at": now,
+            },
+        )
+    active = any(
+        row["status"] == "downloading"
+        or (
+            row["status"] == "untracked"
+            and now - (row["added_at"] or 0) <= UNTRACKED_ACTIVE_MS
+        )
+        for row in remaining
+    )
+    return active
