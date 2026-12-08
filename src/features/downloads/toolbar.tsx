@@ -1,8 +1,9 @@
 /**
- * The downloads toolbar: search, sort, page size, source and status.
+ * The downloads toolbar: search, sort, page size, source, downloader and
+ * status.
  *
  * The controls are Stash's own (ClearableInput, SortBySelect,
- * PageSizeSelector); the two filters are native Dropdowns. The shared
+ * PageSizeSelector); the filters are native Dropdowns. The shared
  * scene-list toolbar is not used because it forces a zoom slider and the
  * scene-specific props, which have no meaning on this page.
  */
@@ -15,23 +16,16 @@ import {
   DropdownItem,
   DropdownMenu,
   DropdownToggle,
-  faFilter,
-  FormCheck,
-  Icon,
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { t } from "@/lib/i18n";
+import { downloaderSpec } from "@/config/downloaders";
 import {
   defaultDirFor,
-  orderedGroups,
   type DownloadParams,
   type DownloadSort,
 } from "./address";
-import {
-  DOWNLOAD_GROUPS,
-  groupLabel,
-  type DownloadGroup,
-} from "./status-groups";
+import { DOWNLOAD_GROUPS, GROUP_VARIANTS, groupLabel } from "./status-groups";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -40,15 +34,20 @@ export interface DownloadSourceOption {
   name: string;
 }
 
+/** The provider's name as the row's chip shows it. */
+function downloaderLabel(id: string): string {
+  if (id === "whisparr") return "Whisparr";
+  return downloaderSpec(id)?.name || id;
+}
+
 export function DownloadsToolbar(props: {
   params: DownloadParams;
-  counts: Record<DownloadGroup, number>;
   sources: readonly DownloadSourceOption[];
+  downloaders: readonly string[];
   onChange(patch: Partial<DownloadParams>, resetPage?: boolean): void;
 }): unknown {
   const { params, onChange } = props;
   const [draft, setDraft] = React.useState(params.q);
-  const id = React.useId();
 
   // The input keeps its own draft; the committed term (and the address) move
   // only after a pause, the same way the scene toolbar's search does it.
@@ -64,8 +63,7 @@ export function DownloadsToolbar(props: {
     return () => window.clearTimeout(timer);
   }, [draft, params.q, onChange]);
 
-  const selected = new Set(params.statuses);
-  const total = Object.values(props.counts).reduce((sum, n) => sum + n, 0);
+  const status = params.statuses[0] ?? "";
   const sourceName =
     props.sources.find((entry) => entry.endpoint === params.source)?.name ?? "";
   const sortOptions = [
@@ -73,13 +71,6 @@ export function DownloadsToolbar(props: {
     { value: "title", messageID: "", label: t("dp.dl.toolbar.sortTitle") },
     { value: "status", messageID: "", label: t("dp.dl.toolbar.sortStatus") },
   ];
-
-  const toggleGroup = (group: DownloadGroup): void => {
-    const next = new Set(selected);
-    if (next.has(group)) next.delete(group);
-    else next.add(group);
-    onChange({ statuses: orderedGroups([...next]) }, true);
-  };
 
   return (
     <ButtonToolbar className="sdl-dl-toolbar">
@@ -127,42 +118,68 @@ export function DownloadsToolbar(props: {
           ))}
         </DropdownMenu>
       </Dropdown>
-      <Dropdown autoClose="outside">
-        <DropdownToggle variant="primary">
-          <Icon icon={faFilter} />
-          {params.statuses.length
-            ? t("dp.dl.toolbar.statusSelected", { n: params.statuses.length })
-            : t("dp.dl.toolbar.statusAll")}
+      <Dropdown>
+        <DropdownToggle variant="secondary">
+          {params.downloader
+            ? downloaderLabel(params.downloader)
+            : t("dp.dl.toolbar.downloaderAll")}
         </DropdownToggle>
-        <DropdownMenu className="sdl-dl-status-menu">
-          <FormCheck
-            id={`${id}-all`}
-            type="checkbox"
-            checked={params.statuses.length === 0}
-            onChange={() => onChange({ statuses: [] }, true)}
-            label={
-              <span className="sdl-dl-filter-option">
-                {t("dp.dl.toolbar.statusAll")}
-                <span className="sdl-dl-filter-count">{total}</span>
-              </span>
-            }
-          />
+        <DropdownMenu>
+          <DropdownItem
+            active={!params.downloader}
+            onClick={() => onChange({ downloader: "" }, true)}
+          >
+            {t("dp.dl.toolbar.downloaderAll")}
+          </DropdownItem>
+          {props.downloaders.map((id) => (
+            <DropdownItem
+              key={id}
+              active={id === params.downloader}
+              onClick={() => onChange({ downloader: id }, true)}
+            >
+              {downloaderLabel(id)}
+            </DropdownItem>
+          ))}
+        </DropdownMenu>
+      </Dropdown>
+      <Dropdown>
+        <DropdownToggle variant="secondary">
+          {status ? (
+            <span className="sdl-dl-status-option">
+              <span
+                className={`sdl-dl-dot text-${GROUP_VARIANTS[status]}`}
+                aria-hidden="true"
+              />
+              {groupLabel(status)}
+            </span>
+          ) : (
+            t("dp.dl.toolbar.statusAll")
+          )}
+        </DropdownToggle>
+        <DropdownMenu>
+          <DropdownItem
+            active={!status}
+            onClick={() => onChange({ statuses: [] }, true)}
+          >
+            <span className="sdl-dl-status-option">
+              <span className="sdl-dl-dot-spacer" aria-hidden="true" />
+              {t("dp.dl.toolbar.statusAll")}
+            </span>
+          </DropdownItem>
           {DOWNLOAD_GROUPS.map((group) => (
-            <FormCheck
+            <DropdownItem
               key={group}
-              id={`${id}-${group}`}
-              type="checkbox"
-              checked={selected.has(group)}
-              onChange={() => toggleGroup(group)}
-              label={
-                <span className="sdl-dl-filter-option">
-                  {groupLabel(group)}
-                  <span className="sdl-dl-filter-count">
-                    {props.counts[group]}
-                  </span>
-                </span>
-              }
-            />
+              active={group === status}
+              onClick={() => onChange({ statuses: [group] }, true)}
+            >
+              <span className="sdl-dl-status-option">
+                <span
+                  className={`sdl-dl-dot text-${GROUP_VARIANTS[group]}`}
+                  aria-hidden="true"
+                />
+                {groupLabel(group)}
+              </span>
+            </DropdownItem>
           ))}
         </DropdownMenu>
       </Dropdown>

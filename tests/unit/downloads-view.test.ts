@@ -511,12 +511,13 @@ describe("the downloads view", () => {
     window.history.replaceState(
       null,
       "",
-      "/?q=xyz&status=attention&source=https%3A%2F%2Fbox.test%2Fgraphql&sort=title&dir=asc&page=2&per=20"
+      "/?q=xyz&status=attention&source=https%3A%2F%2Fbox.test%2Fgraphql&downloader=transmission&sort=title&dir=asc&page=2&per=20"
     );
     await mount();
     expect(api.page).toHaveBeenCalledWith({
       q: "xyz",
       source: "https://box.test/graphql",
+      downloader: "transmission",
       statuses: ["attention"],
       sort: "title",
       dir: "asc",

@@ -11,21 +11,10 @@ from ..core.errors import PluginError
 from ..services import downloads_poll, importer
 from ..store import catalog, db, downloads
 
-# The status groups the filter menu offers, in its display order. The front
+# The status groups the filter menu offers, one per badge colour. The front
 # end keeps only the labels; the mapping lives here so a badge, a filter and a
 # sort never disagree.
-GROUPS = (
-    "active",
-    "awaiting",
-    "completed",
-    "conflict",
-    "attention",
-    "untracked",
-    "cancelled",
-    "no_release",
-    "blocked",
-    "error",
-)
+GROUPS = ("active", "completed", "attention", "error")
 GROUP_ORDER = {group: index for index, group in enumerate(GROUPS)}
 SORTS = ("date", "title", "status")
 
@@ -47,7 +36,12 @@ def _warnings_count(row):
 
 
 def _group(row):
-    """The row's badge group, for the filter and its counts."""
+    """The row's colour group, for the filter and its counts.
+
+    The page's badge text stays finer grained (awaiting import, conflict, …);
+    the colour is the group's, so a filter and the badges it keeps always
+    agree.
+    """
     status = str(row.get("status") or "")
     if status in (
         "downloading",
@@ -56,16 +50,17 @@ def _group(row):
         "requested",
         "searching",
         "import_pending",
+        "untracked",
     ):
         return "active"
     if status == "done":
         if row.get("error"):
             return "attention"
-        return "awaiting" if int(row.get("import_enabled") or 0) else "completed"
+        return "active" if int(row.get("import_enabled") or 0) else "completed"
     if status == "imported":
-        return "conflict" if _warnings_count(row) else "completed"
-    if status in ("untracked", "cancelled", "no_release", "blocked"):
-        return status
+        return "attention" if _warnings_count(row) else "completed"
+    if status in ("cancelled", "no_release"):
+        return "attention"
     return "error"
 
 
@@ -123,9 +118,10 @@ def list_rows(conn, payload, plugin_dir=None):
 
     `scene_keys` is the push lock's read: those rows come back whole. Without
     it the page's own query applies: a search over title/scene title/code, a
-    source endpoint, status groups (counts are taken before that filter), a
-    sort and a page. Only the page rows get the catalog join unless the search
-    or title sort needs the scene fields first.
+    source endpoint, a downloader provider, status groups (counts are taken
+    before that filter), a sort and a page. The distinct providers ride along
+    for the toolbar's downloader menu. Only the page rows get the catalog join
+    unless the search or title sort needs the scene fields first.
     """
     payload = payload if isinstance(payload, dict) else {}
     scene_keys = payload.get("scene_keys")
@@ -137,6 +133,7 @@ def list_rows(conn, payload, plugin_dir=None):
     source = str(payload.get("source") or "").strip().lower()
     if source:
         rows = [row for row in rows if _endpoint(row).lower() == source]
+    downloader = str(payload.get("downloader") or "").strip().lower()
     query = str(payload.get("q") or "").strip().casefold()
     sort = str(payload.get("sort") or "date")
     if sort not in SORTS:
@@ -159,8 +156,21 @@ def list_rows(conn, payload, plugin_dir=None):
     counts = {group: 0 for group in GROUPS}
     for row in rows:
         counts[row["group"]] += 1
+    downloaders = sorted(
+        {
+            str(row.get("provider") or "").lower()
+            for row in rows
+            if row.get("provider")
+        }
+    )
     if statuses:
         rows = [row for row in rows if row["group"] in statuses]
+    if downloader:
+        rows = [
+            row
+            for row in rows
+            if str(row.get("provider") or "").lower() == downloader
+        ]
     total = len(rows)
 
     if sort == "title":
@@ -181,7 +191,12 @@ def list_rows(conn, payload, plugin_dir=None):
         rows = rows[start : start + per]
         if not cards:
             _attach_scene(rows, _cards(conn, rows, plugin_dir))
-    return {"downloads": rows, "total": total, "counts": counts}
+    return {
+        "downloads": rows,
+        "total": total,
+        "counts": counts,
+        "downloaders": downloaders,
+    }
 
 
 def import_now(conn, payload, plugin_dir=None):

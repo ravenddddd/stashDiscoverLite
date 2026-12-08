@@ -19,6 +19,7 @@ describe("the downloads address", () => {
     expect(readDownloadParams("")).toEqual({
       q: "",
       source: "",
+      downloader: "",
       statuses: [],
       sort: "date",
       dir: "desc",
@@ -30,11 +31,12 @@ describe("the downloads address", () => {
   it("reads every parameter", () => {
     expect(
       readDownloadParams(
-        "?q=ABC&source=https%3A%2F%2Fbox.test%2Fgraphql&status=attention,error&sort=title&dir=desc&page=2&per=20"
+        "?q=ABC&source=https%3A%2F%2Fbox.test%2Fgraphql&downloader=whisparr&status=attention,error&sort=title&dir=desc&page=2&per=20"
       )
     ).toEqual({
       q: "ABC",
       source: "https://box.test/graphql",
+      downloader: "whisparr",
       statuses: ["attention", "error"],
       sort: "title",
       dir: "desc",
@@ -61,6 +63,7 @@ describe("the downloads address", () => {
     writeDownloadParams({
       q: "",
       source: "https://box.test/graphql",
+      downloader: "qbittorrent",
       statuses: ["attention"],
       sort: "date",
       dir: "desc",
@@ -68,11 +71,12 @@ describe("the downloads address", () => {
       per: 20,
     });
     expect(window.location.search).toBe(
-      "?source=https%3A%2F%2Fbox.test%2Fgraphql&status=attention&per=20"
+      "?source=https%3A%2F%2Fbox.test%2Fgraphql&downloader=qbittorrent&status=attention&per=20"
     );
     writeDownloadParams({
       q: "",
       source: "",
+      downloader: "",
       statuses: [],
       sort: "date",
       dir: "desc",

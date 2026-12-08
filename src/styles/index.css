@@ -2177,20 +2177,22 @@ button.sdl-dl-cover {
   flex: 0 0 15rem;
   width: 15rem;
 }
-.sdl-dl-status-menu {
-  min-width: 220px;
-  padding: 8px 10px;
-}
-.sdl-dl-filter-option {
-  display: flex;
+.sdl-dl-status-option {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-width: 160px;
+  gap: 0.4rem;
 }
-.sdl-dl-filter-count {
-  color: var(--bs-secondary-color, var(--sdl-muted));
-  font-variant-numeric: tabular-nums;
+.sdl-dl-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+/* Keeps the no-filter row's label on the same left edge as the dotted ones. */
+.sdl-dl-dot-spacer {
+  width: 0.5rem;
+  flex: none;
 }
 .sdl-dl-index {
   margin: 2px 0 6px;

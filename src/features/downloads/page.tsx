@@ -999,6 +999,7 @@ export function DownloadsView(): unknown {
     downloadsPage({
       q: params.q,
       source: params.source,
+      downloader: params.downloader,
       statuses: params.statuses,
       sort: params.sort,
       dir: params.dir,
@@ -1014,7 +1015,12 @@ export function DownloadsView(): unknown {
       })
       .catch(() => {
         if (id === request.current) {
-          setData({ rows: [], total: 0, counts: emptyCounts() });
+          setData({
+            rows: [],
+            total: 0,
+            counts: emptyCounts(),
+            downloaders: [],
+          });
         }
       });
   }, [params]);
@@ -1065,11 +1071,13 @@ export function DownloadsView(): unknown {
 
   const rows = data?.rows ?? [];
   const total = data?.total ?? 0;
-  const counts = { ...emptyCounts(), ...(data?.counts ?? {}) };
   const totalPages = Math.max(1, Math.ceil(total / params.per));
   const page = Math.min(params.page, totalPages);
   const filtered =
-    Boolean(params.q) || Boolean(params.source) || params.statuses.length > 0;
+    Boolean(params.q) ||
+    Boolean(params.source) ||
+    Boolean(params.downloader) ||
+    params.statuses.length > 0;
 
   // Clamp once the backend has answered; before that the page is unknown.
   React.useEffect(() => {
@@ -1081,8 +1089,8 @@ export function DownloadsView(): unknown {
     <div>
       <DownloadsToolbar
         params={params}
-        counts={counts}
         sources={sources}
+        downloaders={data?.downloaders ?? []}
         onChange={update}
       />
       {data === null ? (
@@ -1098,9 +1106,9 @@ export function DownloadsView(): unknown {
             />
           </div>
           {total === 0 ? (
-            <div className="sdl-dl-empty">
-              {filtered ? t("dp.dl.emptyFiltered") : t("dp.dl.empty")}
-            </div>
+            filtered ? null : (
+              <div className="sdl-dl-empty">{t("dp.dl.empty")}</div>
+            )
           ) : (
             <div>
               {rows.map((row) => (

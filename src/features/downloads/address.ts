@@ -6,17 +6,14 @@
  * shareable and survives a reload without adding history entries. Leaving the
  * view drops them, which is what the Discover address does for its own views.
  */
-import {
-  DOWNLOAD_GROUPS,
-  isDownloadGroup,
-  type DownloadGroup,
-} from "./status-groups";
+import { isDownloadGroup, type DownloadGroup } from "./status-groups";
 
 export type DownloadSort = "date" | "title" | "status";
 
 export interface DownloadParams {
   q: string;
   source: string;
+  downloader: string;
   statuses: DownloadGroup[];
   sort: DownloadSort;
   dir: "asc" | "desc";
@@ -26,7 +23,16 @@ export interface DownloadParams {
 
 export const DEFAULT_PAGE_SIZE = 40;
 
-const KEYS = ["q", "source", "status", "sort", "dir", "page", "per"] as const;
+const KEYS = [
+  "q",
+  "source",
+  "downloader",
+  "status",
+  "sort",
+  "dir",
+  "page",
+  "per",
+] as const;
 
 export function defaultDirFor(sort: DownloadSort): "asc" | "desc" {
   return sort === "date" ? "desc" : "asc";
@@ -53,6 +59,7 @@ export function readDownloadParams(search: string): DownloadParams {
   return {
     q: String(params.get("q") || ""),
     source: String(params.get("source") || ""),
+    downloader: String(params.get("downloader") || ""),
     statuses: [...new Set(statuses)],
     sort,
     dir,
@@ -65,6 +72,7 @@ function queryString(params: DownloadParams): string {
   const search = new URLSearchParams();
   if (params.q) search.set("q", params.q);
   if (params.source) search.set("source", params.source);
+  if (params.downloader) search.set("downloader", params.downloader);
   if (params.statuses.length) search.set("status", params.statuses.join(","));
   if (params.sort !== "date") search.set("sort", params.sort);
   if (params.dir !== defaultDirFor(params.sort)) search.set("dir", params.dir);
@@ -84,11 +92,4 @@ export function writeDownloadParams(params: DownloadParams): void {
     // A host without history (or a sandboxed test) keeps its parameters in
     // the component state, which is the source the page renders from.
   }
-}
-
-/** A group list from the address, in the menu's order. */
-export function orderedGroups(
-  statuses: readonly DownloadGroup[]
-): DownloadGroup[] {
-  return DOWNLOAD_GROUPS.filter((group) => statuses.includes(group));
 }

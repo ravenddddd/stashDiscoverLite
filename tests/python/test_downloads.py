@@ -475,6 +475,7 @@ class LedgerListingTest(unittest.TestCase):
         added_at=1000,
         import_enabled=1,
         warnings="",
+        provider="qbittorrent",
     ):
         catalog.upsert(
             self.conn,
@@ -495,7 +496,7 @@ class LedgerListingTest(unittest.TestCase):
         downloads.record(
             self.conn,
             key,
-            "qbittorrent",
+            provider,
             "magnet:?xt=abc",
             title,
             "/downloads/sdl-x",
@@ -577,6 +578,16 @@ class LedgerListingTest(unittest.TestCase):
             self.conn, {"source": ENDPOINT.lower()}, self.dir
         )
         self.assertEqual([row["title"] for row in result["downloads"]], ["A"])
+
+    def test_downloader_filter_and_its_options(self):
+        self.seed("a", title="A")
+        self.seed("b", title="B", provider="whisparr")
+        result = downloads_ops.list_rows(
+            self.conn, {"downloader": "whisparr"}, self.dir
+        )
+        self.assertEqual([row["title"] for row in result["downloads"]], ["B"])
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(result["downloaders"], ["qbittorrent", "whisparr"])
 
     def test_paging_and_sort(self):
         self.seed("a", title="Old", added_at=1000)

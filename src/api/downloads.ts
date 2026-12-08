@@ -8,18 +8,8 @@
  */
 import { runPluginOp } from "./plugin-op";
 
-/** The badge groups the filter and the row summary share. */
-export type DownloadGroup =
-  | "active"
-  | "awaiting"
-  | "completed"
-  | "conflict"
-  | "attention"
-  | "untracked"
-  | "cancelled"
-  | "no_release"
-  | "blocked"
-  | "error";
+/** The colour groups the filter and the row badge share. */
+export type DownloadGroup = "active" | "completed" | "attention" | "error";
 
 export type DownloadSort = "date" | "title" | "status";
 
@@ -119,12 +109,14 @@ export interface DownloadPage {
   rows: DownloadRow[];
   total: number;
   counts: Record<DownloadGroup, number>;
+  downloaders: string[];
 }
 
 /** The page's query: the backend filters, sorts and slices the ledger. */
 export interface DownloadQuery {
   q?: string;
   source?: string;
+  downloader?: string;
   statuses?: DownloadGroup[];
   sort?: DownloadSort;
   dir?: "asc" | "desc";
@@ -139,12 +131,14 @@ export async function downloadsPage(
     downloads?: DownloadRow[];
     total?: number;
     counts?: Record<string, number>;
+    downloaders?: string[];
   }>({
     mode: "store",
     op: "downloads.list",
     payload: {
       q: query.q ?? "",
       source: query.source ?? "",
+      downloader: query.downloader ?? "",
       status: query.statuses ?? [],
       sort: query.sort ?? "date",
       dir: query.dir ?? "desc",
@@ -156,6 +150,7 @@ export async function downloadsPage(
     rows: Array.isArray(result?.downloads) ? result.downloads : [],
     total: Number(result?.total) || 0,
     counts: (result?.counts ?? {}) as Record<DownloadGroup, number>,
+    downloaders: Array.isArray(result?.downloaders) ? result.downloaders : [],
   };
 }
 
