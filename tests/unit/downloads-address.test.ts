@@ -6,7 +6,7 @@ import {
   readDownloadParams,
   sceneDownloadsPath,
   writeDownloadParams,
-} from "@/features/downloads/address";
+} from "@/data/downloads-address";
 
 describe("the downloads address", () => {
   beforeEach(() => {

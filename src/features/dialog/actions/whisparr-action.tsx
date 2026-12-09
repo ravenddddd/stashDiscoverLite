@@ -17,7 +17,7 @@ import { whisparrPush, type WhisparrPushOverrides } from "@/api/whisparr";
 import { downloadStatusKey } from "@/config/download-status";
 import { isStashDbScene, whisparrReady } from "@/config/whisparr";
 import { isOwnedScene } from "@/data/scenes";
-import { sceneDownloadsPath } from "@/features/downloads/address";
+import { sceneDownloadsPath } from "@/data/downloads-address";
 import { appUrl } from "@/lib/url";
 import { t } from "@/lib/i18n";
 import { Button, Spinner } from "@/native/stash";

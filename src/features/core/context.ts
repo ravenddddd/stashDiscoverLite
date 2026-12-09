@@ -12,7 +12,7 @@ import type {
   PerformerSortDir,
   PerformerSortKey,
   PerformerSource,
-} from "@/features/discover/address/performer-route";
+} from "@/config/performer-list";
 import type { PerformerTarget } from "@/features/entities/performer";
 import type { PerformerGender } from "@/config/performer-filter";
 
@@ -44,8 +44,6 @@ export interface PageActions {
    * failed background refresh, and what the page does after `Sync` runs.
    */
   refreshDataset?(key: string): void;
-  /** Start loading whatever the current view needs. */
-  ensureViewData(): void;
   /** Open the performer-filter view for a group of new releases. */
   openPerformerFilter(group: unknown, tab?: "recent" | "scenes" | null): void;
   /** Open the performer page (the filter view) for a co-star or trending card. */
@@ -56,6 +54,11 @@ export interface PageActions {
   switchStudioTab?(tab: string): void;
   /** Switch the tag page's tab, naming it in the address. */
   switchTagTab?(tab: string): void;
+  /**
+   * The address names an entity neither the library nor the source has: the
+   * page returns to the overview and says which one was not found.
+   */
+  entityNotFound?(kind: "performer" | "studio" | "tag"): void;
   /**
    * Write the released window as a criterion and re-read the view with it
    * (null writes the setting's value).

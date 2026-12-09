@@ -26,8 +26,12 @@ import {
   MAX_PAGE_SIZE,
   type DownloadParams,
   type DownloadSort,
-} from "./address";
-import { DOWNLOAD_GROUPS, GROUP_VARIANTS, groupLabel } from "./status-groups";
+} from "@/data/downloads-address";
+import {
+  DOWNLOAD_GROUPS,
+  GROUP_VARIANTS,
+  groupLabel,
+} from "@/data/download-status-groups";
 
 const SEARCH_DEBOUNCE_MS = 250;
 

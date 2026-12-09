@@ -6,12 +6,25 @@
  * the item carries the source it came from, and `shapeBoxItem` builds that
  * wrapper.
  */
+import type { BoxLike } from "@/data/source-rows";
+import { hostWithPort } from "@/lib/box-url";
 
 /** One configured source, as the page's own source picker describes it. */
 export interface Box {
   endpoint: string;
   name?: string;
   host: string;
+}
+
+/** The configured sources, in the shape the item wrapper wants. */
+export function boxesOf(boxes: readonly BoxLike[]): Box[] {
+  return boxes
+    .filter((box) => box?.endpoint)
+    .map((box) => ({
+      endpoint: box.endpoint,
+      name: box.name,
+      host: hostWithPort(box.endpoint),
+    }));
 }
 
 /** The shape the page's card and its save path both expect. */

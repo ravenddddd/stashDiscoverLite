@@ -27,8 +27,8 @@ vi.mock("@/ui/use-plugin-settings", () => ({
   usePluginSettings: () => settingsApi.settings,
 }));
 
-import { pageState } from "@/features/discover/state";
-import { SourcePicker } from "@/features/discover/ui/source-picker";
+import { pageState } from "@/features/core/state";
+import { SourcePicker } from "@/features/discover/source-picker";
 
 const STASHDB = "https://stashdb.org/graphql";
 const JAVSTASH = "https://javstash.org/graphql";

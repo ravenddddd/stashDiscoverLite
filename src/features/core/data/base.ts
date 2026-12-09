@@ -26,15 +26,11 @@ import {
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { sessionSource } from "@/stores/session-source";
 import { MAX_STREAM_PAGE_SIZE, pageState } from "../state";
-import {
-  type BoxLike,
-  type LinkedPerformer,
-  resolveSource,
-  type Source,
-} from "./source";
+import type { BoxLike } from "@/data/source-rows";
+import { type LinkedPerformer, resolveSource, type Source } from "./source";
 
 /** The fallback window for a read the caller gave no window for. */
-export const TRENDING_LIMIT = 30;
+export const DEFAULT_STREAM_LIMIT = 30;
 
 /** A non-negative integer from an unknown value. */
 export function toInt(value: unknown): number {
@@ -44,7 +40,7 @@ export function toInt(value: unknown): number {
 
 /** The window one stream read asks for: the caller's, or the fallback one. */
 export function streamLimit(opts: DatasetOptions): number {
-  const asked = opts.limit ?? opts.perPage ?? TRENDING_LIMIT;
+  const asked = opts.limit ?? opts.perPage ?? DEFAULT_STREAM_LIMIT;
   const integer = Number.isFinite(asked) ? Math.floor(asked) : 0;
   return Math.min(Math.max(integer, 1), MAX_STREAM_PAGE_SIZE);
 }

@@ -7,7 +7,7 @@
  * used to drift because each compared the old state by hand.
  */
 import { sameSort } from "@/config/sort";
-import { pageState as _dp } from "../state";
+import { pageState as _dp } from "@/features/core/state";
 import type { Address } from "./read";
 
 export interface AddressChanges {

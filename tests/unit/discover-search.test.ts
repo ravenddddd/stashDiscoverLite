@@ -10,9 +10,9 @@ import {
 } from "@testing-library/react";
 import { defaultSortFor, sortAllowed, sortOptions } from "@/config/sort";
 import { setLocale } from "@/lib/i18n";
-import { setPageActions } from "@/features/discover/context";
+import { setPageActions } from "@/features/core/context";
 import { viewDataKeys } from "@/features/discover/page-data";
-import { pageState, setPageSize } from "@/features/discover/state";
+import { pageState, setPageSize } from "@/features/core/state";
 import { sortItems } from "@/lib/sort-items";
 import { SceneFeedView } from "@/features/scenes/view";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
@@ -70,7 +70,6 @@ beforeEach(() => {
     setSort,
     setFilter,
     submitSearch,
-    ensureViewData: vi.fn(),
     openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
     toast: vi.fn(),

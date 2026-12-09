@@ -7,7 +7,7 @@
  * view drops them, which is what the Discover address does for its own views.
  */
 import { DISCOVER_PATH } from "@/constants";
-import { isDownloadGroup, type DownloadGroup } from "./status-groups";
+import { isDownloadGroup, type DownloadGroup } from "./download-status-groups";
 
 export type DownloadSort = "date" | "title" | "status";
 

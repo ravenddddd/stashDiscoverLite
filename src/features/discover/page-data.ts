@@ -13,6 +13,7 @@
  * one means, and the flags the shell draws.
  */
 import { pluginErrorMessage } from "@/api/plugin-op";
+import { runPluginTask, syncStatus } from "@/api/catalog";
 import { t } from "@/lib/i18n";
 import { toast } from "@/ui/toast";
 import { PagedList, type PagedApply, type PagedPage } from "@/data/paged-list";
@@ -34,26 +35,11 @@ import {
   pageSize,
   pageState as state,
   toNum,
-} from "./state";
+} from "@/features/core/state";
+import type { DatasetOptions } from "@/features/core/data/base";
 import { overviewDataKeys } from "@/config/overview-layout";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { OVERVIEW_LIMIT } from "@/config/overview-layout";
-
-interface DatasetOptions {
-  force?: boolean;
-  /** Answer from the stored rows only; the fresh read follows. */
-  quick?: boolean;
-  /** The window a streamed list is read with. */
-  offset?: number;
-  limit?: number;
-  /** The stored-rows order (config/sort); paged lists are server-ordered. */
-  sort?: string;
-  direction?: "asc" | "desc";
-  /** The shuffle seed, for `sort=random`. */
-  seed?: number;
-  /** The page layer's search (config/search). */
-  q?: string;
-}
 
 interface DatasetResult {
   boxes?: unknown[];
@@ -138,8 +124,8 @@ function windowFor(key: string): {
  * decide whether an entry may refresh behind the rows.
  */
 function signatureOf(key: string): string {
+  if (!PAGED_DATASETS.has(key)) return "";
   const window = windowFor(key);
-  if (!PAGED_DATASETS.has(key)) return `${window.offset}|${window.limit}`;
   return JSON.stringify([
     window.offset,
     window.limit,
@@ -336,18 +322,13 @@ function sameQuestion(key: string): boolean {
 export function loadDataset(
   key: string,
   force?: boolean,
-  background = false
+  keepRows = false
 ): Promise<void> {
   if (!DATASETS[key]) return Promise.resolve();
   if (!state.d[key]) return force ? foreground(key) : coldPaint(key);
-  if (force) return background ? backgroundRefresh(key) : foreground(key);
+  if (force) return keepRows ? background(key) : foreground(key);
   if (!sameQuestion(key)) return foreground(key);
   return Promise.resolve();
-}
-
-/** The forced refresh that keeps its rows (`refreshDatasets`'s form). */
-async function backgroundRefresh(key: string): Promise<void> {
-  await background(key);
 }
 
 /** Move a list to another page; a click during a read is queued by the machine. */
@@ -375,6 +356,27 @@ export function refreshDatasets(keys: string[]): void {
 
 export function refreshDataset(key: string): void {
   refreshDatasets([key]);
+}
+
+/**
+ * The subscription feed's own clock: run `Sync` when it is due.
+ *
+ * The page's background work on mount: the feed is the `Sync` task's, and the
+ * page asks for it only when the due clock says one is owed. Returns true when
+ * the task started, so the caller knows the rows it is about to draw are about
+ * to be replaced. The ownership mirror is reconciled by the server on every
+ * "missing" read, so there is nothing to trigger for it here.
+ */
+export async function syncIfDue(): Promise<boolean> {
+  try {
+    const status = await syncStatus();
+    if (!status?.due) return false;
+    await runPluginTask("Sync");
+    return true;
+  } catch {
+    // No store or no task runner: the page still draws what it has.
+    return false;
+  }
 }
 
 let repaint: () => void = () => undefined;
@@ -421,9 +423,10 @@ export function viewDataKeys(view: string): string[] {
       // longer needs the subscription feed to resolve who it names.
       return [];
     case "studioFilter":
-      return ["subscribed"];
     case "tagFilter":
-      return ["subscribed"];
+      // The page resolves its source itself (`useEntityEndpoint`), so it does
+      // not read the feed just to learn which source that is.
+      return [];
     default:
       return [];
   }

@@ -248,21 +248,36 @@ Stash reads, or state in a database someone already has.
 | `src/api/`, `src/data/`, `src/config/`, `src/stores/` | Stash's GraphQL, the plugin's ops, page-layer preferences, client-side stores | `lib/` |
 | `src/native/` | **Copies** of Stash components: only import lines and a documented adaptation differ from upstream | `lib/` and `native/` |
 | `src/ui/` | The plugin's own components, shared across surfaces: `scene-list` (the list shell), the React shim | `lib/`, `native/`, `ui/` |
-| `src/features/` | One surface each: `tab`, `discover`, `entity`, `dialog`, `settings`, and `filter` (the filter stack the lists share: the chrome kit, the scenes and performers filters, their sidebars, the criteria helpers, the address codec) | anything below |
+| `src/features/` | One surface each: `discover` (the standalone page's shell, which composes the others), `core` (the page runtime those surfaces share), `discover-tab`, `entity`, `entities`, `dialog`, `settings`, `scenes`, `performers`, `overview`, `downloads`, and `filter` (the filter stack the lists share: the chrome kit, the scenes and performers filters, their sidebars, the criteria helpers, the address codec) | anything below |
 | `src/messages/`, `src/styles/`, `src/types/` | Data, not code | — |
 
 Two rules make the rest follow. **`native/` never imports a feature**: a copy
 that reaches into the plugin's logic stops being a copy. **A feature never
-imports another feature**, apart from the ledger below: what two surfaces
-share belongs in `ui/`. `features/filter` is the one shared feature — its
-performer side draws the entity feature's criterion editors, which `ui/` may
-not import, so every list that filters imports it instead of keeping a copy.
+imports another feature**, apart from the ledger in
+`tests/unit/architecture.test.ts`: what two surfaces share belongs in `ui/`.
+`features/filter` is one shared feature — its performer side draws the entity
+feature's criterion editors, which `ui/` may not import, so every list that
+filters imports it instead of keeping a copy. The other is `features/core`:
+the Discover page's state, actions, dataset base and source switch, which every
+Discover surface reads so that none of them has to read the page shell. The
+Scenes tab owns its own mode table (`features/scenes/modes.ts`), which the
+page's address reads for `?mode=`; the Performers tab owns its address codec
+(`features/performers/route.ts`), with the mode/sort vocabulary and defaults
+in `config/performer-list.ts` so the store can type its own fields without
+reading a feature. The tab row itself is `src/ui/tabs.tsx`, since it is only
+Stash's Nav plus clicks. Pure `import type` statements are not
+edges — they are erased before run time — so the ledger describes what may
+run, not what the compiler sees.
 
-`src/features/discover/` splits in three: `views/` compose a page (a view's
-draft, its data keys, its modules), `ui/` holds that page's own parts, and
-`address/` reads, applies and builds the page's URL — one record that the
-host router and the window poll both follow. The same split applies to `tab/`
-(apart from the address, which only Discover has).
+`src/features/discover/` is the page's shell: `page.tsx` renders and follows
+the address, `actions.ts` holds every state move a surface asks for (switching
+a view, a filter, a sort, a page), `page-data.ts` owns the datasets,
+`address/` reads, applies and builds the page's URL — one record that the host
+router and the window poll both follow — and `nav.tsx` registers the entry and
+the route. `features/core/` is what every surface
+below it reads; it never imports the shell. The injected tab
+(`features/discover-tab/`) keeps the same shell split apart from the address,
+which only the page has.
 
 ### The back end, bottom up
 
@@ -308,8 +323,10 @@ paid for:
 2. **`backend/` split into `core/`, `adapters/`, `entry/`.** `ops/`, `services/`
    and `store/` did not move.
 3. **The front end's cycles removed.** The three that existed (tab↔dialog,
-   discover↔dialog, discover↔settings) are gone; the feature graph is acyclic
-   and the test's ledger is a plain allow-list.
+   discover↔dialog, discover↔settings) are gone. The Discover page's shared
+   runtime later moved out of the page shell into `features/core`, which
+   removed the shell↔surface cycles too; the feature graph is acyclic and the
+   test's ledger is a plain allow-list.
 4. **The oversized files split** — the settings page by section.
 5. **Still open:** `tests/unit` is flat rather than mirroring `src/`, and
    `doc/settings.md` does not exist yet; `tests/python/test_registry.py` keeps

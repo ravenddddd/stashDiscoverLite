@@ -7,8 +7,8 @@ import * as React from "react";
 import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
-import { setPageActions } from "@/features/discover/context";
-import { pageState } from "@/features/discover/state";
+import { setPageActions } from "@/features/core/context";
+import { pageState } from "@/features/core/state";
 import { PerformersView } from "@/features/performers/view";
 
 // The view seeds the saved defaults once; the tests choose what they say.
@@ -87,7 +87,6 @@ beforeEach(() => {
     render,
     switchView: vi.fn(),
     ensureData: vi.fn(),
-    ensureViewData: vi.fn(),
     setPerformerMode,
     setPerformerSort,
     setPerformerFilter,

@@ -18,7 +18,12 @@ const SRC = path.resolve(import.meta.dirname, "../../src");
 
 /** Every module specifier a file imports, absolute or relative. */
 function importsOf(file: string): string[] {
-  const text = fs.readFileSync(file, "utf8");
+  // A pure `import type` is erased before run time; these rules describe what
+  // may run, so a type-only statement is not an edge. A mixed import
+  // (`import { type X, y }`) still is one.
+  const text = fs
+    .readFileSync(file, "utf8")
+    .replace(/^\s*import\s+type\b[^;]*;?/gm, "");
   const found: string[] = [];
   const patterns = [
     /\bfrom\s+["']([^"']+)["']/g,
@@ -152,9 +157,10 @@ describe("the front end's layers", () => {
 
   it("lets a feature reach another only where the ledger says so", () => {
     // One word per pair, so the set reads like the sentence it is: this
-    // surface draws that surface's part. The graph is acyclic now — the three
-    // cycles this list used to hold were removed — so a new pair fails, and a
-    // pair that becomes a cycle fails the eye before it fails the test.
+    // surface draws that surface's part. The graph is acyclic: the Discover
+    // shell composes the surfaces, and every surface reads the shared page
+    // runtime (`core`) instead of the shell. A new pair fails, and a pair
+    // that would become a cycle fails the eye before it fails the test.
     const pairs = new Set(
       EDGES.filter(
         (edge) =>
@@ -166,16 +172,42 @@ describe("the front end's layers", () => {
       )
     );
     expect(sorted([...pairs])).toEqual([
-      "discover -> entity",
-      "discover -> filter",
-      "discover -> dialog",
-      "discover -> settings",
-      "filter -> entity",
+      // The shared page runtime. It reads the shared filter feature and
+      // nothing else; the surfaces below depend on it, never the reverse.
+      "core -> filter",
+      // The entity state and links the dialog reads; every surface that shows
+      // an entity's state shares this one module.
       "dialog -> entity",
+      // The Discover shell: it paints the surfaces and owns the page datasets.
+      "discover -> core",
+      "discover -> downloads",
+      "discover -> entities",
+      "discover -> filter",
+      "discover -> overview",
+      "discover -> performers",
+      "discover -> scenes",
+      "discover -> settings",
+      // The injected entity tab, which is a surface of its own.
+      "discover-tab -> entity",
+      "discover-tab -> filter",
+      // The downloads ledger's one link into the scene dialog.
+      "downloads -> dialog",
+      // The surfaces, reading the shared runtime instead of the shell.
+      "entities -> core",
+      "entities -> entity",
+      "entities -> filter",
+      "entities -> scene-card",
+      "entity -> filter",
+      "overview -> core",
+      "overview -> scene-card",
+      "performers -> core",
+      "performers -> filter",
+      // A card opens the dialog; every list that draws one shares the card.
+      "scene-card -> dialog",
+      "scenes -> core",
+      "scenes -> filter",
+      "scenes -> scene-card",
       "settings -> entity",
-      "tab -> entity",
-      "tab -> filter",
-      "tab -> dialog",
     ]);
   });
 });

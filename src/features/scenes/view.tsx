@@ -18,27 +18,24 @@ import {
   effectiveSceneState,
   effectiveShowOwned,
 } from "@/config/list-preferences";
-import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { listNoteText } from "@/ui/list-note";
 import type { CatalogWindow } from "@/api/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { Button, faRotate, Icon } from "@/native/stash";
-import { pageActions } from "@/features/discover/context";
+import { pageActions } from "@/features/core/context";
 import {
   DiscoverSceneCard,
   sceneCardKey,
   type SceneItem,
 } from "@/features/scene-card";
-import { MODE_VIEWS, SCENE_MODES } from "@/features/discover/views/nav";
+import { MODE_VIEWS, SCENE_MODES } from "./modes";
 import {
-  setPageSize,
   MAX_STREAM_PAGE_SIZE,
   pageSize,
   pageState as state,
-} from "@/features/discover/state";
+} from "@/features/core/state";
 import { errText } from "@/lib/errors";
-import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
@@ -58,9 +55,9 @@ import {
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
 import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
-import { streamExtent, type TrendingResult } from "./data";
-import { SceneSourceSwitch } from "@/features/discover/ui/scene-source-switch";
-import { Tabs } from "@/features/discover/ui/tabs";
+import { streamExtent } from "./data";
+import { SceneToolbar } from "./toolbar";
+import { Tabs } from "@/ui/tabs";
 import { SearchPane } from "./search";
 
 interface SceneFeedData {
@@ -178,7 +175,6 @@ function SceneFeedList(props: { view: string }): unknown {
   // the pager's extent comes from the server's count, and the sort is the
   // store's. The subscription feed used to be one 200-row read sliced here,
   // which both capped that list and made its number the loaded length.
-  const choice = { key: state.sortKey, dir: state.sortDir };
   const perPage = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
   // The read already carries the page's search (config/search) and the
   // store's order: the rows are drawn as they came, never sorted or sliced
@@ -210,10 +206,6 @@ function SceneFeedList(props: { view: string }): unknown {
     defaults.sceneState
   );
   const owned = useQuickValue(ownedShape(filterModel), defaults.showOwned);
-  const releasedOnly = released.value;
-  // Null means the list applies no state filter; the toolbar then offers no
-  // state button rather than claiming the saved setting.
-  const quickSceneState = stateQuick.value;
   // The saved preferences are the opening filter: seed a list whose address
   // names no criteria, once per mode. An address that names criteria (a back
   // step, an edited link) keeps its own, including the page it opens on; a
@@ -338,52 +330,27 @@ function SceneFeedList(props: { view: string }): unknown {
         sidebarOpen={filterKit.sidebarOpen}
         onToggleSidebar={() => filterKit.setSidebarOpen(!filterKit.sidebarOpen)}
         toolbar={
-          <FilteredToolbar
+          <SceneToolbar
+            view={props.view}
             filterButton={filterKit.button}
-            search={state.search}
-            onSearch={(value) => pageActions().setSearch?.(value)}
-            sortBy={choice.key}
-            sortOptions={sortOptions(props.view)}
-            onSortBy={(key) => {
-              const next = key as SortKey;
-              pageActions().setSort?.(next, defaultDirFor(next));
-            }}
-            onReshuffleSort={() =>
-              pageActions().setSort?.("random", choice.dir)
-            }
-            sortDirection={choice.dir}
-            onSortDirection={(direction) =>
-              pageActions().setSort?.(choice.key, direction)
-            }
             perPage={perPage}
-            onPerPage={(size) => {
-              setPageSize(size);
-              pageActions().restartDataset?.(props.view);
-            }}
             zoom={list.zoom}
             onZoom={list.setZoom}
-            // The ranking answers to the released window too: the server drops
-            // the pre-orders it can carry, so the toggle means the same here.
-            showReleased
-            releasedOnly={releasedOnly}
-            releasedFrozen={released.frozen}
+            status={streamNote}
+            released={released}
+            owned={owned}
+            sceneState={stateQuick}
             onReleasedOnly={(only) =>
               applyFilter(
                 setReleasedValues(filterModel, only ? ["released"] : [])
               )
             }
-            includeOwned={owned.value}
-            includeOwnedFrozen={owned.frozen}
             onIncludeOwned={(on) =>
               applyFilter(setIncludeOwned(filterModel, on))
             }
-            sceneState={quickSceneState ?? undefined}
-            sceneStateFrozen={stateQuick.frozen}
             onSceneState={(next) =>
               applyFilter(setSceneStateValues(filterModel, [next]))
             }
-            status={streamNote}
-            sourceSwitch={<SceneSourceSwitch />}
           />
         }
         // A feed's index is its reach — the source's count capped at what

@@ -229,9 +229,7 @@
   "sdl.entities.imported": "Stash ライブラリに取り込みました",
   // The scene dialog's own strings; the words it shares with other features
   // live under sdl.general and sdl.decision.
-  // The action row: the way back to Stash, the search trigger and the
-  // re-sync button's answers.
-  "sdl.entities.openFrom": "{entity}から開いてください",
+  "sdl.entities.notFound": "{entity}が見つかりません",
   "sdl.entities.recent": "最近",
   "sdl.filter.library": "ライブラリ",
   "sdl.filter.library.missing": "未登録",

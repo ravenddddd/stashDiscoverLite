@@ -21,7 +21,7 @@ vi.mock("@/features/discover/page-data", () => ({
 }));
 
 import { switchView } from "@/features/discover/page";
-import { pageState } from "@/features/discover/state";
+import { pageState } from "@/features/core/state";
 
 beforeEach(() => {
   vi.clearAllMocks();

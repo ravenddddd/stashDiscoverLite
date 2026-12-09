@@ -28,7 +28,7 @@ import {
   readDownloadParams,
   writeDownloadParams,
   type DownloadParams,
-} from "./address";
+} from "@/data/downloads-address";
 import { DeleteDialog, FilesDialog, StepsDialog } from "./dialogs";
 import { Row } from "./row";
 import { DownloadsToolbar, type DownloadSourceOption } from "./toolbar";

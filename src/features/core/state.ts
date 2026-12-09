@@ -2,36 +2,43 @@ import type {
   PerformerSortDir,
   PerformerSortKey,
   PerformerSource,
-} from "@/features/discover/address/performer-route";
+} from "@/config/performer-list";
 import type { SortDir, SortKey } from "@/config/sort";
 
 /** The dataset cache, errors and loading marks live in `pageState`. */
 export interface PageState {
-  /** overview|latest|newest|trending|performers|settings|performerFilter */
+  /**
+   * The view on screen: the page's own tabs (`overview`, the scenes modes,
+   * `performers`, `downloads`), the settings view, or one entity page
+   * (`performerFilter`, `studioFilter`, `tagFilter`).
+   */
   view: string;
-  /** The scenes tab's last mode (latest|newest|trending). */
+  /** The scenes tab's last mode (subscribed|newest|trending|cached|search). */
   scenesMode: string;
-  /** The performers tab's list (local|co|hot), a page layer from `?mode=`. */
+  /** The performers tab's list (local|co|hot|cached), from `?mode=`. */
   performerSource: PerformerSource;
   /** The performers sort control's key; empty is the list's natural order. */
   performerSort: PerformerSortKey;
   performerSortDir: PerformerSortDir;
   /** The `random` sort's seed; null for the other sorts. */
   performerSeed: number | null;
-  /** The performers view's page-layer filters (config/performer-filter). */
-  /** Dataset cache: subscribed, newest, trending, cached, performers. */
+  /**
+   * Dataset cache: subscribed, newest, trending, cached, performers and the
+   * search window.
+   */
   d: Record<string, unknown>;
   /** Per-dataset failures; a retry clears the entry. */
   err: Record<string, unknown>;
-  loading: Record<string, unknown>;
+  /** A read is in front of the reader (the loading panel). */
+  loading: Record<string, boolean>;
   /**
    * Per-dataset re-reads that keep their rows on screen: the quick first
    * paint while the fresh read lands, a background refresh after `Sync`, and
    * the reader's retry after a failed one. The status line says "refreshing"
    * instead of drawing the loading panel.
    */
-  refreshing: Record<string, unknown>;
-  /** Newest fetch, for the header's relative time. */
+  refreshing: Record<string, boolean>;
+  /** The list's free-text search (`q`), a page layer from the address. */
   search: string;
   /**
    * Counts the search mode's reads: a submitted term, or one an address
@@ -40,15 +47,6 @@ export interface PageState {
    */
   searchRun: number;
   page: number;
-  /**
-   * Per streamed dataset, the first offset the store answered with nothing.
-   *
-   * The pager offers one page past the rows it knows (a read fills exactly
-   * the window it was asked for, so the count alone would stop it on the page
-   * it just drew). When that extra page comes back empty, this is where the
-   * list really ends — the view caps the pager there instead of offering a
-   * page that can only be empty again. Cleared when the dataset is.
-   */
   /** The list's sort key, from the address or the view's default. */
   sortKey: SortKey;
   /** Its direction (`asc` or `desc`). */
@@ -65,8 +63,6 @@ export interface PageState {
   performerEndpoint: string | null;
   /** The performer page's tab, as the address names it (`scenes`, `recent`). */
   performerTab: string | null;
-  /** The view the performer filter came from, for its back button. */
-  performerFrom: string | null;
   /** Studio-filter view: the studio the address names, and its source. */
   studioId: string | null;
   studioEndpoint: string | null;
@@ -117,7 +113,6 @@ export const pageState: PageState = {
   performerId: null,
   performerEndpoint: null,
   performerTab: null,
-  performerFrom: null,
   studioId: null,
   studioEndpoint: null,
   studioTab: null,

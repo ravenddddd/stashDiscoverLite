@@ -13,7 +13,7 @@ import { type DownloadRow } from "@/api/downloads";
 import { DISCOVER_PATH } from "@/constants";
 import { downloadStatusKey, isActiveDownload } from "@/config/download-status";
 import { type DownloadProfile } from "@/config/download-profiles";
-import { sceneDownloadsPath } from "@/features/downloads/address";
+import { sceneDownloadsPath } from "@/data/downloads-address";
 import { relativeAge } from "@/lib/dates";
 import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";

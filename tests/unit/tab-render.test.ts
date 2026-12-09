@@ -28,16 +28,6 @@ vi.mock("@/lib/image-cache", async (importOriginal) => ({
 
 const decisionState = vi.hoisted(() => ({ ignored: new Set<string>() }));
 
-/** A read's window, as the pager draws it. */
-function windowOf(matched: number, reach: number): never {
-  return {
-    matched,
-    reach,
-    whole: false,
-    ended: false,
-  } as never;
-}
-
 vi.mock("../../src/stores/decisions", () => ({
   kindOf: (endpoint: string, id: string) =>
     decisionState.ignored.has(`${endpoint}:${id}`.toLowerCase())

@@ -13,7 +13,7 @@ vi.mock("@/api/catalog", () => ({
   catalogSearch: (...args: unknown[]) => catalogSearch(...args),
 }));
 
-import { configureDatasets, resolveBase } from "@/features/discover/data/base";
+import { configureDatasets, resolveBase } from "@/features/core/data/base";
 import {
   getCachedData,
   getDiscoverData,
@@ -26,7 +26,7 @@ import {
   getLocalStarsData,
   getPerformersData,
 } from "@/features/performers/data";
-import { pageState } from "@/features/discover/state";
+import { pageState } from "@/features/core/state";
 
 const box = {
   name: "JavStash",
@@ -732,7 +732,7 @@ describe("getLocalStarsData", () => {
       limit: 60,
     });
 
-    const result = await getLocalStarsData({});
+    await getLocalStarsData({});
 
     expect(performerList).toHaveBeenCalledWith(
       expect.objectContaining({ mode: "local", offset: 0, limit: 60 })

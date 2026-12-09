@@ -8,13 +8,15 @@
 import {
   DEFAULT_PERFORMER_SOURCE,
   defaultPerformerDir,
-  performerSeedFromSearch,
-  performerSortFromSearch,
-  performerSourceFromSearch,
   type PerformerSortDir,
   type PerformerSortKey,
   type PerformerSource,
-} from "@/features/discover/address/performer-route";
+} from "@/config/performer-list";
+import {
+  performerSeedFromSearch,
+  performerSortFromSearch,
+  performerSourceFromSearch,
+} from "@/features/performers/route";
 import { searchFromSearch } from "@/config/search";
 import {
   defaultSortFor,

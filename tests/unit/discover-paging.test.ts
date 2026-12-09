@@ -23,7 +23,7 @@ vi.mock("@/features/performers/data", () => ({
 }));
 
 import { loadDataset, turnDataset } from "@/features/discover/page-data";
-import { pageState, setPageSize } from "@/features/discover/state";
+import { pageState, setPageSize } from "@/features/core/state";
 
 /** One dataset answer, with the window the pager draws. */
 function pageOf(

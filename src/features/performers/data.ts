@@ -12,15 +12,15 @@ import {
 } from "@/api/performers";
 import { defaultPerformerFilter } from "@/config/list-preferences";
 import { performerFilterInput } from "@/features/filter/performers/model";
-import { pageState } from "@/features/discover/state";
+import { pageState } from "@/features/core/state";
 import {
   resolveBase,
   streamLimit,
   toInt,
   type DatasetOptions,
   type DiscoverBase,
-} from "@/features/discover/data/base";
-import type { Source } from "@/features/discover/data/source";
+} from "@/features/core/data/base";
+import type { Source } from "@/features/core/data/source";
 
 /**
  * The performers page's backend list, one window at a time.

@@ -20,7 +20,7 @@ import type { EntityKind } from "@/data/entity-kind";
 import { t, tn } from "@/lib/i18n";
 import { Button } from "@/native/stash";
 import { React } from "@/ui/react";
-import { pageActions } from "../discover/context";
+import { pageActions } from "@/features/core/context";
 
 const WARNING_REASONS: Record<string, string> = {
   alias_collision: "sdl.downloads.conflict.warning.aliasCollision",

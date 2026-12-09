@@ -3,11 +3,16 @@
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render as renderTree } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render as renderTree,
+  waitFor,
+} from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { setPageActions } from "@/features/discover/context";
+import { setPageActions } from "@/features/core/context";
 import { installReactDom } from "./helpers/react-dom";
-import { pageState } from "@/features/discover/state";
+import { pageState } from "@/features/core/state";
 import { StudioFilterView } from "@/features/entities/studio";
 
 const render = vi.fn();
@@ -15,6 +20,7 @@ const switchView = vi.fn();
 const callGQL = vi.fn();
 const catalogScenes = vi.fn();
 const boxStudioProfile = vi.fn();
+const entityNotFound = vi.fn();
 const settingsState = vi.hoisted(() => ({
   value: {} as Record<string, unknown>,
 }));
@@ -24,21 +30,43 @@ vi.mock("@/api/catalog", () => ({
   boxStudioProfile: (...args: unknown[]) => boxStudioProfile(...args),
 }));
 
-vi.mock("@/config/plugin-settings", () => ({
-  readPluginSettings: () => Promise.resolve(settingsState.value),
-  pluginSettingsSnapshot: () => settingsState.value,
-  writePluginSetting: () => Promise.resolve(),
-  settingFlag: (value: unknown, fallback = false) => {
-    if (typeof value === "boolean") return value;
-    if (value === undefined || value === null || value === "") return fallback;
-    const text = String(value).trim().toLowerCase();
-    return text === "true" || text === "1";
-  },
-}));
+vi.mock("@/config/plugin-settings", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/config/plugin-settings")>();
+  return {
+    ...actual,
+    readPluginSettings: () => Promise.resolve(settingsState.value),
+    pluginSettingsSnapshot: () => settingsState.value,
+    writePluginSetting: () => Promise.resolve(),
+    settingFlag: (value: unknown, fallback = false) => {
+      if (typeof value === "boolean") return value;
+      if (value === undefined || value === null || value === "")
+        return fallback;
+      const text = String(value).trim().toLowerCase();
+      return text === "true" || text === "1";
+    },
+  };
+});
 
 // The studio is source-only in these tests: the library lookup finds nothing.
 vi.mock("@/data/studio-links", () => ({
   lookupStudios: () => Promise.resolve(new Map()),
+}));
+
+// The page resolves its source through the same rule every dataset uses.
+vi.mock("@/features/core/data/base", () => ({
+  resolveBase: () =>
+    Promise.resolve({
+      source: { endpoint: "https://javstash.org/graphql" },
+      boxes: [],
+      yml: {},
+      since: null,
+      includeUpcoming: true,
+      sceneState: "normal",
+      cacheOnly: true,
+      includeOwned: false,
+      criteria: {},
+    }),
 }));
 
 const latest = {
@@ -89,10 +117,10 @@ beforeEach(() => {
     render,
     switchView,
     ensureData: vi.fn(),
-    ensureViewData: vi.fn(),
     openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
     switchStudioTab: vi.fn(),
+    entityNotFound,
     toast: vi.fn(),
     callGQL,
   });
@@ -174,6 +202,38 @@ describe("StudioFilterView", () => {
     await flush();
     expect(container.querySelector(".studio-name")?.textContent).toBe(
       "Studio s2"
+    );
+  });
+
+  it("leaves the page when neither the library nor the source has it", async () => {
+    boxStudioProfile.mockResolvedValue(null);
+    renderTree(React.createElement(StudioFilterView));
+    await flush();
+
+    await waitFor(() => expect(entityNotFound).toHaveBeenCalledWith("studio"));
+  });
+
+  it("stays on the page when the source could not be read", async () => {
+    // An outage is not a missing studio: the page keeps its shell.
+    boxStudioProfile.mockRejectedValue(new Error("source down"));
+    renderTree(React.createElement(StudioFilterView));
+    await flush();
+    await flush();
+
+    expect(entityNotFound).not.toHaveBeenCalled();
+  });
+
+  it("resolves the source when the address names none", async () => {
+    pageState.studioEndpoint = null;
+    boxStudioProfile.mockResolvedValue(studioProfile("s1"));
+    renderTree(React.createElement(StudioFilterView));
+    await flush();
+
+    await waitFor(() =>
+      expect(boxStudioProfile).toHaveBeenCalledWith(
+        "https://javstash.org/graphql",
+        "s1"
+      )
     );
   });
 });

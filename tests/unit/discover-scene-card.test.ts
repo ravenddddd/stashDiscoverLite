@@ -11,8 +11,8 @@ import * as React from "react";
 import { cleanup, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
-import { pageState } from "@/features/discover/state";
-import { setPageActions } from "@/features/discover/context";
+import { pageState } from "@/features/core/state";
+import { setPageActions } from "@/features/core/context";
 import { DiscoverSceneCard } from "@/features/scene-card";
 
 const repaint = vi.fn();
@@ -58,7 +58,6 @@ beforeEach(() => {
     render: repaint,
     switchView: vi.fn(),
     ensureData: vi.fn(),
-    ensureViewData: vi.fn(),
     openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
     toast: vi.fn(),

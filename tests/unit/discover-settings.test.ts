@@ -12,9 +12,9 @@ import {
 import { act } from "react";
 import { installReactDom } from "./helpers/react-dom";
 import { resetPluginSettingsCache } from "@/config/plugin-settings";
-import { setPageActions } from "@/features/discover/context";
+import { setPageActions } from "@/features/core/context";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
-import { pageState } from "@/features/discover/state";
+import { pageState } from "@/features/core/state";
 import { SettingsView } from "@/features/settings/page";
 
 const runPluginOp = vi.hoisted(() => vi.fn());
@@ -59,7 +59,6 @@ beforeEach(() => {
     render: vi.fn(),
     switchView: vi.fn(),
     ensureData: vi.fn(),
-    ensureViewData: vi.fn(),
     openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
     toast: vi.fn(),

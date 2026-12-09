@@ -25,7 +25,7 @@ import {
   loadDataset,
   refreshDataset,
 } from "@/features/discover/page-data";
-import { pageState } from "@/features/discover/state";
+import { pageState } from "@/features/core/state";
 
 function deferred<T = unknown>(): {
   promise: Promise<T>;

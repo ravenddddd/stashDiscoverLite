@@ -257,7 +257,7 @@ export function Row(props: {
 
   const titleContent = rowTitle(row);
   const importedLink =
-    row.status === "imported" && !!String(row.local_id || "")
+    row.status === "imported" && String(row.local_id || "")
       ? appUrl(`/scenes/${encodeURIComponent(String(row.local_id))}`)
       : "";
 
@@ -413,7 +413,7 @@ export function Row(props: {
               onClick={() => act(isPaused(row) ? "resume" : "pause")}
             />
           ) : null}
-          {row.status === "done" && !!row.import_enabled ? (
+          {row.status === "done" && row.import_enabled ? (
             <IconButton
               icon={faMagnifyingGlass}
               title={t("sdl.downloads.action.import")}

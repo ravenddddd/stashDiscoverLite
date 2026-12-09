@@ -10,7 +10,6 @@ import type { BoxLike } from "@/data/source-rows";
 import { hostWithPort } from "@/lib/box-url";
 import { firstEnabledSource } from "@/config/source-order";
 import { linkedPerformers } from "@/api/performers";
-import type { Box } from "./box";
 
 export interface Source {
   name?: string;
@@ -117,17 +116,3 @@ export function loadLinkedPerformers(
   });
   return request;
 }
-
-/** The configured sources as the item wrapper wants them. */
-export function boxesOf(boxes: readonly BoxLike[]): Box[] {
-  return boxes
-    .filter((box) => box?.endpoint)
-    .map((box) => ({
-      endpoint: box.endpoint,
-      name: box.name,
-      host: hostWithPort(box.endpoint),
-    }));
-}
-
-// Re-exported: this module's callers have always imported it from here.
-export type { BoxLike } from "@/data/source-rows";

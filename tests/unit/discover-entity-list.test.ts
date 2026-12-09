@@ -17,8 +17,8 @@ import {
   render as renderTree,
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { setPageActions } from "@/features/discover/context";
-import { pageState } from "@/features/discover/state";
+import { setPageActions } from "@/features/core/context";
+import { pageState } from "@/features/core/state";
 import { FilterScenes } from "@/features/entities/scenes";
 import { installReactDom } from "./helpers/react-dom";
 
@@ -85,7 +85,6 @@ beforeEach(() => {
     render,
     switchView: vi.fn(),
     ensureData: vi.fn(),
-    ensureViewData: vi.fn(),
     openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
     toast: vi.fn(),

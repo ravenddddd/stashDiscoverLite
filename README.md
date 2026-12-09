@@ -116,17 +116,20 @@ split; re-record with `python tests/python/test_store_contract.py --record
 
 | | |
 |---|---|
-| `src/features/tab/` | everything only the Discover tab uses: `route.ts`, `selection.ts`, `data/`, `state/`, `ui/` |
-| `src/features/discover/` | the standalone discover page (Phase 4) |
+| `src/features/discover/` | the standalone Discover page's shell: `page.tsx`, its datasets, address and entry |
+| `src/features/core/` | the page runtime every Discover surface reads: state, actions, dataset base, source switch |
+| `src/features/discover-tab/` | everything only the injected Discover tab uses: `route.ts`, `controller.ts`, `data/`, `state/`, `ui/` |
 | `src/native/` | verbatim (licence-compatible) copies of Stash's own components |
 | `src/ui/` | primitives more than one feature renders (`react.ts`, `icons.ts`) |
 | `src/lib/`, `src/api/`, `src/config/`, `src/stores/`, `src/sync/` | cross-feature infrastructure |
 | `src/data/` | data helpers more than one feature reads |
 
 The rule: if only one feature uses a module it lives under that feature; it
-moves up a level only when a second feature needs it. `src/main.ts` is only the
-entry point (it calls `installPlugin`); the wiring lives in `src/init.ts` and
-the code it installs lives in the modules above.
+moves up a level when a second feature needs it, and into `features/core`
+when it is the Discover page's runtime that the surfaces share (and thus may
+still read `features/filter`). `src/main.ts` is only the entry point (it calls
+`installPlugin`); the wiring lives in `src/init.ts` and the code it installs
+lives in the modules above.
 
 Imports that leave their folder use the `@/` alias (`@/lib/i18n` is
 `src/lib/i18n`), configured in `tsconfig.json` (`paths`), `build.mjs`

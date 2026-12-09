@@ -1,46 +1,23 @@
 /**
- * The performers view's page layer: which list, the search, and the sort.
+ * The performers list's address codec.
  *
- *   /performers?mode=local|co|hot&q=…&sort=name&dir=asc&p=2
+ *   /performers?mode=local|co|hot|cached&q=…&sort=name&dir=asc&p=2
  *
- * The same `q` and `p` shapes the scene lists use. The sort is carried for the
- * controls that will grow into it; the lists keep their natural order for now.
+ * Reading and writing the mode, the sort and the shuffle seed. The vocabulary
+ * and its defaults live in `config/performer-list.ts`; the labels come from
+ * Stash's own words (`tn`), so the control reads like the native list.
  */
+import { PERFORMER_SORTS, PERFORMER_SOURCES } from "@/config/performer-list";
+import type {
+  PerformerSortDir,
+  PerformerSortKey,
+  PerformerSource,
+} from "@/config/performer-list";
 import { t, tn } from "@/lib/i18n";
 import { withParam } from "@/lib/url";
 
-export type PerformerSource = "local" | "co" | "hot" | "cached";
-export type PerformerSortDir = "asc" | "desc";
-export type PerformerSortKey =
-  | ""
-  | "name"
-  | "scenes"
-  | "newest"
-  | "random"
-  | "birthdate"
-  | "height"
-  | "measurements"
-  | "career_start"
-  | "career_end";
-
-export const DEFAULT_PERFORMER_SOURCE: PerformerSource = "co";
-
-const SOURCES: readonly PerformerSource[] = ["local", "co", "hot", "cached"];
-const SORTS: readonly PerformerSortKey[] = [
-  "",
-  "name",
-  "scenes",
-  "newest",
-  "random",
-  "birthdate",
-  "height",
-  "measurements",
-  "career_start",
-  "career_end",
-];
-
-export function isPerformerSource(value: unknown): value is PerformerSource {
-  return SOURCES.includes(value as PerformerSource);
+function isPerformerSource(value: unknown): value is PerformerSource {
+  return (PERFORMER_SOURCES as readonly string[]).includes(String(value ?? ""));
 }
 
 /** This list's addressing, or null when the address names none. */
@@ -64,7 +41,7 @@ export function performerSortFromSearch(search: string): {
     const params = new URLSearchParams(search || "");
     const raw = params.get("sort");
     if (raw === null) return null;
-    const key = SORTS.includes(raw as PerformerSortKey)
+    const key = (PERFORMER_SORTS as readonly string[]).includes(raw)
       ? (raw as PerformerSortKey)
       : "";
     const dir = params.get("dir");
@@ -75,11 +52,6 @@ export function performerSortFromSearch(search: string): {
   } catch {
     return null;
   }
-}
-
-/** The direction a sort key starts in. */
-export function defaultPerformerDir(key: PerformerSortKey): PerformerSortDir {
-  return key === "name" ? "asc" : "desc";
 }
 
 /**
@@ -106,7 +78,7 @@ export function performerSortOptions(): Array<{
   value: string;
   label: string;
 }> {
-  return SORTS.map((key) => ({
+  return PERFORMER_SORTS.map((key) => ({
     value: key,
     label: key === "" ? t("sdl.general.default") : tn(SORT_MESSAGE_IDS[key]),
   }));

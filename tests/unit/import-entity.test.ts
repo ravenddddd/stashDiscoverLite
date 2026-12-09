@@ -19,7 +19,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/api/entity-import", () => ({
   importEntity: (...args: unknown[]) => api.importEntity(...args),
 }));
-vi.mock("@/features/discover/context", () => ({
+vi.mock("@/features/core/context", () => ({
   pageActions: () => ({ toast: (...args: unknown[]) => api.toast(...args) }),
 }));
 vi.mock("@/data/performer-links", () => ({

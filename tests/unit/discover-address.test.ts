@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { applyAddress, parseAddress } from "@/features/discover/address";
 import { syncViewFromLocation } from "@/features/discover/page";
 import { viewDataKeys } from "@/features/discover/page-data";
-import { pageState } from "@/features/discover/state";
+import { pageState } from "@/features/core/state";
 
 beforeEach(() => {
   pageState.view = "subscribed";
@@ -288,5 +288,37 @@ describe("following the window's address", () => {
 
     expect(pageState.view).toBe("studioFilter");
     expect(pageState.studioId).toBe("studio-a");
+  });
+
+  it("does not read the feed to open an entity page", () => {
+    // Every entity page resolves its own source; none of them reads the
+    // subscription feed just to learn which source that is.
+    expect(viewDataKeys("performerFilter")).toEqual([]);
+    expect(viewDataKeys("studioFilter")).toEqual([]);
+    expect(viewDataKeys("tagFilter")).toEqual([]);
+  });
+
+  it("rewrites an entity address without an id to the page's root", () => {
+    // A real Stash page carries `<base href="/">`; without it jsdom resolves
+    // `appUrl` against the current, nested location.
+    const base = document.createElement("base");
+    base.href = "/";
+    document.head.appendChild(base);
+    try {
+      pageState.view = "overview";
+      pageState.studioId = null;
+      window.history.replaceState(
+        {},
+        "",
+        "/plugins/stashDiscoverLite/performer"
+      );
+
+      syncViewFromLocation();
+
+      expect(pageState.view).toBe("overview");
+      expect(window.location.pathname).toBe("/plugins/stashDiscoverLite");
+    } finally {
+      base.remove();
+    }
   });
 });

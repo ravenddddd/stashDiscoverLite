@@ -229,9 +229,7 @@
   "sdl.entities.imported": "已导入 Stash 收藏库",
   // The scene dialog's own strings; the words it shares with other features
   // live under sdl.general and sdl.decision.
-  // The action row: the way back to Stash, the search trigger and the
-  // re-sync button's answers.
-  "sdl.entities.openFrom": "请从{entity}进入",
+  "sdl.entities.notFound": "未找到{entity}",
   "sdl.entities.recent": "最近",
   "sdl.filter.library": "库内状态",
   "sdl.filter.library.missing": "未入库",

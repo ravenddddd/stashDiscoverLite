@@ -36,21 +36,62 @@ import { t } from "@/lib/i18n";
 import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
 import type { StashID } from "@/native/details";
 import { React } from "@/ui/react";
-import { pageActions } from "@/features/discover/context";
-import { pageSize, pageState as state } from "@/features/discover/state";
+import { pageActions } from "@/features/core/context";
+import { resolveBase } from "@/features/core/data/base";
+import { pageSize, pageState as state } from "@/features/core/state";
 import { EntitySourceSwitch } from "./source-switch";
 import { FilterScenes } from "./scenes";
 
 export type EntityKind = "performer" | "studio" | "tag";
 
-/** The source the page's datasets were built from. */
-export function currentSource():
-  | { endpoint: string; name?: string }
-  | undefined {
-  const latest = state.d.subscribed as
-    | { source: { endpoint: string; name?: string } }
-    | undefined;
-  return latest?.source;
+/**
+ * The source an entity page reads.
+ *
+ * A card's address names it up front; a hand-typed address that does not
+ * resolves the rule every dataset applies (`resolveBase`): the list's page
+ * layer, this tab's pick, then the settings' order. `ready` is false until
+ * one of them answers, so a caller holds the page rather than looking the
+ * entity up on an empty endpoint.
+ */
+export function useEntityEndpoint(direct: string | null): {
+  endpoint: string;
+  ready: boolean;
+} {
+  const named = String(direct ?? "").trim();
+  const [resolved, setResolved] = React.useState<{
+    endpoint: string;
+    ready: boolean;
+  }>(() =>
+    named ? { endpoint: named, ready: true } : { endpoint: "", ready: false }
+  );
+  React.useEffect(() => {
+    if (named) {
+      setResolved((value) =>
+        value.endpoint === named && value.ready
+          ? value
+          : { endpoint: named, ready: true }
+      );
+      return;
+    }
+    let live = true;
+    setResolved((value) =>
+      value.ready ? { endpoint: "", ready: false } : value
+    );
+    // `resolveBase` throws synchronously when the datasets are not wired;
+    // the chain keeps that a rejection like any other.
+    Promise.resolve()
+      .then(() => resolveBase())
+      .then((base) => {
+        if (live) setResolved({ endpoint: base.source.endpoint, ready: true });
+      })
+      .catch(() => {
+        if (live) setResolved({ endpoint: "", ready: true });
+      });
+    return () => {
+      live = false;
+    };
+  }, [named]);
+  return resolved;
 }
 
 /**
@@ -425,6 +466,11 @@ export function useEntityProfile<
   sourceOnly: boolean;
   /** The local record's id, when the profile came from the library. */
   localId: string | null;
+  /**
+   * Both the library and the source answered without a record. A source that
+   * could not be read is a rejection, not a missing entity.
+   */
+  missing: boolean;
 } {
   const [profile, setProfile] = React.useState<Profile | undefined>(undefined);
   // The entity the states above describe; a render for a new target must not
@@ -436,6 +482,7 @@ export function useEntityProfile<
   const [sourceOnly, setSourceOnly] = React.useState(false);
   // The local record's id, which is what a custom field is written on.
   const [localId, setLocalId] = React.useState<string | null>(null);
+  const [missing, setMissing] = React.useState(false);
   // The loaders are rebuilt on every render; the effect re-runs on the id.
   const loaders = React.useRef(input);
   loaders.current = input;
@@ -448,6 +495,7 @@ export function useEntityProfile<
     setProfile(undefined);
     setSourceOnly(false);
     setLocalId(null);
+    setMissing(false);
     setLoading(true);
     const done = () => {
       if (live) setLoading(false);
@@ -468,7 +516,13 @@ export function useEntityProfile<
         });
       })
       .then((next) => {
-        if (!live || !next) return;
+        if (!live) return;
+        if (!next) {
+          // Both answers were empty: the entity does not exist. A request
+          // error is rejected and caught below, so it is not a missing one.
+          setMissing(true);
+          return;
+        }
         if (!next.stashIds?.length) {
           next.stashIds = [
             {
@@ -496,9 +550,16 @@ export function useEntityProfile<
       loading: true,
       sourceOnly: false,
       localId: null,
+      missing: false,
     };
   }
-  return { profile: profile ?? input.seed, loading, sourceOnly, localId };
+  return {
+    profile: profile ?? input.seed,
+    loading,
+    sourceOnly,
+    localId,
+    missing,
+  };
 }
 
 /** The page-level switch between the sources this entity is linked to. */

@@ -1,14 +1,15 @@
 /**
  * The configured stash-box sources, for the toolbars that offer a pick.
  *
- * One settings read and one host read per mount. Both source switches (the
- * scenes toolbar's and the entity page's) ask the same question, so they ask
- * it here once.
+ * The settings come from the plugin-settings store, so a reorder on the
+ * settings page repaints every source switch live. The boxes are one host
+ * read per mount; both source switches ask the same two questions, so they
+ * ask them here.
  */
-import { readPluginSettings } from "@/config/plugin-settings";
 import { getStashBoxes } from "@/data/source-rows";
 import type { SourceBox } from "@/config/source-order";
 import { React } from "@/ui/react";
+import { usePluginSettings } from "@/ui/use-plugin-settings";
 
 export interface SourceBoxes {
   settings: Record<string, unknown>;
@@ -17,15 +18,10 @@ export interface SourceBoxes {
 }
 
 export function useSourceBoxes(): SourceBoxes {
-  const [settings, setSettings] = React.useState<Record<string, unknown>>({});
+  const settings = usePluginSettings();
   const [boxes, setBoxes] = React.useState<SourceBox[] | null>(null);
   React.useEffect(() => {
     let live = true;
-    readPluginSettings()
-      .then((value) => {
-        if (live) setSettings(value);
-      })
-      .catch(() => undefined);
     getStashBoxes()
       .then((found) => {
         if (live) setBoxes(found as SourceBox[]);

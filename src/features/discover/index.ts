@@ -14,9 +14,12 @@ import { recentCutoffDate } from "@/lib/dates";
 import { reload as reloadDecisions } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
-import { configureDatasets } from "./data/base";
-import { invalidateLocalMemos, loadLinkedPerformers } from "./data/source";
-import { setPageActions } from "./context";
+import { configureDatasets } from "@/features/core/data/base";
+import {
+  invalidateLocalMemos,
+  loadLinkedPerformers,
+} from "@/features/core/data/source";
+import { setPageActions } from "@/features/core/context";
 import {
   ensureData,
   loadDataset,
@@ -28,6 +31,7 @@ import {
 } from "./page-data";
 import {
   applySceneFilter,
+  entityNotFound,
   openEntitySource,
   setIncludeUpcoming,
   setPage,
@@ -57,7 +61,7 @@ import {
   openPerformerFilter,
   openPerformer,
 } from "@/features/entities/performer";
-import { notifyPage, pageState as _dp } from "./state";
+import { notifyPage, pageState as _dp } from "@/features/core/state";
 
 /** The slice of React this page needs from Stash (the page reads it itself). */
 interface ReactLike {
@@ -84,51 +88,33 @@ export function installDiscoverPage(): void {
   // the data module and the views.
   setPageActions({
     render: notifyPage,
-    switchView: (view) => {
-      switchView(view);
-    },
-    viewHref: (view, search) => viewHref(view, search),
-    ensureData: (keys, force) => {
-      ensureData(keys, force);
-    },
-    loadDataset: (key, force) => loadDataset(key, force),
-    refreshDataset: (key) => refreshDataset(key),
-    turnDataset: (key, page) => turnDataset(key, page),
+    switchView,
+    viewHref,
+    ensureData,
+    loadDataset,
+    refreshDataset,
+    turnDataset,
     restartDataset: (key) => void restartDataset(key),
-    setPage: (page) => setPage(page),
-    setSort: (key, dir) => setSort(key, dir),
+    setPage,
+    setSort,
     setFilter: (next) => applySceneFilter(next),
     seedSceneCriteria: () => seedEntityCriteria(),
-    setSearch: (query) => setSearch(query),
-    submitSearch: (query) => submitSearch(query),
-    setPerformerMode: (mode) => setPerformerMode(mode),
-    setPerformerSort: (key, dir) => setPerformerSort(key, dir),
-    reshufflePerformerSort: () => reshufflePerformerSort(),
-    setPerformerFilter: (patch) => setPerformerFilter(patch),
-    setSourceEndpoint: (endpoint) => setSourceEndpoint(endpoint),
-    ensureViewData: () => {
-      ensureData(viewDataKeys(_dp.view));
-    },
+    setSearch,
+    submitSearch,
+    setPerformerMode,
+    setPerformerSort,
+    reshufflePerformerSort,
+    setPerformerFilter,
+    setSourceEndpoint,
     openPerformerFilter,
     openPerformer,
-    switchPerfTab: (tab) => {
-      switchPerfTab(tab);
-    },
-    switchStudioTab: (tab) => {
-      switchStudioTab(tab);
-    },
-    switchTagTab: (tab) => {
-      switchTagTab(tab);
-    },
-    setIncludeUpcoming: (includeUpcoming) => {
-      setIncludeUpcoming(includeUpcoming);
-    },
-    setSceneState: (sceneState) => {
-      setSceneState(sceneState);
-    },
-    openEntitySource: (kind, boxId, endpoint) => {
-      openEntitySource(kind, boxId, endpoint);
-    },
+    switchPerfTab,
+    switchStudioTab,
+    switchTagTab,
+    entityNotFound,
+    setIncludeUpcoming,
+    setSceneState,
+    openEntitySource,
     toast: (text, options) => {
       toast(text, options);
     },

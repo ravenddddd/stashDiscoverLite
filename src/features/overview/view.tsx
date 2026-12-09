@@ -11,7 +11,6 @@
 import { t, tn } from "@/lib/i18n";
 import { appUrl, discoverPerformerPath } from "@/lib/url";
 import { noteImage } from "@/lib/image-cache";
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
 import type { PerformersListData } from "@/features/performers/data";
 import {
@@ -19,10 +18,10 @@ import {
   type OverviewType,
   parseOverviewLayout,
 } from "@/config/overview-layout";
-import { pageActions } from "@/features/discover/context";
-import type { PerformerSource } from "@/features/discover/address/performer-route";
+import { pageActions } from "@/features/core/context";
+import type { PerformerSource } from "@/config/performer-list";
 import { DiscoverSceneCard, type SceneItem } from "@/features/scene-card";
-import { pageState as state } from "@/features/discover/state";
+import { pageState as state } from "@/features/core/state";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 
 import type { MiniCardOptions } from "@/ui/mini-card";

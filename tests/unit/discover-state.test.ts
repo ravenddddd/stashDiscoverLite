@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLocale } from "@/lib/i18n";
-import { pageSize, setPageSize, toNum } from "@/features/discover/state";
+import { pageSize, setPageSize, toNum } from "@/features/core/state";
 
 beforeEach(() => {
   localStorage.clear();

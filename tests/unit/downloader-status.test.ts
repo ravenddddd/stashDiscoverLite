@@ -31,7 +31,7 @@ vi.mock("@/config/plugin-settings", () => ({
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { setPageActions } from "@/features/discover/context";
+import { setPageActions } from "@/features/core/context";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
 import {
   DownloaderStatus,
@@ -46,7 +46,6 @@ function installActions(): void {
     render: vi.fn(),
     switchView: vi.fn(),
     ensureData: vi.fn(),
-    ensureViewData: vi.fn(),
     openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
     toast,

@@ -363,6 +363,20 @@ export interface BoxPerformerProfile {
  * whatever the card already carries.
  */
 /**
+ * A profile the source answered, or null when it has no such record.
+ *
+ * A source that could not be read rejects instead: a page must not treat an
+ * outage as a missing entity and send the reader away.
+ */
+function profileAnswer<T>(
+  profile: T | null | undefined,
+  error: string | undefined
+): T | null {
+  if (!profile && error) throw new Error(error);
+  return profile ?? null;
+}
+
+/**
  * The extended profile for a performer who is not in the library.
  *
  * The server answers from its cache when it has a recent copy; otherwise it
@@ -375,12 +389,13 @@ export async function boxPerformerProfile(
 ): Promise<BoxPerformerProfile | null> {
   const result = await runPluginOp<{
     performer: BoxPerformerProfile | null;
+    error?: string;
   }>({
     mode: "store",
     op: "box.profile",
     payload: { endpoint, performer_id: performerId, force },
   });
-  return result?.performer ?? null;
+  return profileAnswer(result?.performer, result?.error);
 }
 
 /** A studio's page fields, as the source answered them. */
@@ -415,12 +430,13 @@ export async function boxTagProfile(
 ): Promise<BoxTagProfile | null> {
   const result = await runPluginOp<{
     tag: BoxTagProfile | null;
+    error?: string;
   }>({
     mode: "store",
     op: "box.tag",
     payload: { endpoint, tag_id: tagId, force },
   });
-  return result?.tag ?? null;
+  return profileAnswer(result?.tag, result?.error);
 }
 
 /**
@@ -436,12 +452,13 @@ export async function boxStudioProfile(
 ): Promise<BoxStudioProfile | null> {
   const result = await runPluginOp<{
     studio: BoxStudioProfile | null;
+    error?: string;
   }>({
     mode: "store",
     op: "box.studio",
     payload: { endpoint, studio_id: studioId, force },
   });
-  return result?.studio ?? null;
+  return profileAnswer(result?.studio, result?.error);
 }
 
 /**

@@ -8,13 +8,12 @@
  */
 import { boxPerformerProfile } from "@/api/catalog";
 import { performerRow, type PerformerListRow } from "@/api/performers";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { pageActions } from "@/features/discover/context";
-import { pageState as state } from "@/features/discover/state";
-import { resolveBase } from "@/features/discover/data/base";
-import { loadLinkedPerformers } from "@/features/discover/data/source";
+import { pageActions } from "@/features/core/context";
+import { pageState as state } from "@/features/core/state";
+import { loadLinkedPerformers } from "@/features/core/data/source";
 import type { SceneItemLike } from "./scenes";
 import { StatePanel } from "@/ui/scene-list/state";
 import type { PerformerDetail } from "@/native/PerformerPage";
@@ -29,6 +28,7 @@ import {
   entitySourceSwitch,
   stashIdsOn,
   subscriptionSince,
+  useEntityEndpoint,
   useEntityProfile,
   useEntityWorks,
   usePanelFilters,
@@ -113,39 +113,13 @@ function openPerformerFilterGroup(group: unknown, tab: string | null): void {
   // not still has the page's own endpoint (or the address's).
   const endpoint = (group as PerformerGroup | null)?.endpoint;
   if (endpoint) state.performerEndpoint = String(endpoint);
-  state.performerFrom = state.view || "performers";
   state.performerTab = tab;
   pageActions().switchView("performerFilter");
 }
 
 /**
- * The source the page's performer id belongs to.
- *
- * A card and the address both name it up front; a hand-typed address that
- * does not resolves the same first-enabled source the lists would read.
+ * The page's header fields from one store row.
  */
-function usePerformerEndpoint(): string {
-  const direct = String(state.performerEndpoint || "");
-  const [resolved, setResolved] = React.useState(direct);
-  React.useEffect(() => {
-    if (direct) {
-      setResolved(direct);
-      return;
-    }
-    let live = true;
-    resolveBase()
-      .then((base) => {
-        if (live) setResolved(base.source.endpoint);
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [direct]);
-  return resolved;
-}
-
-/** The page's header fields from one store row. */
 function groupFromRow(row: PerformerListRow, stashId: string): PerformerGroup {
   return {
     performer: {
@@ -164,7 +138,9 @@ function groupFromRow(row: PerformerListRow, stashId: string): PerformerGroup {
 
 export function PerformerFilterView(): unknown {
   const group = state.performerGroup as PerformerGroup | null;
-  const endpoint = usePerformerEndpoint();
+  const { endpoint, ready: sourceReady } = useEntityEndpoint(
+    state.performerEndpoint
+  );
   const wantedId = state.performerId;
   const performer = group?.performer;
   const [importVersion, setImportVersion] = React.useState(0);
@@ -183,6 +159,7 @@ export function PerformerFilterView(): unknown {
     profile: detail,
     loading: detailLoading,
     localId,
+    missing,
   } = useEntityProfile<PerformerLoaded>({
     endpoint,
     wantedId: performerStashId || null,
@@ -214,7 +191,7 @@ export function PerformerFilterView(): unknown {
         profile: {
           ...(found as PerformerDetail),
           image: String(found.image_path ?? ""),
-          stashIds: stashLinks(found.stash_ids, target),
+          stashIds: stashLinks(found.stash_ids),
         },
         localId: String(localId),
       };
@@ -266,6 +243,11 @@ export function PerformerFilterView(): unknown {
       live = false;
     };
   }, [group, wantedId, endpoint]);
+
+  // Neither the library nor the source has this performer: nothing to open.
+  React.useEffect(() => {
+    if (missing) pageActions().entityNotFound?.("performer");
+  }, [missing]);
 
   // The list is the performer's works as this plugin already knows them; see
   // `useEntityWorks`.
@@ -321,15 +303,17 @@ export function PerformerFilterView(): unknown {
     active: activeTab === "costars",
     coStarred: true,
   });
-  if (!group || !endpoint || !performer) {
-    return wantedId ? (
-      <StatePanel kind="loading" />
-    ) : (
-      <StatePanel
-        kind="empty"
-        message={t("sdl.entities.openFrom", { entity: tn("performer") })}
-      />
-    );
+  // An address with neither an id nor a group names no performer; the page
+  // sends such an address to its root before this view renders.
+  if (!group && !wantedId) return null;
+  // The source comes from the address or the settings; wait for it instead
+  // of looking the performer up on an empty endpoint.
+  if (!sourceReady) return <StatePanel kind="loading" />;
+  if (!endpoint) {
+    return <StatePanel kind="error" message={t("dp.error.noBox")} />;
+  }
+  if (!group || !performer) {
+    return <StatePanel kind="loading" />;
   }
 
   // The sources this performer is linked to, and the page-level switch
@@ -432,7 +416,7 @@ export function PerformerFilterView(): unknown {
 }
 
 /** The box links a local record carries, in the page's link shape. */
-function stashLinks(raw: unknown, endpoint: string): StashID[] {
+function stashLinks(raw: unknown): StashID[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter(

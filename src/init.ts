@@ -38,7 +38,7 @@ import { requestTabRepaint } from "@/features/discover-tab/data/runtime";
 import { ensureTabInjected } from "@/features/discover-tab/ui/inject";
 import { setTabHandlers } from "@/features/discover-tab/state/handlers";
 import { isPerformerPath } from "./features/discover-tab/route";
-import { isDiscoverPath } from "./features/discover/route";
+import { isDiscoverPath } from "./features/discover/address";
 import { isMissingPython, runPluginOp } from "@/api/plugin-op";
 import { runPluginTask, syncStatus } from "@/api/catalog";
 

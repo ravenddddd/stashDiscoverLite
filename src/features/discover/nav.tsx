@@ -219,7 +219,6 @@ export function installDiscoverEntry(): void {
     );
   }
 
-  // Route: the page is part of this bundle, so there is no readiness
   // Route: the page is part of this bundle, so it renders directly.
   // The host's router (Stash bundles react-router-dom and exposes it here).
   // Older builds may not export the hooks; the page then watches the window.

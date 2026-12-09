@@ -17,8 +17,8 @@ import { boxNameForEndpoint } from "@/lib/box-name";
 import { SourceSwitch } from "@/ui/source-switch";
 import { useSourceBoxes } from "@/ui/use-source-boxes";
 import { React } from "@/ui/react";
-import { pageActions } from "../context";
-import { pageState } from "../state";
+import { pageActions } from "./context";
+import { pageState } from "./state";
 
 export function SceneSourceSwitch(): unknown {
   const { settings, boxes } = useSourceBoxes();

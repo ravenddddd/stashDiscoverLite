@@ -15,12 +15,13 @@ import {
 import { hostWithPort } from "@/lib/box-url";
 import { prefetchImages } from "@/lib/image-cache";
 import { pagerFromWindow } from "@/data/window-pager";
-import type { CatalogItem } from "@/features/discover/data/catalog";
+import type { CatalogItem } from "@/features/core/data/catalog";
 import {
   catalogRowToScene,
   catalogSceneItem,
-} from "@/features/discover/data/catalog";
-import { shapeBoxItem } from "@/features/discover/data/box";
+} from "@/features/core/data/catalog";
+import { boxesOf, shapeBoxItem } from "@/features/core/data/box";
+import type { BoxLike } from "@/data/source-rows";
 import {
   requireDeps,
   resolveBase,
@@ -28,13 +29,8 @@ import {
   toInt,
   type DatasetOptions,
   type DiscoverBase,
-} from "@/features/discover/data/base";
-import {
-  boxesOf,
-  type BoxLike,
-  type LinkedPerformer,
-  type Source,
-} from "@/features/discover/data/source";
+} from "@/features/core/data/base";
+import { type LinkedPerformer, type Source } from "@/features/core/data/source";
 
 /** What a stream's pager needs: the reach it shows, and the pages it offers. */
 export interface StreamExtent {

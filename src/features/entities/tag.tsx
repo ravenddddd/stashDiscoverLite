@@ -12,9 +12,9 @@ import { boxTagProfile } from "@/api/catalog";
 import { lookupTags } from "@/data/tag-links";
 import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { t, tn } from "@/lib/i18n";
-import { pageActions } from "@/features/discover/context";
-import { pageState as state } from "@/features/discover/state";
+import { t } from "@/lib/i18n";
+import { pageActions } from "@/features/core/context";
+import { pageState as state } from "@/features/core/state";
 import { TagPage, type TagProfile } from "@/native/TagPage";
 import { StatePanel } from "@/ui/scene-list/state";
 import { EntityStateButtons } from "@/features/entity/state/buttons";
@@ -23,11 +23,11 @@ import { IgnoredNotice } from "@/features/entity/state/notice";
 import { EntityActions } from "@/features/entity/links";
 import { ImportEntityButton } from "./import-entity";
 import {
-  currentSource,
   EntityWorksTabs,
   entitySourceSwitch,
   stashIdsOn,
   subscriptionSince,
+  useEntityEndpoint,
   useEntityProfile,
   useEntityWorks,
   usePanelFilters,
@@ -86,12 +86,11 @@ function fromBoxTag(profile: {
 }
 
 export function TagFilterView(): unknown {
-  const source = currentSource();
   const wantedId = state.tagId;
-  const endpoint = String(state.tagEndpoint || source?.endpoint || "");
+  const { endpoint, ready: sourceReady } = useEntityEndpoint(state.tagEndpoint);
 
   const [importVersion, setImportVersion] = React.useState(0);
-  const { profile, loading, sourceOnly, localId } =
+  const { profile, loading, sourceOnly, localId, missing } =
     useEntityProfile<TagProfile>({
       endpoint,
       wantedId,
@@ -148,13 +147,18 @@ export function TagFilterView(): unknown {
     active: activeTab === "recent",
     since: since,
   });
-  if (!wantedId) {
-    return (
-      <StatePanel
-        kind="empty"
-        message={t("sdl.entities.openFrom", { entity: tn("tag") })}
-      />
-    );
+  // Neither the library nor the source has this tag: nothing to open.
+  React.useEffect(() => {
+    if (missing) pageActions().entityNotFound?.("tag");
+  }, [missing]);
+  // An address with no id names no tag; the page sends it to the root before
+  // this view renders.
+  if (!wantedId) return null;
+  // The source comes from the address or the settings; wait for it instead
+  // of looking the tag up on an empty endpoint.
+  if (!sourceReady) return <StatePanel kind="loading" />;
+  if (!endpoint) {
+    return <StatePanel kind="error" message={t("dp.error.noBox")} />;
   }
 
   return (

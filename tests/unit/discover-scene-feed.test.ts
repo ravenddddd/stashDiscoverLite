@@ -9,9 +9,9 @@ import {
   render as renderTree,
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { setPageActions } from "@/features/discover/context";
+import { setPageActions } from "@/features/core/context";
 import { installReactDom } from "./helpers/react-dom";
-import { pageState, setPageSize } from "@/features/discover/state";
+import { pageState, setPageSize } from "@/features/core/state";
 import {
   feedScope,
   SceneFeedView,
@@ -71,7 +71,6 @@ beforeEach(() => {
     render,
     switchView: vi.fn(),
     ensureData: vi.fn(),
-    ensureViewData: vi.fn(),
     openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
     toast: vi.fn(),

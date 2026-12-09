@@ -3,11 +3,16 @@
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render as renderTree } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render as renderTree,
+  waitFor,
+} from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { setPageActions } from "@/features/discover/context";
+import { setPageActions } from "@/features/core/context";
 import { installReactDom } from "./helpers/react-dom";
-import { pageState } from "@/features/discover/state";
+import { pageState } from "@/features/core/state";
 import { TagFilterView } from "@/features/entities/tag";
 
 const render = vi.fn();
@@ -15,6 +20,7 @@ const switchView = vi.fn();
 const callGQL = vi.fn();
 const catalogScenes = vi.fn();
 const boxTagProfile = vi.fn();
+const entityNotFound = vi.fn();
 const settingsState = vi.hoisted(() => ({
   value: {} as Record<string, unknown>,
 }));
@@ -24,17 +30,23 @@ vi.mock("@/api/catalog", () => ({
   boxTagProfile: (...args: unknown[]) => boxTagProfile(...args),
 }));
 
-vi.mock("@/config/plugin-settings", () => ({
-  readPluginSettings: () => Promise.resolve(settingsState.value),
-  pluginSettingsSnapshot: () => settingsState.value,
-  writePluginSetting: () => Promise.resolve(),
-  settingFlag: (value: unknown, fallback = false) => {
-    if (typeof value === "boolean") return value;
-    if (value === undefined || value === null || value === "") return fallback;
-    const text = String(value).trim().toLowerCase();
-    return text === "true" || text === "1";
-  },
-}));
+vi.mock("@/config/plugin-settings", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/config/plugin-settings")>();
+  return {
+    ...actual,
+    readPluginSettings: () => Promise.resolve(settingsState.value),
+    pluginSettingsSnapshot: () => settingsState.value,
+    writePluginSetting: () => Promise.resolve(),
+    settingFlag: (value: unknown, fallback = false) => {
+      if (typeof value === "boolean") return value;
+      if (value === undefined || value === null || value === "")
+        return fallback;
+      const text = String(value).trim().toLowerCase();
+      return text === "true" || text === "1";
+    },
+  };
+});
 
 // The tag is source-only in these tests: the library lookup finds nothing.
 vi.mock("@/data/tag-links", () => ({
@@ -84,10 +96,10 @@ beforeEach(() => {
     render,
     switchView,
     ensureData: vi.fn(),
-    ensureViewData: vi.fn(),
     openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
     switchTagTab: vi.fn(),
+    entityNotFound,
     toast: vi.fn(),
     callGQL,
   });
@@ -162,5 +174,13 @@ describe("TagFilterView", () => {
     next.resolve(tagProfile("t2"));
     await flush();
     expect(container.querySelector(".tag-name")?.textContent).toBe("Tag t2");
+  });
+
+  it("leaves the page when neither the library nor the source has it", async () => {
+    boxTagProfile.mockResolvedValue(null);
+    renderTree(React.createElement(TagFilterView));
+    await flush();
+
+    await waitFor(() => expect(entityNotFound).toHaveBeenCalledWith("tag"));
   });
 });

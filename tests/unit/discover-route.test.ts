@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   applySceneFilter,
+  entityNotFound,
   openEntitySource,
   setIncludeUpcoming,
   setPerformerFilter,
@@ -13,6 +14,7 @@ import {
 } from "@/features/discover/page";
 import {
   endpointFromSearch,
+  entityPathWithoutId,
   pathForView,
   performerIdFromPath,
   performerTabFromPath,
@@ -23,9 +25,10 @@ import {
   viewFromPath,
   viewHref,
 } from "@/features/discover/address";
-import { isDiscoverPath } from "@/features/discover/route";
+import { isDiscoverPath } from "@/features/discover/address";
 import { filterFromPage } from "@/features/filter/host";
-import { pageState } from "@/features/discover/state";
+import { setPageActions } from "@/features/core/context";
+import { pageState } from "@/features/core/state";
 
 describe("the Discover page's address", () => {
   it("knows the page and its views, with or without a base path", () => {
@@ -115,6 +118,23 @@ describe("the Discover page's address", () => {
   it("falls back to the overview for an unknown segment", () => {
     expect(viewFromPath("/plugins/stashDiscoverLite/nope")).toBe("overview");
     expect(viewFromPath("/elsewhere")).toBe("overview");
+  });
+
+  it("sends an entity path with no id to the overview", () => {
+    // An entity page opens on the id the address names; without one the path
+    // names nothing, and the page rewrites the address to its root.
+    expect(viewFromPath("/plugins/stashDiscoverLite/performer")).toBe(
+      "overview"
+    );
+    expect(viewFromPath("/plugins/stashDiscoverLite/studio/")).toBe("overview");
+    expect(viewFromPath("/plugins/stashDiscoverLite/tag/%E0%A4%A")).toBe(
+      "overview"
+    );
+    expect(entityPathWithoutId("/plugins/stashDiscoverLite/tag")).toBe(true);
+    expect(entityPathWithoutId("/plugins/stashDiscoverLite/tag/x")).toBe(false);
+    expect(entityPathWithoutId("/plugins/stashDiscoverLite/performers")).toBe(
+      false
+    );
   });
 
   it("routes one performer to a page of their own", () => {
@@ -595,6 +615,36 @@ describe("the page in the address", () => {
     switchPerfTab("scenes");
     // Another tab is another list; its pages are not the previous one's.
     expect(pageState.page).toBe(1);
+  });
+
+  it("returns a page whose entity does not exist to the overview", () => {
+    const toast = vi.fn();
+    setPageActions({
+      render: vi.fn(),
+      switchView: vi.fn(),
+      ensureData: vi.fn(),
+      openPerformerFilter: vi.fn(),
+      openPerformer: vi.fn(),
+      toast,
+      callGQL: vi.fn(),
+    });
+    pageState.view = "studioFilter";
+    pageState.studioId = "gone";
+    pageState.studioTab = "recent";
+    pageState.studioEndpoint = "https://box.test/graphql";
+    pageState.criteria = ["c=x"];
+    pageState.page = 2;
+
+    entityNotFound("studio");
+
+    expect(pageState.view).toBe("overview");
+    expect(pageState.studioId).toBeNull();
+    expect(pageState.studioTab).toBeNull();
+    expect(pageState.studioEndpoint).toBeNull();
+    expect(pageState.page).toBe(1);
+    // The missing entity's filter belonged to the page that is gone.
+    expect(pageState.criteria).toEqual([]);
+    expect(toast).toHaveBeenCalled();
   });
 });
 

@@ -229,9 +229,7 @@
   "sdl.entities.imported": "Imported into the Stash library",
   // The scene dialog's own strings; the words it shares with other features
   // live under sdl.general and sdl.decision.
-  // The action row: the way back to Stash, the search trigger and the
-  // re-sync button's answers.
-  "sdl.entities.openFrom": "Open from a {entity}",
+  "sdl.entities.notFound": "{entity} not found",
   "sdl.entities.recent": "Recent",
   "sdl.filter.library": "Library",
   "sdl.filter.library.missing": "Not in library",

@@ -14,10 +14,10 @@ import { appUrl, discoverPerformerPath } from "@/lib/url";
 import { React } from "@/ui/react";
 import {
   defaultPerformerDir,
-  performerSortOptions,
   type PerformerSortKey,
   type PerformerSource,
-} from "@/features/discover/address/performer-route";
+} from "@/config/performer-list";
+import { performerSortOptions } from "./route";
 import type { SceneStateFilter } from "@/config/scene-state";
 import {
   defaultPerformerFilter,
@@ -30,21 +30,21 @@ import type {
   PerformerGender,
 } from "@/config/performer-filter";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
-import { pageActions } from "@/features/discover/context";
+import { pageActions } from "@/features/core/context";
 import {
   MAX_STREAM_PAGE_SIZE,
   pageSize,
   pageState as state,
   setPageSize,
-} from "@/features/discover/state";
+} from "@/features/core/state";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import { MiniGrid, type MiniCardOptions } from "@/ui/mini-card";
 import { PerformerFilterButtons } from "@/ui/performer-filter-buttons";
 import { errText } from "@/lib/errors";
-import { Tabs } from "@/features/discover/ui/tabs";
+import { Tabs } from "@/ui/tabs";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { SceneListView } from "@/ui/scene-list";
-import { SceneSourceSwitch } from "@/features/discover/ui/scene-source-switch";
+import { SceneSourceSwitch } from "@/features/core/scene-source-switch";
 import {
   criteriaSeeded,
   seedSceneCriteria,

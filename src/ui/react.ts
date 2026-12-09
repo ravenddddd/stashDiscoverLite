@@ -21,6 +21,10 @@ export interface ReactLike {
     initial: T | (() => T)
   ): [T, (next: T | ((previous: T) => T)) => void];
   useRef<T>(initial: T): { current: T };
+  useReducer<S, A>(
+    reducer: (state: S, action: A) => S,
+    initial: S
+  ): [S, (action: A) => void];
   useMemo<T>(factory: () => T, deps: readonly unknown[]): T;
   useCallback<T extends (...args: never[]) => unknown>(
     callback: T,

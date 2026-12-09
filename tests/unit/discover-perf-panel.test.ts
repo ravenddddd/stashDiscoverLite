@@ -11,10 +11,10 @@ import {
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { recentCutoffDate } from "@/lib/dates";
-import { setPageActions } from "@/features/discover/context";
+import { setPageActions } from "@/features/core/context";
 import { installReactDom } from "./helpers/react-dom";
-import { pageState } from "@/features/discover/state";
-import { invalidateLocalMemos } from "@/features/discover/data/source";
+import { pageState } from "@/features/core/state";
+import { invalidateLocalMemos } from "@/features/core/data/source";
 import {
   openPerformer,
   openPerformerFilter,
@@ -30,6 +30,7 @@ const performerRow = vi.fn();
 const performerScenes = vi.fn();
 const linkedPerformers = vi.fn();
 const seedSceneCriteria = vi.fn();
+const entityNotFound = vi.fn();
 const settingsState = vi.hoisted(() => ({
   value: {} as Record<string, unknown>,
 }));
@@ -45,17 +46,23 @@ vi.mock("@/api/performers", () => ({
   performerScenes: (...args: unknown[]) => performerScenes(...args),
 }));
 
-vi.mock("@/config/plugin-settings", () => ({
-  readPluginSettings: () => Promise.resolve(settingsState.value),
-  pluginSettingsSnapshot: () => settingsState.value,
-  writePluginSetting: () => Promise.resolve(),
-  settingFlag: (value: unknown, fallback = false) => {
-    if (typeof value === "boolean") return value;
-    if (value === undefined || value === null || value === "") return fallback;
-    const text = String(value).trim().toLowerCase();
-    return text === "true" || text === "1";
-  },
-}));
+vi.mock("@/config/plugin-settings", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/config/plugin-settings")>();
+  return {
+    ...actual,
+    readPluginSettings: () => Promise.resolve(settingsState.value),
+    pluginSettingsSnapshot: () => settingsState.value,
+    writePluginSetting: () => Promise.resolve(),
+    settingFlag: (value: unknown, fallback = false) => {
+      if (typeof value === "boolean") return value;
+      if (value === undefined || value === null || value === "")
+        return fallback;
+      const text = String(value).trim().toLowerCase();
+      return text === "true" || text === "1";
+    },
+  };
+});
 
 function performerGroup() {
   return {
@@ -104,7 +111,6 @@ beforeEach(() => {
   pageState.d = { subscribed: latest };
   pageState.err = {};
   pageState.performerGroup = null;
-  pageState.performerFrom = null;
   pageState.performerTab = null;
   pageState.performerEndpoint = "https://javstash.org/graphql";
   pageState.search = "";
@@ -112,9 +118,9 @@ beforeEach(() => {
     render,
     switchView,
     ensureData: vi.fn(),
-    ensureViewData: vi.fn(),
     openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
+    entityNotFound,
     seedSceneCriteria,
     toast: vi.fn(),
     callGQL,
@@ -145,16 +151,35 @@ beforeEach(() => {
 });
 
 describe("renderPerfFilter", () => {
-  it("asks to be opened from a card when there is no group", () => {
+  it("draws nothing when the address names no performer", () => {
+    // The page redirects an address without an id to its root before this
+    // view renders; the view has nothing of its own to draw meanwhile.
     const content = renderTree(
       React.createElement(PerformerFilterView)
     ).container;
-    expect(content.textContent).toContain("Open from a performer");
+    expect(content.textContent).toBe("");
+  });
+
+  it("leaves the page when neither the library nor the source has it", async () => {
+    pageState.performerGroup = {
+      performer: { stashId: "missing", name: "", localId: "" },
+      newest: "",
+      items: [],
+    };
+    boxPerformerProfile.mockResolvedValue(null);
+    await act(async () => {
+      renderTree(React.createElement(PerformerFilterView));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await waitFor(() =>
+      expect(entityNotFound).toHaveBeenCalledWith("performer")
+    );
   });
 
   it("renders Stash's detail header and the scenes", async () => {
     pageState.performerGroup = performerGroup();
-    pageState.performerFrom = "performers";
     let content: HTMLElement | null = null;
     // The page waits for the local profile, as Stash's performer loader does.
     await act(async () => {
@@ -193,7 +218,6 @@ describe("renderPerfFilter", () => {
     // address's own id.
     const J = "https://javstash.org/graphql";
     pageState.performerGroup = performerGroup();
-    pageState.performerFrom = "performers";
     let resolveB: (value: unknown) => void = () => undefined;
     const bDetail = new Promise<unknown>((resolve) => {
       resolveB = resolve;
@@ -273,7 +297,6 @@ describe("renderPerfFilter", () => {
   it("includes unreleased works when the setting asks", async () => {
     settingsState.value = { includeUpcoming: true };
     pageState.performerGroup = performerGroup();
-    pageState.performerFrom = "performers";
     await act(async () => {
       renderTree(React.createElement(PerformerFilterView));
       await Promise.resolve();
@@ -378,7 +401,6 @@ describe("renderPerfFilter", () => {
       newest: "",
       items: [],
     };
-    pageState.performerFrom = "performers";
     pageState.performerEndpoint = "https://javstash.org/graphql";
 
     let content: HTMLElement | null = null;

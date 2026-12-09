@@ -10,6 +10,7 @@
  */
 import { callGQL } from "@/api/stash";
 import { t } from "@/lib/i18n";
+import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
 import { React } from "@/ui/react";
 import { StatePanel } from "@/ui/scene-list/state";
@@ -59,7 +60,7 @@ export function BackendMissing(): unknown {
           </Button>
           <a
             className="btn btn-secondary btn-sm"
-            href="/settings?tab=system"
+            href={appUrl("/settings?tab=system")}
             target="_blank"
             rel="noreferrer"
           >

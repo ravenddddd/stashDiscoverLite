@@ -18,12 +18,10 @@ import {
   effectiveShowOwned,
 } from "@/config/list-preferences";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
-import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { t, tn } from "@/lib/i18n";
-import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { React } from "@/ui/react";
 import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
-import { pageActions } from "@/features/discover/context";
+import { pageActions } from "@/features/core/context";
 import { setIncludeOwned } from "@/features/filter/criteria";
 import { filterFromPage } from "@/features/filter/host";
 import {
@@ -44,12 +42,11 @@ import {
   MAX_STREAM_PAGE_SIZE,
   pageSize,
   pageState as state,
-  setPageSize,
-} from "@/features/discover/state";
-import { SceneSourceSwitch } from "@/features/discover/ui/scene-source-switch";
+} from "@/features/core/state";
 import { errText } from "@/lib/errors";
 import { StatePanel } from "@/ui/scene-list/state";
 import { useSceneFilter } from "@/features/filter";
+import { SceneToolbar } from "./toolbar";
 
 /** "JavStash has N" — the window and filter counts were noise. */
 function summaryText(source: string, total: number, fetched: number): string {
@@ -92,7 +89,6 @@ export function SearchPane(props: {
   );
 
   const perPage = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
-  const choice = { key: state.sortKey, dir: state.sortDir };
   const rows = (data?.items ?? []) as unknown as SceneItem[];
   const count = data?.count ?? 0;
   const totalPages = Math.max(1, Math.ceil(count / perPage));
@@ -152,47 +148,24 @@ export function SearchPane(props: {
   });
 
   const toolbar = (
-    <FilteredToolbar
-      search={state.search}
-      onSearch={() => undefined}
-      manual
-      onSubmit={(value) => pageActions().submitSearch?.(value)}
+    <SceneToolbar
+      view="search"
       // Nothing to filter before a term has been asked.
       filterButton={state.search ? filterKit.button : undefined}
-      sortBy={choice.key}
-      sortOptions={sortOptions("search")}
-      onSortBy={(key) => {
-        const next = key as SortKey;
-        pageActions().setSort?.(next, defaultDirFor(next));
-      }}
-      onReshuffleSort={() => pageActions().setSort?.("random", choice.dir)}
-      sortDirection={choice.dir}
-      onSortDirection={(direction) =>
-        pageActions().setSort?.(choice.key, direction)
-      }
       perPage={perPage}
-      onPerPage={(size) => {
-        setPageSize(size);
-        pageActions().restartDataset?.("search");
-      }}
       zoom={list.zoom}
       onZoom={list.setZoom}
-      // The window is narrowed by the same criteria the other lists use: the
-      // release window, the reader's decisions and the library half.
-      showReleased
-      releasedOnly={released.value}
-      releasedFrozen={released.frozen}
+      status={summary}
+      manual
+      onSubmit={(value) => pageActions().submitSearch?.(value)}
+      released={released}
+      owned={owned}
+      sceneState={stateQuick}
       onReleasedOnly={(on) => pageActions().setIncludeUpcoming?.(!on)}
-      includeOwned={owned.value}
-      includeOwnedFrozen={owned.frozen}
       onIncludeOwned={(on) =>
         pageActions().setFilter?.(setIncludeOwned(filterModel, on))
       }
-      sceneState={stateQuick.value ?? undefined}
-      sceneStateFrozen={stateQuick.frozen}
       onSceneState={(next) => pageActions().setSceneState?.(next)}
-      status={summary}
-      sourceSwitch={<SceneSourceSwitch />}
     />
   );
 

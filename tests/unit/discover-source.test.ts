@@ -11,7 +11,7 @@ import {
   invalidateLocalMemos,
   loadLinkedPerformers,
   resolveSource,
-} from "@/features/discover/data/source";
+} from "@/features/core/data/source";
 
 const boxes = [
   { name: "StashDB", endpoint: "https://stashdb.org/graphql" },

@@ -21,8 +21,8 @@ import {
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { React } from "@/ui/react";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
-import { pageActions } from "@/features/discover/context";
-import { pageSize, pageState, setPageSize } from "@/features/discover/state";
+import { pageActions } from "@/features/core/context";
+import { pageSize, pageState, setPageSize } from "@/features/core/state";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { setIncludeOwned } from "@/features/filter/criteria";
 import { criteriaSeeded } from "@/features/filter/scene-criteria";

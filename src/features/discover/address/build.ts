@@ -8,10 +8,12 @@ import {
   withPerformerModeParam,
   withPerformerSeedParam,
   withPerformerSortParams,
-  type PerformerSortDir,
-  type PerformerSortKey,
-  type PerformerSource,
-} from "@/features/discover/address/performer-route";
+} from "@/features/performers/route";
+import type {
+  PerformerSortDir,
+  PerformerSortKey,
+  PerformerSource,
+} from "@/config/performer-list";
 import { withSearchParam } from "@/config/search";
 import {
   defaultSortFor,
@@ -23,7 +25,7 @@ import {
 import { DISCOVER_PATH } from "@/constants";
 import { withCriteriaParams } from "@/features/filter/host";
 import { appUrl, withPageParam, withSourceParam } from "@/lib/url";
-import { pageState as _dp } from "../state";
+import { pageState as _dp } from "@/features/core/state";
 import {
   ENTITY_KINDS,
   ENTITY_ROUTES,
@@ -97,7 +99,9 @@ function entityPath(
 export function viewPath(state: AddressState, view: string): string {
   for (const kind of ENTITY_KINDS) {
     if (ENTITY_ROUTES[kind].view === view) {
-      return entityPath(state, kind) ?? `${DISCOVER_PATH}/performers`;
+      // An entity page without an id is an address that names nothing; the
+      // page sends those to its root (see `entityPathWithoutId`).
+      return entityPath(state, kind) ?? DISCOVER_PATH;
     }
   }
   if (view === "scenes") {

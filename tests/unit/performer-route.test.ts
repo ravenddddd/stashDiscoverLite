@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
+import { defaultPerformerDir } from "@/config/performer-list";
 import {
-  defaultPerformerDir,
   performerSeedFromSearch,
   performerSortFromSearch,
   performerSourceFromSearch,
   withPerformerModeParam,
   withPerformerSeedParam,
   withPerformerSortParams,
-} from "@/features/discover/address/performer-route";
+} from "@/features/performers/route";
 
 describe("performerSourceFromSearch", () => {
   it("reads the three lists", () => {

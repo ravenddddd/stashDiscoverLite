@@ -8,33 +8,47 @@
  * the routes out again.
  */
 import { DISCOVER_PATH } from "@/constants";
-import { EXTRA_VIEWS, MODE_VIEWS, VIEWS } from "../views/nav";
+import { faDownload, faHouse, faPlayCircle, faUser } from "@/native/stash";
+import { MODE_VIEWS, modeFromSearch } from "@/features/scenes/modes";
 
-/** The scenes tab's internal views, re-exported so the sets below share them. */
-export { MODE_VIEWS };
+/** The scenes tab's mode table and its URL codec, shared with the sets below. */
+export { MODE_VIEWS, modeFromSearch, modeParam } from "@/features/scenes/modes";
 
-/** The scenes tab's URL modes, and the internal views they name. */
-const MODE_NAMES: Record<string, string> = {
-  subscribed: "subscribed",
-  newest: "newest",
-  trending: "trending",
-  cached: "cached",
-  search: "search",
-};
-
-/** `?mode=subscribed|newest|trending` -> the internal view; default subscribed. */
-export function modeFromSearch(search: string): string {
-  const match = /[?&]mode=([a-z]+)/i.exec(search || "");
-  const mode = match ? String(match[1]).toLowerCase() : "";
-  return MODE_NAMES[mode] || "subscribed";
+/** One entry of the page's tab row. */
+export interface NavView {
+  id: string;
+  /** A Font Awesome definition, rendered with `Icon`. */
+  icon: unknown;
+  /** A catalog key, formatted by the chrome at render time. */
+  label: string;
 }
 
-/** The internal view as the address names it. */
-export function modeParam(view: string): string {
-  if (view === "trending" || view === "cached" || view === "search") {
-    return view;
-  }
-  return view === "newest" ? "newest" : "subscribed";
+/** The page's tabs, in order. */
+export const VIEWS: NavView[] = [
+  { id: "overview", icon: faHouse, label: "dp.nav.overview" },
+  // One tab for the three lists (subscriptions' window, the source's newest
+  // and its ranking); the mode tabs inside pick which.
+  { id: "scenes", icon: faPlayCircle, label: "dp.nav.scenes" },
+  { id: "performers", icon: faUser, label: "dp.nav.performers" },
+  { id: "downloads", icon: faDownload, label: "dp.nav.downloads" },
+];
+
+/** Views without a tab; reached from cards, notices and the settings view. */
+export const EXTRA_VIEWS: Record<string, 1> = { settings: 1 };
+
+/**
+ * Whether a path is the Discover page or one of its views.
+ *
+ * The deployment may carry a base path (`/stash/plugins/...`), so this looks
+ * for the page's own segment rather than assuming the path starts with it. A
+ * sibling whose name merely begins the same way is not the page.
+ */
+export function isDiscoverPath(pathname: string): boolean {
+  const path = String(pathname || "");
+  const at = path.indexOf(DISCOVER_PATH);
+  if (at < 0) return false;
+  const rest = path.slice(at + DISCOVER_PATH.length);
+  return rest === "" || rest.startsWith("/");
 }
 
 /** The path's segments after the page's own route. */
@@ -102,14 +116,33 @@ export const ENTITY_ROUTES: Record<EntityKind, EntityRoute> = {
 
 export const ENTITY_KINDS = Object.keys(ENTITY_ROUTES) as EntityKind[];
 
+/** The id a split path names for one entity page, or null. */
+function entityIdFromParts(parts: string[], kind: EntityKind): string | null {
+  if (parts[0] !== ENTITY_ROUTES[kind].segment) return null;
+  return decode(parts[1]) || null;
+}
+
 /** `/performer/<stash id>` -> the id; null when the path names another page. */
 export function entityIdFromPath(
   pathname: string,
   kind: EntityKind
 ): string | null {
+  return entityIdFromParts(pathParts(pathname), kind);
+}
+
+/**
+ * Whether the path names an entity page without the id it needs.
+ *
+ * `/performer` (or a malformed id) names no entity: there is nothing to open,
+ * so the page shows the overview and rewrites the address to it.
+ */
+export function entityPathWithoutId(pathname: string): boolean {
   const parts = pathParts(pathname);
-  if (parts[0] !== ENTITY_ROUTES[kind].segment) return null;
-  return decode(parts[1]) || null;
+  const first = parts[0] ?? "";
+  const kind = ENTITY_KINDS.find(
+    (entry) => ENTITY_ROUTES[entry].segment === first
+  );
+  return !!kind && !entityIdFromParts(parts, kind);
 }
 
 /** `/performer/<stash id>/<tab>` -> the tab; null when the path names none. */
@@ -117,8 +150,9 @@ export function entityTabFromPath(
   pathname: string,
   kind: EntityKind
 ): string | null {
-  if (!entityIdFromPath(pathname, kind)) return null;
-  const tab = decode(pathParts(pathname)[2]);
+  const parts = pathParts(pathname);
+  if (!entityIdFromParts(parts, kind)) return null;
+  const tab = decode(parts[2]);
   return ENTITY_ROUTES[kind].tabs.includes(tab) ? tab : null;
 }
 
@@ -159,10 +193,17 @@ export function endpointFromSearch(search: string): string | null {
 
 /** `/plugins/stashDiscoverLite/scenes` -> a scenes mode; the root -> `overview`. */
 export function viewFromPath(pathname: string, search = ""): string {
-  const candidate = pathParts(pathname)[0] ?? "";
-  if (candidate === "performer") return "performerFilter";
-  if (candidate === "studio") return "studioFilter";
-  if (candidate === "tag") return "tagFilter";
+  const parts = pathParts(pathname);
+  const candidate = parts[0] ?? "";
+  // An entity page needs the id it opens: a path without one names nothing.
+  const kind = ENTITY_KINDS.find(
+    (entry) => ENTITY_ROUTES[entry].segment === candidate
+  );
+  if (kind) {
+    return entityIdFromParts(parts, kind)
+      ? ENTITY_ROUTES[kind].view
+      : "overview";
+  }
   if (!candidate) return "overview";
   // The scenes tab names its mode in the query (`?mode=…`); there is no
   // second address for the lists, and an old one is just unknown now.
@@ -177,6 +218,7 @@ export function viewFromPath(pathname: string, search = ""): string {
 /** Whether the view has an address of its own. */
 export function routableView(view: string): boolean {
   return (
+    ENTITY_VIEWS.has(view) ||
     (MODE_VIEWS as readonly string[]).includes(view) ||
     !!EXTRA_VIEWS[view] ||
     VIEWS.some((entry) => entry.id === view)
@@ -224,11 +266,4 @@ export const SORT_VIEWS = new Set([...MODE_VIEWS, ...ENTITY_VIEWS]);
  * source's stored rows too (its toolbar draws the same switch), so dropping
  * the parameter there left the address describing another list.
  */
-export const SOURCE_VIEWS = new Set([
-  "subscribed",
-  "newest",
-  "trending",
-  "cached",
-  "performers",
-  "search",
-]);
+export const SOURCE_VIEWS = new Set([...PAGED_VIEWS, "performers", "search"]);
