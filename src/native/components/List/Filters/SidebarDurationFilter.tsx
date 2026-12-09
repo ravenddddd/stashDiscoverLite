@@ -11,7 +11,6 @@
  * the ported `FormattedMessage`; the inputs resync whenever the criterion's
  * bounds change, where upstream resets only when it appears.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 import { FormattedMessage, React, useDebounce } from "../../../stash";
 import { DoubleRangeInput } from "../../Shared/DoubleRangeInput";
 import {

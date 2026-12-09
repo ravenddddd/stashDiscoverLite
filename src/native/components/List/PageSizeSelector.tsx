@@ -7,7 +7,6 @@
  * Adaptations: imports from ./stash; the React namespace is used for hooks;
  * handlers are typed structurally.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 import {
   Button,
   Form,

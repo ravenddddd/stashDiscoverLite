@@ -12,7 +12,6 @@
  * height. The props are narrowed to `className`, `src` and `alt` (no
  * arbitrary `<img>` pass-through), and `PatchComponent` is dropped.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 import { tn } from "@/lib/i18n";
 import { React, Spinner } from "../../stash";
 

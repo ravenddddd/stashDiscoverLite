@@ -1,4 +1,4 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { FormControl, FormSwitch } from "@/native/stash";
 

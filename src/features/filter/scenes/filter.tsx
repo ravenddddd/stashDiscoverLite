@@ -26,7 +26,7 @@ import {
 import type { CriterionOption } from "@/native/models/list-filter/criteria/criterion";
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import { SidebarDurationFilter } from "@/native/components/List/Filters/SidebarDurationFilter";
-// biome-ignore lint/correctness/noUnusedImports: JSX needs React in scope.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React, useIntl } from "@/native/stash";
 
 /** The criteria this plugin adds to Stash's scene set, marked in the dialog. */

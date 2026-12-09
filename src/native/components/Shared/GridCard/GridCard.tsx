@@ -13,7 +13,7 @@
  * Card > Controls + .video-section.thumbnail-section > link > image + overlays,
  * then .card-section > link > title + details, then popovers — is native.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { Card, React } from "../../../stash";
 import { TruncatedText } from "../TruncatedText";
 

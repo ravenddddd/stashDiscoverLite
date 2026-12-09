@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 /**
  * The Discover page's scene card, rendered with the shared native card.
  *
@@ -9,6 +8,7 @@
  * overview module lay their cards out the same way.
  */
 import { currentRibbonKinds } from "@/config/card-ribbon";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { SceneCardHost } from "@/ui/scene-card-host";
 import { buildSceneCardView } from "@/ui/scene-card-view";

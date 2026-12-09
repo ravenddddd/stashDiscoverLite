@@ -15,7 +15,7 @@ import { SidebarBooleanFilter } from "@/native/components/List/Filters/BooleanFi
 import { SidebarAgeFilter } from "@/native/components/List/Filters/SidebarAgeFilter";
 import { SidebarOptionFilter } from "@/native/components/List/Filters/OptionFilter";
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
-// biome-ignore lint/correctness/noUnusedImports: JSX needs React in scope.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/native/stash";
 import { type FilterKit, useFilterKit } from "../kit";
 import { PerformerListFilterOptions } from "./model";

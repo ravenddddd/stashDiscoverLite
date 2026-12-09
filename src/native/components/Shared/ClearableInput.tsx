@@ -9,13 +9,13 @@
  * only one page of a list is stored). The default export is dropped; every
  * caller uses the named one.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
+import { React } from "../../stash";
 import {
   Button,
   FormControl,
   Icon,
   PatchComponent,
-  React,
   faTimes,
   useFocus,
   useIntl,

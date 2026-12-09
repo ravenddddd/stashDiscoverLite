@@ -9,14 +9,14 @@
  * short enough to wrap). The unsupported-criterion warning glyph is not
  * drawn; an unsupported chip still refuses the click.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
+import { React } from "../../stash";
 import {
   Badge,
   Button,
   faMagnifyingGlass,
   faTimes,
   Icon,
-  React,
   useIntl,
 } from "../../stash";
 import type { Criterion } from "../../models/list-filter/criteria/criterion";

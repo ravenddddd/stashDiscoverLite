@@ -6,11 +6,9 @@
  * single commit — no empty DOM between scenes, and the search panel starts
  * clean for the new scene.
  */
-import { isOwnedScene } from "@/data/scenes";
-// The classic JSX transform compiles to React.createElement; the import is
-// what puts `React` in scope, but Biome only sees it as unused.
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
+import { isOwnedScene } from "@/data/scenes";
 import { dialogSceneRef, dialogState } from "./dialog-state";
 import { SceneCarousel } from "./carousel/carousel";
 import { DialogDetails } from "./details/block";

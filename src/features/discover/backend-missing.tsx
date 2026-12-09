@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The page a reader gets when the Python half did not start.
  *

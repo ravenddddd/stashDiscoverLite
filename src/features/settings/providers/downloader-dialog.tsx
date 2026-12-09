@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The downloader's own settings: address, account and, on qBittorrent 5.2+,
  * the choice between a password and an API key.

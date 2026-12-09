@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The source an entity page (or the injected tab) reads from.
  *
@@ -14,6 +13,7 @@ import {
   DropdownMenu,
   DropdownToggle,
 } from "@/native/stash";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 

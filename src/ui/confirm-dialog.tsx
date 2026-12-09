@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The second step of a destructive settings action, in Stash's own shape.
  *
@@ -18,6 +17,7 @@ import {
   ModalTitle,
   Spinner,
 } from "@/native/stash";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
 export function ConfirmDialog(props: {

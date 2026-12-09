@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * Links from this plugin into Stash's own UI.
  *
@@ -15,6 +14,7 @@ import { STATE_FIELD } from "@/data/state-field";
 import { t } from "@/lib/i18n";
 import { stashListUrl } from "@/lib/stash-list";
 import { RouterLink } from "@/native/stash";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 import type { EntityKind, EntityState } from "./state/api";

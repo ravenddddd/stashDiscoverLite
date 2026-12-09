@@ -14,8 +14,8 @@
  *    `StashIDPill` to `StashIdPill` (the file is also where the shared
  *    `StashID` type lives).
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 import { boxWebBase } from "@/lib/box-url";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "../../stash";
 
 export type StashIdLinkType = "performers" | "scenes" | "studios" | "tags";

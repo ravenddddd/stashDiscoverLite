@@ -11,7 +11,7 @@
  * catalog carries no rating. Only `SceneCardImage` is exported; the two
  * helpers are its private parts.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "../../stash";
 
 function ScenePreview(props: { imageSlot: unknown }): unknown {

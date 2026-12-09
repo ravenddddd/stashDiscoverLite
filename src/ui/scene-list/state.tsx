@@ -8,7 +8,7 @@
  * keeps the `sdl-dp-state` hook the views and the E2E suite look for.
  */
 import { t } from "@/lib/i18n";
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { Alert, AlertHeading, Button, Icon, faWarning } from "@/native/stash";
 import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";

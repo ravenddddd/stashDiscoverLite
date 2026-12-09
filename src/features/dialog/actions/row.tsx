@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The scene dialog's action row: re-sync, search Jackett, ignore.
  *
@@ -10,6 +9,7 @@
  * button here: the same link in two places just duplicated the action.
  */
 import { isOwnedScene } from "@/data/scenes";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { dialogSceneRef, dialogState } from "../dialog-state";
 import { useDownloadLock } from "../search/use-download-lock";

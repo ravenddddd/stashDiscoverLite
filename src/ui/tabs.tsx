@@ -12,7 +12,7 @@
  * tests; the native classes carry the look.
  */
 import { Icon, Nav, NavItem } from "@/native/stash";
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
 export interface TabEntry {

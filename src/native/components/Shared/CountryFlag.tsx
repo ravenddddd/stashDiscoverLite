@@ -10,7 +10,7 @@
  * before the flag, `includeOverlay` wraps the flag in Stash's Bootstrap
  * tooltip, which shows the name.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { OverlayTrigger, React, Tooltip } from "../../stash";
 import { countryName } from "@/lib/country-options";
 

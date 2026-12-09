@@ -7,8 +7,8 @@
  * `countryName` instead of Stash's bundled table; the alpha-2-only rule is
  * native's (a longer value is printed as it is).
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 import { countryName, CountryFlag } from "./CountryFlag";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "../../stash";
 
 export function CountryLabel(props: {

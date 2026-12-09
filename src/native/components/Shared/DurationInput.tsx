@@ -9,7 +9,6 @@
  * has neither, and the field's placeholder names the accepted format;
  * `allowNegative` is not carried.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 import { secondsToTimestamp, timestampToSeconds } from "@/lib/format";
 import {
   Button,

@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 /**
  * What a finished download does: the scan that adds it to the library, and
  * the metadata the source is allowed to write once it is there.

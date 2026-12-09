@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The downloader switch row's own connection check.
  *
@@ -20,6 +19,7 @@ import { t } from "@/lib/i18n";
 import { autoFingerprint, downloaderFingerprintParts } from "./auto-check";
 import { ConnectionStatus, type ConnectionResult } from "./connection-status";
 import { useAutoCheck } from "./use-auto-check";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
 export function DownloaderStatus(props: {

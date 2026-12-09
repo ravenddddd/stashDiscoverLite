@@ -9,7 +9,7 @@
  * lets the plugin's state panel carry its `sdl-dp-state` marker on the block;
  * the `card` prop and its class are not copied.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React, Spinner, useIntl } from "../../stash";
 
 export function LoadingIndicator(props: {

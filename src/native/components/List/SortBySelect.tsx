@@ -10,7 +10,6 @@
  * page of a list is stored); an option may carry a plugin `label` instead of
  * a host message id.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 import { ClearableInput } from "../Shared/ClearableInput";
 import {
   Button,

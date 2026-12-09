@@ -9,7 +9,7 @@
  * native, the studio's logo stands in for the name when the source has one;
  * otherwise the name is the text.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "../../../stash";
 
 export function StudioOverlay(props: {

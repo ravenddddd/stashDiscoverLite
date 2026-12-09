@@ -10,7 +10,7 @@
  * so free-text entry is not offered. A host without react-select keeps a
  * plain field. The control is not rendered anywhere in the plugin today.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { FormControl, React, reactSelect } from "../../stash";
 import { CountryLabel } from "./CountryLabel";
 import { getCountries } from "@/lib/country-options";

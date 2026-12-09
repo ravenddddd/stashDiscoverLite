@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * One performer in a card's hover popover: the portrait and the name.
  *
@@ -13,6 +12,7 @@ import { t } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
 import type { EntityState } from "@/data/state-field";
 import { Badge, faCloud, faEyeSlash, faRss, Icon } from "@/native/stash";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "./react";
 import { appUrl } from "@/lib/url";
 

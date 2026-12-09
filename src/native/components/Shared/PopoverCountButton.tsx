@@ -13,8 +13,8 @@
  * and the six link types the plugin never draws are not copied; the two it
  * does draw (scene, image) are.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 import { getLocale, tn } from "@/lib/i18n";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "../../stash";
 import { appUrl } from "@/lib/url";
 import {

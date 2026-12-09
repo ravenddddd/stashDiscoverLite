@@ -12,12 +12,10 @@
  * plugin adds `entityResults` (data for the entity pickers), `renderOptionMark`
  * (a row's marker) and `hiddenTypes` (criteria the menu must not offer).
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 import {
   Button,
   faChevronDown,
   faChevronRight,
-  faFilter,
   faTimes,
   FormControl,
   Icon,

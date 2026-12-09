@@ -9,7 +9,6 @@
  * name, which is how the plugin's sidebar drew it; the inputs resync whenever
  * the criterion's bounds change, where upstream resets only when it appears.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 import {
   criterionName,
   type CriterionOption,

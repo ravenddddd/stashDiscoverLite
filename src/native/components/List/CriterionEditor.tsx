@@ -12,7 +12,7 @@
  * modifier, so the generic modifier buttons would be empty), and
  * `lodash.cloneDeep` is the criterion's `clone()`.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "../../stash";
 import type {
   Criterion,

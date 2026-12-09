@@ -5,7 +5,7 @@
  * source URL is shown directly. There is no on-render download and no swap:
  * the next load of the list picks up the local path from the catalog row.
  */
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { localImage } from "@/lib/image-cache";
 

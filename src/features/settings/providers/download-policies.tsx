@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 /**
  * The download policies: a settings row that opens the editor.
  *
@@ -16,7 +15,6 @@ import {
   profileRecord,
   providerOf,
   storedDownloadProfiles,
-  type DownloadProfile,
 } from "@/config/download-profiles";
 import { Setting } from "../fields/setting-section";
 import { useSettingsForm } from "../sections/form";

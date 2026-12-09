@@ -11,7 +11,6 @@
  * A selected null-modifier label is drawn in parentheses, which upstream does
  * not do.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 import { FormCheck, React, useIntl } from "../../../stash";
 import {
   criterionName,

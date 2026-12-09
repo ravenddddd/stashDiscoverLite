@@ -8,8 +8,6 @@
  * as plain fields. The details panel is its own copy
  * (`StudioDetailsPanel.tsx`), as upstream has it.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
-import { appUrl, discoverStudioPath, discoverTagPath } from "@/lib/url";
 import { localImage } from "@/lib/image-cache";
 import { defaultEntityImage } from "@/lib/default-image";
 import { ExpandCollapseButton } from "../Shared/CollapseButton";
@@ -17,7 +15,7 @@ import { DetailImage } from "../Shared/DetailImage";
 import { AliasList } from "../Shared/DetailsPage/AliasList";
 import { DetailTitle } from "../Shared/DetailsPage/DetailTitle";
 import { HeaderImage } from "../Shared/DetailsPage/HeaderImage";
-import { Badge, FormattedMessage, React, RouterLink } from "../../stash";
+import { React } from "../../stash";
 import { LoadingIndicator } from "../Shared/LoadingIndicator";
 import { StudioDetailsPanel, type StudioProfile } from "./StudioDetailsPanel";
 

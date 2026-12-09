@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The source switch for one entity page: the sources the entity is linked to,
  * in the settings' enabled order, with the box id each one knows it by.
@@ -9,6 +8,7 @@
  */
 import { entitySources, type EntitySource } from "@/config/source-order";
 import { boxNameForEndpoint } from "@/lib/box-name";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { SourceSwitch } from "@/ui/source-switch";
 import { useSourceBoxes } from "@/ui/use-source-boxes";

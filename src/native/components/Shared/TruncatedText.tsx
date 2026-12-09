@@ -6,7 +6,6 @@
  * Adaptations: imports from ./stash; cx replaced with a join; only the
  * block-level component is copied (the inline variant is unused here).
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 import {
   Overlay,
   PatchComponent,

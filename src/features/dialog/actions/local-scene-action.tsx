@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * "Open in Stash" from the action row.
  *
@@ -20,6 +19,7 @@ import {
   Icon,
 } from "@/native/stash";
 import { TruncatedText } from "@/native/components/Shared/TruncatedText";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import type { LocalScene } from "./local-scenes";
 

@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * Copied from Stash, ui/v2.5/src/components/Tags/TagDetails/TagDetailsPanel.tsx
  * Revision: 9e9ad972643320e737c711884f10e4285f0f3a88 (2026-10-26)
@@ -12,6 +11,7 @@
  * the copied `StashIdPill`.
  */
 import { discoverTagPath } from "@/lib/url";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React, RouterLink } from "../../stash";
 import { DetailItem } from "../Shared/DetailItem";
 import { StashIdPill, type StashID } from "../Shared/StashIdPill";

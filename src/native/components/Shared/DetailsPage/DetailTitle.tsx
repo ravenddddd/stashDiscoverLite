@@ -7,7 +7,7 @@
  * `pretitle` slot is the plugin's own (a source-only marker before the name);
  * upstream's `disambiguation` line is not copied.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "../../../stash";
 
 export function DetailTitle(props: {

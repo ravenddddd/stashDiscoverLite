@@ -7,7 +7,6 @@
  * plugin's React shim has no `FC`/`PropsWithChildren`); `ExpandCollapseButton`
  * keeps the chevrons only — its icon-override props are not carried.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 import {
   Button,
   Collapse,

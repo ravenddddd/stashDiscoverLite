@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * Which source this list reads, when it is not the one the settings put first.
  *
@@ -16,6 +15,7 @@ import { sessionSource } from "@/stores/session-source";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { SourceSwitch } from "@/ui/source-switch";
 import { useSourceBoxes } from "@/ui/use-source-boxes";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { pageActions } from "./context";
 import { pageState } from "./state";

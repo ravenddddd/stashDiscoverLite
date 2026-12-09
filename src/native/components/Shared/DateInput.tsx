@@ -10,7 +10,8 @@
  * `react-datepicker@4.10.0` Stash bundles, and its stylesheet ships with the
  * plugin beside `index.css`.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
+import { React } from "../../stash";
 import DatePicker from "react-datepicker";
 import {
   Button,
@@ -21,7 +22,6 @@ import {
   InputGroup,
   InputGroupAppend,
   PatchComponent,
-  React,
   useIntl,
 } from "../../stash";
 

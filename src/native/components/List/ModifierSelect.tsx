@@ -7,7 +7,7 @@
  * is replaced by the one class the button needs; the modifier type is the
  * local one from ./types.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { Button, FormGroup, React, useIntl } from "../../stash";
 import { ModifierCriterion } from "../../models/list-filter/criteria/criterion";
 import type { CriterionModifier } from "../../models/list-filter/types";

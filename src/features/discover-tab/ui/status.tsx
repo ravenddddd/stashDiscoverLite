@@ -17,7 +17,7 @@ import { Button, faRotate, Icon } from "@/native/stash";
 import { listNoteText } from "@/ui/list-note";
 import { useTabStore } from "../state/session";
 import { refreshTab } from "../controller";
-// biome-ignore lint/correctness/noUnusedImports: JSX uses it (classic transform)
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
 export function TabStatus(): unknown {

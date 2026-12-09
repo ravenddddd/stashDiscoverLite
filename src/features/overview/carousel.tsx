@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The overview's card carousel: Stash's front-page recommendation row.
  *
@@ -9,6 +8,7 @@
  * scene modules, performer minis for the performer ones.
  */
 import { slickSlider, SlickSlider } from "@/native/stash";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { MiniPerfCard, type MiniCardOptions } from "@/ui/mini-card";
 

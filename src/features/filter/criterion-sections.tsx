@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The sections for specific criteria.
  *
@@ -9,13 +8,14 @@
  * dialog editor is Stash's own checkbox list and its section is the generic
  * one below.
  */
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
+import { React } from "@/native/stash";
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import {
   faBox,
   faCalendarCheck,
   faCalendarXmark,
   faCloud,
-  React,
 } from "@/native/stash";
 import { STATE_LOOK } from "@/ui/state-filter-button";
 import { MultiOptionSection } from "./sections";

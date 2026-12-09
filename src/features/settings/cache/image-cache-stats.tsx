@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The image cache, as the settings page draws it: what is stored, against
  * which budget, what arrived and what was served in the last day, and how much

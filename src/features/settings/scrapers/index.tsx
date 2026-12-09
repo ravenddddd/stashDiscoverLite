@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 /**
  * The media-scraper chain: the rules in order, their media, and whether each
  * side can reach the media hosts.

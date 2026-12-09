@@ -20,7 +20,7 @@ import {
   OverlayTrigger,
   Tooltip,
 } from "@/native/stash";
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
 /** The glyph and colour each state wears, wherever the state is drawn. */

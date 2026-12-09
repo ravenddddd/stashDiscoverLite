@@ -6,7 +6,7 @@
  * Adaptations: imports React from ./stash; props are typed plainly (the
  * plugin's React shim has no `FC`).
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "../../stash";
 
 export function DoubleRangeInput(props: {

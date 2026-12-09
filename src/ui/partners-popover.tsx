@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The "who did they appear with" button on a co-star card.
  *
@@ -11,6 +10,7 @@
 import { HoverPopover } from "@/native/components/Shared/HoverPopover";
 import { Button, faUser, Icon } from "@/native/stash";
 import { PerformerTagRow } from "@/ui/performer-tag-row";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
 export interface Partner {

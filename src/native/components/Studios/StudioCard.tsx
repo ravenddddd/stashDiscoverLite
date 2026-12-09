@@ -19,10 +19,10 @@
  *    drawn in the dialog rather than a long grid, and the card takes neither
  *    `cardWidth` nor `zoomIndex` for the same reason.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 import { t } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
 import { GridCard } from "../Shared/GridCard/GridCard";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { Icon, React, faCloud, faEyeSlash, faRss, faVideo } from "../../stash";
 
 export interface StudioCardData {

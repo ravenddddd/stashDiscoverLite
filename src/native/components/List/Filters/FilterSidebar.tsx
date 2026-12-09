@@ -9,7 +9,6 @@
  * the caller's (`features/filter`), so the header only focuses the search box
  * when it opens. The Esc keybind is kept as native writes it.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 import { Button, Mousetrap, React, useFocus, useIntl } from "../../../stash";
 import type { ListFilterModel } from "../../../models/list-filter/filter";
 import { SearchTermInput } from "../SearchTermInput";

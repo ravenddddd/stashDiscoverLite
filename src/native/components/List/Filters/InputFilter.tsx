@@ -6,7 +6,7 @@
  * Adaptations: imports from ../stash and ./criterion; props are typed
  * plainly.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { FormControl, FormGroup, React } from "../../../stash";
 import type {
   CriterionValue,

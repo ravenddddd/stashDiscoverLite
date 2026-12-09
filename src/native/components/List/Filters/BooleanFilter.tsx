@@ -8,7 +8,7 @@
  * "unset". The criterion name and the section id fall back to the criterion's
  * own values because the plugin's callers do not pass them.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { FormCheck, FormattedMessage, React, useIntl } from "../../../stash";
 import {
   criterionName,

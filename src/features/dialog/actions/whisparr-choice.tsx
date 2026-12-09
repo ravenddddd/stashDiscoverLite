@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * "Push to Whisparr": the one-push overrides for a StashDB scene.
  *

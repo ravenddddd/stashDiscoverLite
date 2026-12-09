@@ -10,7 +10,6 @@
  * reworked to bind once per mount; unlike upstream the input does not reset
  * the page itself — the host's reload-first-page does.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 import { Mousetrap, React, useDebounce, useFocus, useIntl } from "../../stash";
 import { ClearableInput } from "../Shared/ClearableInput";
 import type { ListFilterModel } from "../../models/list-filter/filter";

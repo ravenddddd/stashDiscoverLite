@@ -34,7 +34,6 @@
  *  - The count row draws the scene count only: the plugin's lists never carry
  *    an image count, so upstream's image button and its words are not here.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 import { defaultEntityImage } from "@/lib/default-image";
 import { localImage } from "@/lib/image-cache";
 import { t, tn } from "@/lib/i18n";

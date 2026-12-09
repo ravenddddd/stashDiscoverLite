@@ -6,8 +6,8 @@
  * Adaptations: imports from ../stash, ../DurationInput and ./criterion;
  * props are typed plainly.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 import { DurationInput } from "../../Shared/DurationInput";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { FormGroup, React, useIntl } from "../../../stash";
 import type { ModifierCriterion } from "../../../models/list-filter/criteria/criterion";
 import type { INumberValue } from "../../../models/list-filter/types";

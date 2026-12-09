@@ -15,7 +15,6 @@
  * here by `sectionID` in `localStorage`, because the plugin root has no
  * interface storage to write.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 import { Button, faSliders, Icon, React } from "../../stash";
 import { CollapseButton } from "./CollapseButton";
 

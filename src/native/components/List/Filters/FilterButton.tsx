@@ -7,8 +7,9 @@
  * React shim has no `FC`), and the default title goes through the guarded
  * intl so it reads the host's word in both roots.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
-import { Badge, Button, faFilter, Icon, React, useIntl } from "../../../stash";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
+import { React } from "../../../stash";
+import { Badge, Button, faFilter, Icon, useIntl } from "../../../stash";
 
 export function FilterButton(props: {
   count?: number;

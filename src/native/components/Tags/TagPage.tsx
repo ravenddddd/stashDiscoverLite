@@ -7,16 +7,14 @@
  * never writes Stash's entities); the profile arrives as plain fields. The
  * details panel is its own copy (`TagDetailsPanel.tsx`), as upstream has it.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 import { defaultEntityImage } from "@/lib/default-image";
 import { localImage } from "@/lib/image-cache";
-import { discoverTagPath } from "@/lib/url";
 import { ExpandCollapseButton } from "../Shared/CollapseButton";
 import { DetailImage } from "../Shared/DetailImage";
 import { AliasList } from "../Shared/DetailsPage/AliasList";
 import { DetailTitle } from "../Shared/DetailsPage/DetailTitle";
 import { HeaderImage } from "../Shared/DetailsPage/HeaderImage";
-import { FormattedMessage, React, RouterLink } from "../../stash";
+import { React } from "../../stash";
 import { LoadingIndicator } from "../Shared/LoadingIndicator";
 import { TagDetailsPanel, type TagProfile } from "./TagDetailsPanel";
 

@@ -17,7 +17,7 @@
  * field keeps working, the calendar looks wrong — which is the cost of not
  * carrying a second copy of those rules.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React, useIntl } from "../../../stash";
 import { DateInput } from "../../Shared/DateInput";
 import type { ModifierCriterion } from "../../../models/list-filter/criteria/criterion";

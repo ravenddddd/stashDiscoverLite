@@ -5,7 +5,7 @@ import { pageActions } from "@/features/core/context";
 import { pageState as state, setPageSize } from "@/features/core/state";
 import { SceneSourceSwitch } from "@/features/core/scene-source-switch";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
 /**

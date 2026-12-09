@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 /**
  * The host around a scene card: the parts every list repeats.
  *
@@ -8,6 +7,7 @@
  * register their rows (`ui/scene-list/pager`). A surface supplies the view
  * and its open handler and nothing else.
  */
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { SceneCard } from "@/ui/scene-card";
 import type { SceneCardView } from "@/ui/scene-card-view";

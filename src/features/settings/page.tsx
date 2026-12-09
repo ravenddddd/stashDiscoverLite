@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 /**
  * The Discover page's settings, on Stash's settings layout.
  *
@@ -23,6 +22,7 @@ import { ProviderSettingsSection } from "./sections/providers";
 import { RefreshSection } from "./sections/refresh";
 import { ScanSettingsSection } from "./sections/scan";
 import { SyncSection } from "./sections/sync";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
 export function SettingsView(): unknown {

@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 /**
  * The media line and its check badges: one rule's shots/trailer row.
  *
@@ -12,6 +11,7 @@ import { ageText } from "@/lib/age";
 import { t } from "@/lib/i18n";
 import { Badge, OverlayTrigger, Tooltip } from "@/native/stash";
 import { hostnameOf, type HostVerdict } from "@/stores/scraper-network";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { checkState, routeOf, type Check, type Route } from "./state";
 import type { Kind, ShotsRoute, Target } from "./model";

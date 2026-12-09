@@ -20,7 +20,6 @@
  * glyph is drawn after the include icon, which Stash's rows do not have (the
  * plugin's valued criteria do).
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 import {
   Button,
   faCheckCircle,

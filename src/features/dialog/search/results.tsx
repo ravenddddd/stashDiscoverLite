@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * One result row: the release, its discount badge, and the copy, source-link
  * and push actions.

@@ -1,10 +1,10 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 /**
  * The tab's card list.
  *
  * The card itself is the shared `@/ui/scene-card`; this file only maps the
  * pane's entries onto it and re-exports the grid the pane renders.
  */
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { SceneCardHost } from "@/ui/scene-card-host";
 import { SceneGrid as SharedSceneGrid } from "@/ui/scene-list";

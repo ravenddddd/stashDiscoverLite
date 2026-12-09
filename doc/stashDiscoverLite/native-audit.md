@@ -4,8 +4,8 @@ Audit of every file under `src/native/` against the Stash checkout in
 `reference/stash`, revision `9e9ad972643320e737c711884f10e4285f0f3a88`
 (2026-10-26).
 
-- 57 copied files audited (the README and the two plugin modules are not
-  copies).
+- 57 copied files audited (the rules doc, `stash.ts` and `plugin-api.ts` are
+  not copies).
 - Each local file was compared with the upstream file named in its header.
 - Findings marked **verified** were re-read in both trees during this audit;
   the rest come from the file-by-file pass and should be confirmed before a
@@ -47,7 +47,7 @@ Every file under `src/native/` should satisfy all of these:
 - [ ] **No dead code or dead props**: an accepted prop must be read; a branch
       that no caller can reach is removed.
 - [ ] **Splits stay coherent**: each partial copy names the upstream file it
-      came from, and the README lists it.
+      came from, and `native.md` lists it.
 
 ## Result
 

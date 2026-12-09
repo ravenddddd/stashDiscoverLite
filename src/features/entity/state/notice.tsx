@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The note an ignored entity's page shows in place of its works.
  *
@@ -10,6 +9,7 @@
  */
 import { t } from "@/lib/i18n";
 import { Button } from "@/native/stash";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
 export function IgnoredNotice(props: { onRestore(): void }): unknown {

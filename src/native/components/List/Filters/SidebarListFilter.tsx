@@ -11,7 +11,6 @@
  * additions: the catalog knows a row's library state and can draw a valued
  * option's icon.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 import { t } from "@/lib/i18n";
 import {
   Button,

@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
 /**
  * The two optional providers: an indexer to search for download sources,
  * and a downloader to push them to.

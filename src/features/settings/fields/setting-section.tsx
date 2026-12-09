@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * Stash's settings layout pieces, shared by the settings view and the
  * statistics cards it draws below the sync panel.
@@ -9,6 +8,7 @@
  * use it for their refresh icon).
  */
 import { Card } from "@/native/stash";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
 export function SettingSection(props: {

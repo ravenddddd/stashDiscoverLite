@@ -1,10 +1,10 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The pieces the two statistics cards share, shaped the way Stash's settings
  * render them: a label/value grid inside a `setting` row, a bare bar
  * strip, and a minimal icon button in the section head.
  */
 import { Button, faRotate, Icon } from "@/native/stash";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 import { formatDate, formatNumber } from "@/lib/i18n";

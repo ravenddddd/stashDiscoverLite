@@ -5,7 +5,7 @@
  *
  * Adaptations: imports from ../../../stash; props are typed plainly.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "../../../stash";
 
 export function HeaderImage(props: { children?: unknown }): unknown {

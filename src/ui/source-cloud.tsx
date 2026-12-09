@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The cloud the plugin puts before a name that only exists on the source.
  *
@@ -7,6 +6,7 @@
  */
 import { t } from "@/lib/i18n";
 import { faCloud, Icon } from "@/native/stash";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "./react";
 
 export function SourceCloud(): unknown {

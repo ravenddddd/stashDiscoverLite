@@ -27,7 +27,7 @@ import {
   Icon,
 } from "@/native/stash";
 import { Tip } from "@/ui/tip";
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
 const GENDER_ICON = {

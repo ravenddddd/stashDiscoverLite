@@ -7,7 +7,7 @@
  * `NumberField` is a `Form.Control` with the same props, so it is used
  * directly.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter does not see.
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { FormControl, FormGroup, React, useIntl } from "../../../stash";
 import type { NumberCriterion } from "../../../models/list-filter/criteria/criterion";
 import type { INumberValue } from "../../../models/list-filter/types";

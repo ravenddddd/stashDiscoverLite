@@ -6,8 +6,9 @@
  * Adaptations: imports from ../../stash; props are typed plainly (the
  * plugin's React shim has no `FC`/`ReactNode` types).
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
-import { FormattedMessage, React } from "../../stash";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
+import { React } from "../../stash";
+import { FormattedMessage } from "../../stash";
 
 /** One labelled field in a detail group. */
 export function DetailItem(props: {

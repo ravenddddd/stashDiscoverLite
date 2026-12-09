@@ -16,7 +16,7 @@ import {
   faRotate,
   Icon,
 } from "@/native/stash";
-// biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";

@@ -1,4 +1,3 @@
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 /**
  * The search bar: the term, the kind picker, the search button and the
  * advanced panel's toggle.
@@ -16,6 +15,7 @@ import {
   faMagnifyingGlass,
   faThumbtack,
 } from "@/native/stash";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 import {

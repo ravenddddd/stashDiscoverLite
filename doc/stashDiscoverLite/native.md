@@ -1,7 +1,8 @@
 # Native Stash UI
 
-Files in this directory are **copied from Stash** so the plugin's Discover tab
-is 1:1 with Stash's own list pages. They are not written from scratch.
+The files under `src/native/` are **copied from Stash** so the plugin's
+Discover tab is 1:1 with Stash's own list pages. They are not written from
+scratch.
 
 - Upstream: https://github.com/stashapp/stash
 - Revision: `9e9ad972643320e737c711884f10e4285f0f3a88` (2026-10-26)

@@ -9,8 +9,8 @@
  * (which reproduces `TextUtils.age`, defaulting to today); gender labels come
  * from the host's intl first.
  */
-// biome-ignore-all lint/correctness/noUnusedImports: classic JSX requires React in scope, which the linter cannot see.
 import { ageAtDate } from "@/lib/performer-text";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { FormattedMessage, React } from "../../stash";
 import { CountryFlag } from "../Shared/CountryFlag";
 import { DetailItem } from "../Shared/DetailItem";
