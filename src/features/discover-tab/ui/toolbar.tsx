@@ -18,6 +18,7 @@ import {
 } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: required by the JSX transform
 import { React } from "@/ui/react";
+import { Tip } from "@/ui/tip";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { TabStatus } from "./status";
 import { SourceSwitch } from "@/ui/source-switch";
@@ -72,14 +73,15 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
         // so the menu stays up in either mode: "new releases" is the head walk
         // the TTL refresh does, and the full scan is the queued `Scan` task.
         <Dropdown className="sdl-tab-scan">
-          <DropdownToggle
-            variant="secondary"
-            id="sdl-tab-scan-toggle"
-            title={t("sdl.discoverTab.scan.title")}
-            aria-label={t("sdl.discoverTab.scan.title")}
-          >
-            <Icon icon={faRotate} />
-          </DropdownToggle>
+          <Tip label={t("sdl.discoverTab.scan.title")}>
+            <DropdownToggle
+              variant="secondary"
+              id="sdl-tab-scan-toggle"
+              aria-label={t("sdl.discoverTab.scan.title")}
+            >
+              <Icon icon={faRotate} />
+            </DropdownToggle>
+          </Tip>
           <DropdownMenu>
             <DropdownItem onClick={() => void scanLatest()}>
               {t("sdl.discoverTab.scan.latest")}
