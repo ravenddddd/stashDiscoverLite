@@ -144,7 +144,7 @@ function Table(props: {
 function MissingRow(props: { columns: number }): unknown {
   return (
     <tr>
-      <td colSpan={props.columns} className="sdl-stats-none">
+      <td colSpan={props.columns} className="sdl-stats-none text-muted">
         {t("sdl.settings.stats.state.noRows")}
       </td>
     </tr>
@@ -254,8 +254,8 @@ export function RequestStatsSection(): unknown {
         {loading ? (
           <LoadingIndicator />
         ) : (
-          <div className="sdl-stats-empty">
-            <span className="sdl-stats-none">
+          <div className="sdl-stats-empty text-muted">
+            <span className="sdl-stats-none text-muted">
               {t("sdl.settings.general.statisticsUnavailable")}
             </span>
           </div>

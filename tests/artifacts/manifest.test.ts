@@ -156,6 +156,34 @@ describe("the bundles", () => {
   });
 });
 
+describe("the stylesheet partials", () => {
+  const dir = path.join(ROOT, "src", "styles");
+  const order = [
+    ...fs
+      .readFileSync(path.join(dir, "index.css"), "utf8")
+      .matchAll(/@import\s+["']\.\/([\w-]+)\.css["']/g),
+  ].map((match) => match[1]);
+  const partials = fs
+    .readdirSync(dir)
+    .filter((file) => file.endsWith(".css") && file !== "index.css")
+    .map((file) => file.replace(/\.css$/, ""));
+
+  it("lists every partial, once, in index.css", () => {
+    // An orphan partial would never ship, and a name with no file would fail
+    // the build; both are silent without this check.
+    expect([...partials].sort()).toEqual([...order].sort());
+    expect(new Set(order).size).toBe(order.length);
+  });
+
+  it("ships them concatenated in that order", () => {
+    const shipped = fs.readFileSync(path.join(DIST, `${ID}.css`), "utf8");
+    const expected = order
+      .map((name) => fs.readFileSync(path.join(dir, `${name}.css`), "utf8"))
+      .join("\n");
+    expect(shipped).toBe(expected);
+  });
+});
+
 describe("the rename", () => {
   const files = distFiles();
 

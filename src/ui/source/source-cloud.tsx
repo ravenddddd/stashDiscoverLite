@@ -12,11 +12,11 @@ import { React } from "../react";
 export function SourceCloud(): unknown {
   return (
     <span
-      className="sdl-title-cloud"
+      className="sdl-title-mark"
       title={t("sdl.general.notInLibrary")}
       aria-label={t("sdl.general.notInLibrary")}
     >
-      <Icon icon={faCloud} />
+      <Icon className="mx-0" icon={faCloud} />
     </span>
   );
 }

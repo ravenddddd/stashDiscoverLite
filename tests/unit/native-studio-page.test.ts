@@ -76,7 +76,7 @@ describe("StudioPage", () => {
         sourceMarker: React.createElement(SourceCloud),
       })
     );
-    expect(container.querySelector(".sdl-title-cloud")).not.toBeNull();
+    expect(container.querySelector(".sdl-title-mark")).not.toBeNull();
   });
 
   it("falls back to Stash's page when the parent has no box id", () => {

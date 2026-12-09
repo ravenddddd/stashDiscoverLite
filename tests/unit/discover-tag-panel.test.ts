@@ -126,7 +126,7 @@ describe("TagFilterView", () => {
         ?.textContent
     ).toBe("about t1");
     // The record came from the source, so the name carries the cloud.
-    expect(container.querySelector(".sdl-title-cloud")).not.toBeNull();
+    expect(container.querySelector(".sdl-title-mark")).not.toBeNull();
     expect(catalogScenes).toHaveBeenCalledWith(
       expect.objectContaining({
         tag_ids: ["t1"],

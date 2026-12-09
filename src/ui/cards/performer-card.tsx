@@ -112,10 +112,7 @@ export function PerformerGrid(props: {
   const width = useCardWidth(dimension.width, zoom, PERFORMER_ZOOM_WIDTHS);
   return (
     <div
-      className={
-        "sdl-dp-grid performer" +
-        (props.zoom === undefined ? "" : " sdl-performer-grid")
-      }
+      className="sdl-performer-grid row justify-content-center"
       data-zoom={String(zoom)}
       ref={nodeRef}
     >

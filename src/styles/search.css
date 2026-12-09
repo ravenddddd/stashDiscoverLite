@@ -1,0 +1,292 @@
+/* The search panel: the bar, the advanced filters and the release table. */
+
+.sdl-search-bar {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.sdl-search-bar .clearable-input-group {
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
+  position: relative;
+}
+
+.sdl-search-bar .btn { align-self: stretch; height: auto; }
+
+.sdl-search-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid rgba(138, 155, 168, 0.25);
+  border-radius: 4px;
+}
+
+.sdl-adv-line {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.sdl-adv-line-title {
+  font-weight: 600;
+  color: inherit;
+}
+
+.sdl-adv-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* The providers line's switches: a label and the current choice. */
+.sdl-adv-provider {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sdl-adv-provider .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sdl-adv-menu .dropdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.sdl-adv-select .btn { white-space: nowrap; }
+
+.sdl-adv-select .dropdown-menu,
+.sdl-adv-menu {
+  padding: 0;
+  min-width: 14rem;
+  max-width: min(22rem, 90vw);
+}
+
+.sdl-adv-menu-search {
+  padding: 0.5rem;
+  border-bottom: 1px solid rgba(138, 155, 168, 0.25);
+}
+
+.sdl-adv-menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 16rem;
+  overflow-y: auto;
+  padding: 0.25rem;
+}
+
+.sdl-adv-select .dropdown-menu .sdl-adv-option,
+.sdl-adv-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.4;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sdl-adv-select .dropdown-menu .sdl-adv-option:hover {
+  background: rgba(138, 155, 168, 0.15);
+}
+
+.sdl-adv-option > span,
+.sdl-adv-option .form-check-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sdl-adv-option .form-check-input {
+  position: static;
+  inset: auto;
+  margin: 0;
+  float: none;
+  flex: 0 0 auto;
+}
+
+.sdl-adv-empty {
+  padding: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.sdl-adv-hint { font-size: 0.8rem; }
+
+.sdl-sort-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: inherit;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.sdl-search-kind { display: flex; }
+
+.sdl-search-kind .btn { white-space: nowrap; }
+
+/* The label and the query are two columns: the label keeps a fixed width so
+   every query starts at the same x, and the menu stops growing at 24rem —
+   a long title truncates instead of stretching the dropdown. */
+.sdl-search-kind-menu { max-width: 24rem; }
+
+.sdl-search-kind-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sdl-search-kind-label {
+  flex: 0 0 5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sdl-search-kind-q {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A kind this scene has no field for cannot be picked, but its pin still can:
+   the default belongs to the source, not to this one scene. */
+.sdl-search-kind-unavailable { opacity: 0.5; cursor: default; }
+
+/* Native's sort picker: the pin appears on the hovered row (always on touch)
+   and tilts until its kind is the default. */
+.sdl-search-kind-item .sdl-search-kind-pin {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.8rem;
+  margin-left: 0.4rem;
+  padding: 0;
+  visibility: hidden;
+}
+
+.sdl-search-kind-item:hover .sdl-search-kind-pin,
+.sdl-search-kind-item:focus-within .sdl-search-kind-pin {
+  visibility: visible;
+}
+
+.sdl-search-kind-pin .tilted { transform: rotate(45deg); }
+
+@media (pointer: coarse) {
+.sdl-search-kind-item .sdl-search-kind-pin { visibility: visible; }
+}
+
+.sdl-search-header {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 1rem 0.5rem;
+}
+
+.sdl-search-truncated {
+  font-size: 0.8rem;
+  margin: -0.25rem 0 0.5rem;
+  line-height: 1.4;
+}
+
+/* Once a search exists, its section keeps a minimum height so the dialog
+   does not collapse while the results are on their way. Before the first
+   search the section stays empty and takes no space. */
+.sdl-dialog-section[data-sdl-search]:has(.sdl-search-bar) { min-height: 24rem; }
+
+/* Jackett switched off in the settings: the panel says so where the bar was. */
+.sdl-search-off {
+  font-size: 0.85rem;
+  padding: 1rem 0;
+}
+
+.sdl-search-list {
+  overflow-x: auto;
+  container-type: inline-size;
+}
+
+/* Keep the columns at their natural widths and let the wrapper scroll
+   sideways on a phone instead of squeezing the title to one word per line. */
+.sdl-search-table {
+  width: 100%;
+  margin-bottom: 0;
+  min-width: 640px;
+}
+
+.sdl-search-table th,
+.sdl-search-table td {
+  /* Stash's theme sets .25rem .75rem on every table cell; the results table
+     is tighter so the nowrap columns leave the title more room. */
+  padding: 0.25rem 0.6rem;
+}
+
+.sdl-search-table td { vertical-align: middle; }
+
+/* Scene releases are often one dot-joined token ("The.Killing.1956…"); without
+   a break opportunity the cell's min-content is the whole name and the column
+   overflows. `anywhere` lets it wrap and also shrinks the min-content width,
+   so the max-width above holds. */
+.sdl-search-item-title { overflow-wrap: anywhere; }
+
+.sdl-search-table th { white-space: nowrap; }
+
+/* The badge has its own column; the header cell stays empty too. */
+.sdl-search-badge-cell {
+  text-align: center;
+}
+
+.sdl-search-table th.sdl-search-col-title,
+.sdl-search-table td.sdl-search-item-title {
+  /* A cap (not a floor): the title can no longer claim more than half the
+     visible width, and the remaining columns keep their share. `max-width:
+     50%` is the fallback for browsers without container query units. */
+  max-width: 50%;
+  max-width: 50cqw;
+}
+
+.sdl-search-item-indexer,
+.sdl-search-item-size,
+.sdl-search-item-seeders,
+.sdl-search-item-leechers {
+  white-space: nowrap;
+}
+
+.sdl-search-item-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.sdl-search-item-actions > * + * { margin-left: 0.25rem; }
+
+.sdl-search-badge {
+  width: 3.8em;
+  padding: 0.25em;
+  text-align: center;
+}
+
+/* Known factors get their colour inline on a continuous ramp; the unknown
+   state stays grey and outside it. */
+.sdl-search-badge.sdl-search-badge-unknown { background-color: var(--secondary); }
+
+.sdl-search-pager {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.75rem;
+}

@@ -1,0 +1,357 @@
+/* The list chrome: the toolbar line, the index and pager, the filter rows and their sidebar. */
+
+/* A list with no rows: loading and errors are Stash's own panels, and Stash
+   draws nothing for an empty list, so this class centres the sentence and any
+   actions under it. */
+.sdl-list-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 1.5rem 1rem;
+  text-align: center;
+}
+
+/* A filter switch showing a remembered value: the criterion behind it holds a
+   shape the one-value control cannot draw, and a press writes the shown value
+   back, repairing the filter. */
+
+.sdl-toggle-frozen { opacity: 0.55; }
+
+/* The performers toolbar separates its own filters from the scene filters. */
+.sdl-filter-divider {
+  width: 0;
+  height: 24px;
+  align-self: center;
+  border-left: 1px solid var(--secondary);
+  margin: 0 6px;
+}
+
+.sdl-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Native .page-count's padding ("5.25px 5px 5.25px 15px") plus Stash's own
+   ".pagination .btn.page-count { padding-right: 5px }" are tuned for the
+   the "page X of Y ⌄" label — a bare page number needs symmetric padding
+   to stay visually centered inside the button */
+.sdl-pager .pagination .btn.page-count {
+  padding-left: 10.5px;
+  padding-right: 10.5px;
+}
+
+@media (max-width: 720px) {
+/* A narrower gutter on a small screen, on both sides of the filtered
+     view too (native lists keep their 15px there as well). */
+  .sdl-dp-page .sdl-dp-head,
+  .sdl-dp-page .sdl-dp-content,
+  .sdl-dp-page .sdl-dp-content:has(> .sdl-filter-pane) {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+/* The filter pane stops reserving its 2rem: the content starts at the page
+     gutter like native's, and the toggle hangs in that 1rem instead. */
+  .sdl-dp-page .sdl-filter-pane.hide-sidebar > .sidebar + div,
+  .sdl-dp-page .sdl-filter-pane:not(.hide-sidebar) > .sidebar + div {
+    padding-left: 0;
+  }
+
+/* An open column is an overlay, not a column: it takes no width from the
+     flex row, so the list keeps its full width underneath, like native's
+     fixed sidebar. It stays inside the page (not fixed) so the plugin's own
+     header and tabs are not covered. */
+  .sdl-dp-page .sdl-filter-pane:not(.hide-sidebar) > .sidebar {
+    margin-right: -250px;
+    z-index: 100;
+  }
+
+.sdl-dp-page .sdl-filter-pane:not(.hide-sidebar) > .sidebar + div {
+    width: 100%;
+  }
+
+.sdl-dp-page
+    .sdl-filter-pane.sidebar-pane.hide-sidebar
+    .sidebar-toggle-button-container
+    .sidebar-toggle-button {
+    margin-left: -1rem;
+  }
+}
+
+/* The list's own facts, at the far right of the toolbar row.
+ *
+ * Absolutely placed, not a flex item: Stash's row centres its controls, and an
+ * auto margin would take the free space the centring wants — the whole toolbar
+ * would slide left just to carry one line of text. Taken out of flow, the row
+ * keeps its shape and this sits at its edge. */
+.sdl-list-toolbar {
+  position: relative;
+}
+
+.sdl-toolbar-status {
+  font-size: 13px;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+/* The retry beside a failed refresh sits on the same line as the sentence. */
+.sdl-toolbar-status .sdl-note-retry {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+@media (max-width: 1050px) {
+/* Once the centred controls reach the edge there is no room for it; the list
+ * it describes is still there. */
+.sdl-toolbar-status {
+    display: none;
+  }
+}
+
+.sdl-tab-footer {
+  display: flex;
+  justify-content: center;
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.sdl-pager {
+  pointer-events: auto;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 8px 0;
+}
+
+.sdl-pager .pagination.btn-group {
+  box-shadow: 0 8px 10px 2px rgb(0 0 0 / 30%);
+}
+
+/* Stash's disabled buttons are 65% opaque, which let the cards behind the
+   sticky footer show through. Keep the solid button and grey the glyph. */
+.sdl-pager .pagination .btn:disabled {
+  opacity: 1;
+  color: var(--sdl-muted);
+}
+
+.page-count-container.sdl-page-count {
+  position: relative;
+  display: inline-block;
+}
+
+.page-count-container.sdl-page-count > .dropdown-menu,
+.page-count-container.sdl-page-count > .popover {
+  position: absolute;
+  top: auto;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: 4px;
+}
+
+.page-count-container.sdl-page-count > .dropdown-menu {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+/* The subscription switch beside Stash's own name icons.
+   Drawn the way Stash draws its organized button, which sits in the same row on
+   a studio page: one `minimal` button, the on colour left to `button.minimal`,
+   and hover/focus left to it too — so the glyph brightens and takes the chip
+   on hover exactly as every other minimal button does. The one rule is the off
+   colour, written with one more class than `.organized-button.not-organized`
+   so it outranks Bootstrap's `.btn-secondary:focus` — the rule that otherwise
+   turns the glyph white the moment it is clicked — while Stash's
+   `button.minimal:hover` still outranks it.
+   The two spans the buttons are mounted into carry no styling of ours. They
+   exist because React needs a container it owns inside a row it does not, and
+   a plain span lays the button out exactly as the heart beside it: styling
+   `inline-flex` on the title row's span put the glyph a pixel and a half below
+   the heart. */
+button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
+
+/*
+ * The state section in Stash's list sidebars (features/entity/state-filter-*).
+ *
+ * The markup is Stash's own section markup, so almost nothing is styled here —
+ * only the two things that are ours. The heading carries the plugin's mark,
+ * dimmed, because the sidebar's sections look identical and nothing else says
+ * which one a plugin drew. The rows fix one Stash behaviour: `.label-group` is
+ * a flex box and `.fa-icon` may shrink when a label is long, which squeezes the
+ * plus into a sliver instead of truncating the label — the same rule Stash's
+ * own rows rely on (`flex-shrink: 0`) written here for our rows only, so
+ * Stash's list is not restyled.
+ */
+.sdl-filter-row .label-group .fa-icon {
+  flex-shrink: 0;
+}
+
+.sdl-filter-row a {
+  cursor: pointer;
+}
+
+.sidebar-list-filter .collapse-button .sdl-sidebar-mark {
+  margin-left: 0.35em;
+  opacity: 0.6;
+}
+
+/* The state row in Stash's bulk edit dialogs (features/entity/bulk-state).
+   The row itself is Stash's `.form-group.row` markup, so only the option line
+   needs a rule: a flex box that spaces a choice's glyph off its word, in the
+   value box and in the menu alike (react-select draws both through the same
+   option formatter). The plain-select fallback gets the column's width. */
+.sdl-option {
+  align-items: center;
+  display: flex;
+  gap: 0.45rem;
+}
+
+.sdl-bulk-state .input-control {
+  width: 100%;
+}
+
+/* The value's own glyph, in the place a flag holds in Stash's language row. */
+.sdl-filter-row .sdl-filter-leading,
+.sidebar-list-filter .sdl-filter-leading {
+  margin-right: 0.35em;
+}
+
+/* The state card in Stash's "edit filters" dialog (features/entity/edit-filter-card).
+   Its rows are Stash's own `SelectableFilter` markup and classes, so nothing is
+   styled here beyond the card's own top spacing. */
+.sdl-state-card {
+  margin-top: 0.5rem;
+}
+
+/* The ✕ on the dialog's state chip. `iconSvg` builds a bare <svg> with no size
+   or fill — the tab's icon is sized by its own class — so this is the class the
+   chip needs for its glyph to be visible at all. */
+.sdl-state-chip .sdl-chip-cross {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+  vertical-align: -0.125em;
+}
+
+/* The plugin's mark beside the dialog card's title, matching the sidebar's
+   section mark: `iconSvg` builds an unsized <svg>, so the size and fill are
+   the class's job. */
+.sdl-card-mark {
+  width: 0.85em;
+  height: 0.85em;
+  fill: currentColor;
+  opacity: 0.6;
+  margin-left: 0.35em;
+  vertical-align: -0.08em;
+}
+
+.sdl-dp-content:has(> .sdl-filter-pane) {
+  padding-left: 0;
+}
+
+/* The filter sidebar, inside a plugin page.
+ *
+ * Not invented: this is Stash's own "embedded list" variant. Its stylesheet
+ * has two shapes for a filter column — the page-level one (`position: fixed`
+ * against the app chrome, `Shared/styles.scss:892`) and the one it uses when
+ * a list lives inside a details page (`Shared/styles.scss:1043`, the
+ * `.detail-body` block). A plugin page is the second kind: it sits inside
+ * Stash's content area, under the plugin's own header row and tab strip.
+ *
+ * The rules below restate the `.detail-body` block against our container, with
+ * the values it uses, minus the two it only needs because a details page
+ * carries its own header height and gutter:
+ *
+ *   .detail-body .sidebar           → position: sticky, align-self: flex-start,
+ *                                     max-height + overflow, top aligned
+ *   .detail-body .sidebar-pane
+ *     :not(.hide-sidebar) > :nth-child(2) { margin-left: 0 }
+ *   .detail-body .sidebar-pane.hide-sidebar > :nth-child(2) { padding-left: 15px }
+ *
+ * Nothing here sets a colour, a border or a width: those stay the top-level
+ * `.sidebar` rule's.
+ */
+.sdl-filter-pane {
+  align-items: flex-start;
+}
+
+/* Native carries the column down by the navbar's height
+ * (`.sidebar-pane .sidebar { margin-top: 48.75px }`), because on a native
+ * page the column starts at the viewport's top. Here the pane already begins
+ * below the page's header, so that offset would indent it a second time.
+ * Two classes, so it wins the tie with native's own selector whatever order
+ * the two stylesheets land in. */
+.sdl-filter-pane.sidebar-pane > .sidebar {
+  margin-top: 0;
+}
+
+/* The toggle hangs in the content's gutter: native pulls it 15px left, which
+ * was the gutter it had. The gutter here is 2rem, and native's own
+ * `.sidebar-pane:not(.hide-sidebar) ... { margin-left: -.5rem }` has to be
+ * beaten, hence the two state selectors rather than one. */
+.sdl-filter-pane.sidebar-pane:not(.hide-sidebar)
+  .sidebar-toggle-button-container
+  .sidebar-toggle-button,
+.sdl-filter-pane.sidebar-pane.hide-sidebar
+  .sidebar-toggle-button-container
+  .sidebar-toggle-button {
+  margin-left: -2rem;
+  /* Native pins the toggle below `$navbar-height + 0.5rem`; the measured
+   * value follows a themed or mobile bar, and keeps the button on the
+   * column's first row (the column starts at the bar's bottom and pads its
+   * content by the same 0.5rem). */
+  top: calc(var(--sdl-stick-top, 48.75px) + 0.5rem);
+}
+
+.sdl-filter-pane > .sidebar {
+  align-self: flex-start;
+  /* The column scrolls by itself, like native's. Stash's top bar is fixed
+   * (48.75px on desktop), so a sticky `top: 0` pins the column's first
+   * section under it; `--sdl-stick-top` is the bar's measured height (see
+   * features/discover/sticky.ts). Pinned below it, the column is at most the
+   * rest of the viewport tall, and its own overflow bar carries the rest —
+   * the toggle button's sticky top lands on its first row. */
+  max-height: calc(100vh - var(--sdl-stick-top, 0px));
+  overflow-y: auto;
+  position: sticky;
+  top: var(--sdl-stick-top, 0px);
+}
+
+/*
+ * Native slides the column out by its own width. That only leaves the screen
+ * when the column starts at the viewport's left edge; a plugin pane starts at
+ * the content gutter, so the same slide leaves part of the column painted over
+ * Stash's page. It is hidden and collapsed here instead: the margin takes the
+ * flex item to zero width, so the content takes the whole pane.
+ */
+.sdl-filter-pane.hide-sidebar > .sidebar {
+  margin-left: -250px;
+  position: static;
+  transition: none;
+  visibility: hidden;
+}
+
+/* The toggle button is absolutely positioned inside the content; native's
+ * content is a positioned ancestor, and this one has to be too. */
+.sdl-filter-pane > .sidebar + div {
+  padding-left: 2rem;
+  position: relative;
+}
+
+/* The column is a flex item here, so native's fixed-layout offset (the one
+ * `.sidebar-pane:not(.hide-sidebar) > :nth-child(2)` adds) is zero — exactly
+ * what native's own `.detail-body` variant says. */
+.sdl-filter-pane:not(.hide-sidebar) > .sidebar + div {
+  margin-left: 0;
+}
+
+.sdl-filter-pane.hide-sidebar > .sidebar + div {
+  padding-left: 2rem;
+  width: auto;
+}
+

@@ -5,8 +5,8 @@
  * own words and the tooltip says the same. `frozen` marks a criterion the
  * switch cannot draw (another criterion type holds a shape these options do
  * not): a press then applies the current value instead of turning it into a
- * second one. A disabled switch is wrapped in a span, because a disabled
- * Bootstrap button swallows pointer events and the tooltip would never show.
+ * second one. A disabled switch keeps its tooltip: checked on a live instance,
+ * a hovered disabled button still opens it.
  *
  * The tooltip is `ui/tip`, so a touch screen gets the `title` fallback the
  * cards already have.
@@ -37,7 +37,7 @@ export function IconToggle(props: {
   const button = (
     <Button
       variant={props.variant}
-      className={"sdl-toggle-btn" + (props.frozen ? " sdl-toggle-frozen" : "")}
+      className={props.frozen ? "sdl-toggle-frozen" : undefined}
       {...(props.dataAttr ? { [props.dataAttr]: props.dataValue ?? "" } : {})}
       aria-pressed={props.pressed}
       aria-label={props.label}
@@ -49,11 +49,7 @@ export function IconToggle(props: {
   );
   return (
     <Tip label={props.label} placement={props.placement}>
-      {props.disabled ? (
-        <span className="sdl-locked-toggle">{button}</span>
-      ) : (
-        button
-      )}
+      {button}
     </Tip>
   );
 }

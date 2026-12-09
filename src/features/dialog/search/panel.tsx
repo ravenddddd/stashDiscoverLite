@@ -248,7 +248,7 @@ export function SearchPanel(): unknown {
             ) : null}
           </>
         ) : (
-          <div className="sdl-search-off">
+          <div className="sdl-search-off text-muted">
             {t("sdl.dialog.search.indexerOff")}
           </div>
         )

@@ -29,11 +29,8 @@ export function RefreshAction(): unknown {
       aria-label={t("sdl.dialog.action.refresh")}
       onClick={refresh}
     >
-      <span
-        className="sdl-refresh-icon sdl-action-icon"
-        data-busy={refreshing ? "1" : undefined}
-      >
-        <Icon icon={faRotate} />
+      <span className="sdl-action-icon">
+        <Icon icon={faRotate} className={refreshing ? "fa-spin" : undefined} />
       </span>
       <span className="sdl-dp-btxt" data-sdl-lbl="">
         {t("sdl.dialog.action.refresh")}

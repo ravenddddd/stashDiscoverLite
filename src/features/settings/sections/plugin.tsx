@@ -14,6 +14,7 @@ import {
   defaultSceneState,
 } from "@/config/list-preferences";
 import { nextSceneState } from "@/config/scene-state";
+import { IconToggle } from "@/ui/filters/icon-toggle";
 import { STATE_LOOK } from "@/ui/filters/state-filter-button";
 import { genderLabel } from "@/config/performer-filter";
 import {
@@ -58,7 +59,6 @@ import { Select } from "./controls";
 import { useSettingsForm } from "./form";
 import { reloadDatasets } from "./shared";
 import { OverviewLayoutSetting } from "../overview/layout-dialog";
-import { Tip } from "@/ui/tip";
 import { CardRibbonSetting } from "../cards/ribbon-dialog";
 
 export function PluginSettingsSection(): unknown {
@@ -235,7 +235,7 @@ export function PluginSettingsSection(): unknown {
             >
               <Icon
                 icon={faRotate}
-                className={refreshingAll ? "spinning" : undefined}
+                className={refreshingAll ? "fa-spin" : undefined}
               />
               {t("sdl.settings.plugin.source.refresh")}
             </Button>
@@ -288,59 +288,52 @@ export function PluginSettingsSection(): unknown {
           {loaded ? (
             <span className="sdl-dp-setting-controls sdl-dp-setting-grid">
               <span className="sdl-dp-setting-pair">
-                <span className="sdl-dp-setting-state">{upcomingLabel}</span>
-                <Tip label={upcomingLabel}>
-                  <Button
-                    variant={releasedOnly ? "primary" : "secondary"}
-                    className="sdl-toggle-btn"
-                    data-sdl-released-toggle=""
-                    aria-pressed={releasedOnly}
-                    aria-label={upcomingLabel}
-                    onClick={() => {
-                      save("includeUpcoming", !includeUpcoming);
-                      reloadDatasets();
-                    }}
-                  >
-                    <Icon icon={faCalendarCheck} />
-                  </Button>
-                </Tip>
+                <span className="sdl-dp-setting-state text-muted">
+                  {upcomingLabel}
+                </span>
+                <IconToggle
+                  icon={faCalendarCheck}
+                  label={upcomingLabel}
+                  variant={releasedOnly ? "primary" : "secondary"}
+                  pressed={releasedOnly}
+                  dataAttr="data-sdl-released-toggle"
+                  onClick={() => {
+                    save("includeUpcoming", !includeUpcoming);
+                    reloadDatasets();
+                  }}
+                />
               </span>
               <span className="sdl-dp-setting-pair">
-                <span className="sdl-dp-setting-state">
+                <span className="sdl-dp-setting-state text-muted">
                   {t(`sdl.filter.scene.state.${sceneDefault}`)}
                 </span>
-                <Tip label={t(`sdl.filter.scene.state.${sceneDefault}`)}>
-                  <Button
-                    variant={STATE_LOOK[sceneDefault].variant}
-                    className="sdl-toggle-btn"
-                    data-sdl-state-toggle={sceneDefault}
-                    aria-label={t(`sdl.filter.scene.state.${sceneDefault}`)}
-                    onClick={() => {
-                      save("sceneState", nextSceneState(sceneDefault));
-                      reloadDatasets();
-                    }}
-                  >
-                    <Icon icon={STATE_LOOK[sceneDefault].icon} />
-                  </Button>
-                </Tip>
+                <IconToggle
+                  icon={STATE_LOOK[sceneDefault].icon}
+                  label={t(`sdl.filter.scene.state.${sceneDefault}`)}
+                  variant={STATE_LOOK[sceneDefault].variant}
+                  dataAttr="data-sdl-state-toggle"
+                  dataValue={sceneDefault}
+                  onClick={() => {
+                    save("sceneState", nextSceneState(sceneDefault));
+                    reloadDatasets();
+                  }}
+                />
               </span>
               <span className="sdl-dp-setting-pair">
-                <span className="sdl-dp-setting-state">{ownedLabel}</span>
-                <Tip label={ownedLabel}>
-                  <Button
-                    variant={ownedDefault ? "primary" : "secondary"}
-                    className="sdl-toggle-btn"
-                    data-sdl-owned-toggle=""
-                    aria-pressed={ownedDefault}
-                    aria-label={ownedLabel}
-                    onClick={() => {
-                      save("showOwned", !ownedDefault);
-                      reloadDatasets();
-                    }}
-                  >
-                    <Icon icon={faBox} />
-                  </Button>
-                </Tip>
+                <span className="sdl-dp-setting-state text-muted">
+                  {ownedLabel}
+                </span>
+                <IconToggle
+                  icon={faBox}
+                  label={ownedLabel}
+                  variant={ownedDefault ? "primary" : "secondary"}
+                  pressed={ownedDefault}
+                  dataAttr="data-sdl-owned-toggle"
+                  onClick={() => {
+                    save("showOwned", !ownedDefault);
+                    reloadDatasets();
+                  }}
+                />
               </span>
             </span>
           ) : null}
@@ -351,7 +344,7 @@ export function PluginSettingsSection(): unknown {
           {loaded ? (
             <span className="sdl-dp-setting-controls sdl-dp-setting-grid">
               <span className="sdl-dp-setting-pair">
-                <span className="sdl-dp-setting-state">
+                <span className="sdl-dp-setting-state text-muted">
                   {genderLabel(performerFilter.gender)}
                 </span>
                 <PerformerGenderButton
@@ -363,7 +356,7 @@ export function PluginSettingsSection(): unknown {
                 />
               </span>
               <span className="sdl-dp-setting-pair">
-                <span className="sdl-dp-setting-state">
+                <span className="sdl-dp-setting-state text-muted">
                   {inclusionLabel(
                     performerFilter.trans,
                     "sdl.filter.performer.transgender"
@@ -378,7 +371,7 @@ export function PluginSettingsSection(): unknown {
                 />
               </span>
               <span className="sdl-dp-setting-pair">
-                <span className="sdl-dp-setting-state">
+                <span className="sdl-dp-setting-state text-muted">
                   {inclusionLabel(
                     performerFilter.lib,
                     "sdl.filter.performer.owned"

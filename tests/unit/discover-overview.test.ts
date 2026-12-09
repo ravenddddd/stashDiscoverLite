@@ -123,7 +123,7 @@ describe("renderOverview", () => {
       "performer.costars",
       "performer.trending",
     ]);
-    expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
+    expect(content.querySelector(".LoadingIndicator")).not.toBeNull();
   });
 });
 

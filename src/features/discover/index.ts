@@ -73,7 +73,7 @@ export function installDiscoverPage(): void {
 
   // The page's colours inherit from Stash: text is the page's own colour and
   // every surface is that colour at low alpha (see the token block in
-  // src/styles/index.css). Nothing is measured, so a theme that only replaces
+  // src/styles/base.css). Nothing is measured, so a theme that only replaces
   // Stash's rules is followed through the rules themselves.
 
   // The actions a view may take; the functions themselves live in the shell,

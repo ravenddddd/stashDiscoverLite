@@ -50,7 +50,7 @@ export function Metric(props: {
 }): unknown {
   const tile = (
     <span className="sdl-metric">
-      <span className="sdl-metric-label">{props.label}</span>
+      <span className="sdl-metric-label text-muted">{props.label}</span>
       <span className="sdl-metric-value">{props.value}</span>
     </span>
   );
@@ -91,7 +91,7 @@ export function Bars(props: {
           );
         })}
       </span>
-      <span className="sdl-bars-labels">
+      <span className="sdl-bars-labels text-muted">
         <span>{props.from}</span>
         <span>{props.to}</span>
       </span>
@@ -109,13 +109,12 @@ export function StatsRefresh(props: {
     <Button
       variant="secondary"
       size="sm"
-      className="sdl-stats-refresh"
       disabled={props.disabled}
       onClick={props.onClick}
     >
       <Icon
         icon={faRotate}
-        className={props.disabled ? "spinning" : undefined}
+        className={props.disabled ? "fa-spin" : undefined}
       />
       <span>{props.label}</span>
     </Button>

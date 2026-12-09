@@ -111,14 +111,14 @@ export function SceneCarousel(): unknown {
       <div className="sdl-carousel" data-sdl-carousel-hero="">
         {shots === "unknown" ? (
           <div
-            className="sdl-carousel-hero-empty sdl-carousel-shots-loading"
+            className="sdl-carousel-hero-empty sdl-carousel-shots-loading text-muted"
             role="status"
           >
             <Spinner animation="border" size="sm" />
             <span>{t("sdl.dialog.carousel.fetchingShots")}</span>
           </div>
         ) : (
-          <div className="sdl-carousel-hero-empty">
+          <div className="sdl-carousel-hero-empty text-muted">
             {t("sdl.dialog.carousel.noCover")}
           </div>
         )}

@@ -127,7 +127,7 @@ export function WhisparrPushChoice(props: {
       </ModalHeader>
       <ModalBody>
         <div ref={setMenuHost} className="sdl-dialog-form">
-          <p className="sdl-dialog-hint">
+          <p className="sdl-dialog-hint text-muted">
             {t("sdl.provider.whisparr.pushHint")}
           </p>
           <div className="sdl-dialog-field">

@@ -20,8 +20,10 @@
  *    is set, worded by Stash's `media_info.performer_card.age` messages), the
  *    scene count (Stash's "N scenes" title), and the status marks: the
  *    library cloud, the followed/ignored glyphs, each inside
- *    `sdl-performer-mark`. The badge's styling is deliberately left for a
- *    later design pass.
+ *    `sdl-title-mark` and carrying Bootstrap's `mx-0`, since the title row's
+ *    gap spaces them. The badge wears Stash's `rating-banner`; its
+ *    colour comes from the plugin's `config/ribbon-colors`, applied inline,
+ *    because upstream's banner has no per-state colour of its own.
  *  - The gender icon is its own copy (`GenderIcon.tsx`), as upstream has it;
  *    it carries the same `tip` wrapper hook.
  *  - The co-star popover arrives as `renderPartners`: a copy that imported a
@@ -42,6 +44,7 @@ import { CountryFlag } from "../Shared/CountryFlag";
 import { GridCard } from "../Shared/GridCard/GridCard";
 import { PopoverCountButton } from "../Shared/PopoverCountButton";
 import { performerScenesUrl } from "../../utils/navigation";
+import { RIBBON_COLOR } from "@/config/ribbon-colors";
 import { GenderIcon } from "./GenderIcon";
 import {
   Button,
@@ -240,10 +243,10 @@ export function PerformerCard(props: {
             {props.showSourceBadge
               ? tipped(
                   <span
-                    className="sdl-title-cloud"
+                    className="sdl-title-mark"
                     aria-label={t("sdl.general.notInLibrary")}
                   >
-                    <Icon icon={faCloud} />
+                    <Icon className="mx-0" icon={faCloud} />
                   </span>,
                   t("sdl.general.notInLibrary"),
                   props.tip
@@ -254,7 +257,7 @@ export function PerformerCard(props: {
             {props.titleState
               ? tipped(
                   <span
-                    className="sdl-title-cloud"
+                    className="sdl-title-mark"
                     aria-label={t(
                       props.titleState === "subscribed"
                         ? "sdl.subscription.subscribed"
@@ -262,6 +265,7 @@ export function PerformerCard(props: {
                     )}
                   >
                     <Icon
+                      className="mx-0"
                       icon={
                         props.titleState === "subscribed" ? faRss : faEyeSlash
                       }
@@ -286,7 +290,9 @@ export function PerformerCard(props: {
               // with; only the colour is ours, since no native class names
               // this state.
               <div
-                className={`rating-banner sdl-card-ribbon sdl-card-ribbon-${props.badgeTone ?? "new"}`}
+                className="rating-banner sdl-card-ribbon"
+                data-sdl-ribbon={props.badgeTone ?? "new"}
+                style={{ background: RIBBON_COLOR[props.badgeTone ?? "new"] }}
               >
                 {props.badge}
               </div>
@@ -307,7 +313,7 @@ export function PerformerCard(props: {
         }
         details={
           props.sub ? (
-            <div className="sdl-performer-sub">{props.sub}</div>
+            <div className="text-truncate text-muted">{props.sub}</div>
           ) : age ? (
             <div className="performer-card__age">
               {tn(

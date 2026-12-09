@@ -169,7 +169,7 @@ function Count(props: {
         </Tooltip>
       }
     >
-      <span className="sdl-source-count">
+      <span className="sdl-source-count text-muted">
         <Icon icon={props.icon} />
         <a
           className="sdl-source-count-sub"
@@ -265,7 +265,7 @@ export function SourceOrderList(props: {
 
   if (!list.length) {
     return (
-      <div className="sdl-source-empty">
+      <div className="sdl-source-empty text-muted">
         {t("sdl.settings.plugin.source.empty")}
       </div>
     );
@@ -339,7 +339,9 @@ export function SourceOrderList(props: {
                   </Badge>
                 ) : null}
               </span>
-              <span className="sdl-source-endpoint">{entry.endpoint}</span>
+              <span className="sdl-source-endpoint text-muted">
+                {entry.endpoint}
+              </span>
             </span>
             <span className="sdl-source-counts">
               <Count

@@ -73,7 +73,7 @@ describe("the tab of an ignored entity", () => {
     const view = render(React.createElement(TabPane));
 
     await waitFor(() => {
-      expect(view.container.querySelector(".sdl-source-hint")).not.toBeNull();
+      expect(view.container.querySelector(".sdl-empty-note")).not.toBeNull();
     });
     expect(view.getByText("Ignored")).toBeTruthy();
     expect(view.getByText("Restore")).toBeTruthy();
@@ -85,7 +85,7 @@ describe("the tab of an ignored entity", () => {
 
     // The read lands after the first paint; wait for it before deciding.
     await waitFor(() => expect(api.state).toBe("subscribed"));
-    expect(view.container.querySelector(".sdl-source-hint")).toBeNull();
+    expect(view.container.querySelector(".sdl-empty-note")).toBeNull();
   });
 
   it("restores through the same write the buttons make, then shows the list", async () => {
@@ -99,7 +99,7 @@ describe("the tab of an ignored entity", () => {
 
     await waitFor(() => {
       expect(api.writes).toEqual([["performer", "1", null]]);
-      expect(view.container.querySelector(".sdl-source-hint")).toBeNull();
+      expect(view.container.querySelector(".sdl-empty-note")).toBeNull();
     });
   });
 });

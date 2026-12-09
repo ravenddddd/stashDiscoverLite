@@ -264,7 +264,9 @@ describe("renderPerformers", () => {
     };
     const content = renderTree(React.createElement(PerformersView)).container;
     // An empty list is drawn as an empty grid, the way Stash draws its own.
-    expect(content.querySelector(".sdl-dp-state")).toBeNull();
+    expect(
+      content.querySelector(".LoadingIndicator, .ErrorMessage, .sdl-list-empty")
+    ).toBeNull();
     expect(content.querySelectorAll(".performer-card")).toHaveLength(0);
   });
 
@@ -349,7 +351,7 @@ describe("renderPerformers", () => {
     pageState.performerSource = "hot";
     pageState.d = {};
     const content = renderTree(React.createElement(PerformersView)).container;
-    expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
+    expect(content.querySelector(".LoadingIndicator")).not.toBeNull();
   });
 
   it("keeps the sidebar shell mounted while a filter read runs", () => {

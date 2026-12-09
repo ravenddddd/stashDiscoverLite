@@ -13,7 +13,7 @@
  *    page), the same way the performer card opens its page;
  *  - a studio without a logo shows the same video glyph Stash's default studio
  *    image carries, not a letter;
- *  - the source-only cloud and the followed/ignored marks (`sdl-title-cloud`,
+ *  - the source-only cloud and the followed/ignored marks (`sdl-title-mark`,
  *    in the title row) and the `sdl-studio-card`/`sdl-studio-fallback` hooks
  *    are the plugin's additions; the image is not lazy, since the card is
  *    drawn in the dialog rather than a long grid, and the card takes neither
@@ -61,20 +61,21 @@ export function StudioCard(props: {
         <>
           {props.sourceOnly ? (
             <span
-              className="sdl-title-cloud"
+              className="sdl-title-mark"
               title={t("sdl.general.notInLibrary")}
               aria-label={t("sdl.general.notInLibrary")}
             >
-              <Icon icon={faCloud} />
+              <Icon className="mx-0" icon={faCloud} />
             </span>
           ) : null}
           {props.titleState ? (
             <span
-              className="sdl-title-cloud"
+              className="sdl-title-mark"
               title={stateTitle}
               aria-label={stateTitle}
             >
               <Icon
+                className="mx-0"
                 icon={props.titleState === "subscribed" ? faRss : faEyeSlash}
               />
             </span>

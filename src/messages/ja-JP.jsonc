@@ -231,7 +231,7 @@
   "sdl.filter.performer.gender.female": "女性",
   "sdl.filter.performer.gender.male": "男性",
   "sdl.filter.performer.gender.only": "{name}のみ",
-  "sdl.filter.performer.lib.locked": "このリストはライブラリ内の出演者そのものです",
+  "sdl.filter.performer.lib.locked": "ライブラリの出演者のみが含まれます。",
   "sdl.filter.performer.owned": "ライブラリの出演者",
   "sdl.filter.performer.transgender": "その他の性別",
   // The scenes filter's quick switches: cache, library inclusion, release

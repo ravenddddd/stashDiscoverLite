@@ -1,0 +1,99 @@
+/* The plugin's cards — scene and performer — and the marks they wear. */
+
+/* The dimmed marker before a name. The title line is a flex row with its own
+ * gap, so the wrapper carries no margin. */
+.sdl-title-mark {
+  opacity: 0.75;
+}
+
+/* The detail page's title is plain inline text, not a flex row, so the
+   marker spaces itself from the name. */
+.detail-header h2 .sdl-title-mark {
+  margin-right: 0.4rem;
+}
+
+/* The grid layout and the cards' spacing are Bootstrap's: both grids carry
+   `row justify-content-center`, as Stash's own do, and native `.card` spaces
+   every card. Cards get their width from `ui/cards/card-width`. */
+
+/* The card's badge, in Stash's corner-ribbon shape: `rating-banner` gives the
+   geometry and the typography, and the colour comes from `config/ribbon-colors`
+   as an inline style, because no native class names this state. The band's
+   width is fixed: native's width is its padding, sized for "Rating: 5", and a
+   shorter word would slide the band along the corner. The ribbon also sits
+   outside the cover's link, so it must not eat the click. */
+.sdl-card-ribbon {
+  width: 160px;
+  padding: 4px 0;
+  pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  /* The grid stops cancelling the gutter here: full-bleed cards overflowed a
+     phone, and native cards sit inside the page's own 15px. */
+  .sdl-dp-page .sdl-dp-content .sdl-scene-grid,
+  .sdl-dp-page .sdl-dp-content .sdl-performer-grid {
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
+
+/* The cutoff lines are the markup's: native `TruncatedText` writes the
+   card's `lineCount` inline, so the density block below changes only type
+   and spacing. */
+@media (max-width: 480px) {
+  .sdl-dp-page .sdl-scene-grid .card-section-title {
+    font-size: 12px;
+    line-height: 1.3;
+    margin-bottom: 2px;
+  }
+
+  .sdl-dp-page .sdl-scene-grid .scene-card__description {
+    font-size: 11px;
+    line-height: 1.35;
+    margin-top: 2px;
+  }
+
+  .sdl-dp-page .sdl-scene-grid .scene-card__date { font-size: 11px; }
+
+  .sdl-dp-page .sdl-scene-grid .card-section { padding: 6px 6px 0; }
+
+  .sdl-dp-page .sdl-scene-grid .scene-card__details { margin-bottom: 4px; }
+
+  .sdl-dp-page .sdl-scene-grid .card-popovers { gap: 4px; }
+
+  .sdl-dp-page .sdl-scene-grid .card-popovers .btn {
+    padding: 1px 5px;
+    min-height: 0;
+    height: 20px;
+    font-size: 10px;
+  }
+
+  .sdl-dp-page .sdl-scene-grid .studio-overlay {
+    top: 4px;
+    right: 4px;
+    font-size: 10.5px;
+    line-height: 1.15;
+    text-align: right;
+  }
+
+  .sdl-dp-page .sdl-scene-grid .scene-specs-overlay {
+    bottom: 4px;
+    right: 4px;
+    font-size: 10.5px;
+    line-height: 1.2;
+  }
+
+  .sdl-dp-page .sdl-scene-grid .scene-specs-overlay .overlay-duration {
+    font-size: 10.5px;
+  }
+}
+
+/* Native's card row trades the container's gutter for negative margins, so
+   the grid measures the full window and fits the same number of columns as
+   Stash's own lists. Our gutter is 2rem, so the grid cancels it. */
+.sdl-dp-page .sdl-scene-grid,
+.sdl-dp-page .sdl-performer-grid {
+  margin-left: -2rem;
+  margin-right: -2rem;
+}

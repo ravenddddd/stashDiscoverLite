@@ -39,7 +39,7 @@ export function SceneGrid(props: {
   const width = useCardWidth(dimension.width, zoom, SCENE_ZOOM_WIDTHS);
   return (
     <div
-      className={`sdl-card-grid${props.className ? ` ${props.className}` : ""}`}
+      className={`sdl-scene-grid row justify-content-center${props.className ? ` ${props.className}` : ""}`}
       data-zoom={String(zoom)}
       ref={(element: HTMLDivElement | null) => {
         nodeRef.current = element;
@@ -77,8 +77,6 @@ export function SceneListView(props: {
   approximateMarker?: "~" | "+";
   /** Tooltip and accessible label for the marker. */
   approximateTitle?: string;
-  /** A mark beside the index, for a total the page could not fully know. */
-  totalNote?: unknown;
   /** The rows this page holds, when a server-paged window can come up short. */
   rowsOnPage?: number;
   /** The pages a jump may open; "next" walks past them. */
@@ -148,19 +146,16 @@ export function SceneListView(props: {
     <>
       {props.toolbar}
       {props.tags ? <div className="sdl-filter-tags">{props.tags}</div> : null}
-      <div className="sdl-tab-index">
-        <PaginationIndex
-          loading={props.loading === true}
-          itemsPerPage={props.perPage}
-          currentPage={props.page}
-          totalItems={props.total}
-          rowCount={props.rowsOnPage}
-          totalIsApproximate={props.totalIsApproximate}
-          approximateMarker={props.approximateMarker}
-          approximateTitle={props.approximateTitle}
-        />
-        {props.totalNote}
-      </div>
+      <PaginationIndex
+        loading={props.loading === true}
+        itemsPerPage={props.perPage}
+        currentPage={props.page}
+        totalItems={props.total}
+        rowCount={props.rowsOnPage}
+        totalIsApproximate={props.totalIsApproximate}
+        approximateMarker={props.approximateMarker}
+        approximateTitle={props.approximateTitle}
+      />
       {props.notice}
       {props.error ? (
         // An error outranks a read in flight: it is the answer to the last

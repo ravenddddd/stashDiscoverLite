@@ -74,7 +74,7 @@ function MediaWorkerRow(): unknown {
       sub={t("sdl.settings.scan.worker.hint")}
     >
       <span className="sdl-dp-setting-controls">
-        <span className="sdl-dp-syncstate">
+        <span className="sdl-dp-syncstate text-muted">
           {worker?.running
             ? t("sdl.settings.general.worker.running", {
                 pid: worker.pid ?? "?",

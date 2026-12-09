@@ -1,0 +1,357 @@
+/* The scene dialog: its shell, the page arrows, the media carousel and the trailer. */
+
+/* The dialog is Stash's own: .modal/.modal-content/.modal-header/-body/-footer
+   come from the active theme, community themes included. Only what the theme
+   has no opinion about is styled here. */
+.sdl-scene-dialog .modal-dialog {
+  max-width: 860px;
+}
+
+.sdl-scene-dialog .modal-content {
+  /* The hero is full-bleed and must not square off the rounded corners. */
+  overflow: hidden;
+}
+
+.sdl-scene-dialog .modal-header {
+  align-items: center;
+}
+
+.sdl-scene-dialog .modal-title {
+  /* Stash's own dialogs put a plain span in the header; an h4 at Bootstrap's
+     1.5rem reads as a different UI. */
+  font-size: 1.2rem;
+  font-weight: 600;
+  /* The badge is centred against the title's line box, not sat on its
+     baseline, which reads high beside a taller glyph run. */
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.sdl-scene-dialog .sdl-dialog-title-text {
+  /* Truncation lives on the text's own box now that it is a flex item. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sdl-scene-dialog .modal-body {
+  /* Sections own their padding so the carousel can reach the edges. */
+  padding: 0;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.sdl-dialog-nav {
+  /* Outside the dialog, fixed so the body's scrolling cannot move it. Above
+     the dialog (1050) and its backdrop (1040). The round button matches the
+     carousel control inside. */
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1060;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.42;
+  transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+}
+
+.sdl-dialog-nav:hover:not(:disabled) {
+  opacity: 0.7;
+  background: rgba(0, 0, 0, 0.85);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.sdl-dialog-nav:disabled { opacity: 0.2; cursor: default; }
+
+@media (max-width: 480px) {
+.sdl-dialog-nav { width: 36px; height: 36px; opacity: 0.35; }
+}
+
+.sdl-carousel {
+  position: relative;
+  width: 100%;
+  background: #000;
+}
+
+/* The stage is fixed: JAV covers are 800x538 and DMM shots vary, so the frame
+   keeps its height and contains each image instead of resizing the dialog.
+   The cap stays below the dialog body's own max-height (100vh - 12rem), so the
+   whole image is visible and the details below are not pushed out of reach. */
+.sdl-carousel .carousel-inner {
+  aspect-ratio: 800 / 538;
+  max-height: min(560px, calc(100vh - 12rem));
+  max-height: min(560px, calc(100dvh - 12rem));
+  background: #000;
+}
+
+.sdl-carousel .carousel-item {
+  height: 100%;
+  background: #000;
+}
+
+.sdl-carousel-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* A screenshot slide opens Stash's lightbox; the button is the slide's whole
+   area, so the image keeps its layout. */
+.sdl-carousel-zoom {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+/* Bootstrap's controls are full-height 15%-wide strips. Keep its markup and
+   handlers, but restore the old round button at the vertical centre. */
+.sdl-carousel .carousel-control-prev,
+.sdl-carousel .carousel-control-next {
+  top: 50%;
+  bottom: auto;
+  width: 44px;
+  height: 44px;
+  margin-top: -22px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.42;
+  transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+  z-index: 5;
+}
+
+.sdl-carousel .carousel-control-prev { left: 14px; }
+
+.sdl-carousel .carousel-control-next { right: 14px; }
+
+.sdl-carousel .carousel-control-prev:hover,
+.sdl-carousel .carousel-control-next:hover {
+  opacity: 0.7;
+  background: rgba(0, 0, 0, 0.85);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.sdl-carousel .carousel-control-prev:active,
+.sdl-carousel .carousel-control-next:active {
+  opacity: 0.55;
+}
+
+.sdl-carousel .carousel-control-prev-icon,
+.sdl-carousel .carousel-control-next-icon {
+  width: 20px;
+  height: 20px;
+}
+
+/* Corner annotation when the backend found no r18 gallery; a native badge,
+   above the indicator strip (z-index 15). */
+.sdl-carousel .sdl-carousel-noshots {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 16;
+  opacity: 0.9;
+  pointer-events: none;
+  font-size: 1.2rem;
+  line-height: 1.2;
+}
+
+/* The same corner while the shots URL is being fetched: a spinner and the
+   sentence, in the no-shots badge's shape. Both labels share the base size. */
+.sdl-carousel .sdl-carousel-shots-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sdl-carousel .sdl-carousel-shots-loading .spinner-border {
+  width: 0.9em;
+  height: 0.9em;
+  border-width: 0.15em;
+}
+
+.sdl-carousel .sdl-carousel-hero-empty.sdl-carousel-shots-loading {
+  gap: 8px;
+  font-size: 14px;
+}
+
+.sdl-carousel-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.sdl-carousel-trailer {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: #000;
+  cursor: pointer;
+}
+
+.sdl-carousel-trailer .sdl-carousel-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.55;
+}
+
+/* The idle overlay, as Stash's player draws it: one large borderless play
+   glyph on the poster, no label; a failure is the only thing that writes. */
+.sdl-carousel-trailer-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fff;
+  font-size: 1.2rem;
+  pointer-events: none;
+}
+
+.sdl-carousel-trailer-play .fa-icon {
+  font-size: 8rem;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.65));
+}
+
+.sdl-carousel-trailer-note {
+  max-width: 80%;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+/* The download wait: the shared loading panel, kept inside the stage. */
+.sdl-carousel-trailer-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fff;
+  pointer-events: none;
+}
+
+.sdl-carousel-trailer-loading .LoadingIndicator {
+  padding-top: 0;
+  width: auto;
+}
+
+.sdl-carousel-trailer-loading .LoadingIndicator .spinner-border {
+  width: 5rem;
+  height: 5rem;
+}
+
+.sdl-carousel-trailer-loading .LoadingIndicator-message {
+  font-size: 1.2rem;
+  margin-top: 0.75rem;
+}
+
+.sdl-carousel-trailer-bar {
+  width: min(320px, 60%);
+  height: 6px;
+  margin-top: 2px;
+}
+
+.sdl-carousel-hero-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  aspect-ratio: 800 / 538;
+  max-height: min(560px, calc(100vh - 12rem));
+  max-height: min(560px, calc(100dvh - 12rem));
+  background: #111;
+}
+
+.sdl-dialog-section {
+  padding: 16px 20px;
+}
+
+.sdl-dialog-section:empty { display: none; }
+
+.sdl-dialog-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+  justify-content: flex-end;
+}
+
+.sdl-dialog-acts .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  /* The native footer spaces its children with margins; the row has its own gap. */
+  margin: 0;
+}
+
+.sdl-dialog-acts .sdl-refresh-btn { margin-right: auto; }
+
+/* The local-scene menu in the action row: Stash's `scene-select-*` rows need
+   room for the screenshot and the title, and Bootstrap's item defaults would
+   keep everything on one line. */
+.sdl-open-stash .dropdown-menu { min-width: 340px; }
+
+.sdl-open-stash .dropdown-item { white-space: normal; }
+
+.sdl-action-icon { display: inline-flex; align-items: center; }
+
+/* The native icon carries its own right margin; the row's gap spaces it. */
+.sdl-action-icon svg { width: 14px; height: 14px; margin: 0; }
+
+@media (max-width: 480px) {
+.sdl-carousel .carousel-inner { aspect-ratio: auto; height: 280px; max-height: calc(100dvh - 12rem); }
+
+.sdl-dialog-acts { display: grid; grid-template-columns: 1fr 1fr; }
+
+.sdl-dialog-acts .btn { justify-content: center; }
+
+.sdl-scene-dialog .modal-dialog { margin: 0; max-width: 100%; }
+}
+
+/* The ignore action in the scene dialog and the performer panel: one look. */
+.sdl-ban-btn .sdl-dp-banico { display: inline-flex; }
+
+.sdl-ban-btn .sdl-dp-banico svg { width: 13px; height: 13px; }
+
+.sdl-dialog-section { display: flex; flex-direction: column; gap: 4px; }
+
+.sdl-dialog-section-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+/* Stash's lightbox sits at 1040, under a Bootstrap dialog (1055 plus its
+   backdrop). The scene dialog opens it for its screenshots, so while that
+   dialog is open the native lightbox comes to the front. Scoped to the
+   plugin's own dialog (`sdl-dialog-metrics` rides on the body while it is
+   open), so a Stash page's own modal and lightbox keep their order. */
+body.sdl-dialog-metrics .Lightbox { z-index: 1075; }

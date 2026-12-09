@@ -25,7 +25,7 @@ afterEach(() => {
 function cards(ids: string[]): unknown {
   return React.createElement(
     "div",
-    { className: "sdl-card-grid" },
+    { className: "sdl-scene-grid" },
     ids.map((id) =>
       React.createElement("div", { key: id, className: "sdl-scene-card" }, id)
     )
@@ -66,7 +66,7 @@ describe("the list shell", () => {
     expect(view.container.querySelector(".paginationIndex")).toBeNull();
     expect(view.container.querySelector(".LoadingIndicator")).not.toBeNull();
     // The old page's rows are not left under the spinner.
-    expect(view.container.querySelector(".sdl-card-grid")).toBeNull();
+    expect(view.container.querySelector(".sdl-scene-grid")).toBeNull();
   });
 
   it("carries an approximate total to the index", () => {

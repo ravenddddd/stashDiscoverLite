@@ -41,8 +41,7 @@ test("the overview renders modules instead of a load error", async ({
   await expect(page.locator(".sdl-dp-sec").first()).toBeVisible({
     timeout: 30_000,
   });
-  const states = await page.locator(".sdl-dp-state").allInnerTexts();
-  for (const text of states) {
-    expect(text).not.toMatch(/load failed|加载失败|読み込みに失敗/i);
-  }
+  // The panels are Stash's own; a failed read is the one that draws
+  // `ErrorMessage`, so its absence means every module answered.
+  await expect(page.locator(".ErrorMessage")).toHaveCount(0);
 });

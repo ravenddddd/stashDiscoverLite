@@ -363,7 +363,7 @@ export function DownloadPoliciesDialog(props: {
               ))}
               <button
                 type="button"
-                className="sdl-dp-new"
+                className="sdl-dp-new text-muted"
                 onClick={() => {
                   const id = `p${Date.now().toString(36)}`;
                   const next: DownloadProfile = {

@@ -441,7 +441,9 @@ export function OverviewView(): unknown {
   const layout = parseOverviewLayout(settings.overviewLayout);
   if (!layout.length) {
     return (
-      <div className="sdl-dp-secs-empty">{t("sdl.overview.empty.layout")}</div>
+      <div className="sdl-dp-secs-empty text-muted">
+        {t("sdl.overview.empty.layout")}
+      </div>
     );
   }
   return (

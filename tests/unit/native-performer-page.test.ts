@@ -72,9 +72,9 @@ describe("PerformerPage", () => {
         sourceMarker: React.createElement(SourceCloud),
       })
     );
-    expect(container.querySelector(".sdl-title-cloud")).not.toBeNull();
+    expect(container.querySelector(".sdl-title-mark")).not.toBeNull();
     expect(
-      container.querySelector(".sdl-title-cloud")?.getAttribute("title")
+      container.querySelector(".sdl-title-mark")?.getAttribute("title")
     ).toBe("Not in library");
   });
 
@@ -82,7 +82,7 @@ describe("PerformerPage", () => {
     const { container } = render(
       React.createElement(PerformerPage, { profile: { name: "A" } })
     );
-    expect(container.querySelector(".sdl-title-cloud")).toBeNull();
+    expect(container.querySelector(".sdl-title-mark")).toBeNull();
   });
 
   it("uses Stash's default picture when the profile has none", () => {

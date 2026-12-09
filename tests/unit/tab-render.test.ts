@@ -279,7 +279,7 @@ describe("the derived view", () => {
 
     renderUI(React.createElement(TabPane, null));
 
-    const note = container.querySelector(".sdl-source-hint");
+    const note = container.querySelector(".sdl-empty-note");
     expect(note?.querySelector("h4")?.textContent).toBe(
       t("sdl.discoverTab.source.noLink")
     );
@@ -291,7 +291,7 @@ describe("the derived view", () => {
     // Nothing here describes a result set: no toolbar, index or grid.
     expect(container.querySelector(".filtered-list-toolbar")).toBeNull();
     expect(container.querySelector(".paginationIndex")).toBeNull();
-    expect(container.querySelector(".sdl-card-grid")).toBeNull();
+    expect(container.querySelector(".sdl-scene-grid")).toBeNull();
   });
 
   it("explains links that no enabled source carries", () => {
@@ -302,7 +302,7 @@ describe("the derived view", () => {
 
     renderUI(React.createElement(TabPane, null));
     // The action is the plugin's settings view, where a source is enabled.
-    const action = container.querySelector(".sdl-source-hint a");
+    const action = container.querySelector(".sdl-empty-note a");
     expect(action?.getAttribute("href")).toContain(
       "/plugins/stashDiscoverLite/settings"
     );
@@ -316,7 +316,7 @@ describe("the derived view", () => {
     sessionState.entityLinks = 1;
     renderUI(React.createElement(TabPane, null));
 
-    expect(container.querySelector(".sdl-source-hint")).toBeNull();
+    expect(container.querySelector(".sdl-empty-note")).toBeNull();
   });
 });
 
@@ -387,7 +387,7 @@ describe("the pane", () => {
     // Native's `PagedList` swaps its content for `LoadingIndicator`, and the
     // result index goes with it.
     expect(container.querySelector(".LoadingIndicator")).not.toBeNull();
-    expect(container.querySelector(".sdl-card-grid")).toBeNull();
+    expect(container.querySelector(".sdl-scene-grid")).toBeNull();
     expect(container.querySelector(".paginationIndex")).toBeNull();
     expect(container.querySelectorAll(".scene-card")).toHaveLength(0);
   });

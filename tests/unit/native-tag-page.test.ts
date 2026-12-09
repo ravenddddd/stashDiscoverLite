@@ -95,7 +95,7 @@ describe("TagPage", () => {
         sourceMarker: React.createElement(SourceCloud),
       })
     );
-    expect(container.querySelector(".sdl-title-cloud")).not.toBeNull();
+    expect(container.querySelector(".sdl-title-mark")).not.toBeNull();
   });
 
   it("leaves facts out when the profile has none", () => {

@@ -1,0 +1,373 @@
+/* The downloads view and the download-policy dialogs. */
+
+.sdl-dp-editor-loading {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  min-height: 0;
+}
+
+/* The downloads view: one card per ledger row, read from the plugin's own
+   ledger (the heartbeat refreshes them; the page never asks a downloader).
+   The surface (background, radius, ring) is Bootstrap's `.card`; this block
+   is the layout and the pieces, drawn from currentColor so a theme follows. */
+.sdl-dl-row {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 16px;
+  padding: 14px 16px;
+  cursor: pointer;
+}
+
+/* A fixed 16:9 cover. `min-height: 0` keeps a themed image rule from
+   stretching the flex item; the box is a link once imported, a button before. */
+.sdl-dl-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  flex: 0 0 auto;
+  width: 176px;
+  height: 99px;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  opacity: 0.95;
+}
+
+.sdl-dl-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sdl-dl-cover svg {
+  opacity: 0.45;
+}
+
+a.sdl-dl-cover,
+button.sdl-dl-cover {
+  color: inherit;
+  text-decoration: none;
+}
+
+button.sdl-dl-cover {
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* The text column: the title and chips block, then the status line. */
+.sdl-dl-main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 8px;
+}
+
+.sdl-dl-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 8px;
+}
+
+.sdl-dl-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sdl-dl-title {
+  font-weight: 600;
+  font-size: 1.2rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.sdl-dl-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sdl-dl-chip {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  white-space: nowrap;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.sdl-dl-chip-link,
+.sdl-dl-chip-link:hover,
+.sdl-dl-chip-link:focus {
+  color: inherit;
+  text-decoration: none;
+}
+
+.sdl-dl-chip-link {
+  cursor: pointer;
+}
+
+.sdl-dl-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sdl-dl-bar {
+  width: min(280px, 40vw);
+  height: 6px;
+  margin: 0;
+}
+
+.sdl-dl-speed,
+.sdl-dl-note {
+  font-size: 0.9rem;
+  opacity: 0.8;
+}
+
+.sdl-dl-tip {
+  cursor: help;
+  border-bottom: 1px dotted currentColor;
+}
+
+/* The toolbar follows the scene list's: a centred, wrapping row. */
+.sdl-dl-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.sdl-dl-search {
+  flex: 0 0 15rem;
+  width: 15rem;
+}
+
+.sdl-dl-status-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sdl-dl-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+/* Keeps the no-filter row's label on the same left edge as the dotted ones. */
+.sdl-dl-dot-spacer {
+  width: 0.5rem;
+  flex: none;
+}
+
+.sdl-dl-index {
+  margin: 2px 0 6px;
+}
+
+.sdl-dl-pager {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+/* The right side. The action column reserves three default buttons, so the
+   time sits at the same x on every row. */
+.sdl-dl-aside {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+
+.sdl-dl-time {
+  font-size: 0.9rem;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+.sdl-dl-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-width: 9.75rem;
+}
+
+@media (max-width: 640px) {
+/* Narrow screens: the cover stays beside the title block; the status line and
+   the footer each take a full row. */
+.sdl-dl-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px;
+  }
+
+.sdl-dl-cover {
+    width: 96px;
+    height: 54px;
+  }
+
+.sdl-dl-main {
+    display: contents;
+  }
+
+.sdl-dl-text {
+    flex: 1 1 0;
+  }
+
+.sdl-dl-line {
+    flex: 1 1 100%;
+  }
+
+.sdl-dl-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    font-size: 1rem;
+  }
+
+.sdl-dl-bar {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+.sdl-dl-aside {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+
+.sdl-dl-actions {
+    min-width: 0;
+  }
+}
+
+/* A state button that is still working: the spinner leads the word. */
+.sdl-push-main .spinner-border { margin-inline-end: 6px; }
+
+.sdl-push-split { display: inline-flex; }
+
+.sdl-push-split .sdl-push-main { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+.sdl-push-split .sdl-push-caret {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid rgba(0, 0, 0, 0.25);
+  padding: 0 6px;
+  line-height: 1;
+}
+
+/* The pane scrolls, not the dialog: the header and the footer stay put. */
+.sdl-download-policies .modal-body { padding: 0; }
+
+/* The path-test dialog draws no panes of its own; its note needs the
+   gutter the pane layout supplies in the main dialog. */
+.sdl-path-test .modal-body { padding: 14px; }
+
+.sdl-path-test .modal-body p { margin: 0; }
+
+.sdl-dp-hint { font-size: 12px; margin-top: 2px; }
+
+.sdl-dp-pane {
+  display: grid; grid-template-columns: 200px 1fr;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0; height: clamp(320px, 66vh, 600px); max-height: 66vh;
+  border: 1px solid var(--secondary); border-radius: 6px; overflow: hidden;
+}
+
+.sdl-dp-list {
+  background: var(--sdl-card-2);
+  border-right: 1px solid var(--secondary);
+  padding: 6px; min-height: 0; overflow-y: auto;
+}
+
+.sdl-dp-item {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 8px 10px; border: 0; border-radius: 4px; background: transparent;
+  color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+}
+
+.sdl-dp-item small { margin-left: auto; opacity: 0.6; font-size: 11.5px; }
+
+.sdl-dp-item.sdl-dp-on { background: var(--primary); color: #fff; }
+
+.sdl-dp-new {
+  margin-top: 6px; width: 100%; padding: 7px 9px; border: 0; border-radius: 4px;
+  background: transparent;
+  font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
+}
+
+/* One source of vertical rhythm: the fields are a flex column, and each field
+   is the shared dialog's label-left grid. */
+.sdl-dp-editor {
+  display: flex; flex-direction: column; gap: 16px;
+  padding: 14px 16px; min-height: 0; overflow-y: auto;
+}
+
+.sdl-dp-toggles {
+  display: grid; grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr); gap: 14px; width: 100%;
+}
+
+.sdl-dp-toggles label { display: flex; align-items: center; gap: 7px; margin: 0; }
+
+.sdl-dp-mapping { display: flex; flex-direction: column; gap: 8px; }
+
+.sdl-dp-mapping-controls {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 991.98px) {
+/* Below the dialog's large width the dialog is 500px wide, and a 200px list
+   leaves the editor too narrow for its fields; the list becomes a strip on
+   top and the editor keeps the full width. */
+.sdl-dp-pane {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: clamp(320px, 72vh, 640px);
+  }
+
+.sdl-dp-list {
+    display: flex; align-items: center; gap: 6px;
+    border-right: 0; border-bottom: 1px solid var(--secondary);
+    overflow-x: auto; overflow-y: hidden;
+  }
+
+.sdl-dp-item { width: auto; flex: 0 0 auto; white-space: nowrap; }
+
+.sdl-dp-item small { margin-left: 6px; }
+
+.sdl-dp-new {
+    margin-top: 0; width: auto; flex: 0 0 auto; white-space: nowrap;
+  }
+}
+
+.sdl-dp-preview { border: 1px solid var(--secondary); border-radius: 6px; margin-top: 12px; overflow: hidden; }
+
+.sdl-dp-preview-row { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: center; padding: 8px 12px; font-size: 12.5px; border-bottom: 1px solid var(--secondary); }
+
+.sdl-dp-preview-row:last-child { border-bottom: 0; }
+

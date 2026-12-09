@@ -221,9 +221,9 @@ describe("the details block", () => {
     expect(tiles[0]?.querySelector("img")?.getAttribute("src")).toContain(
       "/performer/42/image"
     );
-    expect(tiles[0]?.querySelector(".sdl-title-cloud")).toBeNull();
+    expect(tiles[0]?.querySelector(".sdl-title-mark")).toBeNull();
 
-    const badge = tiles[1]?.querySelector(".sdl-title-cloud");
+    const badge = tiles[1]?.querySelector(".sdl-title-mark");
     expect(badge).not.toBeNull();
     expect(badge?.getAttribute("title")).toBe("Not in library");
 

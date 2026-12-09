@@ -206,7 +206,9 @@ export function DownloadChoiceDialog(props: {
         <ModalTitle>{t("sdl.dialog.download")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        <p className="sdl-dp-hint">{t("sdl.dialog.download.hint")}</p>
+        <p className="sdl-dp-hint text-muted">
+          {t("sdl.dialog.download.hint")}
+        </p>
         <FormControl
           className="input-control"
           as="select"
@@ -226,7 +228,7 @@ export function DownloadChoiceDialog(props: {
             {previewRows(profile, spec, names, defaultPath).map(
               ([label, value]) => (
                 <div key={label} className="sdl-dp-preview-row">
-                  <span className="sdl-dp-preview-key">{label}</span>
+                  <span className="sdl-dp-preview-key text-muted">{label}</span>
                   <span className="sdl-dp-preview-value">{value}</span>
                 </div>
               )

@@ -1,11 +1,11 @@
 /**
  * The panel a list shows instead of its content: loading, error or empty.
  *
- * Copied from Stash's own panels — `LoadingIndicator` (a Bootstrap spinner
- * over a sentence) and `ErrorMessage` (a danger Alert with the warning icon) —
- * and shared by every scene list in the plugin, so the injected tab, the
- * Discover page and the entity pages cannot drift apart again. The wrapper
- * keeps the `sdl-dp-state` hook the views and the E2E suite look for.
+ * Loading and error are Stash's own panels — `LoadingIndicator` and the
+ * `ErrorMessage-container` / `ErrorMessage` pair — so they space and centre
+ * themselves exactly like a native list's. The empty state has no native
+ * counterpart (Stash draws nothing for an empty list), so it wears
+ * `sdl-list-empty`, the class the stylesheet centres.
  */
 import { t } from "@/lib/i18n";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
@@ -23,18 +23,11 @@ export function StatePanel(props: {
   children?: unknown;
 }): unknown {
   if (props.kind === "loading") {
-    // The panel is the copied native component, so a wait looks the same here
-    // as on Stash's own list pages. The wrapper keeps the hook the E2E suite
-    // looks for.
-    return (
-      <div className="sdl-dp-state">
-        <LoadingIndicator message={props.message ?? undefined} />
-      </div>
-    );
+    return <LoadingIndicator message={props.message ?? undefined} />;
   }
   if (props.kind === "error") {
     return (
-      <div className="ErrorMessage-container sdl-dp-state">
+      <div className="ErrorMessage-container">
         <Alert variant="danger" className="ErrorMessage">
           <AlertHeading className="ErrorMessage-header">
             <Icon icon={faWarning} />
@@ -59,7 +52,7 @@ export function StatePanel(props: {
     );
   }
   return (
-    <div className="sdl-dp-state">
+    <div className="sdl-list-empty">
       <div>{props.message || t("sdl.state.empty")}</div>
       {props.children ? <div>{props.children}</div> : null}
     </div>

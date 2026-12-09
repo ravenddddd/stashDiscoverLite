@@ -89,11 +89,11 @@ describe("PerformerCard's status marks", () => {
   it("draws the state by the title too, where the scene dialog's cards have no count row", () => {
     const followed = card({ inLibrary: true, titleState: "subscribed" });
     expect(
-      followed.querySelector(".sdl-title-cloud svg")?.getAttribute("data-icon")
+      followed.querySelector(".sdl-title-mark svg")?.getAttribute("data-icon")
     ).toBe("rss");
     const ignored = card({ inLibrary: true, titleState: "ignored" });
     expect(
-      ignored.querySelector(".sdl-title-cloud svg")?.getAttribute("data-icon")
+      ignored.querySelector(".sdl-title-mark svg")?.getAttribute("data-icon")
     ).toBe("eye-slash");
     // The title-only variant does not also grow a count row.
     expect(followed.querySelector(".card-popovers")).toBeNull();

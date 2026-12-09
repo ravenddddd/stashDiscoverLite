@@ -92,7 +92,7 @@ export function mediaLine(
   if (!kindEnabled || closedByRoute) {
     return (
       <span className="sdl-scraper-line" key={kind}>
-        <span className="sdl-scraper-cell sdl-scraper-kind">
+        <span className="sdl-scraper-cell sdl-scraper-kind text-muted">
           {t(`sdl.settings.scrapers.kind.${kind}`)}
         </span>
         <span className="sdl-scraper-cell">
@@ -102,7 +102,7 @@ export function mediaLine(
         </span>
         {[0, 1, 2].map((cell) => (
           <span className="sdl-scraper-cell" key={cell}>
-            <span className="sdl-scraper-none">—</span>
+            <span className="sdl-scraper-none text-muted">—</span>
           </span>
         ))}
       </span>
@@ -166,7 +166,7 @@ export function mediaLine(
 
   return (
     <span className="sdl-scraper-line" key={kind}>
-      <span className="sdl-scraper-cell sdl-scraper-kind">
+      <span className="sdl-scraper-cell sdl-scraper-kind text-muted">
         {t(`sdl.settings.scrapers.kind.${kind}`)}
       </span>
       <span className="sdl-scraper-cell">
@@ -188,7 +188,7 @@ export function mediaLine(
             testLabel={`${status} — ${testLabel}`}
           />
         ) : (
-          <span className="sdl-scraper-none">—</span>
+          <span className="sdl-scraper-none text-muted">—</span>
         )}
       </span>
       <span className="sdl-scraper-cell">
@@ -203,10 +203,12 @@ export function mediaLine(
             testLabel={`${backendStatus} — ${testLabel}`}
           />
         ) : (
-          <span className="sdl-scraper-none">—</span>
+          <span className="sdl-scraper-none text-muted">—</span>
         )}
       </span>
-      <span className="sdl-scraper-cell sdl-scraper-age">{backendAge}</span>
+      <span className="sdl-scraper-cell sdl-scraper-age text-muted">
+        {backendAge}
+      </span>
     </span>
   );
 }

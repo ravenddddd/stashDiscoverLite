@@ -1,0 +1,29 @@
+/* The Discover tab injected into a Stash entity page. */
+
+/* The glyph in the injected tab: sized like the text it sits beside, coloured
+   by the tab's own state, with the label's spacing handled here rather than
+   by Stash's `.fa-icon` margin. */
+.sdl-tab-icon {
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 0.35rem;
+  vertical-align: -0.08em;
+  fill: currentColor;
+}
+
+.sdl-tab-pane {
+  /* Native tab panes sit 7px lower (shared sidebar-toggle placeholder) and keep an
+     8px gap between the nav-tabs bottom border and the filter toolbar — without this
+     the toolbar overlaps and visually hides the 2px divider line. */
+  padding-top: 15px;
+}
+
+.sdl-tab-pane .page-size-selector {
+  min-width: 74px;
+  flex-shrink: 0;
+}
+
+.sdl-tab-pane .page-size-selector select {
+  width: 100%;
+  min-width: 64px;
+}

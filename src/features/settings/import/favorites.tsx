@@ -29,6 +29,7 @@ import {
   ModalTitle,
   Spinner,
 } from "@/native/stash";
+import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { React } from "@/ui/react";
 import { stateOf, STATE_FIELD } from "@/data/state-field";
 import {
@@ -394,10 +395,7 @@ export function ImportFavoritesDialog(props: {
             </div>
           </div>
         ) : (
-          <div className="sdl-dp-state">
-            <Spinner animation="border" role="status" />
-            <span className="sr-only">{tn("loading.generic")}</span>
-          </div>
+          <LoadingIndicator />
         )}
         {error ? <p className="text-danger">{error}</p> : null}
       </ModalBody>

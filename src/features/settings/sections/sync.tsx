@@ -228,7 +228,7 @@ export function SyncSection(): unknown {
         sub={t("sdl.settings.sync.enabled.hint")}
       >
         <span className="sdl-dp-setting-controls sdl-sync-controls">
-          <span className="sdl-dp-syncstate">
+          <span className="sdl-dp-syncstate text-muted">
             {worker?.running
               ? t("sdl.settings.general.worker.running", {
                   pid: worker.pid ?? "?",

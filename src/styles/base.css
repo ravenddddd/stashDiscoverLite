@@ -1,0 +1,47 @@
+/*
+ * The shapes and tokens every surface shares: the document's scrollbar
+ * compensation, the theme tokens, and the one class the plugin's own
+ * components hand to native markup. It comes first in the order, so nothing
+ * here may depend on a later file.
+ */
+
+/*
+ * Keep the scrollbar's gutter reserved while the scene dialog is open. The
+ * dialog puts `modal-open` on the body, which hides the scrollbar; without a
+ * reserved gutter the page widens by its width and every row reflows — the
+ * "page jumps" flicker on open and close. `scrollbar-gutter` alone does not
+ * survive `overflow: hidden`, and Bootstrap's estimate is not the width a
+ * custom-themed scrollbar takes, so the exact width is measured when the
+ * dialog opens (see `rememberScrollbarWidth`) and used here instead.
+ */
+body.sdl-dialog-metrics.modal-open {
+  padding-right: var(--sdl-scrollbar-width, 0px) !important;
+}
+
+/*
+ * The plugin's palette. `--primary` and `--secondary` are the host's own
+ * variables and are read directly; the two named values here are copies of
+ * Stash's compiled SCSS (its muted grey and its card background) because the
+ * host exposes no variable for either. Muted text wears Stash's `.text-muted`
+ * instead, so a theme can repaint it; `--sdl-muted` is left to the places a
+ * class cannot colour — the source status dot, two focus outlines, and the
+ * native pager's disabled glyphs. The `sx` tones derive from the text colour
+ * (`currentColor`): the text tone is for the small icons that should dim with
+ * the text (the carets, the grips and the overview's kind mark), the line tone
+ * for two hairlines; a theme that repaints the text moves them as well.
+ * Defined globally because settings pages and dialogs sit outside the Discover
+ * page's own wrapper.
+ */
+:root {
+  --sdl-muted: #bfccd6;
+  --sdl-card-2: #30404d;
+  --sdl-sx-text: color-mix(in srgb, currentColor 65%, transparent);
+  --sdl-sx-line: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+/* Every button the plugin renders carries this class (see native/stash.ts):
+   a translated label must not break onto two lines in a narrow column. */
+.sdl-btn {
+  white-space: nowrap;
+}
+

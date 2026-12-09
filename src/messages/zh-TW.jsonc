@@ -231,7 +231,7 @@
   "sdl.filter.performer.gender.female": "女性",
   "sdl.filter.performer.gender.male": "男性",
   "sdl.filter.performer.gender.only": "僅{name}",
-  "sdl.filter.performer.lib.locked": "這個列表本身就是庫內演員",
+  "sdl.filter.performer.lib.locked": "只包含已入庫演員。",
   "sdl.filter.performer.owned": "已入庫演員",
   "sdl.filter.performer.transgender": "其他性別",
   // The scenes filter's quick switches: cache, library inclusion, release

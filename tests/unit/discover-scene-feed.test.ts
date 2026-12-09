@@ -126,7 +126,7 @@ describe("the scene-feed view", () => {
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
-    expect(content.querySelector(".sdl-dp-state")).not.toBeNull();
+    expect(content.querySelector(".LoadingIndicator")).not.toBeNull();
     // The switch stays: only the list is loading.
     const tabs = content.querySelectorAll(".sdl-dp-modes .sdl-dp-tab");
     expect(tabs).toHaveLength(5);
@@ -148,7 +148,9 @@ describe("the scene-feed view", () => {
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
-    expect(content.querySelector(".sdl-dp-state")).toBeNull();
+    expect(
+      content.querySelector(".LoadingIndicator, .ErrorMessage, .sdl-list-empty")
+    ).toBeNull();
     expect(content.querySelector(".sdl-filter-dialog")).toBeNull();
 
     fireEvent.click(content.querySelector(".sdl-filter-button") as Element);
@@ -283,7 +285,7 @@ describe("the scene-feed view", () => {
     const settled = renderTree(
       React.createElement(SceneFeedView, { view: "trending" })
     ).container;
-    const index = settled.querySelector(".sdl-tab-index .paginationIndex");
+    const index = settled.querySelector(".paginationIndex");
     expect(index?.textContent).toContain("149+");
     expect(index?.querySelector("[title]")?.getAttribute("title")).toBe(
       "Total is approximate"
@@ -307,9 +309,9 @@ describe("the scene-feed view", () => {
     const open = renderTree(
       React.createElement(SceneFeedView, { view: "trending" })
     ).container;
-    expect(
-      open.querySelector(".sdl-tab-index .paginationIndex")?.textContent
-    ).toContain("200+");
+    expect(open.querySelector(".paginationIndex")?.textContent).toContain(
+      "200+"
+    );
 
     // The newest feed is a truncated window of a much larger source; its
     // reach is also drawn with a plus.
@@ -328,9 +330,9 @@ describe("the scene-feed view", () => {
     const latest = renderTree(
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
-    expect(
-      latest.querySelector(".sdl-tab-index .paginationIndex")?.textContent
-    ).toContain("200+");
+    expect(latest.querySelector(".paginationIndex")?.textContent).toContain(
+      "200+"
+    );
   });
 
   it("keeps a decision view to the rows the store holds", () => {

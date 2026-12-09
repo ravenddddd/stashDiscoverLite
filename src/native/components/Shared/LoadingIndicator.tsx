@@ -5,9 +5,8 @@
  *
  * The panel native lists show in place of their content while a query runs:
  * a bordered spinner over the "Loading…" sentence. Adaptations: imports from
- * ./stash; the sentence is Stash's own `loading.generic`; a `className` hook
- * lets the plugin's state panel carry its `sdl-dp-state` marker on the block;
- * the `card` prop and its class are not copied.
+ * ./stash; the sentence is Stash's own `loading.generic`; the `card` prop and
+ * its class are not copied.
  */
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React, Spinner, useIntl } from "../../stash";
@@ -17,7 +16,6 @@ export function LoadingIndicator(props: {
   message?: unknown;
   inline?: boolean;
   small?: boolean;
-  className?: string;
 }): unknown {
   const intl = useIntl();
   const text = intl.formatMessage({ id: "loading.generic" });
@@ -27,8 +25,7 @@ export function LoadingIndicator(props: {
       className={
         "LoadingIndicator" +
         (props.inline ? " inline" : "") +
-        (props.small ? " small" : "") +
-        (props.className ? ` ${props.className}` : "")
+        (props.small ? " small" : "")
       }
     >
       <Spinner

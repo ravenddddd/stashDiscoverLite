@@ -1,0 +1,214 @@
+/* The Discover page: its shell, the tab rows, the overview modules and the states. */
+
+.sdl-dp-bico { display: inline-flex; align-items: center; }
+
+.sdl-dp-bico svg { width: 13px; height: 13px; }
+
+.sdl-dp-page,
+.sdl-dp-page *,
+.sdl-dp-page *::before,
+.sdl-dp-page *::after {
+  box-sizing: border-box;
+}
+
+/* Stash renders a plugin page inside its own `<main class="main
+ * container-fluid">`, whose 15px side padding insets everything below it — a
+ * filter column could never reach the viewport edge from in there. The host's
+ * padding is removed once, for this page only, so the page can own its
+ * gutters: the head and the content pad themselves, and a view with a filter
+ * column hands its left edge to the column. Every view then starts from the
+ * same place. */
+.main.container-fluid:has(> .sdl-dp-page) {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.sdl-dp-page {
+  max-width: none;
+  margin: 0;
+  /* No side gutters: the filter column has to reach the page's edge, the way
+   * a native list page's does. The head and the content carry the gutter
+   * themselves (below), so everything that is not the column stays inset. */
+  padding: 0 0 4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  min-height: 60vh;
+}
+
+/* Stash's theme gives a hovered tab `border-bottom: 2px solid white` and no
+   border at rest, so the row is two pixels taller while the pointer is on it
+   and everything below moves. Reserving the border's space at rest leaves the
+   colour as the only change on hover.
+   Two classes, deliberately: Stash's `:hover` rule has three and must win the
+   cascade, or the reserved transparent border would swallow the hover colour
+   instead of the other way round. */
+.sdl-dp-page .nav-link {
+  border-bottom: 2px solid transparent;
+}
+
+/* The entity pages' own tab row needs the gap the scenes modes already have
+   (`.sdl-dp-modes` carries 14px). The list toolbar below it has Stash's -7px
+   top margin, which otherwise sits on the row's 2px hover underline and hides
+   it. */
+.sdl-dp-page .sdl-entity-tabs {
+  margin-bottom: 14px;
+}
+
+/* The page's own tab row: icon + label (option A of the nav mock). */
+.sdl-dp-tabs .nav-link { display: flex; align-items: center; gap: 6px; }
+
+/* The tab row sits beside the page title, not under it; the native row's
+   auto margins would otherwise stretch inside the flex head. */
+.sdl-dp-head .sdl-dp-tabs { margin: 0; flex: 0 0 auto; }
+
+.sdl-dp-tabs .nav-link .fa-icon { margin: 0; font-size: 0.9em; }
+
+/* The scenes page's mode tabs sit above its toolbar, centred. */
+.sdl-dp-modes { margin: 0 0 14px; justify-content: center; }
+
+.sdl-dp-head {
+  padding-left: 2rem;
+  padding-right: 2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap; /* §7.2: wrap on narrow screens */
+  padding-top: 0.5rem;
+}
+
+/* The list controls sit at the far right of the head row. */
+.sdl-dp-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+.sdl-dp-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.6rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.sdl-dp-title svg {
+  width: 1.15em;
+  height: 1.15em;
+  /* The heading's own colour: a hard accent ties the glyph to one palette,
+     and a theme that repaints native components does not repaint this. */
+  color: inherit;
+}
+
+.sdl-dp-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  /* Module separation — user 2026-10-25: the overview's modules need a clear gap */
+  margin-bottom: 2.1rem;
+}
+
+.sdl-dp-sec:last-child { margin-bottom: 0; }
+
+/* The module header is Stash's `.recommendation-row-head` (front page): the
+   bar, its spacing, the 1.25rem heading and the link are all that class's
+   rules. The link carries a real address now, so hover and the pointer are the
+   browser's and Stash's (`a`, `.recommendation-row-head a`); the focus ring is
+   our own, because this row is the page's only keyboard entry to the list. */
+.sdl-dp-sec-more:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.sdl-nav-item { position: relative; }
+
+@media (max-width: 720px) {
+/* The source picker keeps the title's row; the tabs take a row of their
+     own instead of wrapping the picker below them. */
+  .sdl-dp-head-tools { order: 1; }
+
+.sdl-dp-head .sdl-dp-tabs { order: 2; flex: 0 0 100%; }
+}
+
+@media (max-width: 480px) {
+.sdl-dp-head { gap: 6px; }
+}
+
+/* The page's content keeps the gutter; a filtered view hands its left edge to
+ * the column, which takes it and the content takes it back inside the pane. */
+.sdl-dp-content {
+  padding-left: 2rem;
+  padding-right: 2rem;
+}
+
+/* The cloud beside an entity that exists only on the source. It inherits the
+   row's text colour and dims, the way the card titles' cloud does, so a theme
+   that repaints text moves it too. */
+.sdl-cloud {
+  font-size: 0.75em;
+  /* Only the gap between the marker and the name is ours; the host's own
+   * `.fa-icon` margins are left exactly as they are. */
+  margin: 0 0.35rem 0 0;
+  opacity: 0.75;
+}
+
+/* A row without a cloud keeps its slot, so the names line up down the list. */
+.sdl-cloud-empty {
+  visibility: hidden;
+}
+
+/* The only page the plugin has when its Python backend did not start. */
+.sdl-backend-missing {
+  margin: 2rem auto;
+  max-width: 720px;
+  padding: 0 1rem;
+}
+
+.sdl-backend-missing-path {
+  margin-top: 0.5rem;
+}
+
+.sdl-backend-missing-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+/* The kind, as an icon: the scenes tab's play mark or the performers' person. */
+.sdl-overview-kind {
+  color: var(--sdl-sx-text);
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.sdl-overview-remove { align-items: center; display: inline-flex; }
+
+.sdl-overview-add { margin-right: auto; }
+
+/* The add menu's entries: the mark, then the name, on one line. */
+.sdl-overview-add-item {
+  align-items: center;
+  display: inline-flex;
+  gap: 8px;
+}
+
+/* The overview with every module deleted: one sentence, no headings. */
+.sdl-dp-secs-empty {
+  padding: 24px 15px;
+  text-align: center;
+}
+
+/* An empty-state note under a list, or on an entity page: centred, with no
+   surface of its own — the shape a native detail page gives an empty
+   section. */
+.sdl-empty-note {
+  padding: 48px 16px;
+  text-align: center;
+}
+
+.sdl-empty-note h4 { margin-bottom: 0.5rem; }
+
+.sdl-empty-note p { margin: 0 auto 1rem; max-width: 560px; }

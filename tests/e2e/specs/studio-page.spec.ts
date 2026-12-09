@@ -31,7 +31,7 @@ test("a studio page renders its header, tabs and works", async ({ page }) => {
   await expect(page.locator("#studio-page")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".studio-name")).toHaveText("Test Studio");
   // The studio is source-only here, so its name carries the cloud.
-  await expect(page.locator("#studio-page .sdl-title-cloud")).toHaveCount(1);
+  await expect(page.locator("#studio-page .sdl-title-mark")).toHaveCount(1);
   await expect(page.locator(".alias-head")).toHaveText("Test Alias");
   // The fixture carries no logo: Stash's default studio image stands in.
   await expect(page.locator("#studio-page img.logo")).toHaveAttribute(

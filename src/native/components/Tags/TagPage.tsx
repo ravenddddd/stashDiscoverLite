@@ -58,7 +58,7 @@ export function TagPage(props: {
       >
         <div className="detail-container">
           {props.loading ? (
-            <LoadingIndicator className="sdl-dp-state" />
+            <LoadingIndicator />
           ) : (
             <>
               <HeaderImage>

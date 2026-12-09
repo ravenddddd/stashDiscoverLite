@@ -385,12 +385,12 @@ export function ScraperChainSection(): unknown {
       <Collapse in={chainOpen}>
         <div id="sdl-scraper-chain">
           {rules === null ? null : rules.length === 0 ? (
-            <p className="sdl-source-empty">
+            <p className="sdl-source-empty text-muted">
               {t("sdl.settings.scrapers.test.empty")}
             </p>
           ) : (
             <div className="sdl-scraper-block">
-              <div className="sdl-scraper-head">
+              <div className="sdl-scraper-head text-muted">
                 <span className="sdl-scraper-head-rule">
                   {t("sdl.settings.scrapers.column.rule")}
                 </span>

@@ -10,6 +10,7 @@
  * (`ui/cards/scene-card-view.ts`) and passes its own open handler.
  */
 import { RIBBON_LABEL } from "@/config/card-ribbon";
+import { RIBBON_COLOR } from "@/config/ribbon-colors";
 import { lookupStudios } from "@/data/studio-links";
 import { appUrl, discoverStudioPath } from "@/lib/url";
 import { t } from "@/lib/i18n";
@@ -114,10 +115,11 @@ export function SceneCard(props: SceneCardProps): unknown {
         <>
           {ribbonKind ? (
             // Stash's corner ribbon, the shape its rating banner is drawn
-            // with; the kind says the word and the colour.
+            // with; the kind says the word, the colour map the paint.
             <div
-              className={`rating-banner sdl-card-ribbon sdl-card-ribbon-${ribbonKind}`}
+              className="rating-banner sdl-card-ribbon"
               data-sdl-ribbon={ribbonKind}
+              style={{ background: RIBBON_COLOR[ribbonKind] }}
             >
               {ribbonText}
             </div>

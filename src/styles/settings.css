@@ -1,0 +1,818 @@
+/* The settings page: sources, the scraper chain, sync, imports and statistics. */
+
+/* The settings page, on Stash's Settings layout (Settings/styles.scss):
+   `setting-section` > `Card` > `setting` rows. */
+.sdl-dp-settings {
+  max-width: 780px;
+  margin-inline: auto;
+  width: 100%;
+}
+
+/* Stash's global `select` rule draws the caret 2px from the right edge and
+   leaves Bootstrap's padding in place, so a long option runs into it. The
+   plugin's settings selects give the glyph room; the select grows with the
+   added padding because its width is content-sized. */
+.sdl-dp-settings select.input-control {
+  padding-right: 1.75rem;
+}
+
+/* The cache card's tab row: the card has no padding of its own, so the nav
+   carries the inset and the rows below it keep theirs. Stash's own rule is
+   `.nav-tabs { margin: auto }`, which leaves the row wherever its parent
+   puts it (centred on the page-level rows); this one is pinned to the card's
+   left edge and spans it, so the bottom border runs the full width. */
+.sdl-cache-tabs {
+  padding: 10px 15px 0;
+  margin: 0;
+  width: 100%;
+  justify-content: flex-start;
+}
+
+/* Bootstrap fills the selected tab with the body colour. Stash's own rows sit
+   on that same colour, so the fill is invisible there; this card is lighter and
+   the fill would read as a dark patch. The underline marks the tab instead. */
+.sdl-cache-tabs.nav-tabs .nav-link.active { background-color: transparent; }
+
+/* Stash's global `.tab-content` keeps a 2rem bottom gap for its own pages; in
+   this card it leaves an empty strip under the last row. */
+.sdl-cache-tabs ~ .tab-content { padding-bottom: 0; }
+
+.sdl-dp-settings .setting-section .sub-heading {
+  /* A few rows carry a second sentence on its own line (the request-limit
+     example); ordinary descriptions are unaffected. Stash's own size and
+     spacing for the heading still apply. */
+  white-space: pre-line;
+}
+
+/* The source list: Stash's setting row shape, one row per stash-box. The
+   switch is the row's native control; the grip is the only drag handle. */
+/* The source heading is a setting row with the add button where a control
+   goes: heading left, button right, both starting at the row's top. */
+.setting-section .setting.sdl-setting-block { align-items: flex-start; }
+
+.setting-section .setting.sdl-setting-block > div:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+
+.setting-section .setting.sdl-setting-block > div:last-child {
+  min-width: 0;
+  text-align: right;
+}
+
+.setting-section .setting.sdl-setting-block h3 { margin-bottom: 0.25rem; }
+
+.setting-section .setting.sdl-setting-block .sub-heading { line-height: 1.5; }
+
+.sdl-source-actions {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.sdl-source-refresh svg { margin-right: 4px; }
+
+.sdl-source-list { width: 100%; }
+
+.sdl-source-empty {
+  padding: 10px 15px 16px;
+}
+
+.sdl-source-row {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  padding: 10px 15px;
+  width: 100%;
+  /* Every row closes itself, so the list ends on a line above the add row. */
+  border-bottom: 1px solid #000;
+}
+
+.sdl-source-row.is-off { opacity: 0.55; }
+
+/* SortableJS marks the row left behind and the row being carried. The class
+   names are the ones every sortable list passes, not a source-row detail. */
+.sdl-source-ghost { opacity: 0.3; }
+
+.sdl-source-chosen {
+  background-color: rgba(138, 155, 168, 0.12);
+  border-radius: 4px;
+}
+
+.sdl-source-grip {
+  color: var(--sdl-sx-text);
+  cursor: grab;
+  flex: 0 0 auto;
+  padding: 4px 2px;
+  touch-action: none;
+  user-select: none;
+}
+
+.sdl-source-grip:active { cursor: grabbing; }
+
+.sdl-source-who {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sdl-source-line {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* The probe verdict: green connected, red unsupported, amber probe failure,
+   grey not probed yet. The tip carries the version or the error. */
+.sdl-source-dot {
+  background: var(--sdl-muted);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-block;
+  flex: 0 0 auto;
+  height: 0.5rem;
+  padding: 0;
+  width: 0.5rem;
+}
+
+.sdl-source-dot:hover { box-shadow: 0 0 0 3px var(--sdl-sx-line); }
+
+.sdl-source-dot:focus-visible {
+  outline: 2px solid var(--sdl-muted);
+  outline-offset: 2px;
+}
+
+.sdl-source-dot:disabled { cursor: wait; }
+
+@keyframes sdl-pulse {
+  50% { opacity: 0.25; transform: scale(0.75); }
+}
+
+.sdl-source-dot[data-busy="1"] {
+  animation: sdl-pulse 0.9s ease-in-out infinite;
+}
+
+/* The source tooltip is a small status card: one label per line. */
+.sdl-source-tip,
+.sdl-source-tip .tooltip-inner { white-space: pre-line; }
+
+.sdl-source-name { font-weight: 600; }
+
+/* The marker is Stash's own Badge (Bootstrap 4): "Default" is the source the
+   order puts first, "This tab" the session's pick. Only the vertical rhythm
+   is ours — the badge sits on the name's line. */
+.sdl-source-badge { white-space: nowrap; }
+
+.sdl-source-endpoint {
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Subscribed entities on a source row: one glyph and one number per kind,
+   centred on the row's line with the name beside them. */
+.sdl-source-counts {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 12px;
+}
+
+.sdl-source-count {
+  align-items: center;
+  display: inline-flex;
+  gap: 4px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sdl-source-count svg { height: 12px; width: 12px; }
+
+/* The pair reads "subscribed / ignored": the second number sits a step back in
+   colour, so the row says what is counted and what is excluded without the
+   number itself being dressed up as deleted text. */
+.sdl-source-count-sub,
+.sdl-source-count-ignored { color: inherit; text-decoration: none; }
+
+.sdl-source-count-sep { opacity: 0.55; }
+
+.sdl-source-count-ignored { opacity: 0.75; }
+
+a.sdl-source-count-sub:hover,
+a.sdl-source-count-ignored:hover { opacity: 1; }
+
+@media (max-width: 720px) {
+.sdl-source-row { padding: 10px 12px; }
+}
+
+@media (max-width: 480px) {
+/* The row is already three columns wide on a phone; the counts give way. */
+.sdl-source-counts { display: none; }
+}
+
+/* The scraper chain: the connection test owns a table-like answer under it.
+   One row per rule; the five right-hand columns are shared by the header and
+   the two media lines, so their badges line up down the list. The name and
+   the grip sit on the row's centre line, against the two media lines. */
+/* The connection-test row is the chain's accordion header: clicking anywhere
+   on it folds the table, and the test control keeps its own hit area. */
+.sdl-scraper-fold-row { cursor: pointer; user-select: none; }
+
+.sdl-scraper-fold-controls {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+}
+
+.sdl-scraper-caret {
+  color: var(--sdl-sx-text);
+  line-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.sdl-scraper-caret:hover { color: inherit; }
+
+.sdl-scraper-row { align-items: center; }
+
+.sdl-scraper-block {
+  --sdl-scraper-kind-w: 44px;
+  --sdl-scraper-policy-w: 88px;
+  --sdl-scraper-status-w: 84px;
+  --sdl-scraper-age-w: 76px;
+  --sdl-scraper-gap: 8px;
+}
+
+.sdl-scraper-head {
+  align-items: center;
+  display: flex;
+  font-size: 11px;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 8px 15px 4px;
+}
+
+/* The source rows start their name after the grip; the header follows. */
+.sdl-scraper-head-rule { padding-left: 24px; }
+
+.sdl-scraper-head-grid,
+.sdl-scraper-media {
+  align-items: center;
+  column-gap: var(--sdl-scraper-gap);
+  display: grid;
+  grid-template-columns:
+    var(--sdl-scraper-kind-w) var(--sdl-scraper-policy-w)
+    var(--sdl-scraper-status-w) var(--sdl-scraper-status-w)
+    var(--sdl-scraper-age-w);
+  justify-items: center;
+}
+
+.sdl-scraper-head-grid > span { text-align: center; }
+
+.sdl-scraper-head-right {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+}
+
+/* The row's switch sits after the media grid; the header reserves the same
+   width so the columns keep lining up. */
+.sdl-scraper-toggle,
+.sdl-scraper-head-toggle {
+  flex: 0 0 auto;
+  width: 36px;
+}
+
+.sdl-scraper-toggle {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+}
+
+.sdl-scraper-media { flex: 0 0 auto; }
+
+/* The check badge is also its own test button. */
+.sdl-scraper-check {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0;
+}
+
+.sdl-scraper-check:hover .badge { filter: brightness(1.15); }
+
+.sdl-scraper-check:focus-visible {
+  outline: 2px solid var(--sdl-muted);
+  outline-offset: 2px;
+}
+
+.sdl-scraper-check:disabled { cursor: wait; opacity: 0.7; }
+
+/* The line is a wrapper only: its cells join the media grid as one row. */
+.sdl-scraper-line { display: contents; }
+
+.sdl-scraper-cell {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+}
+
+.sdl-scraper-kind {
+  font-size: 12px;
+}
+
+/* The route the chain actually takes: a word, not a badge, so the three
+   answers share one weight and colour. */
+.sdl-scraper-policy { font-size: 12px; }
+
+/* When the backend's answer was taken: the value is kept, not re-probed. */
+.sdl-scraper-age {
+  font-size: 11px;
+}
+
+@media (max-width: 640px) {
+.sdl-source-row.sdl-scraper-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+/* There is no drag on a phone, and the handle would take a line of its own. */
+  .sdl-scraper-row .sdl-source-grip { display: none; }
+
+/* The column header needs the width it does not have; the lines go back to
+     a wrapped row, with the status words still in the same order. */
+  .sdl-scraper-head { display: none; }
+
+.sdl-scraper-media {
+    align-items: flex-start;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+  }
+
+.sdl-scraper-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+.sdl-scraper-cell { justify-content: flex-start; }
+
+.sdl-scraper-kind { text-align: left; }
+
+.sdl-scraper-toggle { align-self: flex-start; width: auto; }
+}
+
+/* The sync status line: a value, not a control. */
+.sdl-dp-syncstate { font-size: 12px; }
+
+/* State and switch are one line even when the row's description is long: the
+   description wraps, the control does not. */
+.sdl-sync-controls {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.sdl-dp-setting-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* Bootstrap's .form-control is width: 100%; in this inline row that resolves
+   to the row's own width and pushes the switch and arrows onto their own
+   lines. The select sizes to its content here, as a native setting select. */
+.sdl-dp-setting-controls select.input-control { width: auto; }
+
+/* The reset-word field: a fixed, small width, so it and its button share the
+   row — Bootstrap's `width: 100%` would push the button onto a second line. */
+.sdl-dp-settings .sdl-db-reset-word {
+  flex: 0 0 auto;
+  width: 8rem;
+}
+
+.sdl-path-picker .sdl-path-input {
+  margin-bottom: 8px;
+}
+
+.sdl-path-picker .sdl-path-roots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.sdl-path-picker .sdl-path-error {
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+/* Import options: a mirror of Stash's Identify defaults. */
+.sdl-identify-footer {
+  justify-content: flex-start;
+}
+
+.sdl-identify-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.sdl-identify-sources .sdl-identify-label {
+  flex: 0 0 auto;
+  font-weight: 600;
+  font-size: 13px;
+  margin-right: 4px;
+}
+
+.sdl-identify-value {
+  font-size: 13px;
+}
+
+.sdl-identify-inherit,
+.sdl-identify-unset {
+  opacity: 0.7;
+}
+
+.sdl-identify-table {
+  table-layout: fixed;
+}
+
+/* The scan/generate tables have two columns: the option and its answer. */
+.sdl-identify-table.sdl-media-options-table th:first-child {
+  width: 50%;
+}
+
+.sdl-identify-table th:first-child {
+  width: 34%;
+}
+
+.sdl-identify-table td {
+  vertical-align: middle;
+}
+
+.sdl-identify-table td,
+.sdl-identify-table th {
+  overflow-wrap: anywhere;
+}
+
+.sdl-identify-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+/* The same field inside the confirmation dialog, where there is room. */
+.sdl-confirm-modal .sdl-db-reset-word {
+  width: 12rem;
+}
+
+/* A control's current state, worded: the label sits before its switch. */
+.sdl-dp-setting-state {
+  font-size: 12px;
+}
+
+/* One control beside another in a settings row: the state word and its
+   button. */
+.sdl-dp-setting-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+/* The defaults rows: three fixed columns, so the controls line up between the
+   scene row and the performer row. */
+.sdl-dp-setting-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 160px);
+  gap: 0;
+}
+
+.sdl-dp-setting-grid .sdl-dp-setting-pair {
+  padding: 0 10px;
+}
+
+@media (max-width: 760px) {
+.sdl-dp-setting-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+  }
+
+.sdl-dp-setting-grid .sdl-dp-setting-pair {
+    padding: 0;
+    width: 100%;
+  }
+}
+
+/* A generic dialog form: label-left fields, section headers with an action,
+   and a row list for repeatable records. Shared by the plugin's settings
+   dialogs rather than owned by one of them. */
+.sdl-dialog-form { display: flex; flex-direction: column; gap: 16px; }
+
+.sdl-dialog-hint { margin: 0; font-size: 12.5px; }
+
+.sdl-dialog-field {
+  display: grid; grid-template-columns: 128px 1fr; gap: 10px;
+  align-items: center;
+}
+
+.sdl-dialog-field > label { margin: 0; }
+
+.sdl-dialog-row {
+  display: grid;
+  grid-template-columns: auto minmax(140px, 1fr) auto minmax(170px, 1.15fr) auto auto auto;
+  gap: 8px; align-items: center; padding: 6px 0;
+  border-bottom: 1px solid var(--secondary);
+}
+
+.sdl-dialog-row .input-control { width: 100%; }
+
+/* Bootstrap repaints a readonly form-control with its light disabled colour;
+   Stash's dark inputs never do that, so keep the normal field background. */
+.sdl-dialog-row .input-control[readonly],
+.sdl-dp-pair-inputs .input-control[readonly] {
+  background-color: var(--secondary);
+  opacity: 1;
+}
+
+.sdl-dialog-default { min-width: 3.4em; text-align: center; }
+
+.sdl-dialog-tip .tooltip-inner { white-space: pre-line; }
+
+@media (max-width: 640px) {
+.sdl-dialog-field { grid-template-columns: 1fr; gap: 4px; }
+
+/* The root row keeps two full-width fields and puts the actions on one
+     line under them, instead of stacking every control. */
+  .sdl-dialog-row { grid-template-columns: 1fr auto auto; gap: 6px; }
+
+.sdl-dialog-row .sdl-source-grip,
+  .sdl-dialog-row > .text-muted { display: none; }
+
+.sdl-dialog-row > .input-control { grid-column: 1 / -1; }
+
+.sdl-dialog-row > button:nth-of-type(1) {
+    grid-column: 1; grid-row: 3; justify-self: start;
+  }
+
+.sdl-dialog-row > .sdl-dialog-default {
+    grid-column: 2; grid-row: 3; justify-self: center;
+  }
+
+.sdl-dialog-row > button:nth-of-type(2) {
+    grid-column: 3; grid-row: 3; justify-self: end;
+  }
+}
+
+/* The settings statistics: a native heading row, label/value grids, the bare
+   bar strip, the collapsible details and the scraper page's table look. */
+.sdl-setting-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+
+.sdl-stats-summary { align-items: center; }
+
+.sdl-segmented { flex: 0 0 auto; }
+
+/* The presets and the calendar button are one segmented control: the
+   calendar is the first button, and react-datepicker's wrapper around it is
+   not a `.btn`, so it needs the group's radius join by hand. */
+.sdl-stats-window { display: inline-flex; flex: 0 0 auto; }
+
+.sdl-stats-window .react-datepicker-wrapper { display: inline-flex; }
+
+.sdl-stats-window .btn-group > .react-datepicker-wrapper:first-child .btn {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.sdl-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 28px;
+  row-gap: 3px;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 24px;
+}
+
+.sdl-metric {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.sdl-metric-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.9rem;
+  letter-spacing: 0.02em;
+}
+
+/* The unit after a number field: plain text, not an input-group addon. It
+   must not shrink or wrap — the row's flex width is decided by the field. */
+.sdl-number-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sdl-number-unit {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.sdl-metric-value {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.sdl-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  width: 240px;
+  height: 44px;
+}
+
+/* The colour comes from `.progress-bar`, so a theme that repaints progress
+   bars (the built-in palette or a community theme) colours the chart too. */
+.sdl-bar {
+  flex: 1 1 0;
+  min-height: 2px;
+  border-radius: 2px 2px 0 0;
+  opacity: 0.8;
+}
+
+.sdl-bars-labels {
+  display: flex;
+  justify-content: space-between;
+  width: 240px;
+  margin-top: 3px;
+  font-size: 0.72rem;
+  }
+
+/* The bar tooltip is a two-line card: the bucket's time, then its count. */
+.sdl-stats-bar-tip .tooltip-inner { white-space: pre-line; }
+
+.sdl-stats-details { cursor: pointer; user-select: none; }
+
+.sdl-stats-caret {
+  color: var(--sdl-sx-text);
+  line-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.sdl-stats-caret:hover { color: inherit; }
+
+.sdl-collapsible {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 15px;
+}
+
+/* Bootstrap's own table (`.table.table-striped`): the leading column takes
+   what is left, every data column a fixed share, so rows line up across the
+   three tables. */
+.sdl-stats-table { table-layout: fixed; }
+
+.sdl-stats-table th { white-space: nowrap; }
+
+.sdl-stats-table th + th,
+.sdl-stats-table td + td {
+  width: 16%;
+  text-align: right;
+}
+
+.sdl-stats-empty {
+  padding: 15px;
+  font-size: 0.85rem;
+  }
+
+.sdl-cache-usage { width: 300px; }
+
+.sdl-cache-usage .progress { height: 8px; border-radius: 4px; }
+
+.sdl-cache-remaining {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  text-align: right;
+}
+
+@media (max-width: 720px) {
+.sdl-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-left: 0;
+  }
+
+.sdl-bars,
+  .sdl-bars-labels,
+  .sdl-cache-usage { width: 100%; }
+
+.sdl-collapsible { overflow-x: auto; }
+
+.sdl-dp-settings .setting-section .setting {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+.sdl-dp-settings .setting-section .setting > div:last-child {
+    text-align: left;
+  }
+}
+
+/* The two drag dialogs share one list: Stash's settings rows — a heading and a
+   sentence on the left, the control on the right, one divider between rows and
+   no box around each. The grip is the only plugin addition, at the row's edge.
+   Each dialog adds its own classes for the hooks and for what differs. */
+.sdl-drag-list { display: flex; flex-direction: column; }
+
+.sdl-drag-row {
+  align-items: center;
+  border-bottom: 1px solid var(--sdl-sx-line);
+  display: flex;
+  gap: 12px;
+  padding: 12px 6px;
+}
+
+.sdl-drag-row:last-child { border-bottom: 0; }
+
+.sdl-drag-grip {
+  color: var(--sdl-sx-text);
+  cursor: grab;
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 2px;
+}
+
+.sdl-drag-grip svg { height: 13px; width: 13px; }
+
+.sdl-drag-who {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sdl-drag-name {
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* The ribbon row stacks its heading and sentence, the settings-row shape. */
+.sdl-drag-list.is-stacked .sdl-drag-who {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.sdl-ribbon-name { display: block; }
+
+.sdl-ribbon-sub {
+  display: block;
+  font-size: 0.8rem;
+}
+
+/* The kind's colour, as the ribbon wears it on the card. */
+.sdl-ribbon-swatch {
+  border-radius: 3px;
+  flex: 0 0 auto;
+  height: 12px;
+  width: 12px;
+}
+
+.sdl-dp-pair-inputs { display: flex; align-items: center; gap: 8px; }
+
+.sdl-dp-pair-inputs .input-control { flex: 1 1 0; min-width: 0; }

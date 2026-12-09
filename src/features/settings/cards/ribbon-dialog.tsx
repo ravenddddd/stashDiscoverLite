@@ -35,6 +35,7 @@ import {
   RIBBON_SUB,
   type RibbonEntry,
 } from "@/config/card-ribbon";
+import { RIBBON_COLOR } from "@/config/ribbon-colors";
 import { Setting } from "../fields/setting-section";
 
 /** The settings row: a heading, a sentence, and the button into the dialog. */
@@ -137,14 +138,15 @@ function CardRibbonDialog(props: {
               {/* The colour the kind wears on the card, so the row says
                   which tone the reader is ordering. */}
               <span
-                className={`sdl-ribbon-swatch sdl-card-ribbon-${entry.kind}`}
+                className="sdl-ribbon-swatch"
+                style={{ background: RIBBON_COLOR[entry.kind] }}
                 aria-hidden="true"
               />
               <span className="sdl-drag-who sdl-ribbon-who">
                 <span className="sdl-drag-name sdl-ribbon-name">
                   {t(RIBBON_LABEL[entry.kind])}
                 </span>
-                <span className="sdl-ribbon-sub">
+                <span className="sdl-ribbon-sub text-muted">
                   {t(RIBBON_SUB[entry.kind])}
                 </span>
               </span>

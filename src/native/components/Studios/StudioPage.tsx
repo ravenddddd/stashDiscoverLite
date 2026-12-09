@@ -47,7 +47,7 @@ export function StudioPage(props: {
     ? (localImage(source) ?? source)
     : defaultEntityImage("studio");
 
-  const loadingBlock = <LoadingIndicator className="sdl-dp-state" />;
+  const loadingBlock = <LoadingIndicator />;
 
   return (
     <div id="studio-page" className="row">

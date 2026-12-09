@@ -5,7 +5,7 @@
  * Two entries, because Stash loads them differently:
  *
  *   src/main.ts            → dist/stashDiscoverLite.js
- *   src/styles/index.css   → dist/stashDiscoverLite.css
+ *   src/styles/index.css   → dist/stashDiscoverLite.css (its @imports, in order)
  *
  * The script is esbuild's. Its body came from the upstream plugin and is now
  * modules under src/ (the pre-rewrite bundle is in git history, under the paths
@@ -32,7 +32,19 @@ const BACKEND_DIR = "backend";
 const MANIFEST = "stashDiscoverLite.yml";
 const BUNDLE = "stashDiscoverLite.js";
 const STYLES = "stashDiscoverLite.css";
-const STYLES_SRC = path.join(SRC, "styles", "index.css");
+const STYLES_DIR = path.join(SRC, "styles");
+/**
+ * The stylesheet is authored one file per surface; `index.css` names them in
+ * cascade order. The build expands those `@import`s itself, rather than
+ * bundling the file: esbuild replaces the source comments with its own path
+ * comments, and the rationale beside most rules is part of the source. The
+ * artifact test reads the same entry and checks the list against the folder.
+ */
+const STYLE_ORDER = [
+  ...fs
+    .readFileSync(path.join(STYLES_DIR, "index.css"), "utf8")
+    .matchAll(/@import\s+["']\.\/([\w-]+)\.css["']/g),
+].map((match) => match[1]);
 const ENTRY = "stashDiscoverLite.py";
 
 const manifestPath = path.join(ROOT, MANIFEST);
@@ -171,8 +183,14 @@ fs.copyFileSync(
   ),
   path.join(DIST, "react-datepicker.css")
 );
-// The stylesheet is ours: src/styles/index.css, not a copied upstream file.
-fs.copyFileSync(STYLES_SRC, path.join(DIST, STYLES));
+// The stylesheet is ours, and authored as one file per surface: concatenate
+// the partials in `index.css`'s order into the one file `ui.css` names.
+fs.writeFileSync(
+  path.join(DIST, STYLES),
+  STYLE_ORDER.map((name) =>
+    fs.readFileSync(path.join(STYLES_DIR, name + ".css"), "utf8")
+  ).join("\n")
+);
 // The settings registry ships beside `backend/`, where the Python loader looks
 // for it and the bundle's import already resolved it at build time.
 fs.copyFileSync(

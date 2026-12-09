@@ -104,7 +104,7 @@ describe("the search view", () => {
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "search" })
     ).container;
-    expect(content.querySelector(".sdl-dp-state")?.textContent).toContain(
+    expect(content.querySelector(".sdl-list-empty")?.textContent).toContain(
       "press Enter"
     );
     expect(loadDataset).not.toHaveBeenCalled();

@@ -149,8 +149,8 @@ export function MediaCachePool(props: {
     if (loading) return <LoadingIndicator />;
     return (
       <>
-        <div className="sdl-stats-empty">
-          <span className="sdl-stats-none">
+        <div className="sdl-stats-empty text-muted">
+          <span className="sdl-stats-none text-muted">
             {t("sdl.settings.general.statisticsUnavailable")}
           </span>
         </div>
@@ -212,7 +212,7 @@ export function MediaCachePool(props: {
         </div>
         <div className="sdl-cache-usage">
           <ProgressBar now={percent} />
-          <div className="sdl-cache-remaining">
+          <div className="sdl-cache-remaining text-muted">
             {t("sdl.settings.cache.usage.remaining", {
               percent,
               remaining: sizeText(remaining),

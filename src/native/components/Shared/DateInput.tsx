@@ -8,7 +8,7 @@
  * filter has no date-time criterion), and `BulkUpdateDateInput` is not
  * copied. The picker is the same
  * `react-datepicker@4.10.0` Stash bundles, and its stylesheet ships with the
- * plugin beside `index.css`.
+ * plugin beside its own (`src/styles/`).
  */
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "../../stash";

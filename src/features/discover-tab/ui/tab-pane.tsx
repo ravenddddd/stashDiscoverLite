@@ -60,7 +60,7 @@ import { TabToolbar } from "./toolbar";
 function SourceNotice(props: { title: string; hint: string }): unknown {
   const unlinked = sessionState.entityLinks === 0;
   return (
-    <div className="sdl-source-hint">
+    <div className="sdl-empty-note">
       <h4>{props.title}</h4>
       <p className="text-muted">{props.hint}</p>
       {unlinked ? (

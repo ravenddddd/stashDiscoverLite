@@ -101,7 +101,7 @@ describe("DiscoverSceneCard", () => {
     // The countdown is gone: the mark is the unreleased ribbon, the same one
     // the performer tab draws.
     const ribbon = element.querySelector(
-      ".rating-banner.sdl-card-ribbon-preview"
+      '.rating-banner[data-sdl-ribbon="preview"]'
     );
     expect(ribbon?.textContent).toBe("Unreleased");
     expect(element.querySelector(".sdl-overlay-preview")).toBeNull();

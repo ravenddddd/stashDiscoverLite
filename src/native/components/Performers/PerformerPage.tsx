@@ -77,7 +77,7 @@ export function PerformerPage(props: {
           {props.loading ? (
             // The panel is the spinner until every field is in; the tabs
             // below are their own load and keep drawing.
-            <LoadingIndicator className="sdl-dp-state" />
+            <LoadingIndicator />
           ) : (
             <>
               <HeaderImage>

@@ -231,7 +231,7 @@
   "sdl.filter.performer.gender.female": "female",
   "sdl.filter.performer.gender.male": "male",
   "sdl.filter.performer.gender.only": "Only {name}",
-  "sdl.filter.performer.lib.locked": "This list is the library's own performers",
+  "sdl.filter.performer.lib.locked": "Only in-library performers.",
   "sdl.filter.performer.owned": "In-library performers",
   "sdl.filter.performer.transgender": "Other genders",
   // The scenes filter's quick switches: cache, library inclusion, release
