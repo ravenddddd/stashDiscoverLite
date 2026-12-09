@@ -32,7 +32,7 @@ import {
   ModalHeader,
   ModalTitle,
 } from "@/native/stash";
-import { Setting } from "./fields/setting-section";
+import { Setting } from "../fields/setting-section";
 
 interface ClearCounts {
   performers: number;

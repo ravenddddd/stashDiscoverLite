@@ -30,7 +30,7 @@ vi.mock("@/api/catalog", () => ({
   runPluginTask: (...args: unknown[]) => api.runTask(...args),
 }));
 
-import { ClearFieldsSetting } from "@/features/settings/clear-fields";
+import { ClearFieldsSetting } from "@/features/settings/database/clear-fields";
 
 async function open(): Promise<HTMLElement> {
   let container: HTMLElement = document.createElement("div");

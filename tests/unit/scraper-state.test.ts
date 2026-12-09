@@ -6,7 +6,7 @@
  * mounting the card.
  */
 import { describe, expect, it } from "vitest";
-import { checkState, routeOf } from "@/features/settings/scrapers-state";
+import { checkState, routeOf } from "@/features/settings/scrapers/state";
 import type { HostVerdict } from "@/stores/scraper-network";
 
 const OK: HostVerdict = { ok: true, at: 1 };

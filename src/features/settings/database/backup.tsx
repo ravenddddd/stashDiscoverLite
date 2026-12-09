@@ -28,8 +28,8 @@ import {
   ModalHeader,
   ModalTitle,
 } from "@/native/stash";
-import { Setting } from "./fields/setting-section";
-import { sizeText } from "./fields/stat-tile";
+import { Setting } from "../fields/setting-section";
+import { sizeText } from "../fields/stat-tile";
 
 interface Snapshot {
   token: string;

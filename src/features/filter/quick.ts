@@ -49,10 +49,7 @@ interface CriterionShape {
 }
 
 /** A criterion's modifier and values, or an absent/oddly shaped one. */
-export function criterionShape(
-  model: ListFilterModel,
-  type: string
-): CriterionShape {
+function criterionShape(model: ListFilterModel, type: string): CriterionShape {
   const criterion = model.criteria.find(
     (entry) => entry.criterionOption.type === type
   ) as MultiStringCriterion | undefined;

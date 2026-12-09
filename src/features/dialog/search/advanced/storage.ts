@@ -34,7 +34,7 @@ export interface ProviderSlice {
 }
 
 /** The kind a search starts on when the source has not picked one. */
-export const DEFAULT_QUERY_KIND: SearchKind = "title";
+const DEFAULT_QUERY_KIND: SearchKind = "title";
 
 /** One source's options: one slice per provider, and its starting query kind. */
 export interface SourceAdvanced {

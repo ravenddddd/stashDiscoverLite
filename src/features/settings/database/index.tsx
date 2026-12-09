@@ -26,16 +26,16 @@ import { toast } from "@/ui/toast";
 import type { BoxLike } from "@/data/source-rows";
 import { discoverBridge } from "@/stores/discover-bridge";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
-import { Setting, SettingSection } from "./fields/setting-section";
+import { Setting, SettingSection } from "../fields/setting-section";
 import { ClearFieldsSetting } from "./clear-fields";
-import { BackupDbSetting } from "./backup-db";
+import { BackupDbSetting } from "./backup";
 import {
   countText,
   Metric,
   Metrics,
   sizeText,
   StatsRefresh,
-} from "./fields/stat-tile";
+} from "../fields/stat-tile";
 
 /** Reclaiming a few pages is not worth a full rebuild; 50 MB is. */
 const VACUUM_MIN_FREE_BYTES = 50 * 1024 * 1024;

@@ -172,7 +172,7 @@ export function usePanelFilters(): {
 }
 
 /** One page of an entity's works, read on the store and re-read per page. */
-export interface EntityWorksRead {
+interface EntityWorksRead {
   /** The page the read answered; null while the first one runs. */
   page: EntityWorksPage | null;
   /** Why the read failed, in words; null otherwise. */
@@ -650,7 +650,7 @@ export function EntityWorksTabs(props: {
  * back to it. The title is Stash's `TabTitleCounter` shape — the label plus a
  * pill with the list's size.
  */
-export function EntitySceneTabs(props: {
+function EntitySceneTabs(props: {
   /** Stash's `Tabs` wants a unique id per page. */
   id: string;
   activeTab: "recent" | "scenes" | "costars";

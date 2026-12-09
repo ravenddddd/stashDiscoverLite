@@ -34,7 +34,7 @@ export const VIEWS: NavView[] = [
 ];
 
 /** Views without a tab; reached from cards, notices and the settings view. */
-export const EXTRA_VIEWS: Record<string, 1> = { settings: 1 };
+const EXTRA_VIEWS: Record<string, 1> = { settings: 1 };
 
 /**
  * Whether a path is the Discover page or one of its views.

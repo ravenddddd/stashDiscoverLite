@@ -345,7 +345,7 @@ export function syncViewFromLocation(): void {
   followAddress(pathname, search);
 }
 
-export interface PageRouteProps {
+interface PageRouteProps {
   location?: { pathname?: string; search?: string };
   history?: PageHistory;
 }

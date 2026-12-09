@@ -70,11 +70,11 @@ export function setSceneDialogHandlers(next: SceneDialogHandlers): void {
   handlers = next;
 }
 
-export function getSceneDialogState(): SceneDialogState {
+function getSceneDialogState(): SceneDialogState {
   return state;
 }
 
-export function subscribeSceneDialog(listener: () => void): () => void {
+function subscribeSceneDialog(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);

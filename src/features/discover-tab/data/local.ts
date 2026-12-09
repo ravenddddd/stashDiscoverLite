@@ -26,9 +26,7 @@ export async function loadLocalPerformer(
 }
 
 /** The studio tab reuses the performer query shape: name + stash_ids. */
-export async function loadLocalStudio(
-  studioId: string
-): Promise<LocalEntity | null> {
+async function loadLocalStudio(studioId: string): Promise<LocalEntity | null> {
   const data = await callGQL<{ findStudio?: LocalEntity | null }>(
     `query($id:ID!){findStudio(id:$id){${ENTITY_FIELDS}}}`,
     { id: studioId }
@@ -37,7 +35,7 @@ export async function loadLocalStudio(
 }
 
 /** The tag tab: a tag carries stash ids the same way (v23). */
-export async function loadLocalTag(tagId: string): Promise<LocalEntity | null> {
+async function loadLocalTag(tagId: string): Promise<LocalEntity | null> {
   const data = await callGQL<{ findTag?: LocalEntity | null }>(
     `query($id:ID!){findTag(id:$id){${ENTITY_FIELDS}}}`,
     { id: tagId }

@@ -22,7 +22,7 @@ vi.mock("@/api/plugin-op", async (importOriginal) => {
   return { ...actual, runPluginOp: (...args: unknown[]) => api.run(...args) };
 });
 
-import { BackupDbSetting } from "@/features/settings/backup-db";
+import { BackupDbSetting } from "@/features/settings/database/backup";
 
 const SNAPSHOT = {
   token: "0123456789abcdef0123456789abcdef",

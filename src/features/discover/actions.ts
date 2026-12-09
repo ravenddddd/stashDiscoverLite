@@ -69,8 +69,8 @@ import {
  *
  * This only moves the state. What has to be re-read is the caller's call:
  * `switchView` forces its view's datasets, while an entity tab switch leaves
- * them alone (its list follows the filter values itself). Reloading here
- * blanked the entity header, whose source lives in the `latest` dataset.
+ * them alone (its works hook follows the filter values itself). Reloading
+ * here would blank the entity page for a re-read it does not need.
  */
 function dropPageFilters(): boolean {
   const fallback = defaultSortFor(_dp.view);
@@ -114,10 +114,8 @@ function reloadViewData(): void {
  *
  * The scene-feed views carry the filter in their dataset read, so the cached rows
  * are stale and have to go. An entity page does not: its works reader keys on
- * the filter itself (`useEntityWorks`), while the only dataset it wants —
- * `latest` for the subscription cutoff, and for a deep link's group — does not
- * depend on it. Clearing the datasets there would blank the whole page (its
- * header needs `latest`) for no gain.
+ * the filter itself (`useEntityWorks`) and it loads no dataset of its own, so
+ * there is nothing here to drop.
  */
 export function reloadViewDataForFilter(): void {
   // Entity pages sort the rows they hold; the search mode narrows its stored

@@ -30,7 +30,7 @@ import type { BoxLike } from "@/data/source-rows";
 import { type LinkedPerformer, resolveSource, type Source } from "./source";
 
 /** The fallback window for a read the caller gave no window for. */
-export const DEFAULT_STREAM_LIMIT = 30;
+const DEFAULT_STREAM_LIMIT = 30;
 
 /** A non-negative integer from an unknown value. */
 export function toInt(value: unknown): number {

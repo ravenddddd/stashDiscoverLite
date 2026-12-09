@@ -37,7 +37,7 @@ function tabSort() {
  * Whether the sort needs stored rows: the entity stream is date-descending
  * only, so every other order makes the tab read the cache.
  */
-export function tabSortImplied(): boolean {
+function tabSortImplied(): boolean {
   return sortNeedsCache("newest", tabSort());
 }
 
