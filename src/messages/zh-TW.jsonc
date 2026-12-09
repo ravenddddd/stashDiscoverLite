@@ -6,6 +6,10 @@
   "sdl.decision.save": "儲存標記",
   "sdl.decision.want": "想看",
   "sdl.decision.wanted": "已想看",
+  // The scene dialog's action row: open the local scene in Stash, refresh the
+  // source copy (and its toast), and search the indexers. Drawn by
+  // dialog/actions/{local-scene,refresh,search}-action.tsx; the downloads row
+  // reuses "Open in Stash".
   "sdl.dialog.action.openInStash": "在 Stash 中開啟",
   "sdl.dialog.action.refresh": "重新同步",
   "sdl.dialog.action.refreshed": "短片已重新整理",
@@ -37,16 +41,22 @@
   // The dialog's indexer search: the bar, its advanced options, the push
   // states and the result table.
   "sdl.dialog.search.advanced": "進階",
+  // The advanced panel's shared words: the all/selected provider summary and
+  // the no-match note used by its three lists.
   "sdl.dialog.search.advanced.general.all": "全部",
   "sdl.dialog.search.advanced.general.noMatches": "沒有符合項目",
   "sdl.dialog.search.advanced.general.selected": "已選 {count}",
+  // The provider tab: the heading over the catalog-wide indexer list.
   "sdl.dialog.search.advanced.providers.title": "本次提供方：",
+  // The request tab: categories and indexers (each with an empty note) and the
+  // title-only switch.
   "sdl.dialog.search.advanced.request.categories": "分類",
   "sdl.dialog.search.advanced.request.categories.empty": "該站點沒有提供分類",
   "sdl.dialog.search.advanced.request.indexers": "站點",
   "sdl.dialog.search.advanced.request.indexers.empty": "{provider} 沒有回傳已設定的站點",
   "sdl.dialog.search.advanced.request.onlyXxx": "僅篩選 XXX 內容",
   "sdl.dialog.search.advanced.request.title": "請求篩選：",
+  // The result tab: the visible-columns picker and the free/alive switches.
   "sdl.dialog.search.advanced.result.columns": "欄位",
   "sdl.dialog.search.advanced.result.onlyAlive": "僅活種",
   "sdl.dialog.search.advanced.result.onlyFree": "僅免費",
@@ -67,16 +77,21 @@
   "sdl.dialog.search.results.header.filtered": "搜尋結果 ({shown} / {total})",
   "sdl.dialog.search.results.header.title": "搜尋結果 ({count})",
   "sdl.dialog.search.results.header.truncated": "共 {count} 條，僅顯示前 {shown} 條",
+  // The page a reader gets when the Python half did not start. Drawn by
+  // discover/backend-missing.tsx.
   "sdl.discover.backendMissing.body": "Stash 找不到 Python 3。外掛的後端部分依賴 Python 3。",
   "sdl.discover.backendMissing.path": "Stash 的 Python Path：{path}",
   "sdl.discover.backendMissing.pathUnset": "Stash 的 Python Path 未設定。",
   "sdl.discover.backendMissing.settings": "開啟 Stash 設定",
   "sdl.discover.backendMissing.title": "外掛後端沒有啟動",
+  // The Discover page's tab names.
   "sdl.discover.tab.downloads": "下載",
   "sdl.discover.tab.overview": "總覽",
   "sdl.discover.tab.performers": "演員",
   "sdl.discover.tab.scenes": "短片",
   "sdl.discover.tab.settings": "設定",
+  // The scan actions: full and latest scans, their running state and
+  // outcomes. Drawn by discover-tab/controller.ts.
   "sdl.discoverTab.scan.done": "{scan}完成",
   "sdl.discoverTab.scan.failedReason": "未完成",
   "sdl.discoverTab.scan.full": "掃描完整片庫",
@@ -84,19 +99,25 @@
   "sdl.discoverTab.scan.locked": "正在掃描中，請稍後再試",
   "sdl.discoverTab.scan.started": "{scan}已開始",
   "sdl.discoverTab.scan.title": "掃描",
+  // What the tab says when no source can be used: no link, none enabled,
+  // and the way into settings. Drawn by discover-tab/ui/.
   "sdl.discoverTab.source.noLink": "未關聯任何 stash-box 資料來源",
   "sdl.discoverTab.source.noLinkHint": "在 Stash 的編輯面板裡加入 stash-box 連結後，這裡會列出未入庫的作品。",
   "sdl.discoverTab.source.notEnabled": "關聯的資料來源未啟用",
   "sdl.discoverTab.source.notEnabledHint": "關聯的 stash-box 資料來源沒有在外掛設定中啟用，所以沒有可查詢的資料來源。",
   "sdl.discoverTab.source.openSettings": "打開外掛設定",
   // Row actions: the buttons and the dialogs they open.
+  // Cancelling a Whisparr hand-off: the movie stops being monitored.
   "sdl.downloads.action.cancel.done": "已取消。Whisparr 不再監視這部影片。",
+  // The manual import: choose a file when automatic matching found none.
   "sdl.downloads.action.import": "匯入",
   "sdl.downloads.action.import.hint": "自動比對沒有選出檔案；請從下面選擇要匯入的檔案。",
   "sdl.downloads.action.import.title": "選擇要匯入的檔案",
   "sdl.downloads.action.openProvider": "開啟 {provider}",
   "sdl.downloads.action.pause": "暫停",
   "sdl.downloads.action.reimport": "重新匯入",
+  // The remove dialog: what to delete (the ledger row, the client's torrent,
+  // the files) and why an option is unavailable.
   "sdl.downloads.action.remove": "刪除下載",
   "sdl.downloads.action.remove.body": "刪除「{title}」？",
   "sdl.downloads.action.remove.done": "已從 {provider} 刪除。",
@@ -109,8 +130,10 @@
   "sdl.downloads.action.remove.hint.unconfigured": "這個下載器已不在設定裡，無法從它移除任務",
   "sdl.downloads.action.remove.record": "刪除這條記錄",
   "sdl.downloads.action.resume": "繼續",
+  // Asking Whisparr to search for the release again.
   "sdl.downloads.action.retry": "重試",
   "sdl.downloads.action.retry.done": "已讓 Whisparr 重新搜尋",
+  // The steps menu after an import: write metadata and run generate.
   "sdl.downloads.action.steps": "中繼資料與生成",
   "sdl.downloads.action.steps.body": "為「{title}」執行以下步驟？",
   "sdl.downloads.action.steps.done": "已完成處理。",
@@ -173,23 +196,37 @@
   "sdl.downloads.toolbar.sortStatus": "狀態",
   "sdl.downloads.toolbar.sourceAll": "全部來源",
   "sdl.downloads.toolbar.statusAll": "全部狀態",
+  // The entity pages' not-found failure; the injected tab uses the same
+  // sentence. Drawn by entities/{performer,studio,tag}.tsx.
   "sdl.entities.error.notFound": "未找到{entity}",
+  // The ignored notice: why the entity's scenes are hidden, and the restore
+  // button. Drawn by entities/panel.tsx.
   "sdl.entities.ignored.hint": "這個實體的短片不會出現在發現頁的任何列表裡。恢復後重新出現。",
   "sdl.entities.ignored.restore": "恢復",
   "sdl.entities.ignored.title": "已忽略",
+  // The import action and its two outcomes, imported and already there.
   "sdl.entities.import.button": "匯入 Stash",
   "sdl.entities.import.done": "已匯入 Stash",
   "sdl.entities.import.exists": "已在 Stash 中",
+  // The two ways out of a source entity: its Discover page and Stash's own
+  // page. Drawn by entities/panel.tsx.
   "sdl.entities.link.openDiscover": "在發現中開啟",
   "sdl.entities.link.openNative": "在 Stash 中開啟",
+  // The two tabs the entity pages add: recent works and co-stars.
   "sdl.entities.tab.costars": "共同出演",
   "sdl.entities.tab.recent": "最近",
+  // The failures the page classifies itself; backend codes live under server.*.
+  // lib/errors.ts spells the no-box sentence, plugin-error.ts the HTTP wrapper.
   "sdl.error.httpReason": "HTTP {status}：{reason}",
   "sdl.error.noBox": "未設定 stash-box：請在 {settings} → {providers} 中新增",
   "sdl.error.pluginExit": "外掛後端執行出錯",
+  // The library criterion and its two values, used by the scene and
+  // performer filters; the card ribbon and scene card reuse "In library".
   "sdl.filter.library": "庫內狀態",
   "sdl.filter.library.missing": "未入庫",
   "sdl.filter.library.owned": "已入庫",
+  // The performers filter: the gender cycle's labels, the library switch
+  // and the trans switch. Drawn by ui/performer-filter-buttons.tsx.
   "sdl.filter.performer.gender.both": "男性和女性",
   "sdl.filter.performer.gender.female": "女性",
   "sdl.filter.performer.gender.male": "男性",
@@ -197,6 +234,8 @@
   "sdl.filter.performer.lib.locked": "這個列表本身就是庫內演員",
   "sdl.filter.performer.owned": "已入庫演員",
   "sdl.filter.performer.transgender": "其他性別",
+  // The scenes filter's quick switches: cache, library inclusion, release
+  // status and scene state. Drawn by ui/scene-list/toolbar.tsx.
   "sdl.filter.scene.cache": "快取",
   "sdl.filter.scene.cache.cached": "已快取",
   "sdl.filter.scene.owned": "已入庫短片",
@@ -207,13 +246,20 @@
   "sdl.filter.scene.state.ignored": "已忽略的短片",
   "sdl.filter.scene.state.normal": "未標記的短片",
   "sdl.filter.scene.state.wanted": "想看的短片",
+  // The plugin-named sort options (ranking, marked, relevance); every other
+  // sort key uses Stash's own label. Drawn by config/sort.ts.
   "sdl.filter.sort.hot": "榜單",
   "sdl.filter.sort.marked": "標記時間",
   "sdl.filter.sort.relevance": "相關度",
+  // The source control shared by the list toolbars and the Discover head.
   "sdl.filter.source.switch": "切換資料來源",
+  // The multi-select state actions: the criterion name, clear and leave
+  // unchanged. Drawn by features/filter/state/ and entity/state/bulk.tsx.
   "sdl.filter.state": "狀態",
   "sdl.filter.state.clear": "清除",
   "sdl.filter.state.keep": "保持不變",
+  // The two toggle sentences: include/exclude for the performer filter and
+  // show/hide for the scene filter. The subjects are the axis keys below.
   "sdl.filter.toggle.exclude": "不含{subject}",
   "sdl.filter.toggle.hide": "隱藏{subject}",
   "sdl.filter.toggle.include": "含{subject}",
@@ -281,16 +327,20 @@
   "sdl.provider.whisparr.status.requested": "已請求",
   "sdl.provider.whisparr.status.searching": "搜尋中…",
   "sdl.provider.whisparr.status.waitingRelease": "等待發行",
+  // The scene card: its ribbons, the trending rank and the unreleased mark.
   "sdl.scenes.card.popover.trendRank": "熱門排名 {rank} / {total}",
   "sdl.scenes.card.popover.unreleased": "未發售",
   "sdl.scenes.card.ribbon.trendingRank": "熱門 #{rank}",
   "sdl.scenes.card.ribbon.unreleased": "未發售",
+  // The list's freshness note (cached rows, confirmed head, refresh states)
+  // and the approximate-total hint. Drawn by ui/list-note.ts and the pager.
   "sdl.scenes.list.pager.approximate": "總數為近似值",
   "sdl.scenes.list.status.cached": "已抓取 {cached} 部",
   "sdl.scenes.list.status.confirmed": "{age}重新整理",
   "sdl.scenes.list.status.failed": "重新整理失敗",
   "sdl.scenes.list.status.refreshing": "正在重新整理…",
   "sdl.scenes.list.status.unconfirmed": "尚未重新整理",
+  // The five scene-feed modes.
   "sdl.scenes.mode.cached": "已快取",
   "sdl.scenes.mode.latest": "最新",
   "sdl.scenes.mode.search": "搜尋",
@@ -298,6 +348,7 @@
   "sdl.scenes.mode.trending": "熱門",
   // The scenes page's search mode: the summary line, the opening prompt and
   // the no-match note.
+  // The search mode's summary line, opening prompt and no-match note.
   "sdl.scenes.search.noMatch": "沒有找到符合的短片",
   "sdl.scenes.search.prompt": "輸入{title}、{code}、{performer}或{studio}，按下 Enter 搜尋",
   "sdl.scenes.search.total": "{source} 共 {n} 筆",
@@ -673,13 +724,19 @@
   // The lookback window the sync and the lists share.
   "sdl.settings.sync.window": "近期範圍",
   "sdl.settings.sync.window.hint": "只同步與顯示最近這麼多天內發布的內容。",
+  // The panel states every list shares: empty, failed, loading and retry.
+  // Drawn by ui/scene-list/state.tsx and native/LoadingIndicator.tsx.
   "sdl.state.empty": "暫時沒有內容",
   "sdl.state.error": "載入失敗",
   "sdl.state.retry": "重試",
+  // A source row's subscription state, subscribed or ignored. Shown on cards
+  // and entity pages; sdl.decision.* is the plugin's own want/ignore mark.
   "sdl.subscription.ignore": "忽略",
   "sdl.subscription.ignored": "已忽略",
   "sdl.subscription.subscribe": "訂閱",
   "sdl.subscription.subscribed": "已訂閱",
+  // Messages shared by every service: an unreachable host, an unexpected
+  // status, a rejected key, a missing setting, and the success lines.
   "server.common.errorResponse": "{product} 傳回錯誤：{description}",
   "server.common.httpStatus": "HTTP {status}",
   "server.common.keyRejected": "API 金鑰被拒絕",
@@ -688,23 +745,30 @@
   "server.common.ready": "{product} {version}（{host}）",
   "server.common.titled": "{title}（{host}）",
   "server.common.unreachable": "無法連線到 {host}",
+  // The downloader setting as a whole: off, not configured, unknown type.
   "server.downloader.disabled": "下載器已在外掛設定裡關閉。",
   "server.downloader.notConfigured": "下載器位址未填寫。",
   "server.downloader.unsupported": "不支援下載器類型 {type}",
+  // The download ledger's own action failures (pause, resume, remove).
   "server.downloads.actionImporting": "掃描正在進行，等入庫完成後再刪除。",
   "server.downloads.actionMissing": "這筆下載紀錄已經不存在。",
   "server.downloads.actionUnconfigured": "接管它的下載器（{provider}）沒有設定。",
   "server.downloads.actionUntracked": "這個下載還拿不到種子識別，無法操作。",
+  // The indexer setting and a failed search request.
   "server.indexer.disabled": "索引器已在外掛設定裡關閉。",
   "server.indexer.notConfigured": "索引器尚未設定，請先設定索引器 URL 和 API key。",
   "server.indexer.requestFailed": "索引器請求失敗（{detail}）",
   "server.indexer.unknownSite": "站點「{site}」不在目前索引器的站點清單裡",
   "server.indexer.unsupported": "不支援的索引器類型：{type}",
+  // Jackett's caps check, including a rejected key and a non-Torznab reply.
   "server.jackett.notTorznab": "這個位址有回應，但不是 Jackett 的 Torznab 介面",
+  // The entry point's own failures.
   "server.main.unknownMode": "未知的外掛模式：{mode}",
+  // Handing a found scene to the downloader.
   "server.push.alreadyDownloading": "這部片已經有一個下載（{downloadStatus}），同一個短片一次只允許一個。",
   "server.push.noSource": "沒有取得磁力連結或種子網址。",
   "server.push.unsupportedURL": "下載網址格式不支援。",
+  // The qBittorrent probe and its actions on a download.
   "server.qbittorrent.actionFailed": "qBittorrent 拒絕了操作：{detail}",
   "server.qbittorrent.addFailed": "qBittorrent 新增任務失敗：{detail}",
   "server.qbittorrent.checkCredentials": "請檢查使用者名稱與密碼",
@@ -715,12 +779,16 @@
   "server.qbittorrent.noCookieHint": "請確認 Web UI 位址完整（含通訊埠），且沒有被反向代理吞掉 Set-Cookie",
   "server.qbittorrent.sessionRejected": "工作階段無效",
   "server.qbittorrent.sessionRejectedHint": "登入成功但後續請求被拒，通常是反向代理沒有轉送 cookie",
+  // The search request's own failures.
   "server.search.noQuery": "沒有搜尋關鍵字。",
+  // A generic Torznab endpoint's caps check.
   "server.torznab.notTorznab": "位址有回應，但不是 Torznab",
+  // The Transmission probe and its actions on a download.
   "server.transmission.addFailed": "Transmission 拒絕了這個種子：{detail}",
   "server.transmission.authFailed": "認證失敗",
   "server.transmission.authFailedHint": "檢查使用者名稱和密碼；Transmission 也可能沒有開啟認證，此時兩項留空即可。",
   "server.transmission.fetchFailed": "取得種子失敗：{detail}",
+  // Whisparr's checks, root mappings and push.
   "server.whisparr.actionUnknown": "未知的 Whisparr 操作：{action}",
   "server.whisparr.badResponse": "Whisparr 回傳的不是 JSON",
   "server.whisparr.disabled": "Whisparr 已在外掛設定裡關閉",

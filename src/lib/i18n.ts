@@ -246,7 +246,8 @@ export function formatNumber(
 
 /**
  * The unit word for a count, shaped by the locale's own rules: English
- * singular and plural ("1 day", "30 days"), Chinese "天", Japanese "日".
+ * singular and plural, and the Chinese and Japanese unit words, which do not
+ * inflect.
  *
  * Only the unit part comes back, because the number is in an editable field
  * beside it. `Intl.NumberFormat` is asked for the parts rather than

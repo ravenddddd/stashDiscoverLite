@@ -6,6 +6,10 @@
   "sdl.decision.save": "Saving the mark",
   "sdl.decision.want": "Want",
   "sdl.decision.wanted": "Wanted",
+  // The scene dialog's action row: open the local scene in Stash, refresh the
+  // source copy (and its toast), and search the indexers. Drawn by
+  // dialog/actions/{local-scene,refresh,search}-action.tsx; the downloads row
+  // reuses "Open in Stash".
   "sdl.dialog.action.openInStash": "Open in Stash",
   "sdl.dialog.action.refresh": "Re-sync",
   "sdl.dialog.action.refreshed": "Scene refreshed",
@@ -37,16 +41,22 @@
   // The dialog's indexer search: the bar, its advanced options, the push
   // states and the result table.
   "sdl.dialog.search.advanced": "Advanced",
+  // The advanced panel's shared words: the all/selected provider summary and
+  // the no-match note used by its three lists.
   "sdl.dialog.search.advanced.general.all": "All",
   "sdl.dialog.search.advanced.general.noMatches": "No matches",
   "sdl.dialog.search.advanced.general.selected": "{count} selected",
+  // The provider tab: the heading over the catalog-wide indexer list.
   "sdl.dialog.search.advanced.providers.title": "This search's providers:",
+  // The request tab: categories and indexers (each with an empty note) and the
+  // title-only switch.
   "sdl.dialog.search.advanced.request.categories": "Categories",
   "sdl.dialog.search.advanced.request.categories.empty": "This site did not list any categories",
   "sdl.dialog.search.advanced.request.indexers": "Sites",
   "sdl.dialog.search.advanced.request.indexers.empty": "{provider} did not return any configured sites.",
   "sdl.dialog.search.advanced.request.onlyXxx": "Only XXX",
   "sdl.dialog.search.advanced.request.title": "Request filters:",
+  // The result tab: the visible-columns picker and the free/alive switches.
   "sdl.dialog.search.advanced.result.columns": "Columns",
   "sdl.dialog.search.advanced.result.onlyAlive": "Only seeded",
   "sdl.dialog.search.advanced.result.onlyFree": "Only free",
@@ -67,16 +77,21 @@
   "sdl.dialog.search.results.header.filtered": "Search Results ({shown} / {total})",
   "sdl.dialog.search.results.header.title": "Search Results ({count})",
   "sdl.dialog.search.results.header.truncated": "Showing the first {shown} of {count} results",
+  // The page a reader gets when the Python half did not start. Drawn by
+  // discover/backend-missing.tsx.
   "sdl.discover.backendMissing.body": "Stash could not find Python 3. The plugin's backend depends on Python 3.",
   "sdl.discover.backendMissing.path": "Stash's Python Path: {path}",
   "sdl.discover.backendMissing.pathUnset": "Stash's Python Path is unset.",
   "sdl.discover.backendMissing.settings": "Open Stash Settings",
   "sdl.discover.backendMissing.title": "Plugin backend did not start",
+  // The Discover page's tab names.
   "sdl.discover.tab.downloads": "Downloads",
   "sdl.discover.tab.overview": "Overview",
   "sdl.discover.tab.performers": "Performers",
   "sdl.discover.tab.scenes": "Scenes",
   "sdl.discover.tab.settings": "Settings",
+  // The scan actions: full and latest scans, their running state and
+  // outcomes. Drawn by discover-tab/controller.ts.
   "sdl.discoverTab.scan.done": "{scan} finished",
   "sdl.discoverTab.scan.failedReason": "it did not finish",
   "sdl.discoverTab.scan.full": "Scan the full filmography",
@@ -84,19 +99,25 @@
   "sdl.discoverTab.scan.locked": "A scan is running — try again shortly",
   "sdl.discoverTab.scan.started": "{scan} started",
   "sdl.discoverTab.scan.title": "Scan",
+  // What the tab says when no source can be used: no link, none enabled,
+  // and the way into settings. Drawn by discover-tab/ui/.
   "sdl.discoverTab.source.noLink": "Not linked to any stash-box source",
   "sdl.discoverTab.source.noLinkHint": "Add a stash-box link in Stash's edit panel; the scenes your library does not own will be listed here.",
   "sdl.discoverTab.source.notEnabled": "The linked stash-box source is not enabled",
   "sdl.discoverTab.source.notEnabledHint": "The stash-box this entity is linked to is not enabled in the plugin settings, so there is nowhere to query.",
   "sdl.discoverTab.source.openSettings": "Open plugin settings",
   // Row actions: the buttons and the dialogs they open.
+  // Cancelling a Whisparr hand-off: the movie stops being monitored.
   "sdl.downloads.action.cancel.done": "Cancelled. Whisparr no longer monitors this movie.",
+  // The manual import: choose a file when automatic matching found none.
   "sdl.downloads.action.import": "Import",
   "sdl.downloads.action.import.hint": "Automatic matching found no file; choose one to import below.",
   "sdl.downloads.action.import.title": "Choose the file to import",
   "sdl.downloads.action.openProvider": "Open {provider}",
   "sdl.downloads.action.pause": "Pause",
   "sdl.downloads.action.reimport": "Re-import",
+  // The remove dialog: what to delete (the ledger row, the client's torrent,
+  // the files) and why an option is unavailable.
   "sdl.downloads.action.remove": "Remove download",
   "sdl.downloads.action.remove.body": "Remove “{title}”?",
   "sdl.downloads.action.remove.done": "Removed from {provider}.",
@@ -109,8 +130,10 @@
   "sdl.downloads.action.remove.hint.unconfigured": "This downloader is no longer in the settings, so its task cannot be removed",
   "sdl.downloads.action.remove.record": "Delete this record",
   "sdl.downloads.action.resume": "Resume",
+  // Asking Whisparr to search for the release again.
   "sdl.downloads.action.retry": "Retry",
   "sdl.downloads.action.retry.done": "Whisparr is searching again",
+  // The steps menu after an import: write metadata and run generate.
   "sdl.downloads.action.steps": "Metadata and generate",
   "sdl.downloads.action.steps.body": "Run these steps on “{title}”?",
   "sdl.downloads.action.steps.done": "Done.",
@@ -173,23 +196,37 @@
   "sdl.downloads.toolbar.sortStatus": "Status",
   "sdl.downloads.toolbar.sourceAll": "All sources",
   "sdl.downloads.toolbar.statusAll": "All statuses",
+  // The entity pages' not-found failure; the injected tab uses the same
+  // sentence. Drawn by entities/{performer,studio,tag}.tsx.
   "sdl.entities.error.notFound": "{entity} not found",
+  // The ignored notice: why the entity's scenes are hidden, and the restore
+  // button. Drawn by entities/panel.tsx.
   "sdl.entities.ignored.hint": "Its scenes stay out of every Discover list. Restore it to see them again.",
   "sdl.entities.ignored.restore": "Restore",
   "sdl.entities.ignored.title": "Ignored",
+  // The import action and its two outcomes, imported and already there.
   "sdl.entities.import.button": "Import into Stash",
   "sdl.entities.import.done": "Imported into Stash",
   "sdl.entities.import.exists": "Already in Stash",
+  // The two ways out of a source entity: its Discover page and Stash's own
+  // page. Drawn by entities/panel.tsx.
   "sdl.entities.link.openDiscover": "Open in Discover",
   "sdl.entities.link.openNative": "Open in Stash",
+  // The two tabs the entity pages add: recent works and co-stars.
   "sdl.entities.tab.costars": "Co-starred",
   "sdl.entities.tab.recent": "Recent",
+  // The failures the page classifies itself; backend codes live under server.*.
+  // lib/errors.ts spells the no-box sentence, plugin-error.ts the HTTP wrapper.
   "sdl.error.httpReason": "HTTP {status}: {reason}",
   "sdl.error.noBox": "No stash-box configured — add one under {settings} → {providers}",
   "sdl.error.pluginExit": "Plugin backend exited with an error",
+  // The library criterion and its two values, used by the scene and
+  // performer filters; the card ribbon and scene card reuse "In library".
   "sdl.filter.library": "Library",
   "sdl.filter.library.missing": "Not in library",
   "sdl.filter.library.owned": "In library",
+  // The performers filter: the gender cycle's labels, the library switch
+  // and the trans switch. Drawn by ui/performer-filter-buttons.tsx.
   "sdl.filter.performer.gender.both": "Male and female",
   "sdl.filter.performer.gender.female": "female",
   "sdl.filter.performer.gender.male": "male",
@@ -197,6 +234,8 @@
   "sdl.filter.performer.lib.locked": "This list is the library's own performers",
   "sdl.filter.performer.owned": "In-library performers",
   "sdl.filter.performer.transgender": "Other genders",
+  // The scenes filter's quick switches: cache, library inclusion, release
+  // status and scene state. Drawn by ui/scene-list/toolbar.tsx.
   "sdl.filter.scene.cache": "Cache",
   "sdl.filter.scene.cache.cached": "Cached",
   "sdl.filter.scene.owned": "in-library scenes",
@@ -207,13 +246,20 @@
   "sdl.filter.scene.state.ignored": "Ignored scenes",
   "sdl.filter.scene.state.normal": "Unmarked scenes",
   "sdl.filter.scene.state.wanted": "Wanted scenes",
+  // The plugin-named sort options (ranking, marked, relevance); every other
+  // sort key uses Stash's own label. Drawn by config/sort.ts.
   "sdl.filter.sort.hot": "Ranking",
   "sdl.filter.sort.marked": "Marked",
   "sdl.filter.sort.relevance": "Relevance",
+  // The source control shared by the list toolbars and the Discover head.
   "sdl.filter.source.switch": "Switch source",
+  // The multi-select state actions: the criterion name, clear and leave
+  // unchanged. Drawn by features/filter/state/ and entity/state/bulk.tsx.
   "sdl.filter.state": "State",
   "sdl.filter.state.clear": "Clear",
   "sdl.filter.state.keep": "Leave unchanged",
+  // The two toggle sentences: include/exclude for the performer filter and
+  // show/hide for the scene filter. The subjects are the axis keys below.
   "sdl.filter.toggle.exclude": "{subject} excluded",
   "sdl.filter.toggle.hide": "Hide {subject}",
   "sdl.filter.toggle.include": "{subject} included",
@@ -281,16 +327,20 @@
   "sdl.provider.whisparr.status.requested": "Requested",
   "sdl.provider.whisparr.status.searching": "Searching…",
   "sdl.provider.whisparr.status.waitingRelease": "Waiting for release",
+  // The scene card: its ribbons, the trending rank and the unreleased mark.
   "sdl.scenes.card.popover.trendRank": "Trending rank {rank} / {total}",
   "sdl.scenes.card.popover.unreleased": "Unreleased",
   "sdl.scenes.card.ribbon.trendingRank": "Trending #{rank}",
   "sdl.scenes.card.ribbon.unreleased": "Unreleased",
+  // The list's freshness note (cached rows, confirmed head, refresh states)
+  // and the approximate-total hint. Drawn by ui/list-note.ts and the pager.
   "sdl.scenes.list.pager.approximate": "Total is approximate",
   "sdl.scenes.list.status.cached": "{cached} fetched",
   "sdl.scenes.list.status.confirmed": "refreshed {age}",
   "sdl.scenes.list.status.failed": "refresh failed",
   "sdl.scenes.list.status.refreshing": "refreshing…",
   "sdl.scenes.list.status.unconfirmed": "not refreshed yet",
+  // The five scene-feed modes.
   "sdl.scenes.mode.cached": "Cached",
   "sdl.scenes.mode.latest": "Latest",
   "sdl.scenes.mode.search": "Search",
@@ -298,6 +348,7 @@
   "sdl.scenes.mode.trending": "Trending",
   // The scenes page's search mode: the summary line, the opening prompt and
   // the no-match note.
+  // The search mode's summary line, opening prompt and no-match note.
   "sdl.scenes.search.noMatch": "Nothing matched this search",
   "sdl.scenes.search.prompt": "Type a {title}, {code}, {performer} or {studio} and press Enter",
   "sdl.scenes.search.total": "{n} on {source}",
@@ -673,13 +724,19 @@
   // The lookback window the sync and the lists share.
   "sdl.settings.sync.window": "Recent range",
   "sdl.settings.sync.window.hint": "Only sync and show releases from this many days back.",
+  // The panel states every list shares: empty, failed, loading and retry.
+  // Drawn by ui/scene-list/state.tsx and native/LoadingIndicator.tsx.
   "sdl.state.empty": "Nothing here yet",
   "sdl.state.error": "Load failed",
   "sdl.state.retry": "Retry",
+  // A source row's subscription state, subscribed or ignored. Shown on cards
+  // and entity pages; sdl.decision.* is the plugin's own want/ignore mark.
   "sdl.subscription.ignore": "Ignore",
   "sdl.subscription.ignored": "Ignored",
   "sdl.subscription.subscribe": "Subscribe",
   "sdl.subscription.subscribed": "Subscribed",
+  // Messages shared by every service: an unreachable host, an unexpected
+  // status, a rejected key, a missing setting, and the success lines.
   "server.common.errorResponse": "{product} answered with an error: {description}",
   "server.common.httpStatus": "HTTP {status}",
   "server.common.keyRejected": "API key rejected",
@@ -688,23 +745,30 @@
   "server.common.ready": "{product} {version} ({host})",
   "server.common.titled": "{title} ({host})",
   "server.common.unreachable": "Cannot reach {host}",
+  // The downloader setting as a whole: off, not configured, unknown type.
   "server.downloader.disabled": "The downloader is turned off in the plugin settings.",
   "server.downloader.notConfigured": "Downloader URL is not configured.",
   "server.downloader.unsupported": "Unsupported downloader type: {type}",
+  // The download ledger's own action failures (pause, resume, remove).
   "server.downloads.actionImporting": "The scan is running; wait for it to finish before deleting this download.",
   "server.downloads.actionMissing": "That download is no longer in the ledger.",
   "server.downloads.actionUnconfigured": "The downloader that took it ({provider}) is not configured.",
   "server.downloads.actionUntracked": "This download has no torrent identity yet, so it cannot be controlled.",
+  // The indexer setting and a failed search request.
   "server.indexer.disabled": "The indexer is turned off in the plugin settings.",
   "server.indexer.notConfigured": "The indexer is not configured. Set the indexer URL and API key in the plugin settings.",
   "server.indexer.requestFailed": "Indexer request failed ({detail})",
   "server.indexer.unknownSite": "The site \"{site}\" is not one of this indexer's sites",
   "server.indexer.unsupported": "Unsupported indexer type: {type}",
+  // Jackett's caps check, including a rejected key and a non-Torznab reply.
   "server.jackett.notTorznab": "That address answered, but not with the Jackett Torznab API",
+  // The entry point's own failures.
   "server.main.unknownMode": "Unknown plugin mode: {mode}",
+  // Handing a found scene to the downloader.
   "server.push.alreadyDownloading": "This scene already has a download ({downloadStatus}). A scene is allowed one at a time.",
   "server.push.noSource": "No magnet link or torrent URL provided.",
   "server.push.unsupportedURL": "Unsupported download URL.",
+  // The qBittorrent probe and its actions on a download.
   "server.qbittorrent.actionFailed": "qBittorrent refused the action: {detail}",
   "server.qbittorrent.addFailed": "qBittorrent rejected the torrent: {detail}",
   "server.qbittorrent.checkCredentials": "Check the username and password",
@@ -715,12 +779,16 @@
   "server.qbittorrent.noCookieHint": "Logged in but no session cookie came back — check that the Web UI URL is complete (including the port) and that no reverse proxy is dropping Set-Cookie",
   "server.qbittorrent.sessionRejected": "Session rejected",
   "server.qbittorrent.sessionRejectedHint": "Login worked but later requests were refused — usually a reverse proxy not passing cookies through",
+  // The search request's own failures.
   "server.search.noQuery": "No search query provided.",
+  // A generic Torznab endpoint's caps check.
   "server.torznab.notTorznab": "That address answered, but not with Torznab",
+  // The Transmission probe and its actions on a download.
   "server.transmission.addFailed": "Transmission rejected the torrent: {detail}",
   "server.transmission.authFailed": "Authentication failed",
   "server.transmission.authFailedHint": "Check the username and password; Transmission may have authentication disabled — leave both empty then.",
   "server.transmission.fetchFailed": "Could not fetch the torrent: {detail}",
+  // Whisparr's checks, root mappings and push.
   "server.whisparr.actionUnknown": "Unknown Whisparr action: {action}",
   "server.whisparr.badResponse": "Whisparr did not answer with JSON",
   "server.whisparr.disabled": "Whisparr is turned off in the plugin settings",

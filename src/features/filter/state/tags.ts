@@ -101,7 +101,7 @@ function worded(raw: string): string | null {
   if (!rest) return null;
 
   // The values are the raw codes; give them their words, and the space the raw
-  // text may not have — a Chinese format string writes "是ignored".
+  // text may not have — a format string can put the code against a word.
   rest = rest.replace(
     /subscribed|ignored/gi,
     (match: string, offset: number, whole: string) => {

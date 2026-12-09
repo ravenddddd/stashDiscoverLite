@@ -267,7 +267,7 @@ function forwardChild(
  * A React-Bootstrap button whose label never wraps.
  *
  * Plugin labels follow the interface language, and a narrow settings column
- * broke two-word labels (「参照…」「テスト」) onto two lines. Every plugin
+ * broke two-word labels onto two lines. Every plugin
  * button carries `sdl-btn`, so the fix is one CSS rule instead of a className
  * at every call site; Stash's own buttons are untouched.
  */

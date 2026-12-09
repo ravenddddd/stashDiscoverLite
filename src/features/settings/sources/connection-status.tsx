@@ -261,9 +261,9 @@ export function ConnectionStatus(props: {
         .filter(Boolean)
         .join(" · ")
     : "";
-  // A success reads as "版本：qBittorrent 5.3.0", the same shape the Whisparr
-  // badge uses; it does not fall back to the check's host/title sentence. A
-  // failure still says why.
+  // A success reads as the version line, the same shape the Whisparr badge
+  // uses; it does not fall back to the check's host/title sentence. A failure
+  // still says why.
   const title =
     result?.state === "ok"
       ? result.version

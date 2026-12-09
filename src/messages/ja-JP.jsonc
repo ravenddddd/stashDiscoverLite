@@ -6,6 +6,10 @@
   "sdl.decision.save": "マークの保存",
   "sdl.decision.want": "ウォッチ",
   "sdl.decision.wanted": "ウォッチ中",
+  // The scene dialog's action row: open the local scene in Stash, refresh the
+  // source copy (and its toast), and search the indexers. Drawn by
+  // dialog/actions/{local-scene,refresh,search}-action.tsx; the downloads row
+  // reuses "Open in Stash".
   "sdl.dialog.action.openInStash": "Stash で開く",
   "sdl.dialog.action.refresh": "再同期",
   "sdl.dialog.action.refreshed": "シーンを更新しました",
@@ -37,16 +41,22 @@
   // The dialog's indexer search: the bar, its advanced options, the push
   // states and the result table.
   "sdl.dialog.search.advanced": "詳細",
+  // The advanced panel's shared words: the all/selected provider summary and
+  // the no-match note used by its three lists.
   "sdl.dialog.search.advanced.general.all": "すべて",
   "sdl.dialog.search.advanced.general.noMatches": "一致する項目がありません",
   "sdl.dialog.search.advanced.general.selected": "{count} 件選択",
+  // The provider tab: the heading over the catalog-wide indexer list.
   "sdl.dialog.search.advanced.providers.title": "今回のプロバイダー：",
+  // The request tab: categories and indexers (each with an empty note) and the
+  // title-only switch.
   "sdl.dialog.search.advanced.request.categories": "カテゴリ",
   "sdl.dialog.search.advanced.request.categories.empty": "このサイトはカテゴリを提供していません",
   "sdl.dialog.search.advanced.request.indexers": "サイト",
   "sdl.dialog.search.advanced.request.indexers.empty": "{provider} から設定済みサイトが返されませんでした",
   "sdl.dialog.search.advanced.request.onlyXxx": "XXX 内容のみ",
   "sdl.dialog.search.advanced.request.title": "リクエストフィルタ：",
+  // The result tab: the visible-columns picker and the free/alive switches.
   "sdl.dialog.search.advanced.result.columns": "列",
   "sdl.dialog.search.advanced.result.onlyAlive": "シードありのみ",
   "sdl.dialog.search.advanced.result.onlyFree": "無料のみ",
@@ -67,16 +77,21 @@
   "sdl.dialog.search.results.header.filtered": "検索結果 ({shown} / {total})",
   "sdl.dialog.search.results.header.title": "検索結果 ({count})",
   "sdl.dialog.search.results.header.truncated": "全 {count} 件のうち先頭 {shown} 件を表示しています",
+  // The page a reader gets when the Python half did not start. Drawn by
+  // discover/backend-missing.tsx.
   "sdl.discover.backendMissing.body": "Stash が Python 3 を見つけられません。プラグインのバックエンドは Python 3 に依存しています。",
   "sdl.discover.backendMissing.path": "Stash の Python Path: {path}",
   "sdl.discover.backendMissing.pathUnset": "Stash の Python Path は未設定です。",
   "sdl.discover.backendMissing.settings": "Stash の設定を開く",
   "sdl.discover.backendMissing.title": "プラグインのバックエンドが起動しませんでした",
+  // The Discover page's tab names.
   "sdl.discover.tab.downloads": "ダウンロード",
   "sdl.discover.tab.overview": "概要",
   "sdl.discover.tab.performers": "出演者",
   "sdl.discover.tab.scenes": "シーン",
   "sdl.discover.tab.settings": "設定",
+  // The scan actions: full and latest scans, their running state and
+  // outcomes. Drawn by discover-tab/controller.ts.
   "sdl.discoverTab.scan.done": "{scan}が完了しました",
   "sdl.discoverTab.scan.failedReason": "完了しませんでした",
   "sdl.discoverTab.scan.full": "全作品スキャン",
@@ -84,19 +99,25 @@
   "sdl.discoverTab.scan.locked": "スキャン実行中です。しばらくしてから再試行してください",
   "sdl.discoverTab.scan.started": "{scan}を開始しました",
   "sdl.discoverTab.scan.title": "スキャン",
+  // What the tab says when no source can be used: no link, none enabled,
+  // and the way into settings. Drawn by discover-tab/ui/.
   "sdl.discoverTab.source.noLink": "stash-box のリンクがありません",
   "sdl.discoverTab.source.noLinkHint": "Stash の編集パネルで stash-box リンクを追加すると、未所持の作品がここに表示されます。",
   "sdl.discoverTab.source.notEnabled": "リンクされたソースが無効です",
   "sdl.discoverTab.source.notEnabledHint": "リンクされた stash-box ソースがプラグイン設定で有効になっていないため、問い合わせ先がありません。",
   "sdl.discoverTab.source.openSettings": "プラグイン設定を開く",
   // Row actions: the buttons and the dialogs they open.
+  // Cancelling a Whisparr hand-off: the movie stops being monitored.
   "sdl.downloads.action.cancel.done": "キャンセルしました。Whisparr はこの映画の監視をやめます。",
+  // The manual import: choose a file when automatic matching found none.
   "sdl.downloads.action.import": "取り込み",
   "sdl.downloads.action.import.hint": "自動照合ではファイルを特定できませんでした。下から取り込むファイルを選択してください。",
   "sdl.downloads.action.import.title": "取り込むファイルを選択",
   "sdl.downloads.action.openProvider": "{provider} を開く",
   "sdl.downloads.action.pause": "一時停止",
   "sdl.downloads.action.reimport": "再取り込み",
+  // The remove dialog: what to delete (the ledger row, the client's torrent,
+  // the files) and why an option is unavailable.
   "sdl.downloads.action.remove": "ダウンロードの削除",
   "sdl.downloads.action.remove.body": "「{title}」を削除しますか？",
   "sdl.downloads.action.remove.done": "{provider} から削除しました。",
@@ -109,8 +130,10 @@
   "sdl.downloads.action.remove.hint.unconfigured": "このダウンローダーは設定にないため、タスクを削除できません",
   "sdl.downloads.action.remove.record": "この記録を削除",
   "sdl.downloads.action.resume": "再開",
+  // Asking Whisparr to search for the release again.
   "sdl.downloads.action.retry": "再試行",
   "sdl.downloads.action.retry.done": "Whisparr に再検索させました",
+  // The steps menu after an import: write metadata and run generate.
   "sdl.downloads.action.steps": "メタデータと生成",
   "sdl.downloads.action.steps.body": "「{title}」に以下の手順を実行しますか？",
   "sdl.downloads.action.steps.done": "完了しました。",
@@ -173,23 +196,37 @@
   "sdl.downloads.toolbar.sortStatus": "状態",
   "sdl.downloads.toolbar.sourceAll": "すべてのソース",
   "sdl.downloads.toolbar.statusAll": "すべての状態",
+  // The entity pages' not-found failure; the injected tab uses the same
+  // sentence. Drawn by entities/{performer,studio,tag}.tsx.
   "sdl.entities.error.notFound": "{entity}が見つかりません",
+  // The ignored notice: why the entity's scenes are hidden, and the restore
+  // button. Drawn by entities/panel.tsx.
   "sdl.entities.ignored.hint": "この実体の作品は発見ページのどのリストにも表示されません。解除すると再び表示されます。",
   "sdl.entities.ignored.restore": "解除",
   "sdl.entities.ignored.title": "無視中",
+  // The import action and its two outcomes, imported and already there.
   "sdl.entities.import.button": "Stash に取り込む",
   "sdl.entities.import.done": "Stash に取り込みました",
   "sdl.entities.import.exists": "すでに Stash にあります",
+  // The two ways out of a source entity: its Discover page and Stash's own
+  // page. Drawn by entities/panel.tsx.
   "sdl.entities.link.openDiscover": "発見で開く",
   "sdl.entities.link.openNative": "Stash で開く",
+  // The two tabs the entity pages add: recent works and co-stars.
   "sdl.entities.tab.costars": "共演",
   "sdl.entities.tab.recent": "最近",
+  // The failures the page classifies itself; backend codes live under server.*.
+  // lib/errors.ts spells the no-box sentence, plugin-error.ts the HTTP wrapper.
   "sdl.error.httpReason": "HTTP {status}：{reason}",
   "sdl.error.noBox": "stash-box が設定されていません。{settings} → {providers} で追加してください",
   "sdl.error.pluginExit": "プラグインのバックエンドがエラーで終了しました",
+  // The library criterion and its two values, used by the scene and
+  // performer filters; the card ribbon and scene card reuse "In library".
   "sdl.filter.library": "ライブラリ",
   "sdl.filter.library.missing": "未登録",
   "sdl.filter.library.owned": "登録済み",
+  // The performers filter: the gender cycle's labels, the library switch
+  // and the trans switch. Drawn by ui/performer-filter-buttons.tsx.
   "sdl.filter.performer.gender.both": "男性と女性",
   "sdl.filter.performer.gender.female": "女性",
   "sdl.filter.performer.gender.male": "男性",
@@ -197,6 +234,8 @@
   "sdl.filter.performer.lib.locked": "このリストはライブラリ内の出演者そのものです",
   "sdl.filter.performer.owned": "ライブラリの出演者",
   "sdl.filter.performer.transgender": "その他の性別",
+  // The scenes filter's quick switches: cache, library inclusion, release
+  // status and scene state. Drawn by ui/scene-list/toolbar.tsx.
   "sdl.filter.scene.cache": "キャッシュ",
   "sdl.filter.scene.cache.cached": "キャッシュ",
   "sdl.filter.scene.owned": "ライブラリ内の作品",
@@ -207,13 +246,20 @@
   "sdl.filter.scene.state.ignored": "無視したシーン",
   "sdl.filter.scene.state.normal": "マークなしのシーン",
   "sdl.filter.scene.state.wanted": "ウォッチ中のシーン",
+  // The plugin-named sort options (ranking, marked, relevance); every other
+  // sort key uses Stash's own label. Drawn by config/sort.ts.
   "sdl.filter.sort.hot": "ランキング",
   "sdl.filter.sort.marked": "マーク順",
   "sdl.filter.sort.relevance": "関連度",
+  // The source control shared by the list toolbars and the Discover head.
   "sdl.filter.source.switch": "ソースを切り替え",
+  // The multi-select state actions: the criterion name, clear and leave
+  // unchanged. Drawn by features/filter/state/ and entity/state/bulk.tsx.
   "sdl.filter.state": "状態",
   "sdl.filter.state.clear": "クリア",
   "sdl.filter.state.keep": "変更しない",
+  // The two toggle sentences: include/exclude for the performer filter and
+  // show/hide for the scene filter. The subjects are the axis keys below.
   "sdl.filter.toggle.exclude": "{subject}を含まない",
   "sdl.filter.toggle.hide": "{subject}を非表示",
   "sdl.filter.toggle.include": "{subject}を含む",
@@ -281,16 +327,20 @@
   "sdl.provider.whisparr.status.requested": "リクエスト済み",
   "sdl.provider.whisparr.status.searching": "検索中…",
   "sdl.provider.whisparr.status.waitingRelease": "発売待ち",
+  // The scene card: its ribbons, the trending rank and the unreleased mark.
   "sdl.scenes.card.popover.trendRank": "人気ランキング {rank} / {total}",
   "sdl.scenes.card.popover.unreleased": "未発売",
   "sdl.scenes.card.ribbon.trendingRank": "人気 #{rank}",
   "sdl.scenes.card.ribbon.unreleased": "未発売",
+  // The list's freshness note (cached rows, confirmed head, refresh states)
+  // and the approximate-total hint. Drawn by ui/list-note.ts and the pager.
   "sdl.scenes.list.pager.approximate": "合計は概算です",
   "sdl.scenes.list.status.cached": "{cached} 件取得済み",
   "sdl.scenes.list.status.confirmed": "{age}に更新",
   "sdl.scenes.list.status.failed": "更新に失敗しました",
   "sdl.scenes.list.status.refreshing": "更新中…",
   "sdl.scenes.list.status.unconfirmed": "まだ更新していません",
+  // The five scene-feed modes.
   "sdl.scenes.mode.cached": "キャッシュ済み",
   "sdl.scenes.mode.latest": "最新",
   "sdl.scenes.mode.search": "検索",
@@ -298,6 +348,7 @@
   "sdl.scenes.mode.trending": "人気",
   // The scenes page's search mode: the summary line, the opening prompt and
   // the no-match note.
+  // The search mode's summary line, opening prompt and no-match note.
   "sdl.scenes.search.noMatch": "一致する作品が見つかりません",
   "sdl.scenes.search.prompt": "{title}・{code}・{performer}・{studio} を入力して Enter",
   "sdl.scenes.search.total": "{source} に {n} 件",
@@ -673,13 +724,19 @@
   // The lookback window the sync and the lists share.
   "sdl.settings.sync.window": "直近の範囲",
   "sdl.settings.sync.window.hint": "この日数以内に公開された作品だけを同期・表示します。",
+  // The panel states every list shares: empty, failed, loading and retry.
+  // Drawn by ui/scene-list/state.tsx and native/LoadingIndicator.tsx.
   "sdl.state.empty": "まだ何もありません",
   "sdl.state.error": "読み込みに失敗",
   "sdl.state.retry": "再試行",
+  // A source row's subscription state, subscribed or ignored. Shown on cards
+  // and entity pages; sdl.decision.* is the plugin's own want/ignore mark.
   "sdl.subscription.ignore": "無視する",
   "sdl.subscription.ignored": "無視中",
   "sdl.subscription.subscribe": "登録する",
   "sdl.subscription.subscribed": "登録済み",
+  // Messages shared by every service: an unreachable host, an unexpected
+  // status, a rejected key, a missing setting, and the success lines.
   "server.common.errorResponse": "{product} がエラーを返しました：{description}",
   "server.common.httpStatus": "HTTP {status}",
   "server.common.keyRejected": "API キーが拒否されました",
@@ -688,23 +745,30 @@
   "server.common.ready": "{product} {version}（{host}）",
   "server.common.titled": "{title}（{host}）",
   "server.common.unreachable": "{host} に接続できません",
+  // The downloader setting as a whole: off, not configured, unknown type.
   "server.downloader.disabled": "ダウンローダーはプラグイン設定でオフになっています。",
   "server.downloader.notConfigured": "ダウンローダーの URL が設定されていません。",
   "server.downloader.unsupported": "未対応のダウンローダーの種類です：{type}",
+  // The download ledger's own action failures (pause, resume, remove).
   "server.downloads.actionImporting": "スキャン中です。取り込みが終わってから削除してください。",
   "server.downloads.actionMissing": "そのダウンロード記録はもうありません。",
   "server.downloads.actionUnconfigured": "受け持ったダウンローダー（{provider}）が設定されていません。",
   "server.downloads.actionUntracked": "トレントの識別情報がまだ取れないため操作できません。",
+  // The indexer setting and a failed search request.
   "server.indexer.disabled": "インデクサーはプラグイン設定でオフになっています。",
   "server.indexer.notConfigured": "インデクサーが設定されていません。インデクサーの URL と API キーを設定してください。",
   "server.indexer.requestFailed": "インデクサーのリクエストに失敗しました（{detail}）",
   "server.indexer.unknownSite": "サイト「{site}」は現在のインデクサーのサイト一覧にありません",
   "server.indexer.unsupported": "未対応のインデクサー種別です：{type}",
+  // Jackett's caps check, including a rejected key and a non-Torznab reply.
   "server.jackett.notTorznab": "応答はありましたが Jackett の Torznab API ではありません",
+  // The entry point's own failures.
   "server.main.unknownMode": "不明なプラグインモードです：{mode}",
+  // Handing a found scene to the downloader.
   "server.push.alreadyDownloading": "このシーンはすでにダウンロード中です（{downloadStatus}）。1 シーンにつき 1 件のみです。",
   "server.push.noSource": "マグネットリンクまたは torrent URL がありません。",
   "server.push.unsupportedURL": "未対応のダウンロード URL です。",
+  // The qBittorrent probe and its actions on a download.
   "server.qbittorrent.actionFailed": "qBittorrent が操作を拒否しました：{detail}",
   "server.qbittorrent.addFailed": "qBittorrent が torrent を受け付けませんでした：{detail}",
   "server.qbittorrent.checkCredentials": "ユーザー名とパスワードを確認してください",
@@ -715,12 +779,16 @@
   "server.qbittorrent.noCookieHint": "ログインできましたがセッション cookie が返りません。Web UI の URL が完全（ポートを含む）か、リバースプロキシが Set-Cookie を落としていないか確認してください",
   "server.qbittorrent.sessionRejected": "セッションが無効です",
   "server.qbittorrent.sessionRejectedHint": "ログインは成功しましたが、以降のリクエストが拒否されました。多くの場合リバースプロキシが cookie を転送していません",
+  // The search request's own failures.
   "server.search.noQuery": "検索キーワードがありません。",
+  // A generic Torznab endpoint's caps check.
   "server.torznab.notTorznab": "応答はありましたが Torznab ではありません",
+  // The Transmission probe and its actions on a download.
   "server.transmission.addFailed": "Transmission がトレントを拒否しました：{detail}",
   "server.transmission.authFailed": "認証に失敗しました",
   "server.transmission.authFailedHint": "ユーザー名とパスワードを確認してください。Transmission の認証が無効な場合は両方空欄で構いません。",
   "server.transmission.fetchFailed": "トレントを取得できませんでした：{detail}",
+  // Whisparr's checks, root mappings and push.
   "server.whisparr.actionUnknown": "不明な Whisparr 操作です：{action}",
   "server.whisparr.badResponse": "Whisparr の応答が JSON ではありません",
   "server.whisparr.disabled": "Whisparr はプラグイン設定でオフになっています",
