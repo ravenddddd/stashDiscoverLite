@@ -30,9 +30,11 @@ import { setDialogDetailsHandlers } from "@/features/dialog/details/state";
 import { toast, installToastBridge } from "@/ui/toast";
 import {
   flushPendingDecisionRepaint,
+  setTabDecisionRepaint,
   toggleIgnoreScene,
   toggleWantScene,
-} from "@/features/tab/actions";
+} from "@/features/dialog/decisions";
+import { requestTabRepaint } from "@/features/tab/data/runtime";
 import { ensureTabInjected } from "@/features/tab/ui/inject";
 import { setTabHandlers } from "@/features/tab/state/handlers";
 import { isPerformerPath } from "./features/tab/route";
@@ -146,6 +148,9 @@ export function installPlugin(): void {
       openSceneDialog(item as DialogItem);
     },
   });
+  // A decision made in the dialog repaints the tab through the dialog's own
+  // pending-repaint path; the tab hands it the callback it needs.
+  setTabDecisionRepaint(requestTabRepaint);
 
   setDialogDetailsHandlers({
     onPerformer: (item, performer) => {

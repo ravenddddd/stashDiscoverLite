@@ -1,16 +1,18 @@
 /**
- * The two actions the tab and the scene dialog share: ignoring a scene, and the
- * notice strip both use when one fails.
+ * The two decision marks on a scene, and the repaint they owe the list behind
+ * the dialog.
  *
- * A decision is one row on the server (`decisions.set`), keyed by the source
- * and the scene; the UI's copy updates first so the card hides on the click.
+ * The dialog's buttons, the keyboard shortcuts and the card menus all write
+ * through here, so a decision is one row on the server (`decisions.set`),
+ * keyed by the source and the scene, and the UI's copy updates first so the
+ * card hides on the click. The repaint waits for the dialog to close, so a run
+ * of "next" clicks ends with one refresh rather than one per scene.
  */
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { afterDecision } from "@/config/modal-behavior";
 import { t } from "@/lib/i18n";
-import { closeSceneDialog, dialogNavStep } from "@/features/dialog/controller";
+import { closeSceneDialog, dialogNavStep } from "./controller";
 import { DECISION_EVENT } from "@/constants";
-import { requestTabRepaint } from "@/features/tab/data/runtime";
 import { clear, kindOf, set } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
 
@@ -81,12 +83,24 @@ function announceDecision(): void {
  */
 let pendingRepaint: "tab" | "discover" | null = null;
 
+/**
+ * How to repaint the tab, installed by the plugin's wiring.
+ *
+ * The tab is one of the lists behind the dialog, not part of this feature;
+ * the callback keeps this module from importing the tab's runtime back.
+ */
+let repaintTab: (() => void) | null = null;
+
+export function setTabDecisionRepaint(repaint: () => void): void {
+  repaintTab = repaint;
+}
+
 /** Applies the decisions made while the dialog was open, once. */
 export function flushPendingDecisionRepaint(): void {
   const where = pendingRepaint;
   pendingRepaint = null;
   if (where === "discover") announce();
-  else if (where === "tab") requestTabRepaint();
+  else if (where === "tab") repaintTab?.();
 }
 
 /**
