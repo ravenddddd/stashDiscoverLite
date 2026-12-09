@@ -25,14 +25,14 @@ beforeEach(() => {
   pageState.search = "";
   pageState.searchRun = 0;
   pageState.d = {};
-  pageState.perfId = null;
-  pageState.perfTab = null;
-  pageState.perfEndpoint = null;
-  pageState.perfGroup = null;
-  pageState.perfSource = "co";
-  pageState.perfSort = "";
-  pageState.perfSortDir = "asc";
-  pageState.perfSeed = null;
+  pageState.performerId = null;
+  pageState.performerTab = null;
+  pageState.performerEndpoint = null;
+  pageState.performerGroup = null;
+  pageState.performerSource = "co";
+  pageState.performerSort = "";
+  pageState.performerSortDir = "asc";
+  pageState.performerSeed = null;
 });
 
 describe("parseAddress", () => {
@@ -57,7 +57,7 @@ describe("parseAddress", () => {
       "?endpoint=https%3A%2F%2Fbox.test%2Fgraphql&p=3"
     );
 
-    expect(address.view).toBe("perfFilter");
+    expect(address.view).toBe("performerFilter");
     expect(address.mode).toBeNull();
     expect(address.page).toBe(3);
     expect(address.performer).toEqual({
@@ -178,9 +178,9 @@ describe("applyAddress", () => {
   it("treats the group's performer as the one on screen", () => {
     // A card opens its performer before the address names the same id; the
     // header must not be cleared on the way.
-    pageState.view = "perfFilter";
-    pageState.perfId = "a";
-    pageState.perfGroup = { performer: { stashId: "b" }, items: [] };
+    pageState.view = "performerFilter";
+    pageState.performerId = "a";
+    pageState.performerGroup = { performer: { stashId: "b" }, items: [] };
 
     const changes = applyAddress(
       parseAddress("/plugins/stashDiscoverLite/performer/b", "")
@@ -191,9 +191,9 @@ describe("applyAddress", () => {
   });
 
   it("clears the group when the address names another performer", () => {
-    pageState.view = "perfFilter";
-    pageState.perfId = "a";
-    pageState.perfGroup = { performer: { stashId: "a" }, items: [] };
+    pageState.view = "performerFilter";
+    pageState.performerId = "a";
+    pageState.performerGroup = { performer: { stashId: "a" }, items: [] };
 
     const changes = applyAddress(
       parseAddress("/plugins/stashDiscoverLite/performer/b", "")
@@ -205,8 +205,8 @@ describe("applyAddress", () => {
 
   it("reads the performers list's seed as a change", () => {
     pageState.view = "performers";
-    pageState.perfSort = "random";
-    pageState.perfSeed = 7;
+    pageState.performerSort = "random";
+    pageState.performerSeed = 7;
 
     const changes = applyAddress(
       parseAddress(
@@ -215,7 +215,7 @@ describe("applyAddress", () => {
       )
     );
 
-    expect(pageState.perfSeed).toBe(42);
+    expect(pageState.performerSeed).toBe(42);
     expect(changes.performerChanged).toBe(true);
   });
 
@@ -233,10 +233,10 @@ describe("following the window's address", () => {
   it("re-applies a tab switch without reading the subscription feed", () => {
     // The performer page reads its own row and profile now, so its address
     // changes must not re-read the feed for a header it no longer uses.
-    pageState.view = "perfFilter";
-    pageState.perfId = "perf-tab-datasets";
-    pageState.perfTab = "scenes";
-    pageState.perfEndpoint = "https://stashdb.org/graphql";
+    pageState.view = "performerFilter";
+    pageState.performerId = "perf-tab-datasets";
+    pageState.performerTab = "scenes";
+    pageState.performerEndpoint = "https://stashdb.org/graphql";
     pageState.d = {};
     window.history.replaceState(
       {},
@@ -255,14 +255,14 @@ describe("following the window's address", () => {
     expect(window.location.pathname).toContain(
       "/performer/perf-tab-datasets/recent"
     );
-    expect(viewDataKeys("perfFilter")).toEqual([]);
+    expect(viewDataKeys("performerFilter")).toEqual([]);
     expect(pageState.sourceEndpoint).toBe("https://stashdb.org/graphql");
   });
 
   it("clears a painted group when the address names another performer", () => {
-    pageState.view = "perfFilter";
-    pageState.perfId = "perf-a";
-    pageState.perfGroup = { performer: { stashId: "perf-a" }, items: [] };
+    pageState.view = "performerFilter";
+    pageState.performerId = "perf-a";
+    pageState.performerGroup = { performer: { stashId: "perf-a" }, items: [] };
     window.history.replaceState(
       {},
       "",
@@ -271,9 +271,9 @@ describe("following the window's address", () => {
 
     syncViewFromLocation();
 
-    expect(pageState.perfId).toBe("perf-b");
-    expect(pageState.perfGroup).toBeNull();
-    expect(pageState.view).toBe("perfFilter");
+    expect(pageState.performerId).toBe("perf-b");
+    expect(pageState.performerGroup).toBeNull();
+    expect(pageState.view).toBe("performerFilter");
   });
 
   it("opens an entity page from another view", () => {

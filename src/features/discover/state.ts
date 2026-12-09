@@ -7,17 +7,17 @@ import type { SortDir, SortKey } from "@/config/sort";
 
 /** The dataset cache, errors and loading marks live in `pageState`. */
 export interface PageState {
-  /** overview|latest|newest|trending|performers|settings|perfFilter */
+  /** overview|latest|newest|trending|performers|settings|performerFilter */
   view: string;
   /** The scenes tab's last mode (latest|newest|trending). */
   scenesMode: string;
   /** The performers tab's list (local|co|hot), a page layer from `?mode=`. */
-  perfSource: PerformerSource;
+  performerSource: PerformerSource;
   /** The performers sort control's key; empty is the list's natural order. */
-  perfSort: PerformerSortKey;
-  perfSortDir: PerformerSortDir;
+  performerSort: PerformerSortKey;
+  performerSortDir: PerformerSortDir;
   /** The `random` sort's seed; null for the other sorts. */
-  perfSeed: number | null;
+  performerSeed: number | null;
   /** The performers view's page-layer filters (config/performer-filter). */
   /** Dataset cache: subscribed, newest, trending, cached, performers. */
   d: Record<string, unknown>;
@@ -59,15 +59,15 @@ export interface PageState {
   /** The configured stash-boxes, for the source select. */
   boxes: unknown[];
   /** Performer-filter view: the actorsWithNew group it came from. */
-  perfGroup: unknown;
+  performerGroup: unknown;
   /** The performer id the URL names, for a deep link into the filter view. */
-  perfId: string | null;
+  performerId: string | null;
   /** The source that link came from, when it is not the selected one. */
-  perfEndpoint: string | null;
+  performerEndpoint: string | null;
   /** The performer page's tab, as the address names it (`scenes`, `recent`). */
-  perfTab: string | null;
+  performerTab: string | null;
   /** The view the performer filter came from, for its back button. */
-  perfFrom: string | null;
+  performerFrom: string | null;
   /** Studio-filter view: the studio the address names, and its source. */
   studioId: string | null;
   studioEndpoint: string | null;
@@ -99,10 +99,10 @@ export interface PageRefs {
 export const pageState: PageState = {
   view: "overview",
   scenesMode: "subscribed",
-  perfSource: "co",
-  perfSort: "",
-  perfSortDir: "asc",
-  perfSeed: null,
+  performerSource: "co",
+  performerSort: "",
+  performerSortDir: "asc",
+  performerSeed: null,
   d: {},
   err: {},
   loading: {},
@@ -115,11 +115,11 @@ export const pageState: PageState = {
   sortDir: "desc",
   sortSeed: 0,
   boxes: [],
-  perfGroup: null,
-  perfId: null,
-  perfEndpoint: null,
-  perfTab: null,
-  perfFrom: null,
+  performerGroup: null,
+  performerId: null,
+  performerEndpoint: null,
+  performerTab: null,
+  performerFrom: null,
   studioId: null,
   studioEndpoint: null,
   studioTab: null,

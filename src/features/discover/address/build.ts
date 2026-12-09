@@ -46,14 +46,14 @@ export interface AddressState {
   sortDir: SortDir;
   sortSeed: number;
   sourceEndpoint: string | null;
-  perfSource: PerformerSource;
-  perfSort: PerformerSortKey;
-  perfSortDir: PerformerSortDir;
-  perfSeed: number | null;
-  perfGroup: unknown;
-  perfId: string | null;
-  perfTab: string | null;
-  perfEndpoint: string | null;
+  performerSource: PerformerSource;
+  performerSort: PerformerSortKey;
+  performerSortDir: PerformerSortDir;
+  performerSeed: number | null;
+  performerGroup: unknown;
+  performerId: string | null;
+  performerTab: string | null;
+  performerEndpoint: string | null;
   studioId: string | null;
   studioTab: string | null;
   studioEndpoint: string | null;
@@ -67,11 +67,11 @@ function entityId(state: AddressState, kind: (typeof ENTITY_KINDS)[number]) {
   if (kind === "performer") {
     // A card from another source carries the box id in the group; the page's
     // own id is the address's, which the group overrides while it is painted.
-    const group = state.perfGroup as
+    const group = state.performerGroup as
       | { performer?: { stashId?: string } }
       | null
       | undefined;
-    return group?.performer?.stashId || state.perfId;
+    return group?.performer?.stashId || state.performerId;
   }
   if (kind === "studio") return state.studioId;
   return state.tagId;
@@ -117,14 +117,14 @@ export function buildAddress(state: AddressState, view: string): string {
   if (view === "performers") {
     if (view !== state.view) return viewPath(state, view);
     let performers = viewPath(state, view);
-    performers = withPerformerModeParam(performers, state.perfSource);
+    performers = withPerformerModeParam(performers, state.performerSource);
     performers = withSearchParam(performers, state.search);
     performers = withPerformerSortParams(
       performers,
-      state.perfSort,
-      state.perfSortDir
+      state.performerSort,
+      state.performerSortDir
     );
-    performers = withPerformerSeedParam(performers, state.perfSeed);
+    performers = withPerformerSeedParam(performers, state.performerSeed);
     // The release window, the scene state and the library are criteria now,
     // so the address carries them as `c=` like every other filter.
     performers = withCriteriaParams(performers, state.criteria);

@@ -85,7 +85,7 @@ beforeEach(() => {
     switchView,
     ensureData: vi.fn(),
     ensureViewData: vi.fn(),
-    openPerfFilter: vi.fn(),
+    openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
     switchTagTab: vi.fn(),
     toast: vi.fn(),

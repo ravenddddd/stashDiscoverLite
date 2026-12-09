@@ -298,7 +298,7 @@ function RecentPerformers(): unknown {
         onOpen: () => {
           // The group only carries who this is; the panel loads the works
           // itself, and lands on the recent tab this card counted.
-          pageActions().openPerfFilter(
+          pageActions().openPerformerFilter(
             {
               performer: {
                 stashId: row.id,
@@ -375,17 +375,11 @@ function CoStarPerformers(): unknown {
         inLibrary: row.inLibrary,
         onOpen: () => {
           pageActions().openPerformer({
-            src: "co",
             endpoint: data.source.endpoint,
             stashId: row.id,
             name: row.name,
             image: row.image ?? undefined,
-            scenes: row.sceneCount,
             items: [],
-            coWith: row.coWith.map((entry) => ({
-              name: entry.name,
-              n: entry.count,
-            })),
           });
         },
       };
@@ -446,13 +440,10 @@ function TrendingPerformers(): unknown {
         inLibrary: row.inLibrary,
         onOpen: () => {
           pageActions().openPerformer({
-            src: "hot",
             endpoint: data.source.endpoint,
             stashId: row.id,
             name: row.name,
             image: row.image ?? undefined,
-            sceneCount: row.sceneCount,
-            rank: row.rank ?? undefined,
           });
         },
       };

@@ -90,7 +90,7 @@ beforeEach(() => {
     switchView,
     ensureData: vi.fn(),
     ensureViewData: vi.fn(),
-    openPerfFilter: vi.fn(),
+    openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
     switchStudioTab: vi.fn(),
     toast: vi.fn(),

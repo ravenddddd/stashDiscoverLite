@@ -205,7 +205,7 @@ export function PluginSettingsSection(): unknown {
       : "sdl.filter.scene.release.hidden"
   );
   const sceneDefault = defaultSceneState(settings);
-  const perfFilter = defaultPerformerFilter(settings);
+  const performerFilter = defaultPerformerFilter(settings);
   const ownedDefault = settingBool(settings, "showOwned");
   const ownedLabel = t(
     ownedDefault
@@ -356,10 +356,10 @@ export function PluginSettingsSection(): unknown {
             <span className="sdl-dp-setting-controls sdl-dp-setting-grid">
               <span className="sdl-dp-setting-pair">
                 <span className="sdl-dp-setting-state">
-                  {genderLabel(perfFilter.gender)}
+                  {genderLabel(performerFilter.gender)}
                 </span>
                 <PerformerGenderButton
-                  gender={perfFilter.gender}
+                  gender={performerFilter.gender}
                   onSelect={(gender) => {
                     save("perfGender", gender);
                     reloadDatasets();
@@ -369,13 +369,13 @@ export function PluginSettingsSection(): unknown {
               <span className="sdl-dp-setting-pair">
                 <span className="sdl-dp-setting-state">
                   {t(
-                    perfFilter.trans
+                    performerFilter.trans
                       ? "sdl.filter.performer.trans.on"
                       : "sdl.filter.performer.trans.off"
                   )}
                 </span>
                 <PerformerTransButton
-                  trans={perfFilter.trans}
+                  trans={performerFilter.trans}
                   onSelect={(trans) => {
                     save("perfTrans", trans);
                     reloadDatasets();
@@ -385,13 +385,13 @@ export function PluginSettingsSection(): unknown {
               <span className="sdl-dp-setting-pair">
                 <span className="sdl-dp-setting-state">
                   {t(
-                    perfFilter.lib
+                    performerFilter.lib
                       ? "sdl.filter.performer.lib.on"
                       : "sdl.filter.performer.lib.off"
                   )}
                 </span>
                 <PerformerLibraryButton
-                  lib={perfFilter.lib}
+                  lib={performerFilter.lib}
                   onSelect={(lib) => {
                     save("perfLib", lib);
                     reloadDatasets();

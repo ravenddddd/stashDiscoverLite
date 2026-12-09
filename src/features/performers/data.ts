@@ -26,8 +26,8 @@ import type { Source } from "@/features/discover/data/source";
  * The performers page's backend list, one window at a time.
  *
  * The store aggregates the list, applies the scene filters, searches and
- * orders it; the page draws the window. `co` is still the old derived list
- * (it moves with its own semantic change), so this entry point refuses it.
+ * orders it; the page draws the window. All four modes — local, co, hot and
+ * cached — travel the same read.
  */
 export interface PerformersListData {
   source: Source;
@@ -128,7 +128,7 @@ export function getPerformersData(
 ): Promise<PerformersListData> {
   opts = opts || {};
   return resolveBase().then((base) => {
-    const mode = pageState.perfSource;
+    const mode = pageState.performerSource;
     const offset = Math.max(0, toInt(opts.offset));
     const limit = streamLimit(opts);
     // The local list's rows are all library records; a library criterion left
@@ -141,9 +141,9 @@ export function getPerformersData(
       mode,
       offset,
       limit,
-      sort: pageState.perfSort,
-      direction: pageState.perfSortDir === "desc" ? "desc" : "asc",
-      seed: pageState.perfSeed ?? undefined,
+      sort: pageState.performerSort,
+      direction: pageState.performerSortDir === "desc" ? "desc" : "asc",
+      seed: pageState.performerSeed ?? undefined,
       q: opts.q || undefined,
       // The release window, the scene state and the library switch are
       // criteria now; the store reads them before it aggregates.
@@ -186,40 +186,38 @@ function performerSceneCriteria(base: DiscoverBase): Record<string, unknown> {
   return criteria;
 }
 
+/** One overview module's window: a capped list of stars, no page offset. */
+async function starsWindow(
+  mode: PerformerListMode,
+  opts: DatasetOptions,
+  criteriaFor: (base: DiscoverBase) => Record<string, unknown>
+): Promise<PerformersListData> {
+  const options = opts || {};
+  const base = await resolveBase();
+  const limit = Math.max(1, toInt(options.limit) || 60);
+  const result = await performerList({
+    endpoint: base.source.endpoint,
+    mode,
+    offset: 0,
+    limit,
+    q: options.q || undefined,
+    criteria: criteriaFor(base),
+  });
+  return performersResult(base, result);
+}
+
 /** A small ranking window for the overview's module. */
 export function getHotStarsData(
   opts: DatasetOptions = {}
 ): Promise<PerformersListData> {
-  opts = opts || {};
-  return resolveBase().then((base) => {
-    const limit = Math.max(1, toInt(opts.limit) || 60);
-    return performerList({
-      endpoint: base.source.endpoint,
-      mode: HOT_STARS_MODE,
-      offset: 0,
-      limit,
-      q: opts.q || undefined,
-      criteria: performerSceneCriteria(base),
-    }).then((result) => performersResult(base, result));
-  });
+  return starsWindow(HOT_STARS_MODE, opts, performerSceneCriteria);
 }
 
 /** A small co-star window for the overview's module. */
 export function getCoStarsData(
   opts: DatasetOptions = {}
 ): Promise<PerformersListData> {
-  opts = opts || {};
-  return resolveBase().then((base) => {
-    const limit = Math.max(1, toInt(opts.limit) || 60);
-    return performerList({
-      endpoint: base.source.endpoint,
-      mode: CO_STARS_MODE,
-      offset: 0,
-      limit,
-      q: opts.q || undefined,
-      criteria: performerSceneCriteria(base),
-    }).then((result) => performersResult(base, result));
-  });
+  return starsWindow(CO_STARS_MODE, opts, performerSceneCriteria);
 }
 
 /**
@@ -230,20 +228,11 @@ export function getCoStarsData(
 export function getLocalStarsData(
   opts: DatasetOptions = {}
 ): Promise<PerformersListData> {
-  opts = opts || {};
-  return resolveBase().then((base) => {
-    const limit = Math.max(1, toInt(opts.limit) || 60);
+  return starsWindow(LOCAL_STARS_MODE, opts, (base) => {
     const criteria = performerSceneCriteria(base);
     // The local list's rows are all library records; a remote-only criterion
     // would empty it.
     delete criteria.library;
-    return performerList({
-      endpoint: base.source.endpoint,
-      mode: LOCAL_STARS_MODE,
-      offset: 0,
-      limit,
-      q: opts.q || undefined,
-      criteria,
-    }).then((result) => performersResult(base, result));
+    return criteria;
   });
 }

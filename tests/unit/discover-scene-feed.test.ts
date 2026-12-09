@@ -73,7 +73,7 @@ beforeEach(() => {
     switchView: vi.fn(),
     ensureData: vi.fn(),
     ensureViewData: vi.fn(),
-    openPerfFilter: vi.fn(),
+    openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
     toast: vi.fn(),
     callGQL: vi.fn(),

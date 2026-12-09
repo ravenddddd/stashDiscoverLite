@@ -12,7 +12,7 @@ import { OverviewView } from "@/features/overview/view";
 
 const render = vi.fn();
 const ensureData = vi.fn();
-const openPerfFilter = vi.fn();
+const openPerformerFilter = vi.fn();
 const actions = vi.hoisted(() => ({
   switchView: vi.fn(),
   setPerformerMode: vi.fn(),
@@ -35,7 +35,7 @@ beforeEach(() => {
     viewHref: actions.viewHref,
     ensureData,
     ensureViewData: vi.fn(),
-    openPerfFilter,
+    openPerformerFilter,
     openPerformer: vi.fn(),
     toast: vi.fn(),
     callGQL: vi.fn(),
@@ -212,7 +212,7 @@ describe("subscribed (recent)", () => {
 
     const link = section?.querySelector(".performer-card a") as HTMLElement;
     link.click();
-    expect(openPerfFilter).toHaveBeenCalledWith(
+    expect(openPerformerFilter).toHaveBeenCalledWith(
       expect.objectContaining({
         performer: expect.objectContaining({ stashId: "p1", localId: "7" }),
       }),

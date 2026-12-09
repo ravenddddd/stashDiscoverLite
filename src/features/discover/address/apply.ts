@@ -52,7 +52,7 @@ export function applyAddress(address: Address): AddressChanges {
     };
   }
 
-  const group = _dp.perfGroup as {
+  const group = _dp.performerGroup as {
     performer?: { stashId?: string };
   } | null;
 
@@ -71,20 +71,20 @@ export function applyAddress(address: Address): AddressChanges {
     );
 
   const samePerformer =
-    (address.performer.id || null) === (_dp.perfId || null) ||
+    (address.performer.id || null) === (_dp.performerId || null) ||
     !!(
       address.performer.id && group?.performer?.stashId === address.performer.id
     );
   const sameStudio = (address.studio.id || null) === (_dp.studioId || null);
   const sameTag = (address.tag.id || null) === (_dp.tagId || null);
   const tabChanged =
-    address.performer.tab !== _dp.perfTab ||
+    address.performer.tab !== _dp.performerTab ||
     address.studio.tab !== _dp.studioTab ||
     address.tag.tab !== _dp.tagTab;
   // Entering a performer's page from elsewhere: the group painted on screen
   // belongs to another performer, so the header must stop drawing it.
   const resetPerformerGroup =
-    address.view === "perfFilter" &&
+    address.view === "performerFilter" &&
     !!address.performer.id &&
     group?.performer?.stashId !== address.performer.id;
 
@@ -101,9 +101,9 @@ export function applyAddress(address: Address): AddressChanges {
   _dp.criteria = address.criteria;
   _dp.page = address.page;
 
-  _dp.perfId = address.performer.id;
-  _dp.perfTab = address.performer.tab;
-  _dp.perfEndpoint = address.performer.endpoint;
+  _dp.performerId = address.performer.id;
+  _dp.performerTab = address.performer.tab;
+  _dp.performerEndpoint = address.performer.endpoint;
   _dp.studioId = address.studio.id;
   _dp.studioTab = address.studio.tab;
   _dp.studioEndpoint = address.studio.endpoint;
@@ -115,14 +115,14 @@ export function applyAddress(address: Address): AddressChanges {
   if (address.performers) {
     const next = address.performers;
     performerChanged =
-      next.source !== _dp.perfSource ||
-      next.sort !== _dp.perfSort ||
-      next.dir !== _dp.perfSortDir ||
-      next.seed !== _dp.perfSeed;
-    _dp.perfSource = next.source;
-    _dp.perfSort = next.sort;
-    _dp.perfSortDir = next.dir;
-    _dp.perfSeed = next.seed;
+      next.source !== _dp.performerSource ||
+      next.sort !== _dp.performerSort ||
+      next.dir !== _dp.performerSortDir ||
+      next.seed !== _dp.performerSeed;
+    _dp.performerSource = next.source;
+    _dp.performerSort = next.sort;
+    _dp.performerSortDir = next.dir;
+    _dp.performerSeed = next.seed;
   }
 
   return {

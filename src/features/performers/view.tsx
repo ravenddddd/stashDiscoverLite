@@ -16,6 +16,7 @@ import {
   defaultPerformerDir,
   performerSortOptions,
   type PerformerSortKey,
+  type PerformerSource,
 } from "@/features/discover/address/performer-route";
 import type { SceneStateFilter } from "@/config/scene-state";
 import {
@@ -122,15 +123,15 @@ function PerformerToolbar(props: {
       sceneState={props.sceneState}
       sceneStateFrozen={props.sceneStateFrozen}
       onSceneState={(next) => props.onSceneState(next)}
-      sortBy={state.perfSort}
+      sortBy={state.performerSort}
       sortOptions={performerSortOptions()}
       onSortBy={(key) => {
         const next = key as PerformerSortKey;
         pageActions().setPerformerSort?.(next, defaultPerformerDir(next));
       }}
-      sortDirection={state.perfSortDir}
+      sortDirection={state.performerSortDir}
       onSortDirection={(dir) =>
-        pageActions().setPerformerSort?.(state.perfSort, dir)
+        pageActions().setPerformerSort?.(state.performerSort, dir)
       }
       onReshuffleSort={() => pageActions().reshufflePerformerSort?.()}
       perPage={props.perPage}
@@ -150,7 +151,7 @@ function PerformerToolbar(props: {
 
 /** The card for one performer row, in the mode's own words. */
 function cardFor(
-  mode: string,
+  mode: PerformerSource,
   row: PerformersListData["performers"][number],
   endpoint: string
 ): MiniCardOptions {
@@ -202,17 +203,11 @@ function cardFor(
       badgeTone: "co",
       onOpen: () => {
         pageActions().openPerformer({
-          src: "co",
           endpoint,
           stashId: row.id,
           name: row.name,
           image: row.image ?? undefined,
-          scenes: row.sceneCount,
           items: [],
-          coWith: row.coWith.map((entry) => ({
-            name: entry.name,
-            n: entry.count,
-          })),
         });
       },
     };
@@ -225,13 +220,10 @@ function cardFor(
       sceneCountTitle: t("dp.card.trendingScenes", { n: row.sceneCount }),
       onOpen: () => {
         pageActions().openPerformer({
-          src: "hot",
           endpoint,
           stashId: row.id,
           name: row.name,
           image: row.image ?? undefined,
-          sceneCount: row.sceneCount,
-          rank: row.rank ?? undefined,
         });
       },
     };
@@ -242,12 +234,10 @@ function cardFor(
     sceneCountTitle: t("dp.card.cachedScenes", { n: row.sceneCount }),
     onOpen: () => {
       pageActions().openPerformer({
-        src: "cached",
         endpoint,
         stashId: row.id,
         name: row.name,
         image: row.image ?? undefined,
-        sceneCount: row.sceneCount,
       });
     },
   };
@@ -255,14 +245,14 @@ function cardFor(
 
 export function PerformersView(): unknown {
   const data = state.d.performers as PerformersListData | undefined;
-  const source = state.perfSource;
+  const source = state.performerSource;
 
   // The page's own mode row, in the scenes page's shape.
   const tabs = (
     <Tabs
       className="sdl-dp-modes"
       active={source}
-      onSelect={(id) => pageActions().setPerformerMode?.(id as never)}
+      onSelect={(id) => pageActions().setPerformerMode?.(id as PerformerSource)}
       // The mode is a query parameter on the performers view, so a new tab
       // opens that list.
       hrefFor={(id: string) =>
@@ -428,9 +418,17 @@ export function PerformersView(): unknown {
   // A filter change clears the dataset and starts a read. The shell below
   // stays mounted through it — the sidebar used to vanish for that frame,
   // which re-laid the page out and read as a flash.
-  const cards: MiniCardOptions[] = data
-    ? data.performers.map((row) => cardFor(source, row, data.source.endpoint))
-    : [];
+  // Rebuilding the cards is only worth it when the rows or the list change;
+  // the zoom control repaints the grid on every step.
+  const cards: MiniCardOptions[] = React.useMemo(
+    () =>
+      data
+        ? data.performers.map((row) =>
+            cardFor(source, row, data.source.endpoint)
+          )
+        : [],
+    [data, source]
+  );
 
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / perPage));
@@ -468,5 +466,3 @@ export function PerformersView(): unknown {
     </>
   );
 }
-
-/** Mounts the performers view into `container` (the content area, or a test). */

@@ -94,10 +94,10 @@ function configure(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  pageState.perfSource = "local";
-  pageState.perfSort = "";
-  pageState.perfSortDir = "asc";
-  pageState.perfSeed = null;
+  pageState.performerSource = "local";
+  pageState.performerSort = "";
+  pageState.performerSortDir = "asc";
+  pageState.performerSeed = null;
   pageState.criteria = [];
   pageState.view = "overview";
   pageState.search = "";
@@ -532,8 +532,8 @@ describe("streamExtent", () => {
 
 describe("getPerformersData", () => {
   it("asks the store for the local window it is on", async () => {
-    pageState.perfSort = "name";
-    pageState.perfSortDir = "desc";
+    pageState.performerSort = "name";
+    pageState.performerSortDir = "desc";
     performerList.mockResolvedValue({
       endpoint: box.endpoint,
       mode: "local",
@@ -605,8 +605,8 @@ describe("getPerformersData", () => {
   });
 
   it("sends the random sort's seed to the store", async () => {
-    pageState.perfSort = "random";
-    pageState.perfSeed = 42;
+    pageState.performerSort = "random";
+    pageState.performerSeed = 42;
     performerList.mockResolvedValue({
       endpoint: box.endpoint,
       mode: "local",
@@ -624,7 +624,7 @@ describe("getPerformersData", () => {
   });
 
   it("drops the library criterion from a local read", async () => {
-    pageState.perfSource = "local";
+    pageState.performerSource = "local";
     pageState.criteria = [
       JSON.stringify({ type: "name", modifier: "INCLUDES", value: "ali" }),
       JSON.stringify({
@@ -652,7 +652,7 @@ describe("getPerformersData", () => {
   });
 
   it("asks the store for the co-star list with the library switch", async () => {
-    pageState.perfSource = "co";
+    pageState.performerSource = "co";
     performerList.mockResolvedValue({
       endpoint: box.endpoint,
       mode: "co",
@@ -696,7 +696,7 @@ describe("getPerformersData", () => {
   });
 
   it("asks the store for the ranking window with the library switch", async () => {
-    pageState.perfSource = "hot";
+    pageState.performerSource = "hot";
     performerList.mockResolvedValue({
       endpoint: box.endpoint,
       mode: "hot",

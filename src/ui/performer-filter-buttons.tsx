@@ -49,7 +49,7 @@ export function PerformerGenderButton(props: {
         className={
           "sdl-toggle-btn" + (props.frozen ? " sdl-toggle-frozen" : "")
         }
-        data-sdl-perf-gender={props.gender}
+        data-sdl-performer-gender={props.gender}
         aria-pressed={props.gender !== "both"}
         aria-label={label}
         onClick={() =>
@@ -82,7 +82,7 @@ export function PerformerTransButton(props: {
         className={
           "sdl-toggle-btn" + (props.frozen ? " sdl-toggle-frozen" : "")
         }
-        data-sdl-perf-trans={props.trans ? "1" : "0"}
+        data-sdl-performer-trans={props.trans ? "1" : "0"}
         aria-pressed={props.trans}
         aria-label={label}
         onClick={() =>
@@ -118,7 +118,7 @@ export function PerformerLibraryButton(props: {
           <Button
             variant="primary"
             className="sdl-toggle-btn"
-            data-sdl-perf-lib="1"
+            data-sdl-performer-lib="1"
             aria-pressed={true}
             aria-label={label}
             disabled
@@ -132,7 +132,7 @@ export function PerformerLibraryButton(props: {
           className={
             "sdl-toggle-btn" + (props.frozen ? " sdl-toggle-frozen" : "")
           }
-          data-sdl-perf-lib={props.lib ? "1" : "0"}
+          data-sdl-performer-lib={props.lib ? "1" : "0"}
           aria-pressed={props.lib}
           aria-label={label}
           onClick={() => props.onSelect(props.frozen ? props.lib : !props.lib)}

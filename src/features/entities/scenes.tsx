@@ -210,7 +210,8 @@ export function FilterScenes(props: {
 /** The entity the page is about, as the picker's scene filter reads it. */
 function entityScope(): Record<string, unknown> | undefined {
   const state = pageState;
-  if (state.perfId) return { performer: state.perfId, missing_only: true };
+  if (state.performerId)
+    return { performer: state.performerId, missing_only: true };
   if (state.studioId) return { studio: state.studioId, missing_only: true };
   if (state.tagId) return { tag: state.tagId, missing_only: true };
   return undefined;

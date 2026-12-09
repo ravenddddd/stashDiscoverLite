@@ -26,7 +26,7 @@ export {
   PAGED_VIEWS,
   PAGE_VIEWS,
   PERF_TABS,
-  perfTabFromPath,
+  performerTabFromPath,
   performerIdFromPath,
   routableView,
   SOURCE_VIEWS,

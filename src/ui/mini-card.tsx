@@ -113,7 +113,8 @@ export function MiniGrid(props: {
   return (
     <div
       className={
-        "sdl-dp-grid mini" + (props.zoom === undefined ? "" : " sdl-perf-grid")
+        "sdl-dp-grid mini" +
+        (props.zoom === undefined ? "" : " sdl-performer-grid")
       }
       data-zoom={String(zoom)}
       ref={nodeRef}

@@ -69,7 +69,7 @@ beforeEach(() => {
     setSort,
     submitSearch,
     ensureViewData: vi.fn(),
-    openPerfFilter: vi.fn(),
+    openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
     toast: vi.fn(),
     callGQL: vi.fn(),

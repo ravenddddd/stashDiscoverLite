@@ -15,7 +15,7 @@ import {
   endpointFromSearch,
   pathForView,
   performerIdFromPath,
-  perfTabFromPath,
+  performerTabFromPath,
   studioIdFromPath,
   studioTabFromPath,
   tagIdFromPath,
@@ -119,7 +119,7 @@ describe("the Discover page's address", () => {
 
   it("routes one performer to a page of their own", () => {
     expect(viewFromPath("/plugins/stashDiscoverLite/performer/abc")).toBe(
-      "perfFilter"
+      "performerFilter"
     );
     expect(
       performerIdFromPath("/plugins/stashDiscoverLite/performer/abc")
@@ -127,13 +127,13 @@ describe("the Discover page's address", () => {
     expect(performerIdFromPath("/plugins/stashDiscoverLite/performers")).toBe(
       null
     );
-    pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
-    pageState.perfEndpoint = null;
-    expect(pathForView("perfFilter")).toBe(
+    pageState.performerGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.performerEndpoint = null;
+    expect(pathForView("performerFilter")).toBe(
       "/plugins/stashDiscoverLite/performer/abc"
     );
-    pageState.perfEndpoint = "https://javstash.org/graphql";
-    expect(pathForView("perfFilter")).toBe(
+    pageState.performerEndpoint = "https://javstash.org/graphql";
+    expect(pathForView("performerFilter")).toBe(
       "/plugins/stashDiscoverLite/performer/abc?endpoint=https%3A%2F%2Fjavstash.org%2Fgraphql"
     );
     expect(
@@ -163,36 +163,36 @@ describe("the Discover page's address", () => {
   });
 
   it("keeps the performer tab in the path, as Stash's own page does", () => {
-    pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
-    pageState.perfEndpoint = null;
-    pageState.perfTab = "recent";
-    expect(pathForView("perfFilter")).toBe(
+    pageState.performerGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.performerEndpoint = null;
+    pageState.performerTab = "recent";
+    expect(pathForView("performerFilter")).toBe(
       "/plugins/stashDiscoverLite/performer/abc/recent"
     );
     expect(
-      perfTabFromPath("/plugins/stashDiscoverLite/performer/abc/recent")
+      performerTabFromPath("/plugins/stashDiscoverLite/performer/abc/recent")
     ).toBe("recent");
     expect(
-      perfTabFromPath("/plugins/stashDiscoverLite/performer/abc")
+      performerTabFromPath("/plugins/stashDiscoverLite/performer/abc")
     ).toBeNull();
     // Only the two tabs this page has.
     expect(
-      perfTabFromPath("/plugins/stashDiscoverLite/performer/abc/nope")
+      performerTabFromPath("/plugins/stashDiscoverLite/performer/abc/nope")
     ).toBeNull();
   });
 
   it("switches the tab and names it in the address", () => {
-    pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
-    pageState.perfEndpoint = null;
-    pageState.perfTab = null;
+    pageState.performerGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.performerEndpoint = null;
+    pageState.performerTab = null;
     switchPerfTab("scenes");
-    expect(pageState.perfTab).toBe("scenes");
+    expect(pageState.performerTab).toBe("scenes");
     expect(window.location.pathname).toBe(
       "/plugins/stashDiscoverLite/performer/abc/scenes"
     );
     // An unknown key is not a tab.
     switchPerfTab("nope");
-    expect(pageState.perfTab).toBe("scenes");
+    expect(pageState.performerTab).toBe("scenes");
   });
 
   it("routes one studio to a page of its own", () => {
@@ -322,8 +322,8 @@ describe("the toolbars' filters", () => {
   });
 
   it("stay with the entity tab they were pressed in", () => {
-    pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
-    pageState.perfTab = "recent";
+    pageState.performerGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.performerTab = "recent";
     pageState.criteria = [
       JSON.stringify({
         type: "released",
@@ -332,7 +332,7 @@ describe("the toolbars' filters", () => {
       }),
     ];
     switchPerfTab("scenes");
-    expect(pageState.perfTab).toBe("scenes");
+    expect(pageState.performerTab).toBe("scenes");
     expect(pageState.criteria).toEqual([]);
   });
 });
@@ -342,14 +342,14 @@ describe("the page in the address", () => {
     // The same person on another source keeps the same local record; carrying
     // the group over with the new id keeps the header and the source links on
     // screen while the new source's profile and list load.
-    pageState.view = "perfFilter";
-    pageState.perfId = "a";
-    pageState.perfGroup = {
+    pageState.view = "performerFilter";
+    pageState.performerId = "a";
+    pageState.performerGroup = {
       performer: { stashId: "a", localId: "local-1", name: "A" },
       items: [{ endpoint: "ep-a", scene: { id: "s1" } }],
     };
     openEntitySource("performer", "b", "ep-b");
-    const group = pageState.perfGroup as {
+    const group = pageState.performerGroup as {
       performer: { stashId: string; localId: string; name: string };
       items: unknown[];
     };
@@ -357,19 +357,19 @@ describe("the page in the address", () => {
     expect(group.performer.localId).toBe("local-1");
     expect(group.performer.name).toBe("A");
     expect(group.items).toEqual([]);
-    expect(pageState.perfEndpoint).toBe("ep-b");
-    expect(pageState.perfId).toBe("b");
-    pageState.perfGroup = null;
-    pageState.perfEndpoint = null;
+    expect(pageState.performerEndpoint).toBe("ep-b");
+    expect(pageState.performerId).toBe("b");
+    pageState.performerGroup = null;
+    pageState.performerEndpoint = null;
   });
 
   it("keeps the list's tab, criteria, search and page on a source switch", () => {
     // The same page on another source is entered by its own address: the tab,
     // the filter, the search and the page must not be dropped on the way.
-    pageState.view = "perfFilter";
-    pageState.perfId = "a";
-    pageState.perfGroup = { performer: { stashId: "a" }, items: [] };
-    pageState.perfTab = "recent";
+    pageState.view = "performerFilter";
+    pageState.performerId = "a";
+    pageState.performerGroup = { performer: { stashId: "a" }, items: [] };
+    pageState.performerTab = "recent";
     pageState.criteria = [
       JSON.stringify({
         type: "tags",
@@ -389,8 +389,8 @@ describe("the page in the address", () => {
     expect(url.searchParams.get("p")).toBe("2");
     expect(url.searchParams.getAll("c")).toHaveLength(1);
 
-    pageState.perfGroup = null;
-    pageState.perfEndpoint = null;
+    pageState.performerGroup = null;
+    pageState.performerEndpoint = null;
     pageState.criteria = [];
     pageState.search = "";
     pageState.page = 1;
@@ -398,9 +398,9 @@ describe("the page in the address", () => {
 
   it("names the performers list's mode, search, sort and page", () => {
     pageState.view = "performers";
-    pageState.perfSource = "local";
-    pageState.perfSort = "name";
-    pageState.perfSortDir = "asc";
+    pageState.performerSource = "local";
+    pageState.performerSort = "name";
+    pageState.performerSortDir = "asc";
     pageState.search = "a";
     pageState.page = 2;
     pageState.sourceEndpoint = null;
@@ -409,9 +409,9 @@ describe("the page in the address", () => {
     );
     // The natural order carries neither sort parameter, and the default list
     // is still named.
-    pageState.perfSort = "";
-    pageState.perfSortDir = "asc";
-    pageState.perfSource = "co";
+    pageState.performerSort = "";
+    pageState.performerSortDir = "asc";
+    pageState.performerSource = "co";
     pageState.search = "";
     pageState.page = 1;
     expect(pathForView("performers")).toBe(
@@ -421,9 +421,9 @@ describe("the page in the address", () => {
 
   it("names the performers list's filters as criteria", () => {
     pageState.view = "performers";
-    pageState.perfSource = "hot";
-    pageState.perfSort = "";
-    pageState.perfSortDir = "asc";
+    pageState.performerSource = "hot";
+    pageState.performerSort = "";
+    pageState.performerSortDir = "asc";
     pageState.search = "";
     pageState.page = 1;
     pageState.sourceEndpoint = null;
@@ -480,16 +480,16 @@ describe("the page in the address", () => {
   it("keeps the page's datasets when only the entity tab changes", () => {
     // The entity header reads its source from `latest`; switching recent ↔
     // scenes must not blank it while the list refetches its own rows.
-    pageState.view = "perfFilter";
-    pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
-    pageState.perfTab = "recent";
+    pageState.view = "performerFilter";
+    pageState.performerGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.performerTab = "recent";
     const latest = { source: { endpoint: "e" }, latest: [] };
     pageState.d = { latest };
     switchPerfTab("scenes");
-    expect(pageState.perfTab).toBe("scenes");
+    expect(pageState.performerTab).toBe("scenes");
     expect(pageState.d.latest).toBe(latest);
     pageState.d = {};
-    pageState.perfGroup = null;
+    pageState.performerGroup = null;
   });
 
   it("names the list's page for the views that read one window", () => {
@@ -576,22 +576,22 @@ describe("the page in the address", () => {
     // The entity pages slice locally, but the page is still the address's:
     // one `p` for every list, so a rewrite from elsewhere cannot drop it.
     pageState.page = 3;
-    pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
-    pageState.perfEndpoint = null;
-    pageState.perfTab = null;
-    expect(pathForView("perfFilter")).toBe(
+    pageState.performerGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.performerEndpoint = null;
+    pageState.performerTab = null;
+    expect(pathForView("performerFilter")).toBe(
       "/plugins/stashDiscoverLite/performer/abc?p=3"
     );
     pageState.page = 1;
-    expect(pathForView("perfFilter")).toBe(
+    expect(pathForView("performerFilter")).toBe(
       "/plugins/stashDiscoverLite/performer/abc"
     );
   });
 
   it("starts a tab's list on page one", () => {
     pageState.page = 4;
-    pageState.perfGroup = { performer: { stashId: "abc" }, items: [] };
-    pageState.perfTab = "recent";
+    pageState.performerGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.performerTab = "recent";
     switchPerfTab("scenes");
     // Another tab is another list; its pages are not the previous one's.
     expect(pageState.page).toBe(1);
@@ -600,7 +600,7 @@ describe("the page in the address", () => {
 
 describe("the filters and the datasets", () => {
   it("keep an entity page's datasets, so its header stays painted", () => {
-    pageState.view = "perfFilter";
+    pageState.view = "performerFilter";
     pageState.criteria = [];
     pageState.d = { latest: { source: { endpoint: "https://e/graphql" } } };
 

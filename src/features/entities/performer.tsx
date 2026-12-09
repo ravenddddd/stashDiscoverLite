@@ -44,18 +44,14 @@ interface PanelPerformer {
   gender?: string;
 }
 
-export interface PerfTarget extends PanelPerformer {
-  src: "co" | "hot" | "cached";
+export interface PerformerTarget extends PanelPerformer {
   /** The source the performer's id belongs to; ids are per source. */
   endpoint?: string;
-  scenes?: number;
+  /** The rows the opening tab draws, when the card has them. */
   items?: unknown[];
-  coWith?: Array<{ name: string }>;
-  rank?: number;
-  sceneCount?: number;
 }
 
-interface PerfGroup {
+interface PerformerGroup {
   performer: PanelPerformer;
   items: SceneItemLike[];
   newest?: string;
@@ -64,12 +60,12 @@ interface PerfGroup {
 }
 
 /** Open one performer's page (the filter view) from a card. */
-export function openPerformer(payload: PerfTarget): void {
+export function openPerformer(payload: PerformerTarget): void {
   // A card from another source still opens its own source's page.
-  state.perfEndpoint = payload.endpoint ? String(payload.endpoint) : null;
+  state.performerEndpoint = payload.endpoint ? String(payload.endpoint) : null;
   // Co-star and trending cards say nothing about new releases: the page
   // opens on the full list and the reader can pick the recent tab.
-  openPerfFilterGroup(
+  openPerformerFilterGroup(
     {
       performer: {
         stashId: payload.stashId,
@@ -89,14 +85,14 @@ export function openPerformer(payload: PerfTarget): void {
 }
 
 /** Opens the performer filter view, remembering where the reader came from. */
-export function openPerfFilter(
+export function openPerformerFilter(
   group: unknown,
   tab?: "recent" | "scenes" | null
 ): void {
   // A card that counted new releases lands on those: the recent tab. A card
   // whose group carries no scenes (the overview's backend rows) names it.
-  const items = (group as PerfGroup | null)?.items;
-  openPerfFilterGroup(
+  const items = (group as PerformerGroup | null)?.items;
+  openPerformerFilterGroup(
     group,
     tab !== undefined
       ? tab
@@ -106,15 +102,15 @@ export function openPerfFilter(
   );
 }
 
-function openPerfFilterGroup(group: unknown, tab: string | null): void {
-  state.perfGroup = group;
+function openPerformerFilterGroup(group: unknown, tab: string | null): void {
+  state.performerGroup = group;
   // A card from the overview's store rows names its source; a card that does
   // not still has the page's own endpoint (or the address's).
-  const endpoint = (group as PerfGroup | null)?.endpoint;
-  if (endpoint) state.perfEndpoint = String(endpoint);
-  state.perfFrom = state.view || "performers";
-  state.perfTab = tab;
-  pageActions().switchView("perfFilter");
+  const endpoint = (group as PerformerGroup | null)?.endpoint;
+  if (endpoint) state.performerEndpoint = String(endpoint);
+  state.performerFrom = state.view || "performers";
+  state.performerTab = tab;
+  pageActions().switchView("performerFilter");
 }
 
 /**
@@ -124,7 +120,7 @@ function openPerfFilterGroup(group: unknown, tab: string | null): void {
  * does not resolves the same first-enabled source the lists would read.
  */
 function usePerformerEndpoint(): string {
-  const direct = String(state.perfEndpoint || "");
+  const direct = String(state.performerEndpoint || "");
   const [resolved, setResolved] = React.useState(direct);
   React.useEffect(() => {
     if (direct) {
@@ -145,7 +141,7 @@ function usePerformerEndpoint(): string {
 }
 
 /** The page's header fields from one store row. */
-function groupFromRow(row: PerformerListRow, stashId: string): PerfGroup {
+function groupFromRow(row: PerformerListRow, stashId: string): PerformerGroup {
   return {
     performer: {
       stashId,
@@ -161,10 +157,10 @@ function groupFromRow(row: PerformerListRow, stashId: string): PerfGroup {
   };
 }
 
-export function PerfFilterView(): unknown {
-  const group = state.perfGroup as PerfGroup | null;
+export function PerformerFilterView(): unknown {
+  const group = state.performerGroup as PerformerGroup | null;
   const endpoint = usePerformerEndpoint();
-  const wantedId = state.perfId;
+  const wantedId = state.performerId;
   const performer = group?.performer;
   // Set once an import has given the source-only performer a local record; the
   // group itself is immutable and still says "no local id". Stored with its
@@ -219,7 +215,7 @@ export function PerfFilterView(): unknown {
         .then((linked) => {
           if (!live) return;
           const local = linked.find((entry) => entry.stashId === wantedId);
-          state.perfGroup = {
+          state.performerGroup = {
             performer: {
               stashId: wantedId,
               localId: local?.localId ?? "",
@@ -228,7 +224,7 @@ export function PerfFilterView(): unknown {
             },
             items: [],
             newest: "",
-          } as PerfGroup;
+          } as PerformerGroup;
           pageActions().render();
         })
         .catch(() => undefined);
@@ -236,7 +232,7 @@ export function PerfFilterView(): unknown {
       .then((row) => {
         if (!live) return;
         if (!row) return linkedGroup();
-        state.perfGroup = groupFromRow(row, wantedId);
+        state.performerGroup = groupFromRow(row, wantedId);
         pageActions().render();
       })
       .catch(() => {
@@ -351,9 +347,9 @@ export function PerfFilterView(): unknown {
   const entityState = useEntityState("performer", localId ?? null);
   const filters = usePanelFilters();
   const activeTab =
-    state.perfTab === "recent"
+    state.performerTab === "recent"
       ? "recent"
-      : state.perfTab === "costars"
+      : state.performerTab === "costars"
         ? "costars"
         : "scenes";
   // The recent tab is the subscription window's read, not a slice of the
@@ -504,12 +500,12 @@ export function PerfFilterView(): unknown {
         <IgnoredNotice onRestore={() => entityState.set(null)} />
       ) : (
         <EntitySceneTabs
-          id="sdl-perf-tabs"
+          id="sdl-performer-tabs"
           activeTab={activeTab}
           onSelect={(key) => {
             if (key) pageActions().switchPerfTab?.(key);
           }}
-          recentLabel={t("dp.perf.recent")}
+          recentLabel={t("dp.performer.recent")}
           recent={recentState.page}
           works={worksState.page}
           coStars={coStarsState.page}

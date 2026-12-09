@@ -47,7 +47,7 @@ function installActions(): void {
     switchView: vi.fn(),
     ensureData: vi.fn(),
     ensureViewData: vi.fn(),
-    openPerfFilter: vi.fn(),
+    openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
     toast,
     callGQL: vi.fn(),

@@ -76,7 +76,7 @@ import {
 } from "./address";
 import { SceneFeedView } from "@/features/scenes/view";
 import { OverviewView } from "@/features/overview/view";
-import { PerfFilterView } from "@/features/entities/performer";
+import { PerformerFilterView } from "@/features/entities/performer";
 import { StudioFilterView } from "@/features/entities/studio";
 import { TagFilterView } from "@/features/entities/tag";
 import { PerformersView } from "@/features/performers/view";
@@ -196,7 +196,7 @@ const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
   ...Object.fromEntries(MODE_VIEWS.map((id) => [id, SceneFeedView])),
   performers: PerformersView,
   downloads: DownloadsView,
-  perfFilter: PerfFilterView,
+  performerFilter: PerformerFilterView,
   studioFilter: StudioFilterView,
   tagFilter: TagFilterView,
   settings: SettingsView,
@@ -249,7 +249,7 @@ function dropPageFilters(): boolean {
     _dp.sourceEndpoint === null &&
     !sortCarried &&
     !_dp.search &&
-    !_dp.perfSort &&
+    !_dp.performerSort &&
     _dp.criteria.length === 0
   ) {
     return false;
@@ -262,9 +262,9 @@ function dropPageFilters(): boolean {
   _dp.sortDir = fallback.dir;
   _dp.sortSeed = 0;
   _dp.search = "";
-  _dp.perfSort = "";
-  _dp.perfSortDir = "asc";
-  _dp.perfSeed = null;
+  _dp.performerSort = "";
+  _dp.performerSortDir = "asc";
+  _dp.performerSeed = null;
   return true;
 }
 
@@ -372,8 +372,8 @@ export function switchView(view: string): void {
     _dp.sortDir = fallback.dir;
     _dp.sortSeed = 0;
     _dp.search = "";
-    _dp.perfSort = "";
-    _dp.perfSortDir = "asc";
+    _dp.performerSort = "";
+    _dp.performerSortDir = "asc";
   }
   // The toolbars' filters belong to the list they were pressed in. Carrying
   // one to another view would make the default look ignored, so a view change
@@ -392,7 +392,7 @@ export function switchView(view: string): void {
     // not (they keep the current address).
     if (
       routableView(view) ||
-      view === "perfFilter" ||
+      view === "performerFilter" ||
       view === "studioFilter" ||
       view === "tagFilter"
     ) {
@@ -539,8 +539,8 @@ export function submitSearch(query: string): void {
  * preferences with it.
  */
 export function setPerformerMode(mode: PerformerSource): void {
-  if (_dp.perfSource === mode) return;
-  _dp.perfSource = mode;
+  if (_dp.performerSource === mode) return;
+  _dp.performerSource = mode;
   _dp.page = 1;
   _dp.search = "";
   const settings = pluginSettingsSnapshot();
@@ -549,9 +549,9 @@ export function setPerformerMode(mode: PerformerSource): void {
     includeUpcoming: effectiveIncludeUpcoming(null, settings),
     sceneState: effectiveSceneState(null, settings),
   });
-  _dp.perfSort = "";
-  _dp.perfSortDir = "asc";
-  _dp.perfSeed = null;
+  _dp.performerSort = "";
+  _dp.performerSortDir = "asc";
+  _dp.performerSeed = null;
   replaceAddress(pathForView("performers"));
   // The mode is its own list on the store: always a read, search or not.
   reloadViewData();
@@ -568,15 +568,15 @@ export function setPerformerSort(
   key: PerformerSortKey,
   dir: PerformerSortDir
 ): void {
-  if (_dp.perfSort === key && _dp.perfSortDir === dir) return;
-  _dp.perfSort = key;
-  _dp.perfSortDir = dir;
+  if (_dp.performerSort === key && _dp.performerSortDir === dir) return;
+  _dp.performerSort = key;
+  _dp.performerSortDir = dir;
   // Random needs a seed that outlives the page turn; a new choice draws one.
   // The other sorts carry no seed.
   if (key === "random") {
-    _dp.perfSeed = _dp.perfSeed ?? Math.floor(Math.random() * 1e8);
+    _dp.performerSeed = _dp.performerSeed ?? Math.floor(Math.random() * 1e8);
   } else {
-    _dp.perfSeed = null;
+    _dp.performerSeed = null;
   }
   _dp.page = 1;
   replaceAddress(pathForView("performers"));
@@ -590,8 +590,8 @@ export function setPerformerSort(
  * direction and the list.
  */
 export function reshufflePerformerSort(): void {
-  if (_dp.perfSort !== "random") return;
-  _dp.perfSeed = Math.floor(Math.random() * 1e8);
+  if (_dp.performerSort !== "random") return;
+  _dp.performerSeed = Math.floor(Math.random() * 1e8);
   _dp.page = 1;
   replaceAddress(pathForView("performers"));
   reloadViewData();
@@ -777,12 +777,12 @@ export function openEntitySource(
   _dp[route.id] = boxId;
   _dp[route.endpoint] = endpoint;
   if (kind === "performer") {
-    const group = _dp.perfGroup as {
+    const group = _dp.performerGroup as {
       performer?: Record<string, unknown>;
       items?: unknown[];
     } | null;
     if (group?.performer) {
-      _dp.perfGroup = {
+      _dp.performerGroup = {
         ...group,
         performer: { ...group.performer, stashId: boxId },
         items: [],
@@ -878,7 +878,7 @@ function followAddress(pathname: string, search: string): void {
   }
   _dp.view = address.view;
   if (address.mode) _dp.scenesMode = address.mode;
-  if (changes.resetPerformerGroup) _dp.perfGroup = null;
+  if (changes.resetPerformerGroup) _dp.performerGroup = null;
   ensureViewData(address.view, false);
   notifyPage();
 }

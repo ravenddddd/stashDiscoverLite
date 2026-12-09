@@ -562,7 +562,7 @@ export function EntitySceneTabs(props: {
       {props.coStars !== undefined ? (
         <Tab
           eventKey="costars"
-          title={tabTitle(t("dp.perf.costars"), props.coStars)}
+          title={tabTitle(t("dp.performer.costars"), props.coStars)}
         >
           {list("costars", props.coStars, props.coStarsError ?? null)}
         </Tab>

@@ -30,7 +30,7 @@ import {
   MODE_VIEWS,
   PAGE_VIEWS,
   performerIdFromPath,
-  perfTabFromPath,
+  performerTabFromPath,
   studioIdFromPath,
   studioTabFromPath,
   tagIdFromPath,
@@ -104,7 +104,7 @@ export function parseAddress(pathname: string, search: string): Address {
     criteria: criteriaFromSearch(search),
     performer: {
       id: performerIdFromPath(pathname),
-      tab: perfTabFromPath(pathname),
+      tab: performerTabFromPath(pathname),
       endpoint,
     },
     studio: {

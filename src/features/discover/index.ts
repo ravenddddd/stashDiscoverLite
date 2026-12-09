@@ -51,7 +51,10 @@ export {
   canTurnListPage as canTurnDiscoverListPage,
   turnListPage as turnDiscoverListPage,
 } from "@/ui/scene-list/pager";
-import { openPerfFilter, openPerformer } from "@/features/entities/performer";
+import {
+  openPerformerFilter,
+  openPerformer,
+} from "@/features/entities/performer";
 import { notifyPage, pageState as _dp } from "./state";
 
 /** The slice of React this page needs from Stash (the page reads it itself). */
@@ -102,7 +105,7 @@ export function installDiscoverPage(): void {
     ensureViewData: () => {
       ensureData(viewDataKeys(_dp.view));
     },
-    openPerfFilter,
+    openPerformerFilter,
     openPerformer,
     switchPerfTab: (tab) => {
       switchPerfTab(tab);

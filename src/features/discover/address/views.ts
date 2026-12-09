@@ -68,19 +68,19 @@ export interface EntityRoute {
   /** The internal view. */
   view: string;
   tabs: readonly string[];
-  id: "perfId" | "studioId" | "tagId";
-  tab: "perfTab" | "studioTab" | "tagTab";
-  endpoint: "perfEndpoint" | "studioEndpoint" | "tagEndpoint";
+  id: "performerId" | "studioId" | "tagId";
+  tab: "performerTab" | "studioTab" | "tagTab";
+  endpoint: "performerEndpoint" | "studioEndpoint" | "tagEndpoint";
 }
 
 export const ENTITY_ROUTES: Record<EntityKind, EntityRoute> = {
   performer: {
     segment: "performer",
-    view: "perfFilter",
+    view: "performerFilter",
     tabs: PERF_TABS,
-    id: "perfId",
-    tab: "perfTab",
-    endpoint: "perfEndpoint",
+    id: "performerId",
+    tab: "performerTab",
+    endpoint: "performerEndpoint",
   },
   studio: {
     segment: "studio",
@@ -126,7 +126,7 @@ export function performerIdFromPath(pathname: string): string | null {
   return entityIdFromPath(pathname, "performer");
 }
 
-export function perfTabFromPath(pathname: string): string | null {
+export function performerTabFromPath(pathname: string): string | null {
   return entityTabFromPath(pathname, "performer");
 }
 
@@ -160,7 +160,7 @@ export function endpointFromSearch(search: string): string | null {
 /** `/plugins/stashDiscoverLite/scenes` -> a scenes mode; the root -> `overview`. */
 export function viewFromPath(pathname: string, search = ""): string {
   const candidate = pathParts(pathname)[0] ?? "";
-  if (candidate === "performer") return "perfFilter";
+  if (candidate === "performer") return "performerFilter";
   if (candidate === "studio") return "studioFilter";
   if (candidate === "tag") return "tagFilter";
   if (!candidate) return "overview";

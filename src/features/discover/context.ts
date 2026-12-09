@@ -13,6 +13,7 @@ import type {
   PerformerSortKey,
   PerformerSource,
 } from "@/features/discover/address/performer-route";
+import type { PerformerTarget } from "@/features/entities/performer";
 import type { PerformerGender } from "@/config/performer-filter";
 
 export interface PageActions {
@@ -42,9 +43,9 @@ export interface PageActions {
   /** Start loading whatever the current view needs. */
   ensureViewData(): void;
   /** Open the performer-filter view for a group of new releases. */
-  openPerfFilter(group: unknown, tab?: "recent" | "scenes" | null): void;
-  /** Open the floating performer modal (co-star or trending card). */
-  openPerformer(payload: unknown): void;
+  openPerformerFilter(group: unknown, tab?: "recent" | "scenes" | null): void;
+  /** Open the performer page (the filter view) for a co-star or trending card. */
+  openPerformer(payload: PerformerTarget): void;
   /** Switch the performer page's tab, naming it in the address. */
   switchPerfTab?(tab: string): void;
   /** Switch the studio page's tab, naming it in the address. */
