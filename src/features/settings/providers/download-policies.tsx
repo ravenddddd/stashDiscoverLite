@@ -545,11 +545,9 @@ function DownloadPoliciesDialog(props: {
                   )}
                   <div className="sdl-dialog-field">
                     <label>
-                      {spec?.labelField === "labels"
-                        ? t("sdl.provider.downloader.labels", {
-                            provider: providerName,
-                          })
-                        : tn("tags")}
+                      {t("sdl.provider.downloader.labels", {
+                        provider: providerName,
+                      })}
                     </label>
                     <FormControl
                       className="input-control"

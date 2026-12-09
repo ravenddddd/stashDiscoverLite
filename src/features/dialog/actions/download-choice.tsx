@@ -94,11 +94,9 @@ function previewRows(
   // shows the labels it actually got.
   if (profile.tags) {
     rows.push([
-      spec?.labelField === "labels"
-        ? t("sdl.provider.downloader.labels", {
-            provider: spec?.name || t("sdl.general.downloader"),
-          })
-        : tn("tags"),
+      t("sdl.provider.downloader.labels", {
+        provider: spec?.name || t("sdl.general.downloader"),
+      }),
       profile.tags,
     ]);
   }
