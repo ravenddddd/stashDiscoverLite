@@ -424,6 +424,18 @@ def _where(payload):
     if isinstance(endpoint, str) and endpoint:
         clauses.append("s.endpoint = ?")
         params.append(endpoint.strip().lower())
+    # A window's ids, so a source search's answer can be read — filtered,
+    # ordered and paged — by the same store read every other list uses. An
+    # empty window matches nothing, not everything.
+    scene_ids = payload.get("scene_ids")
+    if isinstance(scene_ids, list):
+        ids = [str(item).strip() for item in scene_ids if str(item).strip()]
+        if ids:
+            marks = ",".join("?" for _ in ids)
+            clauses.append("s.box_scene_id IN ({})".format(marks))
+            params.extend(ids)
+        else:
+            clauses.append("0")
     performer = payload.get("performer")
     if isinstance(performer, str) and performer:
         clauses.append(
@@ -1559,6 +1571,18 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
                 " ORDER BY x.release_date DESC, x.box_scene_id LIMIT ?)"
             )
             params.append(pages * 100)
+
+    # A search's window is the list a picker belongs to. The term matched a
+    # window of at most 100 rows across titles, codes, performers and studios;
+    # the sections offer the entities of *those* rows, not the whole catalog —
+    # the same rule a feed's window follows above.
+    search_term = str(payload.get("search_term") or "").strip()
+    if search_term:
+        clauses.append(
+            "s.box_scene_id IN (SELECT r.box_scene_id FROM search_window_rows r"
+            " WHERE r.endpoint = s.endpoint AND r.term = ?)"
+        )
+        params.append(search_term)
 
     if kind == "tags":
         # A tag's name rides in the scene row's own `tags_json`; `box_tags`

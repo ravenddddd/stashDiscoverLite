@@ -316,11 +316,9 @@
   "sdl.provider.whisparr.status.waitingRelease": "発売待ち",
   // The scenes page's search mode: the summary line, the opening prompt and
   // the no-match note.
-  "sdl.scenes.search.fetched": "先頭 {n} 件のみ読み込み",
   "sdl.scenes.search.noMatch": "一致する作品が見つかりません",
   "sdl.scenes.search.prompt": "{title}・{code}・{performer}・{studio} を入力して Enter",
-  "sdl.scenes.search.shown": "絞り込み後 {n} 件",
-  "sdl.scenes.search.total": "ソースに {n} 件",
+  "sdl.scenes.search.total": "{source} に {n} 件",
   // The card ribbon editor: the priority list and the label each status wears.
   "sdl.settings.browsing.cardRibbon": "カードのリボン",
   "sdl.settings.browsing.cardRibbon.hint": "カードのリボンには作品の状態が表示されます。複数の状態が同時に当てはまる場合は、優先順位の高いものが表示されます。",

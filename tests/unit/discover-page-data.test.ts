@@ -63,6 +63,8 @@ beforeEach(() => {
   pageState.sortDir = "desc";
   pageState.sortSeed = 0;
   pageState.search = "";
+  pageState.criteria = [];
+  pageState.sourceEndpoint = null;
   pageState.ceilings = {};
   localStorage.clear();
   toastApi.toast.mockClear();
@@ -167,6 +169,40 @@ describe("the background refresh", () => {
     // A second failure within ten seconds does not toast again.
     await loadDataset("newest", true, true);
     expect(toastApi.toast).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-reads a paged list when its question changes", async () => {
+    pageState.view = "search";
+    pageState.search = "SSIS";
+    pageState.d = { search: window(100) };
+    datasets.getSourceSearch.mockImplementation(() =>
+      Promise.resolve(window(100))
+    );
+
+    await loadDataset("search");
+    expect(datasets.getSourceSearch).toHaveBeenCalledTimes(1);
+
+    // The same rows answer the same question: nothing to read again.
+    await loadDataset("search");
+    expect(datasets.getSourceSearch).toHaveBeenCalledTimes(1);
+
+    // The filter is part of the question, so the rows read without it are
+    // a different list — a filter must not keep the unfiltered answer.
+    pageState.criteria = [
+      '{"type":"studios","modifier":"INCLUDES","value":["st1"]}',
+    ];
+    await loadDataset("search");
+    expect(datasets.getSourceSearch).toHaveBeenCalledTimes(2);
+
+    // So is the order.
+    pageState.sortKey = "title";
+    await loadDataset("search");
+    expect(datasets.getSourceSearch).toHaveBeenCalledTimes(3);
+
+    // And the source: another box is another answer to the same term.
+    pageState.sourceEndpoint = "https://other/graphql";
+    await loadDataset("search");
+    expect(datasets.getSourceSearch).toHaveBeenCalledTimes(4);
   });
 
   it("re-reads one key from the retry", () => {

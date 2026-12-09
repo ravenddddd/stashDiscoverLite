@@ -358,12 +358,23 @@ export function getCachedData(
   });
 }
 
-/** What the search mode's one read answers with. */
+/** What one page of the search window answers with. */
 export interface SourceSearchResult {
   source: Source;
   items: CatalogItem[];
-  /** The source's total for the term, not the rows this window carries. */
+  /** The rows the filters leave in the window. */
+  count: number;
+  /** The same rows; the paged surfaces read `total`. */
   total: number;
+  /** The source's own count for the term. */
+  sourceTotal: number;
+  /** The window the source answered (at most 100 rows). */
+  fetched: number;
+  offset: number;
+  limit: number;
+  complete: boolean;
+  /** The filtered window's reach: what the pager draws. */
+  window: CatalogWindow;
 }
 
 // The search mode: the source's own full-text search, one page of it.
@@ -375,6 +386,11 @@ export interface SourceSearchResult {
 export function getSourceSearch(
   opts: DatasetOptions = {}
 ): Promise<SourceSearchResult> {
+  const offset = Math.max(0, toInt(opts.offset));
+  const limit = streamLimit(opts);
+  // A submitted term asks the source and replaces its window; a filter, sort
+  // or page turn reads the window the last submission stored.
+  const refresh = opts.force === true;
   return resolveBase().then((base) => {
     const source = base.source;
     return Promise.all([
@@ -382,17 +398,31 @@ export function getSourceSearch(
       catalogSearch({
         endpoint: source.endpoint,
         q: String(opts.q ?? ""),
-        perPage: 100,
+        criteria: base.criteria,
+        refresh,
+        offset,
+        limit,
+        sort: opts.sort || "relevance",
+        direction: opts.direction || "desc",
+        seed: opts.seed || undefined,
       }),
     ]).then(([linked, result]) => {
       const items = markLocalPerformers(
         (result?.scenes ?? []).map((row) => catalogSceneItem(source, row)),
         linked
       );
+      const count = toInt(result?.count);
       return {
-        source: source,
-        items: items,
-        total: toInt(result?.count),
+        source,
+        items,
+        count,
+        total: count,
+        sourceTotal: toInt(result?.total),
+        fetched: toInt(result?.fetched),
+        offset,
+        limit,
+        complete: true,
+        window: storeWindow(count),
       };
     });
   });

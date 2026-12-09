@@ -108,6 +108,10 @@ processed). The source's list queries hide deleted rows and carry the scene's
 update time, so a byte-for-byte list walk cannot see an edit in the middle; an
 `UPDATED_AT`-ordered read bounded by the watermark can.
 
+v55 stores the window a source search answered (`search_windows` and its
+rows), so the search pane's filters, order and pages are applied by the same
+store reads as every other list instead of over a client-side copy.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -117,7 +121,7 @@ import sqlite3
 
 from ..core.urls import redact_source
 
-SCHEMA_VERSION = 54
+SCHEMA_VERSION = 55
 
 _TABLES = (
     "scenes",
@@ -141,6 +145,8 @@ _TABLES = (
     "performer_links",
     "downloads",
     "request_results",
+    "search_windows",
+    "search_window_rows",
 )
 
 # Names earlier builds created. v20 deletes them and then creates the target
@@ -416,6 +422,25 @@ CREATE TABLE IF NOT EXISTS request_results (
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS request_results_at ON request_results(created_at);
+
+CREATE TABLE IF NOT EXISTS search_windows (
+  endpoint TEXT NOT NULL,
+  term TEXT NOT NULL,
+  total INTEGER NOT NULL DEFAULT 0,
+  at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (endpoint, term)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS search_window_rows (
+  endpoint TEXT NOT NULL,
+  term TEXT NOT NULL,
+  box_scene_id TEXT NOT NULL,
+  rank INTEGER NOT NULL,
+  PRIMARY KEY (endpoint, term, box_scene_id)
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS search_window_rows_rank
+  ON search_window_rows(endpoint, term, rank);
 
 CREATE TABLE IF NOT EXISTS downloads (
   scene_key TEXT PRIMARY KEY,
@@ -1193,6 +1218,15 @@ def _migrate_v54(conn):
         )
 
 
+def _migrate_v55(conn):
+    """v55 adds the search window cache.
+
+    Nothing to move: the tables are new, and a missing window simply makes
+    the next search read the source again.
+    """
+    _create(conn)
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -1229,6 +1263,7 @@ MIGRATIONS = (
     (52, _migrate_v52),
     (53, _migrate_v53),
     (54, _migrate_v54),
+    (55, _migrate_v55),
 )
 
 

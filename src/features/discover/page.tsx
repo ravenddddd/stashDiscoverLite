@@ -38,7 +38,12 @@ import {
   setReleasedValues,
   setSceneStateValues,
 } from "@/features/filter/criteria";
-import { ensureData, refreshDatasets, viewDataKeys } from "./page-data";
+import {
+  ensureData,
+  loadDataset,
+  refreshDatasets,
+  viewDataKeys,
+} from "./page-data";
 import {
   notifyPage,
   pageState as _dp,
@@ -522,6 +527,8 @@ export function submitSearch(query: string): void {
   if (next.length < 2) return;
   _dp.search = next;
   _dp.page = 1;
+  // The submitted term is the one read that asks the source and replaces the
+  // window; every later filter, sort and page reads that window.
   // Asked again on purpose: submitting the same term is a retry, and the
   // view watches this counter rather than the term (which did not change).
   _dp.searchRun += 1;
@@ -822,9 +829,15 @@ function reloadViewData(): void {
  * header needs `latest`) for no gain.
  */
 function reloadViewDataForFilter(): void {
-  // The search mode holds one page the reader asked for: its filters and its
-  // sort narrow that window in place, so nothing has to be read again.
-  if (!ENTITY_VIEWS.has(_dp.view) && _dp.view !== "search") reloadViewData();
+  // Entity pages sort the rows they hold; the search mode narrows its stored
+  // window in the store. A filter or sort on the search re-reads that window;
+  // only a submitted term asks the source again.
+  if (ENTITY_VIEWS.has(_dp.view)) return;
+  if (_dp.view === "search") {
+    if (_dp.search) void loadDataset("search");
+    return;
+  }
+  reloadViewData();
 }
 
 /**

@@ -22,6 +22,7 @@ const submitSearch = vi.fn();
 const loadDataset = vi.fn(() => Promise.resolve());
 const setPage = vi.fn();
 const setSort = vi.fn();
+const setFilter = vi.fn();
 
 function item(id: number, extra: Record<string, unknown> = {}) {
   return {
@@ -67,6 +68,7 @@ beforeEach(() => {
     loadDataset,
     setPage,
     setSort,
+    setFilter,
     submitSearch,
     ensureViewData: vi.fn(),
     openPerformerFilter: vi.fn(),
@@ -109,6 +111,16 @@ describe("the search view", () => {
     expect(loadDataset).not.toHaveBeenCalled();
   });
 
+  it("draws the loading panel for a term with no answer yet", () => {
+    pageState.search = "SSIS-123";
+    const content = renderTree(
+      React.createElement(SceneFeedView, { view: "search" })
+    ).container;
+    // A cold read sets its flag without a repaint; the pane must still say
+    // it is waiting instead of leaving the grid blank.
+    expect(content.querySelector(".LoadingIndicator")).not.toBeNull();
+  });
+
   it("reads the term an address names, freshly", () => {
     pageState.search = "SSIS-123";
     renderTree(React.createElement(SceneFeedView, { view: "search" }));
@@ -124,7 +136,9 @@ describe("the search view", () => {
     pageState.d = {
       search: {
         items: [item(1), item(2)],
-        total: 2,
+        count: 2,
+        fetched: 2,
+        sourceTotal: 2,
         source: { endpoint: "https://javstash.org/graphql" },
       },
     };
@@ -134,12 +148,36 @@ describe("the search view", () => {
     expect(setPage).toHaveBeenCalledWith(1);
   });
 
+  it("re-reads a page the rows were not read for", () => {
+    pageState.search = "SSIS-123";
+    pageState.page = 1;
+    pageState.d = {
+      search: {
+        items: [item(1)],
+        count: 41,
+        fetched: 41,
+        sourceTotal: 41,
+        offset: 40,
+        limit: 40,
+        source: { endpoint: "https://javstash.org/graphql", host: "javstash" },
+      },
+    };
+
+    renderTree(React.createElement(SceneFeedView, { view: "search" }));
+
+    // Re-selecting the tab or stepping through history moves the page number
+    // without a read; the rows on screen are still page 2's.
+    expect(loadDataset).toHaveBeenCalledWith("search");
+  });
+
   it("re-reads when a term is submitted over a cached answer", () => {
     pageState.search = "SSIS-123";
     pageState.d = {
       search: {
         items: [],
-        total: 0,
+        count: 0,
+        fetched: 0,
+        sourceTotal: 0,
         source: { endpoint: "https://javstash.org/graphql" },
       },
     };
@@ -165,106 +203,38 @@ describe("the search view", () => {
     expect(submitSearch).toHaveBeenCalledWith("SSIS-123");
   });
 
-  it("drops unreleased and wanted rows from the window it holds", () => {
-    setPageSize(10);
-    pageState.search = "query";
-    pageState.criteria = [
-      JSON.stringify({
-        type: "released",
-        modifier: "INCLUDES",
-        value: ["released"],
-      }),
-      JSON.stringify({
-        type: "scene_state",
-        modifier: "INCLUDES",
-        value: ["normal"],
-      }),
-    ];
-    pageState.d = {
-      search: {
-        items: [
-          item(1),
-          item(2, {
-            scene: { id: "2", title: "future", release_date: "2099-01-01" },
-          }),
-          item(3, { state: "wanted" }),
-        ],
-        total: 250,
-        source: { endpoint: "https://javstash.org/graphql" },
-      },
-    };
+  it("keeps the submitted term in the model a filter applies", () => {
+    pageState.search = "SSIS-123";
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "search" })
     ).container;
-    expect(cards(content)).toBe(1);
-    // The window is the one the source answered; the status says so.
-    expect(content.querySelector(".sdl-toolbar-status")?.textContent).toContain(
-      "250"
-    );
+    const owned = content.querySelector(
+      "[data-sdl-owned-toggle]"
+    ) as HTMLElement;
+    fireEvent.click(owned);
+    // The filter writes the model back to the page; a model without the term
+    // would clear the search box with it.
+    expect(setFilter).toHaveBeenCalledTimes(1);
+    const model = setFilter.mock.calls[0]?.[0] as { searchTerm: string };
+    expect(model.searchTerm).toBe("SSIS-123");
   });
 
-  it("keeps the whole window and state set, not the one word the toolbar shows", () => {
-    setPageSize(10);
-    pageState.search = "query";
-    // A frozen quick control shows one word for each of these; the search
-    // window must still hold the rows the criteria name.
-    pageState.criteria = [
-      JSON.stringify({
-        type: "released",
-        modifier: "INCLUDES",
-        value: ["upcoming"],
-      }),
-      JSON.stringify({
-        type: "scene_state",
-        modifier: "INCLUDES",
-        value: ["wanted", "ignored"],
-      }),
-    ];
-    pageState.d = {
-      search: {
-        items: [
-          // Released rows are outside an upcoming-only window.
-          item(1),
-          item(2, { state: "wanted" }),
-          item(3, { state: "ignored" }),
-          // Both decided states survive, though the button shows one.
-          item(4, {
-            state: "wanted",
-            scene: { id: "4", title: "future", release_date: "2099-01-01" },
-          }),
-          item(5, {
-            state: "ignored",
-            scene: { id: "5", title: "later", release_date: "2099-01-01" },
-          }),
-        ],
-        total: 5,
-        source: { endpoint: "https://javstash.org/graphql" },
-      },
-    };
-
-    const content = renderTree(
-      React.createElement(SceneFeedView, { view: "search" })
-    ).container;
-
-    expect(cards(content)).toBe(2);
-  });
-
-  it("pages the window it fetched", () => {
+  it("pages the window the store answered", () => {
     setPageSize(2);
     pageState.search = "query";
-    pageState.criteria = [
-      JSON.stringify({
-        type: "scene_state",
-        modifier: "INCLUDES",
-        value: ["normal"],
-      }),
-    ];
     pageState.d = {
-      search: { items: [item(1), item(2), item(3)], total: 3 },
+      search: {
+        items: [item(1), item(2)],
+        count: 3,
+        fetched: 3,
+        sourceTotal: 3,
+        source: { endpoint: "https://javstash.org/graphql" },
+      },
     };
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "search" })
     ).container;
+    // The page draws the rows the read answered; the third row is page 2.
     expect(cards(content)).toBe(2);
     expect(content.querySelector(".sdl-tab-footer .sdl-pager")).not.toBeNull();
   });

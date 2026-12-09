@@ -17,7 +17,14 @@ if str(ROOT) not in sys.path:
 
 from backend.ops import source_search  # noqa: E402
 from backend.services import box as box_service  # noqa: E402
-from backend.store import catalog, db, fields, schema, source_caps  # noqa: E402
+from backend.store import (  # noqa: E402
+    catalog,
+    db,
+    fields,
+    schema,
+    search_windows,
+    source_caps,
+)
 
 ENDPOINT = "https://box.test/graphql"
 BOXES = [{"endpoint": ENDPOINT, "api_key": "k"}]
@@ -76,7 +83,11 @@ class SearchOpTest(unittest.TestCase):
         args, kwargs = search.call_args
         self.assertEqual(args[1], "SSIS")
         self.assertEqual(kwargs.get("per_page"), 100)
-        self.assertEqual(result["count"], 250)
+        # The source's count, the window it answered, and the rows the
+        # filters leave are three different numbers.
+        self.assertEqual(result["total"], 250)
+        self.assertEqual(result["fetched"], 2)
+        self.assertEqual(result["count"], 2)
         self.assertEqual(
             [row["id"] for row in result["scenes"]], ["sc1", "sc2"]
         )
@@ -84,6 +95,67 @@ class SearchOpTest(unittest.TestCase):
         first = result["scenes"][0]
         self.assertEqual(first["title"], "The one")
         self.assertEqual(first["images"], ["https://img.test/sc1.jpg"])
+
+    def test_a_filter_reads_the_window_without_asking_again(self):
+        with mock.patch.object(
+            box_service, "search_scenes", return_value=PAGE
+        ):
+            self.run_op()
+        with mock.patch.object(
+            box_service, "search_scenes", return_value=PAGE
+        ) as search:
+            result = self.run_op(
+                {"endpoint": ENDPOINT, "q": "SSIS", "boxes": BOXES,
+                 "criteria": {"title": {"value": "one", "modifier": "INCLUDES"}}}
+            )
+        search.assert_not_called()
+        self.assertEqual([row["id"] for row in result["scenes"]], ["sc1"])
+
+    def test_a_page_and_an_order_read_the_window(self):
+        with mock.patch.object(
+            box_service, "search_scenes", return_value=PAGE
+        ):
+            self.run_op()
+        with mock.patch.object(box_service, "search_scenes") as search:
+            result = self.run_op(
+                {"endpoint": ENDPOINT, "q": "SSIS", "boxes": BOXES,
+                 "sort": "title", "direction": "asc",
+                 "offset": 1, "limit": 1}
+            )
+        search.assert_not_called()
+        # "The one" sorts before "The other"; the second page row is sc2.
+        self.assertEqual([row["id"] for row in result["scenes"]], ["sc2"])
+
+    def test_a_missing_window_falls_back_to_the_source(self):
+        with mock.patch.object(
+            box_service, "search_scenes", return_value=PAGE
+        ):
+            self.run_op()
+        conn = self.conn
+        conn.execute("DELETE FROM search_window_rows")
+        conn.execute("DELETE FROM search_windows")
+        conn.commit()
+        with mock.patch.object(
+            box_service, "search_scenes", return_value=PAGE
+        ) as search:
+            self.run_op()
+        search.assert_called_once()
+
+    def test_an_endpoint_keeps_its_five_latest_terms(self):
+        for index in range(6):
+            page = {
+                "count": 1,
+                "scenes": [scene("t{}".format(index), "C", "T")],
+            }
+            with mock.patch.object(
+                box_service, "search_scenes", return_value=page
+            ):
+                self.run_op(
+                    {"endpoint": ENDPOINT, "q": "term{}".format(index),
+                     "boxes": BOXES}
+                )
+        self.assertIsNone(search_windows.get(self.conn, ENDPOINT, "term0"))
+        self.assertIsNotNone(search_windows.get(self.conn, ENDPOINT, "term5"))
 
     def test_a_blocked_source_is_not_asked(self):
         source_caps.put(
@@ -105,6 +177,84 @@ class SearchOpTest(unittest.TestCase):
             self.run_op()
         self.assertIsNotNone(catalog.card(self.conn, ENDPOINT, "sc1"))
         self.assertIsNotNone(catalog.card(self.conn, ENDPOINT, "sc2"))
+
+    def test_the_picker_offers_only_the_window_entities(self):
+        # A section of the search pane's filter lists the entities of the
+        # rows the term found: a scene outside the window must not add one.
+        window = {
+            "count": 2,
+            "scenes": [
+                dict(
+                    scene("w1", "AAA-1", "A"),
+                    performers=[{"performer": {"id": "p1", "name": "Ada"}}],
+                ),
+                dict(
+                    scene("w2", "AAA-2", "B"),
+                    performers=[{"performer": {"id": "p2", "name": "Bea"}}],
+                ),
+            ],
+        }
+        outside = {
+            "count": 1,
+            "scenes": [
+                dict(
+                    scene("o1", "BBB-1", "C"),
+                    performers=[{"performer": {"id": "p3", "name": "Cy"}}],
+                )
+            ],
+        }
+        with mock.patch.object(
+            box_service, "search_scenes", return_value=window
+        ):
+            self.run_op({"endpoint": ENDPOINT, "q": "AAA", "boxes": BOXES})
+        with mock.patch.object(
+            box_service, "search_scenes", return_value=outside
+        ):
+            self.run_op({"endpoint": ENDPOINT, "q": "BBB", "boxes": BOXES})
+
+        rows = catalog.entities(
+            self.conn,
+            {"endpoint": ENDPOINT, "kind": "performers", "search_term": "AAA"},
+        )
+        self.assertEqual([row["id"] for row in rows], ["p1", "p2"])
+
+    def test_a_blocked_source_still_answers_its_stored_window(self):
+        with mock.patch.object(
+            box_service, "search_scenes", return_value=PAGE
+        ):
+            self.run_op()
+        source_caps.put(
+            self.conn,
+            ENDPOINT,
+            "error",
+            detail="network: down",
+            retry_at=db.now_ms() + 60 * 60 * 1000,
+        )
+        # A filter is a local read of the window: the source's state cannot
+        # take rows the store already holds away.
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "q": "SSIS", "boxes": BOXES,
+             "criteria": {"title": {"value": "one", "modifier": "INCLUDES"}}}
+        )
+        self.assertEqual([row["id"] for row in result["scenes"]], ["sc1"])
+
+    def test_a_library_read_refreshes_the_mirrors_first(self):
+        with mock.patch.object(
+            box_service, "search_scenes", return_value=PAGE
+        ):
+            self.run_op()
+        with mock.patch.object(
+            source_search.owned, "refresh"
+        ) as owned_refresh, mock.patch.object(
+            source_search.entities, "refresh"
+        ) as entities_refresh:
+            self.run_op(
+                {"endpoint": ENDPOINT, "q": "SSIS", "boxes": BOXES,
+                 "criteria": {"library": {
+                     "modifier": "INCLUDES", "value": ["missing"]}}}
+            )
+        owned_refresh.assert_called_once()
+        entities_refresh.assert_called_once()
 
     def test_the_library_badge_is_attached(self):
         catalog.refresh_owned(

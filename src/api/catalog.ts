@@ -254,15 +254,29 @@ export interface CatalogSearchQuery {
   endpoint: string;
   /** The term: the source matches it against title, code, performers, studio. */
   q: string;
-  /** The window to ask for; the source caps a page at 100. */
-  perPage?: number;
+  /** The page's filter criteria, the same shape the lists send. */
+  criteria?: Record<string, unknown>;
+  /** A submitted term: read the source and replace its stored window. */
+  refresh?: boolean;
+  /** One page of the window, and the order to read it in. */
+  offset?: number;
+  limit?: number;
+  sort?: string;
+  direction?: string;
+  seed?: number;
 }
 
 export interface CatalogSearchResult {
   endpoint: string;
-  /** The source's total for the term, not the rows this page carries. */
+  /** The rows the filters leave in the window. */
   count: number;
-  /** The page, in the source's relevance order. */
+  /** The source's total for the term, not the window it served. */
+  total: number;
+  /** The window the source answered (at most 100 rows). */
+  fetched: number;
+  offset: number;
+  limit: number;
+  /** One page of the filtered window. */
   scenes: CatalogListRow[];
 }
 
@@ -285,7 +299,13 @@ export async function catalogSearch(
     payload: {
       endpoint: query.endpoint,
       q: query.q,
-      per_page: query.perPage,
+      criteria: query.criteria,
+      refresh: query.refresh,
+      offset: query.offset,
+      limit: query.limit,
+      sort: query.sort,
+      direction: query.direction,
+      seed: query.seed,
     },
   });
 }

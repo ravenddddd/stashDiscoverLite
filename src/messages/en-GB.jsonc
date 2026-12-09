@@ -316,11 +316,9 @@
   "sdl.provider.whisparr.status.waitingRelease": "Waiting for release",
   // The scenes page's search mode: the summary line, the opening prompt and
   // the no-match note.
-  "sdl.scenes.search.fetched": "only the first {n} loaded",
   "sdl.scenes.search.noMatch": "Nothing matched this search",
   "sdl.scenes.search.prompt": "Type a {title}, {code}, {performer} or {studio} and press Enter",
-  "sdl.scenes.search.shown": "{n} after filters",
-  "sdl.scenes.search.total": "{n} on the source",
+  "sdl.scenes.search.total": "{n} on {source}",
   // The card ribbon editor: the priority list and the label each status wears.
   "sdl.settings.browsing.cardRibbon": "Card ribbon",
   "sdl.settings.browsing.cardRibbon.hint": "The card ribbon shows the scene's status. When several apply at once, the first in the list wins.",

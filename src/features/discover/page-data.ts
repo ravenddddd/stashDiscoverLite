@@ -85,6 +85,9 @@ const PAGED_DATASETS = new Set([
   "trending",
   "cached",
   "performers",
+  // The search window is paged by the same read: its filters, order and page
+  // are the request's, and the source is asked only for a new term.
+  "search",
 ]);
 
 /**
@@ -115,8 +118,32 @@ function windowFor(key: string): {
   return { page, offset: (page - 1) * limit, limit };
 }
 
-/** The window each dataset's rows were read with, for page turns. */
-const windows: Record<string, { offset?: number; limit?: number }> = {};
+/**
+ * The question each dataset's rows answered, for reads that can be reused.
+ *
+ * A page turn moves the window; a filter or a sort moves the question. Both
+ * make the rows on screen a different list, so both have to run the read —
+ * leaving the criteria out let a filtered search keep the unfiltered answer.
+ */
+function windowSignature(
+  key: string,
+  window: { offset?: number; limit?: number }
+): string {
+  if (!PAGED_DATASETS.has(key)) return `${window.offset}|${window.limit}`;
+  return JSON.stringify([
+    window.offset,
+    window.limit,
+    state.sourceEndpoint,
+    state.criteria,
+    state.search,
+    state.sortKey,
+    state.sortDir,
+    state.sortSeed,
+  ]);
+}
+
+/** The question each dataset's rows were read with. */
+const windows: Record<string, string> = {};
 
 /** A dataset's latest read; a key only ever keeps the last one to land. */
 const generations: Record<string, number> = {};
@@ -225,9 +252,8 @@ export function loadDataset(
   if (!load) return Promise.resolve();
   const cold = !state.d[key];
   const window = windowFor(key);
-  const stored = windows[key];
-  const moved =
-    !stored || stored.offset !== window.offset || stored.limit !== window.limit;
+  const question = windowSignature(key, window);
+  const moved = windows[key] !== question;
   if (!force) {
     if (!cold) {
       // Rows read for another window are a different list: returning to a
@@ -257,7 +283,7 @@ export function loadDataset(
   // A list that already has rows dims them while the next window lands; one
   // without rows draws the loading panel from the same fact.
   if (state.d[key]) repaint();
-  windows[key] = { offset: window.offset, limit: window.limit };
+  windows[key] = question;
 
   // The cold first paint: the store answers with the rows it already holds
   // while the fresh read starts below.

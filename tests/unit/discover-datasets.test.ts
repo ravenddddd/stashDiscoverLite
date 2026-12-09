@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const catalogScenes = vi.fn();
 const catalogStream = vi.fn();
+const catalogSearch = vi.fn();
 const performerList = vi.fn();
 vi.mock("@/api/performers", () => ({
   performerList: (...args: unknown[]) => performerList(...args),
@@ -9,6 +10,7 @@ vi.mock("@/api/performers", () => ({
 vi.mock("@/api/catalog", () => ({
   catalogScenes: (...args: unknown[]) => catalogScenes(...args),
   catalogStream: (...args: unknown[]) => catalogStream(...args),
+  catalogSearch: (...args: unknown[]) => catalogSearch(...args),
 }));
 
 import { configureDatasets, resolveBase } from "@/features/discover/data/base";
@@ -16,6 +18,7 @@ import {
   getCachedData,
   getDiscoverData,
   getLatestData,
+  getSourceSearch,
   getTrendingData,
   streamExtent,
 } from "@/features/scenes/data";
@@ -741,5 +744,58 @@ describe("getLocalStarsData", () => {
       criteria?: Record<string, unknown>;
     };
     expect(call.criteria?.library).toBeUndefined();
+  });
+});
+
+describe("getSourceSearch", () => {
+  it("reads one page of the stored window and keeps its three numbers", async () => {
+    pageState.criteria = [
+      JSON.stringify({
+        type: "library",
+        value: ["missing"],
+        modifier: "INCLUDES",
+      }),
+    ];
+    pageState.sortKey = "date";
+    pageState.sortDir = "desc";
+    catalogSearch.mockResolvedValue({
+      endpoint: box.endpoint,
+      count: 3,
+      total: 250,
+      fetched: 100,
+      offset: 2,
+      limit: 2,
+      scenes: [sceneRow],
+    });
+
+    const result = await getSourceSearch({
+      q: "x",
+      offset: 2,
+      limit: 2,
+      sort: "date",
+      direction: "desc",
+      force: true,
+    });
+
+    expect(catalogSearch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        endpoint: box.endpoint,
+        q: "x",
+        refresh: true,
+        offset: 2,
+        limit: 2,
+        sort: "date",
+        direction: "desc",
+        criteria: expect.objectContaining({
+          library: { value: ["missing"], modifier: "INCLUDES" },
+        }),
+      })
+    );
+    expect(result.count).toBe(3);
+    // The source's count and the window's size are not the filtered count.
+    expect(result.sourceTotal).toBe(250);
+    expect(result.fetched).toBe(100);
+    expect(result.window).toMatchObject({ matched: 3, reach: 3, whole: true });
+    expect(result.items).toHaveLength(1);
   });
 });
