@@ -20,3 +20,6 @@ __pycache__/
 # The server-side store, when the Python entry is run from the source tree.
 /data/
 
+# Per-checkout agent guidance, kept out of the published tree.
+CLAUDE.md
+
