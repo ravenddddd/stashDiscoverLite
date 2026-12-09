@@ -9,6 +9,7 @@
 import { boxPerformerProfile } from "@/api/catalog";
 import { performerRow, type PerformerListRow } from "@/api/performers";
 import { t } from "@/lib/i18n";
+import { noBoxText } from "@/lib/errors";
 import { React } from "@/ui/react";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { pageActions } from "@/features/core/context";
@@ -310,7 +311,7 @@ export function PerformerFilterView(): unknown {
   // of looking the performer up on an empty endpoint.
   if (!sourceReady) return <StatePanel kind="loading" />;
   if (!endpoint) {
-    return <StatePanel kind="error" message={t("dp.error.noBox")} />;
+    return <StatePanel kind="error" message={noBoxText()} />;
   }
   if (!group || !performer) {
     return <StatePanel kind="loading" />;

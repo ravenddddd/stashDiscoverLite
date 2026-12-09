@@ -32,11 +32,11 @@ export interface RibbonEntry {
 
 /** Each kind's own name: the dialog row and the ribbon's word. */
 export const RIBBON_LABEL: Record<RibbonKind, string> = {
-  preview: "card.preview",
+  preview: "sdl.scenes.card.ribbon.unreleased",
   wanted: "sdl.decision.wanted",
-  ignored: "card.ignored",
+  ignored: "sdl.decision.ignored",
   owned: "sdl.filter.library.owned",
-  rank: "card.trending",
+  rank: "dp.nav.trending",
 };
 
 /** One line under each name in the dialog, in Stash's settings-row shape. */

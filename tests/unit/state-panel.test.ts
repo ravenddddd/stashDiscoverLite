@@ -52,27 +52,33 @@ describe("StatePanel", () => {
 });
 
 describe("errText", () => {
-  it("names the kind and appends the detail", () => {
-    expect(errText({ sdlKind: "network", message: "ECONNREFUSED" })).toBe(
-      "Unreachable — network error (ECONNREFUSED)"
+  /** The rejection `callGQL` produces: the errors array, stringified. */
+  const wire = (code: string, params: Record<string, string | number>) =>
+    new Error(JSON.stringify([{ message: JSON.stringify({ code, params }) }]));
+
+  it("names a missing stash-box", () => {
+    expect(errText({ sdlKind: "no-box" })).toContain("No stash-box configured");
+  });
+
+  it("turns the backend's wire message into a sentence", () => {
+    expect(errText(wire("common.unreachable", { host: "box.test" }))).toBe(
+      "Can't reach box.test"
     );
   });
 
-  it("truncates a long detail", () => {
-    const text = errText({ sdlKind: "parse", message: "x".repeat(400) });
-    expect(text.length).toBeLessThan(240);
-    expect(text).toContain("…");
+  it("shows an unexpected failure as its own text", () => {
+    expect(errText(new Error("ValueError: boom"))).toBe("ValueError: boom");
   });
 
-  it("handles the two special cases", () => {
-    expect(errText(null)).toBe("Unknown error");
-    expect(errText({ sdlKind: "no-box" })).toContain("No stash-box configured");
-    expect(errText({ sdlKind: "nonsense" })).toBe("Unknown error");
-    expect(errText({ message: "unknown" })).toBe("Unknown error");
+  it("has no words for a missing error", () => {
+    // The panel draws its own default when the message is empty.
+    expect(errText(null)).toBe("");
   });
 
   it("follows the UI language", () => {
     setLocale("zh-CN");
-    expect(errText({ sdlKind: "auth" })).toBe("鉴权失败：请检查该源的 API Key");
+    expect(errText(wire("common.unreachable", { host: "box.test" }))).toBe(
+      "连不上 box.test"
+    );
   });
 });

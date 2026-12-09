@@ -139,7 +139,7 @@ describe("the scene card's popover row", () => {
     expect(popovers?.querySelector(".sdl-card-decision")).toBeNull();
   });
 
-  it("names the preview mark with a tooltip", () => {
+  it("names the unreleased mark with a tooltip", () => {
     const container = render(
       React.createElement(SceneCard, {
         view: buildSceneCardView(
@@ -167,7 +167,7 @@ describe("the scene card's popover row", () => {
     expect(mark).not.toBeNull();
     // jsdom has no fine pointer, so Tip falls back to the title attribute.
     expect(mark?.querySelector("button")?.getAttribute("title")).toBe(
-      "Preview"
+      "Unreleased"
     );
   });
 

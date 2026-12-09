@@ -40,13 +40,13 @@ export function BackendMissing(): unknown {
     pythonPath === null
       ? ""
       : pythonPath
-        ? t("backend.missing.path", { path: pythonPath })
-        : t("backend.missing.pathUnset");
+        ? t("sdl.discover.backendMissing.path", { path: pythonPath })
+        : t("sdl.discover.backendMissing.pathUnset");
 
   return (
     <div className="sdl-backend-missing">
-      <StatePanel kind="error" message={t("backend.missing.title")}>
-        <div>{t("backend.missing.body")}</div>
+      <StatePanel kind="error" message={t("sdl.discover.backendMissing.title")}>
+        <div>{t("sdl.discover.backendMissing.body")}</div>
         {pathText ? (
           <div className="sdl-backend-missing-path">{pathText}</div>
         ) : null}
@@ -64,7 +64,7 @@ export function BackendMissing(): unknown {
             target="_blank"
             rel="noreferrer"
           >
-            {t("backend.missing.settings")}
+            {t("sdl.discover.backendMissing.settings")}
           </a>
         </div>
       </StatePanel>

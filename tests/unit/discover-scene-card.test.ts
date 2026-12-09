@@ -95,20 +95,20 @@ describe("DiscoverSceneCard", () => {
     expect(mark?.getAttribute("aria-label")).toBe("In library");
   });
 
-  it("marks an unreleased scene with the preview ribbon", () => {
+  it("marks an unreleased scene with the unreleased ribbon", () => {
     const grid = card(item("a", { release_date: futureDate(3) }));
     const element = grid.querySelector(".sdl-scene-card") as HTMLElement;
-    // The countdown is gone: the mark is the preview ribbon, the same one the
-    // performer tab draws.
+    // The countdown is gone: the mark is the unreleased ribbon, the same one
+    // the performer tab draws.
     const ribbon = element.querySelector(
       ".rating-banner.sdl-card-ribbon-preview"
     );
-    expect(ribbon?.textContent).toBe("Preview");
+    expect(ribbon?.textContent).toBe("Unreleased");
     expect(element.querySelector(".sdl-overlay-preview")).toBeNull();
     // The calendar mark in the popover row is labelled with the same word.
     const mark = element.querySelector(
       ".sdl-card-decision button"
     ) as HTMLElement;
-    expect(mark?.getAttribute("aria-label")).toBe("Preview");
+    expect(mark?.getAttribute("aria-label")).toBe("Unreleased");
   });
 });

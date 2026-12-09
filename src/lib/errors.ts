@@ -3,30 +3,34 @@
  *
  * Shared by the Discover page's panels and the injected tab: the tab used to
  * print the raw `error.message`, which was neither translated nor explained.
- * The detail is always appended — it was once added only for "HTTP xxx", which
- * left every other failure reading "Unknown error".
+ * A missing stash-box is the one failure the page classifies itself; every
+ * other rejection is the plugin backend's, whose `{code, params}` wire
+ * message `pluginErrorMessage` turns into a sentence.
  */
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
+import { pluginErrorMessage } from "./plugin-error";
+
+/**
+ * The no-stash-box notice, with Stash's own words for where to add one.
+ *
+ * The two labels are Stash's messages: its settings page names the section, so
+ * the sentence keeps whatever the reader's Stash calls it.
+ */
+export function noBoxText(): string {
+  return t("sdl.error.noBox", {
+    settings: tn("settings"),
+    providers: tn("config.categories.metadata_providers"),
+  });
+}
 
 /**
  * Why a source call failed, in words.
  *
- * The detail is always appended: it used to be added only for "HTTP xxx", which
- * left every other source failure as "Unknown error" — no use to the reader or
- * to a bug report.
+ * The backend's sentence is the answer; an unexpected exception keeps its own
+ * text, which is what a bug report needs.
  */
 export function errText(error: unknown): string {
-  const failure = error as { sdlKind?: string; message?: string } | null;
-  if (!failure) return t("dp.error.unknown");
-  if (failure.sdlKind === "no-box") return t("dp.error.noBox");
-  const kind = failure.sdlKind || "unknown";
-  let text = t(`dp.error.${kind}`);
-  // An unknown kind falls back to the key's English text; guard against that.
-  if (text === `dp.error.${kind}`) text = t("dp.error.unknown");
-  let detail = String(failure.message || "").trim();
-  if (detail && detail !== "unknown") {
-    if (detail.length > 160) detail = `${detail.slice(0, 160)}…`;
-    text += ` (${detail})`;
-  }
-  return text;
+  const failure = error as { sdlKind?: string } | null;
+  if (failure?.sdlKind === "no-box") return noBoxText();
+  return pluginErrorMessage(error);
 }

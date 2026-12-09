@@ -13,6 +13,7 @@ import { lookupTags } from "@/data/tag-links";
 import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
+import { noBoxText } from "@/lib/errors";
 import { pageActions } from "@/features/core/context";
 import { pageState as state } from "@/features/core/state";
 import { TagPage, type TagProfile } from "@/native/TagPage";
@@ -158,7 +159,7 @@ export function TagFilterView(): unknown {
   // of looking the tag up on an empty endpoint.
   if (!sourceReady) return <StatePanel kind="loading" />;
   if (!endpoint) {
-    return <StatePanel kind="error" message={t("dp.error.noBox")} />;
+    return <StatePanel kind="error" message={noBoxText()} />;
   }
 
   return (

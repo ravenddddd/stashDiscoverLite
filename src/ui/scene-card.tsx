@@ -322,7 +322,7 @@ function CardPopovers(props: {
           // not only on the trending list. Same quiet square as the marks.
           <div className="sdl-card-decision sdl-card-trend">
             <Tip
-              label={t("card.trendRank", {
+              label={t("sdl.scenes.card.popover.trendRank", {
                 rank: view.trendRank,
                 total: view.trendTotal ?? 0,
               })}
@@ -330,7 +330,7 @@ function CardPopovers(props: {
             >
               <Button
                 className="minimal"
-                aria-label={t("card.trendRank", {
+                aria-label={t("sdl.scenes.card.popover.trendRank", {
                   rank: view.trendRank,
                   total: view.trendTotal ?? 0,
                 })}
@@ -364,7 +364,7 @@ function CardPopovers(props: {
             <Tip
               label={t(
                 view.decision === "ignored"
-                  ? "card.ignored"
+                  ? "sdl.decision.ignored"
                   : "sdl.decision.wanted"
               )}
               placement="bottom"
@@ -373,7 +373,7 @@ function CardPopovers(props: {
                 className="minimal"
                 aria-label={t(
                   view.decision === "ignored"
-                    ? "card.ignored"
+                    ? "sdl.decision.ignored"
                     : "sdl.decision.wanted"
                 )}
               >
@@ -398,13 +398,15 @@ export function SceneCard(props: SceneCardProps): unknown {
   // card keeps the stylesheet's width.
   const gridWidth = useGridCardWidth();
 
-  const upcomingMark = view.previewBadge ? t("card.preview") : null;
+  const upcomingMark = view.previewBadge
+    ? t("sdl.scenes.card.popover.unreleased")
+    : null;
   const ribbonKind = view.ribbonKind;
   // The ranking wears its number, the way the performers' rank ribbon does;
   // the other kinds wear their name.
   const ribbonText =
     ribbonKind === "rank"
-      ? t("card.trendingRank", { rank: view.trendRank ?? "" })
+      ? t("sdl.scenes.card.ribbon.trendingRank", { rank: view.trendRank ?? "" })
       : ribbonKind
         ? t(RIBBON_LABEL[ribbonKind])
         : "";
@@ -415,7 +417,7 @@ export function SceneCard(props: SceneCardProps): unknown {
       thumbnailSectionClassName="video-section"
       width={gridWidth}
       url={props.url || "#"}
-      title={view.title || t("card.untitled")}
+      title={view.title}
       image={
         <SceneCardImage
           imageSlot={

@@ -13,6 +13,7 @@ import { lookupStudios } from "@/data/studio-links";
 import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
+import { noBoxText } from "@/lib/errors";
 import { pageActions } from "@/features/core/context";
 import { pageState as state } from "@/features/core/state";
 import { StudioPage, type StudioProfile } from "@/native/StudioPage";
@@ -186,7 +187,7 @@ export function StudioFilterView(): unknown {
   // of looking the studio up on an empty endpoint.
   if (!sourceReady) return <StatePanel kind="loading" />;
   if (!endpoint) {
-    return <StatePanel kind="error" message={t("dp.error.noBox")} />;
+    return <StatePanel kind="error" message={noBoxText()} />;
   }
 
   return (
