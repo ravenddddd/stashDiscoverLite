@@ -108,8 +108,7 @@ export function performerSortOptions(): Array<{
 }> {
   return SORTS.map((key) => ({
     value: key,
-    label:
-      key === "" ? t("dp.performers.sort.default") : tn(SORT_MESSAGE_IDS[key]),
+    label: key === "" ? t("sdl.general.default") : tn(SORT_MESSAGE_IDS[key]),
   }));
 }
 

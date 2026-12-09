@@ -1179,7 +1179,6 @@ body.modal-open .Lightbox { z-index: 1075; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.sdl-dp-nw { white-space: nowrap; }
 /* The ignore action in the scene dialog and the performer panel: one look. */
 .sdl-ban-btn .sdl-dp-banico { display: inline-flex; }
 .sdl-ban-btn .sdl-dp-banico svg { width: 13px; height: 13px; }

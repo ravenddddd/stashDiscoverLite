@@ -279,7 +279,7 @@ function RecentPerformers(): unknown {
         birthDate: row.birthDate,
         country: row.country,
         sub: subLatest(row.newest || ""),
-        badge: t("dp.overview.new", { n: row.sceneCount }),
+        badge: t("sdl.performers.card.ribbon.new", { n: row.sceneCount }),
         badgeTone: "new",
         // The count is the new works, and it opens the page that lists them
         // (the performer's recent tab) rather than the library's whole list.
@@ -289,7 +289,9 @@ function RecentPerformers(): unknown {
           data.source.endpoint,
           "recent"
         ),
-        sceneCountTitle: t("dp.card.newWorks", { n: row.sceneCount }),
+        sceneCountTitle: t("sdl.performers.card.popover.newWorks", {
+          n: row.sceneCount,
+        }),
         localId: row.localId,
         // The local list is the library's own performers, so the card is in
         // the library by definition; the state is what it marks.
@@ -366,10 +368,12 @@ function CoStarPerformers(): unknown {
           image: entry.image || undefined,
           href: discoverPerformerPath(entry.id, data.source.endpoint, "recent"),
         })),
-        badge: t("dp.overview.coStar"),
+        badge: t("sdl.performers.card.ribbon.coStar"),
         badgeTone: "co",
         sceneCount: row.sceneCount,
-        sceneCountTitle: t("dp.card.coScenes", { n: row.sceneCount }),
+        sceneCountTitle: t("sdl.performers.card.popover.coScenes", {
+          n: row.sceneCount,
+        }),
         // The cloud says "not in the library"; the default library switch
         // decides whether library co-stars can appear here at all.
         inLibrary: row.inLibrary,
@@ -431,10 +435,12 @@ function TrendingPerformers(): unknown {
         gender: row.gender,
         birthDate: row.birthDate,
         country: row.country,
-        badge: row.rank ? t("dp.overview.rank", { rank: row.rank }) : undefined,
+        badge: row.rank
+          ? t("sdl.performers.card.ribbon.rank", { rank: row.rank })
+          : undefined,
         badgeTone: "rank" as const,
         sceneCount: row.sceneCount,
-        sceneCountTitle: t("dp.card.trendingScenes", {
+        sceneCountTitle: t("sdl.performers.card.popover.trendingScenes", {
           n: row.sceneCount,
         }),
         inLibrary: row.inLibrary,

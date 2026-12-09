@@ -369,10 +369,7 @@ export function PerformerCard(props: {
                     className="scene-count"
                     type="scene"
                     count={props.sceneCount}
-                    title={
-                      props.sceneCountTitle ??
-                      t("dp.overview.scenes", { n: props.sceneCount })
-                    }
+                    title={props.sceneCountTitle ?? tn("scene_count")}
                     url={
                       props.sceneCountUrl !== undefined
                         ? props.sceneCountUrl

@@ -173,12 +173,14 @@ function cardFor(
     return {
       ...base,
       sub: subLatest(row.newest || ""),
-      badge: t("dp.overview.new", { n: row.sceneCount }),
+      badge: t("sdl.performers.card.ribbon.new", { n: row.sceneCount }),
       badgeTone: "new",
       // On this card the number is the new works: the page it opens lists
       // exactly them.
       sceneCountUrl: discoverPerformerPath(row.id, endpoint, "recent"),
-      sceneCountTitle: t("dp.card.newWorks", { n: row.sceneCount }),
+      sceneCountTitle: t("sdl.performers.card.popover.newWorks", {
+        n: row.sceneCount,
+      }),
       localId: row.localId,
       onOpen: () => {
         window.location.assign(href);
@@ -190,7 +192,9 @@ function cardFor(
       ...base,
       // The number on this card is the scenes shared with a followed
       // performer; say so, the way the other lists name their counts.
-      sceneCountTitle: t("dp.card.coScenes", { n: row.sceneCount }),
+      sceneCountTitle: t("sdl.performers.card.popover.coScenes", {
+        n: row.sceneCount,
+      }),
       // The same portrait-and-name rows the scene card's performer popover
       // draws: the partners are followed performers, so their library
       // portraits and plugin pages are known.
@@ -199,7 +203,7 @@ function cardFor(
         image: entry.image || undefined,
         href: discoverPerformerPath(entry.id, endpoint, "recent"),
       })),
-      badge: t("dp.overview.coStar"),
+      badge: t("sdl.performers.card.ribbon.coStar"),
       badgeTone: "co",
       onOpen: () => {
         pageActions().openPerformer({
@@ -215,9 +219,13 @@ function cardFor(
   if (mode === "hot") {
     return {
       ...base,
-      badge: row.rank ? t("dp.overview.rank", { rank: row.rank }) : undefined,
+      badge: row.rank
+        ? t("sdl.performers.card.ribbon.rank", { rank: row.rank })
+        : undefined,
       badgeTone: "rank",
-      sceneCountTitle: t("dp.card.trendingScenes", { n: row.sceneCount }),
+      sceneCountTitle: t("sdl.performers.card.popover.trendingScenes", {
+        n: row.sceneCount,
+      }),
       onOpen: () => {
         pageActions().openPerformer({
           endpoint,
@@ -231,7 +239,9 @@ function cardFor(
   return {
     ...base,
     sceneCountUrl: discoverPerformerPath(row.id, endpoint, "recent"),
-    sceneCountTitle: t("dp.card.cachedScenes", { n: row.sceneCount }),
+    sceneCountTitle: t("sdl.performers.card.popover.cachedScenes", {
+      n: row.sceneCount,
+    }),
     onOpen: () => {
       pageActions().openPerformer({
         endpoint,
@@ -259,10 +269,10 @@ export function PerformersView(): unknown {
         pageActions().viewHref?.("performers", `mode=${id}`) ?? ""
       }
       entries={[
-        { id: "local", label: t("dp.performers.tab.local") },
-        { id: "co", label: t("dp.performers.tab.co") },
-        { id: "hot", label: t("dp.performers.tab.hot") },
-        { id: "cached", label: t("dp.performers.tab.cached") },
+        { id: "local", label: t("sdl.performers.tab.local") },
+        { id: "co", label: t("sdl.performers.tab.co") },
+        { id: "hot", label: t("sdl.performers.tab.hot") },
+        { id: "cached", label: t("sdl.performers.tab.cached") },
       ]}
     />
   );
