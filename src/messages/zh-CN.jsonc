@@ -47,11 +47,6 @@
   "dp.panel.openFromTag": "请从标签进入",
   "dp.performer.costars": "共同出演",
   "dp.performer.recent": "最近",
-  "dp.search.fetched": "取回 {n} 条",
-  "dp.search.noMatch": "没有找到匹配的短片",
-  "dp.search.prompt": "输入标题、番号、演员或工作室，回车搜索",
-  "dp.search.shown": "筛后 {n} 条",
-  "dp.search.total": "源站共 {n} 条",
   "dp.shell.settings": "设置",
   "dp.shell.sourcePickHint": "在这个标签页里改用另一个数据源",
   "dp.shell.title": "发现",
@@ -319,6 +314,13 @@
   "sdl.provider.whisparr.status.requested": "已请求",
   "sdl.provider.whisparr.status.searching": "搜索中…",
   "sdl.provider.whisparr.status.waitingRelease": "等待发布",
+  // The scenes page's search mode: the summary line, the opening prompt and
+  // the no-match note.
+  "sdl.scenes.search.fetched": "仅加载前 {n} 条",
+  "sdl.scenes.search.noMatch": "没有找到匹配的短片",
+  "sdl.scenes.search.prompt": "输入{title}、{code}、{performer}或{studio}，回车搜索",
+  "sdl.scenes.search.shown": "筛选后共 {n} 条",
+  "sdl.scenes.search.total": "源站共 {n} 条",
   // The card ribbon editor: the priority list and the label each status wears.
   "sdl.settings.browsing.cardRibbon": "卡片角标",
   "sdl.settings.browsing.cardRibbon.hint": "卡片角标显示短片状态。多个状态同时适用时，按优先级取第一个。",

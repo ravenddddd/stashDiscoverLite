@@ -15,6 +15,7 @@ import {
   DropdownToggle,
 } from "@/native/stash";
 import { React } from "@/ui/react";
+import { Tip } from "@/ui/tip";
 
 export interface SourceOption {
   endpoint: string;
@@ -33,13 +34,11 @@ export function SourceSwitch(props: {
     props.options[0];
   return (
     <Dropdown className="sdl-source-switch">
-      <DropdownToggle
-        variant="secondary"
-        id={props.id}
-        title={t("dp.sourceSwitch.title")}
-      >
-        <span>{current?.name}</span>
-      </DropdownToggle>
+      <Tip label={t("dp.sourceSwitch.title")} placement="bottom">
+        <DropdownToggle variant="secondary" id={props.id}>
+          <span>{current?.name}</span>
+        </DropdownToggle>
+      </Tip>
       <DropdownMenu>
         {props.options.map((option) => (
           <DropdownItem

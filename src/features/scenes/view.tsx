@@ -20,12 +20,17 @@ import {
 } from "@/config/list-preferences";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { listNoteText } from "@/ui/list-note";
+import type { CatalogWindow } from "@/api/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { Button, faRotate, Icon } from "@/native/stash";
 import { pageActions } from "@/features/discover/context";
-import { DiscoverSceneCard, type SceneItem } from "@/features/scene-card";
-import { SCENE_MODES } from "@/features/discover/views/nav";
+import {
+  DiscoverSceneCard,
+  sceneCardKey,
+  type SceneItem,
+} from "@/features/scene-card";
+import { MODE_VIEWS, SCENE_MODES } from "@/features/discover/views/nav";
 import {
   setPageSize,
   MAX_STREAM_PAGE_SIZE,
@@ -63,22 +68,8 @@ interface SceneFeedData {
   /** The stream head's confirmation, from the server (not the read time). */
   confirmedAt?: number;
   /** The read's pager window; `whole` drops the approximate mark. */
-  window?: { whole: boolean };
+  window?: CatalogWindow;
 }
-
-interface SceneFeedConfig {
-  items(data: SceneFeedData): unknown[];
-}
-
-/** The feed configurations; the chrome uses the titles. */
-export const SCENE_FEEDS: Record<string, SceneFeedConfig> = {
-  subscribed: { items: (data) => data.items || [] },
-  newest: { items: (data) => data.items || [] },
-  trending: { items: (data) => data.items || [] },
-  cached: { items: (data) => data.items || [] },
-  // Read on submit, not on open; `SearchPane` owns the body.
-  search: { items: (data) => data.items || [] },
-};
 
 /**
  * What the list can answer, and when its head was last read.
@@ -105,24 +96,19 @@ export function streamNoteText(
  * A scene-feed view, or nothing for a view this page does not know.
  *
  * The guard lives here and the list is its own component, so every hook in
- * `SceneFeedList` runs under a config that exists. That is also what lets the
+ * `SceneFeedList` runs under a real feed view. That is also what lets the
  * filter hook sit with the numbers its sidebar footer needs: they are
  * computed in the same component.
  */
 export function SceneFeedView(props: { view: string }): unknown {
-  const config = SCENE_FEEDS[props.view];
-  if (!config) return null;
-  return <SceneFeedList view={props.view} config={config} />;
+  if (!MODE_VIEWS.includes(props.view as (typeof MODE_VIEWS)[number])) {
+    return null;
+  }
+  return <SceneFeedList view={props.view} />;
 }
 
-function SceneFeedList(props: {
-  view: string;
-  config: SceneFeedConfig;
-}): unknown {
-  const config = props.config;
-  const data = config
-    ? (state.d[props.view] as SceneFeedData | undefined)
-    : undefined;
+function SceneFeedList(props: { view: string }): unknown {
+  const data = state.d[props.view] as SceneFeedData | undefined;
   // The released switch: the page's own choice, then this tab's, then the
   // setting (config/list-preferences). It mirrors what the dataset read
   // used, because the toolbar writes the page layer and the read follows it.
@@ -186,9 +172,7 @@ function SceneFeedList(props: {
   // touched (a search term, a toggle), so they must not disappear under the
   // cursor while the read lands. A failed first read is the shell's error
   // panel, with its Retry.
-  const error = data
-    ? null
-    : (state.err as Record<string, unknown>)[props.view];
+  const error = data ? null : state.err[props.view];
 
   // Every feed is read one page at a time: the dataset holds the page's rows,
   // the pager's extent comes from the server's count, and the sort is the
@@ -199,11 +183,10 @@ function SceneFeedList(props: {
   // The read already carries the page's search (config/search) and the
   // store's order: the rows are drawn as they came, never sorted or sliced
   // again here.
-  const rows = (data ? config.items(data) : []) as unknown[];
+  const rows = (data?.items ?? []) as SceneItem[];
   const extent = data
     ? streamExtent(
-        data as TrendingResult,
-        props.view === "trending" ? "trending" : "newest",
+        data,
         perPage,
         // Where the store turned out to hold nothing (see `page-data`): no
         // pager should offer a page past it again.
@@ -351,12 +334,9 @@ function SceneFeedList(props: {
   };
 
   // The search mode draws its own body: the mode row, a submit-only search
-  // box, and the one window the term answered. The filter hook above runs for
-  // it too — hooks cannot be skipped — and draws nothing here; the search
-  // window is not a list this page filters.
-  // The search mode draws its own body: the mode row, a submit-only search
   // box, and the one window the term answered. It shares this view's mode
-  // switching, cards, dialog edges and address, not the list readings above.
+  // switching, cards, dialog edges and address, not the list readings above;
+  // the hooks above still run because hooks cannot be skipped.
   if (props.view === "search") {
     return <SearchPane modeTabs={modeTabs} />;
   }
@@ -430,21 +410,13 @@ function SceneFeedList(props: {
         approximateMarker="+"
         approximateTitle={t("dp.pager.approximate")}
         onRetry={() => {
-          (state.err as Record<string, unknown>)[props.view] = null;
+          state.err[props.view] = null;
           pageActions().ensureData([props.view]);
         }}
       >
         <SceneGrid zoom={list.zoom}>
           {rows.map((item, index) => (
-            <DiscoverSceneCard
-              key={`${String(
-                (item as { endpoint?: string }).endpoint
-              )}:${String(
-                (item as { scene?: { id?: string | number } }).scene?.id ??
-                  index
-              )}`}
-              item={item as unknown as SceneItem}
-            />
+            <DiscoverSceneCard key={sceneCardKey(item, index)} item={item} />
           ))}
         </SceneGrid>
       </SceneListView>

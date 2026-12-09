@@ -21,7 +21,7 @@ import {
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { localDateStr } from "@/lib/dates";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { markedAt } from "@/stores/decisions";
 import { FilteredToolbar } from "@/ui/scene-list/toolbar";
 import { React } from "@/ui/react";
@@ -38,8 +38,13 @@ import {
 import { criteriaSeeded } from "@/features/filter/scene-criteria";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import type { SourceSearchResult } from "./data";
-import { DiscoverSceneCard, type SceneItem } from "@/features/scene-card";
 import {
+  DiscoverSceneCard,
+  sceneCardKey,
+  type SceneItem,
+} from "@/features/scene-card";
+import {
+  MAX_STREAM_PAGE_SIZE,
   pageSize,
   pageState as state,
   setPageSize,
@@ -61,14 +66,16 @@ function releaseWindowValues(values: readonly string[]): string[] {
  * the rows of that side, a row without a date counting as upcoming the way
  * the store reads it.
  */
-function releasedOk(item: SceneItem, values: readonly string[]): boolean {
+function releasedOk(
+  item: SceneItem,
+  values: readonly string[],
+  today: string
+): boolean {
   const wanted = releaseWindowValues(values);
   if (!wanted.length) return true;
   if (wanted.includes("released") && wanted.includes("upcoming")) return true;
-  const date = String(
-    (item.scene as { release_date?: string } | undefined)?.release_date ?? ""
-  );
-  const upcoming = !date || date > localDateStr(new Date());
+  const date = String(item.scene?.release_date ?? "");
+  const upcoming = !date || date > today;
   return upcoming ? wanted.includes("upcoming") : wanted.includes("released");
 }
 
@@ -85,7 +92,7 @@ function stateOk(item: SceneItem, states: readonly string[] | null): boolean {
     (value) => value === "normal" || value === "wanted" || value === "ignored"
   );
   if (!named.length) return true;
-  const value = String((item as { state?: string }).state ?? "none");
+  const value = String(item.state ?? "none");
   const kind =
     value === "wanted" ? "wanted" : value === "ignored" ? "ignored" : "normal";
   return named.includes(kind);
@@ -120,10 +127,11 @@ function sceneStatesOf(
 /** "The source has N · this window holds M · the filters leave K". */
 function summaryText(total: number, fetched: number, shown: number): string {
   if (!fetched) return "";
-  const parts = [t("dp.search.total", { n: total || fetched })];
-  if (total > fetched) parts.push(t("dp.search.fetched", { n: fetched }));
-  if (shown !== fetched) parts.push(t("dp.search.shown", { n: shown }));
-  return parts.join(" · ");
+  const parts = [t("sdl.scenes.search.total", { n: total || fetched })];
+  if (total > fetched)
+    parts.push(t("sdl.scenes.search.fetched", { n: fetched }));
+  if (shown !== fetched) parts.push(t("sdl.scenes.search.shown", { n: shown }));
+  return parts.join(t("sdl.general.joiner"));
 }
 
 export function SearchPane(props: {
@@ -131,7 +139,7 @@ export function SearchPane(props: {
   modeTabs: unknown;
 }): unknown {
   const data = state.d.search as SourceSearchResult | undefined;
-  const error = (state.err as Record<string, unknown>).search;
+  const error = state.err.search;
   const busy = state.loading.search === true;
   // The toolbar's quick controls draw one value each; the filters below still
   // apply the criterion the address names.
@@ -150,23 +158,47 @@ export function SearchPane(props: {
     defaultSceneState(settings)
   );
 
-  const perPage = pageSize();
+  const perPage = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
   const choice = { key: state.sortKey, dir: state.sortDir };
   const rows = (data?.items ?? []) as unknown as SceneItem[];
-  // The window and the state the list is held to are the criteria's sets,
-  // not the toolbar's one-word view of them: an upcoming-only window or a
-  // two-state selection must keep every row it names.
-  const releasedWindow = releaseWindowOf(filterModel, settings, seeded);
-  const sceneStates = sceneStatesOf(filterModel, settings, seeded);
-  const filtered = rows.filter(
-    (item) => releasedOk(item, releasedWindow) && stateOk(item, sceneStates)
-  );
-  const sorted = sortItems(filtered, choice, (item) =>
-    markedAt(
-      String((item as { endpoint?: string }).endpoint ?? ""),
-      String((item as { scene?: { id?: string | number } }).scene?.id ?? "")
-    )
-  );
+  const today = localDateStr(new Date());
+  // The window and the state the list is held to are the criteria's sets, not
+  // the toolbar's one-word view of them: an upcoming-only window or a
+  // two-state selection must keep every row it names. The window is at most
+  // the source's 100 rows; the sort's marks are looked up once, not once per
+  // comparison.
+  const sorted = React.useMemo(() => {
+    const model = filterFromPage(
+      { criteria: state.criteria },
+      FilmListFilterOptions
+    );
+    const releasedWindow = releaseWindowOf(model, settings, seeded);
+    const sceneStates = sceneStatesOf(model, settings, seeded);
+    const filtered = rows.filter(
+      (item) =>
+        releasedOk(item, releasedWindow, today) && stateOk(item, sceneStates)
+    );
+    const marks = new Map<string, number>();
+    for (const item of filtered) {
+      marks.set(
+        sceneCardKey(item, 0),
+        markedAt(String(item.endpoint), String(item.scene?.id ?? ""))
+      );
+    }
+    return sortItems(
+      filtered,
+      { key: state.sortKey, dir: state.sortDir },
+      (item) => marks.get(sceneCardKey(item, 0)) ?? 0
+    );
+  }, [
+    rows,
+    state.criteria,
+    state.sortKey,
+    state.sortDir,
+    settings,
+    seeded,
+    today,
+  ]);
   const totalPages = Math.max(1, Math.ceil(sorted.length / perPage));
   // The page is the address's, so it moves through the action, not the module
   // store during render; the render itself draws the page it will settle on.
@@ -236,14 +268,24 @@ export function SearchPane(props: {
 
   let body: unknown;
   if (!state.search) {
-    body = <StatePanel kind="empty" message={t("dp.search.prompt")} />;
+    body = (
+      <StatePanel
+        kind="empty"
+        message={t("sdl.scenes.search.prompt", {
+          title: tn("title"),
+          code: tn("scene_code"),
+          performer: tn("performer"),
+          studio: tn("studio"),
+        })}
+      />
+    );
   } else if (!data && error) {
     body = (
       <StatePanel
         kind="error"
         message={errText(error)}
         retry={() => {
-          delete (state.err as Record<string, unknown>).search;
+          delete state.err.search;
           void pageActions().loadDataset?.("search", true);
         }}
       />
@@ -251,17 +293,12 @@ export function SearchPane(props: {
   } else if (!data) {
     body = <StatePanel kind="loading" />;
   } else if (!sorted.length) {
-    body = <StatePanel kind="empty" message={t("dp.search.noMatch")} />;
+    body = <StatePanel kind="empty" message={t("sdl.scenes.search.noMatch")} />;
   } else {
     body = (
       <SceneGrid zoom={list.zoom}>
         {slice.map((item, index) => (
-          <DiscoverSceneCard
-            key={`${String((item as { endpoint?: string }).endpoint)}:${String(
-              (item as { scene?: { id?: string | number } }).scene?.id ?? index
-            )}`}
-            item={item}
-          />
+          <DiscoverSceneCard key={sceneCardKey(item, index)} item={item} />
         ))}
       </SceneGrid>
     );

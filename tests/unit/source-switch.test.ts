@@ -26,8 +26,10 @@ describe("the source switch", () => {
     expect(element).not.toBeNull();
 
     const children = element?.props?.children as ElementLike[];
-    const toggle = children[0];
-    // The toggle carries a `<span>{name}</span>`.
+    // The toggle rides inside the tooltip wrapper, so the label is two
+    // elements down: Tip → DropdownToggle → span.
+    const tip = children[0];
+    const toggle = tip?.props?.children as ElementLike;
     const label = toggle?.props?.children as ElementLike;
     expect(label?.props?.children).toBe("Box One");
   });

@@ -61,7 +61,6 @@ export interface StreamExtent {
  */
 export function streamExtent(
   result: Pick<TrendingResult, "window"> | null | undefined,
-  _stream: "newest" | "trending",
   perPage: number,
   ceiling?: number
 ): StreamExtent {
@@ -72,6 +71,38 @@ export function streamExtent(
     jumpPages: pager.jumpPages,
     cached: Math.max(0, Math.trunc(win?.matched ?? 0)),
   };
+}
+
+/**
+ * Gives each card the "a linked performer is in this scene" mark.
+ *
+ * The library's performer links arrive once per read; the cards' badges read
+ * the mark. Shared by the stream, cached and search reads.
+ */
+function markLocalPerformers(
+  items: CatalogItem[],
+  linked: LinkedPerformer[]
+): CatalogItem[] {
+  const library: Record<string, true> = {};
+  for (const performer of linked) library[performer.stashId] = true;
+  for (const item of items) {
+    const performers =
+      (
+        item.scene as {
+          performers?: Array<{ performer?: { id?: string } }>;
+        }
+      ).performers ?? [];
+    item.hasLocalPerformer = performers.some((entry) => {
+      const id = entry.performer?.id;
+      return !!id && !!library[id];
+    });
+  }
+  return items;
+}
+
+/** A store read's window: the read answered the whole filtered list. */
+function storeWindow(count: number): CatalogWindow {
+  return { matched: count, reach: count, whole: true, ended: false };
 }
 
 /** The shapes the film entry points answer with. */
@@ -167,7 +198,6 @@ function buildResult(
 export function getDiscoverData(
   opts: DatasetOptions = {}
 ): Promise<DiscoverResult> {
-  opts = opts || {};
   const offset = Math.max(0, toInt(opts.offset));
   const limit = streamLimit(opts);
   return resolveBase().then((base) =>
@@ -205,12 +235,7 @@ export function getDiscoverData(
         // A store read answers the whole filtered list; nothing is walked.
         complete: true,
         exhaustive: true,
-        window: {
-          matched: count,
-          reach: count,
-          whole: true,
-          ended: false,
-        },
+        window: storeWindow(count),
       };
     })
   );
@@ -229,7 +254,6 @@ function getStreamData(
   stream: typeof NEWEST_STREAM | "trend",
   opts: DatasetOptions = {}
 ): Promise<TrendingResult> {
-  opts = opts || {};
   const limit = streamLimit(opts);
   const offset = Math.max(0, toInt(opts.offset));
   return resolveBase().then((base) => {
@@ -259,22 +283,10 @@ function getStreamData(
         q: base.cacheOnly ? opts.q : undefined,
       }),
     ]).then(([linked, result]) => {
-      const library: Record<string, true> = {};
-      for (const performer of linked) library[performer.stashId] = true;
-      const items = (result?.scenes ?? []).map((row) => {
-        const item = catalogSceneItem(source, row);
-        const performers =
-          (
-            item.scene as {
-              performers?: Array<{ performer?: { id?: string } }>;
-            }
-          ).performers ?? [];
-        item.hasLocalPerformer = performers.some((entry) => {
-          const id = entry.performer?.id;
-          return !!id && !!library[id];
-        });
-        return item;
-      });
+      const items = markLocalPerformers(
+        (result?.scenes ?? []).map((row) => catalogSceneItem(source, row)),
+        linked
+      );
       return {
         source: source,
         items: items,
@@ -303,7 +315,6 @@ export function getTrendingData(
 export function getCachedData(
   opts: DatasetOptions = {}
 ): Promise<TrendingResult> {
-  opts = opts || {};
   const limit = streamLimit(opts);
   const offset = Math.max(0, toInt(opts.offset));
   return resolveBase().then((base) => {
@@ -324,22 +335,10 @@ export function getCachedData(
         quick: opts.quick === true,
       }),
     ]).then(([linked, result]) => {
-      const library: Record<string, true> = {};
-      for (const performer of linked) library[performer.stashId] = true;
-      const items = (result?.scenes ?? []).map((row) => {
-        const item = catalogSceneItem(source, row);
-        const performers =
-          (
-            item.scene as {
-              performers?: Array<{ performer?: { id?: string } }>;
-            }
-          ).performers ?? [];
-        item.hasLocalPerformer = performers.some((entry) => {
-          const id = entry.performer?.id;
-          return !!id && !!library[id];
-        });
-        return item;
-      });
+      const items = markLocalPerformers(
+        (result?.scenes ?? []).map((row) => catalogSceneItem(source, row)),
+        linked
+      );
       const count = toInt(result?.count);
       return {
         source: source,
@@ -353,12 +352,7 @@ export function getCachedData(
         confirmedAt: 0,
         refreshed: false,
         exhaustive: true,
-        window: {
-          matched: count,
-          reach: count,
-          whole: true,
-          ended: false,
-        },
+        window: storeWindow(count),
       };
     });
   });
@@ -381,7 +375,6 @@ export interface SourceSearchResult {
 export function getSourceSearch(
   opts: DatasetOptions = {}
 ): Promise<SourceSearchResult> {
-  opts = opts || {};
   return resolveBase().then((base) => {
     const source = base.source;
     return Promise.all([
@@ -392,22 +385,10 @@ export function getSourceSearch(
         perPage: 100,
       }),
     ]).then(([linked, result]) => {
-      const library: Record<string, true> = {};
-      for (const performer of linked) library[performer.stashId] = true;
-      const items = (result?.scenes ?? []).map((row) => {
-        const item = catalogSceneItem(source, row);
-        const performers =
-          (
-            item.scene as {
-              performers?: Array<{ performer?: { id?: string } }>;
-            }
-          ).performers ?? [];
-        item.hasLocalPerformer = performers.some((entry) => {
-          const id = entry.performer?.id;
-          return !!id && !!library[id];
-        });
-        return item;
-      });
+      const items = markLocalPerformers(
+        (result?.scenes ?? []).map((row) => catalogSceneItem(source, row)),
+        linked
+      );
       return {
         source: source,
         items: items,

@@ -134,7 +134,7 @@ describe("the cached mode", () => {
       whole: true,
     });
     // The pager reads the server's count, and offers its pages.
-    const extent = streamExtent(result, "newest", 20);
+    const extent = streamExtent(result, 20);
     expect(extent.total).toBe(42);
     expect(extent.jumpPages).toBe(3);
 
@@ -512,17 +512,17 @@ describe("streamExtent", () => {
       whole: false,
       ended: false,
     };
-    const full = streamExtent({ window: win }, "newest", 40);
+    const full = streamExtent({ window: win }, 40);
     expect(full.total).toBe(210);
     expect(full.jumpPages).toBe(1);
     expect(full.cached).toBe(30);
     // A boundary a read past the end taught the page still caps it.
-    const capped = streamExtent({ window: win }, "newest", 40, 180);
+    const capped = streamExtent({ window: win }, 40, 180);
     expect(capped.total).toBe(180);
   });
 
   it("shows nothing for a read that answered no window", () => {
-    expect(streamExtent(undefined, "trending", 40)).toEqual({
+    expect(streamExtent(undefined, 40)).toEqual({
       total: 0,
       jumpPages: 1,
       cached: 0,

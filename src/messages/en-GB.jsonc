@@ -47,11 +47,6 @@
   "dp.panel.openFromTag": "Open from a tag chip",
   "dp.performer.costars": "Co-starred",
   "dp.performer.recent": "Recent",
-  "dp.search.fetched": "{n} fetched",
-  "dp.search.noMatch": "Nothing matched this search",
-  "dp.search.prompt": "Type a title, code, performer or studio and press Enter",
-  "dp.search.shown": "{n} shown",
-  "dp.search.total": "{n} on the source",
   "dp.shell.settings": "Settings",
   "dp.shell.sourcePickHint": "Use another source in this tab",
   "dp.shell.title": "Discover",
@@ -319,6 +314,13 @@
   "sdl.provider.whisparr.status.requested": "Requested",
   "sdl.provider.whisparr.status.searching": "Searching…",
   "sdl.provider.whisparr.status.waitingRelease": "Waiting for release",
+  // The scenes page's search mode: the summary line, the opening prompt and
+  // the no-match note.
+  "sdl.scenes.search.fetched": "only the first {n} loaded",
+  "sdl.scenes.search.noMatch": "Nothing matched this search",
+  "sdl.scenes.search.prompt": "Type a {title}, {code}, {performer} or {studio} and press Enter",
+  "sdl.scenes.search.shown": "{n} after filters",
+  "sdl.scenes.search.total": "{n} on the source",
   // The card ribbon editor: the priority list and the label each status wears.
   "sdl.settings.browsing.cardRibbon": "Card ribbon",
   "sdl.settings.browsing.cardRibbon.hint": "The card ribbon shows the scene's status. When several apply at once, the first in the list wins.",

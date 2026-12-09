@@ -47,11 +47,6 @@
   "dp.panel.openFromTag": "タグから開いてください",
   "dp.performer.costars": "共演",
   "dp.performer.recent": "最近",
-  "dp.search.fetched": "取得 {n} 件",
-  "dp.search.noMatch": "一致する作品が見つかりません",
-  "dp.search.prompt": "タイトル・品番・出演者・スタジオを入力して Enter",
-  "dp.search.shown": "絞り込み後 {n} 件",
-  "dp.search.total": "ソースに {n} 件",
   "dp.shell.settings": "設定",
   "dp.shell.sourcePickHint": "このタブで別のデータソースを使う",
   "dp.shell.title": "発見",
@@ -319,6 +314,13 @@
   "sdl.provider.whisparr.status.requested": "リクエスト済み",
   "sdl.provider.whisparr.status.searching": "検索中…",
   "sdl.provider.whisparr.status.waitingRelease": "発売待ち",
+  // The scenes page's search mode: the summary line, the opening prompt and
+  // the no-match note.
+  "sdl.scenes.search.fetched": "先頭 {n} 件のみ読み込み",
+  "sdl.scenes.search.noMatch": "一致する作品が見つかりません",
+  "sdl.scenes.search.prompt": "{title}・{code}・{performer}・{studio} を入力して Enter",
+  "sdl.scenes.search.shown": "絞り込み後 {n} 件",
+  "sdl.scenes.search.total": "ソースに {n} 件",
   // The card ribbon editor: the priority list and the label each status wears.
   "sdl.settings.browsing.cardRibbon": "カードのリボン",
   "sdl.settings.browsing.cardRibbon.hint": "カードのリボンには作品の状態が表示されます。複数の状態が同時に当てはまる場合は、優先順位の高いものが表示されます。",

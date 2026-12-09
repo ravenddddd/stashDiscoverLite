@@ -29,6 +29,11 @@ export interface SceneItem {
   [key: string]: unknown;
 }
 
+/** A stable key for a scene card: its source and its scene id. */
+export function sceneCardKey(item: SceneItem, index: number): string {
+  return `${String(item.endpoint)}:${String(item.scene?.id ?? index)}`;
+}
+
 function viewFor(item: SceneItem, zoom: number) {
   const view = buildSceneCardView(
     item as unknown as Parameters<typeof buildSceneCardView>[0],
