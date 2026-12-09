@@ -16,10 +16,14 @@ import {
 import { filterFromPage, filterToPage } from "@/features/filter/host";
 import {
   GENDER_VALUES,
-  genderBucketOf,
-  genderValuesOf,
   setGenderFilter,
 } from "@/features/filter/performers/gender";
+import {
+  genderBucketOf,
+  genderValuesOf,
+  genderValuesFor,
+  libraryValuesFor,
+} from "@/config/performer-filter";
 import {
   DateCriterionOption,
   NumberCriterionOption,
@@ -125,11 +129,19 @@ describe("the performer filter model", () => {
   });
 
   it("builds the saved preferences' criteria for a new list tab", () => {
-    const parsed = defaultPerformerCriteria({
-      perfGender: "female",
-      perfTrans: false,
-      perfLib: false,
-    }).map((value) => JSON.parse(value));
+    const saved = (
+      gender: Parameters<typeof genderValuesFor>[0],
+      trans: boolean,
+      lib: boolean
+    ) => ({
+      performerFilter: JSON.stringify({
+        gender: genderValuesFor(gender, trans),
+        library: libraryValuesFor(lib),
+      }),
+    });
+    const parsed = defaultPerformerCriteria(saved("female", false, false)).map(
+      (value) => JSON.parse(value)
+    );
     expect(parsed).toContainEqual({
       type: "gender",
       modifier: "INCLUDES",
@@ -151,11 +163,9 @@ describe("the performer filter model", () => {
       value: ["normal"],
     });
 
-    const defaults = defaultPerformerCriteria({
-      perfGender: "both",
-      perfTrans: true,
-      perfLib: true,
-    }).map((value) => JSON.parse(value));
+    const defaults = defaultPerformerCriteria(saved("both", true, true)).map(
+      (value) => JSON.parse(value)
+    );
     // The release window and the library set are criteria even when the
     // rest is natural.
     expect(defaults).toContainEqual({
@@ -173,19 +183,18 @@ describe("the performer filter model", () => {
       value: ["normal"],
     });
     expect(
-      defaultPerformerCriteria(
-        { perfGender: "both", perfTrans: true, perfLib: false },
-        { libraryLocked: true }
-      ).map((value) => JSON.parse(value))
+      defaultPerformerCriteria(saved("both", true, false), {
+        libraryLocked: true,
+      }).map((value) => JSON.parse(value))
     ).toContainEqual({
       type: "released",
       modifier: "INCLUDES",
       value: ["released"],
     });
-    const upcoming = defaultPerformerCriteria(
-      { perfGender: "both", perfTrans: true, perfLib: true },
-      { includeUpcoming: true, sceneState: "wanted" }
-    ).map((value) => JSON.parse(value));
+    const upcoming = defaultPerformerCriteria(saved("both", true, true), {
+      includeUpcoming: true,
+      sceneState: "wanted",
+    }).map((value) => JSON.parse(value));
     // No release criterion is both ends of the window.
     expect(upcoming.some((criterion) => criterion.type === "released")).toBe(
       false

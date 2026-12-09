@@ -234,26 +234,26 @@ describe("following the window's address", () => {
     // The performer page reads its own row and profile now, so its address
     // changes must not re-read the feed for a header it no longer uses.
     pageState.view = "performerFilter";
-    pageState.performerId = "perf-tab-datasets";
+    pageState.performerId = "performer-tab-datasets";
     pageState.performerTab = "scenes";
     pageState.performerEndpoint = "https://stashdb.org/graphql";
     pageState.d = {};
     window.history.replaceState(
       {},
       "",
-      "/plugins/stashDiscoverLite/performer/perf-tab-datasets/scenes?endpoint=https%3A%2F%2Fstashdb.org%2Fgraphql"
+      "/plugins/stashDiscoverLite/performer/performer-tab-datasets/scenes?endpoint=https%3A%2F%2Fstashdb.org%2Fgraphql"
     );
     syncViewFromLocation();
 
     window.history.replaceState(
       {},
       "",
-      "/plugins/stashDiscoverLite/performer/perf-tab-datasets/recent?endpoint=https%3A%2F%2Fstashdb.org%2Fgraphql"
+      "/plugins/stashDiscoverLite/performer/performer-tab-datasets/recent?endpoint=https%3A%2F%2Fstashdb.org%2Fgraphql"
     );
     syncViewFromLocation();
 
     expect(window.location.pathname).toContain(
-      "/performer/perf-tab-datasets/recent"
+      "/performer/performer-tab-datasets/recent"
     );
     expect(viewDataKeys("performerFilter")).toEqual([]);
     expect(pageState.sourceEndpoint).toBe("https://stashdb.org/graphql");
@@ -261,17 +261,20 @@ describe("following the window's address", () => {
 
   it("clears a painted group when the address names another performer", () => {
     pageState.view = "performerFilter";
-    pageState.performerId = "perf-a";
-    pageState.performerGroup = { performer: { stashId: "perf-a" }, items: [] };
+    pageState.performerId = "performer-a";
+    pageState.performerGroup = {
+      performer: { stashId: "performer-a" },
+      items: [],
+    };
     window.history.replaceState(
       {},
       "",
-      "/plugins/stashDiscoverLite/performer/perf-b"
+      "/plugins/stashDiscoverLite/performer/performer-b"
     );
 
     syncViewFromLocation();
 
-    expect(pageState.performerId).toBe("perf-b");
+    expect(pageState.performerId).toBe("performer-b");
     expect(pageState.performerGroup).toBeNull();
     expect(pageState.view).toBe("performerFilter");
   });

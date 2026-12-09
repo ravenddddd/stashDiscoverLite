@@ -33,8 +33,7 @@
     "syncEnabled": { "type": "bool", "default": true },
     "showOwned": { "type": "bool", "default": false },
     "includeUpcoming": { "type": "bool", "default": false },
-    "perfTrans": { "type": "bool", "default": true },
-    "perfLib": { "type": "bool", "default": false },
+    "performerFilter": { "type": "json", "default": { "library": ["remote"] } },
     "imageCacheEnabled": { "type": "bool", "default": true },
     "searchAdvanced": { "type": "json", "default": {} },
     "searchPrefs": { "type": "json", "default": {} },
@@ -55,11 +54,6 @@
       "type": "enum",
       "values": ["normal", "wanted", "ignored"],
       "default": "normal"
-    },
-    "perfGender": {
-      "type": "enum",
-      "values": ["female", "male", "both"],
-      "default": "both"
     },
     "modalAfter": {
       "type": "enum",

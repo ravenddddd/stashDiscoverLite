@@ -10,7 +10,7 @@
  * `labelOf` — the generic multi-value criterion draws them for its chip and
  * both editors, so there is no gender criterion subclass.
  */
-import { GENDER_VALUES, genderDisplayOf, genderEnumOf } from "@/data/gender";
+import { GENDER_VALUES, genderEnumOf } from "@/data/gender";
 import { tn } from "@/lib/i18n";
 import {
   ModifierCriterionOption,
@@ -19,40 +19,11 @@ import {
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import { CriterionModifier } from "@/native/models/list-filter/types";
 import {
-  allowedGenders,
+  genderValuesOf,
   type PerformerGender,
 } from "@/config/performer-filter";
 
 export { GENDER_VALUES } from "@/data/gender";
-
-/** The gender criterion's values for the quick buttons' bucket. */
-export function genderValuesOf(
-  gender: PerformerGender,
-  trans: boolean
-): string[] {
-  return allowedGenders({ gender, trans, lib: true }).map(genderDisplayOf);
-}
-
-/** The bucket the quick buttons show for a gender criterion's value list. */
-export function genderBucketOf(values: readonly string[]): {
-  gender: PerformerGender;
-  trans: boolean;
-} {
-  const enums = new Set(
-    values.map((value) => genderEnumOf(value) ?? String(value).toUpperCase())
-  );
-  const female = enums.has("FEMALE") || enums.has("TRANSGENDER_FEMALE");
-  const male = enums.has("MALE") || enums.has("TRANSGENDER_MALE");
-  const trans = [
-    "TRANSGENDER_FEMALE",
-    "TRANSGENDER_MALE",
-    "NON_BINARY",
-    "INTERSEX",
-  ].some((value) => enums.has(value));
-  const gender: PerformerGender =
-    female && male ? "both" : female ? "female" : male ? "male" : "both";
-  return { gender, trans };
-}
 
 /** The host's word for a gender display string (Stash ships gender_types.*). */
 function genderValueLabel(value: string): string {

@@ -125,7 +125,7 @@ describe("renderPerformers", () => {
   });
 
   it("seeds the saved defaults when the address names no filter", () => {
-    settingsSnapshot.value = { perfGender: "female" };
+    settingsSnapshot.value = { performerFilter: { gender: ["Female"] } };
     pageState.performerSource = "cached";
     renderTree(React.createElement(PerformersView));
     expect(setPerformerFilter).toHaveBeenCalled();
@@ -135,7 +135,7 @@ describe("renderPerformers", () => {
     // A back step returns to an address that names a filter and a page. The
     // view mounts before the page's own address sync runs, so an empty
     // `state.criteria` must not be read as "no filter chosen".
-    settingsSnapshot.value = { perfGender: "female" };
+    settingsSnapshot.value = { performerFilter: { gender: ["Female"] } };
     pageState.performerSource = "cached";
     window.history.replaceState(
       {},

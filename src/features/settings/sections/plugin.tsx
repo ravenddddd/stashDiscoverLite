@@ -10,13 +10,18 @@
 import { inclusionLabel, sceneToggleLabel } from "@/config/filter-labels";
 import { settingBool } from "@/config/settings-registry";
 import {
-  defaultPerformerFilter,
   defaultSceneState,
+  performerFilterValues,
+  savedPerformerFilter,
 } from "@/config/list-preferences";
 import { nextSceneState } from "@/config/scene-state";
 import { IconToggle } from "@/ui/filters/icon-toggle";
 import { STATE_LOOK } from "@/ui/filters/state-filter-button";
-import { genderLabel } from "@/config/performer-filter";
+import {
+  genderLabel,
+  genderValuesFor,
+  libraryValuesFor,
+} from "@/config/performer-filter";
 import {
   PerformerGenderButton,
   PerformerLibraryButton,
@@ -205,7 +210,8 @@ export function PluginSettingsSection(): unknown {
     "sdl.filter.scene.release.upcoming"
   );
   const sceneDefault = defaultSceneState(settings);
-  const performerFilter = defaultPerformerFilter(settings);
+  const performerValues = performerFilterValues(settings);
+  const performerFilter = savedPerformerFilter(settings);
   const ownedDefault = settingBool(settings, "showOwned");
   const ownedLabel = sceneToggleLabel(ownedDefault, "sdl.filter.scene.owned");
   const currentAfter = after ?? parseAfterDecision(settings.modalAfter);
@@ -350,7 +356,13 @@ export function PluginSettingsSection(): unknown {
                 <PerformerGenderButton
                   gender={performerFilter.gender}
                   onSelect={(gender) => {
-                    save("perfGender", gender);
+                    save(
+                      "performerFilter",
+                      JSON.stringify({
+                        ...performerValues,
+                        gender: genderValuesFor(gender, performerFilter.trans),
+                      })
+                    );
                     reloadDatasets();
                   }}
                 />
@@ -365,7 +377,13 @@ export function PluginSettingsSection(): unknown {
                 <PerformerTransButton
                   trans={performerFilter.trans}
                   onSelect={(trans) => {
-                    save("perfTrans", trans);
+                    save(
+                      "performerFilter",
+                      JSON.stringify({
+                        ...performerValues,
+                        gender: genderValuesFor(performerFilter.gender, trans),
+                      })
+                    );
                     reloadDatasets();
                   }}
                 />
@@ -380,7 +398,13 @@ export function PluginSettingsSection(): unknown {
                 <PerformerLibraryButton
                   lib={performerFilter.lib}
                   onSelect={(lib) => {
-                    save("perfLib", lib);
+                    save(
+                      "performerFilter",
+                      JSON.stringify({
+                        ...performerValues,
+                        library: libraryValuesFor(lib),
+                      })
+                    );
                     reloadDatasets();
                   }}
                 />

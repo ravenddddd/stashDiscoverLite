@@ -10,7 +10,8 @@ import {
   type PerformerListMode,
   type PerformerListResult,
 } from "@/api/performers";
-import { defaultPerformerFilter } from "@/config/list-preferences";
+import { performerFilterValues } from "@/config/list-preferences";
+import { libraryIncluded } from "@/config/performer-filter";
 import { performerFilterInput } from "@/features/filter/performers/model";
 import { pageState } from "@/features/core/state";
 import {
@@ -65,7 +66,7 @@ export interface PerformersListData {
 
 /** The library default for a module that has no criteria of its own. */
 function includeLibraryOf(base: DiscoverBase): boolean {
-  return defaultPerformerFilter(base.yml).lib;
+  return libraryIncluded(performerFilterValues(base.yml).library);
 }
 
 function performersResult(

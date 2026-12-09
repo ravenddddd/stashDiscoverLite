@@ -11,11 +11,11 @@
  */
 import type { SceneStateFilter } from "@/config/scene-state";
 import type { PerformerGender } from "@/config/performer-filter";
+import { genderBucketOf, genderValuesOf } from "@/config/performer-filter";
 import { CriterionModifier } from "@/native/models/list-filter/types";
 import type { MultiStringCriterion } from "@/native/models/list-filter/criteria/criterion";
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import { React } from "@/ui/react";
-import { genderBucketOf, genderValuesOf } from "./performers/gender";
 
 export interface QuickValue<T> {
   /** What the control draws, and what a frozen press writes back. */

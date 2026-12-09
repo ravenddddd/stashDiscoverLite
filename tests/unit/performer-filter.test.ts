@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { defaultPerformerFilter } from "@/config/list-preferences";
+import {
+  performerFilterValues,
+  savedPerformerFilter,
+} from "@/config/list-preferences";
 import {
   allowedGenders,
+  genderBucketOf,
+  genderValuesFor,
+  libraryIncluded,
+  libraryValuesFor,
   nextPerformerGender,
   type PerformerFilter,
 } from "@/config/performer-filter";
@@ -34,27 +41,63 @@ describe("the gender mapping", () => {
   });
 });
 
-describe("the saved defaults", () => {
+describe("the saved filter", () => {
   it("starts with every gender and the library excluded", () => {
-    expect(defaultPerformerFilter({})).toEqual({
+    expect(savedPerformerFilter({})).toEqual({
       gender: "both",
       trans: true,
       lib: false,
     });
+    expect(performerFilterValues({})).toEqual({
+      gender: [],
+      library: ["remote"],
+    });
   });
 
-  it("reads the saved defaults, tolerating a junk gender", () => {
+  it("reads the saved criteria values", () => {
+    const settings = {
+      performerFilter: JSON.stringify({
+        gender: genderValuesFor("male", false),
+        library: libraryValuesFor(false),
+      }),
+    };
+    expect(savedPerformerFilter(settings)).toEqual({
+      gender: "male",
+      trans: false,
+      lib: false,
+    });
+    // The object form is accepted too (a caller that did not stringify).
     expect(
-      defaultPerformerFilter({
-        perfGender: "male",
-        perfTrans: false,
-        perfLib: true,
+      savedPerformerFilter({ performerFilter: { gender: ["Male"] } }).gender
+    ).toBe("male");
+  });
+
+  it("drops values the current lists do not know", () => {
+    expect(
+      performerFilterValues({
+        performerFilter: JSON.stringify({
+          gender: ["Nope"],
+          library: ["weird"],
+        }),
       })
-    ).toEqual({ gender: "male", trans: false, lib: true });
-    expect(defaultPerformerFilter({ perfGender: "nope" }).gender).toBe("both");
-    // A switched-off trans value can be stored as a string.
-    expect(defaultPerformerFilter({ perfTrans: "false" }).trans).toBe(false);
-    // An empty value is unset, not "off".
-    expect(defaultPerformerFilter({ perfTrans: "" }).trans).toBe(true);
+    ).toEqual({ gender: [], library: [] });
+  });
+
+  it("round-trips every bucket", () => {
+    const buckets: PerformerFilter["gender"][] = ["male", "female", "both"];
+    for (const gender of buckets) {
+      for (const trans of [true, false]) {
+        const values = genderValuesFor(gender, trans);
+        const back = performerFilterValues({
+          performerFilter: JSON.stringify({ gender: values }),
+        }).gender;
+        const shown = back.length
+          ? genderBucketOf(back)
+          : { gender: "both", trans: true };
+        expect(shown).toEqual({ gender, trans });
+      }
+    }
+    expect(libraryIncluded(libraryValuesFor(true))).toBe(true);
+    expect(libraryIncluded(libraryValuesFor(false))).toBe(false);
   });
 });

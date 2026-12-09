@@ -20,10 +20,11 @@ import {
 import { performerSortOptions } from "./route";
 import type { SceneStateFilter } from "@/config/scene-state";
 import {
-  defaultPerformerFilter,
   effectiveIncludeUpcoming,
   effectiveSceneState,
   effectiveShowOwned,
+  performerFilterValues,
+  savedPerformerFilter,
 } from "@/config/list-preferences";
 import type {
   PerformerFilter,
@@ -59,6 +60,7 @@ import {
   setLibraryFilter,
 } from "@/features/filter/performers/model";
 import { filterFromPage, filterToPage } from "@/features/filter/host";
+import { setMultiValues } from "@/features/filter/criteria";
 import { setGenderFilter } from "@/features/filter/performers/gender";
 import {
   genderShape,
@@ -304,7 +306,7 @@ export function PerformersView(): unknown {
   );
   // A quick control shows one value; `quick` keeps its last representable one
   // while the dialog has the criterion in a shape it cannot draw.
-  const savedFilter = defaultPerformerFilter(settings);
+  const savedFilter = savedPerformerFilter(settings);
   const gender = useQuickValue(genderShape(filterModel), {
     gender: savedFilter.gender,
     trans: savedFilter.trans,
@@ -355,22 +357,21 @@ export function PerformersView(): unknown {
       return;
     }
     defaultsSeeded.current = true;
-    const defaults = defaultPerformerFilter(snapshot);
+    const defaults = performerFilterValues(snapshot);
     const has = (type: string): boolean =>
       filterModel.criteria.some(
         (criterion) => criterion.criterionOption.type === type
       );
     let next = filterModel;
-    if (
-      !has("gender") &&
-      (defaults.gender !== "both" || defaults.trans === false)
-    ) {
-      next = setGenderFilter(next, defaults.gender, defaults.trans);
+    // The saved values are the criteria; empty is the neutral answer and needs
+    // no criterion at all.
+    if (!has("gender") && defaults.gender.length) {
+      next = setMultiValues(next, "gender", defaults.gender);
     }
     // A local list's rows are all library records, so the library switch has
     // nothing to answer there; seeding "missing" would empty it.
-    if (!has("library") && source !== "local") {
-      next = setLibraryFilter(next, defaults.lib);
+    if (!has("library") && defaults.library.length && source !== "local") {
+      next = setMultiValues(next, "library", defaults.library);
     }
     // The window and the state come from the same seed every list uses (the
     // performers list carries no cache criterion of its own).

@@ -11,8 +11,17 @@
  * and leaving the page forgets the choice.
  */
 import { settingFlag } from "@/config/plugin-settings";
-import { settingBool, settingEnum } from "@/config/settings-registry";
-import type { PerformerFilter } from "@/config/performer-filter";
+import {
+  settingBool,
+  settingEnum,
+  settingJson,
+} from "@/config/settings-registry";
+import {
+  LIBRARY_VALUES,
+  performerFilterOfValues,
+  type PerformerFilter,
+} from "@/config/performer-filter";
+import { GENDER_VALUES } from "@/data/gender";
 import type { SceneStateFilter } from "@/config/scene-state";
 
 /** The default layer: the `includeUpcoming` setting, however it was stored. */
@@ -51,21 +60,46 @@ export function effectiveSceneState(
   return pageValue !== null ? pageValue : defaultSceneState(settings);
 }
 
+/** The saved performer filter, as the two criteria's value sets. */
+export interface PerformerFilterValues {
+  /** The gender criterion's values; empty means no gender criterion. */
+  gender: string[];
+  /** The library criterion's values; empty means both halves. */
+  library: string[];
+}
+
 /**
- * The performers view's opening filter, from the three saved answers.
+ * The performers view's opening filter, from the `performerFilter` setting.
  *
- * There is no `effective` twin: this view seeds its choices into the criteria
- * and has no page-layer scalar beside them.
+ * The value is the filter's own parameters, not a second model: the two
+ * criterion value sets the list would otherwise carry in its address. Values
+ * the current lists do not know are dropped, so an old save cannot smuggle a
+ * criterion the dialog no longer offers.
  */
-export function defaultPerformerFilter(
+export function performerFilterValues(
+  settings: Record<string, unknown> | null | undefined
+): PerformerFilterValues {
+  const saved = settingJson<Partial<PerformerFilterValues>>(
+    settings,
+    "performerFilter"
+  );
+  const gender = Array.isArray(saved?.gender)
+    ? saved.gender.filter((value) => GENDER_VALUES.includes(String(value)))
+    : [];
+  const library = Array.isArray(saved?.library)
+    ? saved.library.filter((value) =>
+        (LIBRARY_VALUES as readonly string[]).includes(String(value))
+      )
+    : [];
+  return { gender, library };
+}
+
+/** The saved values as the toolbar's three-button shape. */
+export function savedPerformerFilter(
   settings: Record<string, unknown> | null | undefined
 ): PerformerFilter {
-  return {
-    gender: settingEnum(settings, "perfGender") as PerformerFilter["gender"],
-    // Unset means "on": a filter that starts by keeping every gender.
-    trans: settingBool(settings, "perfTrans"),
-    lib: settingBool(settings, "perfLib"),
-  };
+  const values = performerFilterValues(settings);
+  return performerFilterOfValues(values.gender, values.library);
 }
 
 /**

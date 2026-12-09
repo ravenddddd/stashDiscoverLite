@@ -28,14 +28,15 @@ import {
   SceneStateCriterionOption,
 } from "@/native/models/list-filter/scenes";
 import { CriterionModifier } from "@/native/models/list-filter/types";
-import { defaultPerformerFilter } from "@/config/list-preferences";
+import { performerFilterValues } from "@/config/list-preferences";
+import { LIBRARY_VALUES } from "@/config/performer-filter";
 import {
   multiValuesOf,
   setMultiValues,
   setReleasedValues,
   setSceneStateValues,
 } from "../criteria";
-import { GenderCriterionOption, setGenderFilter } from "./gender";
+import { GenderCriterionOption } from "./gender";
 import { filterToPage } from "../host";
 
 /**
@@ -44,7 +45,6 @@ import { filterToPage } from "../host";
  * not an attribute of the performer row. The library switch is a set of the
  * same shape but a performer's own answers (in the library or not).
  */
-const LIBRARY_VALUES = ["local", "remote"] as const;
 
 /** The library switch as the same kind of set: local, remote, or both. */
 const PerformerLibraryCriterionOption = new ModifierCriterionOption({
@@ -142,13 +142,15 @@ export function defaultPerformerCriteria(
     sceneState?: string;
   } = {}
 ): string[] {
-  const defaults = defaultPerformerFilter(settings);
+  const values = performerFilterValues(settings);
   let model = new ListFilterModel(PerformerListFilterOptions);
-  model = setGenderFilter(model, defaults.gender, defaults.trans);
+  // The saved values are the criteria themselves: empty is the neutral answer
+  // (every gender, both halves), which is the absence of the criterion.
+  model = setMultiValues(model, "gender", values.gender);
   // A list whose rows are all library records has nothing for the library
   // switch to answer; the "missing" default would empty it.
   if (!options.libraryLocked) {
-    model = setLibraryFilter(model, defaults.lib);
+    model = setMultiValues(model, "library", values.library);
   }
   // No release criterion means both ends of the window; released-only is
   // written in. The scene state is always a choice, so normal is selected
