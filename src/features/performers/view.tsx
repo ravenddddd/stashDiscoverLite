@@ -268,10 +268,10 @@ export function PerformersView(): unknown {
         pageActions().viewHref?.("performers", `mode=${id}`) ?? ""
       }
       entries={[
-        { id: "local", label: t("sdl.performers.tab.local") },
-        { id: "co", label: t("sdl.performers.tab.co") },
-        { id: "hot", label: t("sdl.performers.tab.hot") },
-        { id: "cached", label: t("sdl.performers.tab.cached") },
+        { id: "local", label: t("sdl.performers.mode.local") },
+        { id: "co", label: t("sdl.performers.mode.co") },
+        { id: "hot", label: t("sdl.performers.mode.hot") },
+        { id: "cached", label: t("sdl.performers.mode.cached") },
       ]}
     />
   );

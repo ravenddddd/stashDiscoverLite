@@ -43,8 +43,8 @@ export function StudioCard(props: {
   const stateTitle = props.titleState
     ? t(
         props.titleState === "subscribed"
-          ? "sub.mark.subscribed"
-          : "sub.mark.ignored"
+          ? "sdl.subscription.subscribed"
+          : "sdl.subscription.ignored"
       )
     : "";
   return (

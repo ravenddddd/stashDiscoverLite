@@ -7,6 +7,7 @@
  * control on the right. The layout classes come from Stash's own settings
  * route, which ships them with the stylesheets this page copies.
  */
+import { inclusionLabel, sceneToggleLabel } from "@/config/filter-labels";
 import { settingBool } from "@/config/settings-registry";
 import {
   defaultPerformerFilter,
@@ -199,19 +200,14 @@ export function PluginSettingsSection(): unknown {
   // means released only, so the two buttons read the same way.
   const includeUpcoming = settingBool(settings, "includeUpcoming");
   const releasedOnly = !includeUpcoming;
-  const upcomingLabel = t(
-    includeUpcoming
-      ? "sdl.filter.scene.release.shown"
-      : "sdl.filter.scene.release.hidden"
+  const upcomingLabel = sceneToggleLabel(
+    includeUpcoming,
+    "sdl.filter.scene.release.upcoming"
   );
   const sceneDefault = defaultSceneState(settings);
   const performerFilter = defaultPerformerFilter(settings);
   const ownedDefault = settingBool(settings, "showOwned");
-  const ownedLabel = t(
-    ownedDefault
-      ? "sdl.filter.scene.owned.shown"
-      : "sdl.filter.scene.owned.hidden"
-  );
+  const ownedLabel = sceneToggleLabel(ownedDefault, "sdl.filter.scene.owned");
   const currentAfter = after ?? parseAfterDecision(settings.modalAfter);
 
   return (
@@ -368,10 +364,9 @@ export function PluginSettingsSection(): unknown {
               </span>
               <span className="sdl-dp-setting-pair">
                 <span className="sdl-dp-setting-state">
-                  {t(
-                    performerFilter.trans
-                      ? "sdl.filter.performer.trans.on"
-                      : "sdl.filter.performer.trans.off"
+                  {inclusionLabel(
+                    performerFilter.trans,
+                    "sdl.filter.performer.transgender"
                   )}
                 </span>
                 <PerformerTransButton
@@ -384,10 +379,9 @@ export function PluginSettingsSection(): unknown {
               </span>
               <span className="sdl-dp-setting-pair">
                 <span className="sdl-dp-setting-state">
-                  {t(
-                    performerFilter.lib
-                      ? "sdl.filter.performer.lib.on"
-                      : "sdl.filter.performer.lib.off"
+                  {inclusionLabel(
+                    performerFilter.lib,
+                    "sdl.filter.performer.owned"
                   )}
                 </span>
                 <PerformerLibraryButton

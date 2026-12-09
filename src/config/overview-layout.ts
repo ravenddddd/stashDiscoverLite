@@ -51,12 +51,12 @@ export const OVERVIEW_GROUP: Record<OverviewType, "scene" | "performer"> = {
  * same page.
  */
 export const OVERVIEW_LABEL: Record<OverviewType, string> = {
-  "scene.subscribed": "dp.nav.subscribed",
-  "scene.latest": "dp.nav.latest",
-  "scene.trending": "dp.nav.trending",
-  "performer.recent": "sdl.performers.tab.local",
-  "performer.costars": "sdl.performers.tab.co",
-  "performer.trending": "sdl.performers.tab.hot",
+  "scene.subscribed": "sdl.scenes.mode.subscribed",
+  "scene.latest": "sdl.scenes.mode.latest",
+  "scene.trending": "sdl.scenes.mode.trending",
+  "performer.recent": "sdl.performers.mode.local",
+  "performer.costars": "sdl.performers.mode.co",
+  "performer.trending": "sdl.performers.mode.hot",
 };
 
 /** The datasets a type draws from; the overview asks only for these. */

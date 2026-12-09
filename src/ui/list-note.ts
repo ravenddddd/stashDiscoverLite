@@ -24,13 +24,16 @@ export function listNoteText(input: {
 }): string {
   const second =
     input.phase === "refreshing"
-      ? t("dp.pager.refreshing")
+      ? t("sdl.scenes.list.status.refreshing")
       : input.phase === "failed"
-        ? t("dp.pager.refreshFailed")
+        ? t("sdl.scenes.list.status.failed")
         : input.confirmedAt
-          ? t("dp.pager.confirmed", {
+          ? t("sdl.scenes.list.status.confirmed", {
               age: ageText(Date.now() - input.confirmedAt),
             })
-          : t("dp.pager.unconfirmed");
-  return [t("dp.pager.cached", { cached: input.cached }), second].join(" · ");
+          : t("sdl.scenes.list.status.unconfirmed");
+  return [
+    t("sdl.scenes.list.status.cached", { cached: input.cached }),
+    second,
+  ].join(" · ");
 }

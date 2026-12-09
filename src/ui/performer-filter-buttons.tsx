@@ -12,6 +12,7 @@ import type {
   PerformerFilter,
   PerformerGender,
 } from "@/config/performer-filter";
+import { inclusionLabel } from "@/config/filter-labels";
 import { genderLabel, nextPerformerGender } from "@/config/performer-filter";
 
 export { genderLabel };
@@ -70,11 +71,7 @@ export function PerformerTransButton(props: {
   frozen?: boolean;
   onSelect(trans: boolean): void;
 }): unknown {
-  const label = t(
-    props.trans
-      ? "sdl.filter.performer.trans.on"
-      : "sdl.filter.performer.trans.off"
-  );
+  const label = inclusionLabel(props.trans, "sdl.filter.performer.transgender");
   return (
     <Tip label={label}>
       <Button
@@ -102,13 +99,9 @@ export function PerformerLibraryButton(props: {
   frozen?: boolean;
   onSelect(lib: boolean): void;
 }): unknown {
-  const label = t(
-    props.locked
-      ? "sdl.filter.performer.lib.locked"
-      : props.lib
-        ? "sdl.filter.performer.lib.on"
-        : "sdl.filter.performer.lib.off"
-  );
+  const label = props.locked
+    ? t("sdl.filter.performer.lib.locked")
+    : inclusionLabel(props.lib, "sdl.filter.performer.owned");
   return (
     <Tip label={label}>
       {props.locked ? (

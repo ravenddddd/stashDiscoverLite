@@ -54,12 +54,12 @@ export function EntityActions(props: {
   id: string;
 }): unknown {
   return (
-    <Tip label={t("entity.openNative")}>
+    <Tip label={t("sdl.entities.link.openNative")}>
       <RouterLink
         to={`/${LIST_PATH[props.kind]}/${props.id}`}
         className="btn btn-primary"
       >
-        {t("entity.openNative")}
+        {t("sdl.entities.link.openNative")}
       </RouterLink>
     </Tip>
   );

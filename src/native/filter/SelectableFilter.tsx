@@ -105,7 +105,7 @@ function SelectedItem(props: {
             }`}
             icon={faCloud}
             title={
-              props.inLibrary === false ? t("sdl.filter.notInLibrary") : ""
+              props.inLibrary === false ? t("sdl.filter.library.missing") : ""
             }
           />
           <span className={labelClassName}>{props.label}</span>
@@ -136,7 +136,7 @@ function UnselectedItem(props: {
             }`}
             icon={faCloud}
             title={
-              props.inLibrary === false ? t("sdl.filter.notInLibrary") : ""
+              props.inLibrary === false ? t("sdl.filter.library.missing") : ""
             }
           />
           <span className="unselected-object-label">{props.label}</span>

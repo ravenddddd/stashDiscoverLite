@@ -74,7 +74,7 @@ export function SourcePicker(props: {
 
   return (
     <Dropdown className="sdl-source-pick">
-      <Tip label={t("dp.shell.sourcePickHint")}>
+      <Tip label={t("sdl.filter.source.switch")}>
         <DropdownToggle variant="secondary" id="sdl-source-pick-toggle">
           <span>{nameOf(pick.endpoint)}</span>
         </DropdownToggle>

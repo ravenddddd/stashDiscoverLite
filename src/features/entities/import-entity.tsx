@@ -84,8 +84,8 @@ export function ImportEntityButton(props: {
           pageActions().toast(
             t(
               result.created || result.linked
-                ? "sdl.entities.imported"
-                : "sdl.entities.importExists"
+                ? "sdl.entities.import.done"
+                : "sdl.entities.import.exists"
             )
           );
           return;
@@ -117,7 +117,7 @@ export function ImportEntityButton(props: {
       disabled={busy}
       onClick={run}
     >
-      {t("sdl.entities.import")}
+      {t("sdl.entities.import.button")}
     </Button>
   );
 }

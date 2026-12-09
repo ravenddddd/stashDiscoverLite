@@ -196,7 +196,9 @@ function updateSwitch(entity: EntityRef | null): void {
 /** The mark on a card whose entity has a state. */
 function Mark(props: { state: EntityState }): unknown {
   const subscribed = props.state === "subscribed";
-  const title = t(subscribed ? "sub.mark.subscribed" : "sub.mark.ignored");
+  const title = t(
+    subscribed ? "sdl.subscription.subscribed" : "sdl.subscription.ignored"
+  );
   return React.createElement(
     Button,
     {
@@ -463,7 +465,7 @@ function updateDiscoverLink(entity: EntityRef | null): void {
       link.appendChild(icon);
     }
     const label = document.createElement("span");
-    label.textContent = t("entity.openDiscover");
+    label.textContent = t("sdl.entities.link.openDiscover");
     link.appendChild(label);
     discoverNode = link;
   }

@@ -42,8 +42,8 @@ export function PerformerTagRow(props: {
       : performer.state
         ? t(
             performer.state === "subscribed"
-              ? "sub.mark.subscribed"
-              : "sub.mark.ignored"
+              ? "sdl.subscription.subscribed"
+              : "sdl.subscription.ignored"
           )
         : undefined;
   const image = performer.image ? (

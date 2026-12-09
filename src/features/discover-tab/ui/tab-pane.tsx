@@ -197,7 +197,7 @@ export function TabPane(): unknown {
         totalIsApproximate={
           total > 0 && (!tabPages.storedWhole || tab.tabOwnedFailed)
         }
-        approximateTitle={t("dp.pager.approximate")}
+        approximateTitle={t("sdl.scenes.list.pager.approximate")}
       >
         <SceneGrid cards={cards} zoom={tab.zoom} />
       </SceneListView>

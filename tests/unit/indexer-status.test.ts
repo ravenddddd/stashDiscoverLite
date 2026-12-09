@@ -189,7 +189,7 @@ describe("the indexer switch row's check", () => {
     expect(badge(view)).toBe("No connection");
     expect(view.container.querySelector(".badge-danger")).not.toBeNull();
     expect(view.container.querySelector(".badge")?.getAttribute("title")).toBe(
-      "Can't reach jackett:9117"
+      "Cannot reach jackett:9117"
     );
     expect(writePluginSetting).toHaveBeenLastCalledWith("jackettAutoCheck", {
       armed: false,

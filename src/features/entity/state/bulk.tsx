@@ -115,8 +115,8 @@ function StateSelect(props: {
   onChange(next: BulkChoice): void;
 }): unknown {
   const options = [
-    { value: "subscribed", label: t("sub.state.subscribe") },
-    { value: "ignored", label: t("sub.state.ignore") },
+    { value: "subscribed", label: t("sdl.subscription.subscribe") },
+    { value: "ignored", label: t("sdl.subscription.ignore") },
     { value: REMOVE, label: t("sdl.filter.state.clear") },
   ];
   const picked = props.choice

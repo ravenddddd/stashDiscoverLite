@@ -396,7 +396,7 @@ export function ImportFavoritesDialog(props: {
         ) : (
           <div className="sdl-dp-state">
             <Spinner animation="border" role="status" />
-            <span className="sr-only">{t("dp.state.loading")}</span>
+            <span className="sr-only">{tn("loading.generic")}</span>
           </div>
         )}
         {error ? <p className="text-danger">{error}</p> : null}

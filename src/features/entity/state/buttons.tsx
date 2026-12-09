@@ -57,7 +57,9 @@ export function EntityStateButtons(props: {
       : button(
           faRss,
           subscribed,
-          subscribed ? t("sub.state.subscribed") : t("sub.state.subscribe"),
+          subscribed
+            ? t("sdl.subscription.subscribed")
+            : t("sdl.subscription.subscribe"),
           () => props.onSet(subscribed ? null : "subscribed")
         ),
     subscribed
@@ -65,7 +67,9 @@ export function EntityStateButtons(props: {
       : button(
           faEyeSlash,
           ignored,
-          ignored ? t("sub.state.ignored") : t("sub.state.ignore"),
+          ignored
+            ? t("sdl.subscription.ignored")
+            : t("sdl.subscription.ignore"),
           () => props.onSet(ignored ? null : "ignored")
         )
   );

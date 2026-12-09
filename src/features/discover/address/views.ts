@@ -25,12 +25,12 @@ export interface NavView {
 
 /** The page's tabs, in order. */
 export const VIEWS: NavView[] = [
-  { id: "overview", icon: faHouse, label: "dp.nav.overview" },
+  { id: "overview", icon: faHouse, label: "sdl.discover.tab.overview" },
   // One tab for the three lists (subscriptions' window, the source's newest
   // and its ranking); the mode tabs inside pick which.
-  { id: "scenes", icon: faPlayCircle, label: "dp.nav.scenes" },
-  { id: "performers", icon: faUser, label: "dp.nav.performers" },
-  { id: "downloads", icon: faDownload, label: "dp.nav.downloads" },
+  { id: "scenes", icon: faPlayCircle, label: "sdl.discover.tab.scenes" },
+  { id: "performers", icon: faUser, label: "sdl.discover.tab.performers" },
+  { id: "downloads", icon: faDownload, label: "sdl.discover.tab.downloads" },
 ];
 
 /** Views without a tab; reached from cards, notices and the settings view. */

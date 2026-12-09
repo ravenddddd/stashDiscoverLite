@@ -34,7 +34,7 @@ export function SourceSwitch(props: {
     props.options[0];
   return (
     <Dropdown className="sdl-source-switch">
-      <Tip label={t("dp.sourceSwitch.title")}>
+      <Tip label={t("sdl.filter.source.switch")}>
         <DropdownToggle variant="secondary" id={props.id}>
           <span>{current?.name}</span>
         </DropdownToggle>

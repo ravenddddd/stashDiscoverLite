@@ -239,7 +239,7 @@ function MediaOptionsDialog(props: { kind: Kind; onClose(): void }): unknown {
           <div className="sdl-identify-error">
             {t("sdl.settings.scan.options.loadFailed", { task })}
             <Button size="sm" variant="secondary" onClick={load}>
-              {t("dp.state.retry")}
+              {t("sdl.state.retry")}
             </Button>
           </div>
         ) : !loaded ? (

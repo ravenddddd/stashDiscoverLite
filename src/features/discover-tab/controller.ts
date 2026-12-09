@@ -258,7 +258,8 @@ export async function loadMissingScenes(): Promise<void> {
       // `loadError` here would take the grid away for the error panel.
       _state.refreshFailed = true;
       toast(
-        t("dp.pager.refreshFailedToast", {
+        t("sdl.general.failed", {
+          subject: t("sdl.general.refresh"),
           message: pluginErrorMessage(error),
         }),
         { variant: "danger" }
@@ -295,7 +296,8 @@ export async function refreshTab(): Promise<void> {
       error: (failure) => {
         _state.refreshFailed = true;
         toast(
-          t("dp.pager.refreshFailedToast", {
+          t("sdl.general.failed", {
+            subject: t("sdl.general.refresh"),
             message: pluginErrorMessage(failure),
           }),
           { variant: "danger" }

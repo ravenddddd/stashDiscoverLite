@@ -7,14 +7,20 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { errText } from "@/lib/errors";
 import { StatePanel } from "@/ui/scene-list/state";
+import {
+  clearNativeMessages,
+  installNativeMessages,
+} from "./helpers/native-messages";
 
 beforeEach(() => {
   setLocale("");
+  installNativeMessages();
 });
 
 afterEach(() => {
   cleanup();
   setLocale("");
+  clearNativeMessages();
 });
 
 function mountBox(props: Record<string, unknown>): HTMLElement {
@@ -62,7 +68,7 @@ describe("errText", () => {
 
   it("turns the backend's wire message into a sentence", () => {
     expect(errText(wire("common.unreachable", { host: "box.test" }))).toBe(
-      "Can't reach box.test"
+      "Cannot reach box.test"
     );
   });
 
@@ -78,7 +84,7 @@ describe("errText", () => {
   it("follows the UI language", () => {
     setLocale("zh-CN");
     expect(errText(wire("common.unreachable", { host: "box.test" }))).toBe(
-      "连不上 box.test"
+      "无法连接到 box.test"
     );
   });
 });

@@ -10,7 +10,7 @@
  *
  * Licence: AGPL-3.0 (see LICENSE / NOTICE).
  */
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import {
   Button,
   faChevronDown,
@@ -188,7 +188,7 @@ export function DetailImage(props: {
       {loaded ? null : (
         <span className="sdl-detail-image-spinner" role="status">
           <Spinner animation="border" />
-          <span className="sr-only">{t("dp.state.loading")}</span>
+          <span className="sr-only">{tn("loading.generic")}</span>
         </span>
       )}
     </>

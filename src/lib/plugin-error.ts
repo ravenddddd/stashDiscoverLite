@@ -121,11 +121,8 @@ export function pluginErrorMessage(error: unknown): string {
     return serverMessage.code;
   }
 
-  if (isMissingPython(error)) {
-    return t("error.pluginNoPython");
-  }
   if (/exit status \d+/.test(message)) {
-    return `${t("error.pluginExit")}：${message}`;
+    return `${t("sdl.error.pluginExit")}：${message}`;
   }
   return message;
 }

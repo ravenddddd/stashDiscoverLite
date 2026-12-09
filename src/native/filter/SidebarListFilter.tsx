@@ -136,7 +136,7 @@ function CandidateItem(props: {
               }`}
               icon={faCloud}
               title={
-                props.inLibrary === false ? t("sdl.filter.notInLibrary") : ""
+                props.inLibrary === false ? t("sdl.filter.library.missing") : ""
               }
             />
           ) : null}

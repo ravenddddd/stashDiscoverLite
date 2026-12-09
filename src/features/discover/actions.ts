@@ -216,7 +216,7 @@ export function entityNotFound(kind: EntityKind): void {
   replaceAddress(DISCOVER_PATH);
   ensureViewData("overview");
   notifyPage();
-  pageActions().toast(t("sdl.entities.notFound", { entity: tn(kind) }), {
+  pageActions().toast(t("sdl.entities.error.notFound", { entity: tn(kind) }), {
     variant: "danger",
   });
 }

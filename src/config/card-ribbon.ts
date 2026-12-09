@@ -36,7 +36,7 @@ export const RIBBON_LABEL: Record<RibbonKind, string> = {
   wanted: "sdl.decision.wanted",
   ignored: "sdl.decision.ignored",
   owned: "sdl.filter.library.owned",
-  rank: "dp.nav.trending",
+  rank: "sdl.scenes.mode.trending",
 };
 
 /** One line under each name in the dialog, in Stash's settings-row shape. */

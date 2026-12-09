@@ -1,9 +1,10 @@
 /**
- * Stash's dialog words, as the bridge would hand them over.
+ * Stash's own words, as the bridge would hand them over.
  *
- * Tests that click native-labelled buttons (the confirm dialog's Confirm /
- * Cancel / Close, or a settings dialog's Cancel) need the host catalog; in a
- * unit test nothing installs it, and `tn` would answer with the id.
+ * Tests that render native-labelled UI (the confirm dialog's Confirm / Cancel /
+ * Close, a settings dialog's Cancel, the loading sentence) need the host
+ * catalog; in a unit test nothing installs it, and `tn` would answer with the
+ * id.
  */
 import { setNativeFormatter } from "@/lib/i18n";
 
@@ -11,6 +12,7 @@ const NATIVE: Record<string, string> = {
   "actions.confirm": "Confirm",
   "actions.cancel": "Cancel",
   "actions.close": "Close",
+  "loading.generic": "Loading…",
 };
 
 export function installNativeMessages(): void {

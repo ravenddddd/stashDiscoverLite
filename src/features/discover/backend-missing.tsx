@@ -56,7 +56,7 @@ export function BackendMissing(): unknown {
             size="sm"
             onClick={() => window.location.reload()}
           >
-            {t("dp.state.retry")}
+            {t("sdl.state.retry")}
           </Button>
           <a
             className="btn btn-secondary btn-sm"

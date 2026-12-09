@@ -246,7 +246,7 @@ export function PerformerCard(props: {
         {props.state === "subscribed" ? (
           <StateMark
             icon={faRss}
-            title={t("sub.mark.subscribed")}
+            title={t("sdl.subscription.subscribed")}
             variant="primary"
             tip={props.tip}
           />
@@ -254,7 +254,7 @@ export function PerformerCard(props: {
         {props.state === "ignored" ? (
           <StateMark
             icon={faEyeSlash}
-            title={t("sub.mark.ignored")}
+            title={t("sdl.subscription.ignored")}
             tip={props.tip}
           />
         ) : null}
@@ -299,8 +299,8 @@ export function PerformerCard(props: {
                     className="sdl-title-cloud"
                     aria-label={t(
                       props.titleState === "subscribed"
-                        ? "sub.mark.subscribed"
-                        : "sub.mark.ignored"
+                        ? "sdl.subscription.subscribed"
+                        : "sdl.subscription.ignored"
                     )}
                   >
                     <Icon
@@ -311,8 +311,8 @@ export function PerformerCard(props: {
                   </span>,
                   t(
                     props.titleState === "subscribed"
-                      ? "sub.mark.subscribed"
-                      : "sub.mark.ignored"
+                      ? "sdl.subscription.subscribed"
+                      : "sdl.subscription.ignored"
                   ),
                   props.tip
                 )

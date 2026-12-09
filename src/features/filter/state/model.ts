@@ -259,8 +259,8 @@ export const StatusCriterionOption = new ModifierCriterionOption({
   defaultModifier: CriterionModifier.Equals,
   options: [...STATE_VALUES],
   optionLabels: {
-    subscribed: "sub.state.subscribe",
-    ignored: "sub.state.ignore",
+    subscribed: "sdl.subscription.subscribe",
+    ignored: "sdl.subscription.ignore",
   },
   makeCriterion: (option) =>
     new MultiStringCriterion(option as ModifierCriterionOption),

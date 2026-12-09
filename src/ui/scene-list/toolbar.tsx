@@ -7,8 +7,9 @@
  * but each wires the props to its own state: the two live in different
  * bundles, so they never share a store.
  */
+import { sceneToggleLabel } from "@/config/filter-labels";
 import type { SceneStateFilter } from "@/config/scene-state";
-import { t, tn } from "@/lib/i18n";
+import { tn } from "@/lib/i18n";
 import {
   Button,
   ButtonToolbar,
@@ -161,13 +162,13 @@ export function FilteredToolbar(props: {
 
   // The released filter's word is its state, in every place it appears: the
   // toolbar button, the session button and the settings row.
-  const releasedLabel = props.releasedOnly
-    ? t("sdl.filter.scene.release.hidden")
-    : t("sdl.filter.scene.release.shown");
-  const ownedLabel = t(
-    props.includeOwned
-      ? "sdl.filter.scene.owned.shown"
-      : "sdl.filter.scene.owned.hidden"
+  const releasedLabel = sceneToggleLabel(
+    !props.releasedOnly,
+    "sdl.filter.scene.release.upcoming"
+  );
+  const ownedLabel = sceneToggleLabel(
+    props.includeOwned === true,
+    "sdl.filter.scene.owned"
   );
 
   return (

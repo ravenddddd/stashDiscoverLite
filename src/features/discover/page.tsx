@@ -142,7 +142,7 @@ function PageTabs(): unknown {
           label: t(entry.label),
           icon: entry.icon,
         })),
-        { id: "settings", label: t("dp.shell.settings"), icon: faCog },
+        { id: "settings", label: t("sdl.discover.tab.settings"), icon: faCog },
       ]}
     />
   );
@@ -166,7 +166,7 @@ function NoBoxNotice(): unknown {
           window.open(appUrl("/settings"), "_blank", "noopener,noreferrer");
         }}
       >
-        {t("dp.state.openSettings")}
+        {t("sdl.general.openSettings")}
       </Button>
     </StatePanel>
   );

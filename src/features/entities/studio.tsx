@@ -227,7 +227,7 @@ export function StudioFilterView(): unknown {
           onSelect={(key) => {
             if (key) pageActions().switchStudioTab?.(key);
           }}
-          recentLabel={t("sdl.entities.recent")}
+          recentLabel={t("sdl.entities.tab.recent")}
           works={worksState}
           recent={recentState}
           includeUpcoming={filters.includeUpcoming}

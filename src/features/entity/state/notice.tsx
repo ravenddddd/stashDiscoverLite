@@ -15,10 +15,10 @@ import { React } from "@/ui/react";
 export function IgnoredNotice(props: { onRestore(): void }): unknown {
   return (
     <div className="sdl-source-hint">
-      <h4>{t("dp.entity.ignored.title")}</h4>
-      <p className="text-muted">{t("dp.entity.ignored.hint")}</p>
+      <h4>{t("sdl.entities.ignored.title")}</h4>
+      <p className="text-muted">{t("sdl.entities.ignored.hint")}</p>
       <Button variant="primary" onClick={props.onRestore}>
-        {t("dp.entity.ignored.restore")}
+        {t("sdl.entities.ignored.restore")}
       </Button>
     </div>
   );

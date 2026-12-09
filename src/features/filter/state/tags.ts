@@ -44,8 +44,8 @@ const TAG_MARK = "data-sdl-state";
 /** What a value reads as: the same two words the buttons and marks use. */
 export function stateValueLabel(value: unknown): string {
   const text = String(value ?? "");
-  if (text === "subscribed") return t("sub.state.subscribe");
-  if (text === "ignored") return t("sub.state.ignore");
+  if (text === "subscribed") return t("sdl.subscription.subscribe");
+  if (text === "ignored") return t("sdl.subscription.ignore");
   // An unknown value is shown as it comes; calling it "ignored" would name
   // a state the chip is not actually describing.
   return text;
@@ -136,8 +136,8 @@ export function isStateChip(tag: Element): boolean {
   const heading = t("sdl.filter.state").toLowerCase();
   return (
     value.toLowerCase().startsWith(heading) &&
-    [t("sub.state.subscribe"), t("sub.state.ignore")].some((label) =>
-      value.includes(label)
+    [t("sdl.subscription.subscribe"), t("sdl.subscription.ignore")].some(
+      (label) => value.includes(label)
     )
   );
 }

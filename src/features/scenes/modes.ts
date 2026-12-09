@@ -7,11 +7,11 @@
  * read waits for the reader to submit a term.
  */
 export const SCENE_MODES = [
-  { id: "subscribed", label: "dp.nav.subscribed" },
-  { id: "newest", label: "dp.nav.latest" },
-  { id: "trending", label: "dp.nav.trending" },
-  { id: "cached", label: "dp.nav.cached" },
-  { id: "search", label: "dp.nav.search" },
+  { id: "subscribed", label: "sdl.scenes.mode.subscribed" },
+  { id: "newest", label: "sdl.scenes.mode.latest" },
+  { id: "trending", label: "sdl.scenes.mode.trending" },
+  { id: "cached", label: "sdl.scenes.mode.cached" },
+  { id: "search", label: "sdl.scenes.mode.search" },
 ] as const;
 
 /** The scenes tab's internal views; they are what the address resolves to. */

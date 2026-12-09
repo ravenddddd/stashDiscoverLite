@@ -145,8 +145,8 @@ function TagChip(props: {
   const stateTitle = props.state
     ? t(
         props.state === "subscribed"
-          ? "sub.mark.subscribed"
-          : "sub.mark.ignored"
+          ? "sdl.subscription.subscribed"
+          : "sdl.subscription.ignored"
       )
     : "";
   // Always the plugin's tag page: the box id is what it is keyed by, and a

@@ -105,11 +105,7 @@ function PageCount(props: {
           />
         </Button>
         <Dropdown>
-          <DropdownToggle
-            variant="secondary"
-            className="page-count-dropdown"
-            aria-label={intl.formatMessage({ id: "dp.pager.perPage" })}
-          >
+          <DropdownToggle variant="secondary" className="page-count-dropdown">
             <Icon size="xs" icon={faChevronDown} />
           </DropdownToggle>
           <DropdownMenu>

@@ -265,7 +265,7 @@ describe("the downloader switch row's check", () => {
 
     expect(badge(view)).toBe("No connection");
     expect(view.container.querySelector(".badge")?.getAttribute("title")).toBe(
-      "Can't reach qb:8080"
+      "Cannot reach qb:8080"
     );
     expect(toast).toHaveBeenCalledWith(expect.stringContaining("qBittorrent"), {
       variant: "danger",

@@ -202,7 +202,10 @@ function toastRefreshFailure(key: string, error: unknown): void {
   if (now - (failureToasts[key] ?? 0) < FAILURE_TOAST_GAP_MS) return;
   failureToasts[key] = now;
   toast(
-    t("dp.pager.refreshFailedToast", { message: pluginErrorMessage(error) }),
+    t("sdl.general.failed", {
+      subject: t("sdl.general.refresh"),
+      message: pluginErrorMessage(error),
+    }),
     { variant: "danger" }
   );
 }

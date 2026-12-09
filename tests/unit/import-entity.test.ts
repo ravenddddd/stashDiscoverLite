@@ -88,7 +88,7 @@ describe("ImportEntityButton", () => {
       "https://box.test/graphql",
       "box-1"
     );
-    expect(api.toast).toHaveBeenCalledWith("Imported into the Stash library");
+    expect(api.toast).toHaveBeenCalledWith("Imported into Stash");
   });
 
   it("words an already-linked record as already there", async () => {
@@ -101,7 +101,7 @@ describe("ImportEntityButton", () => {
     const { onImported } = mount("tag");
 
     await waitFor(() => expect(onImported).toHaveBeenCalledWith("9"));
-    expect(api.toast).toHaveBeenCalledWith("Already in the Stash library");
+    expect(api.toast).toHaveBeenCalledWith("Already in Stash");
   });
 
   it("treats a name match linked to the source as imported", async () => {
@@ -114,7 +114,7 @@ describe("ImportEntityButton", () => {
     const { onImported } = mount("performer");
 
     await waitFor(() => expect(onImported).toHaveBeenCalledWith("9"));
-    expect(api.toast).toHaveBeenCalledWith("Imported into the Stash library");
+    expect(api.toast).toHaveBeenCalledWith("Imported into Stash");
   });
 
   it("words a refused match as a warning and keeps the page as it was", async () => {

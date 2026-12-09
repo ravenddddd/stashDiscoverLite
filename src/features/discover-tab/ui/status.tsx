@@ -40,8 +40,8 @@ export function TabStatus(): unknown {
           size="sm"
           variant="secondary"
           className="sdl-note-retry"
-          title={t("dp.state.retry")}
-          aria-label={t("dp.state.retry")}
+          title={t("sdl.state.retry")}
+          aria-label={t("sdl.state.retry")}
           onClick={() => void refreshTab()}
         >
           <Icon icon={faRotate} />

@@ -295,8 +295,8 @@ function SceneFeedList(props: { view: string }): unknown {
             size="sm"
             variant="secondary"
             className="sdl-note-retry"
-            title={t("dp.state.retry")}
-            aria-label={t("dp.state.retry")}
+            title={t("sdl.state.retry")}
+            aria-label={t("sdl.state.retry")}
             onClick={() => pageActions().refreshDataset?.(props.view)}
           >
             <Icon icon={faRotate} />
@@ -359,7 +359,7 @@ function SceneFeedList(props: { view: string }): unknown {
           totalItems > 0 && !!extent && data?.window?.whole !== true
         }
         approximateMarker="+"
-        approximateTitle={t("dp.pager.approximate")}
+        approximateTitle={t("sdl.scenes.list.pager.approximate")}
         onRetry={() => {
           state.err[props.view] = null;
           pageActions().ensureData([props.view]);

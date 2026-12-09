@@ -248,8 +248,8 @@ function CardPopovers(props: {
                             ? tag.state
                               ? t(
                                   tag.state === "subscribed"
-                                    ? "sub.mark.subscribed"
-                                    : "sub.mark.ignored"
+                                    ? "sdl.subscription.subscribed"
+                                    : "sdl.subscription.ignored"
                                 )
                               : undefined
                             : t("sdl.general.notInLibrary")

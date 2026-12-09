@@ -211,7 +211,7 @@ export function sortOptions(view: string): SortOptionView[] {
           ];
   return keys.map((key) =>
     key === "marked" || key === "hot" || key === "relevance"
-      ? { value: key, label: t(`dp.sort.${key}`) }
+      ? { value: key, label: t(`sdl.filter.sort.${key}`) }
       : // Stash words most keys with the id of the same name; its scene list
         // calls the studio code `scene_code`.
         { value: key, messageID: key === "code" ? "scene_code" : key }

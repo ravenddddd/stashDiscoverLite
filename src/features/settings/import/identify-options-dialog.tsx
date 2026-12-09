@@ -492,7 +492,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
               task: tn("actions.identify"),
             })}
             <Button size="sm" variant="secondary" onClick={load}>
-              {t("dp.state.retry")}
+              {t("sdl.state.retry")}
             </Button>
           </div>
         ) : !state ? (

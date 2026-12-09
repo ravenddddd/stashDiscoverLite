@@ -61,14 +61,6 @@ describe("isMissingPython", () => {
   it("leaves other failures alone", () => {
     expect(isMissingPython(new Error("BoxError: timeout"))).toBe(false);
   });
-
-  it("turns the failure into the catalog's sentence", () => {
-    expect(
-      pluginErrorMessage(
-        new Error("fork/exec /usr/bin/python: no such file or directory")
-      )
-    ).toContain("Plugin backend did not start");
-  });
 });
 
 describe("serverText", () => {
@@ -87,7 +79,7 @@ describe("serverText", () => {
         { code: "common.unreachable", params: { host: "jackett:9117" } },
         { code: "jackett.reachable", params: { host: "jackett:9117" } },
       ])
-    ).toBe("Can't reach jackett:9117 · jackett:9117 reachable");
+    ).toBe("Cannot reach jackett:9117 · jackett:9117 reachable");
   });
 
   it("shows a third-party body as-is", () => {
@@ -134,15 +126,9 @@ describe("pluginErrorMessage", () => {
     );
   });
 
-  it("explains a missing Python runtime", () => {
-    expect(
-      pluginErrorMessage(
-        'error running plugin: exec: "python": executable file not found in $PATH'
-      )
-    ).toContain("python3");
-  });
-
-  it("prefixes an exit-status failure with where to look", () => {
-    expect(pluginErrorMessage("exit status 2")).toContain("stderr");
+  it("prefixes an exit-status failure", () => {
+    expect(pluginErrorMessage("exit status 2")).toBe(
+      "Plugin backend exited with an error：exit status 2"
+    );
   });
 });

@@ -199,7 +199,7 @@ export function TagFilterView(): unknown {
           onSelect={(key) => {
             if (key) pageActions().switchTagTab?.(key);
           }}
-          recentLabel={t("sdl.entities.recent")}
+          recentLabel={t("sdl.entities.tab.recent")}
           works={worksState}
           recent={recentState}
           includeUpcoming={filters.includeUpcoming}

@@ -749,7 +749,7 @@ function EntitySceneTabs(props: {
       {props.coStars !== undefined ? (
         <Tab
           eventKey="costars"
-          title={tabTitle(t("sdl.entities.costars"), props.coStars)}
+          title={tabTitle(t("sdl.entities.tab.costars"), props.coStars)}
         >
           {list(
             "costars",

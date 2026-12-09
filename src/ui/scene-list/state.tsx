@@ -38,7 +38,7 @@ export function StatePanel(props: {
         <Alert variant="danger" className="ErrorMessage">
           <AlertHeading className="ErrorMessage-header">
             <Icon icon={faWarning} />
-            {props.message || t("dp.state.error")}
+            {props.message || t("sdl.state.error")}
           </AlertHeading>
           {props.retry || props.children ? (
             <div>
@@ -48,7 +48,7 @@ export function StatePanel(props: {
                   size="sm"
                   onClick={() => props.retry?.()}
                 >
-                  {t("dp.state.retry")}
+                  {t("sdl.state.retry")}
                 </Button>
               ) : null}
               {props.children}
@@ -60,7 +60,7 @@ export function StatePanel(props: {
   }
   return (
     <div className="sdl-dp-state">
-      <div>{props.message || t("dp.state.empty")}</div>
+      <div>{props.message || t("sdl.state.empty")}</div>
       {props.children ? <div>{props.children}</div> : null}
     </div>
   );
