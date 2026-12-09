@@ -17,7 +17,7 @@ import {
   criteriaSeeded,
   readSceneCriteria,
 } from "@/features/filter/scene-criteria";
-import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import { seedEntityCriteriaModel } from "./criteria";
 import {
   pluginSettingsSnapshot,
@@ -34,7 +34,7 @@ import { recentCutoffDate } from "@/lib/dates";
 import { errText } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
-import type { StashID } from "@/native/details";
+import type { StashID } from "@/native/components/Shared/StashIdPill";
 import { React } from "@/ui/react";
 import { pageActions } from "@/features/core/context";
 import { resolveBase } from "@/features/core/data/base";

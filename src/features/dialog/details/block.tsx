@@ -17,9 +17,9 @@ import {
   discoverStudioPath,
   discoverTagPath,
 } from "@/lib/url";
-import { PerformerCard } from "@/native/PerformerCard";
-import { StashIdPill } from "@/native/StashIdPill";
-import { StudioCard } from "@/native/StudioCard";
+import { PerformerCard } from "@/native/components/Performers/PerformerCard";
+import { StashIdPill } from "@/native/components/Shared/StashIdPill";
+import { StudioCard } from "@/native/components/Studios/StudioCard";
 import { Badge, Icon, faCloud, faEyeSlash, faRss } from "@/native/stash";
 import type { EntityState } from "@/features/entity/state/api";
 import { useKnownEntityStates } from "@/features/entity/state/hooks";
@@ -90,7 +90,6 @@ function PerformerRow(props: {
           <PerformerCard
             key={String(performer.id ?? performer.name)}
             performer={{
-              id: performer.id,
               name: performer.name,
               gender: performer.gender,
               image: performer.images?.[0]?.url ?? "",
@@ -339,7 +338,6 @@ export function DialogDetails(): unknown {
                 <span className="detail-item-title">{tn("studio")}</span>
                 <StudioCard
                   studio={{
-                    id: studioBoxId,
                     name: studioName,
                     image: scene.studio?.image,
                   }}

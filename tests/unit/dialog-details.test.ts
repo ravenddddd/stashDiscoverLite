@@ -49,6 +49,9 @@ const NATIVE_LABELS: Record<string, string> = {
   urls: "URLs",
   stash_ids: "Stash IDs",
   age_on_date: "{age} at production",
+  "media_info.performer_card.age": "{age} {years_old}",
+  "media_info.performer_card.age_context": "{age} {years_old} at production",
+  years_old: "years old",
 };
 
 beforeEach(() => {

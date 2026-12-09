@@ -14,22 +14,22 @@ import {
   type ModifierCriterionOption,
   MultiStringCriterion,
   type ObjectsCriterion,
-} from "@/native/filter/criterion";
-import type { ListFilterModel } from "@/native/filter/filter";
+} from "@/native/models/list-filter/criteria/criterion";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import {
   useCandidates,
   useCriterion,
   useSelectionState,
-} from "@/native/filter/LabeledIdFilter";
+} from "@/native/components/List/Filters/LabeledIdFilter";
 import {
   SidebarListFilter,
   type Option,
-} from "@/native/filter/SidebarListFilter";
+} from "@/native/components/List/Filters/SidebarListFilter";
 import {
   CriterionModifier,
   type CriterionType,
   type ILabeledId,
-} from "@/native/filter/types";
+} from "@/native/models/list-filter/types";
 import type { FilterEntityKind } from "@/data/filter-entities";
 import { loadFilterEntities } from "@/data/filter-entities";
 import {

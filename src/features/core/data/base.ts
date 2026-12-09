@@ -23,7 +23,7 @@ import {
   readSceneCriteria,
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
-import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import { sessionSource } from "@/stores/session-source";
 import { MAX_STREAM_PAGE_SIZE, pageState } from "../state";
 import type { BoxLike } from "@/data/source-rows";

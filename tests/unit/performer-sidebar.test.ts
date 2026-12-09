@@ -16,11 +16,11 @@ import type {
   BooleanCriterion,
   MultiStringCriterion,
   NumberCriterion,
-} from "@/native/filter/criterion";
-import { CriterionModifier } from "@/native/filter/types";
-import type { ListFilterModel } from "@/native/filter/filter";
-import { SidebarBooleanFilter } from "@/native/filter/BooleanFilter";
-import { SidebarAgeFilter } from "@/native/filter/SidebarAgeFilter";
+} from "@/native/models/list-filter/criteria/criterion";
+import { CriterionModifier } from "@/native/models/list-filter/types";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
+import { SidebarBooleanFilter } from "@/native/components/List/Filters/BooleanFilter";
+import { SidebarAgeFilter } from "@/native/components/List/Filters/SidebarAgeFilter";
 import { StatusSection } from "@/features/filter/criterion-sections";
 import { PerformerListFilterOptions } from "@/features/filter/performers/model";
 import { filterFromPage } from "@/features/filter/host";

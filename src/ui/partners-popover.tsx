@@ -8,7 +8,7 @@
  * link to that performer's page and the name as Stash's tag chip, written once
  * in `ui/performer-tag-row` so the two cards cannot look different.
  */
-import { HoverPopover } from "@/native/HoverPopover";
+import { HoverPopover } from "@/native/components/Shared/HoverPopover";
 import { Button, faUser, Icon } from "@/native/stash";
 import { PerformerTagRow } from "@/ui/performer-tag-row";
 import { React } from "@/ui/react";

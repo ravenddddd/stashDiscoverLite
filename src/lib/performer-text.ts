@@ -7,15 +7,16 @@
 
 /**
  * Whole years since `birthDate` at `atDate`; "" when a value is missing,
- * unparseable or implausible.
+ * unparseable or implausible. No date means today, as Stash's `TextUtils.age`
+ * does.
  */
 export function ageAtDate(
   birthDate: string | null | undefined,
   atDate: string | null | undefined
 ): string {
-  if (!birthDate || !atDate) return "";
+  if (!birthDate) return "";
   const born = new Date(birthDate);
-  const at = new Date(atDate);
+  const at = atDate ? new Date(atDate) : new Date();
   if (Number.isNaN(born.getTime()) || Number.isNaN(at.getTime())) return "";
   let age = at.getFullYear() - born.getFullYear();
   const monthDelta = at.getMonth() - born.getMonth();

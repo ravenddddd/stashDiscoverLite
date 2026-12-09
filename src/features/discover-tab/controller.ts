@@ -12,7 +12,7 @@ import {
   effectiveShowOwned,
 } from "@/config/list-preferences";
 import type { SceneStateFilter } from "@/config/scene-state";
-import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import {
   setIncludeOwned as setLibraryIncludeOwned,
   setReleasedValues,
@@ -35,7 +35,7 @@ import {
   type SortKey,
 } from "@/config/sort";
 import { searchFromSearch } from "@/config/search";
-import type { ListFilterModel } from "@/native/filter/filter";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import {
   criteriaCleared,
   criteriaFromSearch,

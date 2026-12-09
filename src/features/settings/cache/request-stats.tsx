@@ -18,7 +18,7 @@ import { readRequestStats, type RequestStats } from "@/api/stats";
 import { getStashBoxes } from "@/data/source-rows";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { formatDate, getLocale, resolveLocale, t } from "@/lib/i18n";
-import { LoadingIndicator } from "@/native/LoadingIndicator";
+import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import {
   Button,
   ButtonGroup,

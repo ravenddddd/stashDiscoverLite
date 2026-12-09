@@ -4,7 +4,10 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { installOverlayStubs } from "./helpers/overlay-stubs";
 import { cleanup, render } from "@testing-library/react";
-import { CountryFlag, countryName } from "@/native/CountryFlag";
+import {
+  CountryFlag,
+  countryName,
+} from "@/native/components/Shared/CountryFlag";
 
 beforeEach(installOverlayStubs);
 

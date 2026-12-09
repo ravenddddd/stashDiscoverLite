@@ -19,15 +19,15 @@ import {
   createStringCriterionOption,
   ModifierCriterionOption,
   MultiStringCriterion,
-} from "@/native/filter/criterion";
+} from "@/native/models/list-filter/criteria/criterion";
 import { StatusCriterionOption } from "../state/model";
-import { ListFilterModel } from "@/native/filter/filter";
-import { ListFilterOptions } from "@/native/filter/filter-options";
+import { ListFilterModel } from "@/native/models/list-filter/filter";
+import { ListFilterOptions } from "@/native/models/list-filter/filter-options";
 import {
   ReleasedCriterionOption,
   SceneStateCriterionOption,
-} from "@/native/filter/scene-options";
-import { CriterionModifier } from "@/native/filter/types";
+} from "@/native/models/list-filter/scenes";
+import { CriterionModifier } from "@/native/models/list-filter/types";
 import { defaultPerformerFilter } from "@/config/list-preferences";
 import {
   multiValuesOf,

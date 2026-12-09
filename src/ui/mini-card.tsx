@@ -7,7 +7,7 @@
  * `native/PerformerCard.tsx`); the letter avatar is the image fallback for a
  * source performer without a picture.
  */
-import { PerformerCard } from "@/native/PerformerCard";
+import { PerformerCard } from "@/native/components/Performers/PerformerCard";
 import { PartnersPopoverButton } from "./partners-popover";
 import { prefetchImages } from "@/lib/image-cache";
 import {

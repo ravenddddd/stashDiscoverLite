@@ -86,7 +86,9 @@ export interface PageActions {
    */
   setSort?(key: SortKey, dir: SortDir): void;
   /** Apply the filter dialog's model: criteria, search, page size. */
-  setFilter?(next: import("@/native/filter/filter").ListFilterModel): void;
+  setFilter?(
+    next: import("@/native/models/list-filter/filter").ListFilterModel
+  ): void;
   /**
    * Seed an entity page's window and scene state into its criteria when the
    * address names none, and write the address. Called once the settings land;

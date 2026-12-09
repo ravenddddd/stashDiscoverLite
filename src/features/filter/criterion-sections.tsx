@@ -9,7 +9,7 @@
  * dialog editor is Stash's own checkbox list and its section is the generic
  * one below.
  */
-import type { ListFilterModel } from "@/native/filter/filter";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import {
   faBox,
   faCalendarCheck,

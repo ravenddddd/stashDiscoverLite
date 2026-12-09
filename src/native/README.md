@@ -9,6 +9,27 @@ is 1:1 with Stash's own list pages. They are not written from scratch.
 - Licence: GNU Affero General Public License v3 (the repository is AGPL-3.0;
   see `LICENSE` and `NOTICE`)
 
+## Layout
+
+Paths mirror the upstream tree: a copy of
+`ui/v2.5/src/components/List/Pagination.tsx` lives at
+`src/native/components/List/Pagination.tsx`, and the filter model lives at
+`src/native/models/list-filter/`.
+
+Deliberate exceptions:
+
+- a copy that keeps only part of an upstream file keeps a local name:
+  `components/List/PageSizeSelector.tsx` and `SearchTermInput.tsx` come from
+  `ListFilter.tsx`, `components/Scenes/SceneCardImage.tsx` from `SceneCard.tsx`,
+  and `components/Shared/StashIdPill.tsx` from `StashID.tsx`;
+- `stash.ts` (the exposed libraries) and `plugin-api.ts` (the patch helpers)
+  are plugin code, not copies; `utils/` mirrors upstream's `utils/` for the
+  few helpers a copied component needs. The country list Stash's picker needs
+  lives in `src/lib/country-options.ts`.
+
+Upstream's filter components live in `components/List/Filters` (capital F);
+this tree uses the same spelling.
+
 ## Rules for a copied file
 
 1. Keep the structure, class names and behaviour identical; 1:1 is the point.

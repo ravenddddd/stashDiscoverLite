@@ -14,8 +14,8 @@ import {
   clearMousetrap,
   installMousetrap,
 } from "./helpers/mousetrap";
-import { ListFilterModel } from "@/native/filter/filter";
-import { SearchTermInput } from "@/native/filter/SearchTermInput";
+import { ListFilterModel } from "@/native/models/list-filter/filter";
+import { SearchTermInput } from "@/native/components/List/SearchTermInput";
 
 beforeEach(() => {
   installReactDom();

@@ -10,8 +10,14 @@
  * and how a page is written back to the address.
  */
 import type { ListPager } from "./pager";
-import { Pagination, PaginationIndex } from "@/native/Pagination";
-import { SidebarPane, SidebarPaneContent } from "@/native/Sidebar";
+import {
+  Pagination,
+  PaginationIndex,
+} from "@/native/components/List/Pagination";
+import {
+  SidebarPane,
+  SidebarPaneContent,
+} from "@/native/components/Shared/Sidebar";
 import {
   CardWidthContext,
   SCENE_ZOOM_WIDTHS,

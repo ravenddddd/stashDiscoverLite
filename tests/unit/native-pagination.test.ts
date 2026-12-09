@@ -5,7 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { Pagination, PaginationIndex } from "@/native/Pagination";
+import {
+  Pagination,
+  PaginationIndex,
+} from "@/native/components/List/Pagination";
 
 beforeEach(() => {
   vi.clearAllMocks();

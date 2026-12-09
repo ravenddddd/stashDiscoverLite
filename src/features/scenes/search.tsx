@@ -31,7 +31,7 @@ import {
   useQuickValue,
 } from "@/features/filter/quick";
 import { criteriaSeeded } from "@/features/filter/scene-criteria";
-import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import type { SourceSearchResult } from "./data";
 import {
   DiscoverSceneCard,

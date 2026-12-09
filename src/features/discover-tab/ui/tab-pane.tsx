@@ -23,7 +23,7 @@ import { errText } from "@/lib/errors";
 import { t, tn } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
-import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import { kindOf } from "@/stores/decisions";
 import { buildSceneCardView } from "@/ui/scene-card-view";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";

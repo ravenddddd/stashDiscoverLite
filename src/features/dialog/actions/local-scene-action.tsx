@@ -19,7 +19,7 @@ import {
   faArrowUpRightFromSquare,
   Icon,
 } from "@/native/stash";
-import { TruncatedText } from "@/native/TruncatedText";
+import { TruncatedText } from "@/native/components/Shared/TruncatedText";
 import { React } from "@/ui/react";
 import type { LocalScene } from "./local-scenes";
 

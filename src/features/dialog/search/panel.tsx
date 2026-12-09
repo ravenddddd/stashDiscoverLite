@@ -8,9 +8,9 @@
  * also where the "a search is running" flag comes from.
  */
 import { t } from "@/lib/i18n";
-import { Pagination } from "@/native/Pagination";
+import { Pagination } from "@/native/components/List/Pagination";
 import { Table } from "@/native/stash";
-import { LoadingIndicator } from "@/native/LoadingIndicator";
+import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { React } from "@/ui/react";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import {

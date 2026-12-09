@@ -20,8 +20,8 @@ import type { HistoryLike } from "@/native/stash";
 import {
   ModifierCriterionOption,
   MultiStringCriterion,
-} from "@/native/filter/criterion";
-import { CriterionModifier } from "@/native/filter/types";
+} from "@/native/models/list-filter/criteria/criterion";
+import { CriterionModifier } from "@/native/models/list-filter/types";
 import { STATE_FIELD, type EntityState } from "@/data/state-field";
 
 /** One condition of Stash's custom-fields criterion. */

@@ -20,10 +20,13 @@ import {
   Tooltip,
 } from "@/native/stash";
 import { StateFilterButton } from "@/ui/state-filter-button";
-import { ClearableInput } from "@/native/ClearableInput";
-import { PageSizeSelector } from "@/native/PageSizeSelector";
-import { SortBySelect } from "@/native/SortBySelect";
-import { useZoomKeybinds, ZoomSelect } from "@/native/ZoomSlider";
+import { ClearableInput } from "@/native/components/Shared/ClearableInput";
+import { PageSizeSelector } from "@/native/components/List/PageSizeSelector";
+import { SortBySelect } from "@/native/components/List/SortBySelect";
+import {
+  useZoomKeybinds,
+  ZoomSelect,
+} from "@/native/components/List/ZoomSlider";
 import { React } from "@/ui/react";
 
 const SEARCH_DEBOUNCE_MS = 250;

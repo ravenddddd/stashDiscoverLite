@@ -23,9 +23,9 @@ import {
   ReleasedSection,
   SceneStateSection,
 } from "../criterion-sections";
-import type { CriterionOption } from "@/native/filter/criterion";
-import type { ListFilterModel } from "@/native/filter/filter";
-import { SidebarDurationFilter } from "@/native/filter/SidebarDurationFilter";
+import type { CriterionOption } from "@/native/models/list-filter/criteria/criterion";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
+import { SidebarDurationFilter } from "@/native/components/List/Filters/SidebarDurationFilter";
 // biome-ignore lint/correctness/noUnusedImports: JSX needs React in scope.
 import { React, useIntl } from "@/native/stash";
 

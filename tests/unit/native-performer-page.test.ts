@@ -4,7 +4,8 @@ import * as React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup } from "@testing-library/react";
 import { render } from "@testing-library/react";
-import { PerformerPage } from "@/native/PerformerPage";
+import { PerformerPage } from "@/native/components/Performers/PerformerPage";
+import { SourceCloud } from "@/ui/source-cloud";
 
 afterEach(cleanup);
 
@@ -68,6 +69,7 @@ describe("PerformerPage", () => {
       React.createElement(PerformerPage, {
         profile: { name: "A" },
         sourceOnly: true,
+        sourceMarker: React.createElement(SourceCloud),
       })
     );
     expect(container.querySelector(".sdl-title-cloud")).not.toBeNull();

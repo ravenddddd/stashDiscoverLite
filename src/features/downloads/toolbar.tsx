@@ -7,9 +7,9 @@
  * scene-list toolbar is not used because it forces a zoom slider and the
  * scene-specific props, which have no meaning on this page.
  */
-import { ClearableInput } from "@/native/ClearableInput";
-import { PageSizeSelector } from "@/native/PageSizeSelector";
-import { SortBySelect } from "@/native/SortBySelect";
+import { ClearableInput } from "@/native/components/Shared/ClearableInput";
+import { PageSizeSelector } from "@/native/components/List/PageSizeSelector";
+import { SortBySelect } from "@/native/components/List/SortBySelect";
 import {
   ButtonToolbar,
   Dropdown,

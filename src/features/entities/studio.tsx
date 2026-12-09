@@ -8,6 +8,7 @@
  * record, a source-only one asks the source once.
  */
 import { React } from "@/ui/react";
+import { SourceCloud } from "@/ui/source-cloud";
 import { boxStudioProfile } from "@/api/catalog";
 import { lookupStudios } from "@/data/studio-links";
 import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
@@ -16,7 +17,8 @@ import { t } from "@/lib/i18n";
 import { noBoxText } from "@/lib/errors";
 import { pageActions } from "@/features/core/context";
 import { pageState as state } from "@/features/core/state";
-import { StudioPage, type StudioProfile } from "@/native/StudioPage";
+import { type StudioProfile } from "@/native/components/Studios/StudioDetailsPanel";
+import { StudioPage } from "@/native/components/Studios/StudioPage";
 import { StatePanel } from "@/ui/scene-list/state";
 import { EntityStateButtons } from "@/features/entity/state/buttons";
 import { useEntityState } from "@/features/entity/state/hooks";
@@ -196,6 +198,7 @@ export function StudioFilterView(): unknown {
       loading={loading}
       endpoint={endpoint}
       sourceOnly={sourceOnly}
+      sourceMarker={<SourceCloud />}
       titleExtra={
         localId ? (
           <EntityStateButtons

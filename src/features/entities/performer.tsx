@@ -11,14 +11,15 @@ import { performerRow, type PerformerListRow } from "@/api/performers";
 import { t } from "@/lib/i18n";
 import { noBoxText } from "@/lib/errors";
 import { React } from "@/ui/react";
+import { SourceCloud } from "@/ui/source-cloud";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { pageActions } from "@/features/core/context";
 import { pageState as state } from "@/features/core/state";
 import { loadLinkedPerformers } from "@/features/core/data/source";
 import type { SceneItemLike } from "./scenes";
 import { StatePanel } from "@/ui/scene-list/state";
-import type { PerformerDetail } from "@/native/PerformerPage";
-import { PerformerPage } from "@/native/PerformerPage";
+import type { PerformerDetail } from "@/native/components/Performers/PerformerPage";
+import { PerformerPage } from "@/native/components/Performers/PerformerPage";
 import { EntityStateButtons } from "@/features/entity/state/buttons";
 import { useEntityState } from "@/features/entity/state/hooks";
 import { IgnoredNotice } from "@/features/entity/state/notice";
@@ -34,7 +35,7 @@ import {
   useEntityWorks,
   usePanelFilters,
 } from "./panel";
-import type { StashID } from "@/native/details";
+import type { StashID } from "@/native/components/Shared/StashIdPill";
 
 /** The performer record the header reads, with the links the page keys by. */
 type PerformerLoaded = PerformerDetail & { stashIds?: StashID[] };
@@ -332,6 +333,7 @@ export function PerformerFilterView(): unknown {
     <PerformerPage
       loading={detailLoading}
       sourceOnly={!localId}
+      sourceMarker={<SourceCloud />}
       titleExtra={
         localId ? (
           <EntityStateButtons

@@ -7,8 +7,8 @@
  * datasets to re-read; none of them renders.
  */
 import { DISCOVER_PATH } from "@/constants";
-import { FilmListFilterOptions } from "@/native/filter/scene-options";
-import type { ListFilterModel } from "@/native/filter/filter";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import { t, tn } from "@/lib/i18n";
 import { defaultPerformerCriteria } from "@/features/filter/performers/model";
 import {

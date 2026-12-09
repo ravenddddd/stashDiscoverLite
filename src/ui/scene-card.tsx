@@ -24,7 +24,7 @@ import { localImage } from "@/lib/image-cache";
 import type { SceneCardView } from "./scene-card-view";
 import { useGridCardWidth } from "./card-width";
 import { React } from "./react";
-import { HoverPopover } from "@/native/HoverPopover";
+import { HoverPopover } from "@/native/components/Shared/HoverPopover";
 import { PerformerTagRow } from "./performer-tag-row";
 import {
   Badge,
@@ -41,11 +41,11 @@ import {
   faTags,
   faUser,
 } from "@/native/stash";
-import { StudioOverlay } from "@/native/StudioOverlay";
-import { TruncatedText } from "@/native/TruncatedText";
+import { StudioOverlay } from "@/native/components/Shared/GridCard/StudioOverlay";
+import { TruncatedText } from "@/native/components/Shared/TruncatedText";
 import { Tip } from "@/ui/tip";
-import { GridCard } from "@/native/GridCard";
-import { SceneCardImage } from "@/native/SceneCardImage";
+import { GridCard } from "@/native/components/Shared/GridCard/GridCard";
+import { SceneCardImage } from "@/native/components/Scenes/SceneCardImage";
 import { SceneCover } from "./scene-cover";
 
 export interface SceneCardProps {

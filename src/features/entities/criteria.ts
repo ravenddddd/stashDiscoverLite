@@ -12,8 +12,8 @@
  * `released` entry when the reader includes pre-orders, exactly as the scenes
  * lists encode it.
  */
-import { FilmListFilterOptions } from "@/native/filter/scene-options";
-import type { ListFilterModel } from "@/native/filter/filter";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import type { SceneStateFilter } from "@/config/scene-state";
 import { filterFromPage } from "@/features/filter/host";
 import { seedSceneCriteria } from "@/features/filter/scene-criteria";

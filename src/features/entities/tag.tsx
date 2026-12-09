@@ -8,6 +8,7 @@
  * source's record (description, aliases).
  */
 import { React } from "@/ui/react";
+import { SourceCloud } from "@/ui/source-cloud";
 import { boxTagProfile } from "@/api/catalog";
 import { lookupTags } from "@/data/tag-links";
 import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
@@ -16,7 +17,8 @@ import { t } from "@/lib/i18n";
 import { noBoxText } from "@/lib/errors";
 import { pageActions } from "@/features/core/context";
 import { pageState as state } from "@/features/core/state";
-import { TagPage, type TagProfile } from "@/native/TagPage";
+import { type TagProfile } from "@/native/components/Tags/TagDetailsPanel";
+import { TagPage } from "@/native/components/Tags/TagPage";
 import { StatePanel } from "@/ui/scene-list/state";
 import { EntityStateButtons } from "@/features/entity/state/buttons";
 import { useEntityState } from "@/features/entity/state/hooks";
@@ -168,6 +170,7 @@ export function TagFilterView(): unknown {
       loading={loading}
       endpoint={endpoint}
       sourceOnly={sourceOnly}
+      sourceMarker={<SourceCloud />}
       titleExtra={
         localId ? (
           <EntityStateButtons

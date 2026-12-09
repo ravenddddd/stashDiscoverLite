@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { renderHook } from "@testing-library/react";
-import { ListFilterModel } from "@/native/filter/filter";
-import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import { ListFilterModel } from "@/native/models/list-filter/filter";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import { PerformerListFilterOptions } from "@/features/filter/performers/model";
 import {
   setLibraryValues,
@@ -18,8 +18,8 @@ import {
   sceneStateShape,
   useQuickValue,
 } from "@/features/filter/quick";
-import { CriterionModifier } from "@/native/filter/types";
-import type { MultiStringCriterion } from "@/native/filter/criterion";
+import { CriterionModifier } from "@/native/models/list-filter/types";
+import type { MultiStringCriterion } from "@/native/models/list-filter/criteria/criterion";
 
 function sceneModel(): ListFilterModel {
   return new ListFilterModel(FilmListFilterOptions);

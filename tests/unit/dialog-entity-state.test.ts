@@ -11,7 +11,7 @@ import { cleanup, render } from "@testing-library/react";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
-import { StudioCard } from "@/native/StudioCard";
+import { StudioCard } from "@/native/components/Studios/StudioCard";
 import { entityStateIn } from "@/features/dialog/details/state";
 
 beforeEach(() => {

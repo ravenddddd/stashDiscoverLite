@@ -1,11 +1,14 @@
 /**
  * The bridge copied Stash components import instead of Stash's internals.
  *
- * Copied files change only their import lines. Everything is lazy, because the
- * plugin script can run before `PluginApi` is assigned.
+ * Copied files change only their import lines. It also re-exports the handful
+ * of host libraries the plugin's own surfaces use (react-select, slick, the
+ * history object, the Apollo client) and the glyphs they draw. Everything is
+ * lazy, because the plugin script can run before `PluginApi` is assigned.
  */
 import { tn } from "../lib/i18n";
 import { React } from "../ui/react";
+import { pluginApi, type PatchLike } from "./plugin-api";
 
 interface Libraries {
   Bootstrap?: Record<string, unknown>;
@@ -29,33 +32,11 @@ interface Libraries {
   ReactSlick?: Record<string, unknown>;
 }
 
-interface PluginApiLike {
-  libraries?: Libraries;
-  utils?: Record<string, unknown>;
-  /** The components Stash has opened to `patch`, by their patch name. */
-  components?: Record<string, unknown>;
-  patch?: PatchApiLike;
-}
-
-/**
- * Stash's component-patch API: a plugin wraps a component Stash registered with
- * `PatchComponent` and is handed its props and result. The hook into
- * `utils.StashService.getClient().link` is the same idea one layer down, for
- * the mutations a plugin cannot add fields to.
- */
-export interface PatchApiLike {
-  before(name: string, fn: (...args: unknown[]) => unknown): void;
-  after(name: string, fn: (...args: unknown[]) => unknown): void;
-  instead(name: string, fn: (...args: unknown[]) => unknown): void;
-}
-
-function pluginApi(): PluginApiLike | undefined {
-  if (typeof window === "undefined") return undefined;
-  return (window as Window & { PluginApi?: PluginApiLike }).PluginApi;
-}
-
 function libraries(): Libraries | undefined {
-  return pluginApi()?.libraries;
+  // The accessor types the libraries the plugin's own code leans on; the
+  // copied components also read keys that live only here (Mousetrap,
+  // react-select, slick, Apollo), so the shape is narrowed at this edge.
+  return pluginApi()?.libraries as unknown as Libraries | undefined;
 }
 
 /**
@@ -80,7 +61,7 @@ export function SlickSlider(props: Record<string, unknown>): unknown {
 }
 
 /** The patch API, or undefined on a Stash that does not offer it. */
-export function patchApi(): PatchApiLike | undefined {
+export function patchApi(): PatchLike | undefined {
   return pluginApi()?.patch;
 }
 
@@ -162,7 +143,7 @@ export function apolloLibraries(): Record<string, unknown> | undefined {
 }
 
 /** Stash's own Apollo client, the one every request on the page goes through. */
-export interface StashClientLike {
+interface StashClientLike {
   link?: unknown;
   setLink?(link: unknown): void;
 }
@@ -415,20 +396,14 @@ export const faRandom = iconDefinition("faRandom");
 export const faThumbtack = iconDefinition("faThumbtack");
 export const faSliders = iconDefinition("faSliders");
 export const faCalendar = iconDefinition("faCalendar");
-export const faList = iconDefinition("faList");
 export const faGripVertical = iconDefinition("faGripVertical");
-export const faSquare = iconDefinition("faSquare");
 export const faTags = iconDefinition("faTags");
-export const faThLarge = iconDefinition("faThLarge");
 export const faMagnifyingGlass = iconDefinition("faMagnifyingGlass");
-export const faEllipsis = iconDefinition("faEllipsis");
 export const faWandMagicSparkles = iconDefinition("faWandMagicSparkles");
 export const faArrowUpRightFromSquare = iconDefinition(
   "faArrowUpRightFromSquare"
 );
 export const faBan = iconDefinition("faBan");
-export const faBell = iconDefinition("faBell");
-export const faBellSlash = iconDefinition("faBellSlash");
 export const faFilter = iconDefinition("faFilter");
 export const faRotate = iconDefinition("faRotate");
 export const faLink = iconDefinition("faLink");
@@ -437,16 +412,11 @@ export const faImage = iconDefinition("faImage");
 export const faVideo = iconDefinition("faVideo");
 export const faCloud = iconDefinition("faCloud");
 export const faSatelliteDish = iconDefinition("faSatelliteDish");
-export const faFlask = iconDefinition("faFlask");
 export const faWarning = iconDefinition("faWarning");
 export const faVenus = iconDefinition("faVenus");
 export const faHouse = iconDefinition("faHouse");
-export const faHardDrive = iconDefinition("faHardDrive");
-export const faHeart = iconDefinition("faHeart");
 export const faRss = iconDefinition("faRss");
 export const faPlayCircle = iconDefinition("faPlayCircle");
-export const faHeartCircleMinus = iconDefinition("faHeartCircleMinus");
-export const faClock = iconDefinition("faClock");
 export const faCalendarCheck = iconDefinition("faCalendarCheck");
 export const faCalendarXmark = iconDefinition("faCalendarXmark");
 export const faCalendarDays = iconDefinition("faCalendarDays");
@@ -454,14 +424,10 @@ export const faFire = iconDefinition("faFire");
 export const faPlay = iconDefinition("faPlay");
 export const faPause = iconDefinition("faPause");
 export const faTrashCan = iconDefinition("faTrashCan");
-export const faUsers = iconDefinition("faUsers");
 export const faCog = iconDefinition("faCog");
-export const faCircleInfo = iconDefinition("faCircleInfo");
 export const faEye = iconDefinition("faEye");
 export const faEyeSlash = iconDefinition("faEyeSlash");
-export const faLinkSlash = iconDefinition("faLinkSlash");
 export const faStar = iconDefinition("faStar");
-export const faArrowLeft = iconDefinition("faArrowLeft");
 
 export const faMars = iconDefinition("faMars");
 export const faVenusMars = iconDefinition("faVenusMars");

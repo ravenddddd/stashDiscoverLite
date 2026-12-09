@@ -9,17 +9,17 @@
  * already (the chips' remove-all path wrote different things), which is what
  * this module exists to prevent.
  */
-import type { IEntityResults } from "@/native/filter/CriterionEditor";
-import { EditFilterDialog } from "@/native/filter/EditFilterDialog";
-import { FilterButton } from "@/native/filter/FilterButton";
-import { FilterTags } from "@/native/filter/FilterTags";
-import type { ListFilterModel } from "@/native/filter/filter";
-import { Sidebar } from "@/native/Sidebar";
+import type { IEntityResults } from "@/native/components/List/CriterionEditor";
+import { EditFilterDialog } from "@/native/components/List/EditFilterDialog";
+import { FilterButton } from "@/native/components/List/Filters/FilterButton";
+import { FilterTags } from "@/native/components/List/FilterTags";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
+import { Sidebar } from "@/native/components/Shared/Sidebar";
 import { Button, faSatelliteDish, Icon, React, useIntl } from "@/native/stash";
 import {
   FilteredSidebarHeader,
   useFilteredSidebarKeybinds,
-} from "@/native/filter/FilterSidebar";
+} from "@/native/components/List/Filters/FilterSidebar";
 
 /** Everything a list's toolbar, chips, dialog and sidebar draw. */
 export interface FilterKit {

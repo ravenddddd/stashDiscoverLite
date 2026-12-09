@@ -19,7 +19,7 @@ import {
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
-import { LoadingIndicator } from "@/native/LoadingIndicator";
+import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { Button, FormControl } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";

@@ -11,9 +11,9 @@
  */
 import type { SceneStateFilter } from "@/config/scene-state";
 import type { PerformerGender } from "@/config/performer-filter";
-import { CriterionModifier } from "@/native/filter/types";
-import type { MultiStringCriterion } from "@/native/filter/criterion";
-import type { ListFilterModel } from "@/native/filter/filter";
+import { CriterionModifier } from "@/native/models/list-filter/types";
+import type { MultiStringCriterion } from "@/native/models/list-filter/criteria/criterion";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import { React } from "@/ui/react";
 import { genderBucketOf, genderValuesOf } from "./performers/gender";
 

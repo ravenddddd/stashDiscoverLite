@@ -15,7 +15,7 @@
  */
 import { t } from "@/lib/i18n";
 import { faSatelliteDish, Icon, useStashHistory } from "@/native/stash";
-import { CollapseButton } from "@/native/CollapseButton";
+import { CollapseButton } from "@/native/components/Shared/CollapseButton";
 import { React } from "@/ui/react";
 import {
   applyStateSelection,
@@ -30,7 +30,7 @@ import {
   CandidateList,
   type Option,
   SelectedList,
-} from "@/native/filter/SidebarListFilter";
+} from "@/native/components/List/Filters/SidebarListFilter";
 import { setApplyHandler } from "./dialog";
 
 /** The open/closed click, kept where Stash keeps its own sections' state. */

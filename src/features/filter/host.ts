@@ -9,7 +9,7 @@
  * The helpers below are the shared half of that contract: the address
  * encoding, the model built from a page, and the rules that read it.
  */
-import { ListFilterModel } from "@/native/filter/filter";
+import { ListFilterModel } from "@/native/models/list-filter/filter";
 
 export interface SceneFilterHost {
   /** The source whose stored entities the pickers offer. */
@@ -66,7 +66,7 @@ export function filterFromPage(
     criteria?: readonly string[];
     search?: string;
   },
-  options?: import("@/native/filter/filter-options").ListFilterOptions
+  options?: import("@/native/models/list-filter/filter-options").ListFilterOptions
 ): ListFilterModel {
   const model = options ? new ListFilterModel(options) : new ListFilterModel();
   // The bare `c=` marker is not a criterion; the model must not warn about

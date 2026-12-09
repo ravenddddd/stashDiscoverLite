@@ -16,7 +16,7 @@ import {
   syncSceneStateFromCriteria,
 } from "@/features/discover-tab/controller";
 import { filterFromPage } from "@/features/filter/host";
-import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 
 beforeEach(() => {
   vi.clearAllMocks();

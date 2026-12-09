@@ -69,7 +69,7 @@ import {
   setSceneStateValues,
 } from "@/features/filter/criteria";
 import { usePerformerFilter } from "@/features/filter/performers/filter";
-import type { ListFilterModel } from "@/native/filter/filter";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
 
 function retryDataset(key: string): void {
   (state.err as Record<string, unknown>)[key] = null;

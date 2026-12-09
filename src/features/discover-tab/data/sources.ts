@@ -13,7 +13,7 @@ import { streamSceneWindow, type SceneWindowSource } from "@/data/scene-window";
 import { sortMissingScenes } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
-import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import {
   cachedOnlyOf,
   criterionValuesOf,

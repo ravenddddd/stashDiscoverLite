@@ -10,7 +10,7 @@ import { installIntlBridge } from "./lib/i18n";
 import { appUrl, discoverPerformerPath } from "./lib/url";
 import { PLUGIN_VERSION } from "./constants";
 import { installDiscoverEntry } from "./features/discover/nav";
-import { installSettingsCardLink } from "./features/settings-card";
+import { installNativeSettingsCardLink } from "./features/settings/native-card";
 import { installDiscoverPage } from "./features/discover/index";
 import { setupObservers } from "./features/discover-tab/watch";
 import { syncStickyEnv } from "./features/discover/sticky";
@@ -191,7 +191,7 @@ export function installPlugin(): void {
 
   // Also synchronous: the settings page is lazy, but the patch has to exist
   // before the first plugin card renders.
-  installSettingsCardLink();
+  installNativeSettingsCardLink();
 
   function initPlugin(): void {
     console.log("[SDL] stashDiscoverLite v" + PLUGIN_VERSION + " loaded");

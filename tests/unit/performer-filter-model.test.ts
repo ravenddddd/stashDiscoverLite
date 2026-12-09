@@ -23,7 +23,7 @@ import {
 import {
   DateCriterionOption,
   NumberCriterionOption,
-} from "@/native/filter/criterion";
+} from "@/native/models/list-filter/criteria/criterion";
 
 setLocale("");
 

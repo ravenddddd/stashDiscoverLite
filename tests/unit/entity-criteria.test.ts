@@ -7,7 +7,7 @@
  * keeps it.
  */
 import { describe, expect, it } from "vitest";
-import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import { filterFromPage } from "@/features/filter/host";
 import {
   seedEntityCriteriaModel,

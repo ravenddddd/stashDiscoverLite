@@ -15,9 +15,9 @@ import { tn } from "@/lib/i18n";
 import {
   ModifierCriterionOption,
   MultiStringCriterion,
-} from "@/native/filter/criterion";
-import type { ListFilterModel } from "@/native/filter/filter";
-import { CriterionModifier } from "@/native/filter/types";
+} from "@/native/models/list-filter/criteria/criterion";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
+import { CriterionModifier } from "@/native/models/list-filter/types";
 import {
   allowedGenders,
   type PerformerGender,

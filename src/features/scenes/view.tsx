@@ -38,7 +38,7 @@ import {
 import { errText } from "@/lib/errors";
 import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
-import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import {
   setIncludeOwned,
   setReleasedValues,

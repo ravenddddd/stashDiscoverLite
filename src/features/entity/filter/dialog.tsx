@@ -52,7 +52,7 @@ import {
 import {
   ValuedSelectedItem,
   ValuedUnselectedItem,
-} from "@/native/filter/SelectableFilter";
+} from "@/native/components/List/Filters/SelectableFilter";
 import { publishedListFilter } from "./patches";
 
 /** The option's type. Not what reaches the URL — see the module note. */

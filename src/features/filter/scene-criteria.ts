@@ -13,7 +13,7 @@
  * they live here so "seeded" and "read back" cannot disagree.
  */
 import type { SceneStateFilter } from "@/config/scene-state";
-import type { ListFilterModel } from "@/native/filter/filter";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import {
   cachedOnlyOf,
   criterionValuesOf,

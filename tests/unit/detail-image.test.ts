@@ -14,7 +14,7 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { setLocale } from "@/lib/i18n";
-import { DetailImage } from "@/native/details";
+import { DetailImage } from "@/native/components/Shared/DetailImage";
 import { installReactDom } from "./helpers/react-dom";
 
 beforeEach(() => {

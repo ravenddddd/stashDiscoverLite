@@ -10,11 +10,11 @@
 import {
   type CriterionOption,
   type ModifierCriterionOption,
-} from "@/native/filter/criterion";
-import { SidebarBooleanFilter } from "@/native/filter/BooleanFilter";
-import { SidebarAgeFilter } from "@/native/filter/SidebarAgeFilter";
-import { SidebarOptionFilter } from "@/native/filter/OptionFilter";
-import type { ListFilterModel } from "@/native/filter/filter";
+} from "@/native/models/list-filter/criteria/criterion";
+import { SidebarBooleanFilter } from "@/native/components/List/Filters/BooleanFilter";
+import { SidebarAgeFilter } from "@/native/components/List/Filters/SidebarAgeFilter";
+import { SidebarOptionFilter } from "@/native/components/List/Filters/OptionFilter";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
 // biome-ignore lint/correctness/noUnusedImports: JSX needs React in scope.
 import { React } from "@/native/stash";
 import { type FilterKit, useFilterKit } from "../kit";

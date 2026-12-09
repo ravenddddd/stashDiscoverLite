@@ -23,7 +23,7 @@ import {
 } from "@/config/settings-registry";
 import { t } from "@/lib/i18n";
 import { setImageCacheEnabled } from "@/lib/image-cache";
-import { LoadingIndicator } from "@/native/LoadingIndicator";
+import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { Button, FormSwitch, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";

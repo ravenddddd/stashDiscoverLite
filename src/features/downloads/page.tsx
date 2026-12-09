@@ -20,8 +20,11 @@ import { orderedSources, type SourceBox } from "@/config/source-order";
 import { getStashBoxes } from "@/data/source-rows";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { noteImage, prefetchImages } from "@/lib/image-cache";
-import { LoadingIndicator } from "@/native/LoadingIndicator";
-import { Pagination, PaginationIndex } from "@/native/Pagination";
+import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
+import {
+  Pagination,
+  PaginationIndex,
+} from "@/native/components/List/Pagination";
 import { React } from "@/ui/react";
 import { usePluginSettings } from "@/ui/use-plugin-settings";
 import {

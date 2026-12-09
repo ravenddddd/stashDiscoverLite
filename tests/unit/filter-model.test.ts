@@ -7,13 +7,13 @@
  * side reads, and the encode/decode a deep link depends on.
  */
 import { describe, expect, it } from "vitest";
-import { ListFilterModel } from "@/native/filter/filter";
-import { CriterionModifier } from "@/native/filter/types";
+import { ListFilterModel } from "@/native/models/list-filter/filter";
+import { CriterionModifier } from "@/native/models/list-filter/types";
 import {
   NumberCriterion,
   ObjectsCriterion,
   StringCriterion,
-} from "@/native/filter/criterion";
+} from "@/native/models/list-filter/criteria/criterion";
 
 function model() {
   return new ListFilterModel();

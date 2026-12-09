@@ -9,8 +9,8 @@
  */
 import { describe, expect, it } from "vitest";
 import { StatusCriterionOption } from "@/features/filter/state/model";
-import type { MultiStringCriterion } from "@/native/filter/criterion";
-import { CriterionModifier } from "@/native/filter/types";
+import type { MultiStringCriterion } from "@/native/models/list-filter/criteria/criterion";
+import { CriterionModifier } from "@/native/models/list-filter/types";
 
 /** Stash's own formatter, enough to see which words reach the chip. */
 const intl = {

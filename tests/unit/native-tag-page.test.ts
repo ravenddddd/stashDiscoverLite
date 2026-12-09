@@ -4,7 +4,8 @@ import * as React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup } from "@testing-library/react";
 import { render } from "@testing-library/react";
-import { TagPage } from "@/native/TagPage";
+import { TagPage } from "@/native/components/Tags/TagPage";
+import { SourceCloud } from "@/ui/source-cloud";
 
 afterEach(cleanup);
 
@@ -91,6 +92,7 @@ describe("TagPage", () => {
       React.createElement(TagPage, {
         profile: { name: "A" },
         sourceOnly: true,
+        sourceMarker: React.createElement(SourceCloud),
       })
     );
     expect(container.querySelector(".sdl-title-cloud")).not.toBeNull();

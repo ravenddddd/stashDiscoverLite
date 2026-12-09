@@ -16,7 +16,7 @@ import {
   writePluginSetting,
 } from "@/config/plugin-settings";
 import { t } from "@/lib/i18n";
-import { LoadingIndicator } from "@/native/LoadingIndicator";
+import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { Button, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";

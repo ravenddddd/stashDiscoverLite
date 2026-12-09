@@ -2,8 +2,9 @@
  * The pieces of Stash's `PluginApi` the main bundle touches.
  *
  * One typed accessor instead of a `window as Window & {...}` cast per module.
- * Everything is optional because a plugin script can run before Stash assigns
- * the object, and an older Stash may miss a key: the callers check.
+ * The object itself is optional — a plugin script can run before Stash assigns
+ * it — and the interface lists the keys the plugin relies on; callers guard
+ * the optional ones (an older Stash may miss a library).
  */
 import type { ReactLike } from "../ui/react";
 
@@ -16,8 +17,20 @@ export interface LibrariesLike {
   ReactRouterDOM: Record<string, unknown>;
   ReactFontAwesome: { FontAwesomeIcon: unknown };
   FontAwesomeSolid: Record<string, unknown>;
+  FontAwesomeRegular?: Record<string, unknown>;
   /** Stash's own react-intl module (`useIntl`, `FormattedMessage`, ...). */
   Intl?: Record<string, unknown>;
+  Mousetrap?: {
+    bind(keys: string, handler: (event: KeyboardEvent) => void): void;
+    /** The handler narrows the unbind to that callback, not the whole key. */
+    unbind(keys: string, handler?: (event: KeyboardEvent) => void): void;
+  };
+  /** Stash's Apollo namespace, for the bulk link. */
+  Apollo?: Record<string, unknown>;
+  /** react-select, which Stash's own bulk-dialog fields are drawn with. */
+  ReactSelect?: Record<string, unknown>;
+  /** Stash's slick carousel, the front page's rows. */
+  ReactSlick?: Record<string, unknown>;
 }
 
 /**
@@ -32,6 +45,7 @@ export interface PatchLike {
     hook: (props: unknown, context: unknown, original: unknown) => unknown
   ): void;
   before(component: string, hook: (...args: unknown[]) => unknown): unknown;
+  instead?(component: string, hook: (...args: unknown[]) => unknown): unknown;
 }
 
 /**
@@ -122,6 +136,8 @@ export interface PluginApiLike {
   libraries: LibrariesLike;
   hooks?: HooksLike;
   components?: Record<string, unknown>;
+  /** Stash's own utilities, such as `StashService` for the Apollo client. */
+  utils?: Record<string, unknown>;
 }
 
 export function pluginApi(): PluginApiLike | undefined {

@@ -17,7 +17,7 @@ import { pluginErrorMessage } from "@/api/plugin-op";
 import { settingBool } from "@/config/settings-registry";
 import { localImage } from "@/lib/image-cache";
 import { t } from "@/lib/i18n";
-import { LoadingIndicator } from "@/native/LoadingIndicator";
+import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { faPlay, faRotate, Icon, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";

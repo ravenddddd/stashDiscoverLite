@@ -8,9 +8,9 @@
  * object criteria's selection rule lives with the labeled-id port
  * (`native/filter/LabeledIdFilter`).
  */
-import { MultiStringCriterion } from "@/native/filter/criterion";
-import type { CriterionType } from "@/native/filter/types";
-import type { ListFilterModel } from "@/native/filter/filter";
+import { MultiStringCriterion } from "@/native/models/list-filter/criteria/criterion";
+import type { CriterionType } from "@/native/models/list-filter/types";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
 
 /** The values a multi-value criterion holds, or undefined when it is absent. */
 export function criterionValuesOf(

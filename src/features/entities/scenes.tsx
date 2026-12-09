@@ -34,7 +34,7 @@ import {
 } from "@/features/filter/quick";
 import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
-import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
 import { pagerFromWindow } from "@/data/window-pager";
 import { DiscoverSceneCard, type SceneItem } from "@/features/scene-card";
