@@ -558,6 +558,59 @@ export async function runPluginTask(
   return data?.runPluginTask ?? null;
 }
 
+/** What one job of Stash's queue says about itself. */
+interface PluginJob {
+  status?: string;
+  error?: string;
+}
+
+async function findPluginJob(id: string): Promise<PluginJob | null> {
+  const data = await callGQL<{ findJob?: PluginJob | null }>(
+    "query($id:ID!){findJob(input:{id:$id}){status error}}",
+    { id }
+  );
+  return data?.findJob ?? null;
+}
+
+export interface PluginTaskOutcome {
+  outcome: "finished" | "failed" | "cancelled" | "lost";
+  error: string;
+}
+
+/**
+ * Wait for a queued plugin task to leave Stash's queue.
+ *
+ * The task is Stash's, not the page's: the only handle is the job id
+ * `runPluginTask` answered with. A job Stash no longer knows is "lost" (an
+ * evicted or restarted queue), not a success.
+ */
+export async function waitPluginTask(
+  jobId: string,
+  pollMs = 2000
+): Promise<PluginTaskOutcome> {
+  let misses = 0;
+  for (;;) {
+    let job: PluginJob | null = null;
+    let answered = false;
+    try {
+      job = await findPluginJob(jobId);
+      answered = true;
+      misses = 0;
+    } catch {
+      misses += 1;
+    }
+    const status = String(job?.status ?? "").toUpperCase();
+    if (status === "FINISHED") return { outcome: "finished", error: "" };
+    if (status === "FAILED") {
+      return { outcome: "failed", error: String(job?.error ?? "") };
+    }
+    if (status === "CANCELLED") return { outcome: "cancelled", error: "" };
+    if (answered && job === null) return { outcome: "lost", error: "" };
+    if (misses > 5) return { outcome: "lost", error: "" };
+    await new Promise((resolve) => setTimeout(resolve, pollMs));
+  }
+}
+
 /** The scope string `Scan` expects for one entity (all its ids, sorted). */
 export function scanScope(
   endpoint: string,

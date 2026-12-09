@@ -87,7 +87,7 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
               {t("sdl.discoverTab.scan.latest")}
             </DropdownItem>
             <DropdownItem onClick={() => void scanEntity()}>
-              {t("sdl.discoverTab.scan.button")}
+              {t("sdl.discoverTab.scan.full")}
             </DropdownItem>
           </DropdownMenu>
         </Dropdown>

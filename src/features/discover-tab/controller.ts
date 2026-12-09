@@ -50,7 +50,12 @@ import { entitySources, pickEntitySource } from "@/config/source-order";
 import { sessionSource } from "@/stores/session-source";
 import { t, tn } from "@/lib/i18n";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { runPluginTask, scanScope, catalogLatest } from "@/api/catalog";
+import {
+  runPluginTask,
+  scanScope,
+  catalogLatest,
+  waitPluginTask,
+} from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { toast } from "@/ui/toast";
 import {
@@ -582,11 +587,36 @@ export async function confirmTabHeadOnShow(): Promise<void> {
 export async function scanEntity(): Promise<void> {
   const found = tabTarget();
   if (!found) return;
+  const { endpoint } = found.box;
+  const stashIds = found.stashIds;
+  const subject = t("sdl.discoverTab.scan.full");
   try {
-    await runPluginTask("Scan", {
-      scope: scanScope(found.box.endpoint, _state.entityType, found.stashIds),
+    const jobId = await runPluginTask("Scan", {
+      scope: scanScope(endpoint, _state.entityType, stashIds),
     });
-    toast(t("sdl.discoverTab.scan.started"));
+    if (!jobId) {
+      toast(
+        t("sdl.general.failed", {
+          subject,
+          message: t("sdl.discoverTab.scan.failedReason"),
+        }),
+        { variant: "danger" }
+      );
+      return;
+    }
+    toast(t("sdl.discoverTab.scan.started", { scan: subject }));
+    const outcome = await waitPluginTask(jobId);
+    if (outcome.outcome !== "finished") {
+      toast(
+        t("sdl.general.failed", {
+          subject,
+          message: outcome.error || t("sdl.discoverTab.scan.failedReason"),
+        }),
+        { variant: "danger" }
+      );
+      return;
+    }
+    toast(t("sdl.discoverTab.scan.done", { scan: subject }));
   } catch (error) {
     toast(String((error as Error)?.message ?? error), { variant: "danger" });
   }
@@ -606,6 +636,11 @@ export async function scanLatest(): Promise<void> {
   const found = tabTarget();
   if (!found) return;
   try {
+    toast(
+      t("sdl.discoverTab.scan.started", {
+        scan: t("sdl.discoverTab.scan.latest"),
+      })
+    );
     const result = await catalogLatest({
       endpoint: found.box.endpoint,
       stream: entityStream(_state.entityType, found.stashIds),
@@ -615,8 +650,8 @@ export async function scanLatest(): Promise<void> {
       return;
     }
     toast(
-      t("sdl.discoverTab.scan.latestDone", {
-        pages: result.pages,
+      t("sdl.discoverTab.scan.done", {
+        scan: t("sdl.discoverTab.scan.latest"),
         added: result.added,
       })
     );

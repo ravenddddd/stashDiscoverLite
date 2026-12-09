@@ -87,9 +87,7 @@ describe("scanLatest", () => {
     expect(sessionState.currentPage).toBe(1);
     // The head may have grown; the read that follows answers a fresh window.
     expect(mocks.read.mock.calls.map(([readPage]) => readPage)).toEqual([1]);
-    expect(mocks.toast).toHaveBeenCalledWith(
-      "Checked for new releases: 1 pages read, 2 new"
-    );
+    expect(mocks.toast).toHaveBeenCalledWith("Scan for new releases finished");
   });
 
   it("says a scan is running instead of queueing behind it", async () => {
