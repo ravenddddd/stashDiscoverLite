@@ -220,13 +220,13 @@ describe("subscribed (recent)", () => {
     );
   });
 
-  it("tells an unlinked reader apart from an empty window", () => {
+  it("draws the shared empty state when the window has no rows", () => {
     pageState.d = localStars([], 0);
     const content = renderTree(React.createElement(OverviewView)).container;
-    expect(content.textContent).toContain("No local performers are linked");
+    expect(content.textContent).toContain("Nothing here yet");
 
     pageState.d = localStars([], 7);
     const other = renderTree(React.createElement(OverviewView)).container;
-    expect(other.textContent).toContain("No new releases in the recent range");
+    expect(other.textContent).toContain("Nothing here yet");
   });
 });

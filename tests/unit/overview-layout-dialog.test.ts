@@ -103,7 +103,7 @@ describe("OverviewLayoutSetting", () => {
     expect(rowsOf(container)).toHaveLength(0);
     fireEvent.click(
       itemsOf(container).find(
-        (item) => item.textContent === "Co-stars"
+        (item) => item.textContent === "Co-starred"
       ) as Element
     );
     expect(lastSave()).toEqual([{ type: "performer.costars" }]);

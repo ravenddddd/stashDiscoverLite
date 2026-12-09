@@ -116,9 +116,9 @@ describe("renderPerformers", () => {
     const content = renderTree(React.createElement(PerformersView)).container;
     const tabs = [...content.querySelectorAll(".sdl-dp-modes .sdl-dp-tab")];
     expect(tabs.map((tab) => tab.textContent)).toEqual([
-      "Subscribed",
+      "Subscribed (recent)",
       "Co-starred",
-      "Trending",
+      "Trending performers",
       "Cached",
     ]);
     (tabs[0] as HTMLButtonElement).click();

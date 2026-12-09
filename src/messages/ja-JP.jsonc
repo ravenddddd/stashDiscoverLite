@@ -34,20 +34,6 @@
   "dp.nav.search": "検索",
   "dp.nav.subscribed": "購読",
   "dp.nav.trending": "人気",
-  "dp.overview.empty.emptyList": "リストは空です",
-  "dp.overview.empty.layout": "概要は空です。設定でモジュールを追加してください。",
-  "dp.overview.empty.noCostars": "発見できる共演者がいません",
-  "dp.overview.empty.noHotPerformers": "このソースに人気の出演者はいません",
-  "dp.overview.empty.noLinked": "ライブラリの出演者がまだ stash-box ID とリンクしていません",
-  "dp.overview.empty.noNew": "直近の範囲に新作はありません",
-  "dp.overview.empty.noUnowned": "未所有の新作はありません",
-  "dp.overview.mod.costars": "共演",
-  "dp.overview.mod.hotPerformers": "人気の出演者",
-  "dp.overview.mod.latest": "最新",
-  "dp.overview.mod.recent": "購読中（最近）",
-  "dp.overview.mod.subscribed": "購読",
-  "dp.overview.mod.trending": "人気",
-  "dp.overview.more": "もっと見る →",
   "dp.pager.approximate": "合計は概算です",
   "dp.pager.cached": "{cached} 件取得済み",
   "dp.pager.confirmed": "{age}に更新",
@@ -289,6 +275,9 @@
   // Relative ages shared by the settings page and the panel.
   "sdl.general.time.justNow": "たった今",
   "sdl.general.time.never": "なし",
+  // The overview page's empty-layout note; an empty module uses the shared
+  // "nothing here yet".
+  "sdl.overview.empty.layout": "概要は空です。設定でモジュールを追加してください。",
   // The performers page: the four list tabs and the shared performer card —
   // the ribbon's word, the scene-count titles and the newest-date line.
   "sdl.performers.card.popover.cachedScenes": "キャッシュ済みシーン {n} 件",
@@ -301,8 +290,8 @@
   "sdl.performers.card.ribbon.rank": "#{rank}",
   "sdl.performers.tab.cached": "キャッシュ済み",
   "sdl.performers.tab.co": "共演",
-  "sdl.performers.tab.hot": "人気",
-  "sdl.performers.tab.local": "フォロー中",
+  "sdl.performers.tab.hot": "人気の出演者",
+  "sdl.performers.tab.local": "購読中（最近）",
   // Downloader client options: shared by the push dialog and the policy editor.
   "sdl.provider.downloader.category": "{provider} のカテゴリ",
   "sdl.provider.downloader.downloadDir": "ダウンロード先ディレクトリ",
@@ -343,8 +332,8 @@
   "sdl.settings.browsing.defaults.performer": "出演者の既定",
   "sdl.settings.browsing.defaults.scene": "シーンの既定",
   // The overview module layout editor. The module names it lists come from
-  // dp.overview.mod.* (shared with the overview page); the kind marks use
-  // Stash's own scene and performer labels.
+  // the scene and performer views' own labels (their tabs and nav); the kind
+  // marks use Stash's own scene and performer labels.
   "sdl.settings.browsing.overview.add": "モジュールを追加",
   "sdl.settings.browsing.overview.empty": "モジュールがありません：概要は空になります。",
   "sdl.settings.browsing.overview.intro": "各行が概要のモジュールです。左のグリップで並べ替えます。",

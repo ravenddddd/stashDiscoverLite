@@ -34,20 +34,6 @@
   "dp.nav.search": "搜尋",
   "dp.nav.subscribed": "訂閱",
   "dp.nav.trending": "熱門",
-  "dp.overview.empty.emptyList": "清單為空",
-  "dp.overview.empty.layout": "總覽是空的：請在設定裡新增分區。",
-  "dp.overview.empty.noCostars": "沒有可發現的共同出演演員",
-  "dp.overview.empty.noHotPerformers": "這個來源沒有熱門演員",
-  "dp.overview.empty.noLinked": "本機還沒有演員關聯 stash-box 編號",
-  "dp.overview.empty.noNew": "近期範圍內沒有新作",
-  "dp.overview.empty.noUnowned": "沒有未入庫的新短片",
-  "dp.overview.mod.costars": "共同出演",
-  "dp.overview.mod.hotPerformers": "熱門演員",
-  "dp.overview.mod.latest": "最新發布",
-  "dp.overview.mod.recent": "訂閱近期",
-  "dp.overview.mod.subscribed": "訂閱",
-  "dp.overview.mod.trending": "熱門",
-  "dp.overview.more": "更多 →",
   "dp.pager.approximate": "總數為近似值",
   "dp.pager.cached": "已抓取 {cached} 部",
   "dp.pager.confirmed": "{age}重新整理",
@@ -289,6 +275,9 @@
   // Relative ages shared by the settings page and the panel.
   "sdl.general.time.justNow": "剛剛",
   "sdl.general.time.never": "從未",
+  // The overview page's empty-layout note; an empty module uses the shared
+  // "nothing here yet".
+  "sdl.overview.empty.layout": "總覽是空的：請在設定裡新增分區。",
   // The performers page: the four list tabs and the shared performer card —
   // the ribbon's word, the scene-count titles and the newest-date line.
   "sdl.performers.card.popover.cachedScenes": "{n} 部已快取短片",
@@ -301,7 +290,7 @@
   "sdl.performers.card.ribbon.rank": "#{rank}",
   "sdl.performers.tab.cached": "已快取",
   "sdl.performers.tab.co": "共同出演",
-  "sdl.performers.tab.hot": "熱門",
+  "sdl.performers.tab.hot": "熱門演員",
   "sdl.performers.tab.local": "訂閱近期",
   // Downloader client options: shared by the push dialog and the policy editor.
   "sdl.provider.downloader.category": "{provider} 分類",
@@ -343,8 +332,8 @@
   "sdl.settings.browsing.defaults.performer": "演員預設",
   "sdl.settings.browsing.defaults.scene": "短片預設",
   // The overview module layout editor. The module names it lists come from
-  // dp.overview.mod.* (shared with the overview page); the kind marks use
-  // Stash's own scene and performer labels.
+  // the scene and performer views' own labels (their tabs and nav); the kind
+  // marks use Stash's own scene and performer labels.
   "sdl.settings.browsing.overview.add": "新增分區",
   "sdl.settings.browsing.overview.empty": "沒有分區：總覽會是空的。",
   "sdl.settings.browsing.overview.intro": "每一列是總覽的一個分區。拖曳左側把手排序。",

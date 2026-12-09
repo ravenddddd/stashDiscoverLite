@@ -13,7 +13,7 @@ import { React } from "@/ui/react";
 import { MiniPerfCard, type MiniCardOptions } from "@/ui/mini-card";
 
 /** Whether this screen points with a finger, the way native decides it. */
-export function isTouchDevice(): boolean {
+function isTouchDevice(): boolean {
   return "ontouchstart" in window || (navigator.maxTouchPoints ?? 0) > 0;
 }
 
@@ -31,7 +31,7 @@ function slidesToScroll(
  * The native front page's slick settings, ported: five / four / three / two /
  * one cards per page by window width, arrows and dots only for a fine pointer.
  */
-export function slickSettings(
+function slickSettings(
   cardCount: number,
   isTouch: boolean
 ): Record<string, unknown> {

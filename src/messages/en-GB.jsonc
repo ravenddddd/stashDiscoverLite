@@ -34,20 +34,6 @@
   "dp.nav.search": "Search",
   "dp.nav.subscribed": "Subscribed",
   "dp.nav.trending": "Trending",
-  "dp.overview.empty.emptyList": "Empty list",
-  "dp.overview.empty.layout": "The overview is empty. Add a module in the settings.",
-  "dp.overview.empty.noCostars": "No co-starred performers to discover",
-  "dp.overview.empty.noHotPerformers": "No trending performers on this source",
-  "dp.overview.empty.noLinked": "No local performers are linked to stash-box IDs yet",
-  "dp.overview.empty.noNew": "No new releases in the recent range",
-  "dp.overview.empty.noUnowned": "No unowned new scenes",
-  "dp.overview.mod.costars": "Co-stars",
-  "dp.overview.mod.hotPerformers": "Trending performers",
-  "dp.overview.mod.latest": "Latest",
-  "dp.overview.mod.recent": "Subscribed (recent)",
-  "dp.overview.mod.subscribed": "Subscribed",
-  "dp.overview.mod.trending": "Trending",
-  "dp.overview.more": "More →",
   "dp.pager.approximate": "Total is approximate",
   "dp.pager.cached": "{cached} fetched",
   "dp.pager.confirmed": "refreshed {age}",
@@ -289,6 +275,9 @@
   // Relative ages shared by the settings page and the panel.
   "sdl.general.time.justNow": "just now",
   "sdl.general.time.never": "never",
+  // The overview page's empty-layout note; an empty module uses the shared
+  // "nothing here yet".
+  "sdl.overview.empty.layout": "The overview is empty. Add a module in the settings.",
   // The performers page: the four list tabs and the shared performer card —
   // the ribbon's word, the scene-count titles and the newest-date line.
   "sdl.performers.card.popover.cachedScenes": "{n} cached scenes",
@@ -301,8 +290,8 @@
   "sdl.performers.card.ribbon.rank": "#{rank}",
   "sdl.performers.tab.cached": "Cached",
   "sdl.performers.tab.co": "Co-starred",
-  "sdl.performers.tab.hot": "Trending",
-  "sdl.performers.tab.local": "Subscribed",
+  "sdl.performers.tab.hot": "Trending performers",
+  "sdl.performers.tab.local": "Subscribed (recent)",
   // Downloader client options: shared by the push dialog and the policy editor.
   "sdl.provider.downloader.category": "{provider} category",
   "sdl.provider.downloader.downloadDir": "Download directory",
@@ -343,8 +332,8 @@
   "sdl.settings.browsing.defaults.performer": "Performer defaults",
   "sdl.settings.browsing.defaults.scene": "Scene defaults",
   // The overview module layout editor. The module names it lists come from
-  // dp.overview.mod.* (shared with the overview page); the kind marks use
-  // Stash's own scene and performer labels.
+  // the scene and performer views' own labels (their tabs and nav); the kind
+  // marks use Stash's own scene and performer labels.
   "sdl.settings.browsing.overview.add": "Add a module",
   "sdl.settings.browsing.overview.empty": "No modules: the overview will be empty.",
   "sdl.settings.browsing.overview.intro": "Each row is one module of the overview. Drag the grip to reorder.",
