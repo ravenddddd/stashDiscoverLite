@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionState } from "@/features/tab/state/session";
-import { getTabView, publishTabView } from "@/features/tab/state/tab-view";
 import {
   activateTab,
   captureTabIntent,
@@ -14,6 +13,16 @@ vi.mock("@/stores/server-store", () => ({
   whenStoreReady: () => Promise.resolve(),
   storeBridge: {},
 }));
+
+/** The read's window, as the pager and the badge read it. */
+function showCount(total: number): void {
+  sessionState.tabWindow = {
+    matched: total,
+    reach: total,
+    whole: true,
+    ended: false,
+  } as never;
+}
 
 function performerPage(): void {
   document.body.innerHTML = `
@@ -76,7 +85,7 @@ describe("injecting the tab", () => {
     // Stash's `TabTitleCounter` shows no badge at zero.
     expect(badge?.style.display).toBe("none");
 
-    publishTabView({ footer: { ...getTabView().footer, total: 12 } });
+    showCount(12);
     expect(badge?.textContent).toBe("12");
     expect(badge?.getAttribute("data-value")).toBe("12");
     expect(badge?.style.display).toBe("");
@@ -85,7 +94,7 @@ describe("injecting the tab", () => {
   it("drops the old count when navigation resets the tab", () => {
     performerPage();
     ensureTabInjected();
-    publishTabView({ footer: { ...getTabView().footer, total: 12 } });
+    showCount(12);
     const badge = document.querySelector(".sdl-nav-link .badge") as HTMLElement;
     expect(badge.textContent).toBe("12");
 
@@ -109,14 +118,12 @@ describe("injecting the tab", () => {
       }),
     ];
     sessionState.releasedOnly = false;
-    sessionState.cacheOnly = true;
 
     resetTabInjection();
 
     expect(sessionState.pageEndpoint).toBeNull();
     expect(sessionState.criteria).toEqual([]);
     expect(sessionState.releasedOnly).toBe(true);
-    expect(sessionState.cacheOnly).toBe(false);
   });
 
   it("does not add a second copy", () => {
@@ -204,16 +211,24 @@ describe("activating the tab", () => {
     ).toBe(false);
   });
 
-  it("leaves the cache criterion and its address entry behind", () => {
+  it("drops the list's address entries when leaving", () => {
     performerPage();
     ensureTabInjected();
-    sessionState.cacheOnly = true;
-    window.history.replaceState({}, "", "/performers/1?tab=discover&cached=1");
+    // The tab's page layer rides in the address: the mode marker, the page,
+    // the source and the criteria.
+    window.history.replaceState(
+      {},
+      "",
+      "/performers/1?tab=discover&p=3&endpoint=https%3A%2F%2Fb.test%2Fgraphql&c=released"
+    );
 
     deactivateTab();
 
-    expect(sessionState.cacheOnly).toBe(false);
-    expect(window.location.search).not.toContain("cached");
+    const search = window.location.search;
+    expect(search).not.toContain("tab=discover");
+    expect(search).not.toContain("p=3");
+    expect(search).not.toContain("endpoint");
+    expect(search).not.toContain("c=");
   });
 });
 

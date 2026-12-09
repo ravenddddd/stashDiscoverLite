@@ -16,6 +16,15 @@ export interface PathSource {
   hash?: string;
 }
 
+/** The entity kinds that carry a Discover tab. */
+export type EntityType = "performer" | "studio" | "tag";
+
+/** The entity an entity page names. */
+export interface EntityRef {
+  type: EntityType;
+  id: string;
+}
+
 // Anchored: the plugin's own page has a `/performer/<id>` segment too
 // (`/plugins/stashDiscoverLite/performer/...`), and an unanchored pattern
 // matched a UUID's leading digits and treated that page as a native one.
@@ -64,6 +73,22 @@ export function isTagPath(source: PathSource): boolean {
 
 export function tagIdFrom(source: PathSource): string | null {
   return matchPath(source, TAG_PATH);
+}
+
+/**
+ * The entity a page address names, or null.
+ *
+ * The kind check and its id lookup always move together; one helper keeps the
+ * tab injection, the watcher and a captured deep link from choosing the kind
+ * three different ways.
+ */
+export function entityAt(source: PathSource): EntityRef | null {
+  const performer = performerIdFrom(source);
+  if (performer) return { type: "performer", id: performer };
+  const studio = studioIdFrom(source);
+  if (studio) return { type: "studio", id: studio };
+  const tag = tagIdFrom(source);
+  return tag ? { type: "tag", id: tag } : null;
 }
 
 /** `/performers/12`, `/studios/3` or `/tags/45`; empty until the id is known. */

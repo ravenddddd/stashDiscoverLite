@@ -7,7 +7,7 @@
  * toolbar with its own state.
  */
 import { t } from "@/lib/i18n";
-import { useTabView } from "@/features/tab/state/tab-view";
+import { useTabStore } from "@/features/tab/state/session";
 import {
   Dropdown,
   DropdownItem,
@@ -36,9 +36,7 @@ import {
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 
 export function TabToolbar(props: { filterButton?: unknown }): unknown {
-  const state = useTabView((view) => view.toolbar);
-
-  if (!state.visible) return null;
+  const state = useTabStore();
 
   return (
     <FilteredToolbar

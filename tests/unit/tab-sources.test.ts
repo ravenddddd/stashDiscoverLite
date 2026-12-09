@@ -12,7 +12,9 @@ vi.mock("@/stores/decisions", () => ({ isIgnored: () => false }));
 
 import { catalogScenes, catalogStream } from "@/api/catalog";
 import {
+  confirmTabHead,
   loadTabPage,
+  sortCachedMissing,
   tabCacheOnly,
   tabCriteria,
 } from "@/features/tab/data/sources";
@@ -177,6 +179,47 @@ describe("loadTabPage and a changed entity", () => {
   });
 });
 
+describe("confirmTabHead and a changed entity", () => {
+  it("drops a head check whose entity changed in flight", async () => {
+    let resolveRead: (value: unknown) => void = () => {};
+    mockStream.mockReturnValue(
+      new Promise((resolve) => {
+        resolveRead = resolve;
+      }) as never
+    );
+    sessionState.tabWindow = null;
+
+    const check = confirmTabHead();
+    // The watcher moved to another entity while the head was being checked.
+    sessionState.loadGeneration += 1;
+    resolveRead({ ...streamPage(["old-entity"], true), refreshed: true });
+
+    expect(await check).toBe(false);
+    // The old entity's window is not written into the new entity's state.
+    expect(sessionState.tabWindow).toBeNull();
+  });
+});
+
+describe("sortCachedMissing", () => {
+  it("orders by the shared sort keys", () => {
+    sessionState.sortKey = "duration";
+    sessionState.sortDir = "DESC";
+    sessionState.cachedMissing = [
+      { endpoint: ENDPOINT, scene: { id: "a", duration: 60 } },
+      { endpoint: ENDPOINT, scene: { id: "b", duration: 3600 } },
+      { endpoint: ENDPOINT, scene: { id: "c", duration: 600 } },
+    ] as never;
+
+    sortCachedMissing();
+
+    expect(sessionState.cachedMissing.map((row) => row.scene.id)).toEqual([
+      "b",
+      "c",
+      "a",
+    ]);
+  });
+});
+
 describe("tabCriteria", () => {
   it("sends the criteria as they are, not the toolbar's scalars", () => {
     Object.assign(sessionState, {
@@ -201,7 +244,6 @@ describe("tabCriteria", () => {
       // criteria are the list's whole filter and must win.
       releasedOnly: true,
       sceneState: "normal",
-      cacheOnly: false,
       searchQuery: "",
       sortKey: "date",
       sortDir: "DESC",
@@ -233,7 +275,6 @@ describe("tabCriteria", () => {
           modifier: "INCLUDES",
         }),
       ],
-      cacheOnly: false,
       searchQuery: "alpha",
       sortKey: "date",
       sortDir: "DESC",
@@ -264,7 +305,6 @@ describe("tabCriteria", () => {
           modifier: "INCLUDES",
         }),
       ],
-      cacheOnly: true,
       searchQuery: "",
       sortKey: "date",
       sortDir: "DESC",

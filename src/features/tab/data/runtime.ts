@@ -1,17 +1,13 @@
 /**
- * The one thing the data layer cannot own by itself: repainting is the
- * renderer's job, so it is handed in instead of being imported back (which
- * would be a cycle).
+ * The one thing the data layer cannot own by itself: redrawing the pane.
+ *
+ * The store notifies React on every write; this is for a change the store
+ * cannot see (a scene's decision was written to the decisions store), which
+ * bumps the store's revision so the cards recompute their marks.
  */
+import { notifyTab } from "@/features/tab/state/session";
 
-let repaint: (() => void) | null = null;
-
-/** Registers `renderTabContent`; called once at bundle load. */
-export function setTabDataRenderer(render: () => void): void {
-  repaint = render;
-}
-
-/** Repaint the tab. A no-op until `main.ts` has wired the renderer. */
+/** Repaint the tab. */
 export function requestTabRepaint(): void {
-  repaint?.();
+  notifyTab();
 }

@@ -10,7 +10,7 @@ import { afterDecision } from "@/config/modal-behavior";
 import { t } from "@/lib/i18n";
 import { closeSceneDialog, dialogNavStep } from "@/features/dialog/controller";
 import { DECISION_EVENT } from "@/constants";
-import { renderTabContent } from "@/features/tab/ui/render";
+import { requestTabRepaint } from "@/features/tab/data/runtime";
 import { clear, kindOf, set } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
 
@@ -86,7 +86,7 @@ export function flushPendingDecisionRepaint(): void {
   const where = pendingRepaint;
   pendingRepaint = null;
   if (where === "discover") announce();
-  else if (where === "tab") renderTabContent();
+  else if (where === "tab") requestTabRepaint();
 }
 
 /**
@@ -107,23 +107,25 @@ function settleAfterDecision(): void {
   if (after === "close") closeSceneDialog();
 }
 
+type DecisionKind = "ignored" | "wanted";
+
 /**
- * The ignore toggle: add the scene to the list, or take it off.
+ * Flip one decision kind on a scene.
  *
- * The store's own write replaces the other kind, and the button reads the
- * current kind first, so one press means one direction. A failure leaves the
- * scene as it was (the store rolls its optimistic write back) and says so.
+ * The store's own write replaces the other kind, so the current kind is read
+ * first and one press means one direction. A failure leaves the scene as it
+ * was (the store rolls its optimistic write back) and says so.
  */
-export function toggleIgnoreScene(item: SceneLike): void {
+function toggleDecision(kind: DecisionKind, item: SceneLike): void {
   const endpoint = endpointOf(item);
   const scene = sceneFields(item);
   const sceneId = scene.id;
   if (!endpoint || !sceneId) return;
 
-  const wasIgnored = kindOf(endpoint, sceneId) === "ignored";
-  const write = wasIgnored
-    ? clear("ignored", endpoint, sceneId)
-    : set("ignored", endpoint, sceneId);
+  const wasKind = kindOf(endpoint, sceneId) === kind;
+  const write = wasKind
+    ? clear(kind, endpoint, sceneId)
+    : set(kind, endpoint, sceneId);
   void write.then((result) => {
     // The buttons re-read after a failure too: the store rolled the write
     // back, and they should show that rather than the click that failed.
@@ -138,42 +140,28 @@ export function toggleIgnoreScene(item: SceneLike): void {
       );
       return;
     }
-
     pendingRepaint = item._dp ? "discover" : "tab";
     settleAfterDecision();
   });
 }
 
 /**
+ * The ignore toggle: add the scene to the list, or take it off.
+ *
+ * An ignored scene drops out of every Discover list, so the repaint waits for
+ * the dialog to close (see `flushPendingDecisionRepaint`).
+ */
+export function toggleIgnoreScene(item: SceneLike): void {
+  toggleDecision("ignored", item);
+}
+
+/**
  * The "want" toggle: mark a scene for later, or take the mark off.
  *
- * Wanted and ignored are one decision per scene (the store replaces the other
- * kind), so this reads the current kind before writing and flips it. The
- * modal stays open: the mark is a bookmark, and the reader may keep looking.
+ * It settles like any other decision — the after-decision preference is the
+ * same setting for both marks — but a wanted row stays in the list, so the
+ * repaint only refreshes its mark.
  */
 export function toggleWantScene(item: SceneLike): void {
-  const endpoint = endpointOf(item);
-  const scene = sceneFields(item);
-  const sceneId = scene.id;
-  if (!endpoint || !sceneId) return;
-
-  const wasWanted = kindOf(endpoint, sceneId) === "wanted";
-  const write = wasWanted
-    ? clear("wanted", endpoint, sceneId)
-    : set("wanted", endpoint, sceneId);
-  void write.then((result) => {
-    announceDecision();
-    if (!result.ok) {
-      toast(
-        t("sdl.general.failed", {
-          subject: t("sdl.decision.save"),
-          message: pluginErrorMessage(result.error),
-        }),
-        { variant: "danger" }
-      );
-      return;
-    }
-    pendingRepaint = item._dp ? "discover" : "tab";
-    settleAfterDecision();
-  });
+  toggleDecision("wanted", item);
 }

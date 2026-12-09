@@ -29,12 +29,17 @@ vi.mock("@/features/entity/state/api", () => ({
   },
 }));
 
-vi.mock("@/features/tab/controller", () => ({
-  goToPage: vi.fn(),
-  retryLoad: vi.fn(),
-  // The restore notice re-reads the filmography once the state write lands.
-  loadMissingScenes: vi.fn(),
-}));
+vi.mock("@/features/tab/controller", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/features/tab/controller")>();
+  return {
+    ...actual,
+    goToPage: vi.fn(),
+    retryLoad: vi.fn(),
+    // The restore notice re-reads the filmography once the state write lands.
+    loadMissingScenes: vi.fn(),
+  };
+});
 
 import { TabPane } from "@/features/tab/ui/tab-pane";
 

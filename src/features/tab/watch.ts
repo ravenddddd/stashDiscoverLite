@@ -8,40 +8,16 @@
  * previous entity's state so a new performer never starts with the last one's
  * boxes or search text.
  */
-import {
-  isPerformerPath,
-  isStudioPath,
-  isTagPath,
-  performerIdFrom,
-  studioIdFrom,
-  tagIdFrom,
-} from "./route";
+import { entityAt } from "./route";
 import { invalidateTabLoads } from "./controller";
-import { type EntityType, sessionState } from "./state/session";
+import { sessionState } from "./state/session";
 import { ensureTabInjected, resetTabInjection } from "./ui/inject";
 
 let observerTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** True on a page the tab can live on: a performer, a studio or a tag. */
 function isEntityPage(): boolean {
-  return (
-    isPerformerPath(window.location) ||
-    isStudioPath(window.location) ||
-    isTagPath(window.location)
-  );
-}
-
-function entityIdNow(): string | null {
-  if (isTagPath(window.location)) return tagIdFrom(window.location);
-  return isStudioPath(window.location)
-    ? studioIdFrom(window.location)
-    : performerIdFrom(window.location);
-}
-
-function entityTypeNow(): EntityType {
-  if (isTagPath(window.location)) return "tag";
-  if (isStudioPath(window.location)) return "studio";
-  return "performer";
+  return entityAt(window.location) !== null;
 }
 
 /** Drop everything tied to the previous performer, so a new one starts clean. */
@@ -71,23 +47,22 @@ export function resetPerformerState(): void {
 }
 
 export function onUrlChange(): void {
-  if (!isEntityPage()) {
+  const entity = entityAt(window.location);
+  if (!entity) {
     resetTabInjection();
     resetPerformerState();
     return;
   }
-  const id = entityIdNow();
-  const type = entityTypeNow();
   // Stash's ids are per-table: /performers/5 and /studios/5 are different
   // entities with the same string. The type is part of the identity, or a
   // cross-type jump reuses the previous entity's read state and never loads.
   if (
-    id &&
-    (id !== sessionState.performerId || type !== sessionState.entityType)
+    entity.id !== sessionState.performerId ||
+    entity.type !== sessionState.entityType
   ) {
     resetPerformerState();
-    sessionState.performerId = id;
-    sessionState.entityType = type;
+    sessionState.performerId = entity.id;
+    sessionState.entityType = entity.type;
     resetTabInjection();
   }
   // The tab bar is often mounted a beat after the address changes.

@@ -15,27 +15,27 @@
 import { t } from "@/lib/i18n";
 import { Button, faRotate, Icon } from "@/native/stash";
 import { listNoteText } from "@/ui/list-note";
-import { useTabView } from "../state/tab-view";
+import { useTabStore } from "../state/session";
 import { refreshTab } from "../controller";
 // biome-ignore lint/correctness/noUnusedImports: JSX uses it (classic transform)
 import { React } from "@/ui/react";
 
 export function TabStatus(): unknown {
-  const state = useTabView((view) => view.footer);
-  if (!state.visible) return null;
+  const state = useTabStore();
+  const failed = !!state.refreshFailed;
   const phase = state.refreshing
     ? ("refreshing" as const)
-    : state.failed
+    : failed
       ? ("failed" as const)
       : undefined;
   return (
     <>
       {listNoteText({
-        cached: state.cached,
-        confirmedAt: state.confirmedAt,
+        cached: state.filteredCount,
+        confirmedAt: state.tabFetchedAt,
         phase,
       })}
-      {state.failed && !state.refreshing ? (
+      {failed && !state.refreshing ? (
         <Button
           size="sm"
           variant="secondary"

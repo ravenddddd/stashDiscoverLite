@@ -18,8 +18,9 @@ import {
 import {
   type EntityType,
   sessionState as _state,
+  useTabStore,
 } from "@/features/tab/state/session";
-import { subscribeTabView } from "@/features/tab/state/tab-view";
+import { missingTotal } from "@/features/tab/data/sources";
 
 import { withEndpointParam } from "@/features/tab/route";
 import {
@@ -32,15 +33,9 @@ import {
   discoverPathBase,
   discoverTabRequested,
   discoverUrl,
-  isPerformerPath,
-  isStudioPath,
-  isTagPath,
-  performerIdFrom,
+  entityAt,
   replaceUrlSilently,
-  studioIdFrom,
-  tagIdFrom,
 } from "@/features/tab/route";
-import { renderTabContent } from "./render";
 import { mountTabPane, unmountTabPane } from "./tab-pane";
 
 type WatchableNav = HTMLElement & { _sdlWatchBound?: boolean };
@@ -62,6 +57,8 @@ let previousPane: Element | null = null;
 let tabBadge: HTMLElement | null = null;
 let countTimer: ReturnType<typeof setTimeout> | null = null;
 
+const countFormat = new Intl.NumberFormat();
+
 function paintTabCount(total: number): void {
   const badge = tabBadge;
   if (!badge) return;
@@ -69,11 +66,12 @@ function paintTabCount(total: number): void {
   // attribute's user-agent rule; hide it inline.
   badge.style.display = total > 0 ? "" : "none";
   if (!(total > 0)) return;
-  badge.textContent = new Intl.NumberFormat().format(total);
+  badge.textContent = countFormat.format(total);
   badge.setAttribute("data-value", String(total));
 }
 
-subscribeTabView((state) => paintTabCount(state.footer.total));
+// The badge follows the footer's total: the same state the pane draws from.
+useTabStore.subscribe(() => paintTabCount(missingTotal()));
 
 /**
  * Reads the tab's data once the page has settled, so the badge carries its
@@ -130,17 +128,11 @@ export function captureTabIntent(rawHref?: string): TabIntent | null {
       location.href;
     const url = new URL(href);
     if (!discoverTabRequested(url.search)) return null;
-    const tag = isTagPath(url);
-    const studio = isStudioPath(url);
-    const id = tag
-      ? tagIdFrom(url)
-      : studio
-        ? studioIdFrom(url)
-        : performerIdFrom(url);
-    if (!id) return null;
+    const entity = entityAt(url);
+    if (!entity) return null;
     return {
-      kind: tag ? "tag" : studio ? "studio" : "performer",
-      id,
+      kind: entity.type,
+      id: entity.id,
       page: pageFromSearch(url.search),
       endpoint: endpointFromUrlSearch(url.search),
       criteria: criteriaFromSearch(url.search),
@@ -167,7 +159,6 @@ export function resetTabInjection(): void {
   _state.releasedOnly = true;
   _state.releasedFrozen = false;
   // The cache-only switch is page-layer too, through the criteria.
-  _state.cacheOnly = false;
   _state.includeOwned = false;
   _state.ownedFrozen = false;
   // The old number belongs to the entity we are leaving; the next page shows
@@ -187,20 +178,10 @@ export function ensureTabInjected(): void {
   // The plugin's own page renders a detail layout of its own; it is never a
   // native performer/studio/tag page, whatever its URL segment says.
   if (String(window.location.pathname || "").startsWith("/plugins/")) return;
-  const tagPage = isTagPath(window.location);
-  const studioPage = !tagPage && isStudioPath(window.location);
-  if (!isPerformerPath(window.location) && !studioPage && !tagPage) return;
-  const performerId = tagPage
-    ? tagIdFrom(window.location)
-    : studioPage
-      ? studioIdFrom(window.location)
-      : performerIdFrom(window.location);
-  if (!performerId) return;
-  const entityType: EntityType = tagPage
-    ? "tag"
-    : studioPage
-      ? "studio"
-      : "performer";
+  const entity = entityAt(window.location);
+  if (!entity) return;
+  const performerId = entity.id;
+  const entityType: EntityType = entity.type;
 
   const nav = (document.querySelector(".performer-tabs .nav-tabs") ??
     document.querySelector(".performer-page .nav-tabs") ??
@@ -306,8 +287,6 @@ export function ensureTabInjected(): void {
     );
   }
 
-  renderTabContent();
-
   // Opening the tab on a `?tab=discover` address: either it is still in the
   // live address, or it came from the deep link Stash redirected away from
   // (which is also where the page it named still lives — the redirect drops
@@ -356,10 +335,7 @@ function syncDiscoverUrl(on: boolean): void {
   const url = new URL(window.location.href);
   url.searchParams.delete("tab");
   url.searchParams.delete("p");
-  url.searchParams.delete("upcoming");
   url.searchParams.delete("endpoint");
-  url.searchParams.delete("state");
-  url.searchParams.delete("cached");
   // The criteria are the tab's page layer whole (the dialog's, the window,
   // the state and the cache scope): leaving drops them with the marker.
   url.searchParams.delete("c");
@@ -437,7 +413,6 @@ export function deactivateTab(): void {
   // The page layer belongs to the address this tab owns; leaving drops it
   // with the parameter (see syncDiscoverUrl).
   _state.pageEndpoint = null;
-  _state.cacheOnly = false;
   syncDiscoverUrl(false);
   const tabLink = document.querySelector(".sdl-nav-link");
   const pane = document.querySelector<HTMLElement>(".sdl-tab-pane");

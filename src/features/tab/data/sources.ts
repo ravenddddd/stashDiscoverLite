@@ -7,7 +7,7 @@
  * this module only drops the reader's own ignored scenes.
  */
 import { prefetchImages } from "@/lib/image-cache";
-import { shuffleRank } from "@/lib/shuffle-rank";
+import { sortItems } from "@/lib/sort-items";
 import {
   pagerFromWindow,
   type PagerWindow,
@@ -113,63 +113,30 @@ export function sceneStateSet(): ReadonlySet<string> | null {
   return named.length ? new Set(named) : null;
 }
 
-/** Re-sorts the cache by the current key and direction. */
+/**
+ * Re-sorts the cache by the current key and direction.
+ *
+ * The date key keeps `sortMissingScenes`' rule (rows with no date last in
+ * either direction); every other key is the shared `sortItems`, so the tab
+ * cannot drift from the orders the Discover lists use.
+ */
 export function sortCachedMissing(): void {
   if (_state.sortKey === "date") {
     sortMissingScenes(_state.cachedMissing, _state.sortDir);
     return;
   }
-  const asc = _state.sortDir === "ASC";
-  const turn = asc ? 1 : -1;
-  const seed = _state.sortSeed;
-  _state.cachedMissing.sort((a, b) => {
-    if (_state.sortKey === "random") {
-      return (
-        (shuffleRank(`${a.endpoint}:${String(a.scene.id ?? "")}`, seed) -
-          shuffleRank(`${b.endpoint}:${String(b.scene.id ?? "")}`, seed)) *
-        turn
-      );
-    }
-    if (_state.sortKey === "marked") {
-      const av = markedAt(a.endpoint, String(a.scene.id ?? ""));
-      const bv = markedAt(b.endpoint, String(b.scene.id ?? ""));
-      if (!av || !bv) {
-        if (!av && !bv) return 0;
-        return av ? -1 : 1;
-      }
-      return (av - bv) * turn;
-    }
-    if (_state.sortKey === "duration") {
-      return ((a.scene.duration || 0) - (b.scene.duration || 0)) * turn;
-    }
-    if (
-      _state.sortKey === "tag_count" ||
-      _state.sortKey === "performer_count"
-    ) {
-      const count = (item: EntityWorkItem): number =>
-        _state.sortKey === "tag_count"
-          ? (item.scene.tags?.length ?? 0)
-          : (item.scene.performers?.length ?? 0);
-      return (count(a) - count(b)) * turn;
-    }
-    const pick = (item: EntityWorkItem): string =>
-      _state.sortKey === "studio"
-        ? String(item.scene.studio?.name ?? "")
-        : _state.sortKey === "title"
-          ? String(item.scene.title || item.scene.code || "")
-          : String(item.scene.code ?? "");
-    const av = pick(a);
-    const bv = pick(b);
-    if (!av || !bv) {
-      if (!av && !bv) return 0;
-      return av ? -1 : 1;
-    }
-    return av.localeCompare(bv) * turn;
-  });
+  _state.cachedMissing = sortItems(_state.cachedMissing, tabSort(), (item) =>
+    markedAt(String(item.endpoint ?? ""), String(item.scene?.id ?? ""))
+  );
 }
 
-/** The selected box and the entity's ids on it, or null. */
-function target(): {
+/**
+ * The selected box and the entity's ids on it, or null.
+ *
+ * The tab's target is one entity on one source: the read, the scan actions
+ * and the picker scope all start from it.
+ */
+export function tabTarget(): {
   box: (typeof _state.queryBoxes)[number];
   stashIds: string[];
 } | null {
@@ -235,7 +202,7 @@ export async function loadTabPage(
   opts: { quick?: boolean } = {}
 ): Promise<boolean> {
   const quick = opts.quick === true;
-  const found = target();
+  const found = tabTarget();
   if (!found) return false;
   const offset = Math.max(0, (page - 1) * _state.perPage);
   const generation = _state.loadGeneration;
@@ -334,9 +301,13 @@ function applyOwned(
  */
 export async function confirmTabHead(): Promise<boolean> {
   if (_state.pageLoading) return false;
-  const found = target();
+  const found = tabTarget();
   if (!found) return false;
+  const generation = _state.loadGeneration;
   const result = await tabStream(found).read(1);
+  // The entity, the source or the list changed while the head was being
+  // checked: its window and numbers are not this tab's to write.
+  if (generation !== _state.loadGeneration) return false;
   if (!result.refreshed) return false;
   // The head moved: everything the counters say came with it.
   applyOwned(result.owned);

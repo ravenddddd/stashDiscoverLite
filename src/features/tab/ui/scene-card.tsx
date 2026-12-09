@@ -2,33 +2,36 @@
 /**
  * The tab's card list.
  *
- * The card itself is the shared `@/ui/scene-card`; this file only maps the tab
- * store's entries onto it and re-exports the grid the pane renders.
+ * The card itself is the shared `@/ui/scene-card`; this file only maps the
+ * pane's entries onto it and re-exports the grid the pane renders.
  */
-import type { CardEntry } from "@/features/tab/state/tab-view";
-import { getTabViewHandlers, useTabView } from "@/features/tab/state/tab-view";
 import { React } from "@/ui/react";
 import { SceneCardHost } from "@/ui/scene-card-host";
 import { SceneGrid as SharedSceneGrid } from "@/ui/scene-list";
+import type { SceneCardView } from "@/ui/scene-card-view";
+import { getTabHandlers } from "../state/handlers";
 
-function TabSceneCard({ entry }: { entry: CardEntry }): unknown {
+/** One row of the grid: the item the dialog sees and the view the card draws. */
+export interface TabCard {
+  key: string;
+  item: unknown;
+  view: SceneCardView;
+}
+
+function TabSceneCard({ entry }: { entry: TabCard }): unknown {
   return (
     <SceneCardHost
       view={entry.view}
       item={entry.item}
-      onOpen={(item) => getTabViewHandlers().onCard?.(item)}
+      onOpen={(item) => getTabHandlers().onCard?.(item)}
     />
   );
 }
 
-export function SceneGrid(): unknown {
-  const state = useTabView((view) => view.cards);
-
-  if (!state.visible) return null;
-
+export function SceneGrid(props: { cards: TabCard[]; zoom: number }): unknown {
   return (
-    <SharedSceneGrid zoom={state.zoom}>
-      {state.cards.map((entry) => (
+    <SharedSceneGrid zoom={props.zoom}>
+      {props.cards.map((entry) => (
         <TabSceneCard key={entry.key} entry={entry} />
       ))}
     </SharedSceneGrid>

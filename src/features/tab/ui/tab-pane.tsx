@@ -1,36 +1,53 @@
 /**
  * The whole tab pane, as one React tree.
  *
- * The renderer publishes to the state stores and this tree renders them in
- * order — toolbar, result index, one compact notice strip, grid, pager. There
- * are no fallback panels: the tab is a view over the synced catalog, so an
- * entity with nothing in it looks like native Stash with an empty result set.
- * The one page that is not a result set — an entity with no usable source — is
- * explained in a centered note instead, because an empty grid would not say
- * why.
+ * The pane renders the store directly: the controller and the data layer write
+ * the tab's state, and this tree derives the toolbar, the index, the cards and
+ * the notice from it on every change. There is no intermediate "published
+ * view" to keep in step.
+ *
+ * There are no fallback panels: the tab is a view over the synced catalog, so
+ * an entity with nothing in it looks like native Stash with an empty result
+ * set. The one page that is not a result set — an entity with no usable source
+ * — is explained in a centered note instead, because an empty grid would not
+ * say why.
  */
 import { DISCOVER_PATH } from "@/constants";
+import { currentRibbonKinds } from "@/config/card-ribbon";
+import { sceneKey } from "@/data/scenes";
 import { IgnoredNotice } from "@/features/entity/state/notice";
 import { useEntityState } from "@/features/entity/state/hooks";
+import { useSceneFilter } from "@/features/filter";
+import { filterFromPage } from "@/features/filter/host";
 import { errText } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
-import { getReactDOMClient, hasReact, React } from "@/ui/react";
-import { useSceneFilter } from "@/features/filter";
-import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
+import { kindOf } from "@/stores/decisions";
+import { buildSceneCardView } from "@/ui/scene-card-view";
+import { getReactDOMClient, hasReact, React } from "@/ui/react";
+import { SceneListView, useSceneList } from "@/ui/scene-list";
 import {
   applySceneFilter,
   goToPage,
   loadMissingScenes,
   retryLoad,
 } from "../controller";
-import { SceneListView, useSceneList } from "@/ui/scene-list";
-import { sessionState as _state } from "../state/session";
-import { useTabView } from "../state/tab-view";
+import {
+  getFilteredMissing,
+  isItemIgnored,
+  knownPageCount,
+  missingTotal,
+  sceneStateSet,
+} from "../data/sources";
+import {
+  type SessionState,
+  sessionState as _state,
+  useTabStore,
+} from "../state/session";
 import { tabListTurn } from "./list-turn";
-import { SceneGrid } from "./scene-card";
+import { SceneGrid, type TabCard } from "./scene-card";
 import { TabToolbar } from "./toolbar";
 
 /**
@@ -74,43 +91,49 @@ function SourceNotice(props: { title: string; hint: string }): unknown {
 }
 
 export function TabPane(): unknown {
+  const tab = useTabStore();
   // An ignored entity has no list to show: the state is what took its scenes
   // out of every Discover list, this tab included. Drawn first, because it
   // answers "why is this empty" before any read can.
   const entityState = useEntityState(_state.entityType, _state.performerId);
-  const notice = useTabView((view) => view.sourceNotice);
-  const hint = useTabView((view) => view.sourceNoticeHint);
-  const errorText = useTabView((view) => view.errorText);
-  const footer = useTabView((view) => view.footer);
-  // A server-paged window can come up short (the store holds only so many
-  // rows); the index's range has to end where the cards do.
-  const cardRows = useTabView((view) => view.cards.cards);
-  const cardsOnPage = cardRows.length;
-  // The dialog walks the page's cards; the items are the same rows the cards
-  // were built from.
-  const items = React.useMemo(
-    () => cardRows.map((card) => card.item),
-    [cardRows]
-  );
-  // The toolbar slice is published by the renderer; before the first pass it
-  // is not there, and the session's own source answers.
-  const sourceEndpoint = useTabView(
-    (view) => view.toolbar?.sourceEndpoint ?? _state.sourceEndpoint ?? ""
-  );
+  // The rows the current filter leaves; the grid and the dialog walk these.
+  const states = sceneStateSet();
+  const rows = getFilteredMissing(states);
+  const total = missingTotal();
+  const knownPages = knownPageCount();
+  const ribbon = currentRibbonKinds();
+  const cards: TabCard[] = rows.map((entry) => ({
+    key: sceneKey(entry),
+    item: entry,
+    view: buildSceneCardView(entry, {
+      zoom: tab.zoom,
+      // The mark follows the criterion's set, not the toolbar's one word: a
+      // two-state selection still marks its ignored rows.
+      showIgnored: states?.has("ignored") === true,
+      ignored: isItemIgnored(entry),
+      owned: entry.state === "owned",
+      decision: kindOf(
+        String(entry.endpoint ?? ""),
+        String(entry.scene?.id ?? "")
+      ),
+      ribbon,
+    }),
+  }));
+  const loading = !!tab.pageLoading || tab.viewState === "loading";
   // The scene dialog's page edges. The pane registers with the same registry
   // the Discover page's lists use (`ui/list-pager`), so the dialog no longer
   // has to know which host it was opened on. The turn reads through the
   // controller, so the shared list window takes it whole.
   const turn = tabListTurn();
   const list = useSceneList({
-    page: footer.page,
-    pages: footer.knownPages,
-    perPage: footer.perPage,
-    total: footer.total,
-    rowsOnPage: cardsOnPage,
-    jumpPages: footer.knownPages,
-    loading: footer.loading,
-    error: errorText ? errText({ message: errorText }) : null,
+    page: tab.currentPage,
+    pages: knownPages,
+    perPage: tab.perPage,
+    total,
+    rowsOnPage: rows.length,
+    jumpPages: knownPages,
+    loading,
+    error: tab.loadError ? errText({ message: tab.loadError }) : null,
     turnTo: (next) => goToPage(next),
     turn,
   });
@@ -119,22 +142,24 @@ export function TabPane(): unknown {
   // the pickers read, and how an applied filter is written back.
   const filter = filterFromPage(
     {
-      criteria: _state.criteria,
-      search: _state.searchQuery,
+      criteria: tab.criteria,
+      search: tab.searchQuery,
     },
     FilmListFilterOptions
   );
   const kit = useSceneFilter({
-    endpoint: sourceEndpoint,
+    endpoint: tab.sourceEndpoint || "",
     filter,
-    total: footer.total,
+    total,
     apply: (next) => void applySceneFilter(next),
     // The tab lists one entity's filmography: the pickers offer the studios,
     // performers and tags of those rows, the way native's do. The id has to
     // be the *box* id — `performerId` is the local one this page was opened
     // with, and a catalog row carries the source's id.
-    scope: tabScope(sourceEndpoint),
+    scope: tabScope(tab.sourceEndpoint || ""),
   });
+
+  const notice = sourceNoticeText(tab);
 
   if (entityState.state === "ignored") {
     return (
@@ -151,13 +176,14 @@ export function TabPane(): unknown {
       />
     );
   }
-  if (notice) return <SourceNotice title={notice} hint={hint} />;
+  if (notice.title)
+    return <SourceNotice title={notice.title} hint={notice.hint} />;
 
   return (
     <>
       <SceneListView
         {...list.viewProps}
-        items={items}
+        items={rows}
         toolbar={<TabToolbar filterButton={kit.button} />}
         tags={kit.tags}
         sidebar={kit.sidebar}
@@ -168,11 +194,11 @@ export function TabPane(): unknown {
         // without an owned count the read's own count is the honest reach. An
         // empty list is a fact, not an estimate.
         totalIsApproximate={
-          footer.total > 0 && (!footer.complete || footer.ownedUnreadable)
+          total > 0 && (!tab.tabStoredWhole || tab.tabOwnedFailed)
         }
         approximateTitle={t("dp.pager.approximate")}
         totalNote={
-          footer.ownedUnreadable ? (
+          tab.tabOwnedFailed ? (
             <span
               className="sdl-total-unknown"
               title={t("tab.ownedUnknown")}
@@ -183,7 +209,7 @@ export function TabPane(): unknown {
           ) : null
         }
       >
-        <SceneGrid />
+        <SceneGrid cards={cards} zoom={tab.zoom} />
       </SceneListView>
       {/* Outside the list: the shell drops its children while a read runs or
           the list is empty, and a dialog waiting on that render would open
@@ -211,6 +237,30 @@ export function mountTabPane(container: Element): void {
 export function unmountTabPane(): void {
   root?.unmount();
   root = null;
+}
+
+/**
+ * Why there is nothing to ask for.
+ *
+ * A read that finds no usable source ends in `viewState: ""`, before any page
+ * is requested; a catalogue with zero rows is `"empty"` instead and says
+ * nothing. The two blank cases are worded apart: no link at all is a fact
+ * about the entity, links that no enabled source matches is a fact about the
+ * settings.
+ */
+function sourceNoticeText(state: SessionState): {
+  title: string;
+  hint: string;
+} {
+  const none = { title: "", hint: "" };
+  if (!state.loadInitiated || state.loadError) return none;
+  if (state.viewState !== "" || state.queryBoxes.length > 0) return none;
+  return state.entityLinks > 0
+    ? {
+        title: t("tab.source.notEnabled"),
+        hint: t("tab.source.notEnabledHint"),
+      }
+    : { title: t("tab.source.noLink"), hint: t("tab.source.noLinkHint") };
 }
 
 /**

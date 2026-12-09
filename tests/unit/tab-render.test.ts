@@ -5,12 +5,8 @@ import type { StashBox } from "@/data/source-rows";
 import type { EntityWorkItem } from "@/data/entity-works";
 import { sessionState } from "@/features/tab/state/session";
 import { t } from "@/lib/i18n";
-import {
-  getTabView,
-  getTabViewHandlers,
-  setTabViewHandlers,
-} from "@/features/tab/state/tab-view";
-import { renderTabContent } from "@/features/tab/ui/render";
+import { getTabHandlers, setTabHandlers } from "@/features/tab/state/handlers";
+import { knownPageCount, missingTotal } from "@/features/tab/data/sources";
 import { TabPane } from "@/features/tab/ui/tab-pane";
 const decisionState = vi.hoisted(() => ({ ignored: new Set<string>() }));
 
@@ -146,7 +142,6 @@ beforeEach(() => {
     zoom: 1,
     searchQuery: "",
     sceneState: "normal",
-    cacheOnly: false,
     sortKey: "date",
     windowRelaxed: false,
     queryBoxes: [],
@@ -176,23 +171,17 @@ afterEach(() => {
   view = null;
 });
 
-describe("publishing", () => {
-  it("publishes the toolbar, footer and cards for content", () => {
+describe("the derived view", () => {
+  it("draws the toolbar and the cards from the store", () => {
     mountPane();
     sessionState.tabStoredWhole = true;
     sessionState.filteredCount = 2;
     sessionState.cachedMissing = [item({ id: "a" }), item({ id: "b" })];
+    renderUI(React.createElement(TabPane, null));
 
-    renderTabContent();
-
-    expect(getTabView().toolbar).toMatchObject({ visible: true });
-    expect(getTabView().footer).toMatchObject({
-      visible: true,
-      total: 2,
-      page: 1,
-    });
-    expect(getTabView().cards.visible).toBe(true);
-    expect(getTabView().cards.cards).toHaveLength(2);
+    expect(container.querySelector(".filtered-list-toolbar")).not.toBeNull();
+    expect(missingTotal()).toBe(2);
+    expect(container.querySelectorAll(".scene-card")).toHaveLength(2);
   });
 
   it("keeps the last page reachable when the source count lags", () => {
@@ -204,9 +193,7 @@ describe("publishing", () => {
     sessionState.tabWindow = windowOf(1020, 1020);
     sessionState.filteredCount = 1020;
 
-    renderTabContent();
-
-    expect(getTabView().footer.total).toBe(1020);
+    expect(missingTotal()).toBe(1020);
   });
 
   it("names the cache and the confirmation under the index", () => {
@@ -215,7 +202,6 @@ describe("publishing", () => {
     sessionState.filteredCount = 198;
     sessionState.tabFetchedAt = Date.now() - 3_600_000;
 
-    renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
     const status = container.querySelector(".sdl-toolbar-status");
@@ -229,26 +215,23 @@ describe("publishing", () => {
     sessionState.filteredCount = 198;
     sessionState.tabFetchedAt = 1_700_000_000_000;
 
-    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
 
-    expect(getTabView().footer).toMatchObject({
-      cached: 198,
-      complete: false,
-      confirmedAt: 1_700_000_000_000,
-    });
+    const status = container.querySelector(".sdl-toolbar-status");
+    expect(status?.textContent).toContain("198 fetched");
   });
 
   it("shows an empty catalog like native: 0-0 of 0, empty grid", () => {
     mountPane();
     sessionState.tabStoredWhole = true;
     sessionState.cachedMissing = [];
+    renderUI(React.createElement(TabPane, null));
 
-    renderTabContent();
-
-    expect(getTabView().toolbar.visible).toBe(true);
-    expect(getTabView().footer).toMatchObject({ visible: true, total: 0 });
-    expect(getTabView().cards).toMatchObject({ visible: true, cards: [] });
-    expect(getTabView().errorText).toBe("");
+    expect(container.querySelector(".paginationIndex")?.textContent).toContain(
+      "0-0 of 0"
+    );
+    expect(container.querySelectorAll(".scene-card")).toHaveLength(0);
+    expect(container.querySelector(".ErrorMessage")).toBeNull();
   });
 
   it("publishes the catalog-read error as a notice", () => {
@@ -256,10 +239,11 @@ describe("publishing", () => {
     sessionState.viewState = "fatal";
     sessionState.loadError = "backend unavailable";
 
-    renderTabContent();
+    renderUI(React.createElement(TabPane, null));
 
-    expect(getTabView().errorText).toBe("backend unavailable");
-    expect(getTabView().footer.visible).toBe(true);
+    expect(container.querySelector(".ErrorMessage")?.textContent).toContain(
+      "backend unavailable"
+    );
   });
 
   it("explains an entity with no stash-box link", () => {
@@ -268,10 +252,6 @@ describe("publishing", () => {
     sessionState.entityLinks = 0;
     sessionState.queryBoxes = [];
 
-    renderTabContent();
-
-    expect(getTabView().sourceNotice).toBe(t("tab.source.noLink"));
-    expect(getTabView().sourceNoticeHint).toBe(t("tab.source.noLinkHint"));
     renderUI(React.createElement(TabPane, null));
 
     const note = container.querySelector(".sdl-source-hint");
@@ -295,11 +275,7 @@ describe("publishing", () => {
     sessionState.entityLinks = 1;
     sessionState.queryBoxes = [];
 
-    renderTabContent();
     renderUI(React.createElement(TabPane, null));
-
-    expect(getTabView().sourceNotice).toBe(t("tab.source.notEnabled"));
-    expect(getTabView().sourceNoticeHint).toBe(t("tab.source.notEnabledHint"));
     // The action is the plugin's settings view, where a source is enabled.
     const action = container.querySelector(".sdl-source-hint a");
     expect(action?.getAttribute("href")).toContain(
@@ -314,10 +290,9 @@ describe("publishing", () => {
     sessionState.cachedMissing = [];
     sessionState.viewState = "empty";
     sessionState.entityLinks = 1;
+    renderUI(React.createElement(TabPane, null));
 
-    renderTabContent();
-
-    expect(getTabView().sourceNotice).toBe("");
+    expect(container.querySelector(".sdl-source-hint")).toBeNull();
   });
 });
 
@@ -326,7 +301,6 @@ describe("the pane", () => {
     mountPane();
     sessionState.tabStoredWhole = true;
     sessionState.cachedMissing = [];
-    renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
     expect(container.querySelector(".filtered-list-toolbar")).not.toBeNull();
@@ -351,9 +325,8 @@ describe("the pane", () => {
     sessionState.tabWindow = windowOf(2000, 10000);
     sessionState.filteredCount = 2000;
     sessionState.perPage = 40;
-    renderTabContent();
 
-    expect(getTabView().footer.knownPages).toBe(50);
+    expect(knownPageCount()).toBe(50);
     // A jump stops at the loaded edge; "next" still walks past it.
   });
 
@@ -361,7 +334,6 @@ describe("the pane", () => {
     mountPane();
     sessionState.tabStoredWhole = false;
     sessionState.cachedMissing = [];
-    renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
     // A source has no search, so a query reads stored rows instead of waiting
@@ -372,7 +344,6 @@ describe("the pane", () => {
     expect(input?.hasAttribute("disabled")).toBe(false);
 
     sessionState.searchQuery = "abc";
-    renderTabContent();
     renderUI(React.createElement(TabPane, null));
     // The stored-rows read is implied by the search; the box stays usable for
     // the next term.
@@ -393,7 +364,6 @@ describe("the pane", () => {
       item({ id: `s${index}` })
     );
     sessionState.pageLoading = true;
-    renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
     // Native's `PagedList` swaps its content for `LoadingIndicator`, and the
@@ -406,7 +376,6 @@ describe("the pane", () => {
 
   it("toggles released-only from the toolbar", () => {
     mountPane();
-    renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
     const toggle = container.querySelector(
@@ -421,7 +390,6 @@ describe("the pane", () => {
 
   it("toggles the library half from the toolbar", () => {
     mountPane();
-    renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
     const toggle = container.querySelector(
@@ -437,7 +405,6 @@ describe("the pane", () => {
   it("cycles the tri-state scene filter from the toolbar", () => {
     mountPane();
     sessionState.sceneState = "normal";
-    renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
     const toggle = container.querySelector(
@@ -454,7 +421,6 @@ describe("the pane", () => {
   it("hides the state button when no state filter applies", () => {
     mountPane();
     sessionState.sceneState = null;
-    renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
     expect(container.querySelector("[data-sdl-state-toggle]")).toBeNull();
@@ -464,7 +430,6 @@ describe("the pane", () => {
     mountPane();
     sessionState.viewState = "fatal";
     sessionState.loadError = "backend unavailable";
-    renderTabContent();
     renderUI(React.createElement(TabPane, null));
 
     const panel = container.querySelector(".ErrorMessage");
@@ -477,7 +442,7 @@ describe("the pane", () => {
 describe("view handlers", () => {
   it("stores and returns the DOM-side callbacks", () => {
     const onCard = vi.fn();
-    setTabViewHandlers({ onCard });
-    expect(getTabViewHandlers().onCard).toBe(onCard);
+    setTabHandlers({ onCard });
+    expect(getTabHandlers().onCard).toBe(onCard);
   });
 });

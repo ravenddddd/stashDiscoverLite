@@ -1,4 +1,6 @@
+import { create } from "zustand";
 import type { StashBox } from "@/data/source-rows";
+import type { EntityType } from "../route";
 import type { SceneStateFilter } from "@/config/scene-state";
 import type { SortKey } from "@/config/sort";
 import type { EntitySource } from "@/config/source-order";
@@ -6,31 +8,23 @@ import type { EntityWorkItem } from "@/data/entity-works";
 import type { CatalogWindow } from "@/api/catalog";
 
 /**
- * The performer/studio tab's session state.
+ * The performer/studio tab's state, and its one source of truth.
  *
- * Only what the catalog view needs: who the tab is for, what was read, and how
- * the page is being shown. Everything else that used to live here — live-query
- * bookkeeping, find/link, edit watching, import — has been removed with those
- * features.
- *
- * A field is reset when the entity changes, not when the tab re-renders — the
- * tab is re-created on navigation, and re-reading would lose the page state.
+ * The same object serves both halves: non-React code reads and writes it
+ * through `sessionState`, and every write lands in a zustand store so the
+ * React tree redraws from the same numbers instead of a copy published on
+ * every render pass. A field is reset when the entity changes, not when the
+ * tab re-renders — the tab is re-created on navigation, and re-reading would
+ * lose the page state.
  */
 
 /** The most rows one stream read asks for; the backend clamps to this. */
 export const MAX_PAGE_SIZE = 500;
 
-export type EntityType = "performer" | "studio" | "tag";
+export type { EntityType };
+
 export type SortDirection = "ASC" | "DESC";
-export type ViewState =
-  | ""
-  | "loading"
-  | "content"
-  | "empty"
-  | "net-fail"
-  | "no-box"
-  | "fatal"
-  | "no-match";
+export type ViewState = "" | "loading" | "content" | "empty" | "fatal";
 
 export interface SessionState {
   // identity
@@ -73,8 +67,6 @@ export interface SessionState {
   releasedOnly: boolean;
   /** The criteria hold a shape the released switch cannot draw. */
   releasedFrozen: boolean;
-  /** Cache-only in use (config/list-preferences). */
-  cacheOnly: boolean;
   /** The list includes scenes the library already owns. */
   includeOwned: boolean;
   /** The criteria hold a shape the owned switch cannot draw. */
@@ -117,12 +109,16 @@ export interface SessionState {
   /** That read failed: the rows stay and the status line offers the retry. */
   refreshFailed: boolean;
   tabFetchedAt: number;
-  /** Rows the ignore filter took out of the current read. */
   /** Rows the current read returned after all filters (paged mode total). */
   filteredCount: number;
+  /**
+   * Bumped when a fact outside the store changed — a scene's decision, so the
+   * cards recompute their marks. Nothing else reads it.
+   */
+  revision: number;
 }
 
-export const sessionState: SessionState = {
+const initial: SessionState = {
   performerId: null,
   entityType: "performer",
   loadGeneration: 0,
@@ -143,7 +139,6 @@ export const sessionState: SessionState = {
   sceneStateFrozen: false,
   releasedOnly: true,
   releasedFrozen: false,
-  cacheOnly: false,
   includeOwned: false,
   ownedFrozen: false,
   queryBoxes: [],
@@ -162,4 +157,29 @@ export const sessionState: SessionState = {
   refreshFailed: false,
   tabFetchedAt: 0,
   filteredCount: 0,
+  revision: 0,
 };
+
+export const useTabStore = create<SessionState>(() => ({ ...initial }));
+
+/**
+ * The state object the non-React half has always used, now a write-through
+ * view of the store: every read comes from the current state, and every write
+ * lands in it (and notifies React). Keeping this shape means the controller,
+ * the watcher and the tests did not have to learn a new access pattern when
+ * the two copies (the plain object and the published view) became one.
+ */
+export const sessionState: SessionState = new Proxy(initial, {
+  get(_target, key: string | symbol) {
+    return useTabStore.getState()[key as keyof SessionState];
+  },
+  set(_target, key: string | symbol, value) {
+    useTabStore.setState({ [key]: value } as Partial<SessionState>);
+    return true;
+  },
+});
+
+/** A repaint for a change the store cannot see (a decision was written). */
+export function notifyTab(): void {
+  useTabStore.setState((state) => ({ revision: state.revision + 1 }));
+}

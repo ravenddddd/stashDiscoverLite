@@ -33,10 +33,8 @@ import {
   toggleIgnoreScene,
   toggleWantScene,
 } from "@/features/tab/actions";
-import { setTabDataRenderer } from "./features/tab/data/runtime";
 import { ensureTabInjected } from "@/features/tab/ui/inject";
-import { renderTabContent } from "@/features/tab/ui/render";
-import { setTabViewHandlers } from "@/features/tab/state/tab-view";
+import { setTabHandlers } from "@/features/tab/state/handlers";
 import { isPerformerPath } from "./features/tab/route";
 import { isDiscoverPath } from "./features/discover/route";
 import { isMissingPython, runPluginOp } from "@/api/plugin-op";
@@ -143,14 +141,11 @@ export function installPlugin(): void {
 
   // The React pane calls back for the one thing still owned here: opening the
   // scene dialog for a card.
-  setTabViewHandlers({
+  setTabHandlers({
     onCard: (item) => {
       openSceneDialog(item as DialogItem);
     },
   });
-
-  // The data layer repaints through here; see features/tab/data/runtime.ts.
-  setTabDataRenderer(renderTabContent);
 
   setDialogDetailsHandlers({
     onPerformer: (item, performer) => {

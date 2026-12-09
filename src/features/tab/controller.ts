@@ -20,7 +20,6 @@ import {
 } from "@/features/filter/criteria";
 import {
   criteriaSeeded,
-  readSceneCriteria,
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
 import {
@@ -78,20 +77,18 @@ import {
   knownPageCount,
   loadTabPage,
   missingPageCount,
+  tabTarget,
 } from "./data/sources";
 
 /**
  * Which read is the current one.
  *
  * A load is several round trips; an entity change (or a second load, a retry
- * or a source switch) must make the older one's answer unusable. `resetPerformerState`
- * bumps this too, so leaving and returning to the same entity cannot revive a
- * read that was already in flight.
+ * or a source switch) must make the older one's answer unusable. Every read
+ * captures `loadGeneration` and checks it before writing; one counter is
+ * enough because every writer bumps the same one.
  */
-let loadSeq = 0;
-
 export function invalidateTabLoads(): void {
-  loadSeq += 1;
   _state.loadGeneration += 1;
 }
 
@@ -100,12 +97,11 @@ export async function loadMissingScenes(): Promise<void> {
   const performerId = _state.performerId;
   if (!performerId) return;
   const startType = _state.entityType;
-  const seq = ++loadSeq;
-  _state.loadGeneration += 1;
+  const generation = ++_state.loadGeneration;
   // The load may not write into a different entity's state: every write below
   // sits behind one of these checks.
   const stale = (): boolean =>
-    seq !== loadSeq ||
+    generation !== _state.loadGeneration ||
     _state.performerId !== performerId ||
     _state.entityType !== startType;
 
@@ -163,7 +159,6 @@ export async function loadMissingScenes(): Promise<void> {
       film = seedSceneCriteria(film, defaults);
       _state.criteria = film.criteriaQueryParams();
     }
-    const read = readSceneCriteria(film, defaults, true);
     // A first paint with a criterion the quick control cannot draw shows the
     // settings' default; a representable one is the list's own truth.
     const released = releasedShape(film);
@@ -179,7 +174,6 @@ export async function loadMissingScenes(): Promise<void> {
     _state.ownedFrozen = !owned.representable;
     _state.sceneState = state.representable ? state.value : defaults.sceneState;
     _state.sceneStateFrozen = !state.representable;
-    _state.cacheOnly = read.cacheOnly;
     // The address carries the criteria once they are seeded; a reload or a
     // shared link then opens the same list.
     if (_state.tabActive) syncPageUrl();
@@ -213,9 +207,7 @@ export async function loadMissingScenes(): Promise<void> {
     // different answer, and the pane words them differently.
     _state.entityLinks = Object.keys(stashIdMap).length;
     selectQueryBoxes(boxes, settings, stashIdMap);
-    const box = _state.queryBoxes[0];
-    const stashIds = box ? _state.boxStashIds[box.endpoint] : [];
-    if (!box || !stashIds?.length) {
+    if (!tabTarget()) {
       // Nothing on an enabled source carries this entity: the tab is the empty
       // grid the renderer draws for any list with no rows.
       _state.viewState = "";
@@ -291,9 +283,8 @@ export async function refreshTab(): Promise<void> {
     await loadMissingScenes();
     return;
   }
-  const seq = ++loadSeq;
-  _state.loadGeneration += 1;
-  const stale = (): boolean => seq !== loadSeq;
+  const generation = ++_state.loadGeneration;
+  const stale = (): boolean => generation !== _state.loadGeneration;
   _state.refreshing = true;
   _state.refreshFailed = false;
   requestTabRepaint();
@@ -492,23 +483,31 @@ async function queuePageRead(page: number): Promise<void> {
   requestTabRepaint();
 }
 
+/**
+ * Commit a page-layer change: the list restarts at page 1, the address says
+ * so, and that page is read. Every toolbar control that changes the list's
+ * question (filter, sort, search, source, page size) ends here, so they
+ * cannot drift on which of those steps they perform.
+ */
+async function reloadFirstPage(): Promise<void> {
+  _state.currentPage = 1;
+  syncPageUrl();
+  requestTabRepaint();
+  // `queuePageRead` records a failure itself (the notice strip's retry reads
+  // it); it does not throw.
+  await queuePageRead(1);
+  requestTabRepaint();
+}
+
 /** Change the page size, returning to the first page. */
 export async function changePerPage(newPerPage: number): Promise<void> {
   _state.perPage = Math.min(
     Math.max(1, Math.trunc(newPerPage) || 1),
     MAX_PAGE_SIZE
   );
-  _state.currentPage = 1;
-  syncPageUrl();
-  await queuePageRead(1);
-  requestTabRepaint();
+  await reloadFirstPage();
 }
 
-/**
- * The toolbar toggle: hide scenes that are not released yet (the default) or
- * include them. The read itself carries the filter, so both the paged and the
- * fully-stored modes have to be asked again.
- */
 /**
  * Fill a criterion the address does not name with the toolbar's choice.
  *
@@ -543,15 +542,6 @@ export function syncSceneStateFromCriteria(): void {
   // answer. Only an address with criteria (or the cleared marker) is the
   // reader's own, and there an absent entry is the widest answer.
   const seeded = criteriaSeeded(_state.criteria);
-  const read = readSceneCriteria(
-    film,
-    {
-      includeUpcoming: false,
-      sceneState: _state.sceneState,
-      showOwned: _state.includeOwned,
-    },
-    seeded
-  );
   // A shape the control cannot draw keeps the last value it drew (the state
   // field) and only marks itself frozen; a drawable one replaces it.
   const released = releasedShape(film);
@@ -563,7 +553,6 @@ export function syncSceneStateFromCriteria(): void {
   _state.ownedFrozen = !owned.representable;
   if (state.representable) _state.sceneState = state.value;
   _state.sceneStateFrozen = !state.representable;
-  _state.cacheOnly = read.cacheOnly;
 }
 
 /** Rewrite the list's window/state/cache criteria, keeping the dialog's. */
@@ -589,45 +578,28 @@ export async function setIncludeOwned(value: boolean): Promise<void> {
   // even when the scalar already matches, which repairs the criterion.
   if (!_state.ownedFrozen && _state.includeOwned === value) return;
   _state.ownedFrozen = false;
-  const model = setLibraryIncludeOwned(
-    filterFromPage({ criteria: _state.criteria }, FilmListFilterOptions),
-    value
-  );
-  _state.criteria = model.criteriaQueryParams();
+  writeSceneCriteria((model) => setLibraryIncludeOwned(model, value));
   _state.includeOwned = value;
-  _state.currentPage = 1;
-  syncPageUrl();
-  requestTabRepaint();
-  try {
-    await queuePageRead(1);
-  } catch (error) {
-    console.error("[SDL] library filter failed:", error);
-    _state.loadError = (error as Error | null)?.message ?? String(error);
-  }
-  requestTabRepaint();
+  await reloadFirstPage();
 }
 
+/**
+ * The toolbar's released toggle: hide scenes that are not released yet (the
+ * default) or include them.
+ *
+ * The choice is the page layer: it rewrites the `released` criterion, rides
+ * in the address, and the read that follows carries it.
+ */
 export async function setReleasedOnly(value: boolean): Promise<void> {
   // A frozen switch shows a remembered value; pressing it writes that value
   // even when the scalar already matches, which repairs the criterion.
   if (!_state.releasedFrozen && _state.releasedOnly === value) return;
   _state.releasedFrozen = false;
   _state.releasedOnly = value;
-  // The toolbar toggle is the page layer: it rewrites the `released`
-  // criterion and is forgotten with the page.
   writeSceneCriteria((model) =>
     setReleasedValues(model, value ? ["released"] : [])
   );
-  _state.currentPage = 1;
-  syncPageUrl();
-  requestTabRepaint();
-  try {
-    await queuePageRead(1);
-  } catch (error) {
-    console.error("[SDL] released-only toggle failed:", error);
-    _state.loadError = (error as Error | null)?.message ?? String(error);
-  }
-  requestTabRepaint();
+  await reloadFirstPage();
 }
 
 /**
@@ -645,16 +617,7 @@ export async function setSort(key: SortKey, dir: SortDir): Promise<void> {
   _state.sortKey = key;
   _state.sortDir = upper;
   _state.sortSeed = key === "random" ? randomSeed() : 0;
-  _state.currentPage = 1;
-  syncPageUrl();
-  requestTabRepaint();
-  try {
-    await queuePageRead(1);
-  } catch (error) {
-    console.error("[SDL] sort change failed:", error);
-    _state.loadError = (error as Error | null)?.message ?? String(error);
-  }
-  requestTabRepaint();
+  await reloadFirstPage();
 }
 
 /**
@@ -677,23 +640,9 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
   // The toolbar draws the three choices back off the criteria; a shape the
   // quick control cannot draw keeps its previous value (see the sync).
   syncSceneStateFromCriteria();
-  _state.currentPage = 1;
-  syncPageUrl();
-  requestTabRepaint();
-  try {
-    await queuePageRead(1);
-  } catch (error) {
-    console.error("[SDL] filter change failed:", error);
-    _state.loadError = (error as Error | null)?.message ?? String(error);
-  }
-  requestTabRepaint();
+  await reloadFirstPage();
 }
 
-/** The toolbar's "scan the whole filmography" action. */
-/**
- * Ask Stash to run `Scan` for this entity. The task stores the whole
- * filmography; the tab unlocks search and sort once it has finished.
- */
 /**
  * The activation path: ask whether the head still stands.
  *
@@ -715,13 +664,17 @@ export async function confirmTabHeadOnShow(): Promise<void> {
   }
 }
 
+/**
+ * Ask Stash to run `Scan` for this entity: the toolbar's "whole filmography"
+ * action. The task stores the whole filmography; search and sort then answer
+ * from the store.
+ */
 export async function scanEntity(): Promise<void> {
-  const box = _state.queryBoxes[0];
-  const stashIds = box ? _state.boxStashIds[box.endpoint] : [];
-  if (!box || !stashIds?.length) return;
+  const found = tabTarget();
+  if (!found) return;
   try {
     await runPluginTask("Scan", {
-      scope: scanScope(box.endpoint, _state.entityType, stashIds),
+      scope: scanScope(found.box.endpoint, _state.entityType, found.stashIds),
     });
     toast(t("tab.scan.started"));
   } catch (error) {
@@ -740,13 +693,12 @@ export async function scanEntity(): Promise<void> {
  * lock is answered by the backend rather than queued behind, and says so.
  */
 export async function scanLatest(): Promise<void> {
-  const box = _state.queryBoxes[0];
-  const stashIds = box ? _state.boxStashIds[box.endpoint] : [];
-  if (!box || !stashIds?.length) return;
+  const found = tabTarget();
+  if (!found) return;
   try {
     const result = await catalogLatest({
-      endpoint: box.endpoint,
-      stream: entityStream(_state.entityType, stashIds),
+      endpoint: found.box.endpoint,
+      stream: entityStream(_state.entityType, found.stashIds),
     });
     if (!result?.ok) {
       toast(t("tab.scan.locked"));
@@ -759,11 +711,7 @@ export async function scanLatest(): Promise<void> {
       })
     );
     // The head may have grown: the read that follows answers a fresh window.
-    _state.currentPage = 1;
-    syncPageUrl();
-    requestTabRepaint();
-    await queuePageRead(1);
-    requestTabRepaint();
+    await reloadFirstPage();
   } catch (error) {
     toast(String((error as Error)?.message ?? error), { variant: "danger" });
   }
@@ -786,16 +734,7 @@ export async function setSceneState(next: SceneStateFilter): Promise<void> {
   // the default: the address is the layer the click belongs to.
   _state.sceneState = next;
   writeSceneCriteria((model) => setSceneStateValues(model, [next]));
-  _state.currentPage = 1;
-  syncPageUrl();
-  requestTabRepaint();
-  try {
-    await queuePageRead(1);
-  } catch (error) {
-    console.error("[SDL] scene filter failed:", error);
-    _state.loadError = (error as Error | null)?.message ?? String(error);
-  }
-  requestTabRepaint();
+  await reloadFirstPage();
 }
 
 /** Re-read the catalog (the notice strip's retry, a refresh). */
@@ -821,16 +760,7 @@ export async function setSearchQuery(query: string): Promise<void> {
   const next = String(query ?? "").trim();
   if (_state.searchQuery === next) return;
   _state.searchQuery = next;
-  _state.currentPage = 1;
-  syncPageUrl();
-  requestTabRepaint();
-  try {
-    await queuePageRead(1);
-  } catch (error) {
-    console.error("[SDL] search failed:", error);
-    _state.loadError = (error as Error | null)?.message ?? String(error);
-  }
-  requestTabRepaint();
+  await reloadFirstPage();
 }
 
 /** Card size is a reading preference; it never re-queries. */
