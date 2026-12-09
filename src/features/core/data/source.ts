@@ -2,9 +2,9 @@
  * Which source the page reads, and the local library lookups it needs.
  *
  * The source is the first enabled entry of the settings' ordered list
- * (`config/source-order.ts`). The local queries are memoised for the session:
- * a refresh or a save invalidates them, because the ownership map is exactly
- * what a save changes.
+ * (`config/source-order.ts`). The local queries are memoised for the session;
+ * a manual refresh drops them, because a library change is invisible to the
+ * plugin and that is exactly what the reader is asking to see.
  */
 import type { BoxLike } from "@/data/source-rows";
 import { hostWithPort } from "@/lib/box-url";
@@ -68,7 +68,7 @@ interface LocalMemo {
 
 let memo: LocalMemo = { linked: {} };
 
-/** A save changes the library's links: the next read asks again. */
+/** The links may have moved: the next read asks Stash again. */
 export function invalidateLocalMemos(): void {
   memo = { linked: {} };
 }

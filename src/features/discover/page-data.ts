@@ -37,6 +37,7 @@ import {
   toNum,
 } from "@/features/core/state";
 import type { DatasetOptions } from "@/features/core/data/base";
+import { invalidateLocalMemos } from "@/features/core/data/source";
 import { overviewDataKeys } from "@/config/overview-layout";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { OVERVIEW_LIMIT } from "@/config/overview-layout";
@@ -348,7 +349,7 @@ export function restartDataset(key: string): Promise<void> {
     .then(() => undefined);
 }
 
-/** The retry beside a failed background refresh, and the sweep after `Sync`. */
+/** The sweep after `Sync`, and the loop behind `refreshDataset`. */
 export function refreshDatasets(keys: string[]): void {
   for (const key of keys) {
     if (!DATASETS[key]) continue;
@@ -357,7 +358,17 @@ export function refreshDatasets(keys: string[]): void {
   }
 }
 
+/**
+ * The retry beside a failed background refresh: the reader asked for a fresh
+ * read.
+ *
+ * A manual refresh is also the one signal that the library may have moved —
+ * a performer's stash ids are edited or imported in Stash, not through this
+ * plugin — so it drops the session's local-link memo first. The read that
+ * follows re-asks Stash once; every other reader shares that answer.
+ */
 export function refreshDataset(key: string): void {
+  invalidateLocalMemos();
   refreshDatasets([key]);
 }
 
