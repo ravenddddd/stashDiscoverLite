@@ -61,6 +61,29 @@ def _view_reach(servable, whole, cap, matched):
     return max(cap, matched)
 
 
+def entity_allowance(held, pages, total, max_pages, page_size):
+    """Rows an on-demand entity walk can still serve.
+
+    The walk adds source pages, so its budget is the rows held plus the pages
+    the source still has — not the stream's storage ceiling. Once the stored
+    pages cover the source's total, nothing is left to add even when that
+    total is larger than the rows stored (duplicate or overlapping ids make
+    it so); promising the storage ceiling there sent the pager to pages the
+    walk answered empty, and the read's `ended` then collapsed the whole
+    list's reach to the rows on hand.
+    """
+    page_size = max(1, int(page_size or 1))
+    held = _int(held)
+    pages = _int(pages)
+    total = _int(total)
+    if total > 0:
+        source_pages = (total + page_size - 1) // page_size
+        remaining = max(0, min(int(max_pages), source_pages) - pages)
+        return min(total, held + remaining * page_size)
+    remaining = max(0, int(max_pages) - pages)
+    return held + remaining * page_size
+
+
 def window(
     *,
     kind,

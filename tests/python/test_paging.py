@@ -8,7 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.services.paging import window  # noqa: E402
+from backend.services.paging import entity_allowance, window  # noqa: E402
 
 
 def entity(**over):
@@ -125,6 +125,22 @@ class ViewWindowTest(unittest.TestCase):
     def test_the_cap_never_exceeds_the_source_count(self):
         result = view(total=150, stored=100, count=60, cap=150)
         self.assertEqual(result["reach"], 150)
+
+
+class EntityAllowanceTest(unittest.TestCase):
+    def test_a_fully_walked_list_has_no_page_left_to_add(self):
+        # Seven stored pages cover the source's 613 rows; the 323 linked rows
+        # are all the list can serve (overlapping ids inflate the count).
+        self.assertEqual(entity_allowance(323, 7, 613, 20, 100), 323)
+
+    def test_a_partial_list_may_still_add_its_remaining_source_pages(self):
+        self.assertEqual(entity_allowance(323, 4, 613, 20, 100), 613)
+
+    def test_the_storage_ceiling_caps_an_unknown_length(self):
+        self.assertEqual(entity_allowance(50, 0, 0, 20, 100), 2050)
+
+    def test_pages_past_the_source_still_hold_their_rows(self):
+        self.assertEqual(entity_allowance(323, 9, 613, 20, 100), 323)
 
 
 class TrendWindowTest(unittest.TestCase):

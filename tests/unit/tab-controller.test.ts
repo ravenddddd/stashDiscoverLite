@@ -205,7 +205,10 @@ describe("seeding the window and the state", () => {
     // seed the saved answers back over it (see `scene-criteria`).
     expect(sessionState.criteria).toEqual([""]);
     expect(sessionState.releasedOnly).toBe(false);
-    expect(sessionState.sceneState).toBeNull();
+    // The cleared list shows every state; the one-value control cannot draw
+    // that, so it freezes on the last state it drew.
+    expect(sessionState.sceneState).toBe("wanted");
+    expect(sessionState.sceneStateFrozen).toBe(true);
     expect(sessionState.includeOwned).toBe(true);
   });
 

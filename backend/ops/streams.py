@@ -107,6 +107,20 @@ def _fetch_page(conn, box, endpoint, kind, target_ids, page, plugin_dir=""):
     return len(scenes), int(result.get("count") or 0), overlap, ids
 
 
+def _observed_total(page, count, pages, reported, total):
+    """The source's count, capped by the rows its pages actually served.
+
+    A source can report more rows than its query serves — a count taken
+    before a filter it applies, or overlapping ids. Once a page comes back
+    short or empty, the rows observed are the list's real extent; keeping the
+    larger count promises pages the walk answers empty, and one such read
+    then collapses the pager's reach until a refresh rebuilds it.
+    """
+    observed = ((page - 1) * PAGE + count) if count else pages * PAGE
+    known = reported or total
+    return min(known, observed) if known > 0 else observed
+
+
 def walk(conn, box, endpoint, kind, target_ids, first, last, pause=READ_PAUSE,
          on_page=None, plugin_dir=""):
     """Fetch pages `first..last`; stop early on a short page.
@@ -131,12 +145,14 @@ def walk(conn, box, endpoint, kind, target_ids, first, last, pause=READ_PAUSE,
             first_id = ids[0]
         last_rows = count
         if count == 0:
+            total = _observed_total(page, 0, pages, reported, total)
             break
         pages = page
         total = reported or total
         if on_page is not None:
             on_page(page, total)
         if count < PAGE:
+            total = _observed_total(page, count, pages, reported, total)
             break
     return pages, total, last_rows, first_id
 
@@ -164,6 +180,7 @@ def _walk_head(conn, box, endpoint, kind, target_ids, budget, pause,
         if page == 1 and ids:
             first_id = ids[0]
         if count == 0:
+            total = _observed_total(page, 0, pages, reported, total)
             break
         pages = page
         total = reported or total
@@ -173,6 +190,7 @@ def _walk_head(conn, box, endpoint, kind, target_ids, budget, pause,
         elif overlap >= count:
             break
         if count < PAGE:
+            total = _observed_total(page, count, pages, reported, total)
             break
     return pages, total, first_id
 
@@ -531,15 +549,19 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                 plugin_dir=plugin_dir or "",
             )
             budget -= 1
-            if last_rows == 0:
-                # The source has no row here: the list really ends above it.
-                ended = True
-                break
             if pages > state["pages"]:
                 streams.save(
                     conn, endpoint, key, pages=pages,
                     total=total or state["total"],
                 )
+            elif total and total != int(state.get("total") or 0):
+                # The walk learned the list's real extent without adding a
+                # page above it (an empty page): keep that total.
+                streams.save(conn, endpoint, key, total=total)
+            if last_rows == 0:
+                # The source has no row here: the list really ends above it.
+                ended = True
+                break
             if last_rows < PAGE:
                 ended = True
                 break
@@ -585,6 +607,8 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                     conn, endpoint, key, pages=pages,
                     total=total or current.get("total"),
                 )
+            elif total and total != int(current.get("total") or 0):
+                streams.save(conn, endpoint, key, total=total)
             budget -= 1
             if last_rows == 0 or last_rows < PAGE:
                 ended = True
@@ -688,13 +712,13 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # reader to empty ones.
     reach = None
     if kind.startswith("entity:"):
-        held = int(rows or 0)
-        remaining = max(
-            0, streams.max_pages(key) - int(state.get("pages") or 0)
+        reach = paging.entity_allowance(
+            int(rows or 0),
+            int(state.get("pages") or 0),
+            int(state.get("total") or 0),
+            streams.max_pages(key),
+            PAGE,
         )
-        allowance = held + remaining * PAGE
-        known_total = int(state.get("total") or 0)
-        reach = min(known_total, allowance) if known_total > 0 else allowance
     # The two numbers the pager draws, in the one place both lists agree on.
     # `total` and `stored` stay for the surfaces that have not moved to the
     # window yet; the window is what they should consume.

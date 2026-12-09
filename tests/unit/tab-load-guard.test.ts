@@ -182,7 +182,10 @@ describe("loadMissingScenes", () => {
 
     expect(sessionState.criteria).toEqual([""]);
     expect(sessionState.releasedOnly).toBe(false);
-    expect(sessionState.sceneState).toBeNull();
+    // Every state is not a shape the one-value control can draw: it freezes
+    // on the saved default instead of disappearing.
+    expect(sessionState.sceneState).toBe("normal");
+    expect(sessionState.sceneStateFrozen).toBe(true);
     expect(sessionState.includeOwned).toBe(true);
   });
 });

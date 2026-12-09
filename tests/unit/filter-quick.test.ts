@@ -31,14 +31,19 @@ function performerModel(): ListFilterModel {
 
 describe("the quick controls' shapes", () => {
   it("draws exactly one scene state", () => {
+    // A seeded list with no criterion shows every state: the control cannot
+    // draw that as one value, so it freezes on the saved default.
     expect(sceneStateShape(sceneModel(), "normal", true)).toEqual({
-      value: null,
-      representable: true,
+      value: "normal",
+      representable: false,
     });
     expect(sceneStateShape(sceneModel(), "normal", false)).toEqual({
       value: "normal",
       representable: true,
     });
+    expect(
+      sceneStateShape(setSceneStateValues(sceneModel(), []), "normal", true)
+    ).toEqual({ value: "normal", representable: false });
     expect(
       sceneStateShape(
         setSceneStateValues(sceneModel(), ["wanted"]),

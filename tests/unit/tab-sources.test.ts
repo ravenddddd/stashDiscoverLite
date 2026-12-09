@@ -73,6 +73,7 @@ beforeEach(() => {
     cachedMissing: [],
     tabWindow: null,
     tabStoredWhole: false,
+    tabWindowKey: "",
     queryBoxes: [{ endpoint: ENDPOINT, name: "StashDB", apiKey: "" }],
     boxStashIds: { [ENDPOINT]: ["p1"] },
   });
@@ -111,6 +112,48 @@ describe("loadTabPage", () => {
     // The store pages it; nothing is held whole in memory.
     expect(mockStream).toHaveBeenCalled();
     expect(sessionState.cachedMissing).toHaveLength(2);
+  });
+
+  it("a stored turn keeps the window and completeness it cannot question", async () => {
+    // One fresh read stores the window and the whole fact; the next turn is a
+    // quick read by construction, so it must not replace either.
+    mockStream.mockResolvedValue(streamPage(["s41", "s42"], true) as never);
+    await loadTabPage(1);
+    const window = sessionState.tabWindow;
+    expect(sessionState.tabStoredWhole).toBe(true);
+
+    mockStream.mockClear();
+    mockStream.mockResolvedValue(streamPage(["s41", "s42"], false) as never);
+    await loadTabPage(2);
+
+    expect(mockStream).toHaveBeenCalledWith(
+      expect.objectContaining({ quick: true })
+    );
+    expect(sessionState.tabWindow).toEqual(window);
+    expect(sessionState.tabStoredWhole).toBe(true);
+  });
+
+  it("does not carry a stored window across a filter change", async () => {
+    mockStream.mockResolvedValue(streamPage(["s41", "s42"], true) as never);
+    await loadTabPage(1);
+    expect(sessionState.tabStoredWhole).toBe(true);
+
+    // Another criterion is another list: its window is a fresh read's to
+    // answer, not the previous list's to keep.
+    sessionState.criteria = [
+      JSON.stringify({
+        type: "scene_state",
+        value: ["wanted"],
+        modifier: "INCLUDES",
+      }),
+    ];
+    mockStream.mockClear();
+    mockStream.mockResolvedValue(streamPage(["s1"], true) as never);
+    await loadTabPage(1);
+
+    expect(mockStream).toHaveBeenCalledWith(
+      expect.objectContaining({ quick: false })
+    );
   });
 });
 

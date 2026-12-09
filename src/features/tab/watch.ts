@@ -63,6 +63,7 @@ export function resetPerformerState(): void {
   // that paints it would show the old number on the new page (the badge and
   // the index both read it).
   sessionState.tabWindow = null;
+  sessionState.tabWindowKey = "";
   sessionState.tabOwnedFailed = false;
   sessionState.tabStoredWhole = false;
   sessionState.tabFetchedAt = 0;

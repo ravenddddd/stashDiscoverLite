@@ -118,6 +118,7 @@ export async function loadMissingScenes(): Promise<void> {
   // The window belongs to the read that answered it; a new read starts from
   // the reach it returns.
   _state.tabWindow = null;
+  _state.tabWindowKey = "";
   _state.tabOwnedFailed = false;
   _state.tabStoredWhole = false;
   _state.entityLinks = 0;

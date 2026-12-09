@@ -180,6 +180,28 @@ function target(): {
   return { box, stashIds };
 }
 
+/**
+ * The read the window answers: source, entity, page size, order, search and
+ * criteria. A change here is a different list, and its window is a new read's
+ * to answer — not one a stored page turn may carry over.
+ */
+function windowKey(found: {
+  box: (typeof _state.queryBoxes)[number];
+  stashIds: string[];
+}): string {
+  return [
+    found.box.endpoint,
+    [...found.stashIds].sort().join(","),
+    _state.perPage,
+    _state.sortKey,
+    _state.sortDir,
+    String(_state.sortSeed),
+    _state.searchQuery || "",
+    includeOwnedForRead() ? "owned" : "missing",
+    JSON.stringify(tabCriteria()),
+  ].join("|");
+}
+
 /** The tab's stream source, with the session's current read options. */
 function tabStream(found: {
   box: (typeof _state.queryBoxes)[number];
@@ -219,15 +241,19 @@ export async function loadTabPage(
   const generation = _state.loadGeneration;
   // A turn inside a window whose pages are all stored is a store read: the
   // mirrors and the head walk buy nothing a page the reader has not reached
-  // needs. The activation's head check is what keeps the fact fresh.
-  const storedTurn = !quick && _state.tabStoredWhole;
+  // needs. The activation's head check is what keeps the fact fresh. The
+  // window only answers for the list that produced it, so a changed filter,
+  // order or source reads fresh.
+  const key = windowKey(found);
+  const storedTurn =
+    !quick && _state.tabStoredWhole && _state.tabWindowKey === key;
   const result = await tabStream(found).read(page, {
     quick: quick || storedTurn,
   });
   // The entity or source changed while this read was in flight: its rows
   // belong to the old tab and must not be painted into the new one.
   if (generation !== _state.loadGeneration) return false;
-  applyPage(result, quick);
+  applyPage(result, quick, storedTurn, key);
   // A page past the rows this list holds: go back to the page that had them
   // and stop offering this one — but only when the source said the list ends
   // there. A page can also come back empty because the local filters (owned
@@ -250,16 +276,27 @@ export async function loadTabPage(
   return true;
 }
 
-function applyPage(result: EntityWorksPage, quick = false): void {
+function applyPage(
+  result: EntityWorksPage,
+  quick = false,
+  storedTurn = false,
+  key = ""
+): void {
   _state.cachedMissing = result.items;
-  // The window is the pager's numbers now. The quick paint does not vouch for
-  // the reach — the fresh read that follows replaces it — so it only seeds a
-  // window when there is none yet.
-  if (!quick || !_state.tabWindow) {
-    _state.tabWindow = result.window ?? null;
+  // A stored turn answers rows only: the read is quick by construction, so
+  // its window says nothing about the list's reach or completeness and both
+  // stay as the last fresh read left them.
+  if (!storedTurn) {
+    // The window is the pager's numbers now. The quick paint does not vouch
+    // for the reach — the fresh read that follows replaces it — so it only
+    // seeds a window when there is none yet.
+    if (!quick || !_state.tabWindow) {
+      _state.tabWindow = result.window ?? null;
+      _state.tabWindowKey = key;
+    }
+    // The quick paint never claims completeness; the fresh read decides it.
+    _state.tabStoredWhole = (result.window?.whole ?? false) && !quick;
   }
-  // The quick paint never claims completeness; the fresh read decides it.
-  _state.tabStoredWhole = (result.window?.whole ?? false) && !quick;
   _state.tabFetchedAt = result.fetchedAt;
   // The status line's count: the rows this read answered for, which is what
   // the filter and the pager above it describe.
@@ -304,6 +341,7 @@ export async function confirmTabHead(): Promise<boolean> {
   // The head moved: everything the counters say came with it.
   applyOwned(result.owned);
   _state.tabWindow = result.window ?? _state.tabWindow;
+  _state.tabWindowKey = windowKey(found);
   _state.tabFetchedAt = result.fetchedAt;
   _state.tabStoredWhole = result.window?.whole ?? false;
   _state.filteredCount = result.count;

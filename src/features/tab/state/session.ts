@@ -105,6 +105,8 @@ export interface SessionState {
   tabOwnedFailed: boolean;
   /** The stored pages cover the source's list (a fact, not a mode). */
   tabStoredWhole: boolean;
+  /** The read the window above answered: a filter change is a new list. */
+  tabWindowKey: string;
   /** A page read (or the whole-list read behind one) is in flight. */
   pageLoading: boolean;
   /**
@@ -154,6 +156,7 @@ export const sessionState: SessionState = {
   tabWindow: null,
   tabOwnedFailed: false,
   tabStoredWhole: false,
+  tabWindowKey: "",
   pageLoading: false,
   refreshing: false,
   refreshFailed: false,

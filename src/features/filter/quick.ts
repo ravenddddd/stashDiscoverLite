@@ -84,13 +84,15 @@ export function sceneStateShape(
   const shape = criterionShape(model, "scene_state");
   const values = shape.values;
   const known = values.every((value) => SCENE_STATES.has(value));
-  // No criterion is "every state": a list that has been seeded (or cleared)
-  // shows no state button; before that, the saved default is what it opens on.
+  // No criterion is "every state", a shape the one-value control cannot
+  // draw: on a seeded (or cleared) list it freezes on the last state it drew
+  // — the saved default before any press — instead of disappearing. A list
+  // that has not been seeded yet opens on the saved default as usual.
   if (!shape.present) {
-    return { value: seeded ? null : fallback, representable: true };
+    return { value: fallback, representable: !seeded };
   }
-  // An empty criterion is a cleared list: no filter, no button.
-  if (!values.length) return { value: null, representable: true };
+  // An empty criterion is a cleared list: no filter, so the control freezes.
+  if (!values.length) return { value: fallback, representable: false };
   const representable = shape.includes && known && values.length === 1;
   const value = (values[0] as SceneStateFilter | undefined) ?? fallback;
   return { value, representable };

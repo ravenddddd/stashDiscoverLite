@@ -66,8 +66,10 @@ class ConfigStash:
 class FakeSource:
     """Pages of a fixed list, newest first, with a date per page."""
 
-    def __init__(self, total=250, dates=None, performers=None):
+    def __init__(self, total=250, dates=None, performers=None, reported=None):
         self.total = total
+        # A source whose count field is larger than the rows it serves.
+        self.reported = reported
         self.dates = dates or {}
         # `performers(index)` -> box performer ids for that scene.
         self.performers = performers or (lambda index: [])
@@ -93,6 +95,8 @@ class FakeSource:
         return {"count": self.count_now(), "scenes": scenes[start:start + 100]}
 
     def count_now(self):
+        if self.reported is not None:
+            return self.reported
         return self.total + len(self.head)
 
     def count(self, box, query, timeout=None):
@@ -1256,6 +1260,27 @@ class StreamTest(unittest.TestCase):
 
         self.assertNotEqual(source.calls, [])
         self.assertEqual(len(result["scenes"]), 40)
+
+    def test_a_count_larger_than_the_pages_does_not_survive_the_walk(self):
+        key = "entity:performer:p1"
+        source = FakeSource(
+            total=323, reported=598, performers=lambda index: ["p1"]
+        )
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 0, "limit": 40},
+            source,
+        )
+        # Page one only knows what the source's count field says.
+        self.assertEqual(self.state(key)["total"], 598)
+
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 320, "limit": 40},
+            source,
+        )
+        # The walk's short page is the list's real extent. Keeping the larger
+        # count is what made a deep page read collapse the pager's reach.
+        self.assertEqual(self.state(key)["total"], 323)
+        self.assertEqual(self.state(key)["pages"], 4)
 
     def test_an_entity_read_reports_what_the_store_can_serve(self):
         key = "entity:performer:p1"
