@@ -24,6 +24,7 @@ from ..services import capabilities, queries, scrapers, sources
 from ..services import subscriptions as subscriptions_service
 from ..store import catalog, db, images, streams, sync_state, sync_summary
 from . import entities, owned
+from . import streams as stream_ops
 
 PAGE = queries.PER_PAGE
 DEFAULT_RECENT_DAYS = 30
@@ -70,6 +71,7 @@ def _walk_window(conn, box, endpoint, kind, ids, plugin_dir="", since=None,
     pages = 0
     upserted = 0
     expected = 0
+    top = ""
     while True:
         page = pages + 1
         if page > 1:
@@ -86,6 +88,12 @@ def _walk_window(conn, box, endpoint, kind, ids, plugin_dir="", since=None,
         )
         scenes = result.get("scenes") or []
         rows = queries.catalog_rows(result)
+        if page == 1:
+            top = max(
+                (str(row.get("updated") or "") for row in rows),
+                key=lambda text: stream_ops.source_time(text) or 0.0,
+                default="",
+            )
         written = catalog.upsert(conn, {
             "endpoint": endpoint,
             "scenes": rows,
@@ -100,7 +108,21 @@ def _walk_window(conn, box, endpoint, kind, ids, plugin_dir="", since=None,
             on_progress(min(page * PAGE / float(expected), 0.99))
         if len(scenes) < PAGE:
             break
-    return pages, upserted
+    return pages, upserted, top
+
+
+def _group_hold(conn, key):
+    """A subscription group's stored watermark, when it has one.
+
+    The value is a small JSON object beside the group's clock: `baseline`
+    says the recent window was filled once, `wm` is the newest source update
+    that pass saw. An absent or unreadable value means "no baseline yet".
+    """
+    try:
+        data = json.loads(sync_state.value(conn, key) or "{}")
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def _flag(ctx, key):
@@ -233,13 +255,48 @@ def sync(conn, ctx):
         # only reread the same rows. A failed walk writes nothing and leaves
         # the due clock where it was; a short failure backoff keeps page
         # opens from retrying it at once.
+        hold = _group_hold(conn, key)
         try:
-            group_pages, group_rows = _walk_window(
-                conn, box, endpoint, kind, ids,
-                ctx.plugin_dir,
-                since=cutoff,
-                on_progress=report,
-            )
+            if hold.get("baseline") and hold.get("wm"):
+                # The recent window is filled; from here the group follows
+                # the source's changes, so a quiet day costs one page.
+                group_pages, wm, group_rows, _top, _total = (
+                    stream_ops.delta_pages(
+                        conn,
+                        box,
+                        endpoint,
+                        "entity:" + kind,
+                        ids,
+                        str(hold["wm"]),
+                        cutoff=cutoff,
+                        plugin_dir=ctx.plugin_dir,
+                    )
+                )
+                sync_state.set_value(
+                    conn,
+                    key,
+                    json.dumps(
+                        {"baseline": True, "wm": wm}, ensure_ascii=False
+                    ),
+                )
+            else:
+                group_pages, group_rows, top = _walk_window(
+                    conn, box, endpoint, kind, ids,
+                    ctx.plugin_dir,
+                    since=cutoff,
+                    on_progress=report,
+                )
+                if top:
+                    sync_state.set_value(
+                        conn,
+                        key,
+                        json.dumps(
+                            {"baseline": True, "wm": top},
+                            ensure_ascii=False,
+                        ),
+                    )
+                else:
+                    sync_state.mark(conn, key)
         except Exception as error:  # noqa: BLE001 - one group, not the pass
             log.warn(
                 "Sync: {} {} failed: {}".format(kind, endpoint, error)
@@ -248,7 +305,6 @@ def sync(conn, ctx):
         else:
             pages += group_pages
             upserted += group_rows
-            sync_state.mark(conn, key)
             sync_state.clear_failed(conn, failure_key)
             ran += 1
         # A failed group still counts as visited, so the bar moves on.
@@ -358,12 +414,19 @@ def scan(conn, ctx):
         box = boxes.get(endpoint)
         if box is None:
             continue
-        count = box_service.scene_count(
+        # The first page of the change list answers the count and the
+        # watermark's starting point in one request: the newest source time
+        # before this walk begins. Edits during the walk are newer than it,
+        # so the delta that follows the scan cannot miss them.
+        probe = box_service.scene_page(
             box,
             queries.scene_input(
-                "entity:" + kind, 1, 1, ids=target_ids
+                "entity:" + kind, 1, 1, ids=target_ids, sort="UPDATED_AT"
             ),
         )
+        count = int(probe.get("count") or 0)
+        probe_scenes = probe.get("scenes") or []
+        baseline_at = str((probe_scenes[0] or {}).get("updated") or "")
         pages_total = max(1, int(math.ceil(count / float(PAGE))))
         total_pages += pages_total
         key = streams.entity_key(kind, target_ids)
@@ -378,6 +441,8 @@ def scan(conn, ctx):
             )
         )
         head_first = ""
+        seen_ids = set()
+        saw_end = False
         for page in range(start, pages_total + 1):
             streams.lock(conn, endpoint, key)
             result = box_service.scene_page(
@@ -391,6 +456,7 @@ def scan(conn, ctx):
                 head_first = (
                     str((rows[0] or {}).get("id") or "") if rows else ""
                 )
+            seen_ids.update(str(row.get("id") or "") for row in rows)
             catalog.upsert(conn, {
                 "endpoint": endpoint,
                 "scenes": rows,
@@ -407,11 +473,34 @@ def scan(conn, ctx):
             progress.progress(min(done_pages / float(total_pages), 0.99))
             if len(result.get("scenes") or []) < PAGE:
                 streams.save(conn, endpoint, key, pages=pages_total, total=count)
+                saw_end = True
                 break
             time.sleep(SCAN_PAUSE)
+        # A link the source no longer returns is a deleted scene or a removed
+        # association. Only a walk that reached the end of the list may say so
+        # (a short page, or the count's rows all seen); a count that lies low
+        # must not turn into "everything past it is stale".
+        if saw_end or (count > 0 and len(seen_ids) >= count):
+            removed = catalog.prune_links(
+                conn, endpoint, kind, target_ids, seen_ids
+            )
+            if removed:
+                log.info(
+                    "Scan: pruned {} stale links for {}".format(removed, kind)
+                )
         # A full walk reads the head too, so the 12-hour clock is confirmed by
-        # it: the byline's "refreshed … ago" is true again.
-        streams.save(conn, endpoint, key, fetched_at=db.now_ms())
+        # it: the byline's "refreshed … ago" is true again. The pass also
+        # fixes the watermark: it started at `baseline_at`, so every edit made
+        # while the pages were read is newer than the watermark and will be
+        # picked up by the next delta.
+        streams.save(
+            conn,
+            endpoint,
+            key,
+            fetched_at=db.now_ms(),
+            baseline_at=baseline_at or None,
+            watermark=baseline_at or None,
+        )
 
     # A full walk rewrites large parts of the catalog; refresh the planner's
     # row counts once, the way the Sync pass does.

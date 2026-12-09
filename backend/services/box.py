@@ -42,6 +42,7 @@ PERFORMER_FIELDS = (
 # it, the inline selection is the path every source understands.
 SCENE_FIELDS = (
     "id title code details release_date production_date director duration "
+    "updated "
     "urls { url site { name icon category { name sort_order } } } "
     "studio { id name images { url } } "
     "performers { as performer { " + PERFORMER_FIELDS + " } } "

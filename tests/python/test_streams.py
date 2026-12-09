@@ -32,11 +32,16 @@ BOXES = [{"endpoint": ENDPOINT, "api_key": "k"}]
 def make_scene(index, date=None):
     # Newest first, like the source's own DATE sort: the catalog read orders by
     # release date, so a fixture whose dates do not fall with the index would
-    # make "page 1" and "the newest rows" two different sets.
+    # make "page 1" and "the newest rows" two different sets. `updated` falls
+    # the same way, so an UPDATED_AT walk sees the same order.
     return {
         "id": "s{:04d}".format(index),
         "code": "C{}".format(index),
         "title": "Scene",
+        "updated": (
+            datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc)
+            + datetime.timedelta(seconds=10000 - index)
+        ).isoformat(),
         "release_date": (
             date
             if date is not None
@@ -1056,9 +1061,13 @@ class StreamTest(unittest.TestCase):
 
     def new_releases(self, count, performer="p1"):
         """Scenes that appeared at the head since the last pass."""
+        base = datetime.datetime(2026, 2, 1, tzinfo=datetime.timezone.utc)
         return [
             {
                 **make_scene(900 + index),
+                "updated": (
+                    base + datetime.timedelta(seconds=count - index)
+                ).isoformat(),
                 "release_date": "2999-01-01",
                 "performers": [{"performer": {"id": performer, "name": performer}}],
             }
@@ -1066,8 +1075,8 @@ class StreamTest(unittest.TestCase):
         ]
 
     def test_a_refresh_reads_down_until_it_meets_stored_rows(self):
-        # The head grew by 150: page one is all new, page two is where the
-        # store already has rows. Both pages are read, so no scene is skipped.
+        # The head grew by 150: page one is all new, page two is the boundary
+        # (new rows, then known ones), page three proves the rest is older.
         key = "entity:performer:p1"
         source = FakeSource(total=300, performers=lambda index: ["p1"])
         self.assertEqual(self.store_pages(source, key), 3)
@@ -1080,18 +1089,18 @@ class StreamTest(unittest.TestCase):
             {"endpoint": ENDPOINT, "stream": key, "offset": 0, "limit": 40}, source
         )
 
-        self.assertEqual([call[1] for call in source.calls], [1, 2])
+        self.assertEqual([call[1] for call in source.calls], [1, 2, 3])
         # 300 stored + 150 new: the burst landed whole, and the store holds
         # the filmography as the source now reports it.
         self.assertEqual(result["window"]["matched"], 450)
         self.assertTrue(result["window"]["whole"])
-        # The new head is the first row of the page just read.
-        self.assertEqual(self.state(key)["head_id"], "s0900")
+        # The watermark is the newest change this round saw.
+        self.assertEqual(self.state(key)["watermark"], source.head[0]["updated"])
 
-    def test_a_foreign_stream_does_not_stop_the_head_walk(self):
-        # Page one was already written by the latest view, so the old overlap
-        # rule stopped there even though page two held new rows for this
-        # stream. The marker is the old head row, on page two.
+    def test_a_foreign_stream_does_not_stop_the_change_walk(self):
+        # Page one was already written by the latest view. The change walk is
+        # bounded by the watermark, not by what another stream stored, so it
+        # still reads to the page where the changes end.
         key = "entity:performer:p1"
         source = FakeSource(total=300, performers=lambda index: ["p1"])
         self.store_pages(source, key)
@@ -1104,14 +1113,14 @@ class StreamTest(unittest.TestCase):
             {"endpoint": ENDPOINT, "stream": key, "offset": 0, "limit": 40}, source
         )
 
-        self.assertEqual([call[1] for call in source.calls], [1, 2])
+        self.assertEqual([call[1] for call in source.calls], [1, 2, 3])
         self.assertEqual(result["window"]["matched"], 450)
         self.assertTrue(result["window"]["whole"])
 
     def test_a_missing_head_marker_walks_to_the_end_and_is_replaced(self):
         key = "entity:performer:p1"
         source = FakeSource(total=250, performers=lambda index: ["p1"])
-        self.store_pages(source, key)
+        self.store_pages(source, key, pages=1)
         conn = db.connect(db.db_path(self.dir))
         try:
             conn.execute(
@@ -1134,7 +1143,7 @@ class StreamTest(unittest.TestCase):
     def test_an_empty_head_clears_the_marker(self):
         key = "entity:performer:p1"
         source = FakeSource(total=300, performers=lambda index: ["p1"])
-        self.store_pages(source, key)
+        self.store_pages(source, key, pages=1)
         source.total = 0
         self.expire(key)
 
@@ -1147,7 +1156,7 @@ class StreamTest(unittest.TestCase):
     def test_without_a_marker_a_partly_known_page_does_not_stop_the_walk(self):
         key = "entity:performer:p1"
         source = FakeSource(total=300, performers=lambda index: ["p1"])
-        self.store_pages(source, key)
+        self.store_pages(source, key, pages=1)
         source.head = self.new_releases(150)
         conn = db.connect(db.db_path(self.dir))
         try:
@@ -1168,7 +1177,9 @@ class StreamTest(unittest.TestCase):
             {"endpoint": ENDPOINT, "stream": key, "offset": 0, "limit": 40}, source
         )
 
-        self.assertEqual([call[1] for call in source.calls], [1, 2, 3])
+        self.assertEqual(
+            [call[1] for call in source.calls], [1, 2, 3, 4, 5]
+        )
         self.assertEqual(result["window"]["matched"], 450)
         self.assertEqual(self.state(key)["head_id"], "s0900")
 
@@ -1199,6 +1210,115 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(result["window"]["matched"], 300)
         self.assertTrue(result["window"]["whole"])
         self.assertEqual(self.state(key)["head_id"], "s0000")
+        # A quiet refresh is the change walk: it asks for the source's own
+        # update order, so a middle edit is on page one too.
+        self.assertTrue(
+            all(call[0] == "UPDATED_AT" for call in source.calls)
+        )
+
+    def test_a_change_walk_stops_at_the_watermark(self):
+        # Five scenes appeared at the head; the walk writes the page that
+        # holds them and stops when the next page has nothing newer.
+        key = "entity:performer:p1"
+        source = FakeSource(total=300, performers=lambda index: ["p1"])
+        self.store_pages(source, key)
+        source.head = self.new_releases(5)
+        self.expire(key)
+        source.calls = []
+
+        result = self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 0, "limit": 40}, source
+        )
+
+        self.assertEqual([call[1] for call in source.calls], [1, 2])
+        self.assertTrue(
+            all(call[0] == "UPDATED_AT" for call in source.calls)
+        )
+        self.assertEqual(result["window"]["matched"], 305)
+        self.assertEqual(self.state(key)["watermark"], source.head[0]["updated"])
+
+    def test_a_failed_change_walk_keeps_the_watermark(self):
+        # A source failure is not evidence that nothing changed: the clock and
+        # the watermark stay where the last good round left them.
+        key = "entity:performer:p1"
+        source = FakeSource(total=300, performers=lambda index: ["p1"])
+        self.store_pages(source, key)
+        self.expire(key)
+        before = self.state(key)
+
+        def down(*_args, **_kwargs):
+            raise stream_ops.box_service.BoxError("network", "down")
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            with mock.patch.object(stream_ops.box_service, "scene_page", down):
+                with self.assertRaises(stream_ops.box_service.BoxError):
+                    stream_ops.ensure(
+                        conn,
+                        BOXES[0],
+                        ENDPOINT,
+                        key,
+                        "entity:performer",
+                        ["p1"],
+                        1,
+                        ttl_ms=0,
+                    )
+        finally:
+            conn.close()
+
+        after = self.state(key)
+        self.assertEqual(after["watermark"], before["watermark"])
+        # The failed read did not refresh the clock either.
+        self.assertEqual(after["fetched_at"], 0)
+
+    def test_a_complete_stream_without_a_watermark_bootstraps_one_page(self):
+        # A stream completed before the watermark existed reads one page of
+        # the change list and adopts its top as the clock.
+        key = "entity:performer:p1"
+        source = FakeSource(total=300, performers=lambda index: ["p1"])
+        self.store_pages(source, key)
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            conn.execute(
+                "UPDATE stream_state SET baseline_at='', watermark=''"
+                " WHERE endpoint=? AND stream=?",
+                (ENDPOINT, key),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        self.expire(key)
+        source.calls = []
+
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": key, "offset": 0, "limit": 40}, source
+        )
+
+        self.assertEqual([call[1] for call in source.calls], [1])
+        self.assertEqual(source.calls[0][0], "UPDATED_AT")
+        state = self.state(key)
+        self.assertEqual(state["watermark"], make_scene(0)["updated"])
+        self.assertEqual(state["baseline_at"], make_scene(0)["updated"])
+
+    def test_the_source_update_time_lands_on_the_row(self):
+        source = FakeSource(
+            total=6,
+            performers=lambda index: ["p1"] if index % 2 == 0 else ["p2"],
+        )
+        self.run_op(
+            {"endpoint": ENDPOINT, "stream": "entity:performer:p1", "limit": 40},
+            source,
+        )
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            stored = conn.execute(
+                "SELECT updated_at FROM scenes"
+                " WHERE endpoint=? AND box_scene_id='s0000'",
+                (ENDPOINT,),
+            ).fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(stored[0], make_scene(0)["updated"])
 
     def seed_entity_rows(self, key, count, total=500, pages=1):
         from backend.store import streams
@@ -1390,7 +1510,7 @@ class StreamTest(unittest.TestCase):
         )
 
         self.assertTrue(result["ok"])
-        self.assertEqual([call[1] for call in source.calls], [1, 2])
+        self.assertEqual([call[1] for call in source.calls], [1, 2, 3])
         self.assertEqual(result["pages"], 2)
         self.assertEqual(result["added"], 150)
         self.assertEqual(result["rows"], 450)

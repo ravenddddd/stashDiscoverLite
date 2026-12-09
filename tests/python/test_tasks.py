@@ -20,6 +20,7 @@ if str(ROOT) not in sys.path:
 from backend.ops import tasks  # noqa: E402
 from backend.services import box as box_service  # noqa: E402
 from backend.store import (  # noqa: E402
+    catalog,
     db,
     request_results,  # noqa: E402
     schema,  # noqa: E402
@@ -103,7 +104,7 @@ class FakeContext:
         return self._payload if key == "payload" else default
 
 
-def page(*ids, date=None):
+def page(*ids, date=None, updated="2026-01-01T00:00:00+00:00"):
     if date is None:
         date = datetime.date.today().isoformat()
     return {
@@ -113,6 +114,7 @@ def page(*ids, date=None):
                 "id": scene_id,
                 "code": scene_id,
                 "title": scene_id,
+                "updated": updated,
                 "release_date": date,
                 "urls": [],
                 "images": [],
@@ -914,6 +916,110 @@ class TaskTest(unittest.TestCase):
         finally:
             conn.close()
         self.assertGreater(state["fetched_at"], 0)
+
+    def test_scan_records_the_baseline_and_watermark(self):
+        self.scope = "entity:{}|performer|p1".format(ENDPOINT)
+        pages = [
+            page("s1", updated="2026-01-01T00:00:00+00:00"),
+            {"count": 0, "scenes": []},
+        ]
+        self.run_task(tasks.scan, pages=pages)
+        conn = self.connect()
+        try:
+            state = streams.get(conn, ENDPOINT, "entity:performer:p1")
+        finally:
+            conn.close()
+        # The first request is the change list: the newest source time
+        # before the walk started, used as both the baseline and the clock.
+        self.assertEqual(self.calls[0].get("sort"), "UPDATED_AT")
+        self.assertEqual(state["baseline_at"], "2026-01-01T00:00:00+00:00")
+        self.assertEqual(state["watermark"], "2026-01-01T00:00:00+00:00")
+
+    def test_sync_then_follows_changes_by_update_time(self):
+        subscriptions = [
+            {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}
+        ]
+        first = page("u1", updated="2026-01-01T00:00:00+00:00")
+        self.run_task(tasks.sync, subscriptions=subscriptions, pages=[first])
+        self.assertEqual([call.get("sort") for call in self.calls], ["DATE"])
+
+        self.calls = []
+        newer = page("u2", updated="2026-01-02T00:00:00+00:00")
+        self.run_task(
+            tasks.sync,
+            subscriptions=subscriptions,
+            pages=[newer],
+            ctx=FakeContext(
+                self.stash, {"scope": self.scope}, {"force": "true"}
+            ),
+        )
+
+        self.assertEqual(
+            [call.get("sort") for call in self.calls], ["UPDATED_AT"]
+        )
+        self.assertEqual([call.get("page") for call in self.calls], [1])
+        self.assertIn("u2", self.scene_ids())
+        conn = self.connect()
+        try:
+            hold = json.loads(
+                sync_state.value(
+                    conn, "recent:{}:performer".format(ENDPOINT)
+                )
+            )
+        finally:
+            conn.close()
+        self.assertTrue(hold["baseline"])
+        self.assertEqual(hold["wm"], "2026-01-02T00:00:00+00:00")
+
+    def test_scan_prunes_a_link_the_source_no_longer_returns(self):
+        # A full pass is the only read that sees the whole list; a link the
+        # source does not return is a deleted scene or a removed association.
+        self.scope = "entity:{}|performer|p1".format(ENDPOINT)
+        conn = self.connect()
+        try:
+            schema.ensure_schema(conn)
+            catalog.upsert(
+                conn,
+                {
+                    "endpoint": ENDPOINT,
+                    "scenes": [
+                        {
+                            "id": "gone",
+                            "code": "G",
+                            "title": "G",
+                            "release_date": "2020-01-01",
+                            "urls": [],
+                            "images": [],
+                            "tags": [],
+                            "performers": [{"id": "p1", "name": "p1"}],
+                        }
+                    ],
+                },
+                "",
+            )
+        finally:
+            conn.close()
+
+        self.run_task(
+            tasks.scan, pages=[page("s1"), {"count": 0, "scenes": []}]
+        )
+
+        conn = self.connect()
+        try:
+            links = conn.execute(
+                "SELECT box_scene_id FROM scene_performers"
+                " WHERE endpoint=? AND box_performer_id='p1'",
+                (ENDPOINT,),
+            ).fetchall()
+            # The scene row is shared: only the link that made it appear on
+            # this performer's page is removed.
+            rows = conn.execute(
+                "SELECT COUNT(*) FROM scenes WHERE box_scene_id='gone'"
+            ).fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(links, [])
+        self.assertEqual(rows, 1)
 
     def test_scan_writes_the_entity_rows(self):
         # v22 has no feed mark: a scan is just rows; the subscription scope is

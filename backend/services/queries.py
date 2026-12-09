@@ -19,14 +19,16 @@ ENTITY_FIELDS = {
 }
 
 
-def scene_input(kind, page, per_page, cutoff=None, ids=None):
+def scene_input(kind, page, per_page, cutoff=None, ids=None, sort=None):
     """The query for one stream page.
 
     `kind` is `trend`, `latest`, `entity:performer`, `entity:studio` or
-    `entity:tag`; an entity kind carries its ids in `ids`.
+    `entity:tag`; an entity kind carries its ids in `ids`. `sort` overrides
+    the list's own order: incremental refresh asks for `UPDATED_AT`, so the
+    newest change is page one and the watermark can stop the walk.
     """
     query = {
-        "sort": "TRENDING" if kind == "trend" else "DATE",
+        "sort": sort or ("TRENDING" if kind == "trend" else "DATE"),
         "direction": "DESC",
         "page": page,
         "per_page": per_page,
@@ -101,6 +103,7 @@ def catalog_rows(page):
             })
         rows.append({
             "id": str(scene.get("id") or ""),
+            "updated": scene.get("updated") or "",
             "code": scene.get("code") or "",
             "title": scene.get("title") or "",
             "release_date": scene.get("release_date") or "",

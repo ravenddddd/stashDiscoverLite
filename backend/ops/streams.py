@@ -11,6 +11,7 @@ paging rules; only the query differs (`services/queries.scene_input`).
 
 import math
 import time
+from datetime import datetime
 
 from ..core import settings as settings_service
 from ..services import box as box_service
@@ -25,6 +26,29 @@ SCAN_PAUSE = 0.5
 READ_PAUSE = 0.25
 # Extra source pages one read may fetch to fill a slice the local filters emptied.
 REFILL_PAGES = 3
+# A change walk normally ends at a short page or at the watermark. This is the
+# runaway guard for a source that ignores `page` or a watermark that never
+# parses; reaching it is logged by the caller's row count, not silently.
+DELTA_MAX_PAGES = 100
+
+
+def source_time(value):
+    """A source timestamp as seconds, or None when it is absent/unknown.
+
+    stash-box answers `updated` as RFC3339 (UTC, `Z`). The comparison is on
+    the parsed instant, not the text, so a different offset spelling still
+    orders correctly; an unparseable value is treated as unknown rather than
+    as "the beginning of time".
+    """
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        return datetime.fromisoformat(
+            text.replace("Z", "+00:00")
+        ).timestamp()
+    except ValueError:
+        return None
 
 
 def _ttl_ms(kind, stash):
@@ -77,11 +101,12 @@ def _clamp(payload, key, default, hi):
 def _fetch_page(conn, box, endpoint, kind, target_ids, page, plugin_dir=""):
     """Fetch one source page, write its rows and (for a ranking) its order.
 
-    Returns `(rows_on_page, source_count, overlap, ids)`, where `overlap` is
-    how many of the page's scenes the store already held *before* this write,
-    and `ids` are the page's scene ids in source order. An entity head walk
-    uses the ids to find the previous head row; `overlap` alone cannot tell a
-    row this stream wrote from one another stream wrote first.
+    Returns `(rows_on_page, source_count, overlap, ids, top_updated)`, where
+    `overlap` is how many of the page's scenes the store already held *before*
+    this write, `ids` are the page's scene ids in source order, and
+    `top_updated` is the newest source update time on the page. An entity head
+    walk uses the ids to find the previous head row; `overlap` alone cannot
+    tell a row this stream wrote from one another stream wrote first.
     """
     result = box_service.scene_page(
         box,
@@ -104,7 +129,12 @@ def _fetch_page(conn, box, endpoint, kind, target_ids, page, plugin_dir=""):
             [(row["id"], offset + index + 1) for index, row in enumerate(rows)],
         )
     ids = [str(row.get("id") or "") for row in rows]
-    return len(scenes), int(result.get("count") or 0), overlap, ids
+    top = max(
+        (str(row.get("updated") or "") for row in rows),
+        key=lambda text: source_time(text) or 0.0,
+        default="",
+    )
+    return len(scenes), int(result.get("count") or 0), overlap, ids, top
 
 
 def _observed_total(page, count, pages, reported, total):
@@ -126,23 +156,27 @@ def walk(conn, box, endpoint, kind, target_ids, first, last, pause=READ_PAUSE,
     """Fetch pages `first..last`; stop early on a short page.
 
     Returns `(last_page_written, total_from_source, rows_on_last_page,
-    first_id)`, where `first_id` is the first row of the first page read. An
-    empty page does not advance `pages`: the list ends at the page before it,
-    and a caller that recorded the empty page as stored would offer a page the
-    store can never fill.
+    first_id, first_top)`, where `first_id` is the first row of the first page
+    read and `first_top` is that page's newest source update time. An empty
+    page does not advance `pages`: the list ends at the page before it, and a
+    caller that recorded the empty page as stored would offer a page the store
+    can never fill.
     """
     pages = first - 1
     total = 0
     last_rows = 0
     first_id = ""
+    first_top = ""
     for page in range(first, last + 1):
         if page > first and pause:
             time.sleep(pause)
-        count, reported, _, ids = _fetch_page(
+        count, reported, _, ids, top = _fetch_page(
             conn, box, endpoint, kind, target_ids, page, plugin_dir
         )
-        if page == first and ids:
-            first_id = ids[0]
+        if page == first:
+            first_top = top
+            if ids:
+                first_id = ids[0]
         last_rows = count
         if count == 0:
             total = _observed_total(page, 0, pages, reported, total)
@@ -154,7 +188,7 @@ def walk(conn, box, endpoint, kind, target_ids, first, last, pause=READ_PAUSE,
         if count < PAGE:
             total = _observed_total(page, count, pages, reported, total)
             break
-    return pages, total, last_rows, first_id
+    return pages, total, last_rows, first_id, first_top
 
 
 def _walk_head(conn, box, endpoint, kind, target_ids, budget, pause,
@@ -171,14 +205,17 @@ def _walk_head(conn, box, endpoint, kind, target_ids, budget, pause,
     pages = 0
     total = 0
     first_id = ""
+    first_top = ""
     for page in range(1, budget + 1):
         if page > 1:
             time.sleep(pause)
-        count, reported, overlap, ids = _fetch_page(
+        count, reported, overlap, ids, top = _fetch_page(
             conn, box, endpoint, kind, target_ids, page, plugin_dir
         )
-        if page == 1 and ids:
-            first_id = ids[0]
+        if page == 1:
+            first_top = top
+            if ids:
+                first_id = ids[0]
         if count == 0:
             total = _observed_total(page, 0, pages, reported, total)
             break
@@ -192,7 +229,86 @@ def _walk_head(conn, box, endpoint, kind, target_ids, budget, pause,
         if count < PAGE:
             total = _observed_total(page, count, pages, reported, total)
             break
-    return pages, total, first_id
+    return pages, total, first_id, first_top
+
+
+def delta_pages(conn, box, endpoint, kind, target_ids, watermark,
+                cutoff=None, pause=READ_PAUSE, plugin_dir="",
+                bootstrap=False):
+    """Read the changes newer than `watermark`, newest first.
+
+    The query is ordered by the source's `updated`, so page one holds the
+    newest change. A page whose newest row is not newer than the watermark
+    ends the walk: everything below it is known, and rows sharing the
+    watermark's timestamp were on the page that recorded it. A quiet round is
+    therefore one request and no writes.
+
+    `bootstrap` reads exactly one page and records its top as the watermark:
+    that is how a complete stream from before the watermark existed starts
+    incrementing without a full re-walk.
+
+    Returns `(pages, watermark, rows_written, top, total)`. `top` is page
+    one's newest update (what a baseline records); `watermark` is the value
+    the caller should store — page one's `top` when the round read anything
+    new, otherwise the one it was given.
+    """
+    floor = source_time(watermark) if watermark else None
+    pages = 0
+    written = 0
+    top = ""
+    total = 0
+    for page in range(1, DELTA_MAX_PAGES + 1):
+        if page > 1:
+            time.sleep(pause)
+        result = box_service.scene_page(
+            box,
+            queries.scene_input(
+                kind,
+                page,
+                PAGE,
+                cutoff=cutoff,
+                ids=target_ids or None,
+                sort="UPDATED_AT",
+            ),
+        )
+        scenes = result.get("scenes") or []
+        rows = queries.catalog_rows(result)
+        total = int(result.get("count") or 0) or total
+        if page == 1 and rows:
+            top = str(rows[0].get("updated") or "")
+        if bootstrap:
+            if rows:
+                catalog.upsert(
+                    conn, {"endpoint": endpoint, "scenes": rows}, plugin_dir
+                )
+                written += len(rows)
+                pages = 1
+            break
+        if not rows:
+            break
+        stamps = [source_time(row.get("updated")) for row in rows]
+        usable = [stamp for stamp in stamps if stamp is not None]
+        if floor is not None:
+            if not usable:
+                # No usable timestamps on the page: the watermark cannot be
+                # applied, and walking on could loop over the same rows.
+                break
+            if max(usable) <= floor:
+                # Nothing on this page is newer than the last round's start.
+                # Rows sharing the watermark's timestamp were on the page
+                # that set it, so equality is the end, not a change.
+                break
+        catalog.upsert(
+            conn, {"endpoint": endpoint, "scenes": rows}, plugin_dir
+        )
+        written += len(rows)
+        pages = page
+        if len(scenes) < PAGE:
+            break
+    newest = source_time(top) if top else None
+    if top and (floor is None or (newest is not None and newest > floor)):
+        watermark = top
+    return pages, watermark, written, top, total
 
 
 def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
@@ -214,6 +330,7 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
         streams.save(
             conn, endpoint, key, pages=0, total=0,
             fetched_at=0, lock_at=0, head_id="",
+            baseline_at="", watermark="",
         )
         if kind == "trend":
             trend.clear(conn, endpoint)
@@ -227,6 +344,41 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
         return state, 0, False
 
     entity = kind.startswith("entity:")
+    current = state or {}
+    watermark = str(current.get("watermark") or "")
+    # A stream with a watermark refreshes by reading the source's changes, not
+    # by re-walking the head: an edit can land in the middle, where a head
+    # walk never looks. A failed delta keeps the old watermark; only a
+    # successful read advances it (the caller sees the exception and the TTL
+    # clock stays where it was).
+    if refresh and entity and watermark:
+        pages, watermark, _rows, _top, total = delta_pages(
+            conn, box, endpoint, kind, target_ids, watermark,
+            pause=pause, plugin_dir=plugin_dir,
+        )
+        streams.save(
+            conn, endpoint, key,
+            fetched_at=now,
+            total=total or None,
+            watermark=watermark,
+        )
+        return streams.get(conn, endpoint, key), pages, True
+    if refresh and entity and streams.complete(current):
+        # Complete, but from before the watermark existed: page one of the
+        # change list is the clock, and its rows are worth keeping.
+        pages, watermark, _rows, top, total = delta_pages(
+            conn, box, endpoint, kind, target_ids, "",
+            pause=pause, plugin_dir=plugin_dir, bootstrap=True,
+        )
+        streams.save(
+            conn, endpoint, key,
+            fetched_at=now,
+            total=total or None,
+            baseline_at=current.get("baseline_at") or top,
+            watermark=watermark,
+        )
+        return streams.get(conn, endpoint, key), pages, True
+
     if refresh:
         first, last = 1, 1
     else:
@@ -238,13 +390,14 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
     if kind == "trend" and refresh:
         trend.clear(conn, endpoint)
     head_id = None
+    top = ""
     if refresh and entity:
         # An entity's list only grows at its head, so a refresh reads from
         # page one until it meets the row that was the head last time. Rows
         # another stream wrote are not a stop signal; only the marker is.
         marker = (state or {}).get("head_id") or ""
         if marker or stored > 0:
-            pages, total, head_id = _walk_head(
+            pages, total, head_id, top = _walk_head(
                 conn,
                 box,
                 endpoint,
@@ -258,12 +411,12 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
         else:
             # A stream that has never stored anything is lazy: page one is
             # enough to establish the head, and its rows are the marker.
-            pages, total, _last_rows, head_id = walk(
+            pages, total, _last_rows, head_id, top = walk(
                 conn, box, endpoint, kind, target_ids, 1, 1, pause,
                 plugin_dir=plugin_dir,
             )
     else:
-        pages, total, _last_rows, _first = walk(
+        pages, total, _last_rows, _first, top = walk(
             conn, box, endpoint, kind, target_ids, first, last, pause,
             on_page, plugin_dir,
         )
@@ -274,6 +427,14 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
     # would never refill them (`stored >= need`).
     restarts = refresh and kind in ("trend", "latest")
     kept = pages if restarts else max(stored, pages)
+    # A stream that just became complete has a baseline: its first page is
+    # where the walk started (`baseline_at`). Recording that as the watermark
+    # means the edits made while the later pages were read are still newer
+    # than it, and the first delta picks them up. A stream that was already
+    # complete without a watermark is the pre-feature upgrade case and gets
+    # its clock from a one-page delta (`ensure` above).
+    baseline = current.get("baseline_at") or top
+    completed = total > 0 and kept * PAGE >= total
     state = streams.save(
         conn,
         endpoint,
@@ -282,6 +443,15 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
         total=total or (state or {}).get("total") or 0,
         fetched_at=now if refresh else None,
         head_id=head_id if refresh and entity else None,
+        # A stream's first page is the baseline's start: edits during the
+        # rest of the baseline are newer than this, so the first delta after
+        # the baseline completes picks them up.
+        baseline_at=baseline if refresh else None,
+        watermark=(
+            baseline
+            if completed and not current.get("watermark")
+            else None
+        ),
     )
     return streams.get(conn, endpoint, key), pages - first + 1, refresh
 
@@ -543,7 +713,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                 or done
             ):
                 break
-            pages, total, last_rows, _first = walk(
+            pages, total, last_rows, _first, _top = walk(
                 conn, box, endpoint, kind, target_ids,
                 state["pages"] + 1, state["pages"] + 1, READ_PAUSE,
                 plugin_dir=plugin_dir or "",
@@ -597,7 +767,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             if left >= target:
                 break
             first = int(current.get("pages") or 0) + 1
-            pages, total, last_rows, _first = walk(
+            pages, total, last_rows, _first, _top = walk(
                 conn, box, endpoint, kind, target_ids,
                 first, first, READ_PAUSE,
                 plugin_dir=plugin_dir or "",

@@ -217,8 +217,8 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
         "INSERT INTO scenes"
         "(endpoint, box_scene_id, code, stash_key, title, release_date,"
         " duration, studio_id, studio_name, details, production_date,"
-        " director, images_json, urls_json, tags_json, cover_url)"
-        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " director, images_json, urls_json, tags_json, cover_url, updated_at)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(endpoint, box_scene_id) DO UPDATE SET"
         " code=excluded.code, stash_key=excluded.stash_key,"
         " title=excluded.title, release_date=excluded.release_date,"
@@ -229,7 +229,9 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
         " director=excluded.director,"
         " images_json=excluded.images_json,"
         " urls_json=excluded.urls_json, tags_json=excluded.tags_json,"
-        " cover_url=excluded.cover_url",
+        " cover_url=excluded.cover_url,"
+        " updated_at=CASE WHEN excluded.updated_at != ''"
+        " THEN excluded.updated_at ELSE scenes.updated_at END",
         (
             endpoint,
             scene_id,
@@ -247,6 +249,7 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
             json.dumps(urls, ensure_ascii=False),
             json.dumps(tags, ensure_ascii=False),
             images[0] if images else "",
+            fields.optional_text(scene.get("updated"), 40),
         ),
     )
 
@@ -324,6 +327,56 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
         )
 
     return existed
+
+
+def prune_links(conn, endpoint, kind, target_ids, keep_ids):
+    """Drop links to scenes a complete entity walk did not return.
+
+    A full pass is the only read that sees the entity's whole list, so it is
+    the one place a deleted scene or a removed association can be noticed:
+    both simply vanish from the source's answer. Only the link goes — the
+    scene row is shared with other entities and other streams.
+
+    Studios have no link table: the relationship is `scenes.studio_id`, which
+    the walk's upsert already replaced, so there is nothing to prune.
+    """
+    table = {"performer": "scene_performers", "tag": "scene_tags"}.get(kind)
+    column = {"performer": "box_performer_id", "tag": "box_tag_id"}.get(kind)
+    ids = sorted({
+        str(item).strip() for item in target_ids or [] if str(item).strip()
+    })
+    if table is None or column is None or not ids:
+        return 0
+    keep = [str(item).strip() for item in keep_ids or [] if str(item).strip()]
+    conn.execute(
+        "CREATE TEMP TABLE IF NOT EXISTS prune_keep"
+        " (id TEXT PRIMARY KEY) WITHOUT ROWID"
+    )
+    removed = 0
+    try:
+        conn.execute("DELETE FROM temp.prune_keep")
+        conn.executemany(
+            "INSERT OR IGNORE INTO temp.prune_keep(id) VALUES(?)",
+            ((item,) for item in keep),
+        )
+        # The id list rides in the SQL, so it is chunked; the keep set stays a
+        # temp table, because "not in this chunk" is not "not in the list".
+        for start in range(0, len(ids), 400):
+            chunk = ids[start:start + 400]
+            marks = ",".join("?" for _ in chunk)
+            cursor = conn.execute(
+                "DELETE FROM {}"
+                " WHERE endpoint=?"
+                " AND {} IN ({})"
+                " AND box_scene_id NOT IN (SELECT id FROM temp.prune_keep)"
+                .format(table, column, marks),
+                [endpoint, *chunk],
+            )
+            removed += cursor.rowcount
+    finally:
+        conn.execute("DROP TABLE IF EXISTS temp.prune_keep")
+    conn.commit()
+    return removed
 
 
 def upsert(conn, payload, _plugin_dir=None, stash=None):

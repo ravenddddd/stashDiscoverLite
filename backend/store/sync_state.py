@@ -26,6 +26,27 @@ def get(conn, key):
     return int(row[0]) if row else 0
 
 
+def value(conn, key):
+    """The free-form value stored beside a key (a group's JSON, or "")."""
+    row = conn.execute(
+        "SELECT value FROM sync_state WHERE key=?", (key,)
+    ).fetchone()
+    return str(row[0] or "") if row else ""
+
+
+def set_value(conn, key, text, now=None):
+    """Record a group's JSON and stamp its clock in one write."""
+    now = db.now_ms() if now is None else now
+    conn.execute(
+        "INSERT INTO sync_state(key, at, value) VALUES(?, ?, ?)"
+        " ON CONFLICT(key) DO UPDATE SET at=excluded.at,"
+        " value=excluded.value",
+        (key, now, str(text or "")),
+    )
+    conn.commit()
+    return now
+
+
 def mark(conn, key, now=None):
     now = db.now_ms() if now is None else now
     conn.execute(

@@ -54,7 +54,8 @@ def per_page():
 
 def get(conn, endpoint, stream):
     row = conn.execute(
-        "SELECT pages, total, fetched_at, lock_at, head_id"
+        "SELECT pages, total, fetched_at, lock_at, head_id,"
+        " baseline_at, watermark"
         " FROM stream_state WHERE endpoint=? AND stream=?",
         (endpoint, stream),
     ).fetchone()
@@ -66,11 +67,14 @@ def get(conn, endpoint, stream):
         "fetched_at": int(row[2] or 0),
         "lock_at": int(row[3] or 0),
         "head_id": str(row[4] or ""),
+        "baseline_at": str(row[5] or ""),
+        "watermark": str(row[6] or ""),
     }
 
 
 def save(conn, endpoint, stream, pages=None, total=None,
-         fetched_at=None, lock_at=None, head_id=None):
+         fetched_at=None, lock_at=None, head_id=None,
+         baseline_at=None, watermark=None):
     """Write one stream's state; `None` keeps the stored value."""
     now = db.now_ms()
     current = get(conn, endpoint, stream) or {
@@ -79,6 +83,8 @@ def save(conn, endpoint, stream, pages=None, total=None,
         "fetched_at": 0,
         "lock_at": 0,
         "head_id": "",
+        "baseline_at": "",
+        "watermark": "",
     }
     values = {
         "pages": current["pages"] if pages is None else int(pages),
@@ -86,15 +92,25 @@ def save(conn, endpoint, stream, pages=None, total=None,
         "fetched_at": current["fetched_at"] if fetched_at is None else int(fetched_at),
         "lock_at": current["lock_at"] if lock_at is None else int(lock_at),
         "head_id": current["head_id"] if head_id is None else str(head_id),
+        "baseline_at": (
+            current["baseline_at"]
+            if baseline_at is None
+            else str(baseline_at)
+        ),
+        "watermark": (
+            current["watermark"] if watermark is None else str(watermark)
+        ),
     }
     conn.execute(
         "INSERT INTO stream_state"
-        "(endpoint, stream, pages, total, fetched_at, lock_at, head_id)"
-        " VALUES(?, ?, ?, ?, ?, ?, ?)"
+        "(endpoint, stream, pages, total, fetched_at, lock_at, head_id,"
+        " baseline_at, watermark)"
+        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(endpoint, stream) DO UPDATE SET"
         " pages=excluded.pages, total=excluded.total,"
         " fetched_at=excluded.fetched_at, lock_at=excluded.lock_at,"
-        " head_id=excluded.head_id",
+        " head_id=excluded.head_id, baseline_at=excluded.baseline_at,"
+        " watermark=excluded.watermark",
         (
             endpoint,
             stream,
@@ -103,6 +119,8 @@ def save(conn, endpoint, stream, pages=None, total=None,
             values["fetched_at"],
             values["lock_at"],
             values["head_id"],
+            values["baseline_at"],
+            values["watermark"],
         ),
     )
     conn.commit()

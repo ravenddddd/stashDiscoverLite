@@ -101,6 +101,13 @@ down for days, so a failed probe was retried at one fixed interval. The count
 drives the backoff (one minute to one week); the clock is what every read path
 checks before it asks the source anything.
 
+v54 records the source's own `updated` timestamp on a scene and gives a
+stream the two values incremental refresh needs: `baseline_at` (the source
+time the full pass started) and `watermark` (the newest change the store has
+processed). The source's list queries hide deleted rows and carry the scene's
+update time, so a byte-for-byte list walk cannot see an edit in the middle; an
+`UPDATED_AT`-ordered read bounded by the watermark can.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -110,7 +117,7 @@ import sqlite3
 
 from ..core.urls import redact_source
 
-SCHEMA_VERSION = 53
+SCHEMA_VERSION = 54
 
 _TABLES = (
     "scenes",
@@ -182,6 +189,7 @@ CREATE TABLE IF NOT EXISTS scenes (
   shots_status TEXT NOT NULL DEFAULT '',
   trailer_url TEXT NOT NULL DEFAULT '',
   shots_cache TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (endpoint, box_scene_id)
 ) WITHOUT ROWID;
 
@@ -219,7 +227,8 @@ CREATE INDEX IF NOT EXISTS decisions_by_key ON decisions(key);
 
 CREATE TABLE IF NOT EXISTS sync_state (
   key TEXT PRIMARY KEY,
-  at INTEGER NOT NULL
+  at INTEGER NOT NULL,
+  value TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS sync_summary (
@@ -249,6 +258,8 @@ CREATE TABLE IF NOT EXISTS stream_state (
   fetched_at INTEGER NOT NULL DEFAULT 0,
   lock_at INTEGER NOT NULL DEFAULT 0,
   head_id TEXT NOT NULL DEFAULT '',
+  baseline_at TEXT NOT NULL DEFAULT '',
+  watermark TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (endpoint, stream)
 ) WITHOUT ROWID;
 
@@ -1151,6 +1162,37 @@ def _migrate_v53(conn):
             )
 
 
+def _migrate_v54(conn):
+    """v54 adds the source update time and the incremental-refresh values.
+
+    A scene written before the column existed has no source update time; the
+    store keeps its empty value rather than guessing. A stream without a
+    watermark keeps the head walk until its next full pass records one.
+    """
+    _create(conn)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(scenes)")}
+    if "updated_at" not in columns:
+        conn.execute(
+            "ALTER TABLE scenes ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''"
+        )
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(stream_state)")
+    }
+    for name in ("baseline_at", "watermark"):
+        if name not in columns:
+            conn.execute(
+                "ALTER TABLE stream_state ADD COLUMN {} TEXT NOT NULL DEFAULT ''"
+                .format(name)
+            )
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(sync_state)")
+    }
+    if "value" not in columns:
+        conn.execute(
+            "ALTER TABLE sync_state ADD COLUMN value TEXT NOT NULL DEFAULT ''"
+        )
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -1186,6 +1228,7 @@ MIGRATIONS = (
     (51, _migrate_v51),
     (52, _migrate_v52),
     (53, _migrate_v53),
+    (54, _migrate_v54),
 )
 
 
