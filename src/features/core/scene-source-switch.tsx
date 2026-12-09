@@ -13,8 +13,8 @@
 import { firstEnabledSource, orderedSources } from "@/config/source-order";
 import { sessionSource } from "@/stores/session-source";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { SourceSwitch } from "@/ui/source-switch";
-import { useSourceBoxes } from "@/ui/use-source-boxes";
+import { SourceSwitch } from "@/ui/source/source-switch";
+import { useSourceBoxes } from "@/ui/hooks/use-source-boxes";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { pageActions } from "./context";

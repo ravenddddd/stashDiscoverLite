@@ -53,7 +53,7 @@ import {
   faRss,
 } from "../../stash";
 
-export interface PerformerCardData {
+interface PerformerCardData {
   name?: string | null;
   gender?: string | null;
   image?: string | null;

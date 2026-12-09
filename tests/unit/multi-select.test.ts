@@ -14,7 +14,7 @@ import * as React from "react";
 import { act, cleanup, render as renderTree } from "@testing-library/react";
 import { installReactDom } from "./helpers/react-dom";
 
-import { MultiSelect } from "@/ui/multi-select";
+import { MultiSelect } from "@/ui/controls/multi-select";
 
 type AnyProps = Record<string, unknown>;
 

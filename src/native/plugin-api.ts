@@ -8,11 +8,11 @@
  */
 import type { ReactLike } from "../ui/react";
 
-export interface ReactDOMLike {
+interface ReactDOMLike {
   createPortal(node: unknown, container: Element): unknown;
 }
 
-export interface LibrariesLike {
+interface LibrariesLike {
   Bootstrap: Record<string, unknown>;
   ReactRouterDOM: Record<string, unknown>;
   ReactFontAwesome: { FontAwesomeIcon: unknown };
@@ -82,12 +82,12 @@ export function beforeProps(
 }
 
 /** The GraphQL hooks Stash exposes to plugin components. */
-export interface GqlLike {
+interface GqlLike {
   useConfigurationQuery(): { data?: unknown };
 }
 
 /** One toast, as Stash's provider takes it. */
-export interface ToastItemLike {
+interface ToastItemLike {
   content: unknown;
   variant?: "success" | "danger" | "warning";
   delay?: number;
@@ -95,7 +95,7 @@ export interface ToastItemLike {
 }
 
 /** One lightbox visual file; Stash draws a `VideoFile` as a `<video>`. */
-export interface LightboxVisualFileLike {
+interface LightboxVisualFileLike {
   __typename?: string;
   path?: string;
   width?: number;
@@ -104,13 +104,13 @@ export interface LightboxVisualFileLike {
 }
 
 /** One entry as Stash's lightbox takes it: a URL per size, and its file. */
-export interface LightboxImageLike {
+interface LightboxImageLike {
   paths: { image?: string; thumbnail?: string; preview?: string };
   visual_files?: LightboxVisualFileLike[];
 }
 
 /** The lightbox opener Stash's `useLightbox` returns. */
-export type LightboxShow = (props: {
+type LightboxShow = (props: {
   images: LightboxImageLike[];
   initialIndex?: number;
   showNavigation?: boolean;
@@ -118,7 +118,7 @@ export type LightboxShow = (props: {
 }) => void;
 
 /** The hook functions Stash exposes (`PluginApi.hooks`). */
-export interface HooksLike {
+interface HooksLike {
   useToast?(): {
     toast(item: ToastItemLike): void;
     success?(message: unknown): void;

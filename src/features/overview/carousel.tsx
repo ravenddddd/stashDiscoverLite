@@ -5,12 +5,15 @@
  * driven by the settings the native front page uses: five cards at a desktop
  * width, one fewer at each breakpoint, arrows and dots for a mouse, swipe
  * only on a touch screen. The cards are the plugin's own — scene cards for the
- * scene modules, performer minis for the performer ones.
+ * scene modules, performer cards for the performer ones.
  */
 import { slickSlider, SlickSlider } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
-import { MiniPerfCard, type MiniCardOptions } from "@/ui/mini-card";
+import {
+  PerformerCard,
+  type PerformerCardOptions,
+} from "@/ui/cards/performer-card";
 
 /** Whether this screen points with a finger, the way native decides it. */
 function isTouchDevice(): boolean {
@@ -103,12 +106,12 @@ export function CardCarousel(props: {
 
 /** The performer modules' cards, which are not scene cards. */
 export function PerformerCarousel(props: {
-  cards: MiniCardOptions[];
+  cards: PerformerCardOptions[];
 }): unknown {
   return (
     <CardCarousel count={props.cards.length}>
       {props.cards.map((card, index) => (
-        <MiniPerfCard
+        <PerformerCard
           key={card.stashId || `${card.name || "card"}:${index}`}
           zoomIndex={1}
           {...card}

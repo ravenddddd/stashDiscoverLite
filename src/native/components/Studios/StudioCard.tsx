@@ -25,7 +25,7 @@ import { GridCard } from "../Shared/GridCard/GridCard";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { Icon, React, faCloud, faEyeSlash, faRss, faVideo } from "../../stash";
 
-export interface StudioCardData {
+interface StudioCardData {
   name?: string | null;
   image?: string | null;
 }

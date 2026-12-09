@@ -14,8 +14,8 @@
 import { callGQL } from "@/api/stash";
 import { DISCOVER_PATH } from "@/constants";
 import { useBackendHealth } from "@/stores/backend-health";
-import { LightboxBridge } from "@/ui/lightbox";
-import { StatePanel } from "@/ui/scene-list/state";
+import { LightboxBridge } from "@/ui/lightbox/lightbox";
+import { StatePanel } from "@/ui/scene-list/state-panel";
 import { BackendMissing } from "./backend-missing";
 import { Page } from "./page";
 import { t } from "@/lib/i18n";

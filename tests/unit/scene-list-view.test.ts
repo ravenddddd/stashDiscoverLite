@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { cleanup, render } from "@testing-library/react";
 import type { ListPager } from "@/ui/scene-list/pager";
-import { SceneListView, SceneGrid } from "@/ui/scene-list";
+import { SceneListView, SceneGrid } from "@/ui/scene-list/view";
 
 beforeEach(() => {
   vi.clearAllMocks();

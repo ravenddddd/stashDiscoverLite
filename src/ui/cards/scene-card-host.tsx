@@ -9,8 +9,8 @@
  */
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
-import { SceneCard } from "@/ui/scene-card";
-import type { SceneCardView } from "@/ui/scene-card-view";
+import { SceneCard } from "@/ui/cards/scene-card";
+import type { SceneCardView } from "@/ui/cards/scene-card-view";
 import { boxWebBase } from "@/lib/box-url";
 
 export interface SceneCardHostProps {

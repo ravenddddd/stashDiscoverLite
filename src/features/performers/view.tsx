@@ -37,13 +37,16 @@ import {
   pageState as state,
   setPageSize,
 } from "@/features/core/state";
-import { usePluginSettings } from "@/ui/use-plugin-settings";
-import { MiniGrid, type MiniCardOptions } from "@/ui/mini-card";
-import { PerformerFilterButtons } from "@/ui/performer-filter-buttons";
+import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
+import {
+  PerformerGrid,
+  type PerformerCardOptions,
+} from "@/ui/cards/performer-card";
+import { PerformerFilterButtons } from "@/ui/filters/performer-filter-buttons";
 import { errText } from "@/lib/errors";
-import { Tabs } from "@/ui/tabs";
-import { FilteredToolbar } from "@/ui/scene-list/toolbar";
-import { SceneListView } from "@/ui/scene-list";
+import { Tabs } from "@/ui/controls/tabs";
+import { FilteredToolbar } from "@/ui/scene-list/filtered-toolbar";
+import { SceneListView } from "@/ui/scene-list/view";
 import { SceneSourceSwitch } from "@/features/core/scene-source-switch";
 import {
   criteriaSeeded,
@@ -151,10 +154,10 @@ function cardFor(
   mode: PerformerSource,
   row: PerformersListData["performers"][number],
   endpoint: string
-): MiniCardOptions {
+): PerformerCardOptions {
   noteImage(row.image, row.imageLocal);
   const href = appUrl(discoverPerformerPath(row.id, endpoint, "recent"));
-  const base: MiniCardOptions = {
+  const base: PerformerCardOptions = {
     name: row.name,
     image: row.image ?? undefined,
     stashId: row.id,
@@ -429,7 +432,7 @@ export function PerformersView(): unknown {
   // which re-laid the page out and read as a flash.
   // Rebuilding the cards is only worth it when the rows or the list change;
   // the zoom control repaints the grid on every step.
-  const cards: MiniCardOptions[] = React.useMemo(
+  const cards: PerformerCardOptions[] = React.useMemo(
     () =>
       data
         ? data.performers.map((row) =>
@@ -466,7 +469,7 @@ export function PerformersView(): unknown {
         onRetry={() => retryDataset("performers")}
         onPage={changePage}
       >
-        <MiniGrid cards={cards} zoom={zoom} />
+        <PerformerGrid cards={cards} zoom={zoom} />
       </SceneListView>
       {filterKit.dialog}
     </>

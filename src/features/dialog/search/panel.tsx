@@ -12,7 +12,7 @@ import { Pagination } from "@/native/components/List/Pagination";
 import { Table } from "@/native/stash";
 import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { React } from "@/ui/react";
-import { usePluginSettings } from "@/ui/use-plugin-settings";
+import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 import {
   downloadProfiles,
   resolveDownloadProfile,

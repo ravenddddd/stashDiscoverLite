@@ -36,7 +36,7 @@ import type {
 import { CriterionModifier } from "../types";
 
 /** The bits of react-intl's `intl` the labels use. */
-export interface Intl {
+interface Intl {
   formatMessage(
     descriptor: { id: string; defaultMessage?: string },
     values?: Record<string, string | number>
@@ -71,7 +71,7 @@ export function optionValueLabel(
   return key ? t(key) : value;
 }
 
-export type Option = string | number;
+type Option = string | number;
 export type CriterionValue =
   | string
   | string[]
@@ -242,7 +242,7 @@ export abstract class ModifierCriterion<
   }
 }
 
-export type InputType =
+type InputType =
   | "number"
   | "text"
   | "performers"
@@ -453,7 +453,7 @@ export class ObjectsCriterion extends ModifierCriterion<ILabeledValueListValue> 
   }
 }
 
-export class StringCriterionOption extends ModifierCriterionOption {
+class StringCriterionOption extends ModifierCriterionOption {
   constructor(
     options: Partial<
       Omit<IModifierCriterionOptionParams, "messageID" | "type">
@@ -510,7 +510,7 @@ export class StringCriterion extends ModifierCriterion<string> {
  * The value is the ISO alpha-2 code; the chip shows the country's name, the
  * way Stash's own filter does, for the two modifiers where that reads right.
  */
-export class CountryCriterion extends StringCriterion {
+class CountryCriterion extends StringCriterion {
   protected getLabelValue(intl: Intl): string {
     if (
       this.modifier === CriterionModifier.Equals ||
@@ -635,7 +635,7 @@ export function createNullableNumberCriterionOption(
   return new NumberCriterionOption(messageID ?? value, value, false);
 }
 
-export class DurationCriterionOption extends NumberCriterionOption {
+class DurationCriterionOption extends NumberCriterionOption {
   constructor(messageID: string, value: CriterionType) {
     super(messageID, value, true);
   }
@@ -648,7 +648,7 @@ export function createDurationCriterionOption(
   return new DurationCriterionOption(messageID ?? value, value);
 }
 
-export function encodeRangeValue(
+function encodeRangeValue(
   modifier: CriterionModifierValue,
   value: { value: unknown; value2: unknown }
 ): unknown {

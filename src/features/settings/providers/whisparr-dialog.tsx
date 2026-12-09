@@ -19,7 +19,7 @@ import {
   type WhisparrRoot,
 } from "@/config/whisparr";
 import { settingText } from "@/config/settings-registry";
-import { useImportOptions } from "@/ui/use-import-options";
+import { useImportOptions } from "@/ui/hooks/use-import-options";
 import { t, tn } from "@/lib/i18n";
 import {
   Badge,
@@ -33,7 +33,7 @@ import {
   Spinner,
 } from "@/native/stash";
 import { React } from "@/ui/react";
-import { MultiSelect, type MultiOption } from "@/ui/multi-select";
+import { MultiSelect, type MultiOption } from "@/ui/controls/multi-select";
 import { Tip } from "@/ui/tip";
 import { PathPicker } from "../sources/path-picker";
 import { Select } from "../sections/controls";

@@ -19,7 +19,7 @@ import {
   whisparrRoots,
   whisparrStashTagIds,
 } from "@/config/whisparr";
-import { useImportOptions } from "@/ui/use-import-options";
+import { useImportOptions } from "@/ui/hooks/use-import-options";
 import { t, tn } from "@/lib/i18n";
 import {
   Button,
@@ -30,7 +30,7 @@ import {
   ModalHeader,
   ModalTitle,
 } from "@/native/stash";
-import { MultiSelect, type MultiOption } from "@/ui/multi-select";
+import { MultiSelect, type MultiOption } from "@/ui/controls/multi-select";
 import { React } from "@/ui/react";
 
 export function WhisparrPushChoice(props: {

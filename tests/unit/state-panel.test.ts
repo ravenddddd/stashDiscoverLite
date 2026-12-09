@@ -6,7 +6,7 @@ import * as React from "react";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { errText } from "@/lib/errors";
-import { StatePanel } from "@/ui/scene-list/state";
+import { StatePanel } from "@/ui/scene-list/state-panel";
 import {
   clearNativeMessages,
   installNativeMessages,

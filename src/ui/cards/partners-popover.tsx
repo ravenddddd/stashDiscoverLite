@@ -5,11 +5,11 @@
  * `HoverPopover` (portaled to the body, with its enter/leave delays) around a
  * `minimal` button, and one `PerformerTagRow` per partner — the portrait as a
  * link to that performer's page and the name as Stash's tag chip, written once
- * in `ui/performer-tag-row` so the two cards cannot look different.
+ * in `ui/cards/performer-tag-row` so the two cards cannot look different.
  */
 import { HoverPopover } from "@/native/components/Shared/HoverPopover";
 import { Button, faUser, Icon } from "@/native/stash";
-import { PerformerTagRow } from "@/ui/performer-tag-row";
+import { PerformerTagRow } from "@/ui/cards/performer-tag-row";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 

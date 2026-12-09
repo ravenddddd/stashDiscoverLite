@@ -9,15 +9,14 @@
 import { React } from "@/ui/react";
 import { localImage } from "@/lib/image-cache";
 
-export interface CoverItem {
-  images?: Array<{ url?: string }>;
-  scene?: { title?: string; code?: string };
-}
-
-export function SceneCover(props: { item: unknown }): unknown {
-  const item = props.item as CoverItem;
-  const url = (item.images ?? []).find((image) => image?.url)?.url ?? "";
-  const src = localImage(url) || url;
+export function SceneCover(props: {
+  /** The first image the source listed, if it listed one. */
+  url?: string;
+  /** The card's title, for the alt text. */
+  alt?: string;
+}): unknown {
+  const url = props.url ?? "";
+  const src = url ? localImage(url) || url : "";
 
   if (!src) return null;
 
@@ -25,7 +24,7 @@ export function SceneCover(props: { item: unknown }): unknown {
     <img
       className="scene-card-preview-image"
       loading="lazy"
-      alt={item.scene?.title || item.scene?.code || ""}
+      alt={props.alt ?? ""}
       src={src}
     />
   );

@@ -4,7 +4,7 @@ import type { QuickValue } from "@/features/filter/quick";
 import { pageActions } from "@/features/core/context";
 import { pageState as state, setPageSize } from "@/features/core/state";
 import { SceneSourceSwitch } from "@/features/core/scene-source-switch";
-import { FilteredToolbar } from "@/ui/scene-list/toolbar";
+import { FilteredToolbar } from "@/ui/scene-list/filtered-toolbar";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 

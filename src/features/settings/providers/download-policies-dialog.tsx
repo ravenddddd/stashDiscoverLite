@@ -18,7 +18,7 @@ import {
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
-import { MultiSelect, type MultiOption } from "@/ui/multi-select";
+import { MultiSelect, type MultiOption } from "@/ui/controls/multi-select";
 import { probeDownloadPath, type PathProbeResult } from "@/api/path-probe";
 import { callGQL } from "@/api/stash";
 import { downloaderCategories } from "@/api/catalog";

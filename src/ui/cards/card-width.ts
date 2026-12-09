@@ -11,7 +11,7 @@
  * applies it inline, and a card outside one (the scene dialog, the overview's
  * carousel) carries no inline width and lets its container decide.
  */
-import { React, type ContextLike } from "./react";
+import { React, type ContextLike } from "../react";
 
 /** Native `SceneCardGrid`'s preferred widths, one per zoom level. */
 export const SCENE_ZOOM_WIDTHS = [280, 340, 480, 640];

@@ -32,8 +32,8 @@ vi.mock("@/data/studio-links", () => ({
   },
 }));
 
-import { SceneCard } from "@/ui/scene-card";
-import { buildSceneCardView } from "@/ui/scene-card-view";
+import { SceneCard } from "@/ui/cards/scene-card";
+import { buildSceneCardView } from "@/ui/cards/scene-card-view";
 
 function view() {
   return buildSceneCardView(

@@ -7,7 +7,7 @@
 import { t } from "@/lib/i18n";
 import { faCloud, Icon } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
-import { React } from "./react";
+import { React } from "../react";
 
 export function SourceCloud(): unknown {
   return (

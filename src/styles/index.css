@@ -1108,21 +1108,21 @@ body.modal-open .Lightbox { z-index: 1075; }
 .sdl-nav-item { position: relative; }
 .sdl-dp-grid { margin-top: 4px; }
 /* The performer grid is native's card row: flex, each card carrying the
-   width the grid computed for it (see `ui/card-width`). */
-.sdl-dp-grid.mini {
+   width the grid computed for it (see `ui/cards/card-width`). */
+.sdl-dp-grid.performer {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
 }
-.sdl-dp-grid.mini .grid-card { margin: 5px; }
+.sdl-dp-grid.performer .grid-card { margin: 5px; }
 /* A broken portrait (the source CDN is down) otherwise collapses to the alt
    text; the box keeps the native 2:3 frame. */
-.sdl-dp-grid.mini .thumbnail-section { aspect-ratio: 2 / 3; }
-.sdl-dp-grid.mini .thumbnail-section > a {
+.sdl-dp-grid.performer .thumbnail-section { aspect-ratio: 2 / 3; }
+.sdl-dp-grid.performer .thumbnail-section > a {
   display: block;
   height: 100%;
 }
-.sdl-dp-grid.mini .performer-card-image {
+.sdl-dp-grid.performer .performer-card-image {
   width: 100%;
   height: 100%;
   min-width: 0;

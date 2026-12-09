@@ -18,7 +18,7 @@ import { sessionSource, setSessionSource } from "@/stores/session-source";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
 import { Tip } from "@/ui/tip";
-import { useSourceBoxes } from "@/ui/use-source-boxes";
+import { useSourceBoxes } from "@/ui/hooks/use-source-boxes";
 import {
   Dropdown,
   DropdownItem,

@@ -7,7 +7,7 @@
  * the settings dialog can arm the breaker for the values it just tested, and
  * the row must see that without a reload.
  */
-import { usePluginSettings } from "@/ui/use-plugin-settings";
+import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 import { autoCheckKey, isAutoArmed, setAutoArmed } from "./auto-check";
 import type { ConnectionResult } from "./connection-status";
 

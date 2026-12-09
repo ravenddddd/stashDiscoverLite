@@ -10,7 +10,7 @@ import { providerStateOf } from "@/config/provider-state";
 import { t } from "@/lib/i18n";
 import { Button, faMagnifyingGlass, Icon } from "@/native/stash";
 import { React } from "@/ui/react";
-import { usePluginSettings } from "@/ui/use-plugin-settings";
+import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 import { setIndexerDown, useDialogSearch } from "../search/state";
 import { sceneActionHandlers } from "./handlers";
 

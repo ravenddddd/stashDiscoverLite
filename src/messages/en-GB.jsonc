@@ -235,7 +235,7 @@
   "sdl.filter.performer.owned": "In-library performers",
   "sdl.filter.performer.transgender": "Other genders",
   // The scenes filter's quick switches: cache, library inclusion, release
-  // status and scene state. Drawn by ui/scene-list/toolbar.tsx.
+  // status and scene state. Drawn by ui/scene-list/filtered-toolbar.tsx.
   "sdl.filter.scene.cache": "Cache",
   "sdl.filter.scene.cache.cached": "Cached",
   "sdl.filter.scene.owned": "in-library scenes",
@@ -333,7 +333,7 @@
   "sdl.scenes.card.ribbon.trendingRank": "Trending #{rank}",
   "sdl.scenes.card.ribbon.unreleased": "Unreleased",
   // The list's freshness note (cached rows, confirmed head, refresh states)
-  // and the approximate-total hint. Drawn by ui/list-note.ts and the pager.
+  // and the approximate-total hint. Drawn by ui/scene-list/list-note.ts and the pager.
   "sdl.scenes.list.pager.approximate": "Total is approximate",
   "sdl.scenes.list.status.cached": "{cached} fetched",
   "sdl.scenes.list.status.confirmed": "refreshed {age}",
@@ -725,7 +725,7 @@
   "sdl.settings.sync.window": "Recent range",
   "sdl.settings.sync.window.hint": "Only sync and show releases from this many days back.",
   // The panel states every list shares: empty, failed, loading and retry.
-  // Drawn by ui/scene-list/state.tsx and native/LoadingIndicator.tsx.
+  // Drawn by ui/scene-list/state-panel.tsx and native/LoadingIndicator.tsx.
   "sdl.state.empty": "Nothing here yet",
   "sdl.state.error": "Load failed",
   "sdl.state.retry": "Retry",

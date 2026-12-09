@@ -17,7 +17,7 @@ import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { settingBool } from "@/config/settings-registry";
 import { pluginApi } from "@/native/plugin-api";
 import { React } from "@/ui/react";
-import { applyLightboxTrailers } from "@/ui/lightbox-playback";
+import { applyLightboxTrailers } from "@/ui/lightbox/lightbox-playback";
 
 /** One entry of the gallery the lightbox pages through. */
 export interface LightboxEntry {

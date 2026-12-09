@@ -47,7 +47,7 @@ import {
   setSceneDialogHandlers,
   setSceneDialogTitle,
 } from "./scene-dialog";
-import { lightboxJustClosed } from "@/ui/lightbox";
+import { lightboxJustClosed } from "@/ui/lightbox/lightbox";
 
 export type { DialogItem, DialogScene } from "./dialog-state";
 

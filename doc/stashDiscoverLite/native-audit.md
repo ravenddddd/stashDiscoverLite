@@ -93,7 +93,7 @@ Legend: **Parity** – 1:1 / adapted / diverged / infra (not a copy);
 | `Shared/DetailsPage/HeaderImage.tsx` | `DetailsPage/HeaderImage.tsx` | diverged | no | Drops `encodingImage` and the LoadingIndicator branch. |
 | `Shared/DoubleRangeInput.tsx` | `Shared/DoubleRangeInput.tsx` | 1:1 | yes | — |
 | `Shared/DurationInput.tsx` | `Shared/DurationInput.tsx` | adapted | partly | Drops `allowNegative`. |
-| `Shared/GridCard/GridCard.tsx` | `GridCard/GridCard.tsx` | adapted | partly | Selection/checkbox, progress, heatmap and move targets removed; width helpers moved to `ui/card-width`; `elementRef` added. |
+| `Shared/GridCard/GridCard.tsx` | `GridCard/GridCard.tsx` | adapted | partly | Selection/checkbox, progress, heatmap and move targets removed; width helpers moved to `ui/cards/card-width`; `elementRef` added. |
 | `Shared/GridCard/StudioOverlay.tsx` | `GridCard/StudioOverlay.tsx` | diverged | partly | `disabled` is declared but never read (navigation still happens). |
 | `Shared/HoverPopover.tsx` | `Shared/HoverPopover.tsx` | adapted | partly | `target` is declared but not used; `PopoverCard` removed. |
 | `Shared/LoadingIndicator.tsx` | `Shared/LoadingIndicator.tsx` | adapted | partly | `card` prop / `card-based` class dropped. |

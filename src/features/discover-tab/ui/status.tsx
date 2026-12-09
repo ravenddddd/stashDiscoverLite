@@ -3,7 +3,7 @@
  *
  * What the list can answer and when its head was last read: the two facts a
  * reader otherwise has to guess from a page that stops early. The sentence is
- * shared with the Discover scene-feed views (`ui/list-note`); the tab only supplies
+ * shared with the Discover scene-feed views (`ui/scene-list/list-note`); the tab only supplies
  * the numbers from its published view model.
  *
  * A fresh read behind the quick first paint says "refreshing" in place of the
@@ -14,7 +14,7 @@
  */
 import { t } from "@/lib/i18n";
 import { Button, faRotate, Icon } from "@/native/stash";
-import { listNoteText } from "@/ui/list-note";
+import { listNoteText } from "@/ui/scene-list/list-note";
 import { useTabStore } from "../state/session";
 import { refreshTab } from "../controller";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform

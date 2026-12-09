@@ -12,7 +12,7 @@ import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
 import { React } from "@/ui/react";
-import { StatePanel } from "@/ui/scene-list/state";
+import { StatePanel } from "@/ui/scene-list/state-panel";
 
 export function BackendMissing(): unknown {
   const [pythonPath, setPythonPath] = React.useState<string | null>(null);

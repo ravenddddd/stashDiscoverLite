@@ -25,9 +25,10 @@ import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import { kindOf } from "@/stores/decisions";
-import { buildSceneCardView } from "@/ui/scene-card-view";
+import { buildSceneCardView } from "@/ui/cards/scene-card-view";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
-import { SceneListView, useSceneList } from "@/ui/scene-list";
+import { useSceneList } from "@/ui/scene-list/use-scene-list";
+import { SceneListView } from "@/ui/scene-list/view";
 import {
   applySceneFilter,
   goToPage,

@@ -23,9 +23,9 @@ import {
   SCENE_ZOOM_WIDTHS,
   useCardWidth,
   useContainerDimensions,
-} from "@/ui/card-width";
+} from "@/ui/cards/card-width";
 import { React } from "@/ui/react";
-import { StatePanel } from "./state";
+import { StatePanel } from "./state-panel";
 
 export function SceneGrid(props: {
   zoom?: number;

@@ -13,10 +13,10 @@ import { localImage } from "@/lib/image-cache";
 import type { EntityState } from "@/data/state-field";
 import { Badge, faCloud, faEyeSlash, faRss, Icon } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
-import { React } from "./react";
+import { React } from "../react";
 import { appUrl } from "@/lib/url";
 
-export interface TagRowPerformer {
+export interface PopoverPerformer {
   /** Stable key: the source id, or the name when there is none. */
   key: string;
   name: string;
@@ -30,7 +30,7 @@ export interface TagRowPerformer {
 }
 
 export function PerformerTagRow(props: {
-  performer: TagRowPerformer;
+  performer: PopoverPerformer;
 }): unknown {
   const performer = props.performer;
   const href = performer.href ? appUrl(performer.href) : "";

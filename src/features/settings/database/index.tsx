@@ -24,7 +24,7 @@ import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
 import type { BoxLike } from "@/data/source-rows";
 import { discoverBridge } from "@/stores/discover-bridge";
-import { ConfirmDialog } from "@/ui/confirm-dialog";
+import { ConfirmDialog } from "@/ui/controls/confirm-dialog";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { ClearFieldsSetting } from "./clear-fields";
 import { BackupDbSetting } from "./backup";

@@ -7,7 +7,7 @@
  */
 import { callGQL } from "@/api/stash";
 import { React } from "@/ui/react";
-import type { MultiOption } from "@/ui/multi-select";
+import type { MultiOption } from "@/ui/controls/multi-select";
 
 export interface ImportGroupRow {
   id: string;

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { SourceSwitch } from "@/ui/source-switch";
+import { SourceSwitch } from "@/ui/source/source-switch";
 
 type ElementLike = { props?: Record<string, unknown> } | null | undefined;
 

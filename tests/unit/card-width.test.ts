@@ -9,7 +9,7 @@ import {
   isMobileScreen,
   PERFORMER_ZOOM_WIDTHS,
   SCENE_ZOOM_WIDTHS,
-} from "@/ui/card-width";
+} from "@/ui/cards/card-width";
 
 describe("calculateCardWidth", () => {
   it("fits columns of the preferred width and shares the usable width", () => {

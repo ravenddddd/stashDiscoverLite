@@ -68,7 +68,7 @@ export function modifierValueToModifier(key: ModifierValue): CriterionModifier {
   throw new Error("Invalid modifier value");
 }
 
-export function getDefaultModifier(singleValue: boolean): CriterionModifier {
+function getDefaultModifier(singleValue: boolean): CriterionModifier {
   return singleValue
     ? CriterionModifier.Includes
     : CriterionModifier.IncludesAll;

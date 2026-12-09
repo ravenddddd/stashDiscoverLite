@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup } from "@testing-library/react";
 import { render } from "@testing-library/react";
 import { PerformerPage } from "@/native/components/Performers/PerformerPage";
-import { SourceCloud } from "@/ui/source-cloud";
+import { SourceCloud } from "@/ui/source/source-cloud";
 
 afterEach(cleanup);
 

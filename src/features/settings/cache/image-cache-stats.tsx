@@ -26,7 +26,7 @@ import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { Button, FormSwitch, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
-import { ConfirmDialog } from "@/ui/confirm-dialog";
+import { ConfirmDialog } from "@/ui/controls/confirm-dialog";
 import { Setting } from "../fields/setting-section";
 import { NumberInput } from "../fields/number-input";
 import {

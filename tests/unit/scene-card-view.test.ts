@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BoxScene } from "@/api/box-types";
-import { buildSceneCardView } from "@/ui/scene-card-view";
+import { buildSceneCardView } from "@/ui/cards/scene-card-view";
 
 function scene(overrides: Partial<BoxScene> = {}): BoxScene {
   return {
@@ -41,13 +41,11 @@ describe("buildSceneCardView", () => {
     expect(buildSceneCardView({ scene: scene() }, context)).toEqual({
       zoom: 2,
       title: "Title",
-      code: "ABC-001",
       date: "2024-01-01",
       details: "details",
       studio: "Studio",
       studioId: "st",
       studioImage: "",
-      duration: "1:01:01",
       performers: [
         { id: "p1", name: "A", image: "https://img/a.jpg" },
         { id: "p2", name: "B", image: "" },

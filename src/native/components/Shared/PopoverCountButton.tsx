@@ -26,7 +26,7 @@ import {
   faPlayCircle,
 } from "../../stash";
 
-export type CountType = "scene" | "image";
+type CountType = "scene" | "image";
 
 /** `getTitle` from the upstream file: "N scenes", in the reader's language. */
 function nativeTitle(type: CountType, count: number): string {

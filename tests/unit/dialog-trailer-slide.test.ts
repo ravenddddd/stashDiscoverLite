@@ -31,7 +31,7 @@ vi.mock("@/lib/image-cache", () => ({
 const settingsApi = vi.hoisted(() => ({
   current: {} as Record<string, unknown>,
 }));
-vi.mock("@/ui/use-plugin-settings", () => ({
+vi.mock("@/ui/hooks/use-plugin-settings", () => ({
   usePluginSettings: () => settingsApi.current,
 }));
 

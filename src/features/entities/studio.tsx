@@ -8,7 +8,7 @@
  * record, a source-only one asks the source once.
  */
 import { React } from "@/ui/react";
-import { SourceCloud } from "@/ui/source-cloud";
+import { SourceCloud } from "@/ui/source/source-cloud";
 import { boxStudioProfile } from "@/api/catalog";
 import { lookupStudios } from "@/data/studio-links";
 import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
@@ -19,7 +19,7 @@ import { pageActions } from "@/features/core/context";
 import { pageState as state } from "@/features/core/state";
 import { type StudioProfile } from "@/native/components/Studios/StudioDetailsPanel";
 import { StudioPage } from "@/native/components/Studios/StudioPage";
-import { StatePanel } from "@/ui/scene-list/state";
+import { StatePanel } from "@/ui/scene-list/state-panel";
 import { EntityStateButtons } from "@/features/entity/state/buttons";
 import { useEntityState } from "@/features/entity/state/hooks";
 import { IgnoredNotice } from "@/features/entity/state/notice";

@@ -4,10 +4,10 @@
  * line.
  *
  * The portrait is Stash's `performer-card` grid card (see
- * `native/PerformerCard.tsx`); the letter avatar is the image fallback for a
- * source performer without a picture.
+ * `native/components/Performers/PerformerCard.tsx`); the letter avatar is the
+ * image fallback for a source performer without a picture.
  */
-import { PerformerCard } from "@/native/components/Performers/PerformerCard";
+import { PerformerCard as NativePerformerCard } from "@/native/components/Performers/PerformerCard";
 import { PartnersPopoverButton } from "./partners-popover";
 import { prefetchImages } from "@/lib/image-cache";
 import {
@@ -16,11 +16,11 @@ import {
   useCardWidth,
   useContainerDimensions,
   useGridCardWidth,
-} from "@/ui/card-width";
+} from "@/ui/cards/card-width";
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 
-export interface MiniCardOptions {
+export interface PerformerCardOptions {
   name?: string;
   image?: string;
   /** The card's real destination, for a middle click or a modified click. */
@@ -52,7 +52,7 @@ export interface MiniCardOptions {
   onOpen?: () => void;
 }
 
-export function MiniPerfCard(props: MiniCardOptions): unknown {
+export function PerformerCard(props: PerformerCardOptions): unknown {
   // Performer photos are not scene covers, so nothing else queues them for the
   // image cache: without this the source URL is requested from the box on every
   // visit. The queue deduplicates, and a relative path (a library performer's
@@ -62,7 +62,7 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
   }, [props.image]);
   const cardWidth = useGridCardWidth();
   return (
-    <PerformerCard
+    <NativePerformerCard
       cardWidth={cardWidth}
       zoomIndex={props.zoomIndex}
       performer={{
@@ -102,8 +102,8 @@ export function MiniPerfCard(props: MiniCardOptions): unknown {
 }
 
 /** A grid of performer cards, sized by the native width formula. */
-export function MiniGrid(props: {
-  cards: MiniCardOptions[];
+export function PerformerGrid(props: {
+  cards: PerformerCardOptions[];
   /** Native performer zoom level. */
   zoom?: number;
 }): unknown {
@@ -113,7 +113,7 @@ export function MiniGrid(props: {
   return (
     <div
       className={
-        "sdl-dp-grid mini" +
+        "sdl-dp-grid performer" +
         (props.zoom === undefined ? "" : " sdl-performer-grid")
       }
       data-zoom={String(zoom)}
@@ -121,7 +121,7 @@ export function MiniGrid(props: {
     >
       <CardWidthContext.Provider value={width}>
         {props.cards.map((card, index) => (
-          <MiniPerfCard
+          <PerformerCard
             key={card.stashId || `${card.name || "card"}:${index}`}
             zoomIndex={props.zoom}
             {...card}

@@ -18,7 +18,7 @@ import { boxWebBase } from "@/lib/box-url";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "../../stash";
 
-export type StashIdLinkType = "performers" | "scenes" | "studios" | "tags";
+type StashIdLinkType = "performers" | "scenes" | "studios" | "tags";
 
 /** A stash-box link: the source, its id there, and the source's name. */
 export interface StashID {

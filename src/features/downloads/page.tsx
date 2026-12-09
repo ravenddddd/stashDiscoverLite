@@ -26,7 +26,7 @@ import {
   PaginationIndex,
 } from "@/native/components/List/Pagination";
 import { React } from "@/ui/react";
-import { usePluginSettings } from "@/ui/use-plugin-settings";
+import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 import {
   readDownloadParams,
   writeDownloadParams,

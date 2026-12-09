@@ -22,13 +22,13 @@ import { pageActions } from "@/features/core/context";
 import type { PerformerSource } from "@/config/performer-list";
 import { DiscoverSceneCard, type SceneItem } from "@/features/scene-card";
 import { pageState as state } from "@/features/core/state";
-import { usePluginSettings } from "@/ui/use-plugin-settings";
+import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 
-import type { MiniCardOptions } from "@/ui/mini-card";
+import type { PerformerCardOptions } from "@/ui/cards/performer-card";
 import { useListItems } from "@/ui/scene-list/pager";
 import { CardCarousel, PerformerCarousel } from "./carousel";
 import { errText } from "@/lib/errors";
-import { StatePanel } from "@/ui/scene-list/state";
+import { StatePanel } from "@/ui/scene-list/state-panel";
 
 function Section(props: {
   mod: string;
@@ -207,7 +207,7 @@ function TrendingScenes(): unknown {
 function performerCardBase(
   row: PerformersListData["performers"][number],
   href: string
-): MiniCardOptions {
+): PerformerCardOptions {
   noteImage(row.image, row.imageLocal);
   return {
     name: row.name,
@@ -247,7 +247,7 @@ function RecentPerformers(): unknown {
   // The same `performers.list mode=local` the performers page's first tab
   // draws, at a module's height.
   const data = state.d.localStars as PerformersListData | undefined;
-  const cards = React.useMemo<MiniCardOptions[]>(() => {
+  const cards = React.useMemo<PerformerCardOptions[]>(() => {
     if (!data) return [];
     return data.performers.map((row) => ({
       ...performerCardBase(
@@ -322,7 +322,7 @@ function RecentPerformers(): unknown {
 /** Performers who co-star with the followed ones across the cached scenes. */
 function CoStarPerformers(): unknown {
   const data = state.d.coStars as PerformersListData | undefined;
-  const cards = React.useMemo<MiniCardOptions[]>(() => {
+  const cards = React.useMemo<PerformerCardOptions[]>(() => {
     if (!data) return [];
     return data.performers.map((row) => ({
       // The base's inLibrary is the cloud the card shows; the default library
@@ -378,7 +378,7 @@ function CoStarPerformers(): unknown {
 /** The source's own trending performers, as the store ranked them. */
 function TrendingPerformers(): unknown {
   const data = state.d.hotStars as PerformersListData | undefined;
-  const cards = React.useMemo<MiniCardOptions[]>(() => {
+  const cards = React.useMemo<PerformerCardOptions[]>(() => {
     if (!data) return [];
     return data.performers.map((row) => ({
       ...performerCardBase(

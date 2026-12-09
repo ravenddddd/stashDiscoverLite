@@ -1,14 +1,13 @@
 /**
  * What a scene card shows, independent of how it is built.
  *
- * The current DOM card decides title fallbacks, which badges appear and how
- * long the duration is; the React card will read the same values from here, so
- * the two cannot drift while the migration is in progress.
+ * One builder decides the title fallbacks and which badges appear; every
+ * surface that draws a card reads the same values from here, so the cards
+ * cannot drift apart.
  */
 import type { BoxScene } from "@/api/box-types";
 import { DEFAULT_RIBBON_KINDS, type RibbonKind } from "@/config/card-ribbon";
 import { localDateStr } from "@/lib/dates";
-import { formatDuration } from "@/lib/format";
 
 export interface SceneCardInput {
   scene: BoxScene;
@@ -45,14 +44,12 @@ export interface SceneCardPerformer {
 export interface SceneCardView {
   zoom: number;
   title: string;
-  code: string;
   date: string;
   details: string;
   studio: string;
   studioId: string;
   /** The box studio's logo; empty when the source has none. */
   studioImage: string;
-  duration: string;
   performers: SceneCardPerformer[];
   tags: Array<{ id: string; name: string }>;
   images: string[];
@@ -127,13 +124,11 @@ export function buildSceneCardView(
   return {
     zoom: context.zoom,
     title: scene.title || scene.code || "",
-    code: scene.code ?? "",
     date: scene.release_date ?? "",
     details: scene.details ?? "",
     studio: scene.studio?.name ?? "",
     studioId: String(scene.studio?.id ?? ""),
     studioImage: String(scene.studio?.image ?? ""),
-    duration: formatDuration(scene.duration),
     performers,
     tags: (scene.tags ?? [])
       .map((tag) => ({ id: String(tag?.id ?? ""), name: tag?.name ?? "" }))

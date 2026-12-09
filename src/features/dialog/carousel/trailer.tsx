@@ -21,7 +21,7 @@ import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { faPlay, faRotate, Icon, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
-import { usePluginSettings } from "@/ui/use-plugin-settings";
+import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 import { isVideo } from "./media";
 import { useCarousel } from "./state";
 

@@ -163,7 +163,7 @@ function PageCount(props: {
   );
 }
 
-export interface IPaginationProps {
+interface IPaginationProps {
   itemsPerPage: number;
   currentPage: number;
   totalItems: number;
@@ -177,7 +177,7 @@ export interface IPaginationProps {
   jumpLimit?: number;
 }
 
-export interface IPaginationIndexProps {
+interface IPaginationIndexProps {
   loading?: boolean;
   itemsPerPage: number;
   currentPage: number;

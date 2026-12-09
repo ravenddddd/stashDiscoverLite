@@ -28,7 +28,7 @@ import {
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 import { toast } from "@/ui/toast";
-import { usePluginSettings } from "@/ui/use-plugin-settings";
+import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 import { providerName, rowTitle } from "./format";
 
 export function DeleteDialog(props: {

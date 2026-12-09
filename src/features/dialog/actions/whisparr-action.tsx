@@ -22,7 +22,7 @@ import { t } from "@/lib/i18n";
 import { Button, Spinner } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
-import { usePluginSettings } from "@/ui/use-plugin-settings";
+import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 import { dialogState } from "../dialog-state";
 import { WhisparrPushChoice } from "./whisparr-choice";
 

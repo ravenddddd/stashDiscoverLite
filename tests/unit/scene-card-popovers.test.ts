@@ -15,8 +15,8 @@ import { cleanup, render } from "@testing-library/react";
 import * as React from "react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
-import { SceneCard } from "@/ui/scene-card";
-import { buildSceneCardView } from "@/ui/scene-card-view";
+import { SceneCard } from "@/ui/cards/scene-card";
+import { buildSceneCardView } from "@/ui/cards/scene-card-view";
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -50,7 +50,7 @@ vi.mock("@/data/source-rows", () => ({
     Promise.resolve([{ endpoint: "https://box.test/graphql", name: "Box" }]),
 }));
 
-vi.mock("@/ui/use-plugin-settings", () => ({
+vi.mock("@/ui/hooks/use-plugin-settings", () => ({
   usePluginSettings: () => ({
     whisparrUrl: "http://whisparr.test:6969",
     qbittorrentUrl: "http://qb.test:8080",

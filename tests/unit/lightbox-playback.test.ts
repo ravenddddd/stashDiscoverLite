@@ -12,7 +12,7 @@ import {
   applyLightboxTrailers,
   applyTrailerPlayback,
   isTrailerVideo,
-} from "@/ui/lightbox-playback";
+} from "@/ui/lightbox/lightbox-playback";
 
 const TRAILER = "/plugin/stashDiscoverLite/assets/cache/trailers/abc.mp4";
 

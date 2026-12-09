@@ -21,7 +21,7 @@ import {
 } from "@/config/downloaders";
 import { providerStateOf } from "@/config/provider-state";
 import { t } from "@/lib/i18n";
-import { usePluginSettings } from "@/ui/use-plugin-settings";
+import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 import { DOWNLOADER_OFF, setDialogProvider, useDialogSearch } from "../state";
 import { type ProviderChoices } from "./panel";
 

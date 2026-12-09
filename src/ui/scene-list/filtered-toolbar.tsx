@@ -10,16 +10,9 @@
 import { sceneToggleLabel } from "@/config/filter-labels";
 import type { SceneStateFilter } from "@/config/scene-state";
 import { tn } from "@/lib/i18n";
-import {
-  Button,
-  ButtonToolbar,
-  faBox,
-  faCalendarCheck,
-  Icon,
-  OverlayTrigger,
-  Tooltip,
-} from "@/native/stash";
-import { StateFilterButton } from "@/ui/state-filter-button";
+import { ButtonToolbar, faBox, faCalendarCheck } from "@/native/stash";
+import { IconToggle } from "@/ui/filters/icon-toggle";
+import { StateFilterButton } from "@/ui/filters/state-filter-button";
 import { ClearableInput } from "@/native/components/Shared/ClearableInput";
 import { PageSizeSelector } from "@/native/components/List/PageSizeSelector";
 import { SortBySelect } from "@/native/components/List/SortBySelect";
@@ -30,38 +23,6 @@ import {
 import { React } from "@/ui/react";
 
 const SEARCH_DEBOUNCE_MS = 250;
-
-/**
- * One icon-only filter switch: the released and library halves all
- * draw the same shape — pressed means primary, the tooltip carries the words.
- */
-function FilterToggle(props: {
-  id: string;
-  dataAttr: string;
-  icon: unknown;
-  label: string;
-  pressed: boolean;
-  /** The criterion is not a shape this switch can draw; press applies it. */
-  frozen?: boolean;
-  onClick(): void;
-}): unknown {
-  return (
-    <OverlayTrigger overlay={<Tooltip id={props.id}>{props.label}</Tooltip>}>
-      <Button
-        variant={props.pressed ? "primary" : "secondary"}
-        className={
-          "sdl-toggle-btn" + (props.frozen ? " sdl-toggle-frozen" : "")
-        }
-        {...{ [props.dataAttr]: "" }}
-        aria-pressed={props.pressed}
-        aria-label={props.label}
-        onClick={props.onClick}
-      >
-        <Icon icon={props.icon} />
-      </Button>
-    </OverlayTrigger>
-  );
-}
 
 export function FilteredToolbar(props: {
   search: string;
@@ -232,11 +193,11 @@ export function FilteredToolbar(props: {
           the cards mark with the preview badge. Icon-only, pressed shown by
           the variant (a primary fill); the tooltip carries the words. */}
       {props.showReleased === false ? null : (
-        <FilterToggle
-          id="sdl-released-tooltip"
+        <IconToggle
           dataAttr="data-sdl-released-toggle"
           icon={faCalendarCheck}
           label={releasedLabel}
+          variant={props.releasedOnly ? "primary" : "secondary"}
           pressed={props.releasedOnly}
           frozen={props.releasedFrozen}
           onClick={() =>
@@ -250,11 +211,11 @@ export function FilteredToolbar(props: {
       {/* The library half, as a quick switch: off is the list of what the
           library lacks, on adds the rows it already owns. */}
       {props.onIncludeOwned ? (
-        <FilterToggle
-          id="sdl-owned-tooltip"
+        <IconToggle
           dataAttr="data-sdl-owned-toggle"
           icon={faBox}
           label={ownedLabel}
+          variant={props.includeOwned === true ? "primary" : "secondary"}
           pressed={props.includeOwned === true}
           frozen={props.includeOwnedFrozen}
           onClick={() =>

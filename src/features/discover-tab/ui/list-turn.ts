@@ -6,7 +6,7 @@
  * the controller, so `canTurn` has to be a plain number check — the dialog
  * decides whether to draw a live arrow before anything is read.
  */
-import type { ListTurn } from "@/ui/scene-list";
+import type { ListTurn } from "@/ui/scene-list/view";
 import { flushSyncWork } from "@/ui/react";
 import { goToPage } from "../controller";
 import { missingPageCount } from "../data/sources";

@@ -23,7 +23,7 @@ vi.mock("@/data/source-rows", () => ({
 const settingsApi = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
 }));
-vi.mock("@/ui/use-plugin-settings", () => ({
+vi.mock("@/ui/hooks/use-plugin-settings", () => ({
   usePluginSettings: () => settingsApi.settings,
 }));
 

@@ -110,7 +110,7 @@ export interface ILabeledValueListValue {
 }
 
 /** A number or date criterion's one or two values. */
-export interface IRangeValue<V> {
+interface IRangeValue<V> {
   value: V | undefined;
   value2: V | undefined;
 }

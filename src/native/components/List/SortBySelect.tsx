@@ -31,7 +31,7 @@ import {
   useIntl,
 } from "../../stash";
 
-export interface SortOption {
+interface SortOption {
   value: string;
   messageID: string;
   /**

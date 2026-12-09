@@ -40,7 +40,7 @@ import { CountrySelect } from "../Shared/CountrySelect";
 import type { ILabeledId } from "../../models/list-filter/types";
 import { CriterionModifier } from "../../models/list-filter/types";
 
-export type EntityKind = "performers" | "studios" | "tags";
+type EntityKind = "performers" | "studios" | "tags";
 
 export type IEntityResults = (kind: EntityKind) => (query: string) => {
   results: ILabeledId[];

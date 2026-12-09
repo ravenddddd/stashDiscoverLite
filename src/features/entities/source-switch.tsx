@@ -10,8 +10,8 @@ import { entitySources, type EntitySource } from "@/config/source-order";
 import { boxNameForEndpoint } from "@/lib/box-name";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
-import { SourceSwitch } from "@/ui/source-switch";
-import { useSourceBoxes } from "@/ui/use-source-boxes";
+import { SourceSwitch } from "@/ui/source/source-switch";
+import { useSourceBoxes } from "@/ui/hooks/use-source-boxes";
 
 export function EntitySourceSwitch(props: {
   stashIds:

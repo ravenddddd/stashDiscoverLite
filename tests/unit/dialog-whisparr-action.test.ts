@@ -10,7 +10,7 @@ import { setLocale } from "@/lib/i18n";
 const store = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
 }));
-vi.mock("@/ui/use-plugin-settings", () => ({
+vi.mock("@/ui/hooks/use-plugin-settings", () => ({
   usePluginSettings: () => store.settings,
 }));
 

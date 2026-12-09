@@ -14,19 +14,15 @@ import type {
 } from "@/config/performer-filter";
 import { inclusionLabel } from "@/config/filter-labels";
 import { genderLabel, nextPerformerGender } from "@/config/performer-filter";
-
-export { genderLabel };
 import { t } from "@/lib/i18n";
 import {
-  Button,
   faBox,
   faMars,
   faTransgender,
   faVenus,
   faVenusMars,
-  Icon,
 } from "@/native/stash";
-import { Tip } from "@/ui/tip";
+import { IconToggle } from "./icon-toggle";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
@@ -44,24 +40,20 @@ export function PerformerGenderButton(props: {
 }): unknown {
   const label = genderLabel(props.gender);
   return (
-    <Tip label={label}>
-      <Button
-        variant={props.gender === "both" ? "primary" : "secondary"}
-        className={
-          "sdl-toggle-btn" + (props.frozen ? " sdl-toggle-frozen" : "")
-        }
-        data-sdl-performer-gender={props.gender}
-        aria-pressed={props.gender !== "both"}
-        aria-label={label}
-        onClick={() =>
-          props.onSelect(
-            props.frozen ? props.gender : nextPerformerGender(props.gender)
-          )
-        }
-      >
-        <Icon icon={GENDER_ICON[props.gender]} />
-      </Button>
-    </Tip>
+    <IconToggle
+      icon={GENDER_ICON[props.gender]}
+      label={label}
+      variant={props.gender === "both" ? "primary" : "secondary"}
+      pressed={props.gender !== "both"}
+      dataAttr="data-sdl-performer-gender"
+      dataValue={props.gender}
+      frozen={props.frozen}
+      onClick={() =>
+        props.onSelect(
+          props.frozen ? props.gender : nextPerformerGender(props.gender)
+        )
+      }
+    />
   );
 }
 
@@ -73,22 +65,16 @@ export function PerformerTransButton(props: {
 }): unknown {
   const label = inclusionLabel(props.trans, "sdl.filter.performer.transgender");
   return (
-    <Tip label={label}>
-      <Button
-        variant={props.trans ? "primary" : "secondary"}
-        className={
-          "sdl-toggle-btn" + (props.frozen ? " sdl-toggle-frozen" : "")
-        }
-        data-sdl-performer-trans={props.trans ? "1" : "0"}
-        aria-pressed={props.trans}
-        aria-label={label}
-        onClick={() =>
-          props.onSelect(props.frozen ? props.trans : !props.trans)
-        }
-      >
-        <Icon icon={faTransgender} />
-      </Button>
-    </Tip>
+    <IconToggle
+      icon={faTransgender}
+      label={label}
+      variant={props.trans ? "primary" : "secondary"}
+      pressed={props.trans}
+      dataAttr="data-sdl-performer-trans"
+      dataValue={props.trans ? "1" : "0"}
+      frozen={props.frozen}
+      onClick={() => props.onSelect(props.frozen ? props.trans : !props.trans)}
+    />
   );
 }
 
@@ -103,37 +89,21 @@ export function PerformerLibraryButton(props: {
     ? t("sdl.filter.performer.lib.locked")
     : inclusionLabel(props.lib, "sdl.filter.performer.owned");
   return (
-    <Tip label={label}>
-      {props.locked ? (
-        // A disabled Bootstrap button swallows pointer events, so the tooltip
-        // hangs on this wrapper instead of the button itself.
-        <span className="sdl-locked-toggle">
-          <Button
-            variant="primary"
-            className="sdl-toggle-btn"
-            data-sdl-performer-lib="1"
-            aria-pressed={true}
-            aria-label={label}
-            disabled
-          >
-            <Icon icon={faBox} />
-          </Button>
-        </span>
-      ) : (
-        <Button
-          variant={props.lib ? "primary" : "secondary"}
-          className={
-            "sdl-toggle-btn" + (props.frozen ? " sdl-toggle-frozen" : "")
-          }
-          data-sdl-performer-lib={props.lib ? "1" : "0"}
-          aria-pressed={props.lib}
-          aria-label={label}
-          onClick={() => props.onSelect(props.frozen ? props.lib : !props.lib)}
-        >
-          <Icon icon={faBox} />
-        </Button>
-      )}
-    </Tip>
+    <IconToggle
+      icon={faBox}
+      label={label}
+      variant={props.locked || props.lib ? "primary" : "secondary"}
+      pressed={props.locked || props.lib}
+      frozen={props.locked ? false : props.frozen}
+      disabled={props.locked}
+      dataAttr="data-sdl-performer-lib"
+      dataValue={props.locked || props.lib ? "1" : "0"}
+      onClick={
+        props.locked
+          ? undefined
+          : () => props.onSelect(props.frozen ? props.lib : !props.lib)
+      }
+    />
   );
 }
 

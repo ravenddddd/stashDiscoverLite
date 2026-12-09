@@ -12,7 +12,7 @@ import { Overlay, PatchComponent, Popover, React } from "../../stash";
 const ENTER_DELAY = 200;
 const LEAVE_DELAY = 200;
 
-export interface IHoverPopover {
+interface IHoverPopover {
   enterDelay?: number;
   leaveDelay?: number;
   content: unknown;

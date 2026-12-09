@@ -2,7 +2,7 @@
  * The Discover page's scene card, rendered with the shared native card.
  *
  * The card markup, the popovers and the overlays are the same ones the
- * performer tab renders (`@/ui/scene-card`); this module supplies what is
+ * performer tab renders (`@/ui/cards/scene-card`); this module supplies what is
  * specific to the page: the library-performer marker and the click that opens
  * the scene dialog. The grid around it is the shared one, so a list and an
  * overview module lay their cards out the same way.
@@ -10,8 +10,8 @@
 import { currentRibbonKinds } from "@/config/card-ribbon";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
-import { SceneCardHost } from "@/ui/scene-card-host";
-import { buildSceneCardView } from "@/ui/scene-card-view";
+import { SceneCardHost } from "@/ui/cards/scene-card-host";
+import { buildSceneCardView } from "@/ui/cards/scene-card-view";
 import { openSceneDialog } from "@/features/dialog/controller";
 import { kindOf } from "@/stores/decisions";
 

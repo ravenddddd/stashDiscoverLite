@@ -235,7 +235,7 @@
   "sdl.filter.performer.owned": "ライブラリの出演者",
   "sdl.filter.performer.transgender": "その他の性別",
   // The scenes filter's quick switches: cache, library inclusion, release
-  // status and scene state. Drawn by ui/scene-list/toolbar.tsx.
+  // status and scene state. Drawn by ui/scene-list/filtered-toolbar.tsx.
   "sdl.filter.scene.cache": "キャッシュ",
   "sdl.filter.scene.cache.cached": "キャッシュ",
   "sdl.filter.scene.owned": "ライブラリ内の作品",
@@ -333,7 +333,7 @@
   "sdl.scenes.card.ribbon.trendingRank": "人気 #{rank}",
   "sdl.scenes.card.ribbon.unreleased": "未発売",
   // The list's freshness note (cached rows, confirmed head, refresh states)
-  // and the approximate-total hint. Drawn by ui/list-note.ts and the pager.
+  // and the approximate-total hint. Drawn by ui/scene-list/list-note.ts and the pager.
   "sdl.scenes.list.pager.approximate": "合計は概算です",
   "sdl.scenes.list.status.cached": "{cached} 件取得済み",
   "sdl.scenes.list.status.confirmed": "{age}に更新",
@@ -725,7 +725,7 @@
   "sdl.settings.sync.window": "直近の範囲",
   "sdl.settings.sync.window.hint": "この日数以内に公開された作品だけを同期・表示します。",
   // The panel states every list shares: empty, failed, loading and retry.
-  // Drawn by ui/scene-list/state.tsx and native/LoadingIndicator.tsx.
+  // Drawn by ui/scene-list/state-panel.tsx and native/LoadingIndicator.tsx.
   "sdl.state.empty": "まだ何もありません",
   "sdl.state.error": "読み込みに失敗",
   "sdl.state.retry": "再試行",

@@ -15,7 +15,7 @@ import { viewDataKeys } from "@/features/discover/page-data";
 import { pageState, setPageSize } from "@/features/core/state";
 import { sortItems } from "@/lib/sort-items";
 import { SceneFeedView } from "@/features/scenes/view";
-import { FilteredToolbar } from "@/ui/scene-list/toolbar";
+import { FilteredToolbar } from "@/ui/scene-list/filtered-toolbar";
 import { installReactDom } from "./helpers/react-dom";
 
 const submitSearch = vi.fn();

@@ -22,7 +22,7 @@ import {
 import type { Criterion } from "../../models/list-filter/criteria/criterion";
 import { UnsupportedCriterion } from "../../models/list-filter/criteria/criterion";
 
-export function FilterTag(props: {
+function FilterTag(props: {
   className?: string;
   label: unknown;
   onClick: () => void;
@@ -53,7 +53,7 @@ export function FilterTag(props: {
   );
 }
 
-export interface IFilterTagsProps {
+interface IFilterTagsProps {
   searchTerm?: string;
   criteria: Criterion[];
   onEditSearchTerm?: () => void;

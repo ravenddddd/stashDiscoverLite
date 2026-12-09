@@ -8,7 +8,7 @@
  * (the plugin does not reorder, select or scrub cards); the router Link is an
  * anchor; an `onClick` hook lets the plugin open its own modal instead of
  * navigating; `elementRef` lets the caller measure the card. The fitted
- * `width` arrives from the grid (`ui/card-width`, where the upstream width
+ * `width` arrives from the grid (`ui/cards/card-width`, where the upstream width
  * helpers now live); a card outside a grid carries none. The structure itself —
  * Card > Controls + .video-section.thumbnail-section > link > image + overlays,
  * then .card-section > link > title + details, then popovers — is native.
@@ -17,7 +17,7 @@
 import { Card, React } from "../../../stash";
 import { TruncatedText } from "../TruncatedText";
 
-export interface GridCardProps {
+interface GridCardProps {
   className?: string;
   linkClassName?: string;
   thumbnailSectionClassName?: string;

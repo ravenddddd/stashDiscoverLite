@@ -9,7 +9,7 @@
 import { getStashBoxes } from "@/data/source-rows";
 import type { SourceBox } from "@/config/source-order";
 import { React } from "@/ui/react";
-import { usePluginSettings } from "@/ui/use-plugin-settings";
+import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 
 export interface SourceBoxes {
   settings: Record<string, unknown>;

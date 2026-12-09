@@ -23,7 +23,7 @@ import { React } from "@/ui/react";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { pageActions } from "@/features/core/context";
 import { pageSize, pageState, setPageSize } from "@/features/core/state";
-import { FilteredToolbar } from "@/ui/scene-list/toolbar";
+import { FilteredToolbar } from "@/ui/scene-list/filtered-toolbar";
 import { setIncludeOwned } from "@/features/filter/criteria";
 import { criteriaSeeded } from "@/features/filter/scene-criteria";
 import {
@@ -35,7 +35,8 @@ import {
 import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
-import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
+import { useSceneList } from "@/ui/scene-list/use-scene-list";
+import { SceneGrid, SceneListView } from "@/ui/scene-list/view";
 import { pagerFromWindow } from "@/data/window-pager";
 import { DiscoverSceneCard, type SceneItem } from "@/features/scene-card";
 

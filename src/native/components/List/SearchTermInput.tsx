@@ -14,7 +14,7 @@ import { Mousetrap, React, useDebounce, useFocus, useIntl } from "../../stash";
 import { ClearableInput } from "../Shared/ClearableInput";
 import type { ListFilterModel } from "../../models/list-filter/filter";
 
-export function useDebouncedSearchInput(
+function useDebouncedSearchInput(
   filter: ListFilterModel,
   setFilter: (filter: ListFilterModel) => void
 ): { searchCallback: (value: string) => void; onClear: () => void } {

@@ -11,15 +11,8 @@
 import type { SceneStateFilter } from "@/config/scene-state";
 import { nextSceneState } from "@/config/scene-state";
 import { t } from "@/lib/i18n";
-import {
-  Button,
-  faEye,
-  faEyeSlash,
-  faStar,
-  Icon,
-  OverlayTrigger,
-  Tooltip,
-} from "@/native/stash";
+import { faEye, faEyeSlash, faStar } from "@/native/stash";
+import { IconToggle } from "@/ui/filters/icon-toggle";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
@@ -42,22 +35,16 @@ export function StateFilterButton(props: {
   const look = STATE_LOOK[props.state];
   const label = t(`sdl.filter.scene.state.${props.state}`);
   return (
-    <OverlayTrigger overlay={<Tooltip id="sdl-state-tooltip">{label}</Tooltip>}>
-      <Button
-        variant={look.variant}
-        className={
-          "sdl-toggle-btn" + (props.frozen ? " sdl-toggle-frozen" : "")
-        }
-        data-sdl-state-toggle={props.state}
-        aria-label={label}
-        onClick={() =>
-          props.onSelect(
-            props.frozen ? props.state : nextSceneState(props.state)
-          )
-        }
-      >
-        <Icon icon={look.icon} />
-      </Button>
-    </OverlayTrigger>
+    <IconToggle
+      dataAttr="data-sdl-state-toggle"
+      dataValue={props.state}
+      icon={look.icon}
+      label={label}
+      variant={look.variant}
+      frozen={props.frozen}
+      onClick={() =>
+        props.onSelect(props.frozen ? props.state : nextSceneState(props.state))
+      }
+    />
   );
 }

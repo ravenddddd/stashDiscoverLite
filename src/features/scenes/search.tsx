@@ -19,7 +19,8 @@ import {
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { t, tn } from "@/lib/i18n";
 import { React } from "@/ui/react";
-import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
+import { useSceneList } from "@/ui/scene-list/use-scene-list";
+import { SceneGrid, SceneListView } from "@/ui/scene-list/view";
 import { pageActions } from "@/features/core/context";
 import { setIncludeOwned } from "@/features/filter/criteria";
 import { filterFromPage } from "@/features/filter/host";
@@ -43,7 +44,7 @@ import {
   pageState as state,
 } from "@/features/core/state";
 import { errText } from "@/lib/errors";
-import { StatePanel } from "@/ui/scene-list/state";
+import { StatePanel } from "@/ui/scene-list/state-panel";
 import { useSceneFilter } from "@/features/filter";
 import { SceneToolbar } from "./toolbar";
 

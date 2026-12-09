@@ -12,7 +12,7 @@ import * as React from "react";
 import { cleanup, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
-import { PartnersPopoverButton } from "@/ui/partners-popover";
+import { PartnersPopoverButton } from "@/ui/cards/partners-popover";
 import { installOverlayStubs } from "./helpers/overlay-stubs";
 
 beforeEach(() => {

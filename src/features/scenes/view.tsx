@@ -18,7 +18,7 @@ import {
   effectiveSceneState,
   effectiveShowOwned,
 } from "@/config/list-preferences";
-import { listNoteText } from "@/ui/list-note";
+import { listNoteText } from "@/ui/scene-list/list-note";
 import type { CatalogWindow } from "@/api/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
@@ -54,10 +54,11 @@ import {
   criteriaSeeded,
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
-import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
+import { useSceneList } from "@/ui/scene-list/use-scene-list";
+import { SceneGrid, SceneListView } from "@/ui/scene-list/view";
 import { streamExtent } from "./data";
 import { SceneToolbar } from "./toolbar";
-import { Tabs } from "@/ui/tabs";
+import { Tabs } from "@/ui/controls/tabs";
 import { SearchPane } from "./search";
 
 interface SceneFeedData {

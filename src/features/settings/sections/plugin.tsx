@@ -14,13 +14,13 @@ import {
   defaultSceneState,
 } from "@/config/list-preferences";
 import { nextSceneState } from "@/config/scene-state";
-import { STATE_LOOK } from "@/ui/state-filter-button";
+import { STATE_LOOK } from "@/ui/filters/state-filter-button";
+import { genderLabel } from "@/config/performer-filter";
 import {
-  genderLabel,
   PerformerGenderButton,
   PerformerLibraryButton,
   PerformerTransButton,
-} from "@/ui/performer-filter-buttons";
+} from "@/ui/filters/performer-filter-buttons";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import {

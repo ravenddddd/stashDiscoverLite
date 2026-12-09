@@ -17,7 +17,7 @@ import {
   type LightboxEntry,
   openLightbox,
   refreshLightbox,
-} from "@/ui/lightbox";
+} from "@/ui/lightbox/lightbox";
 import { React } from "@/ui/react";
 import { isTrailerSlide } from "./media";
 import { type CarouselTrailer, useCarousel } from "./state";

@@ -75,7 +75,7 @@ export function SidebarPane(props: {
   return <div className={className}>{props.children}</div>;
 }
 
-export function SidebarToggleButton(props: { onClick: () => void }): unknown {
+function SidebarToggleButton(props: { onClick: () => void }): unknown {
   return (
     <div className="sidebar-toggle-button-container">
       <Button
@@ -101,7 +101,7 @@ export function SidebarPaneContent(props: {
   );
 }
 
-export interface ISidebarSectionProps {
+interface ISidebarSectionProps {
   text: unknown;
   className?: string;
   outsideCollapse?: unknown;

@@ -13,7 +13,11 @@ vi.mock("@/native/plugin-api", () => ({
   pluginApi: () => ({ hooks: { useLightbox: () => host.show } }),
 }));
 
-import { LightboxBridge, openLightbox, refreshLightbox } from "@/ui/lightbox";
+import {
+  LightboxBridge,
+  openLightbox,
+  refreshLightbox,
+} from "@/ui/lightbox/lightbox";
 
 afterEach(() => {
   cleanup();

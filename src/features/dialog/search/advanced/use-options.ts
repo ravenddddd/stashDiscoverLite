@@ -18,7 +18,7 @@ import {
   type IndexerProvider,
 } from "./storage";
 import { React } from "@/ui/react";
-import { usePluginSettings } from "@/ui/use-plugin-settings";
+import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 
 export function useSearchOptions(
   sceneEndpoint: string,

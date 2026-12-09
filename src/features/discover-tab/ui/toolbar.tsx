@@ -19,9 +19,9 @@ import {
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
-import { FilteredToolbar } from "@/ui/scene-list/toolbar";
+import { FilteredToolbar } from "@/ui/scene-list/filtered-toolbar";
 import { TabStatus } from "./status";
-import { SourceSwitch } from "@/ui/source-switch";
+import { SourceSwitch } from "@/ui/source/source-switch";
 import {
   changePerPage,
   scanEntity,
