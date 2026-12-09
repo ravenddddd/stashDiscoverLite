@@ -17,9 +17,9 @@ vi.mock("@/lib/image-cache", () => ({
   noteImage: vi.fn(),
 }));
 
-import { applyPendingPage, goToPage } from "@/features/tab/controller";
-import { tabPages } from "@/features/tab/data/sources";
-import { sessionState } from "@/features/tab/state/session";
+import { applyPendingPage, goToPage } from "@/features/discover-tab/controller";
+import { tabPages } from "@/features/discover-tab/data/sources";
+import { sessionState } from "@/features/discover-tab/state/session";
 
 const ENDPOINT = "https://box.test/graphql";
 

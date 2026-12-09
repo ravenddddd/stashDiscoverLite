@@ -78,7 +78,7 @@ export function installDiscoverEntry(): void {
   // dictionary does not know a plugin id and falls back to the string
   // passed in — so pass the label the catalogs already have.
   function navHeading(): string {
-    return t("dp.shell.title");
+    return t("sdl.general.discover");
   }
 
   try {
@@ -213,7 +213,7 @@ export function installDiscoverEntry(): void {
           className="minimal p-4 p-xl-2 d-flex d-xl-inline-block flex-column justify-content-between align-items-center sdl-nav-item"
         >
           {navIcon("nav-menu-icon d-block d-xl-inline mb-2 mb-xl-0")}
-          <span>{t("dp.shell.title")}</span>
+          <span>{t("sdl.general.discover")}</span>
         </Button>
       </BootstrapNavLink>
     );

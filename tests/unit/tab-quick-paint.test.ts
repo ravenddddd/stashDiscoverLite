@@ -30,11 +30,11 @@ vi.mock("@/lib/image-cache", () => ({
   noteImage: vi.fn(),
 }));
 
-vi.mock("@/features/tab/data/runtime", () => ({
+vi.mock("@/features/discover-tab/data/runtime", () => ({
   requestTabRepaint: () => mocks.repaint(),
 }));
 
-vi.mock("@/features/tab/data/local", () => ({
+vi.mock("@/features/discover-tab/data/local", () => ({
   LOCAL_LOADERS: {
     performer: mocks.performer,
     studio: mocks.performer,
@@ -72,9 +72,9 @@ import {
   invalidateTabLoads,
   loadMissingScenes,
   refreshTab,
-} from "@/features/tab/controller";
-import { tabPages } from "@/features/tab/data/sources";
-import { sessionState } from "@/features/tab/state/session";
+} from "@/features/discover-tab/controller";
+import { tabPages } from "@/features/discover-tab/data/sources";
+import { sessionState } from "@/features/discover-tab/state/session";
 
 const ITEM = {
   endpoint: ENDPOINT,

@@ -7,7 +7,7 @@
  * way as the rest of Stash.
  *
  * The card is prop-driven: each page builds a `SceneCardView`
- * (`features/tab/data/scene-card-view.ts`) and passes its own open handler.
+ * (`features/discover-tab/data/scene-card-view.ts`) and passes its own open handler.
  */
 import { RIBBON_LABEL } from "@/config/card-ribbon";
 import { lookupPerformers, type LocalPerformer } from "@/data/performer-links";

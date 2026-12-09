@@ -3,15 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/data/source-rows";
 import type { EntityWorkItem } from "@/data/entity-works";
-import { sessionState } from "@/features/tab/state/session";
+import { sessionState } from "@/features/discover-tab/state/session";
 import { t } from "@/lib/i18n";
-import { getTabHandlers, setTabHandlers } from "@/features/tab/state/handlers";
+import {
+  getTabHandlers,
+  setTabHandlers,
+} from "@/features/discover-tab/state/handlers";
 import {
   knownPageCount,
   missingTotal,
   tabPages,
-} from "@/features/tab/data/sources";
-import { TabPane } from "@/features/tab/ui/tab-pane";
+} from "@/features/discover-tab/data/sources";
+import { TabPane } from "@/features/discover-tab/ui/tab-pane";
 const seedRead = vi.hoisted(() => vi.fn());
 vi.mock("@/data/scene-window", () => ({
   streamSceneWindow: () => ({
@@ -72,7 +75,7 @@ const setSceneState = vi.fn();
 const retryLoad = vi.fn();
 const setReleasedOnly = vi.fn();
 const setIncludeOwned = vi.fn();
-vi.mock("@/features/tab/controller", () => ({
+vi.mock("@/features/discover-tab/controller", () => ({
   setSceneState: (...args: unknown[]) => setSceneState(...args),
   retryLoad: () => retryLoad(),
   setReleasedOnly: (...args: unknown[]) => setReleasedOnly(...args),
@@ -287,13 +290,15 @@ describe("the derived view", () => {
     renderUI(React.createElement(TabPane, null));
 
     const note = container.querySelector(".sdl-source-hint");
-    expect(note?.querySelector("h4")?.textContent).toBe(t("tab.source.noLink"));
+    expect(note?.querySelector("h4")?.textContent).toBe(
+      t("sdl.discoverTab.source.noLink")
+    );
     expect(note?.querySelector("p")?.textContent).toBe(
-      t("tab.source.noLinkHint")
+      t("sdl.discoverTab.source.noLinkHint")
     );
     // The action opens Stash's own edit panel, where the link is added.
     expect(note?.querySelector("button")?.textContent).toBe(
-      t("tab.source.edit")
+      t("sdl.discoverTab.source.edit")
     );
     // Nothing here describes a result set: no toolbar, index or grid.
     expect(container.querySelector(".filtered-list-toolbar")).toBeNull();
@@ -313,7 +318,7 @@ describe("the derived view", () => {
     expect(action?.getAttribute("href")).toContain(
       "/plugins/stashDiscoverLite/settings"
     );
-    expect(action?.textContent).toBe(t("tab.source.openSettings"));
+    expect(action?.textContent).toBe(t("sdl.discoverTab.source.openSettings"));
   });
 
   it("says nothing about a catalogue that is simply empty", () => {

@@ -11,7 +11,7 @@ import {
   replaceUrlSilently,
   studioIdFrom,
   tagIdFrom,
-} from "@/features/tab/route";
+} from "@/features/discover-tab/route";
 
 describe("page detection", () => {
   it("recognises performer pages in the path and in the hash", () => {

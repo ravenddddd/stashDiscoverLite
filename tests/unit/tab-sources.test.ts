@@ -16,8 +16,8 @@ import {
   tabCacheOnly,
   tabCriteria,
   tabPages,
-} from "@/features/tab/data/sources";
-import { sessionState } from "@/features/tab/state/session";
+} from "@/features/discover-tab/data/sources";
+import { sessionState } from "@/features/discover-tab/state/session";
 import type { CatalogListRow } from "@/data/catalog-rows";
 
 const ENDPOINT = "https://stashdb.org/graphql";

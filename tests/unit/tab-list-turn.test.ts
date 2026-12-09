@@ -10,7 +10,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const goToPage = vi.fn();
-vi.mock("@/features/tab/controller", () => ({
+vi.mock("@/features/discover-tab/controller", () => ({
   goToPage: (...args: unknown[]) => goToPage(...args),
 }));
 
@@ -25,9 +25,9 @@ vi.mock("@/lib/image-cache", async (importOriginal) => ({
   prefetchImages: vi.fn(),
 }));
 
-import { sessionState } from "@/features/tab/state/session";
-import { tabPages } from "@/features/tab/data/sources";
-import { tabListTurn } from "@/features/tab/ui/list-turn";
+import { sessionState } from "@/features/discover-tab/state/session";
+import { tabPages } from "@/features/discover-tab/data/sources";
+import { tabListTurn } from "@/features/discover-tab/ui/list-turn";
 
 beforeEach(async () => {
   vi.clearAllMocks();

@@ -20,13 +20,13 @@ const catalogScenes = vi.hoisted(() => vi.fn());
 vi.mock("@/api/catalog", () => ({ catalogScenes }));
 
 import type { CatalogWindow } from "@/api/catalog";
-import { sessionState } from "@/features/tab/state/session";
+import { sessionState } from "@/features/discover-tab/state/session";
 import {
   knownPageCount,
   missingPageCount,
   missingTotal,
   tabPages,
-} from "@/features/tab/data/sources";
+} from "@/features/discover-tab/data/sources";
 
 function windowOf(patch: Partial<CatalogWindow> = {}): CatalogWindow {
   return {

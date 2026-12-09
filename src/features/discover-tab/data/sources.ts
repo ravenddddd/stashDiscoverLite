@@ -21,8 +21,8 @@ import {
   setCachedOnly,
 } from "@/features/filter/criteria";
 import { isIgnored, kindOf, markedAt } from "@/stores/decisions";
-import { sessionState as _state } from "@/features/tab/state/session";
-import { syncTabUrl } from "@/features/tab/state/url";
+import { sessionState as _state } from "@/features/discover-tab/state/session";
+import { syncTabUrl } from "@/features/discover-tab/state/url";
 import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
 
 /** The tab's sort as the shared model sees it. */

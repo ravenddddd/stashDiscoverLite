@@ -14,19 +14,19 @@ import {
   applyPendingPage,
   confirmTabHeadOnShow,
   loadMissingScenes,
-} from "@/features/tab/controller";
+} from "@/features/discover-tab/controller";
 import {
   type EntityType,
   sessionState as _state,
   useTabStore,
-} from "@/features/tab/state/session";
-import { missingTotal, tabPages } from "@/features/tab/data/sources";
+} from "@/features/discover-tab/state/session";
+import { missingTotal, tabPages } from "@/features/discover-tab/data/sources";
 
-import { withEndpointParam } from "@/features/tab/route";
+import { withEndpointParam } from "@/features/discover-tab/route";
 import {
   seedSceneCriteriaFromSession,
   syncSceneStateFromCriteria,
-} from "@/features/tab/controller";
+} from "@/features/discover-tab/controller";
 import { criteriaFromSearch, withCriteriaParams } from "@/features/filter/host";
 import {
   discoverPageUrl,
@@ -35,7 +35,7 @@ import {
   discoverUrl,
   entityAt,
   replaceUrlSilently,
-} from "@/features/tab/route";
+} from "@/features/discover-tab/route";
 import { mountTabPane, unmountTabPane } from "./tab-pane";
 
 type WatchableNav = HTMLElement & { _sdlWatchBound?: boolean };
@@ -228,7 +228,7 @@ export function ensureTabInjected(): void {
     tabLink.appendChild(icon);
   }
   const label = document.createElement("span");
-  label.textContent = t("tab.nav.discover");
+  label.textContent = t("sdl.general.discover");
   tabLink.appendChild(label);
   const badge = document.createElement("span");
   badge.className = "left-spacing badge badge-pill badge-secondary";

@@ -129,7 +129,7 @@ function PageHead(): unknown {
     <div className="sdl-dp-head">
       <h2 className="sdl-dp-title">
         <Icon icon={faSatelliteDish} />
-        <span>{t("dp.shell.title")}</span>
+        <span>{t("sdl.general.discover")}</span>
       </h2>
       <PageTabs />
       <span className="sdl-dp-head-tools">

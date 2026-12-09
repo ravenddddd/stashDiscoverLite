@@ -8,7 +8,7 @@
  * when a full scan holds the stream.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { sessionState } from "@/features/tab/state/session";
+import { sessionState } from "@/features/discover-tab/state/session";
 
 const ENDPOINT = "https://box.test/graphql";
 
@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
-vi.mock("@/features/tab/data/runtime", () => ({
+vi.mock("@/features/discover-tab/data/runtime", () => ({
   requestTabRepaint: () => mocks.repaint(),
 }));
 
@@ -44,7 +44,7 @@ vi.mock("@/ui/toast", () => ({
   toast: (...args: unknown[]) => mocks.toast(...args),
 }));
 
-import { scanLatest } from "@/features/tab/controller";
+import { scanLatest } from "@/features/discover-tab/controller";
 
 beforeEach(() => {
   vi.clearAllMocks();

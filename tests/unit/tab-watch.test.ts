@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { sessionState } from "@/features/tab/state/session";
-import { tabPages } from "@/features/tab/data/sources";
-import { onUrlChange, resetPerformerState } from "@/features/tab/watch";
+import { sessionState } from "@/features/discover-tab/state/session";
+import { tabPages } from "@/features/discover-tab/data/sources";
+import {
+  onUrlChange,
+  resetPerformerState,
+} from "@/features/discover-tab/watch";
 
 beforeEach(() => {
   Object.assign(sessionState, {

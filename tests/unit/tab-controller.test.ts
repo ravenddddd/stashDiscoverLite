@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { sessionState } from "@/features/tab/state/session";
+import { sessionState } from "@/features/discover-tab/state/session";
 
 const requestTabRepaint = vi.fn();
-vi.mock("@/features/tab/data/runtime", () => ({
+vi.mock("@/features/discover-tab/data/runtime", () => ({
   requestTabRepaint: () => requestTabRepaint(),
 }));
 
@@ -14,7 +14,7 @@ import {
   setSearchQuery,
   setZoom,
   syncSceneStateFromCriteria,
-} from "@/features/tab/controller";
+} from "@/features/discover-tab/controller";
 import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 

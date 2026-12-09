@@ -56,8 +56,8 @@ import { toast } from "@/ui/toast";
 import {
   MAX_PAGE_SIZE,
   sessionState as _state,
-} from "@/features/tab/state/session";
-import { syncTabUrl } from "@/features/tab/state/url";
+} from "@/features/discover-tab/state/session";
+import { syncTabUrl } from "@/features/discover-tab/state/url";
 import {
   type LocalEntity,
   LOCAL_LOADERS,
@@ -180,10 +180,10 @@ export async function loadMissingScenes(): Promise<void> {
     if (!performer) {
       throw new Error(
         _state.entityType === "studio"
-          ? t("tab.error.studioNotFound")
+          ? t("sdl.discoverTab.error.studioNotFound")
           : _state.entityType === "tag"
-            ? t("tab.error.tagNotFound")
-            : t("tab.error.performerNotFound")
+            ? t("sdl.discoverTab.error.tagNotFound")
+            : t("sdl.discoverTab.error.performerNotFound")
       );
     }
 
@@ -588,7 +588,7 @@ export async function scanEntity(): Promise<void> {
     await runPluginTask("Scan", {
       scope: scanScope(found.box.endpoint, _state.entityType, found.stashIds),
     });
-    toast(t("tab.scan.started"));
+    toast(t("sdl.discoverTab.scan.started"));
   } catch (error) {
     toast(String((error as Error)?.message ?? error), { variant: "danger" });
   }
@@ -613,11 +613,11 @@ export async function scanLatest(): Promise<void> {
       stream: entityStream(_state.entityType, found.stashIds),
     });
     if (!result?.ok) {
-      toast(t("tab.scan.locked"));
+      toast(t("sdl.discoverTab.scan.locked"));
       return;
     }
     toast(
-      t("tab.scan.latestDone", {
+      t("sdl.discoverTab.scan.latestDone", {
         pages: result.pages,
         added: result.added,
       })

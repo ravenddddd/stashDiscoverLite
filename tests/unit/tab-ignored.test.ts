@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
-import { sessionState } from "@/features/tab/state/session";
+import { sessionState } from "@/features/discover-tab/state/session";
 
 const api = vi.hoisted(() => ({
   state: null as "subscribed" | "ignored" | null,
@@ -29,9 +29,9 @@ vi.mock("@/features/entity/state/api", () => ({
   },
 }));
 
-vi.mock("@/features/tab/controller", async (importOriginal) => {
+vi.mock("@/features/discover-tab/controller", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("@/features/tab/controller")>();
+    await importOriginal<typeof import("@/features/discover-tab/controller")>();
   return {
     ...actual,
     goToPage: vi.fn(),
@@ -41,7 +41,7 @@ vi.mock("@/features/tab/controller", async (importOriginal) => {
   };
 });
 
-import { TabPane } from "@/features/tab/ui/tab-pane";
+import { TabPane } from "@/features/discover-tab/ui/tab-pane";
 
 beforeEach(() => {
   api.state = null;

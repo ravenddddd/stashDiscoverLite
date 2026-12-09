@@ -14,7 +14,7 @@ import {
   discoverPathBase,
   replaceUrlSilently,
   withEndpointParam,
-} from "@/features/tab/route";
+} from "@/features/discover-tab/route";
 import { sessionState as _state } from "./session";
 
 export function syncTabUrl(): void {

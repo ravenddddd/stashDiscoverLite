@@ -12,7 +12,7 @@ import { PLUGIN_VERSION } from "./constants";
 import { installDiscoverEntry } from "./features/discover/nav";
 import { installSettingsCardLink } from "./features/settings-card";
 import { installDiscoverPage } from "./features/discover/index";
-import { setupObservers } from "./features/tab/watch";
+import { setupObservers } from "./features/discover-tab/watch";
 import { syncStickyEnv } from "./features/discover/sticky";
 import { reload as reloadDecisions } from "./stores/decisions";
 import { getBackendHealth, setBackendHealth } from "./stores/backend-health";
@@ -34,10 +34,10 @@ import {
   toggleIgnoreScene,
   toggleWantScene,
 } from "@/features/dialog/decisions";
-import { requestTabRepaint } from "@/features/tab/data/runtime";
-import { ensureTabInjected } from "@/features/tab/ui/inject";
-import { setTabHandlers } from "@/features/tab/state/handlers";
-import { isPerformerPath } from "./features/tab/route";
+import { requestTabRepaint } from "@/features/discover-tab/data/runtime";
+import { ensureTabInjected } from "@/features/discover-tab/ui/inject";
+import { setTabHandlers } from "@/features/discover-tab/state/handlers";
+import { isPerformerPath } from "./features/discover-tab/route";
 import { isDiscoverPath } from "./features/discover/route";
 import { isMissingPython, runPluginOp } from "@/api/plugin-op";
 import { runPluginTask, syncStatus } from "@/api/catalog";

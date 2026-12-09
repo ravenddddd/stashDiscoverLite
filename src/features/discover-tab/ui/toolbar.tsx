@@ -7,7 +7,7 @@
  * toolbar with its own state.
  */
 import { t } from "@/lib/i18n";
-import { useTabStore } from "@/features/tab/state/session";
+import { useTabStore } from "@/features/discover-tab/state/session";
 import {
   Dropdown,
   DropdownItem,
@@ -81,17 +81,17 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
           <DropdownToggle
             variant="secondary"
             id="sdl-tab-scan-toggle"
-            title={t("tab.scan.title")}
-            aria-label={t("tab.scan.title")}
+            title={t("sdl.discoverTab.scan.title")}
+            aria-label={t("sdl.discoverTab.scan.title")}
           >
             <Icon icon={faRotate} />
           </DropdownToggle>
           <DropdownMenu>
             <DropdownItem onClick={() => void scanLatest()}>
-              {t("tab.scan.latest")}
+              {t("sdl.discoverTab.scan.latest")}
             </DropdownItem>
             <DropdownItem onClick={() => void scanEntity()}>
-              {t("tab.scan.button")}
+              {t("sdl.discoverTab.scan.button")}
             </DropdownItem>
           </DropdownMenu>
         </Dropdown>

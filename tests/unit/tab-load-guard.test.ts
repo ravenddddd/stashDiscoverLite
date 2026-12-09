@@ -21,11 +21,11 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
-vi.mock("@/features/tab/data/runtime", () => ({
+vi.mock("@/features/discover-tab/data/runtime", () => ({
   requestTabRepaint: () => mocks.repaint(),
 }));
 
-vi.mock("@/features/tab/data/local", () => ({
+vi.mock("@/features/discover-tab/data/local", () => ({
   LOCAL_LOADERS: {
     performer: mocks.performer,
     studio: mocks.studio,
@@ -72,8 +72,8 @@ import {
   invalidateTabLoads,
   loadMissingScenes,
   retryLoad,
-} from "@/features/tab/controller";
-import { sessionState } from "@/features/tab/state/session";
+} from "@/features/discover-tab/controller";
+import { sessionState } from "@/features/discover-tab/state/session";
 
 function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
   let resolve!: (value: T) => void;

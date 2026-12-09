@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { sessionState } from "@/features/tab/state/session";
-import { tabPages } from "@/features/tab/data/sources";
+import { sessionState } from "@/features/discover-tab/state/session";
+import { tabPages } from "@/features/discover-tab/data/sources";
 import {
   activateTab,
   captureTabIntent,
   deactivateTab,
   ensureTabInjected,
   resetTabInjection,
-} from "@/features/tab/ui/inject";
+} from "@/features/discover-tab/ui/inject";
 
 vi.mock("@/stores/server-store", () => ({
   whenStoreReady: () => Promise.resolve(),

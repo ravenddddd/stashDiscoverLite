@@ -75,7 +75,7 @@ function SourceNotice(props: { title: string; hint: string }): unknown {
             document.querySelector<HTMLButtonElement>("button.edit")?.click();
           }}
         >
-          {t("tab.source.edit")}
+          {t("sdl.discoverTab.source.edit")}
         </Button>
       ) : (
         // The pane is its own React root, outside Stash's router: a plain
@@ -84,7 +84,7 @@ function SourceNotice(props: { title: string; hint: string }): unknown {
           className="btn btn-primary"
           href={appUrl(`${DISCOVER_PATH}/settings`)}
         >
-          {t("tab.source.openSettings")}
+          {t("sdl.discoverTab.source.openSettings")}
         </a>
       )}
     </div>
@@ -202,8 +202,8 @@ export function TabPane(): unknown {
           tab.tabOwnedFailed ? (
             <span
               className="sdl-total-unknown"
-              title={t("tab.ownedUnknown")}
-              aria-label={t("tab.ownedUnknown")}
+              title={t("sdl.discoverTab.ownedUnknown")}
+              aria-label={t("sdl.discoverTab.ownedUnknown")}
             >
               ?
             </span>
@@ -258,10 +258,13 @@ function sourceNoticeText(state: SessionState): {
   if (state.viewState !== "" || state.queryBoxes.length > 0) return none;
   return state.entityLinks > 0
     ? {
-        title: t("tab.source.notEnabled"),
-        hint: t("tab.source.notEnabledHint"),
+        title: t("sdl.discoverTab.source.notEnabled"),
+        hint: t("sdl.discoverTab.source.notEnabledHint"),
       }
-    : { title: t("tab.source.noLink"), hint: t("tab.source.noLinkHint") };
+    : {
+        title: t("sdl.discoverTab.source.noLink"),
+        hint: t("sdl.discoverTab.source.noLinkHint"),
+      };
 }
 
 /**

@@ -176,7 +176,7 @@ export function FilteredToolbar(props: {
   // The lock is two facts, not one: the search box and the sort select are
   // each disabled, and each says why. Stash's toolbar keeps both as direct
   // children of the flex row, and so does this one.
-  const lockTitle = locked ? t("tab.filter.locked") : undefined;
+  const lockTitle = locked ? t("sdl.discoverTab.filter.locked") : undefined;
   // The released filter's word is its state, in every place it appears: the
   // toolbar button, the session button and the settings row.
   const releasedLabel = props.releasedOnly

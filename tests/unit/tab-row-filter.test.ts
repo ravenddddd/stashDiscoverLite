@@ -13,8 +13,8 @@ import {
   getFilteredMissing,
   includeOwnedForRead,
   sceneStateSet,
-} from "@/features/tab/data/sources";
-import { sessionState } from "@/features/tab/state/session";
+} from "@/features/discover-tab/data/sources";
+import { sessionState } from "@/features/discover-tab/state/session";
 
 function row(id: string, state?: string): EntityWorkItem {
   return {
