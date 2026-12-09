@@ -414,10 +414,10 @@ export function RequestStatsSection(): unknown {
           <Table
             head={[
               t("sdl.settings.general.source"),
-              t("sdl.settings.stats.column.requests"),
-              t("sdl.settings.stats.column.errors"),
-              t("sdl.settings.stats.column.avgDuration"),
-              t("sdl.settings.stats.column.returned"),
+              t("sdl.settings.stats.metric.requests"),
+              t("sdl.settings.stats.metric.errors"),
+              t("sdl.settings.stats.metric.avgDuration"),
+              t("sdl.settings.stats.metric.returned"),
             ]}
           >
             {stats.by_endpoint.length === 0 ? (
@@ -438,11 +438,11 @@ export function RequestStatsSection(): unknown {
           <Table
             head={[
               t("sdl.settings.stats.column.op"),
-              t("sdl.settings.stats.column.requests"),
-              t("sdl.settings.stats.column.errors"),
+              t("sdl.settings.stats.metric.requests"),
+              t("sdl.settings.stats.metric.errors"),
               t("sdl.settings.stats.column.avgPerPage"),
               t("sdl.settings.stats.column.avgReturned"),
-              t("sdl.settings.stats.column.avgDuration"),
+              t("sdl.settings.stats.metric.avgDuration"),
             ]}
           >
             {stats.by_op.length === 0 ? (
@@ -474,9 +474,9 @@ export function RequestStatsSection(): unknown {
           <Table
             head={[
               t("sdl.settings.stats.column.caller"),
-              t("sdl.settings.stats.column.requests"),
-              t("sdl.settings.stats.column.errors"),
-              t("sdl.settings.stats.column.returned"),
+              t("sdl.settings.stats.metric.requests"),
+              t("sdl.settings.stats.metric.errors"),
+              t("sdl.settings.stats.metric.returned"),
             ]}
           >
             {stats.by_caller.length === 0 ? (

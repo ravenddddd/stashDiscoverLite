@@ -114,7 +114,7 @@ export function DeleteDialog(props: {
   return (
     <Modal show onHide={props.onClose} centered keyboard>
       <ModalHeader closeButton closeLabel={tn("actions.close")}>
-        <ModalTitle>{t("sdl.downloads.action.remove.title")}</ModalTitle>
+        <ModalTitle>{t("sdl.downloads.action.remove")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
         <p>

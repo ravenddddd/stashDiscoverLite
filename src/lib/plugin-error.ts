@@ -20,6 +20,26 @@ export interface ServerMessage {
 export type ServerText = string | ServerMessage | ServerMessage[];
 
 /**
+ * One backend message in the UI language, or null for a code the catalog does
+ * not know.
+ *
+ * A message that carries an HTTP status opens with it: the status has one
+ * wording (`sdl.error.httpReason`), and the code's own sentence is the reason
+ * after it. `common.httpStatus` is the exception — it is the fallback for a
+ * status with no reason of its own.
+ */
+function translate(message: ServerMessage): string | null {
+  const key = `server.${message.code}`;
+  const text = t(key, message.params);
+  if (text === key) return null;
+  const status = message.params?.status;
+  if (status === undefined || message.code === "common.httpStatus") {
+    return text;
+  }
+  return t("sdl.error.httpReason", { status, reason: text });
+}
+
+/**
  * A backend message in the UI language.
  *
  * The backend holds no text; every sentence lives in the catalogs under
@@ -30,8 +50,7 @@ export function serverText(value: ServerText | null | undefined): string {
   if (!value) return "";
   if (typeof value === "string") return value;
   if (Array.isArray(value)) return value.map(serverText).join(" · ");
-  const text = t(`server.${value.code}`, value.params);
-  return text === `server.${value.code}` ? value.code : text;
+  return translate(value) ?? value.code;
 }
 
 /** The error's message when it is one of ours, else null. */
@@ -116,9 +135,7 @@ export function pluginErrorMessage(error: unknown): string {
   const message = errorText(error);
   const serverMessage = parseServerMessage(message);
   if (serverMessage) {
-    const text = t(`server.${serverMessage.code}`, serverMessage.params);
-    if (text !== `server.${serverMessage.code}`) return text;
-    return serverMessage.code;
+    return translate(serverMessage) ?? serverMessage.code;
   }
 
   if (/exit status \d+/.test(message)) {

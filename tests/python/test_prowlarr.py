@@ -211,7 +211,9 @@ class IndexerCheckTest(unittest.TestCase):
             )
         self.assertEqual(result["mode"], "test_indexer")
         self.assertEqual(result["state"], "ok")
-        self.assertEqual(result["detail"]["code"], "prowlarr.reachable")
+        self.assertEqual(result["detail"]["code"], "common.ready")
+        self.assertEqual(result["detail"]["params"]["product"], "Prowlarr")
+        self.assertEqual(result["detail"]["params"]["version"], "1.2.3")
         self.assertIn("/api/v1/system/status", request.call_args[0][0])
 
     def test_a_keyless_check_reads_the_status(self):
@@ -253,5 +255,6 @@ class IndexerCheckTest(unittest.TestCase):
                 )
             )
         self.assertEqual(result["state"], "ok")
-        self.assertEqual(result["detail"]["code"], "torznab.reachableTitled")
+        self.assertEqual(result["detail"]["code"], "common.titled")
+        self.assertEqual(result["detail"]["params"]["title"], "NZBHydra")
         self.assertIn("t=caps", request.call_args[0][0])

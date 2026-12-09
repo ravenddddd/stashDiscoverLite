@@ -184,7 +184,7 @@ export async function loadMissingScenes(): Promise<void> {
 
     if (!performer) {
       throw new Error(
-        t("sdl.discoverTab.error.notFound", {
+        t("sdl.entities.error.notFound", {
           entity: tn(_state.entityType),
         })
       );

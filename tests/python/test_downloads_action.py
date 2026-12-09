@@ -199,7 +199,7 @@ class TransmissionControlTest(unittest.TestCase):
         ):
             with self.assertRaises(PluginError) as caught:
                 transmission.pause("http://t:9091", "", "", ["h1"])
-        self.assertEqual(caught.exception.code, "transmission.errorResponse")
+        self.assertEqual(caught.exception.code, "common.errorResponse")
 
 
 class QbittorrentControlTest(unittest.TestCase):
@@ -242,4 +242,4 @@ class QbittorrentControlTest(unittest.TestCase):
         ):
             with self.assertRaises(PluginError) as caught:
                 qbittorrent.resume("http://qb:8080", "u", "p", ["h1"])
-        self.assertEqual(caught.exception.code, "qb.actionFailed")
+        self.assertEqual(caught.exception.code, "qbittorrent.actionFailed")

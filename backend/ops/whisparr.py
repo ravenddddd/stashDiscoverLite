@@ -26,7 +26,6 @@ from ..store import db, downloads, fields, schema
 DEFAULT_TIMEOUT = 8
 
 _HINTS = {
-    "whisparr.keyRejected": "whisparr.keyRejectedHint",
     "whisparr.versionUnsupported": "whisparr.versionUnsupportedHint",
 }
 
@@ -130,7 +129,9 @@ def test(ctx):
         "mappings": [],
     }
     if not values["url"] or not values["key"]:
-        result["detail"] = message("whisparr.missing")
+        result["detail"] = message(
+            "common.missingConfig", product="Whisparr"
+        )
         return result
 
     cfg = {"whisparrUrl": values["url"], "whisparrApiKey": values["key"]}
@@ -206,7 +207,10 @@ def test(ctx):
 
     result["state"] = "ok"
     result["detail"] = message(
-        "whisparr.ready", host=whisparr_service.host(cfg), version=version
+        "common.ready",
+        host=whisparr_service.host(cfg),
+        product="Whisparr",
+        version=version,
     )
     return result
 
@@ -327,7 +331,7 @@ def push(ctx):
                     "tracked": True,
                 }
             raise PluginError(
-                "push.alreadyDownloading", status=active["status"]
+                "push.alreadyDownloading", downloadStatus=active["status"]
             )
 
         root = saved["roots"][0]

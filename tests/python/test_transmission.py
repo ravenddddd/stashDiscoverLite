@@ -237,7 +237,7 @@ class TransmissionProbeTest(unittest.TestCase):
                 "http://t:9091", "", ""
             )
         self.assertTrue(ok)
-        self.assertEqual(detail["code"], "transmission.ready")
+        self.assertEqual(detail["code"], "common.ready")
         self.assertIsNone(hint)
 
     def test_a_rejected_login_asks_for_credentials(self):
@@ -280,4 +280,4 @@ class TransmissionProbeTest(unittest.TestCase):
             result = diagnostics.downloader_check(Ctx())
         self.assertEqual(result["mode"], "test_downloader")
         self.assertEqual(result["state"], "ok")
-        self.assertEqual(result["detail"]["code"], "transmission.ready")
+        self.assertEqual(result["detail"]["code"], "common.ready")

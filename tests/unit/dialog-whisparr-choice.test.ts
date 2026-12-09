@@ -141,7 +141,7 @@ describe("the Whisparr push choice", () => {
   it("refuses to push when the check fails", async () => {
     check.mockResolvedValue({
       state: "fail",
-      detail: { code: "whisparr.keyRejected", params: { status: 401 } },
+      detail: { code: "common.keyRejected", params: { status: 401 } },
     });
     const container = mount();
     await waitFor(() =>

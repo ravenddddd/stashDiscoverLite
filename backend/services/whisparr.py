@@ -78,7 +78,7 @@ def call(cfg, method, path, payload=None, timeout=DEFAULT_TIMEOUT):
     if status == 0:
         raise PluginError("common.unreachable", host=host(cfg))
     if status in (401, 403):
-        raise PluginError("whisparr.keyRejected", status=status)
+        raise PluginError("common.keyRejected", status=status)
     if status >= 400:
         raise PluginError(
             "whisparr.httpError", status=status, detail=str(text or "")[:200]

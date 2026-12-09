@@ -114,11 +114,11 @@ describe("the Whisparr status tooltip", () => {
       whisparrCheckTip(
         {
           state: "fail",
-          detail: { code: "whisparr.keyRejected", params: { status: 401 } },
+          detail: { code: "common.keyRejected", params: { status: 401 } },
         },
         false
       )
-    ).toContain("Reason: API key rejected");
+    ).toContain("Reason: HTTP 401: API key rejected");
   });
 });
 
@@ -176,8 +176,7 @@ describe("the Whisparr card", () => {
     store.settings = { ...CONFIGURED };
     check.mockResolvedValue({
       state: "fail",
-      detail: { code: "whisparr.keyRejected", params: { status: 401 } },
-      hint: { code: "whisparr.keyRejectedHint", params: {} },
+      detail: { code: "common.keyRejected", params: { status: 401 } },
     });
     const container = mount();
     fireEvent.click(button(container, "Settings…"));

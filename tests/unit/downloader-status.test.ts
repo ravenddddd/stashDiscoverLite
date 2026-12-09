@@ -61,7 +61,10 @@ function installActions(): void {
 const OK = {
   state: "ok" as const,
   version: "v5.0.3",
-  detail: { code: "qb.ready", params: { host: "qb:8080", version: "v5.0.3" } },
+  detail: {
+    code: "common.ready",
+    params: { host: "qb:8080", product: "qBittorrent", version: "v5.0.3" },
+  },
 };
 const FAIL = {
   state: "fail" as const,

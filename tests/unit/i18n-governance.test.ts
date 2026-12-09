@@ -85,8 +85,12 @@ describe("message keys", () => {
         addPrefix(match[1] ?? "");
       }
     }
+    // `server.*` is the backend's own registry, not a key any TS file names:
+    // `tests/python/test_backend.py` checks it against PARAMS in both
+    // directions, so this pass leaves it there.
     const unused = Object.keys(enCatalog).filter(
       (key) =>
+        !key.startsWith("server.") &&
         !corpus.includes(`"${key}"`) &&
         ![...prefixes].some((prefix) => prefix && key.startsWith(prefix))
     );

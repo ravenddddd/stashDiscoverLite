@@ -12,6 +12,8 @@ the cached catalog.
 
 `detail` and `hint` are `{"code", "params"}` objects, or — for a third-party
 response body, which is data and not text — a plain string that is shown as-is.
+A success uses `common.ready`, `common.titled` or `common.reachable`, with the
+product name as a parameter.
 """
 
 import json
@@ -44,17 +46,26 @@ def _local_name(tag):
     return str(tag).rsplit("}", 1)[-1]
 
 
-def _torznab_probe(url, key, timeout, prefix, require_key):
+def _torznab_probe(
+    url,
+    key,
+    timeout,
+    *,
+    prefix,
+    require_key,
+    product,
+    missing,
+):
     """A Torznab `t=caps` check, shared by Jackett and a generic endpoint.
 
-    `(ok, detail, hint)`; a missing URL (or key, when required) fails with the
-    provider's own sentence and sends no request. `detail`/`hint` are message
-    objects (or a third-party body, shown as-is).
+    `(ok, detail, hint)`; a missing URL (or key, when required) fails with
+    `missing` and sends no request. `detail`/`hint` are message objects (or a
+    third-party body, shown as-is).
     """
     url = (url or "").strip().rstrip("/")
     key = (key or "").strip()
     if not url or (require_key and not key):
-        return False, message(f"{prefix}.missing"), None
+        return False, missing, None
     sep = "&" if "?" in url else "?"
     caps = f"{url}{sep}t=caps"
     if key:
@@ -75,15 +86,11 @@ def _torznab_probe(url, key, timeout, prefix, require_key):
         if name == "error":
             description = (root.get("description") or "").strip()
             detail = message(
-                f"{prefix}.errorResponse",
+                "common.errorResponse",
+                product=product,
                 description=description or root.get("code") or "error",
             )
-            hint = (
-                message(f"{prefix}.keyRejectedHint")
-                if "key" in description.lower()
-                else None
-            )
-            return False, detail, hint
+            return False, detail, None
         if name != "caps":
             return False, message(f"{prefix}.notTorznab"), None
         server = next(
@@ -92,16 +99,16 @@ def _torznab_probe(url, key, timeout, prefix, require_key):
         )
         title = (server.get("title") or "") if server is not None else ""
         detail = (
-            message(f"{prefix}.reachableTitled", host=host, title=title)
+            message("common.titled", host=host, title=title)
             if title
-            else message(f"{prefix}.reachable", host=host)
+            else message("common.reachable", host=host)
         )
         return True, detail, None
     if status in (401, 403):
         return (
             False,
-            message(f"{prefix}.keyRejected", status=status),
-            message(f"{prefix}.keyRejectedHint"),
+            message("common.keyRejected", status=status),
+            None,
         )
     if status == 0:
         return False, message("common.unreachable", host=host), _body_hint(body)
@@ -115,13 +122,27 @@ def _torznab_probe(url, key, timeout, prefix, require_key):
 def jackett_probe(url, key, timeout=8):
     """Jackett's Torznab caps check, with its URL completed to the endpoint."""
     return _torznab_probe(
-        torznab.normalize_torznab_url(url or ""), key, timeout, "jackett", True
+        torznab.normalize_torznab_url(url or ""),
+        key,
+        timeout,
+        prefix="jackett",
+        require_key=True,
+        product="Jackett",
+        missing=message("common.missingConfig", product="Jackett"),
     )
 
 
 def torznab_probe(url, key, timeout=8):
     """A generic Torznab endpoint's caps check; its key is optional."""
-    return _torznab_probe(url, key, timeout, "torznab", False)
+    return _torznab_probe(
+        url,
+        key,
+        timeout,
+        prefix="torznab",
+        require_key=False,
+        product="Torznab",
+        missing=message("common.missingConfig", product="Torznab"),
+    )
 
 
 def prowlarr_probe(url, key, timeout=8):
@@ -138,7 +159,7 @@ def prowlarr_probe(url, key, timeout=8):
             base = base[: -len(suffix)].rstrip("/")
     key = (key or "").strip()
     if not base:
-        return False, message("prowlarr.missing"), None
+        return False, message("common.missingConfig", product="Prowlarr"), None
     host = _host_of(base)
     status, body, _ = net.request(
         f"{base}/api/v1/system/status",
@@ -153,20 +174,26 @@ def prowlarr_probe(url, key, timeout=8):
         if not isinstance(data, dict):
             return (
                 False,
-                message("prowlarr.errorResponse", description=body[:150]),
+                message(
+                    "common.errorResponse",
+                    product="Prowlarr",
+                    description=body[:150],
+                ),
                 None,
             )
         version = str(data.get("version") or "?")
         return (
             True,
-            message("prowlarr.reachable", host=host, version=version),
+            message(
+                "common.ready", host=host, product="Prowlarr", version=version
+            ),
             None,
         )
     if status in (401, 403):
         return (
             False,
-            message("prowlarr.keyRejected", status=status),
-            message("prowlarr.keyRejectedHint"),
+            message("common.keyRejected", status=status),
+            None,
         )
     if status == 0:
         return False, message("common.unreachable", host=host), _body_hint(body)
@@ -185,7 +212,7 @@ def qbittorrent_probe(url, user, password, timeout=8, token=""):
     """
     url = (url or "").strip().rstrip("/")
     if not url:
-        return False, message("downloader.missing"), None
+        return False, message("common.missingConfig", product="qBittorrent"), None
     host = _host_of(url)
     if token:
         status, body, _ = net.request(
@@ -196,8 +223,8 @@ def qbittorrent_probe(url, user, password, timeout=8, token=""):
         if status in (401, 403):
             return (
                 False,
-                message("qb.loginRefused", status=status),
-                message("qb.loginRefusedHint"),
+                message("qbittorrent.loginRefused", status=status),
+                message("qbittorrent.loginRefusedHint"),
             )
         if status == 0:
             return (
@@ -208,12 +235,17 @@ def qbittorrent_probe(url, user, password, timeout=8, token=""):
         if status != 200:
             return (
                 False,
-                message("qb.loginFailed", status=status, detail=body[:100]),
+                message("qbittorrent.loginFailed", status=status, detail=body[:100]),
                 None,
             )
         return (
             True,
-            message("qb.ready", host=host, version=body.strip() or "?"),
+            message(
+                "common.ready",
+                host=host,
+                product="qBittorrent",
+                version=body.strip() or "?",
+            ),
             None,
         )
     status, body, headers = net.request(
@@ -223,20 +255,24 @@ def qbittorrent_probe(url, user, password, timeout=8, token=""):
     if status == 403:
         return (
             False,
-            message("qb.loginRefused", status=status),
-            message("qb.loginRefusedHint"),
+            message("qbittorrent.loginRefused", status=status),
+            message("qbittorrent.loginRefusedHint"),
         )
     if status == 0:
         return False, message("common.unreachable", host=host), _body_hint(body)
     if not (status == 204 or (status == 200 and body.strip() == "Ok.")):
         return (
             False,
-            message("qb.loginFailed", status=status, detail=body[:100]),
-            message("qb.checkCredentials"),
+            message("qbittorrent.loginFailed", status=status, detail=body[:100]),
+            message("qbittorrent.checkCredentials"),
         )
     cookie = qbittorrent.session_cookie(headers)
     if not cookie:
-        return False, message("qb.noCookie"), message("qb.noCookieHint")
+        return (
+            False,
+            message("qbittorrent.noCookie"),
+            message("qbittorrent.noCookieHint"),
+        )
     header = {"Cookie": cookie}
     status, body, _ = net.request(
         f"{url}/api/v2/app/version", headers=header, timeout=timeout
@@ -244,11 +280,15 @@ def qbittorrent_probe(url, user, password, timeout=8, token=""):
     if status != 200:
         return (
             False,
-            message("qb.sessionRejected", status=status),
-            message("qb.sessionRejectedHint"),
+            message("qbittorrent.sessionRejected", status=status),
+            message("qbittorrent.sessionRejectedHint"),
         )
     version = body.strip() or "?"
-    return True, message("qb.ready", host=host, version=version), None
+    return (
+        True,
+        message("common.ready", host=host, product="qBittorrent", version=version),
+        None,
+    )
 
 
 def transmission_probe(url, user, password, timeout=8, token=""):
@@ -259,7 +299,7 @@ def transmission_probe(url, user, password, timeout=8, token=""):
     """
     base = (url or "").strip().rstrip("/")
     if not base:
-        return False, message("transmission.missing"), None
+        return False, message("common.missingConfig", product="Transmission"), None
     host = _host_of(base)
     status, body = transmission.call(
         base,
@@ -275,7 +315,8 @@ def transmission_probe(url, user, password, timeout=8, token=""):
             return (
                 False,
                 message(
-                    "transmission.errorResponse",
+                    "common.errorResponse",
+                    product="Transmission",
                     description=result or body[:150],
                 ),
                 None,
@@ -283,7 +324,12 @@ def transmission_probe(url, user, password, timeout=8, token=""):
         version = str((data.get("arguments") or {}).get("version") or "?")
         return (
             True,
-            message("transmission.ready", host=host, version=version),
+            message(
+                "common.ready",
+                host=host,
+                product="Transmission",
+                version=version,
+            ),
             None,
         )
     if status in (401, 403):

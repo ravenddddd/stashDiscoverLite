@@ -22,11 +22,11 @@ PARAMS = {
     "indexer.unsupported": ("type",),
     "push.noSource": (),
     "push.unsupportedURL": (),
-    "push.alreadyDownloading": ("status",),
-    "qb.loginFailed": ("status", "detail"),
-    "qb.noCookie": (),
-    "qb.addFailed": ("status", "detail"),
-    "qb.actionFailed": ("status", "detail"),
+    "push.alreadyDownloading": ("downloadStatus",),
+    "qbittorrent.loginFailed": ("status", "detail"),
+    "qbittorrent.noCookie": (),
+    "qbittorrent.addFailed": ("status", "detail"),
+    "qbittorrent.actionFailed": ("status", "detail"),
     # The download ledger's own actions (pause, resume, remove).
     "downloads.actionMissing": (),
     "downloads.actionUnconfigured": ("provider",),
@@ -34,42 +34,20 @@ PARAMS = {
     "downloads.actionImporting": (),
     "main.unknownMode": ("mode",),
     # Connection test: Jackett.
-    "jackett.missing": (),
-    "jackett.reachable": ("host",),
-    "jackett.reachableTitled": ("host", "title"),
-    "jackett.errorResponse": ("description",),
-    "jackett.keyRejected": ("status",),
-    "jackett.keyRejectedHint": (),
     "jackett.notTorznab": (),
     # Connection test: a generic Torznab endpoint.
-    "torznab.missing": (),
-    "torznab.reachable": ("host",),
-    "torznab.reachableTitled": ("host", "title"),
-    "torznab.errorResponse": ("description",),
-    "torznab.keyRejected": ("status",),
-    "torznab.keyRejectedHint": (),
     "torznab.notTorznab": (),
     # Connection test: Prowlarr.
-    "prowlarr.missing": (),
-    "prowlarr.reachable": ("host", "version"),
-    "prowlarr.errorResponse": ("description",),
-    "prowlarr.keyRejected": ("status",),
-    "prowlarr.keyRejectedHint": (),
     # Connection test: the downloader.
-    "downloader.missing": (),
-    "qb.loginRefused": ("status",),
-    "qb.loginRefusedHint": (),
-    "qb.checkCredentials": (),
-    "qb.noCookieHint": (),
-    "qb.sessionRejected": ("status",),
-    "qb.sessionRejectedHint": (),
-    "qb.ready": ("host", "version"),
+    "qbittorrent.loginRefused": ("status",),
+    "qbittorrent.loginRefusedHint": (),
+    "qbittorrent.checkCredentials": (),
+    "qbittorrent.noCookieHint": (),
+    "qbittorrent.sessionRejected": ("status",),
+    "qbittorrent.sessionRejectedHint": (),
     # Whisparr (v3) integration.
-    "whisparr.missing": (),
     "whisparr.notConfigured": (),
     "whisparr.disabled": (),
-    "whisparr.keyRejected": ("status",),
-    "whisparr.keyRejectedHint": (),
     "whisparr.httpError": ("status", "detail"),
     "whisparr.badResponse": ("status",),
     "whisparr.versionUnsupported": ("version",),
@@ -81,7 +59,6 @@ PARAMS = {
     "whisparr.mappingMissing": (),
     "whisparr.mappingMissingPath": ("path",),
     "whisparr.mappingNotLibrary": ("path",),
-    "whisparr.ready": ("host", "version"),
     "whisparr.sceneMissing": (),
     "whisparr.notStashdb": (),
     "whisparr.movieMissing": (),
@@ -89,16 +66,25 @@ PARAMS = {
     "whisparr.rowMissing": (),
     "whisparr.actionUnknown": ("action",),
     # Connection test: Transmission.
-    "transmission.missing": (),
-    "transmission.ready": ("host", "version"),
     "transmission.authFailed": ("status",),
     "transmission.authFailedHint": (),
     "transmission.addFailed": ("status", "detail"),
     "transmission.fetchFailed": ("detail",),
-    "transmission.errorResponse": ("description",),
     # Shared.
     "common.unreachable": ("host",),
     "common.httpStatus": ("status",),
+    # The four API-key tests say the same thing; only the hint is service-specific.
+    "common.keyRejected": ("status",),
+    # Connection-test success lines: the product is a parameter, so the
+    # sentence exists once instead of once per service.
+    "common.ready": ("host", "product", "version"),
+    # Every service answers a failed call with the same sentence; the product
+    # is the parameter.
+    "common.errorResponse": ("product", "description"),
+    # A missing setting: a bare URL, or a named service's URL.
+    "common.missingConfig": ("product",),
+    "common.titled": ("host", "title"),
+    "common.reachable": ("host",),
 }
 
 

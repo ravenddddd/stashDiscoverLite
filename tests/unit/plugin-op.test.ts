@@ -64,22 +64,28 @@ describe("isMissingPython", () => {
 });
 
 describe("serverText", () => {
-  it("translates a message code with its params", () => {
+  it("shares one success line across services", () => {
     expect(
       serverText({
-        code: "qb.ready",
-        params: { host: "qb:8080", version: "v5.3.0" },
+        code: "common.ready",
+        params: { host: "qb:8080", product: "qBittorrent", version: "v5.3.0" },
       })
-    ).toBe("qb:8080 · qBittorrent v5.3.0");
+    ).toBe("qBittorrent v5.3.0 (qb:8080)");
+    expect(
+      serverText({
+        code: "common.titled",
+        params: { host: "j:9117", title: "J" },
+      })
+    ).toBe("J (j:9117)");
   });
 
   it("joins several parts with a middle dot", () => {
     expect(
       serverText([
         { code: "common.unreachable", params: { host: "jackett:9117" } },
-        { code: "jackett.reachable", params: { host: "jackett:9117" } },
+        { code: "common.keyRejected", params: { status: 401 } },
       ])
-    ).toBe("Cannot reach jackett:9117 · jackett:9117 reachable");
+    ).toBe("Cannot reach jackett:9117 · HTTP 401: API key rejected");
   });
 
   it("shows a third-party body as-is", () => {
@@ -107,11 +113,11 @@ describe("pluginErrorMessage", () => {
 
   it("fills in the parameters of a backend error", () => {
     const code = JSON.stringify({
-      code: "qb.addFailed",
+      code: "qbittorrent.addFailed",
       params: { status: 500, detail: "boom" },
     });
     expect(pluginErrorMessage(new Error(code))).toBe(
-      "qBittorrent rejected the torrent (HTTP 500): boom"
+      "HTTP 500: qBittorrent rejected the torrent: boom"
     );
   });
 

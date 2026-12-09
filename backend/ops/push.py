@@ -81,7 +81,8 @@ def run(ctx):
             locked = downloads.active(conn, scene_key)
             if locked:
                 raise PluginError(
-                    "push.alreadyDownloading", status=locked["status"]
+                    "push.alreadyDownloading",
+                    downloadStatus=locked["status"],
                 )
         except PluginError:
             conn.close()

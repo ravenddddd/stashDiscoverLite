@@ -322,7 +322,7 @@ class ProviderSwitchTest(unittest.TestCase):
 
         self.assertEqual(result["mode"], "test_indexer")
         self.assertEqual(result["state"], "ok")
-        self.assertEqual(result["detail"]["code"], "jackett.reachableTitled")
+        self.assertEqual(result["detail"]["code"], "common.titled")
         self.assertIn("typed", request.call_args[0][0])
         self.assertEqual(request.call_args[1]["timeout"], 3)
 
@@ -336,7 +336,7 @@ class ProviderSwitchTest(unittest.TestCase):
                 return default
 
         cases = (
-            (401, "jackett.keyRejected"),
+            (401, "common.keyRejected"),
             (0, "common.unreachable"),
             (500, "common.httpStatus"),
         )
@@ -364,9 +364,10 @@ class ProviderSwitchTest(unittest.TestCase):
                 "http://192.0.2.10:9117", "wrong"
             )
         self.assertFalse(ok)
-        self.assertEqual(detail["code"], "jackett.errorResponse")
+        self.assertEqual(detail["code"], "common.errorResponse")
+        self.assertEqual(detail["params"]["product"], "Jackett")
         self.assertEqual(detail["params"]["description"], "Invalid API Key")
-        self.assertEqual(hint["code"], "jackett.keyRejectedHint")
+        self.assertIsNone(hint)
 
     def test_a_200_that_is_not_torznab_is_a_failure(self):
         from backend.ops import diagnostics
@@ -403,7 +404,8 @@ class ProviderSwitchTest(unittest.TestCase):
                 "http://j:9117", "k"
             )
         self.assertTrue(ok)
-        self.assertEqual(detail["code"], "jackett.reachableTitled")
+        self.assertEqual(detail["code"], "common.titled")
+        self.assertEqual(detail["params"]["title"], "Jackett")
         self.assertIsNone(hint)
 
     def test_the_auto_jackett_check_needs_values(self):
@@ -419,7 +421,8 @@ class ProviderSwitchTest(unittest.TestCase):
             result = diagnostics.indexer_check(Ctx())
 
         self.assertEqual(result["state"], "fail")
-        self.assertEqual(result["detail"]["code"], "jackett.missing")
+        self.assertEqual(result["detail"]["code"], "common.missingConfig")
+        self.assertEqual(result["detail"]["params"]["product"], "Jackett")
         request.assert_not_called()
 
 
@@ -486,7 +489,9 @@ class QbittorrentCheckTest(unittest.TestCase):
 
         self.assertEqual(result["mode"], "test_downloader")
         self.assertEqual(result["state"], "ok")
-        self.assertEqual(result["detail"]["code"], "qb.ready")
+        self.assertEqual(result["detail"]["code"], "common.ready")
+        self.assertEqual(result["detail"]["params"]["product"], "qBittorrent")
+        self.assertEqual(result["detail"]["params"]["version"], "v5.0.3")
         self.assertIn("/api/v2/auth/login", request.call_args_list[0][0][0])
         self.assertIn("/api/v2/app/version", request.call_args_list[1][0][0])
 
@@ -515,7 +520,7 @@ class QbittorrentCheckTest(unittest.TestCase):
         ):
             result = diagnostics.downloader_check(self.Ctx())
         self.assertEqual(result["state"], "fail")
-        self.assertEqual(result["detail"]["code"], "qb.loginRefused")
+        self.assertEqual(result["detail"]["code"], "qbittorrent.loginRefused")
 
     def test_bad_credentials_are_a_failure(self):
         from backend.ops import diagnostics
@@ -525,7 +530,7 @@ class QbittorrentCheckTest(unittest.TestCase):
         ):
             result = diagnostics.downloader_check(self.Ctx())
         self.assertEqual(result["state"], "fail")
-        self.assertEqual(result["detail"]["code"], "qb.loginFailed")
+        self.assertEqual(result["detail"]["code"], "qbittorrent.loginFailed")
 
     def test_an_unreachable_host_is_a_failure(self):
         from backend.ops import diagnostics
@@ -545,7 +550,7 @@ class QbittorrentCheckTest(unittest.TestCase):
         ):
             result = diagnostics.downloader_check(self.Ctx())
         self.assertEqual(result["state"], "fail")
-        self.assertEqual(result["detail"]["code"], "qb.noCookie")
+        self.assertEqual(result["detail"]["code"], "qbittorrent.noCookie")
 
     def test_a_rejected_session_is_a_failure(self):
         from backend.ops import diagnostics
@@ -556,7 +561,7 @@ class QbittorrentCheckTest(unittest.TestCase):
         ):
             result = diagnostics.downloader_check(self.Ctx())
         self.assertEqual(result["state"], "fail")
-        self.assertEqual(result["detail"]["code"], "qb.sessionRejected")
+        self.assertEqual(result["detail"]["code"], "qbittorrent.sessionRejected")
 
     def test_another_downloader_is_a_failure(self):
         from backend.ops import diagnostics
@@ -575,7 +580,8 @@ class QbittorrentCheckTest(unittest.TestCase):
         with mock.patch.object(diagnostics.net, "request") as request:
             result = diagnostics.downloader_check(ctx)
         self.assertEqual(result["state"], "fail")
-        self.assertEqual(result["detail"]["code"], "downloader.missing")
+        self.assertEqual(result["detail"]["code"], "common.missingConfig")
+        self.assertEqual(result["detail"]["params"]["product"], "qBittorrent")
         request.assert_not_called()
 
     def test_the_payload_wins_over_the_saved_values(self):
@@ -630,14 +636,14 @@ class QbittorrentAddTest(unittest.TestCase):
                 '{"added_torrent_ids":[],"failure_count":1,'
                 '"pending_count":0,"success_count":0}',
             )
-        self.assertEqual(caught.exception.code, "qb.addFailed")
+        self.assertEqual(caught.exception.code, "qbittorrent.addFailed")
 
     def test_a_200_fails_is_an_error(self):
         # qBittorrent ≤5.2 rejects with 200 + "Fails." rather than an error
         # status; the login path already treats that body the same way.
         with self.assertRaises(PluginError) as caught:
             self.write(200, "Fails.")
-        self.assertEqual(caught.exception.code, "qb.addFailed")
+        self.assertEqual(caught.exception.code, "qbittorrent.addFailed")
 
     def test_a_200_ok_is_a_success(self):
         self.write(200, "Ok.")
@@ -653,7 +659,7 @@ class QbittorrentAddTest(unittest.TestCase):
     def test_a_500_is_an_error(self):
         with self.assertRaises(PluginError) as caught:
             self.write(500, "boom")
-        self.assertEqual(caught.exception.code, "qb.addFailed")
+        self.assertEqual(caught.exception.code, "qbittorrent.addFailed")
 
     def test_a_204_login_with_the_cookie_is_accepted(self):
         # qBittorrent 5.3 answers the login with 204 and no body.

@@ -195,7 +195,7 @@ describe("the scene action row", () => {
       requestDialogSearch();
     });
     expect(button(".btn.btn-primary").disabled).toBe(true);
-    expect(button(".btn.btn-primary").textContent).toContain("Searching...");
+    expect(button(".btn.btn-primary").textContent).toContain("Searching…");
   });
 
   it("arms the ignore button before it confirms", () => {

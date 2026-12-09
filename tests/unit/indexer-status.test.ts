@@ -39,7 +39,7 @@ import { autoFingerprint } from "@/features/settings/sources/auto-check";
 
 const OK = {
   state: "ok" as const,
-  detail: { code: "jackett.reachable", params: { host: "jackett:9117" } },
+  detail: { code: "common.reachable", params: { host: "jackett:9117" } },
 };
 const FAIL = {
   state: "fail" as const,

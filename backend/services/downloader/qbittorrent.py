@@ -47,9 +47,9 @@ def _login(base_url, username, password):
         cookie = session_cookie(headers)
         if cookie:
             return cookie
-        raise PluginError("qb.noCookie")
+        raise PluginError("qbittorrent.noCookie")
     raise PluginError(
-        "qb.loginFailed", status=status, detail=body[:100]
+        "qbittorrent.loginFailed", status=status, detail=body[:100]
     )
 
 
@@ -152,7 +152,9 @@ def _control(base_url, username, password, paths, form, token=""):
             return True
         if status != 404:
             break
-    raise PluginError("qb.actionFailed", status=status, detail=(body or "")[:100])
+    raise PluginError(
+        "qbittorrent.actionFailed", status=status, detail=(body or "")[:100]
+    )
 
 
 def pause(base_url, username, password, hashes, token=""):
@@ -190,7 +192,7 @@ def remove(base_url, username, password, hashes, delete_files=False, token=""):
     )
     if status != 200:
         raise PluginError(
-            "qb.actionFailed", status=status, detail=(body or "")[:100]
+            "qbittorrent.actionFailed", status=status, detail=(body or "")[:100]
         )
     return True
 
@@ -277,7 +279,7 @@ def push(base_url, username, password, source, savepath="", options=None, token=
     accepted, added = _added(status, body)
     if not accepted:
         raise PluginError(
-            "qb.addFailed", status=status, detail=body[:200]
+            "qbittorrent.addFailed", status=status, detail=body[:200]
         )
     log.info(f"Pushed to qBittorrent: {redact_source(source)[:60]}...")
     return {"hash": added}

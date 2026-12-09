@@ -119,7 +119,7 @@ class TransportTest(unittest.TestCase):
         ):
             with self.assertRaises(PluginError) as caught:
                 whisparr_service.status({"whisparrUrl": ENDPOINT})
-        self.assertEqual(caught.exception.code, "whisparr.keyRejected")
+        self.assertEqual(caught.exception.code, "common.keyRejected")
 
     def test_an_unreachable_service_names_the_host(self):
         with mock.patch.object(
@@ -159,7 +159,7 @@ class CheckTest(unittest.TestCase):
     def test_a_complete_setup_passes_and_returns_the_options(self):
         result = self.run_check()
         self.assertEqual(result["state"], "ok")
-        self.assertEqual(result["detail"]["code"], "whisparr.ready")
+        self.assertEqual(result["detail"]["code"], "common.ready")
         self.assertEqual(result["version"], "3.6.6")
         self.assertEqual(
             result["quality_profiles"],
@@ -189,7 +189,8 @@ class CheckTest(unittest.TestCase):
                 FakeCtx(args={"url": "", "api_key": "", "stash_path": ""})
             )
         request.assert_not_called()
-        self.assertEqual(result["detail"]["code"], "whisparr.missing")
+        self.assertEqual(result["detail"]["code"], "common.missingConfig")
+        self.assertEqual(result["detail"]["params"]["product"], "Whisparr")
 
     def test_the_profile_must_be_chosen_and_known(self):
         missing = self.run_check(quality_profile_id="")
@@ -232,16 +233,14 @@ class CheckTest(unittest.TestCase):
         result = self.run_check(roots="[]")
         self.assertEqual(result["detail"]["code"], "whisparr.noRootFolder")
 
-    def test_a_key_rejection_is_a_failure_with_a_hint(self):
+    def test_a_key_rejection_is_a_failure(self):
         result = self.run_check(
             {"/system/status": (401, ""), "/qualityprofile": (401, "")}
         )
         self.assertEqual(
-            result["detail"]["code"], "whisparr.keyRejected"
+            result["detail"]["code"], "common.keyRejected"
         )
-        self.assertEqual(
-            result["hint"]["code"], "whisparr.keyRejectedHint"
-        )
+        self.assertIsNone(result["hint"])
 
 
 class PushTest(unittest.TestCase):

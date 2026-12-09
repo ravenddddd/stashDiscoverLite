@@ -199,7 +199,8 @@ def _control(base_url, username, password, method, ids, extra=None):
     result = str((data or {}).get("result") or "")
     if status != 200 or data is None or result != "success":
         raise PluginError(
-            "transmission.errorResponse",
+            "common.errorResponse",
+            product="Transmission",
             description=result or body[:100] or "HTTP {}".format(status),
         )
     return True
