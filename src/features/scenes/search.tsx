@@ -127,11 +127,6 @@ export function SearchPane(props: {
     scope: { search_term: state.search },
   });
 
-  // A filter, sort or page turn reads the stored window; only the submitted
-  // term (the view's own effect) asks the source again.
-  const reread = (): Promise<void> =>
-    pageActions().loadDataset?.("search") ?? Promise.resolve();
-
   // The rows on screen belong to the offset they were read for. A page reset
   // that came from elsewhere — re-selecting the tab, Back/Forward, a page
   // past the end — moves the number without a read; the pane reads the page
@@ -151,11 +146,8 @@ export function SearchPane(props: {
     rowsOnPage: rows.length,
     loading: busy,
     error: error ? errText(error) : null,
-    turnTo: (next) => {
-      pageActions().setPage?.(next);
-      state.page = next;
-      return reread();
-    },
+    turnTo: (next) =>
+      pageActions().turnDataset?.("search", next) ?? Promise.resolve(),
     repaint: () => pageActions().render(),
   });
 
@@ -181,9 +173,7 @@ export function SearchPane(props: {
       perPage={perPage}
       onPerPage={(size) => {
         setPageSize(size);
-        state.page = 1;
-        pageActions().render();
-        void reread();
+        pageActions().restartDataset?.("search");
       }}
       zoom={list.zoom}
       onZoom={list.setZoom}

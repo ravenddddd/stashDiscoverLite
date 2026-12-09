@@ -12,11 +12,10 @@ vi.mock("@/stores/decisions", () => ({ isIgnored: () => false }));
 
 import { catalogScenes, catalogStream } from "@/api/catalog";
 import {
-  confirmTabHead,
-  loadTabPage,
   sortCachedMissing,
   tabCacheOnly,
   tabCriteria,
+  tabPages,
 } from "@/features/tab/data/sources";
 import { sessionState } from "@/features/tab/state/session";
 import type { CatalogListRow } from "@/data/catalog-rows";
@@ -65,6 +64,7 @@ function streamPage(ids: string[], complete: boolean) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  tabPages.reset();
   Object.assign(sessionState, {
     performerId: "1",
     entityType: "performer",
@@ -73,72 +73,74 @@ beforeEach(() => {
     showIgnored: false,
     releasedOnly: true,
     cachedMissing: [],
-    tabWindow: null,
-    tabStoredWhole: false,
-    tabWindowKey: "",
     queryBoxes: [{ endpoint: ENDPOINT, name: "StashDB", apiKey: "" }],
     boxStashIds: { [ENDPOINT]: ["p1"] },
   });
 });
 
-describe("loadTabPage", () => {
+/** The read the machine will answer next. */
+function deferred(): {
+  promise: Promise<unknown>;
+  resolve(value: unknown): void;
+} {
+  let resolve!: (value: unknown) => void;
+  const promise = new Promise<unknown>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
+describe("the page machine", () => {
   it("records the stream's reach on the page it answered", async () => {
     // Page 5 of a 210-scene filmography: the top-up walk stored the last
-    // source page, so the stream is complete. The read answers this page;
-    // there is no whole-list read any more.
+    // source page, so the stream is complete.
+    mockStream.mockResolvedValue(streamPage(["s1"], false) as never);
+    await tabPages.restart();
+    mockStream.mockClear();
     mockStream.mockResolvedValue(streamPage(["s161", "s162"], true) as never);
 
-    await loadTabPage(5);
+    await tabPages.turnTo(5);
 
     expect(mockScenes).not.toHaveBeenCalled();
-    expect(sessionState.tabStoredWhole).toBe(true);
+    expect(tabPages.storedWhole).toBe(true);
     expect(sessionState.cachedMissing).toHaveLength(2);
   });
 
   it("keeps the page slice while the stream is still incomplete", async () => {
+    mockStream.mockResolvedValue(streamPage(["s1"], false) as never);
+    await tabPages.restart();
     mockStream.mockResolvedValue(streamPage(["s41", "s42"], false) as never);
 
-    await loadTabPage(2);
+    await tabPages.turnTo(2);
 
-    expect(mockScenes).not.toHaveBeenCalled();
     expect(sessionState.cachedMissing).toHaveLength(2);
-    expect(sessionState.tabStoredWhole).toBe(false);
+    expect(tabPages.storedWhole).toBe(false);
   });
 
-  it("reads every page, even when the stream is stored whole", async () => {
-    sessionState.tabStoredWhole = true;
-    mockStream.mockResolvedValue(streamPage(["s41", "s42"], true) as never);
-
-    await loadTabPage(2);
-
-    // The store pages it; nothing is held whole in memory.
-    expect(mockStream).toHaveBeenCalled();
-    expect(sessionState.cachedMissing).toHaveLength(2);
-  });
-
-  it("a stored turn keeps the window and completeness it cannot question", async () => {
-    // One fresh read stores the window and the whole fact; the next turn is a
-    // quick read by construction, so it must not replace either.
-    mockStream.mockResolvedValue(streamPage(["s41", "s42"], true) as never);
-    await loadTabPage(1);
-    const window = sessionState.tabWindow;
-    expect(sessionState.tabStoredWhole).toBe(true);
+  it("answers a turn from the store once the list is stored whole", async () => {
+    mockStream.mockResolvedValue(streamPage(["s1"], true) as never);
+    await tabPages.restart();
+    const window = tabPages.currentWindow;
+    expect(tabPages.storedWhole).toBe(true);
 
     mockStream.mockClear();
     mockStream.mockResolvedValue(streamPage(["s41", "s42"], false) as never);
-    await loadTabPage(2);
+    await tabPages.turnTo(2);
 
+    // The turn is a quick read by construction, so it cannot question the
+    // window or the completeness the fresh read established.
     expect(mockStream).toHaveBeenCalledWith(
       expect.objectContaining({ quick: true })
     );
-    expect(sessionState.tabWindow).toEqual(window);
-    expect(sessionState.tabStoredWhole).toBe(true);
+    expect(tabPages.currentWindow).toEqual(window);
+    expect(tabPages.storedWhole).toBe(true);
+    expect(sessionState.cachedMissing).toHaveLength(2);
   });
 
   it("does not carry a stored window across a filter change", async () => {
     mockStream.mockResolvedValue(streamPage(["s41", "s42"], true) as never);
-    await loadTabPage(1);
-    expect(sessionState.tabStoredWhole).toBe(true);
+    await tabPages.restart();
+    expect(tabPages.storedWhole).toBe(true);
 
     // Another criterion is another list: its window is a fresh read's to
     // answer, not the previous list's to keep.
@@ -151,52 +153,39 @@ describe("loadTabPage", () => {
     ];
     mockStream.mockClear();
     mockStream.mockResolvedValue(streamPage(["s1"], true) as never);
-    await loadTabPage(1);
+    await tabPages.restart();
 
     expect(mockStream).toHaveBeenCalledWith(
       expect.objectContaining({ quick: false })
     );
   });
-});
 
-describe("loadTabPage and a changed entity", () => {
   it("drops a page read whose entity changed in flight", async () => {
-    let resolveRead: (value: unknown) => void = () => {};
-    mockStream.mockReturnValue(
-      new Promise((resolve) => {
-        resolveRead = resolve;
-      }) as never
-    );
+    const read = deferred();
+    mockStream.mockReturnValue(read.promise as never);
 
-    const read = loadTabPage(2);
+    const pending = tabPages.refresh();
     // The watcher moved to another entity (or source) while the page ran.
     sessionState.cachedMissing = ["new-entity"] as never;
-    sessionState.loadGeneration += 1;
-    resolveRead(streamPage(["old-entity"], false));
-    await read;
+    tabPages.invalidate();
+    read.resolve(streamPage(["old-entity"], false));
+    await pending;
 
     expect(sessionState.cachedMissing).toEqual(["new-entity"]);
   });
-});
 
-describe("confirmTabHead and a changed entity", () => {
   it("drops a head check whose entity changed in flight", async () => {
-    let resolveRead: (value: unknown) => void = () => {};
-    mockStream.mockReturnValue(
-      new Promise((resolve) => {
-        resolveRead = resolve;
-      }) as never
-    );
-    sessionState.tabWindow = null;
+    const read = deferred();
+    mockStream.mockReturnValue(read.promise as never);
 
-    const check = confirmTabHead();
+    const check = tabPages.confirmHead();
     // The watcher moved to another entity while the head was being checked.
-    sessionState.loadGeneration += 1;
-    resolveRead({ ...streamPage(["old-entity"], true), refreshed: true });
+    tabPages.invalidate();
+    read.resolve({ ...streamPage(["old-entity"], true), refreshed: true });
 
     expect(await check).toBe(false);
     // The old entity's window is not written into the new entity's state.
-    expect(sessionState.tabWindow).toBeNull();
+    expect(tabPages.currentWindow).toBeNull();
   });
 });
 

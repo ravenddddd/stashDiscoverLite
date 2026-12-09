@@ -23,9 +23,9 @@ import type { CatalogWindow } from "@/api/catalog";
 import { sessionState } from "@/features/tab/state/session";
 import {
   knownPageCount,
-  loadTabPage,
   missingPageCount,
   missingTotal,
+  tabPages,
 } from "@/features/tab/data/sources";
 
 function windowOf(patch: Partial<CatalogWindow> = {}): CatalogWindow {
@@ -56,13 +56,12 @@ function pageOf(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  tabPages.reset();
   Object.assign(sessionState, {
     queryBoxes: [{ endpoint: "https://box.test/graphql", api_key: "k" }],
     boxStashIds: { "https://box.test/graphql": ["abc"] },
     cachedMissing: [],
-    tabWindow: null,
     tabOwnedFailed: false,
-    tabStoredWhole: false,
     sceneState: "normal",
     releasedOnly: true,
     filteredCount: 0,
@@ -73,8 +72,12 @@ beforeEach(() => {
 });
 
 describe("missingTotal", () => {
-  it("draws the read's window", () => {
-    sessionState.tabWindow = windowOf({ matched: 30, reach: 210 });
+  it("draws the read's window", async () => {
+    loadEntityWorksPage.mockResolvedValue(
+      pageOf([{ scene: { id: "s1" } }], {}, { matched: 30, reach: 210 })
+    );
+    await tabPages.restart();
+
     expect(missingTotal()).toBe(210);
     expect(missingPageCount()).toBe(6);
     // A jump may open only the pages the rows in the store already cover.
@@ -87,7 +90,7 @@ describe("missingTotal", () => {
   });
 });
 
-describe("applyPage", () => {
+describe("the page machine's window", () => {
   it("stores the window a page read answered", async () => {
     loadEntityWorksPage.mockResolvedValue(
       pageOf(
@@ -96,26 +99,33 @@ describe("applyPage", () => {
         { matched: 3, reach: 42, whole: true }
       )
     );
-    await loadTabPage(1);
-    expect(sessionState.tabWindow?.reach).toBe(42);
-    expect(sessionState.tabStoredWhole).toBe(true);
+    await tabPages.restart();
+    expect(tabPages.currentWindow?.reach).toBe(42);
+    expect(tabPages.storedWhole).toBe(true);
   });
 
   it("does not let a quick paint replace a window", async () => {
-    sessionState.tabWindow = windowOf({ reach: 800 });
+    loadEntityWorksPage.mockResolvedValue(
+      pageOf([{ scene: { id: "s1" } }], {}, { reach: 800 })
+    );
+    await tabPages.restart();
     loadEntityWorksPage.mockResolvedValue(
       pageOf([{ scene: { id: "s1" } }], {}, { reach: 10, whole: false })
     );
-    await loadTabPage(1, { quick: true });
-    expect(sessionState.tabWindow?.reach).toBe(800);
+
+    await tabPages.firstPaint();
+
+    expect(tabPages.currentWindow?.reach).toBe(800);
   });
 
   it("seeds the window from a quick paint when there is none yet", async () => {
     loadEntityWorksPage.mockResolvedValue(
       pageOf([{ scene: { id: "s1" } }], {}, { reach: 10, whole: false })
     );
-    await loadTabPage(1, { quick: true });
-    expect(sessionState.tabWindow?.reach).toBe(10);
+
+    await tabPages.firstPaint();
+
+    expect(tabPages.currentWindow?.reach).toBe(10);
   });
 
   it("keeps a failed owned count for the index, not the reach", async () => {
@@ -124,26 +134,32 @@ describe("applyPage", () => {
         owned: { ok: false, detail: "no path", ownedCount: 0 },
       })
     );
-    await loadTabPage(1);
+    await tabPages.restart();
     expect(sessionState.tabOwnedFailed).toBe(true);
     expect(missingTotal()).toBe(800);
   });
 });
 
-describe("loadTabPage past the end", () => {
+describe("a page read past the end", () => {
   it("jumps straight to the last page with rows", async () => {
     loadEntityWorksPage.mockImplementation(
-      async ({ offset }: { offset: number }) =>
-        offset > 575
+      async ({ offset }: { offset: number }) => {
+        if (offset === 0) {
+          return pageOf([{ scene: { id: "s0" } }], {}, { reach: 1200 });
+        }
+        return offset > 575
           ? pageOf(
               [],
               { count: 0, ended: true },
               { matched: 0, reach: 575, ended: true }
             )
-          : pageOf([{ scene: { id: "s1" } }], {}, { reach: 575 })
+          : pageOf([{ scene: { id: "s1" } }], {}, { reach: 575 });
+      }
     );
+    await tabPages.restart();
+    loadEntityWorksPage.mockClear();
 
-    await loadTabPage(28);
+    await tabPages.turnTo(28);
 
     expect(loadEntityWorksPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
       1080, 560,
@@ -156,10 +172,12 @@ describe("loadTabPage past the end", () => {
       async ({ offset }: { offset: number }) =>
         offset > 0
           ? pageOf([], { count: 24, ended: false }, { reach: 24 })
-          : pageOf([{ scene: { id: "s1" } }], {}, { reach: 24 })
+          : pageOf([{ scene: { id: "s0" } }], {}, { reach: 80 })
     );
+    await tabPages.restart();
+    loadEntityWorksPage.mockClear();
 
-    await loadTabPage(2);
+    await tabPages.turnTo(2);
 
     expect(loadEntityWorksPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
       40,
@@ -170,7 +188,11 @@ describe("loadTabPage past the end", () => {
     loadEntityWorksPage.mockResolvedValue(
       pageOf([{ scene: { id: "s41" } }], {}, { reach: 800 })
     );
-    await loadTabPage(2);
+    await tabPages.restart();
+    loadEntityWorksPage.mockClear();
+
+    await tabPages.turnTo(2);
+
     expect(sessionState.cachedMissing).toHaveLength(1);
   });
 });

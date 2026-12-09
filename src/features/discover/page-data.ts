@@ -5,10 +5,17 @@
  *
  * The page shell owns painting and the source select; both register here, so
  * this module never imports the shell that imports it.
+ *
+ * Each dataset is one instance of the shared page machine (`@/data/paged-list`):
+ * one read at a time, a click made while it runs queued, an answer whose
+ * question moved dropped, the server's window as the pager's truth. This
+ * module keeps only the view layer — which keys a view needs, what entering
+ * one means, and the flags the shell draws.
  */
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { t } from "@/lib/i18n";
 import { toast } from "@/ui/toast";
+import { PagedList, type PagedApply, type PagedPage } from "@/data/paged-list";
 import {
   getCachedData,
   getDiscoverData,
@@ -54,6 +61,11 @@ interface DatasetResult {
 }
 
 type Dataset = (options: DatasetOptions) => Promise<DatasetResult>;
+
+/** One dataset answer plus the normalized page the machine reads. */
+interface FeedPage extends PagedPage {
+  result: DatasetResult;
+}
 
 const DATASETS: Record<string, Dataset> = {
   subscribed: (options) =>
@@ -119,16 +131,14 @@ function windowFor(key: string): {
 }
 
 /**
- * The question each dataset's rows answered, for reads that can be reused.
+ * The question a dataset answers: its window and every input the read sees.
  *
- * A page turn moves the window; a filter or a sort moves the question. Both
- * make the rows on screen a different list, so both have to run the read —
- * leaving the criteria out let a filtered search keep the unfiltered answer.
+ * A page turn moves the window; a filter, a sort or a search moves the
+ * question. The machine compares this string; this module uses it only to
+ * decide whether an entry may refresh behind the rows.
  */
-function windowSignature(
-  key: string,
-  window: { offset?: number; limit?: number }
-): string {
+function signatureOf(key: string): string {
+  const window = windowFor(key);
   if (!PAGED_DATASETS.has(key)) return `${window.offset}|${window.limit}`;
   return JSON.stringify([
     window.offset,
@@ -142,46 +152,59 @@ function windowSignature(
   ]);
 }
 
-/** The question each dataset's rows were read with. */
-const windows: Record<string, string> = {};
-
-/** A dataset's latest read; a key only ever keeps the last one to land. */
-const generations: Record<string, number> = {};
-const inflight: Record<string, Promise<void> | undefined> = {};
-
-/**
- * Datasets whose stored rows can be the first paint.
- *
- * These are the reads that make the store fresh before answering — the
- * ownership mirror, the entity mirror and a source head walk. The quick form
- * skips all three and answers from the rows at hand. The performer datasets
- * are plain local reads already, and the source search answers one term.
- */
+/** Datasets whose stored rows can be the first paint. */
 const QUICK_DATASETS = new Set(["subscribed", "newest", "trending", "cached"]);
 
-/** The read's inputs, shared by the quick first paint and the fresh read. */
+/** The rows a dataset's result paints; an empty answer is not worth showing. */
+function paintedRows(result: DatasetResult): unknown[] {
+  if (Array.isArray(result.items)) return result.items;
+  if (Array.isArray(result.performers)) return result.performers;
+  return [];
+}
+
+/** The page machine reads; results without a window get an exact one. */
+function feedPage(result: DatasetResult): FeedPage {
+  const items = paintedRows(result);
+  const count = toNum(
+    (result as { count?: unknown; total?: unknown }).count ??
+      (result as { total?: unknown }).total,
+    items.length
+  );
+  const window = (result as { window?: PagedPage["window"] }).window ?? {
+    matched: count,
+    reach: count,
+    whole: true,
+    ended: false,
+  };
+  return {
+    items,
+    count,
+    window,
+    ended: (result as { ended?: unknown }).ended === true,
+    refreshed: (result as { refreshed?: unknown }).refreshed === true,
+    result,
+  };
+}
+
+/** The read a machine asks for, built from the dataset's own window. */
 function readOptions(
   key: string,
-  force: boolean,
-  quick: boolean
+  page: number,
+  options: { quick?: boolean; force?: boolean }
 ): DatasetOptions {
   const window = windowFor(key);
+  const limit = window.limit;
   return {
-    force: force,
-    quick: quick,
-    offset: window.offset,
-    limit: window.limit,
+    force: options.force === true,
+    quick: options.quick === true,
+    offset: limit === undefined ? undefined : Math.max(0, (page - 1) * limit),
+    limit,
     // Every paged list is ordered by the store, in the page's sort.
     sort: PAGED_DATASETS.has(key) ? state.sortKey : undefined,
     direction: PAGED_DATASETS.has(key) ? state.sortDir : undefined,
     seed: PAGED_DATASETS.has(key) ? state.sortSeed : undefined,
     q: state.search || undefined,
   };
-}
-
-/** The rows a dataset's result paints; an empty answer is not worth showing. */
-function paintedRows(result: DatasetResult): unknown[] {
-  return Array.isArray(result.items) ? result.items : [];
 }
 
 /** A failed refresh says why once per key per ten seconds, not once a poll. */
@@ -198,36 +221,105 @@ function toastRefreshFailure(key: string, error: unknown): void {
   );
 }
 
+function fail(key: string, failure: unknown): void {
+  state.loading[key] = false;
+  state.refreshing[key] = false;
+  state.err[key] = failure;
+  // The rows on screen survive a failed refresh: say why beside them instead
+  // of replacing them with the error panel.
+  if (state.d[key]) toastRefreshFailure(key, failure);
+  repaint();
+}
+
 /**
- * The page's first paint for a cold dataset.
+ * One machine per dataset, created on first use.
  *
- * The same read with `quick`: the server answers from what the store already
- * holds without refreshing the mirrors or walking the source. It only paints;
- * the fresh read started beside it replaces the rows when it lands, and if
- * that lands first this answer is dropped. A window with no rows is not
- * painted — an empty list flashing before the real one is worse than the
- * spinner.
+ * The host is the adapter: where the page number lives, how to read a page of
+ * this dataset, and what to do with the answer. Everything else is shared.
  */
-function paintQuick(key: string, current: () => boolean): void {
-  const load = DATASETS[key];
-  if (!load) return;
-  let pending: Promise<DatasetResult>;
-  try {
-    pending = load(readOptions(key, false, true));
-  } catch {
-    return;
+const lists = new Map<string, PagedList<FeedPage>>();
+
+function listFor(key: string): PagedList<FeedPage> {
+  const existing = lists.get(key);
+  if (existing) return existing;
+  const list = new PagedList<FeedPage>({
+    signature: () => signatureOf(key),
+    page: () => windowFor(key).page,
+    setPage: (page) => {
+      // Only the list on screen owns the page number; an overview module or a
+      // stored header reads the first window whatever page the feed is on.
+      if (state.view !== key) return;
+      if (writePage) writePage(page);
+      else state.page = page;
+    },
+    perPage: () => windowFor(key).limit ?? MAX_STREAM_PAGE_SIZE,
+    read: (page, options) => {
+      const load = DATASETS[key];
+      if (!load) return Promise.reject(new Error("unknown dataset: " + key));
+      return load(readOptions(key, page, options)).then(feedPage);
+    },
+    apply: (page, meta) => applyPage(key, page, meta),
+    loading: (loading) => {
+      state.loading[key] = loading;
+    },
+    error: (failure) => fail(key, failure),
+  });
+  lists.set(key, list);
+  return list;
+}
+
+function applyPage(key: string, page: FeedPage, meta: PagedApply): void {
+  const result = page.result;
+  // An empty quick answer is not worth painting — an empty list flashing
+  // before the real one is worse than the spinner. The fresh read follows.
+  if (meta.quick && paintedRows(result).length === 0) return;
+  state.d[key] = result;
+  state.loading[key] = false;
+  // A quick paint keeps the shell in "refreshing" until the fresh read lands;
+  // the fresh answer (or a silent entry refresh) ends it.
+  state.refreshing[key] = meta.quick && !meta.storedTurn;
+  state.err[key] = null;
+  if (key === "subscribed") {
+    state.boxes = result.boxes || [];
+    syncSource();
   }
-  pending
-    .then((result) => {
-      if (!current() || state.d[key]) return;
-      if (paintedRows(result).length === 0) return;
-      state.d[key] = result;
-      // The fresh read is still running: the list is refreshing, not loading.
-      state.loading[key] = false;
-      state.refreshing[key] = true;
-      repaint();
-    })
-    .catch(() => undefined);
+  repaint();
+}
+
+/** The view already has rows and the same question: refresh behind them. */
+async function background(key: string): Promise<void> {
+  state.loading[key] = false;
+  state.refreshing[key] = true;
+  state.err[key] = null;
+  repaint();
+  await listFor(key).refresh({ quiet: true, force: true });
+}
+
+/** Read in front of the reader: another question, or no rows yet. */
+async function foreground(key: string): Promise<void> {
+  state.err[key] = null;
+  repaint();
+  await listFor(key).refresh({ force: true });
+}
+
+/** The first load: the store's rows, then the fresh read, in that order. */
+async function coldPaint(key: string): Promise<void> {
+  state.loading[key] = true;
+  state.refreshing[key] = false;
+  state.err[key] = null;
+  repaint();
+  const list = listFor(key);
+  // The quick paint is a local read that may fail on its own; the fresh read
+  // that follows is the one whose failure is worth reporting.
+  if (QUICK_DATASETS.has(key)) {
+    await list.firstPaint({ error: () => undefined });
+  }
+  await list.refresh({ quiet: true, force: true });
+}
+
+/** Whether the machine's last answer is still the question on screen. */
+function sameQuestion(key: string): boolean {
+  return lists.get(key)?.currentKey === signatureOf(key);
 }
 
 /**
@@ -235,160 +327,69 @@ function paintQuick(key: string, current: () => boolean): void {
  *
  * `ensureData` is the fire-and-forget loop the page uses; this is the same
  * read with its promise, for the callers that must hold still until the rows
- * are there (the scene dialog's page edges). A read started while another is
- * in flight wins: the older answer is dropped rather than painted over the
- * newer one, which is what a fast page turn would do otherwise.
+ * are there (the scene dialog's page edges).
  *
- * `background` is the refresh that keeps the rows: the reader sees the last
- * answer while the status line says it is being re-read, instead of the
- * loading panel.
+ * A cold key paints its stored rows first and then reads fresh. With rows in
+ * hand, a forced read goes in front (a filter or a sort changed the list) and
+ * a background one keeps them.
  */
 export function loadDataset(
   key: string,
   force?: boolean,
-  background?: boolean
+  background = false
 ): Promise<void> {
-  const load = DATASETS[key];
-  if (!load) return Promise.resolve();
-  const cold = !state.d[key];
-  const window = windowFor(key);
-  const question = windowSignature(key, window);
-  const moved = windows[key] !== question;
-  if (!force) {
-    if (!cold) {
-      // Rows read for another window are a different list: returning to a
-      // view must not paint them under a page number they were not read for.
-      if (!moved) return Promise.resolve();
-    } else {
-      const running = inflight[key];
-      if (running) return running;
-      // After a failure, wait for the reader's retry instead of looping.
-      if (state.err[key]) return Promise.resolve();
-    }
-  }
-
-  generations[key] = (generations[key] ?? 0) + 1;
-  const generation = generations[key];
-  const current = (): boolean => generations[key] === generation;
-  // A dataset that is not loaded yet is a new list, and a ceiling belongs to
-  // the list it was measured on. A page turn keeps it: the rows did not move.
-  if (cold || background === true) delete state.ceilings[key];
-  // A background refresh keeps the rows on screen and says so in the status
-  // line; a cold read has nothing to keep and draws the loading panel. A page
-  // turn is a new window, so it keeps the shell's spinner too.
-  const refreshing = background === true && !cold;
-  state.loading[key] = !refreshing;
-  state.refreshing[key] = refreshing;
-  state.err[key] = null;
-  // A list that already has rows dims them while the next window lands; one
-  // without rows draws the loading panel from the same fact.
-  if (state.d[key]) repaint();
-  windows[key] = question;
-
-  // The cold first paint: the store answers with the rows it already holds
-  // while the fresh read starts below.
-  if (cold && !force && QUICK_DATASETS.has(key)) paintQuick(key, current);
-
-  // A dataset that throws on the way in (no source resolved, a module not
-  // configured) must land in `state.err` like a failed read, not escape to
-  // whoever asked for the data.
-  let pending: Promise<DatasetResult>;
-  try {
-    pending = load(readOptions(key, !!force, false));
-  } catch (error) {
-    pending = Promise.reject(error);
-  }
-  const read = pending
-    .then((result) => {
-      if (!current()) return;
-      const rows = (result as { items?: unknown[] }).items;
-      if (
-        PAGED_DATASETS.has(key) &&
-        (result as { refreshed?: boolean }).refreshed
-      ) {
-        // The list had expired, so the server answered the head whatever page
-        // was asked for — and the reach it measured belongs to the old state.
-        // Restart at page 1 with the rows it just re-confirmed.
-        state.page = 1;
-        delete state.ceilings[key];
-      } else if (
-        PAGED_DATASETS.has(key) &&
-        window.page > 1 &&
-        Array.isArray(rows) &&
-        rows.length === 0 &&
-        (result as { ended?: boolean }).ended === true
-      ) {
-        // The pager offered one page past the rows it knew of, and the store
-        // has nothing there. Remember where the list really ends — so the
-        // pager stops offering this page — and jump straight to the page that
-        // had rows instead of walking back one page per plugin op (an
-        // unbounded ?p= used to cost thousands of reads).
-        const stored = Math.max(
-          0,
-          toNum((result as { count?: number }).count, 0)
-        );
-        const perPage = Math.max(1, window.limit ?? 1);
-        const lastPage = Math.max(1, Math.ceil(stored / perPage));
-        state.ceilings[key] = stored > 0 ? stored : (window.offset ?? stored);
-        state.page = Math.max(1, Math.min(window.page - 1, lastPage));
-        return loadDataset(key, true);
-      }
-      state.d[key] = result;
-      state.loading[key] = false;
-      state.refreshing[key] = false;
-      if (key === "subscribed") {
-        state.boxes = result.boxes || [];
-        syncSource();
-      }
-      repaint();
-    })
-    .catch((error: unknown) => {
-      if (!current()) return;
-      state.loading[key] = false;
-      state.refreshing[key] = false;
-      state.err[key] = error;
-      // The rows on screen survive a failed refresh: say why beside them
-      // instead of replacing them with the error panel.
-      if (state.d[key]) toastRefreshFailure(key, error);
-      repaint();
-    });
-
-  inflight[key] = read;
-  void read.then(() => {
-    if (inflight[key] === read) inflight[key] = undefined;
-  });
-  return read;
+  if (!DATASETS[key]) return Promise.resolve();
+  if (!state.d[key]) return force ? foreground(key) : coldPaint(key);
+  if (force) return background ? backgroundRefresh(key) : foreground(key);
+  if (!sameQuestion(key)) return foreground(key);
+  return Promise.resolve();
 }
 
-/**
- * Re-read the datasets a view has while keeping their rows on screen.
- *
- * `Sync` just ran, or the reader pressed the retry beside a failed refresh:
- * the rows are stale but still worth reading. A key without rows is a cold
- * load and draws the panel as usual.
- */
+/** The forced refresh that keeps its rows (`refreshDatasets`'s form). */
+async function backgroundRefresh(key: string): Promise<void> {
+  await background(key);
+}
+
+/** Move a list to another page; a click during a read is queued by the machine. */
+export function turnDataset(key: string, page: number): Promise<void> {
+  return listFor(key)
+    .turnTo(page)
+    .then(() => undefined);
+}
+
+/** The list changed: page 1, its address, and a fresh read. */
+export function restartDataset(key: string): Promise<void> {
+  return listFor(key)
+    .restart()
+    .then(() => undefined);
+}
+
+/** The retry beside a failed background refresh, and the sweep after `Sync`. */
 export function refreshDatasets(keys: string[]): void {
   for (const key of keys) {
-    if (state.d[key]) void loadDataset(key, true, true);
-    else void loadDataset(key, true);
+    if (!DATASETS[key]) continue;
+    if (state.d[key]) void background(key);
+    else void foreground(key);
   }
 }
 
-/** The retry beside a failed background refresh: one key, rows kept. */
 export function refreshDataset(key: string): void {
   refreshDatasets([key]);
 }
 
 let repaint: () => void = () => undefined;
 let syncSource: () => void = () => undefined;
+let writePage: ((page: number) => void) | null = null;
 
 /** Registered by the shell once it has built the chrome. */
 export function setDataHandlers(handlers: {
   repaint?: () => void;
   syncSource?: () => void;
+  setPage?: (page: number) => void;
 }): void {
   if (handlers.repaint) repaint = handlers.repaint;
   if (handlers.syncSource) syncSource = handlers.syncSource;
+  if (handlers.setPage) writePage = handlers.setPage;
 }
 
 /** The datasets a view draws from. */
@@ -430,6 +431,35 @@ export function viewDataKeys(view: string): string[] {
 
 export function ensureData(keys: string[], force?: boolean): void {
   for (const key of keys) {
-    void loadDataset(key, force);
+    void (force ? loadDataset(key, true) : loadDataset(key));
+  }
+}
+
+/**
+ * Enter a view: load what it needs under one rule.
+ *
+ * A key without rows loads in front of the reader. A key with rows refreshes
+ * behind them when the question (window, source, filters, order, search) is
+ * the one it already answered, and reads in front when the question changed —
+ * the old rows belong to a different list. The Overview modules and the feeds
+ * both enter this way, so neither has a freshness rule of its own.
+ */
+export function enterDatasets(keys: string[]): void {
+  for (const key of keys) {
+    if (!DATASETS[key]) continue;
+    if (!state.d[key]) {
+      void coldPaint(key);
+      continue;
+    }
+    if (!sameQuestion(key)) {
+      // Another window is another list: the rows on hand are not this page's,
+      // and showing them under the new number is what the shell avoids by
+      // blanking. The Overview modules draw no loading row over data, so the
+      // changed answer drops it too rather than flashing another list's rows.
+      delete state.d[key];
+      void foreground(key);
+      continue;
+    }
+    void background(key);
   }
 }

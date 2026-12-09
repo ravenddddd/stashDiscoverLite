@@ -1,14 +1,20 @@
 // @vitest-environment jsdom
 /**
- * Re-selecting the view already on screen resets the page; a paged list has
- * to re-read that window, or the pager and the address say page one while the
- * dataset still holds the page the reader was on.
+ * Every entry into a view names the datasets it draws, and leaves the read
+ * policy to one place: `enterDatasets` refreshes behind rows whose question is
+ * unchanged, reads in front of a changed window, and loads a cold key.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const ensureData = vi.hoisted(() => vi.fn());
+const mocks = vi.hoisted(() => ({
+  enterDatasets: vi.fn(),
+  ensureData: vi.fn(),
+}));
+
 vi.mock("@/features/discover/page-data", () => ({
-  ensureData,
+  enterDatasets: (...args: unknown[]) => mocks.enterDatasets(...args),
+  ensureData: (...args: unknown[]) => mocks.ensureData(...args),
+  loadDataset: vi.fn(),
   refreshDatasets: vi.fn(),
   viewDataKeys: (view: string) =>
     view === "overview" ? ["subscribed", "newest", "trending"] : [view],
@@ -26,30 +32,36 @@ beforeEach(() => {
 });
 
 describe("re-selecting the active view", () => {
-  it("re-reads the window it resets to page one", () => {
+  it("resets the page and names the view's datasets", () => {
     pageState.page = 3;
     pageState.d = { newest: { items: [] } };
 
     switchView("newest");
 
     expect(pageState.page).toBe(1);
-    expect(ensureData).toHaveBeenCalledWith(["newest"], true);
+    // The read policy lives in enterDatasets: the page reset changed the
+    // window, so it reads in front of the old page's rows.
+    expect(mocks.enterDatasets).toHaveBeenCalledWith(["newest"]);
   });
 
-  it("does not force a read while it is already on page one", () => {
+  it("names them when it is already on page one", () => {
     switchView("newest");
 
-    expect(ensureData).toHaveBeenCalledWith(["newest"], false);
+    // The rows' question is unchanged; enterDatasets refreshes behind them.
+    expect(mocks.enterDatasets).toHaveBeenCalledWith(["newest"]);
   });
 });
 
 describe("entering the overview", () => {
-  it("re-reads the datasets it shares with the paged views", () => {
-    // Latest and Trending read the same datasets the paged views do, which
-    // may hold a page window or a filtered read.
+  it("names every module's dataset in one entry", () => {
     switchView("overview");
 
-    expect(ensureData).toHaveBeenCalledWith(["newest", "trending"], true);
-    expect(ensureData).toHaveBeenCalledWith(["subscribed"], false);
+    // No shared-dataset special case: each key enters under its own window
+    // (the modules read 25, the feeds their page size).
+    expect(mocks.enterDatasets).toHaveBeenCalledWith([
+      "subscribed",
+      "newest",
+      "trending",
+    ]);
   });
 });

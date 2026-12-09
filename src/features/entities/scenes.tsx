@@ -36,7 +36,7 @@ import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/filter/scene-options";
 import { SceneGrid, SceneListView, useSceneList } from "@/ui/scene-list";
-import { pagerFromWindow } from "@/ui/scene-list/window-pager";
+import { pagerFromWindow } from "@/data/window-pager";
 import { DiscoverSceneCard, type SceneItem } from "@/features/scene-card";
 
 /** The item shape the card and the scene dialog read. */

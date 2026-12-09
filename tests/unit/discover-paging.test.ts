@@ -1,4 +1,9 @@
 // @vitest-environment jsdom
+/**
+ * The Discover feeds page through the shared machine: each dataset is one
+ * instance, a page turn is queued while a read runs, and the server's window
+ * settles the number.
+ */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getLatestData = vi.fn();
@@ -10,9 +15,46 @@ vi.mock("@/features/scenes/data", () => ({
   getTrendingData: (...args: unknown[]) => getTrendingData(...args),
   resolveBase: () => Promise.resolve({ source: { endpoint: "e" } }),
 }));
+vi.mock("@/features/performers/data", () => ({
+  getCoStarsData: vi.fn(),
+  getHotStarsData: vi.fn(),
+  getLocalStarsData: vi.fn(),
+  getPerformersData: vi.fn(),
+}));
 
-import { loadDataset } from "@/features/discover/page-data";
+import { loadDataset, turnDataset } from "@/features/discover/page-data";
 import { pageState, setPageSize } from "@/features/discover/state";
+
+/** One dataset answer, with the window the pager draws. */
+function pageOf(
+  items: unknown[],
+  patch: Record<string, unknown> = {}
+): Record<string, unknown> {
+  const count = (patch.count as number | undefined) ?? items.length;
+  return {
+    items,
+    count,
+    window: {
+      matched: count,
+      reach: count,
+      whole: true,
+      ended: false,
+    },
+    fetchedAt: 1,
+    ...patch,
+  };
+}
+
+function deferred<T = unknown>(): {
+  promise: Promise<T>;
+  resolve(value: T): void;
+} {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
 
 beforeEach(() => {
   localStorage.clear();
@@ -21,12 +63,11 @@ beforeEach(() => {
   pageState.err = {};
   pageState.loading = {};
   pageState.refreshing = {};
-  pageState.ceilings = {};
   pageState.page = 1;
   pageState.view = "newest";
-  getLatestData.mockResolvedValue({ fetchedAt: 1, items: [] });
-  getTrendingData.mockResolvedValue({ fetchedAt: 1, items: [] });
-  getDiscoverData.mockResolvedValue({ fetchedAt: 1, latest: [] });
+  getLatestData.mockResolvedValue(pageOf([]));
+  getTrendingData.mockResolvedValue(pageOf([]));
+  getDiscoverData.mockResolvedValue(pageOf([]));
 });
 
 describe("the window a paged dataset is read with", () => {
@@ -71,40 +112,40 @@ describe("the window a paged dataset is read with", () => {
       string,
       unknown
     >;
-    // It used to be one 200-row read sliced locally, so the number beside
-    // the list was the loaded length, not the filtered count.
     expect(options.offset).toBe(40);
     expect(options.limit).toBe(40);
   });
 });
 
 describe("the reads a page turn runs", () => {
-  it("keeps the last window when two reads race", async () => {
+  it("queues a click made while a read runs, and lands on it", async () => {
     setPageSize(40);
-    let settleFirst: (value: unknown) => void = () => undefined;
-    getLatestData
-      .mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            settleFirst = resolve;
-          })
-      )
-      .mockResolvedValue({ fetchedAt: 1, items: ["page-3"] });
+    const window = { matched: 120, reach: 120, whole: true, ended: false };
+    getLatestData.mockResolvedValue(pageOf(["page-1"], { window }));
+    await loadDataset("newest", true); // seed the list's window
 
-    pageState.page = 2;
-    const first = loadDataset("newest", true);
-    pageState.page = 3;
-    const second = loadDataset("newest", true);
+    const second = deferred();
+    getLatestData.mockImplementation((options: { offset?: number }) => {
+      const offset = options.offset ?? 0;
+      return offset === 40
+        ? (second.promise as Promise<Record<string, unknown>>)
+        : Promise.resolve(pageOf(["page-3"], { window }));
+    });
 
-    // The page-2 answer lands after the page-3 one was asked for: it must not
-    // paint the rows of a page the list is no longer on.
-    settleFirst({ fetchedAt: 1, items: ["page-2"] });
-    await Promise.all([first, second]);
+    const read2 = turnDataset("newest", 2);
+    const read3 = turnDataset("newest", 3);
+    second.resolve(pageOf(["page-2"], { window }));
+    await Promise.all([read2, read3]);
 
+    // One read at a time, in order: page 3 is read once page 2 lands.
+    const offsets = getLatestData.mock.calls.map(
+      ([options]) => (options as { offset?: number }).offset
+    );
+    expect(offsets).toEqual([0, 40, 80]);
+    expect(pageState.page).toBe(3);
     expect((pageState.d.newest as { items: unknown[] }).items).toEqual([
       "page-3",
     ]);
-    expect(getLatestData).toHaveBeenCalledTimes(2);
   });
 
   it("does not re-read a window it already has", async () => {
@@ -118,43 +159,53 @@ describe("the reads a page turn runs", () => {
 });
 
 describe("the page past the store's end", () => {
-  it("falls back to the page that had rows, and remembers where it ended", async () => {
+  it("falls back to the page that had rows", async () => {
     setPageSize(40);
     pageState.view = "newest";
+    const window = { matched: 40, reach: 40, whole: true, ended: true };
+    getLatestData.mockImplementation((options: { offset?: number }) =>
+      Promise.resolve(
+        (options.offset ?? 0) >= 40
+          ? pageOf([], { ended: true, window })
+          : pageOf(["page-1"], { window })
+      )
+    );
     pageState.d = { newest: { items: ["page-1"] } };
-    getLatestData.mockImplementation((options: unknown) => {
-      const { offset } = options as { offset?: number };
-      return Promise.resolve({
-        fetchedAt: 1,
-        items: (offset ?? 0) >= 40 ? [] : ["page-1"],
-        ended: (offset ?? 0) >= 40,
-      });
-    });
 
     pageState.page = 2;
     await loadDataset("newest", true);
 
-    // The window was read, found empty, and page 1 was read again.
+    // The read of page 2 proved the end; page 1 is read again.
     expect(getLatestData).toHaveBeenCalledTimes(2);
     expect(pageState.page).toBe(1);
-    expect(pageState.ceilings.newest).toBe(40);
     expect((pageState.d.newest as { items: unknown[] }).items).toEqual([
       "page-1",
     ]);
   });
 
-  it("jumps straight to the last stored page for an unbounded ?p=", async () => {
+  it("jumps straight to the last page for an unbounded ?p=", async () => {
     setPageSize(40);
     pageState.view = "newest";
     pageState.d = { newest: { items: ["page-1"] } };
-    getLatestData.mockImplementation((options: unknown) => {
-      const { offset } = options as { offset?: number };
-      return Promise.resolve({
-        fetchedAt: 1,
-        items: (offset ?? 0) > 200 ? [] : ["page-5"],
-        ended: (offset ?? 0) > 200,
-        count: 200,
-      });
+    getLatestData.mockImplementation((options: { offset?: number }) => {
+      const offset = options.offset ?? 0;
+      return Promise.resolve(
+        offset > 200
+          ? pageOf([], {
+              ended: true,
+              count: 200,
+              window: {
+                matched: 200,
+                reach: 200,
+                whole: true,
+                ended: true,
+              },
+            })
+          : pageOf(["page-5"], {
+              count: 200,
+              window: { matched: 200, reach: 200, whole: false, ended: false },
+            })
+      );
     });
 
     pageState.page = 100000;
@@ -162,7 +213,6 @@ describe("the page past the store's end", () => {
 
     // One read proved the end; the next read is page 5, not page 99999.
     expect(pageState.page).toBe(5);
-    expect(pageState.ceilings.newest).toBe(200);
     expect(getLatestData).toHaveBeenCalledTimes(2);
   });
 
@@ -170,38 +220,18 @@ describe("the page past the store's end", () => {
     setPageSize(40);
     pageState.view = "newest";
     pageState.d = { newest: { items: ["page-1"] } };
-    getLatestData.mockResolvedValue({
-      fetchedAt: 1,
-      items: [],
-      ended: false,
-    });
+    getLatestData.mockResolvedValue(
+      pageOf([], {
+        count: 80,
+        window: { matched: 80, reach: 80, whole: false, ended: false },
+      })
+    );
 
     pageState.page = 2;
     await loadDataset("newest", true);
 
-    // An empty page the filters emptied is not the list's end: keep the page
-    // and let the next read or the backend's refill answer it.
+    // An empty page the filters emptied is not the list's end.
     expect(pageState.page).toBe(2);
-    expect(pageState.ceilings.newest).toBeUndefined();
-  });
-
-  it("keeps the ceiling across page turns and drops it with the dataset", async () => {
-    setPageSize(40);
-    pageState.ceilings = { newest: 40 };
-    pageState.d = { newest: { items: ["page-1"] } };
-
-    await loadDataset("newest", true);
-    expect(pageState.ceilings.newest).toBe(40);
-
-    // A background refresh re-measures the reach; the old ceiling is not
-    // allowed to keep hiding rows it has since stored.
-    await loadDataset("newest", true, true);
-    expect(pageState.ceilings.newest).toBeUndefined();
-
-    // A refresh drops the dataset, and with it the measurement.
-    pageState.d = {};
-    await loadDataset("newest", true);
-    expect(pageState.ceilings.newest).toBeUndefined();
   });
 });
 
@@ -209,22 +239,19 @@ describe("an expired list", () => {
   it("restarts at page 1 when the read answered the head", async () => {
     setPageSize(40);
     pageState.d = { newest: { items: ["old"] } };
-    // A reach measured on the old state: it says nothing about the head the
-    // refresh just re-read.
-    pageState.ceilings = { newest: 40 };
-    getLatestData.mockResolvedValue({
-      fetchedAt: 1,
-      items: ["head"],
-      refreshed: true,
-    });
+    const window = { matched: 400, reach: 400, whole: true, ended: false };
+    getLatestData.mockImplementation((options: { offset?: number }) =>
+      (options.offset ?? 0) === 0
+        ? Promise.resolve(pageOf(["head"], { window }))
+        : Promise.resolve(pageOf(["head"], { window, refreshed: true }))
+    );
 
     pageState.page = 10;
     await loadDataset("newest", true);
 
-    // The server answered page 1 whatever page was asked for, so the list
+    // The server answered the head whatever page was asked for; the list
     // restarts there instead of labelling the head with page 10.
     expect(pageState.page).toBe(1);
-    expect(pageState.ceilings.newest).toBeUndefined();
     expect((pageState.d.newest as { items: unknown[] }).items).toEqual([
       "head",
     ]);

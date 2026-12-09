@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionState } from "@/features/tab/state/session";
+import { tabPages } from "@/features/tab/data/sources";
 import { onUrlChange, resetPerformerState } from "@/features/tab/watch";
 
 beforeEach(() => {
@@ -13,7 +14,6 @@ beforeEach(() => {
     searchQuery: "abc",
     tabTotal: 23515,
     tabOwned: 20,
-    tabStoredWhole: true,
     tabStored: 100,
     pageLoading: true,
   });
@@ -28,8 +28,8 @@ describe("resetPerformerState", () => {
     expect(sessionState.loadInitiated).toBe(false);
     expect(sessionState.searchQuery).toBe("");
     // The window was the previous entity's: a new page must not paint it.
-    expect(sessionState.tabWindow).toBeNull();
-    expect(sessionState.tabStoredWhole).toBe(false);
+    expect(tabPages.currentWindow).toBeNull();
+    expect(tabPages.storedWhole).toBe(false);
     expect(sessionState.pageLoading).toBe(false);
   });
 });

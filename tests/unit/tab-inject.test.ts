@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionState } from "@/features/tab/state/session";
+import { tabPages } from "@/features/tab/data/sources";
 import {
   activateTab,
   captureTabIntent,
@@ -14,14 +15,35 @@ vi.mock("@/stores/server-store", () => ({
   storeBridge: {},
 }));
 
-/** The read's window, as the pager and the badge read it. */
-function showCount(total: number): void {
-  sessionState.tabWindow = {
-    matched: total,
-    reach: total,
-    whole: true,
+const seedRead = vi.hoisted(() => vi.fn());
+vi.mock("@/data/scene-window", () => ({
+  streamSceneWindow: () => ({
+    read: (...args: unknown[]) => seedRead(...args),
+  }),
+}));
+vi.mock("@/lib/image-cache", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/image-cache")>()),
+  prefetchImages: vi.fn(),
+}));
+
+/** Seed the page machine with a window, as a read would. */
+async function showCount(total: number): Promise<void> {
+  Object.assign(sessionState, {
+    performerId: "1",
+    entityType: "performer",
+    queryBoxes: [{ endpoint: "https://box.test/graphql", name: "Box" }],
+    boxStashIds: { "https://box.test/graphql": ["p1"] },
+  });
+  seedRead.mockResolvedValue({
+    items: [],
+    count: total,
+    window: { matched: total, reach: total, whole: true, ended: false },
     ended: false,
-  } as never;
+    refreshed: false,
+    fetchedAt: 1,
+    owned: null,
+  });
+  await tabPages.restart();
 }
 
 function performerPage(): void {
@@ -51,6 +73,8 @@ function tagPage(): void {
 }
 
 beforeEach(() => {
+  tabPages.reset();
+  vi.clearAllMocks();
   document.body.innerHTML = "";
   window.history.replaceState({}, "", "/performers/1");
   resetTabInjection();
@@ -74,7 +98,7 @@ describe("injecting the tab", () => {
     expect(sessionState.entityType).toBe("performer");
   });
 
-  it("carries the count beside its label, as Stash's own tabs do", () => {
+  it("carries the count beside its label, as Stash's own tabs do", async () => {
     performerPage();
     ensureTabInjected();
 
@@ -85,16 +109,16 @@ describe("injecting the tab", () => {
     // Stash's `TabTitleCounter` shows no badge at zero.
     expect(badge?.style.display).toBe("none");
 
-    showCount(12);
+    await showCount(12);
     expect(badge?.textContent).toBe("12");
     expect(badge?.getAttribute("data-value")).toBe("12");
     expect(badge?.style.display).toBe("");
   });
 
-  it("drops the old count when navigation resets the tab", () => {
+  it("drops the old count when navigation resets the tab", async () => {
     performerPage();
     ensureTabInjected();
-    showCount(12);
+    await showCount(12);
     const badge = document.querySelector(".sdl-nav-link .badge") as HTMLElement;
     expect(badge.textContent).toBe("12");
 

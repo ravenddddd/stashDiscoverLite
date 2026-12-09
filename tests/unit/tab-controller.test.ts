@@ -41,8 +41,8 @@ describe("view actions", () => {
     expect(requestTabRepaint).toHaveBeenCalled();
   });
 
-  it("commits a search and returns to page 1", () => {
-    setSearchQuery("abc");
+  it("commits a search and returns to page 1", async () => {
+    await setSearchQuery("abc");
     expect(sessionState.searchQuery).toBe("abc");
     expect(sessionState.currentPage).toBe(1);
     expect(requestTabRepaint).toHaveBeenCalled();

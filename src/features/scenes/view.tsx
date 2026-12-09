@@ -184,15 +184,7 @@ function SceneFeedList(props: { view: string }): unknown {
   // store's order: the rows are drawn as they came, never sorted or sliced
   // again here.
   const rows = (data?.items ?? []) as SceneItem[];
-  const extent = data
-    ? streamExtent(
-        data,
-        perPage,
-        // Where the store turned out to hold nothing (see `page-data`): no
-        // pager should offer a page past it again.
-        state.ceilings[props.view]
-      )
-    : null;
+  const extent = data ? streamExtent(data, perPage) : null;
   const totalItems = extent ? extent.total : rows.length;
   const jumpPages = extent ? extent.jumpPages : undefined;
   // A read in flight: a page turn, the first load of a view, a refresh. The
@@ -273,9 +265,6 @@ function SceneFeedList(props: { view: string }): unknown {
    * window is what the read is keyed by — a plain repaint would draw the old
    * page's rows under the new page number.
    */
-  const rereadWindow = (): Promise<void> =>
-    pageActions().loadDataset?.(props.view, true) ?? Promise.resolve();
-
   // The dialog's edge is a page the list has not read yet: the turn waits for
   // its rows before the shell looks for the first card on it (the shared
   // list window does the waiting).
@@ -288,13 +277,10 @@ function SceneFeedList(props: { view: string }): unknown {
     jumpPages,
     loading: busy,
     error: error ? errText(error) : null,
-    turnTo: (next) => {
+    turnTo: (next) =>
       // The number is named in the address (`?p=`), so a reload or a link
       // opens this page; the rows follow when the read lands.
-      pageActions().setPage?.(next);
-      state.page = next;
-      return rereadWindow();
-    },
+      pageActions().turnDataset?.(props.view, next) ?? Promise.resolve(),
     repaint: () => pageActions().render(),
   });
 
@@ -372,9 +358,7 @@ function SceneFeedList(props: { view: string }): unknown {
             perPage={perPage}
             onPerPage={(size) => {
               setPageSize(size);
-              state.page = 1;
-              pageActions().render();
-              void rereadWindow();
+              pageActions().restartDataset?.(props.view);
             }}
             zoom={list.zoom}
             onZoom={list.setZoom}

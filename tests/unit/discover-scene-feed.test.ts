@@ -67,7 +67,6 @@ beforeEach(() => {
   pageState.sortKey = "date";
   pageState.sortDir = "desc";
   pageState.sortSeed = 0;
-  pageState.ceilings = {};
   setPageActions({
     render,
     switchView: vi.fn(),
@@ -333,28 +332,6 @@ describe("the scene-feed view", () => {
     expect(
       latest.querySelector(".sdl-tab-index .paginationIndex")?.textContent
     ).toContain("200+");
-  });
-
-  it("stops offering a page the store had nothing for", () => {
-    setPageSize(40);
-    pageState.ceilings = { newest: 40 };
-    pageState.d = {
-      newest: {
-        items: [scene(1)],
-        offset: 0,
-        limit: 40,
-        count: 40,
-        total: 90,
-        stored: 100,
-        window: win(40, 200),
-      },
-    };
-    const content = renderTree(
-      React.createElement(SceneFeedView, { view: "newest" })
-    ).container;
-    // Without the ceiling the count would offer a second page; the store has
-    // already answered that window with nothing.
-    expect(content.querySelector(".sdl-tab-footer .sdl-pager")).toBeNull();
   });
 
   it("keeps a decision view to the rows the store holds", () => {

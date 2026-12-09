@@ -6,8 +6,23 @@ import type { EntityWorkItem } from "@/data/entity-works";
 import { sessionState } from "@/features/tab/state/session";
 import { t } from "@/lib/i18n";
 import { getTabHandlers, setTabHandlers } from "@/features/tab/state/handlers";
-import { knownPageCount, missingTotal } from "@/features/tab/data/sources";
+import {
+  knownPageCount,
+  missingTotal,
+  tabPages,
+} from "@/features/tab/data/sources";
 import { TabPane } from "@/features/tab/ui/tab-pane";
+const seedRead = vi.hoisted(() => vi.fn());
+vi.mock("@/data/scene-window", () => ({
+  streamSceneWindow: () => ({
+    read: (...args: unknown[]) => seedRead(...args),
+  }),
+}));
+vi.mock("@/lib/image-cache", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/image-cache")>()),
+  prefetchImages: vi.fn(),
+}));
+
 const decisionState = vi.hoisted(() => ({ ignored: new Set<string>() }));
 
 /** A read's window, as the pager draws it. */
@@ -120,6 +135,7 @@ function mountPane(): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  tabPages.reset();
   decisionState.ignored.clear();
   document.body.innerHTML = "";
   localStorage.clear();
@@ -147,8 +163,6 @@ beforeEach(() => {
     queryBoxes: [],
     cachedMissing: [],
     findOpen: false,
-    tabStoredWhole: false,
-    tabWindow: null,
     tabFetchedAt: 0,
     filteredCount: 0,
   });
@@ -171,10 +185,33 @@ afterEach(() => {
   view = null;
 });
 
+/** Seed the page machine with a window, as a read would. */
+async function seedWindow(
+  matched: number,
+  reach = matched,
+  whole = false
+): Promise<void> {
+  Object.assign(sessionState, {
+    entityType: "performer",
+    queryBoxes: [{ endpoint: "https://box.test/graphql", name: "Box" }],
+    boxStashIds: { "https://box.test/graphql": ["p1"] },
+  });
+  seedRead.mockResolvedValue({
+    items: [],
+    count: matched,
+    window: { matched, reach, whole, ended: false },
+    ended: false,
+    refreshed: false,
+    fetchedAt: 1,
+    owned: null,
+  });
+  await tabPages.restart();
+}
+
 describe("the derived view", () => {
-  it("draws the toolbar and the cards from the store", () => {
+  it("draws the toolbar and the cards from the store", async () => {
     mountPane();
-    sessionState.tabStoredWhole = true;
+    await seedWindow(2, 2, true);
     sessionState.filteredCount = 2;
     sessionState.cachedMissing = [item({ id: "a" }), item({ id: "b" })];
     renderUI(React.createElement(TabPane, null));
@@ -184,21 +221,18 @@ describe("the derived view", () => {
     expect(container.querySelectorAll(".scene-card")).toHaveLength(2);
   });
 
-  it("keeps the last page reachable when the source count lags", () => {
+  it("keeps the last page reachable when the source count lags", async () => {
     // Sync wrote twenty rows the cached source count does not know about yet;
     // the pager must not stop short of what the store can already serve.
     mountPane();
-    sessionState.tabStoredWhole = false;
     // The read held 1020 matching rows even though the source count lagged.
-    sessionState.tabWindow = windowOf(1020, 1020);
-    sessionState.filteredCount = 1020;
+    await seedWindow(1020, 1020);
 
     expect(missingTotal()).toBe(1020);
   });
 
   it("names the cache and the confirmation under the index", () => {
     mountPane();
-    sessionState.tabStoredWhole = false;
     sessionState.filteredCount = 198;
     sessionState.tabFetchedAt = Date.now() - 3_600_000;
 
@@ -211,7 +245,6 @@ describe("the derived view", () => {
 
   it("publishes what the list has cached and when it was confirmed", () => {
     mountPane();
-    sessionState.tabStoredWhole = false;
     sessionState.filteredCount = 198;
     sessionState.tabFetchedAt = 1_700_000_000_000;
 
@@ -223,7 +256,6 @@ describe("the derived view", () => {
 
   it("shows an empty catalog like native: 0-0 of 0, empty grid", () => {
     mountPane();
-    sessionState.tabStoredWhole = true;
     sessionState.cachedMissing = [];
     renderUI(React.createElement(TabPane, null));
 
@@ -286,7 +318,6 @@ describe("the derived view", () => {
 
   it("says nothing about a catalogue that is simply empty", () => {
     mountPane();
-    sessionState.tabStoredWhole = true;
     sessionState.cachedMissing = [];
     sessionState.viewState = "empty";
     sessionState.entityLinks = 1;
@@ -299,7 +330,6 @@ describe("the derived view", () => {
 describe("the pane", () => {
   it("renders the native empty state", () => {
     mountPane();
-    sessionState.tabStoredWhole = true;
     sessionState.cachedMissing = [];
     renderUI(React.createElement(TabPane, null));
 
@@ -316,15 +346,12 @@ describe("the pane", () => {
     expect(container.querySelectorAll(".scene-card")).toHaveLength(0);
   });
 
-  it("publishes how far a jump may go from the rows the read answered", () => {
+  it("publishes how far a jump may go from the rows the read answered", async () => {
     mountPane();
     // 10000 scenes on the source, 40 a page. The read matched 2000 missing
-    // rows; the entity also has 4000 rows stored for it, but the owned ones
-    // are not rows of this list and must not widen the jump.
-    sessionState.tabStoredWhole = false;
-    sessionState.tabWindow = windowOf(2000, 10000);
-    sessionState.filteredCount = 2000;
+    // rows; a jump stops at the pages those rows cover.
     sessionState.perPage = 40;
+    await seedWindow(2000, 10000);
 
     expect(knownPageCount()).toBe(50);
     // A jump stops at the loaded edge; "next" still walks past it.
@@ -332,7 +359,6 @@ describe("the pane", () => {
 
   it("lets the search read the store while the filmography is paged", () => {
     mountPane();
-    sessionState.tabStoredWhole = false;
     sessionState.cachedMissing = [];
     renderUI(React.createElement(TabPane, null));
 
@@ -359,7 +385,6 @@ describe("the pane", () => {
 
   it("shows Stash's loading panel in place of the grid while a page is read", () => {
     mountPane();
-    sessionState.tabStoredWhole = true;
     sessionState.cachedMissing = Array.from({ length: 80 }, (_, index) =>
       item({ id: `s${index}` })
     );

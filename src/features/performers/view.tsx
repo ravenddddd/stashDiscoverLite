@@ -136,9 +136,7 @@ function PerformerToolbar(props: {
       perPage={props.perPage}
       onPerPage={(size) => {
         setPageSize(size);
-        pageActions().setPage?.(1);
-        pageActions().render();
-        void pageActions().loadDataset?.("performers", true);
+        pageActions().restartDataset?.("performers");
       }}
       zoom={props.zoom}
       onZoom={props.onZoom}
@@ -447,10 +445,7 @@ export function PerformersView(): unknown {
   const serverError = errors.performers;
 
   const changePage = (next: number): void => {
-    pageActions().setPage?.(next);
-    state.page = next;
-    pageActions().render();
-    void pageActions().loadDataset?.("performers", true);
+    void pageActions().turnDataset?.("performers", next);
   };
 
   return (

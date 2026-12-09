@@ -21,7 +21,9 @@ import {
   ensureData,
   loadDataset,
   refreshDataset,
+  restartDataset,
   setDataHandlers,
+  turnDataset,
   viewDataKeys,
 } from "./page-data";
 import {
@@ -91,6 +93,8 @@ export function installDiscoverPage(): void {
     },
     loadDataset: (key, force) => loadDataset(key, force),
     refreshDataset: (key) => refreshDataset(key),
+    turnDataset: (key, page) => turnDataset(key, page),
+    restartDataset: (key) => void restartDataset(key),
     setPage: (page) => setPage(page),
     setSort: (key, dir) => setSort(key, dir),
     setFilter: (next) => applySceneFilter(next),
@@ -151,7 +155,10 @@ export function installDiscoverPage(): void {
   });
 
   // The data orchestration repaints through the same change signal.
-  setDataHandlers({ repaint: notifyPage });
+  setDataHandlers({
+    repaint: notifyPage,
+    setPage: (page) => setPage(page),
+  });
 
   // The dataset entry points live in features/scenes/data.ts and
   // features/performers/data.ts; everything they need from this bundle

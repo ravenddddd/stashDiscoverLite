@@ -9,6 +9,7 @@
  * written once.
  */
 import { SCENE_SAVED_EVENT } from "@/constants";
+import { PagedList } from "@/data/paged-list";
 import type { EntityWorksPage } from "@/data/entity-works";
 import { storedSceneWindow } from "@/data/scene-window";
 import { filterFromPage } from "@/features/filter/host";
@@ -246,11 +247,7 @@ export function useEntityWorks(input: {
   const seed = state.sortSeed || undefined;
   const query = state.search;
   const criteriaKey = state.criteria.join("|");
-  const [page, setPage] = React.useState<EntityWorksPage | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-  const [loading, setLoading] = React.useState(false);
-  const loaded = React.useRef<{ key: string; page: number } | null>(null);
-  const generation = React.useRef(0);
+  const wanted = active ? Math.max(1, state.page) : 1;
   // Everything the read depends on, in one string: the same inputs are the
   // same page, and a page turn re-reads only what changed.
   const key = [
@@ -269,18 +266,63 @@ export function useEntityWorks(input: {
     perPage,
     revision,
   ].join("|");
+  const [page, setPage] = React.useState<EntityWorksPage | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const loaded = React.useRef<{ key: string; page: number } | null>(null);
+  // The read's inputs as they are now; the machine's host reads this ref at
+  // call time, so the instance is created once per hook rather than per render.
+  const inputs = React.useRef({
+    endpoint,
+    entity,
+    target,
+    stashKey,
+    coStarred,
+    since,
+    perPage,
+    sort,
+    direction,
+    seed,
+    query,
+    includeOwned,
+    includeUpcoming,
+    sceneState,
+    active,
+    ready,
+    key,
+  });
+  inputs.current = {
+    endpoint,
+    entity,
+    target,
+    stashKey,
+    coStarred,
+    since,
+    perPage,
+    sort,
+    direction,
+    seed,
+    query,
+    includeOwned,
+    includeUpcoming,
+    sceneState,
+    active,
+    ready,
+    key,
+  };
 
-  const load = React.useCallback(
-    async (wantedPage: number): Promise<void> => {
-      if (!ready || !endpoint || !target) return;
-      if (loaded.current?.key === key && loaded.current.page === wantedPage) {
-        return;
-      }
-      loaded.current = { key: key, page: wantedPage };
-      const run = generation.current + 1;
-      generation.current = run;
-      setLoading(true);
-      try {
+  const listRef = React.useRef<PagedList<EntityWorksPage> | null>(null);
+  if (!listRef.current) {
+    listRef.current = new PagedList<EntityWorksPage>({
+      signature: () => inputs.current.key,
+      page: () => (inputs.current.active ? Math.max(1, state.page) : 1),
+      setPage: (next) => pageActions().setPage?.(next),
+      perPage: () => inputs.current.perPage,
+      read: async (wantedPage) => {
+        const c = inputs.current;
+        if (!c.ready || !c.endpoint || !c.target) {
+          throw new Error("the entity is not ready");
+        }
         // The window and the state are criteria, like the dialog's own. An
         // address the seed has not reached yet answers with the toolbar
         // values; once criteria exist, an absent window is both ends.
@@ -291,69 +333,66 @@ export function useEntityWorks(input: {
         if (!criteriaSeeded(state.criteria, window.location.search)) {
           model = seedEntityCriteriaModel(
             model,
-            includeUpcoming,
-            sceneState,
-            includeOwned
+            c.includeUpcoming,
+            c.sceneState,
+            c.includeOwned
           );
         }
         const source = storedSceneWindow({
           box: {
-            endpoint: endpoint,
-            name: boxNameForEndpoint(endpoint),
+            endpoint: c.endpoint,
+            name: boxNameForEndpoint(c.endpoint),
           },
-          entityType: entity,
+          entityType: c.entity,
           // The co-stars read is the source's own pair count, named by one
           // id; the works lists are the local entity's whole filmography.
-          stashIds: coStarred ? [target] : stashKey.split(",").filter(Boolean),
-          perPage,
-          coStarred,
-          since,
-          sort: sort || undefined,
-          direction,
-          seed,
-          q: query || undefined,
+          stashIds: c.coStarred
+            ? [c.target]
+            : c.stashKey.split(",").filter(Boolean),
+          perPage: c.perPage,
+          coStarred: c.coStarred,
+          since: c.since,
+          sort: c.sort || undefined,
+          direction: c.direction,
+          seed: c.seed,
+          q: c.query || undefined,
           criteria: model.makeFilter(),
-          includeOwned,
+          includeOwned: c.includeOwned,
         });
-        const result = await source.read(wantedPage);
-        if (run !== generation.current) return;
+        return source.read(wantedPage);
+      },
+      apply: (result) => {
         setPage(result);
         setError(null);
-      } catch (failure: unknown) {
+      },
+      loading: (on) => setLoading(on),
+      error: (failure) => {
         // A failed read is the shell's error panel, not an empty list.
-        if (run !== generation.current) return;
         setPage(null);
         setError(errText(failure));
-      } finally {
-        if (run === generation.current) setLoading(false);
-      }
+      },
+    });
+  }
+  const list = listRef.current;
+
+  // A new question (the entity, the filters, the tab) opens its page; a page
+  // turn goes through `goTo` and is queued by the machine if one is running.
+  React.useEffect(() => {
+    if (!ready || !endpoint || !target) return;
+    if (loaded.current?.key === key && loaded.current.page === wanted) return;
+    loaded.current = { key, page: wanted };
+    void list.open(wanted);
+  }, [list, key, wanted, ready, endpoint, target]);
+
+  const goTo = React.useCallback(
+    (next: number): Promise<void> => {
+      loaded.current = { key: inputs.current.key, page: next };
+      return list.turnTo(next).then(() => undefined);
     },
-    [
-      coStarred,
-      direction,
-      endpoint,
-      entity,
-      includeOwned,
-      includeUpcoming,
-      key,
-      perPage,
-      query,
-      ready,
-      sceneState,
-      seed,
-      since,
-      sort,
-      stashKey,
-      target,
-    ]
+    [list]
   );
 
-  const wanted = active ? state.page : 1;
-  React.useEffect(() => {
-    void load(wanted);
-  }, [load, wanted]);
-
-  return { page, error, loading, goTo: load };
+  return { page, error, loading, goTo };
 }
 
 /**

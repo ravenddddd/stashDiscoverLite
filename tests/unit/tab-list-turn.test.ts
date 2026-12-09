@@ -14,14 +14,27 @@ vi.mock("@/features/tab/controller", () => ({
   goToPage: (...args: unknown[]) => goToPage(...args),
 }));
 
+const seedRead = vi.hoisted(() => vi.fn());
+vi.mock("@/data/scene-window", () => ({
+  streamSceneWindow: () => ({
+    read: (...args: unknown[]) => seedRead(...args),
+  }),
+}));
+vi.mock("@/lib/image-cache", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/image-cache")>()),
+  prefetchImages: vi.fn(),
+}));
+
 import { sessionState } from "@/features/tab/state/session";
+import { tabPages } from "@/features/tab/data/sources";
 import { tabListTurn } from "@/features/tab/ui/list-turn";
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
+  tabPages.reset();
   Object.assign(sessionState, {
     tabActive: true,
-    tabStoredWhole: true,
+    entityType: "performer",
     // Three pages of forty; the reach is the count the read answered.
     filteredCount: 120,
     cachedMissing: Array.from({ length: 120 }, (_, index) => ({
@@ -30,7 +43,20 @@ beforeEach(() => {
     currentPage: 2,
     perPage: 40,
     loadError: "",
+    queryBoxes: [{ endpoint: "https://box.test/graphql", name: "Box" }],
+    boxStashIds: { "https://box.test/graphql": ["p1"] },
   });
+  seedRead.mockResolvedValue({
+    items: [],
+    count: 120,
+    window: { matched: 120, reach: 120, whole: true, ended: false },
+    ended: false,
+    refreshed: false,
+    fetchedAt: 1,
+    owned: null,
+  });
+  await tabPages.restart();
+  sessionState.currentPage = 2;
 });
 
 describe("the tab's list turn", () => {

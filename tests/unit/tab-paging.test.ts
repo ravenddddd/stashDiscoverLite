@@ -1,192 +1,231 @@
 // @vitest-environment jsdom
+/**
+ * The tab's page turns: one read at a time, the last click lands, and a page
+ * the store cannot serve is clamped.
+ */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const loadTabPage = vi.fn();
-vi.mock("@/features/tab/data/sources", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/features/tab/data/sources")>();
-  return {
-    ...actual,
-    loadTabPage: (...args: unknown[]) => loadTabPage(...args),
-    sortCachedMissing: vi.fn(),
-  };
-});
+const reads = vi.hoisted(() => ({ stream: vi.fn() }));
+
+vi.mock("@/data/scene-window", () => ({
+  streamSceneWindow: () => ({
+    read: (...args: unknown[]) => reads.stream(...args),
+  }),
+}));
+vi.mock("@/lib/image-cache", () => ({
+  prefetchImages: vi.fn(),
+  noteImage: vi.fn(),
+}));
 
 import { applyPendingPage, goToPage } from "@/features/tab/controller";
+import { tabPages } from "@/features/tab/data/sources";
 import { sessionState } from "@/features/tab/state/session";
 
-/** A read's window: `matched` rows the filters leave, reachable up to `reach`. */
-function win(matched: number, reach = matched): Record<string, unknown> {
+const ENDPOINT = "https://box.test/graphql";
+
+/** One page, with a window whose reach says how many pages the list has. */
+function page(
+  reach: number,
+  patch: Record<string, unknown> = {}
+): Record<string, unknown> {
   return {
-    matched,
-    reach,
-    whole: true,
+    items: [
+      {
+        endpoint: ENDPOINT,
+        box: { endpoint: ENDPOINT, name: "Box" },
+        scene: { id: "s1", release_date: "2026-01-01" },
+        images: [],
+      },
+    ],
+    count: 1,
+    window: { matched: reach, reach, whole: false, ended: false },
     ended: false,
+    refreshed: false,
+    fetchedAt: 1,
+    owned: null,
+    ...patch,
   };
 }
 
-/** A session with a 1000-scene filmography, none of it stored yet. */
+function deferred<T = unknown>(): {
+  promise: Promise<T>;
+  resolve(value: T): void;
+  reject(error: unknown): void;
+} {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((settle, fail) => {
+    resolve = settle;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
 function session(overrides: Record<string, unknown> = {}): void {
   Object.assign(sessionState, {
+    entityType: "performer",
     perPage: 40,
     currentPage: 1,
-    // The controller draws the pager from the read's window.
-    tabWindow: win(1000),
-    tabStoredWhole: false,
-    filteredCount: 1000,
-    pendingPage: null,
     tabActive: false,
     pageLoading: false,
     cachedMissing: [],
+    queryBoxes: [{ endpoint: ENDPOINT, name: "Box" }],
+    boxStashIds: { [ENDPOINT]: ["p1"] },
     ...overrides,
   });
 }
 
-function deferred(): { promise: Promise<boolean>; resolve: () => void } {
-  let resolve!: () => void;
-  const promise = new Promise<boolean>((done) => {
-    resolve = () => done(true);
-  });
-  return { promise, resolve };
+/** Read page 1 once, so the machine knows the list's window. */
+async function seed(reach = 1000): Promise<void> {
+  reads.stream.mockResolvedValue(page(reach));
+  await tabPages.restart();
+  reads.stream.mockClear();
 }
 
-beforeEach(() => {
-  loadTabPage.mockReset();
-  loadTabPage.mockResolvedValue(true);
+beforeEach(async () => {
+  vi.clearAllMocks();
+  tabPages.reset();
+  session();
+  await seed();
 });
 
 describe("goToPage", () => {
   it("reads one page at a time and lands on the last page asked for", async () => {
-    session();
     const first = deferred();
-    loadTabPage.mockReturnValueOnce(first.promise);
+    reads.stream.mockReturnValueOnce(first.promise);
 
     const started = goToPage(2);
-    expect(loadTabPage).toHaveBeenCalledTimes(1);
-    expect(loadTabPage).toHaveBeenCalledWith(2);
+    expect(reads.stream).toHaveBeenCalledTimes(1);
+    expect(reads.stream.mock.calls[0]?.[0]).toBe(2);
     expect(sessionState.pageLoading).toBe(true);
 
     // Two more clicks while the first read runs: recorded, not fired.
     await goToPage(3);
     await goToPage(4);
-    expect(loadTabPage).toHaveBeenCalledTimes(1);
+    expect(reads.stream).toHaveBeenCalledTimes(1);
     // The index follows the reader at once, before the data arrives.
     expect(sessionState.currentPage).toBe(4);
 
-    first.resolve();
+    first.resolve(page(1000));
     await started;
 
-    expect(loadTabPage).toHaveBeenCalledTimes(2);
-    expect(loadTabPage).toHaveBeenLastCalledWith(4);
+    expect(reads.stream.mock.calls.map(([readPage]) => readPage)).toEqual([
+      2, 4,
+    ]);
     expect(sessionState.pageLoading).toBe(false);
   });
 
   it("survives a read that fails, and still lands where the reader went", async () => {
-    session();
     const first = deferred();
-    loadTabPage.mockReturnValueOnce(first.promise).mockResolvedValue(true);
+    reads.stream.mockReturnValueOnce(first.promise);
 
     const started = goToPage(2);
     await goToPage(5);
-    first.resolve();
+    first.reject(new Error("source down"));
     await started;
 
     expect(sessionState.loadError).toBe("");
-    expect(loadTabPage).toHaveBeenLastCalledWith(5);
+    expect(reads.stream.mock.calls.map(([readPage]) => readPage)).toEqual([
+      2, 5,
+    ]);
   });
 
   it("reads the page the reader queued while the first one ran", async () => {
-    session({ filteredCount: 200, tabWindow: win(200) });
     const first = deferred();
-    loadTabPage.mockReturnValueOnce(first.promise);
+    reads.stream.mockReturnValueOnce(first.promise);
 
     const started = goToPage(2);
     await goToPage(5);
-    first.resolve();
+    first.resolve(page(1000));
     await started;
 
     // One read at a time, in order: page 5 is read once page 2 lands.
-    expect(loadTabPage).toHaveBeenNthCalledWith(1, 2);
-    expect(loadTabPage).toHaveBeenNthCalledWith(2, 5);
+    expect(reads.stream.mock.calls.map(([readPage]) => readPage)).toEqual([
+      2, 5,
+    ]);
     expect(sessionState.currentPage).toBe(5);
   });
 
   it("drops a queued page the first read proved past the end", async () => {
-    session({ filteredCount: 1000, tabWindow: win(1000) });
     const first = deferred();
-    loadTabPage.mockReturnValueOnce(first.promise);
+    reads.stream.mockReturnValueOnce(first.promise);
 
     const started = goToPage(4);
     await goToPage(5);
     // The page-4 read proved the list ends at 80 rows (two pages).
-    Object.assign(sessionState, {
-      tabWindow: win(80),
-      filteredCount: 80,
-      tabStoredWhole: true,
-    });
-    first.resolve();
+    first.resolve(page(80));
     await started;
 
-    expect(loadTabPage.mock.calls).toEqual([[4]]);
+    expect(reads.stream.mock.calls.map(([readPage]) => readPage)).toEqual([4]);
     expect(sessionState.currentPage).toBe(2);
   });
 
-  it("reads a page even when the stream is stored whole", async () => {
-    session({
-      tabStoredWhole: true,
-      filteredCount: 200,
-      tabWindow: win(200),
-      cachedMissing: Array.from({ length: 200 }, () => ({})),
-    });
+  it("answers a turn from the store once the list is stored whole", async () => {
+    reads.stream.mockResolvedValue(
+      page(200, {
+        window: {
+          matched: 200,
+          reach: 200,
+          whole: true,
+          ended: false,
+        },
+      })
+    );
+    await tabPages.restart();
+    reads.stream.mockClear();
+
     await goToPage(3);
-    expect(loadTabPage).toHaveBeenCalledWith(3);
+
+    expect(reads.stream).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({ quick: true })
+    );
     expect(sessionState.currentPage).toBe(3);
   });
 });
 
 describe("applyPendingPage", () => {
   it("opens the page the address named when the store can answer it", async () => {
-    session({ performerId: "1", tabWindow: win(200), filteredCount: 200 }); // 200 rows / 40 = 5 pages
-    sessionState.pendingPage = 4;
+    session({ performerId: "1" });
+    await seed(200); // 5 pages
+    tabPages.requestPage(4);
 
     await applyPendingPage();
 
-    expect(loadTabPage).toHaveBeenCalledWith(4);
+    expect(reads.stream.mock.calls.map(([readPage]) => readPage)).toEqual([4]);
     expect(sessionState.currentPage).toBe(4);
-    expect(sessionState.pendingPage).toBeNull();
+    expect(tabPages.requestedPage()).toBeNull();
   });
 
   it("clamps a page past the rows the read answered", async () => {
-    session({ performerId: "1", tabWindow: win(200), filteredCount: 200 });
-    sessionState.pendingPage = 9;
+    session({ performerId: "1" });
+    await seed(200);
+    tabPages.requestPage(9);
 
     await applyPendingPage();
 
     // Page 9 would need the source; the address is answered with page 5.
-    expect(loadTabPage).toHaveBeenCalledWith(5);
+    expect(reads.stream.mock.calls.map(([readPage]) => readPage)).toEqual([5]);
     expect(sessionState.currentPage).toBe(5);
   });
 
   it("stays on the first page when nothing is stored", async () => {
-    session({ performerId: "1", tabWindow: win(0) });
-    sessionState.pendingPage = 5;
+    session({ performerId: "1" });
+    await seed(0);
+    tabPages.requestPage(5);
 
     await applyPendingPage();
 
-    expect(loadTabPage).not.toHaveBeenCalled();
+    expect(reads.stream).not.toHaveBeenCalled();
     expect(sessionState.currentPage).toBe(1);
   });
 
   it("leaves the address alone while the tab is not the one on screen", async () => {
     const url = "/performers/3/scenes?sortby=date";
     window.history.replaceState({}, "", url);
-    session({
-      performerId: "3",
-      tabWindow: win(200),
-      filteredCount: 200,
-      tabActive: false,
-    });
-    sessionState.pendingPage = 4;
+    session({ performerId: "3", tabActive: false });
+    await seed(200);
+    tabPages.requestPage(4);
 
     await applyPendingPage();
 
@@ -197,13 +236,9 @@ describe("applyPendingPage", () => {
 
   it("names the page in the address while the tab is on screen", async () => {
     window.history.replaceState({}, "", "/performers/3?tab=discover");
-    session({
-      performerId: "3",
-      tabStored: 200,
-      filteredCount: 200,
-      tabActive: true,
-    });
-    sessionState.pendingPage = 4;
+    session({ performerId: "3", tabActive: true });
+    await seed(200);
+    tabPages.requestPage(4);
 
     await applyPendingPage();
 

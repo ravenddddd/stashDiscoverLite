@@ -29,6 +29,10 @@ export interface PageActions {
   viewHref?(view: string, search?: string): string;
   /** Start loading the datasets a view needs. */
   ensureData(keys: string[], force?: boolean): void;
+  /** Turn one list to another page; the page machine queues the click. */
+  turnDataset?(key: string, page: number): Promise<void>;
+  /** Restart one list at page 1 (a page size change, a list change). */
+  restartDataset?(key: string): void;
   /**
    * The same read, as a promise, for a caller that must wait for the rows
    * before it paints (the scene dialog's page edges). A paged list's window

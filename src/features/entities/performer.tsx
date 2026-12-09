@@ -398,7 +398,6 @@ export function PerformerFilterView(): unknown {
     which: "recent" | "scenes" | "costars",
     next: number
   ): Promise<void> => {
-    pageActions().setPage?.(next);
     const read =
       which === "recent"
         ? recentState

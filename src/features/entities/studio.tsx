@@ -178,7 +178,6 @@ export function StudioFilterView(): unknown {
     which: "recent" | "scenes" | "costars",
     next: number
   ): Promise<void> => {
-    pageActions().setPage?.(next);
     return (which === "recent" ? recentState : worksState).goTo(next);
   };
 

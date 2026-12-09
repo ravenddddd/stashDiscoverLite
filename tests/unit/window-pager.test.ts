@@ -3,7 +3,7 @@
  * the page size.
  */
 import { describe, expect, it } from "vitest";
-import { pagerFromWindow } from "@/ui/scene-list/window-pager";
+import { pagerFromWindow } from "@/data/window-pager";
 
 describe("pagerFromWindow", () => {
   it("draws the reach and the matched rows as pages", () => {

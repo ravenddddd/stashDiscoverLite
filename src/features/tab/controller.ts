@@ -31,18 +31,16 @@ import {
   DATE_DESC,
   randomSeed,
   sortFromSearch,
-  withSortParams,
   type SortDir,
   type SortKey,
 } from "@/config/sort";
-import { searchFromSearch, withSearchParam } from "@/config/search";
+import { searchFromSearch } from "@/config/search";
 import type { ListFilterModel } from "@/native/filter/filter";
 import {
   criteriaCleared,
   criteriaFromSearch,
   filterToPage,
   filterFromPage,
-  withCriteriaParams,
 } from "@/features/filter/host";
 import {
   type PluginSettings,
@@ -59,12 +57,7 @@ import {
   MAX_PAGE_SIZE,
   sessionState as _state,
 } from "@/features/tab/state/session";
-import {
-  discoverPageUrl,
-  discoverPathBase,
-  replaceUrlSilently,
-  withEndpointParam,
-} from "@/features/tab/route";
+import { syncTabUrl } from "@/features/tab/state/url";
 import {
   type LocalEntity,
   LOCAL_LOADERS,
@@ -72,13 +65,7 @@ import {
 } from "./data/local";
 import { requestTabRepaint } from "./data/runtime";
 import { entityStream } from "@/data/entity-works";
-import {
-  confirmTabHead,
-  knownPageCount,
-  loadTabPage,
-  missingPageCount,
-  tabTarget,
-} from "./data/sources";
+import { tabPages, tabTarget } from "./data/sources";
 
 /**
  * Which read is the current one.
@@ -90,6 +77,7 @@ import {
  */
 export function invalidateTabLoads(): void {
   _state.loadGeneration += 1;
+  tabPages.reset();
 }
 
 /** Reads what the catalog has for the current entity, one page at a time. */
@@ -111,18 +99,16 @@ export async function loadMissingScenes(): Promise<void> {
   _state.cachedMissing = [];
   _state.searchQuery = "";
   _state.filteredCount = 0;
-  // The window belongs to the read that answered it; a new read starts from
-  // the reach it returns.
-  _state.tabWindow = null;
-  _state.tabWindowKey = "";
   _state.tabOwnedFailed = false;
-  _state.tabStoredWhole = false;
   _state.entityLinks = 0;
   _state.pageLoading = false;
   _state.refreshing = false;
   _state.refreshFailed = false;
   // The pane shows Stash's loading panel until this read answers (or fails).
   _state.viewState = "loading";
+  // Everything the previous list taught the pager (its window and whether it
+  // was stored whole) belongs to that list.
+  tabPages.reset();
 
   requestTabRepaint();
 
@@ -176,7 +162,7 @@ export async function loadMissingScenes(): Promise<void> {
     _state.sceneStateFrozen = !state.representable;
     // The address carries the criteria once they are seeded; a reload or a
     // shared link then opens the same list.
-    if (_state.tabActive) syncPageUrl();
+    if (_state.tabActive) syncTabUrl();
     // The sort is this page's own: the address names it, or the list opens at
     // date-descending. `hot` belongs to the Discover ranking, not the tab.
     const sortFromAddress = sortFromSearch(search);
@@ -222,7 +208,14 @@ export async function loadMissingScenes(): Promise<void> {
     // The store's rows first: the tab paints what it already holds while the
     // fresh read (the mirrors and the source head) runs behind the status
     // line. An answer with no rows leaves the loading panel where it is.
-    await loadTabPage(1, { quick: true });
+    // The loader's catch owns a failed read: a first paint that cannot answer
+    // is a fatal tab, and a failed fresh read keeps the quick rows. Rethrow
+    // out of the machine's default handler so that branch still runs.
+    await tabPages.firstPaint({
+      error: (failure) => {
+        throw failure;
+      },
+    });
     if (stale()) return;
     if (_state.cachedMissing.length > 0) {
       _state.viewState = "content";
@@ -233,14 +226,17 @@ export async function loadMissingScenes(): Promise<void> {
     // The read refreshed the ownership mirror and counted the entity in the
     // same pass, and its window carries the pager's numbers; a failed owned
     // count shows as `?` but cannot change the reach server-side.
-    await loadTabPage(1);
+    await tabPages.refresh({
+      quiet: true,
+      error: (failure) => {
+        throw failure;
+      },
+    });
     if (stale()) return;
     _state.refreshing = false;
     _state.refreshFailed = false;
 
-    // The local is read after the read above; TypeScript narrowed the field
-    // to the null it was reset to and does not see the load write it back.
-    const answered = _state.tabWindow as { reach: number } | null;
+    const answered = tabPages.currentWindow;
     _state.viewState =
       (answered?.reach ?? 0) === 0 && _state.cachedMissing.length === 0
         ? "empty"
@@ -283,28 +279,29 @@ export async function refreshTab(): Promise<void> {
     await loadMissingScenes();
     return;
   }
-  const generation = ++_state.loadGeneration;
-  const stale = (): boolean => generation !== _state.loadGeneration;
+  _state.loadGeneration += 1;
   _state.refreshing = true;
   _state.refreshFailed = false;
   requestTabRepaint();
   try {
-    await loadTabPage(_state.currentPage);
-    if (!stale()) clampPageToReach();
-  } catch (error) {
-    if (stale()) return;
-    _state.refreshFailed = true;
-    toast(
-      t("dp.pager.refreshFailedToast", {
-        message: pluginErrorMessage(error),
-      }),
-      { variant: "danger" }
-    );
+    // A stored turn may answer this read; the rows stay either way, and the
+    // failure belongs to the status line, not the grid.
+    await tabPages.refresh({
+      force: false,
+      quiet: true,
+      error: (failure) => {
+        _state.refreshFailed = true;
+        toast(
+          t("dp.pager.refreshFailedToast", {
+            message: pluginErrorMessage(failure),
+          }),
+          { variant: "danger" }
+        );
+      },
+    });
   } finally {
-    if (!stale()) {
-      _state.refreshing = false;
-      requestTabRepaint();
-    }
+    _state.refreshing = false;
+    requestTabRepaint();
   }
 }
 
@@ -351,23 +348,15 @@ function selectQueryBoxes(
 }
 
 /**
- * Change page; a page not stored yet is fetched on demand.
+ * Change page; the page machine serialises the reads.
  *
- * One read is in flight at a time. A click while it runs only records where
- * the reader ended up; that page is read when the current one returns. Firing
- * every click instead would ask the source for the same pages twice (the
- * `stream_state` a second request reads is the one the first has not written
- * yet) and could apply the answers out of order, leaving the cards of one page
- * under the number of another.
+ * A click while one runs only records where the reader ended up; that page is
+ * read when the current one returns, so the source is never asked twice for
+ * pages it is about to store anyway.
  */
 export async function goToPage(pageNum: number): Promise<void> {
-  const total = missingPageCount();
-  const next = Math.min(Math.max(1, pageNum), Math.max(1, total));
-  if (next === _state.currentPage) return;
-  _state.currentPage = next;
-  syncPageUrl();
+  await tabPages.turnTo(pageNum);
   requestTabRepaint();
-  await queuePageRead(next);
 }
 
 /**
@@ -378,44 +367,13 @@ export async function goToPage(pageNum: number): Promise<void> {
  * furthest page the store can answer and rewritten to say so.
  */
 export async function applyPendingPage(): Promise<void> {
-  const wanted = _state.pendingPage;
-  _state.pendingPage = null;
-  if (wanted !== null && wanted > 1) {
-    const target = Math.min(wanted, knownPageCount());
-    if (target > 1) await goToPage(target);
-  }
+  // The machine keeps the wanted page (the address may name one); it applies
+  // it once the first read has answered, clamped to the pages the store
+  // covers.
+  await tabPages.applyPendingPage();
   // The address is re-asserted either way: Stash's router may have replaced a
   // deep link's own URL while the page was being read.
-  syncPageUrl();
-}
-
-/** The tab's address, page included: `?tab=discover&p=5`. */
-function syncPageUrl(): void {
-  // The tab only owns the address while it is the pane on screen. The count
-  // read runs before it is opened (the badge), and rewriting the address then
-  // would drag the reader off the native tab they are on.
-  if (!_state.tabActive) return;
-  const base = discoverPathBase(_state.entityType, _state.performerId);
-  if (!base) return;
-  const target = withCriteriaParams(
-    withSearchParam(
-      withSortParams(
-        withEndpointParam(
-          discoverPageUrl(base, _state.currentPage),
-          _state.pageEndpoint
-        ),
-        {
-          key: _state.sortKey,
-          dir: _state.sortDir === "ASC" ? "asc" : "desc",
-          seed: _state.sortSeed,
-        },
-        DATE_DESC
-      ),
-      _state.searchQuery
-    ),
-    _state.criteria
-  );
-  replaceUrlSilently(target);
+  syncTabUrl();
 }
 
 /**
@@ -431,56 +389,8 @@ export async function setSource(endpoint: string): Promise<void> {
   }
   if (_state.pageEndpoint === wanted) return;
   _state.pageEndpoint = wanted;
-  syncPageUrl();
+  syncTabUrl();
   await loadMissingScenes();
-}
-
-/** The page the reader asked for while another was still being read. */
-let pendingPage: number | null = null;
-
-/**
- * Keep the page inside the reach, and the address with it.
- *
- * A read can shrink the reach — an empty page proves where the list ends —
- * so a page number above the last one would draw "page 16 of 15".
- */
-function clampPageToReach(): void {
-  const lastPage = missingPageCount();
-  if (_state.currentPage > lastPage) {
-    _state.currentPage = lastPage;
-    syncPageUrl();
-  }
-}
-
-async function queuePageRead(page: number): Promise<void> {
-  if (_state.pageLoading) {
-    pendingPage = page;
-    return;
-  }
-  pendingPage = null;
-  _state.pageLoading = true;
-  _state.loadError = "";
-  requestTabRepaint();
-  try {
-    await loadTabPage(page);
-  } catch (error) {
-    console.error("[SDL] page read failed:", error);
-    _state.loadError = (error as Error | null)?.message ?? String(error);
-  } finally {
-    _state.pageLoading = false;
-  }
-  clampPageToReach();
-  const next = pendingPage;
-  pendingPage = null;
-  // A click while the read ran recorded where the reader ended up; that page
-  // is read now, in order.
-  // The read may have proved the queued page is past the list's end; asking
-  // for it would only read another empty page and repaint.
-  if (next !== null && next !== page && next <= missingPageCount()) {
-    await queuePageRead(next);
-    return;
-  }
-  requestTabRepaint();
 }
 
 /**
@@ -490,12 +400,9 @@ async function queuePageRead(page: number): Promise<void> {
  * cannot drift on which of those steps they perform.
  */
 async function reloadFirstPage(): Promise<void> {
-  _state.currentPage = 1;
-  syncPageUrl();
-  requestTabRepaint();
-  // `queuePageRead` records a failure itself (the notice strip's retry reads
-  // it); it does not throw.
-  await queuePageRead(1);
+  // Page 1, the address, and the read: the machine writes the number, reads
+  // the page and records a failure for the notice strip's retry.
+  await tabPages.restart();
   requestTabRepaint();
 }
 
@@ -654,10 +561,15 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
 export async function confirmTabHeadOnShow(): Promise<void> {
   if (!_state.performerId) return;
   try {
-    const refreshed = await confirmTabHead();
+    const refreshed = await tabPages.confirmHead();
     if (!refreshed) return;
-    await loadTabPage(_state.currentPage);
-    clampPageToReach();
+    // The head moved; read the page on screen against the new window. Rows
+    // stay while it runs, and a failure here is not a failed tab.
+    await tabPages.refresh({
+      force: false,
+      quiet: true,
+      error: () => undefined,
+    });
     requestTabRepaint();
   } catch {
     // A head check that fails is not a failed tab: what is on screen stands.
@@ -743,7 +655,7 @@ export async function retryLoad(): Promise<void> {
   // a fresh tab) restarts the list.
   if (_state.loadError && _state.currentPage > 1) {
     _state.loadError = "";
-    await queuePageRead(_state.currentPage);
+    await tabPages.refresh({ force: false });
     return;
   }
   await loadMissingScenes();

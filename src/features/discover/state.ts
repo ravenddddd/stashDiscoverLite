@@ -49,7 +49,6 @@ export interface PageState {
    * list really ends — the view caps the pager there instead of offering a
    * page that can only be empty again. Cleared when the dataset is.
    */
-  ceilings: Record<string, number>;
   /** The list's sort key, from the address or the view's default. */
   sortKey: SortKey;
   /** Its direction (`asc` or `desc`). */
@@ -110,7 +109,6 @@ export const pageState: PageState = {
   search: "",
   searchRun: 0,
   page: 1,
-  ceilings: {},
   sortKey: "date",
   sortDir: "desc",
   sortSeed: 0,

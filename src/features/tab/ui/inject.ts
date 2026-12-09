@@ -20,7 +20,7 @@ import {
   sessionState as _state,
   useTabStore,
 } from "@/features/tab/state/session";
-import { missingTotal } from "@/features/tab/data/sources";
+import { missingTotal, tabPages } from "@/features/tab/data/sources";
 
 import { withEndpointParam } from "@/features/tab/route";
 import {
@@ -306,7 +306,7 @@ export function ensureTabInjected(): void {
     // shared window/state/cache survives instead of being reset to defaults.
     syncSceneStateFromCriteria();
     tabIntent = null;
-    if (wanted !== null) _state.pendingPage = wanted;
+    if (wanted !== null) tabPages.requestPage(wanted);
     activateTab();
   }
 }
@@ -321,7 +321,7 @@ function syncDiscoverUrl(on: boolean): void {
     const base = discoverPathBase(_state.entityType, _state.performerId);
     if (!base) return;
     // A page the address asked for stays in the address until it is applied.
-    const page = Math.max(_state.pendingPage ?? 1, _state.currentPage);
+    const page = Math.max(tabPages.requestedPage() ?? 1, _state.currentPage);
     // The list's criteria (the dialog's, the window, the state and the cache
     // scope) ride along in the address.
     replaceUrlSilently(
@@ -391,7 +391,7 @@ export function activateTab(): void {
   // The address may name a page (`&p=5`): that is where this tab opens, once
   // the first read has said which pages are stored (see `applyPendingPage`).
   const wantedPage = pageFromSearch(String(window.location.search || ""));
-  if (wantedPage !== null) _state.pendingPage = wantedPage;
+  if (wantedPage !== null) tabPages.requestPage(wantedPage);
 
   syncDiscoverUrl(true);
 
@@ -399,7 +399,7 @@ export function activateTab(): void {
   // re-scanning on every tab click would repeat the same query.
   if (!_state.loadInitiated) {
     void loadMissingScenes();
-  } else if (_state.pendingPage !== null) {
+  } else if (tabPages.requestedPage() !== null) {
     void applyPendingPage();
   } else {
     // Coming back to the tab is the moment a new release would be noticed; a

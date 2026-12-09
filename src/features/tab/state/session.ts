@@ -5,7 +5,6 @@ import type { SceneStateFilter } from "@/config/scene-state";
 import type { SortKey } from "@/config/sort";
 import type { EntitySource } from "@/config/source-order";
 import type { EntityWorkItem } from "@/data/entity-works";
-import type { CatalogWindow } from "@/api/catalog";
 
 /**
  * The performer/studio tab's state, and its one source of truth.
@@ -44,8 +43,6 @@ export interface SessionState {
   sortDir: SortDirection;
   /** The shuffle seed, when the sort is `random`; 0 otherwise. */
   sortSeed: number;
-  /** A page the address asked for, applied once the first read answers. */
-  pendingPage: number | null;
   /** The Discover tab is the pane on screen: only then does it own the URL. */
   tabActive: boolean;
   zoom: number;
@@ -91,14 +88,8 @@ export interface SessionState {
   sourceEndpoint: string;
   // catalog data
   cachedMissing: EntityWorkItem[];
-  /** The read's pager window: where every pager number comes from. */
-  tabWindow: CatalogWindow | null;
   /** The last read could not read the ownership mirror: the total is a guess. */
   tabOwnedFailed: boolean;
-  /** The stored pages cover the source's list (a fact, not a mode). */
-  tabStoredWhole: boolean;
-  /** The read the window above answered: a filter change is a new list. */
-  tabWindowKey: string;
   /** A page read (or the whole-list read behind one) is in flight. */
   pageLoading: boolean;
   /**
@@ -130,7 +121,6 @@ const initial: SessionState = {
   sortKey: "date",
   sortDir: "DESC",
   sortSeed: 0,
-  pendingPage: null,
   tabActive: false,
   zoom: 1,
   searchQuery: "",
@@ -148,10 +138,7 @@ const initial: SessionState = {
   entityLinks: 0,
   sourceEndpoint: "",
   cachedMissing: [],
-  tabWindow: null,
   tabOwnedFailed: false,
-  tabStoredWhole: false,
-  tabWindowKey: "",
   pageLoading: false,
   refreshing: false,
   refreshFailed: false,

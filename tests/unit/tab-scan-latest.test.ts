@@ -15,7 +15,7 @@ const ENDPOINT = "https://box.test/graphql";
 const mocks = vi.hoisted(() => ({
   catalogLatest: vi.fn(),
   runPluginTask: vi.fn(),
-  loadTabPage: vi.fn(),
+  read: vi.fn(),
   repaint: vi.fn(),
   toast: vi.fn(),
 }));
@@ -24,16 +24,15 @@ vi.mock("@/features/tab/data/runtime", () => ({
   requestTabRepaint: () => mocks.repaint(),
 }));
 
-vi.mock("@/features/tab/data/sources", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/features/tab/data/sources")>();
-  return {
-    ...actual,
-    confirmTabHead: vi.fn(),
-    loadTabPage: (...args: unknown[]) => mocks.loadTabPage(...args),
-    sortCachedMissing: vi.fn(),
-  };
-});
+vi.mock("@/data/scene-window", () => ({
+  streamSceneWindow: () => ({
+    read: (...args: unknown[]) => mocks.read(...args),
+  }),
+}));
+vi.mock("@/lib/image-cache", () => ({
+  prefetchImages: vi.fn(),
+  noteImage: vi.fn(),
+}));
 
 vi.mock("@/api/catalog", () => ({
   catalogLatest: (...args: unknown[]) => mocks.catalogLatest(...args),
@@ -53,8 +52,7 @@ beforeEach(() => {
   sessionState.boxStashIds = { [ENDPOINT]: ["st1"] };
   sessionState.entityType = "performer";
   sessionState.currentPage = 3;
-  sessionState.tabStoredWhole = false;
-  mocks.loadTabPage.mockResolvedValue(undefined);
+  mocks.read.mockResolvedValue(page());
   mocks.catalogLatest.mockResolvedValue({
     ok: true,
     locked: false,
@@ -66,6 +64,19 @@ beforeEach(() => {
   });
 });
 
+/** An empty page; the head scan only cares that page 1 was read again. */
+function page(): Record<string, unknown> {
+  return {
+    items: [],
+    count: 0,
+    window: { matched: 0, reach: 0, whole: true, ended: true },
+    ended: true,
+    refreshed: false,
+    fetchedAt: 1,
+    owned: null,
+  };
+}
+
 describe("scanLatest", () => {
   it("refreshes the entity's head and restarts the list at page 1", async () => {
     await scanLatest();
@@ -75,7 +86,7 @@ describe("scanLatest", () => {
     });
     expect(sessionState.currentPage).toBe(1);
     // The head may have grown; the read that follows answers a fresh window.
-    expect(mocks.loadTabPage).toHaveBeenCalledWith(1);
+    expect(mocks.read.mock.calls.map(([readPage]) => readPage)).toEqual([1]);
     expect(mocks.toast).toHaveBeenCalledWith(
       "Checked for new releases: 1 pages read, 2 new"
     );
@@ -91,18 +102,17 @@ describe("scanLatest", () => {
     });
     await scanLatest();
     expect(sessionState.currentPage).toBe(3);
-    expect(mocks.loadTabPage).not.toHaveBeenCalled();
+    expect(mocks.read).not.toHaveBeenCalled();
     expect(mocks.toast).toHaveBeenCalledWith(
       "A scan is running — try again shortly"
     );
   });
 
   it("re-reads page 1 whether or not the stream is stored whole", async () => {
-    sessionState.tabStoredWhole = true;
     await scanLatest();
     // New rows land at the head: the paged list re-reads where the reader
     // just looked, and there is no local mode to reload instead.
-    expect(mocks.loadTabPage).toHaveBeenCalledWith(1);
+    expect(mocks.read.mock.calls.map(([readPage]) => readPage)).toEqual([1]);
     expect(sessionState.currentPage).toBe(1);
   });
 
@@ -112,7 +122,7 @@ describe("scanLatest", () => {
     expect(mocks.toast).toHaveBeenCalledWith("source unavailable", {
       variant: "danger",
     });
-    expect(mocks.loadTabPage).not.toHaveBeenCalled();
+    expect(mocks.read).not.toHaveBeenCalled();
     expect(sessionState.currentPage).toBe(3);
   });
 });

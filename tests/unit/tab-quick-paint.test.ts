@@ -12,11 +12,22 @@ const mocks = vi.hoisted(() => ({
   performer: vi.fn(),
   getStashBoxes: vi.fn(),
   readPluginSettings: vi.fn(),
-  loadTabPage: vi.fn(),
+  read: vi.fn(),
   entitySources: vi.fn(),
   pickEntitySource: vi.fn(),
   repaint: vi.fn(),
   toast: vi.fn(),
+}));
+
+vi.mock("@/data/scene-window", () => ({
+  streamSceneWindow: () => ({
+    read: (...args: unknown[]) => mocks.read(...args),
+  }),
+}));
+
+vi.mock("@/lib/image-cache", () => ({
+  prefetchImages: vi.fn(),
+  noteImage: vi.fn(),
 }));
 
 vi.mock("@/features/tab/data/runtime", () => ({
@@ -42,17 +53,6 @@ vi.mock("@/config/plugin-settings", () => ({
     typeof value === "boolean" ? value : fallback,
 }));
 
-vi.mock("@/features/tab/data/sources", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/features/tab/data/sources")>();
-  return {
-    ...actual,
-    confirmTabHead: vi.fn(),
-    loadTabPage: (...args: unknown[]) => mocks.loadTabPage(...args),
-    sortCachedMissing: vi.fn(),
-  };
-});
-
 vi.mock("@/config/source-order", () => ({
   entitySources: (...args: unknown[]) => mocks.entitySources(...args),
   pickEntitySource: (...args: unknown[]) => mocks.pickEntitySource(...args),
@@ -73,31 +73,52 @@ import {
   loadMissingScenes,
   refreshTab,
 } from "@/features/tab/controller";
+import { tabPages } from "@/features/tab/data/sources";
 import { sessionState } from "@/features/tab/state/session";
 
-const ITEM = { scene: { id: "s1" } };
+const ITEM = {
+  endpoint: ENDPOINT,
+  box: { endpoint: ENDPOINT, name: "Box" },
+  scene: { id: "s1", release_date: "2026-01-01" },
+  images: [],
+};
 
-/** A read's window with this reach, as the pager now draws it. */
-function windowOf(reach: number): never {
+/** One page, with a window whose reach this test controls. */
+function page(
+  items: unknown[],
+  meta: { reach?: number; whole?: boolean; ended?: boolean } = {}
+): Record<string, unknown> {
+  const reach = meta.reach ?? items.length;
   return {
-    matched: reach,
-    reach,
-    whole: true,
-    ended: false,
-  } as never;
+    items,
+    count: items.length,
+    window: {
+      matched: reach,
+      reach,
+      whole: meta.whole ?? true,
+      ended: meta.ended ?? false,
+    },
+    ended: meta.ended ?? false,
+    refreshed: false,
+    fetchedAt: 1,
+    owned: null,
+  };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  tabPages.reset();
   sessionState.performerId = null;
   sessionState.entityType = "performer";
   sessionState.viewState = "";
   sessionState.queryBoxes = [];
+  sessionState.boxStashIds = {};
   sessionState.entityLinks = 0;
   sessionState.cachedMissing = [];
   sessionState.refreshing = false;
   sessionState.refreshFailed = false;
   sessionState.loadError = "";
+  sessionState.currentPage = 1;
 
   mocks.performer.mockResolvedValue({
     stash_ids: [{ endpoint: ENDPOINT, stash_id: "st1" }],
@@ -110,13 +131,9 @@ beforeEach(() => {
   mocks.pickEntitySource.mockImplementation(
     (candidates: unknown[]) => candidates[0] ?? null
   );
-  mocks.loadTabPage.mockImplementation((_page: number, opts?: unknown) => {
-    if (opts) {
-      // The quick read: the server answered with the stored rows.
-      sessionState.cachedMissing = [ITEM] as never;
-    }
-    return Promise.resolve(true);
-  });
+  mocks.read.mockImplementation((_page: number, options: { quick?: boolean }) =>
+    Promise.resolve(options.quick ? page([ITEM]) : page([ITEM]))
+  );
   invalidateTabLoads();
 });
 
@@ -129,9 +146,9 @@ describe("the tab's first paint", () => {
   it("paints the stored rows before the fresh read finishes", async () => {
     await open();
 
-    const calls = mocks.loadTabPage.mock.calls as Array<[number, unknown?]>;
-    expect(calls[0]).toEqual([1, { quick: true }]);
-    expect(calls[1]).toEqual([1]);
+    const calls = mocks.read.mock.calls as Array<[number, { quick?: boolean }]>;
+    expect(calls[0]).toEqual([1, expect.objectContaining({ quick: true })]);
+    expect(calls[1]).toEqual([1, expect.objectContaining({ quick: false })]);
     // Both reads ran; the state ends clean with the rows on screen.
     expect(sessionState.cachedMissing).toEqual([ITEM]);
     expect(sessionState.viewState).toBe("content");
@@ -140,10 +157,10 @@ describe("the tab's first paint", () => {
   });
 
   it("leaves the loading panel when the quick answer has no rows", async () => {
-    mocks.loadTabPage.mockImplementation((_page: number, opts?: unknown) => {
-      if (!opts) sessionState.cachedMissing = [ITEM] as never;
-      return Promise.resolve(true);
-    });
+    mocks.read.mockImplementation(
+      (_page: number, options: { quick?: boolean }) =>
+        Promise.resolve(options.quick ? page([]) : page([ITEM]))
+    );
     await open();
     // The quick answer painted nothing; the fresh read supplied the rows.
     expect(sessionState.cachedMissing).toEqual([ITEM]);
@@ -151,13 +168,12 @@ describe("the tab's first paint", () => {
   });
 
   it("keeps the rows when the fresh read fails and says why", async () => {
-    mocks.loadTabPage.mockImplementation((_page: number, opts?: unknown) => {
-      if (opts) {
-        sessionState.cachedMissing = [ITEM] as never;
-        return Promise.resolve(true);
-      }
-      return Promise.reject(new Error("source down"));
-    });
+    mocks.read.mockImplementation(
+      (_page: number, options: { quick?: boolean }) =>
+        options.quick
+          ? Promise.resolve(page([ITEM]))
+          : Promise.reject(new Error("source down"))
+    );
     await open();
 
     expect(sessionState.cachedMissing).toEqual([ITEM]);
@@ -171,22 +187,26 @@ describe("the tab's first paint", () => {
 
 describe("a page turn past the end", () => {
   it("moves the page number back to the last page with rows", async () => {
-    // 28 pages of reach, but the read of the page past the end proves the
-    // missing list stops at 575 rows (15 pages); the pager then drew
-    // "page 16 of 15" because the page number was never moved back.
+    // 28 pages of reach; the read past the end proves the missing list stops at
+    // 575 rows (15 pages), and the page number moves back with it.
+    mocks.read.mockImplementation((readPage: number) => {
+      if (readPage === 1) return Promise.resolve(page([ITEM], { reach: 1120 }));
+      const offset = (readPage - 1) * 40;
+      return Promise.resolve(
+        offset > 575
+          ? page([], { reach: 575, ended: true })
+          : page([ITEM], { reach: 575 })
+      );
+    });
     Object.assign(sessionState, {
       performerId: "1",
       tabActive: false,
       perPage: 40,
       currentPage: 1,
-      tabStoredWhole: false,
-      tabWindow: windowOf(575),
-      filteredCount: 575,
+      queryBoxes: [{ endpoint: ENDPOINT, name: "Box" }],
+      boxStashIds: { [ENDPOINT]: ["st1"] },
     });
-    mocks.loadTabPage.mockImplementation(() => {
-      sessionState.tabWindow = windowOf(575);
-      return Promise.resolve(true);
-    });
+    await tabPages.restart();
 
     await goToPage(28);
 
@@ -200,19 +220,21 @@ describe("the retry beside a failed refresh", () => {
     sessionState.viewState = "content";
     sessionState.cachedMissing = [ITEM] as never;
     sessionState.currentPage = 1;
-    mocks.loadTabPage.mockResolvedValue(true);
+    sessionState.queryBoxes = [{ endpoint: ENDPOINT, name: "Box" }];
+    sessionState.boxStashIds = { [ENDPOINT]: ["st1"] };
+    mocks.read.mockResolvedValue(page([ITEM]));
   });
 
   it("re-reads the page and clears the failure", async () => {
     sessionState.refreshFailed = true;
     await refreshTab();
-    expect(mocks.loadTabPage).toHaveBeenCalledWith(1);
+    expect(mocks.read.mock.calls.map(([readPage]) => readPage)).toEqual([1]);
     expect(sessionState.refreshing).toBe(false);
     expect(sessionState.refreshFailed).toBe(false);
   });
 
   it("keeps the rows when the retry fails too", async () => {
-    mocks.loadTabPage.mockRejectedValue(new Error("still down"));
+    mocks.read.mockRejectedValue(new Error("still down"));
     await refreshTab();
     expect(sessionState.cachedMissing).toEqual([ITEM]);
     expect(sessionState.refreshFailed).toBe(true);
@@ -229,14 +251,10 @@ describe("a retry that shrinks the reach", () => {
       cachedMissing: [ITEM],
       currentPage: 16,
       tabActive: false,
-      tabStoredWhole: false,
-      tabWindow: windowOf(575),
-      filteredCount: 575,
+      queryBoxes: [{ endpoint: ENDPOINT, name: "Box" }],
+      boxStashIds: { [ENDPOINT]: ["st1"] },
     });
-    mocks.loadTabPage.mockImplementation(() => {
-      sessionState.tabWindow = windowOf(575);
-      return Promise.resolve(true);
-    });
+    mocks.read.mockResolvedValue(page([ITEM], { reach: 575 }));
 
     await refreshTab();
 

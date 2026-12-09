@@ -33,15 +33,10 @@ export function resetPerformerState(): void {
   sessionState.loadInitiated = false;
   sessionState.queryBoxes = [];
   sessionState.searchQuery = "";
-  sessionState.pendingPage = null;
   sessionState.tabActive = false;
-  // The window is the previous entity's until this one's read answers; a tab
-  // that paints it would show the old number on the new page (the badge and
-  // the index both read it).
-  sessionState.tabWindow = null;
-  sessionState.tabWindowKey = "";
+  // The window and the stored-whole fact live in the page machine, which
+  // `invalidateTabLoads` just reset; only the mirror's owner flag stays here.
   sessionState.tabOwnedFailed = false;
-  sessionState.tabStoredWhole = false;
   sessionState.tabFetchedAt = 0;
   sessionState.pageLoading = false;
 }

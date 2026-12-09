@@ -20,7 +20,11 @@ vi.mock("@/ui/toast", () => ({
   toast: (...args: unknown[]) => toastApi.toast(...args),
 }));
 
-import { loadDataset, refreshDataset } from "@/features/discover/page-data";
+import {
+  enterDatasets,
+  loadDataset,
+  refreshDataset,
+} from "@/features/discover/page-data";
 import { pageState } from "@/features/discover/state";
 
 function deferred<T = unknown>(): {
@@ -65,7 +69,6 @@ beforeEach(() => {
   pageState.search = "";
   pageState.criteria = [];
   pageState.sourceEndpoint = null;
-  pageState.ceilings = {};
   localStorage.clear();
   toastApi.toast.mockClear();
   for (const fn of Object.values(datasets)) fn.mockReset();
@@ -80,12 +83,10 @@ describe("the quick first paint", () => {
       .mockImplementationOnce(() => fresh.promise);
 
     const read = loadDataset("newest");
-    // The quick read is the first call and asks for the store's own answer.
+    // The quick read runs first; the fresh one waits for it (serial).
+    expect(datasets.getLatestData).toHaveBeenCalledTimes(1);
     expect(datasets.getLatestData.mock.calls[0]?.[0]).toMatchObject({
       quick: true,
-    });
-    expect(datasets.getLatestData.mock.calls[1]?.[0]).toMatchObject({
-      quick: false,
     });
 
     quick.resolve(window(40));
@@ -93,28 +94,14 @@ describe("the quick first paint", () => {
     expect(pageState.d.newest).toMatchObject({ count: 40 });
     expect(pageState.refreshing.newest).toBe(true);
     expect(pageState.loading.newest).toBe(false);
+    // Only now does the fresh read ask the server.
+    expect(datasets.getLatestData).toHaveBeenCalledTimes(2);
+    expect(datasets.getLatestData.mock.calls[1]?.[0]).toMatchObject({
+      quick: false,
+    });
 
     fresh.resolve(window(90));
     await read;
-    expect(pageState.d.newest).toMatchObject({ count: 90 });
-    expect(pageState.refreshing.newest).toBe(false);
-  });
-
-  it("drops the quick answer once the fresh read has landed", async () => {
-    const quick = deferred();
-    const fresh = deferred();
-    datasets.getLatestData
-      .mockImplementationOnce(() => quick.promise)
-      .mockImplementationOnce(() => fresh.promise);
-
-    const read = loadDataset("newest");
-    fresh.resolve(window(90));
-    await read;
-    expect(pageState.d.newest).toMatchObject({ count: 90 });
-
-    quick.resolve(window(40));
-    await flush();
-    // The fresh answer is the state's; the older quick one must not replace it.
     expect(pageState.d.newest).toMatchObject({ count: 90 });
     expect(pageState.refreshing.newest).toBe(false);
   });
@@ -134,6 +121,69 @@ describe("the quick first paint", () => {
     fresh.resolve(window(40));
     await read;
     expect(pageState.d.newest).toMatchObject({ count: 40 });
+  });
+});
+
+describe("entering a view", () => {
+  it("refreshes behind the rows when the question is unchanged", async () => {
+    pageState.view = "newest";
+    pageState.page = 1;
+    datasets.getLatestData.mockResolvedValue(window(40));
+    await loadDataset("newest", true);
+    datasets.getLatestData.mockClear();
+
+    enterDatasets(["newest"]);
+
+    // The same window and inputs: the rows stay and the list refreshes.
+    expect(datasets.getLatestData).toHaveBeenCalledTimes(1);
+    expect(pageState.loading.newest).toBe(false);
+    expect(pageState.refreshing.newest).toBe(true);
+  });
+
+  it("reads in front when the window changed", async () => {
+    pageState.view = "newest";
+    pageState.page = 1;
+    datasets.getLatestData.mockResolvedValue(window(40));
+    await loadDataset("newest", true);
+    datasets.getLatestData.mockClear();
+    pageState.page = 2;
+
+    enterDatasets(["newest"]);
+
+    // Another window is another list: the old rows are not this page's.
+    expect(datasets.getLatestData).toHaveBeenCalledTimes(1);
+    expect(pageState.d.newest).toBeUndefined();
+    expect(pageState.loading.newest).toBe(true);
+    expect(pageState.refreshing.newest).toBe(false);
+  });
+
+  it("reads in front when the Overview asks for its own window", async () => {
+    pageState.view = "newest";
+    pageState.page = 1;
+    datasets.getLatestData.mockResolvedValue(window(40));
+    await loadDataset("newest", true);
+    datasets.getLatestData.mockClear();
+
+    // The Overview's modules read 25 rows, the feed's page is 40: the same
+    // key is a different window, and the module gets its own read.
+    pageState.view = "overview";
+    enterDatasets(["newest"]);
+
+    expect(datasets.getLatestData).toHaveBeenCalledTimes(1);
+    expect(pageState.loading.newest).toBe(true);
+  });
+
+  it("loads a key with no rows in front", () => {
+    datasets.getLatestData.mockResolvedValue(window(40));
+
+    enterDatasets(["newest"]);
+
+    // A cold key starts with the store's own answer (the quick paint), then
+    // reads fresh; the shell shows its loading panel until one paints.
+    expect(datasets.getLatestData).toHaveBeenCalledWith(
+      expect.objectContaining({ force: false, quick: true })
+    );
+    expect(pageState.loading.newest).toBe(true);
   });
 });
 

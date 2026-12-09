@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   tag: vi.fn(),
   getStashBoxes: vi.fn(),
   readPluginSettings: vi.fn(),
-  loadTabPage: vi.fn(),
+  read: vi.fn(),
   entitySources: vi.fn(),
   pickEntitySource: vi.fn(),
   repaint: vi.fn(),
@@ -44,16 +44,15 @@ vi.mock("@/config/plugin-settings", () => ({
     typeof value === "boolean" ? value : fallback,
 }));
 
-vi.mock("@/features/tab/data/sources", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/features/tab/data/sources")>();
-  return {
-    ...actual,
-    confirmTabHead: vi.fn(),
-    loadTabPage: (...args: unknown[]) => mocks.loadTabPage(...args),
-    sortCachedMissing: vi.fn(),
-  };
-});
+vi.mock("@/data/scene-window", () => ({
+  streamSceneWindow: () => ({
+    read: (...args: unknown[]) => mocks.read(...args),
+  }),
+}));
+vi.mock("@/lib/image-cache", () => ({
+  prefetchImages: vi.fn(),
+  noteImage: vi.fn(),
+}));
 
 vi.mock("@/config/source-order", () => ({
   entitySources: (...args: unknown[]) => mocks.entitySources(...args),
@@ -84,6 +83,19 @@ function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
   return { promise, resolve };
 }
 
+/** An empty page; a window whose reach this test controls. */
+function page(reach = 0): Record<string, unknown> {
+  return {
+    items: [],
+    count: 0,
+    window: { matched: reach, reach, whole: true, ended: true },
+    ended: true,
+    refreshed: false,
+    fetchedAt: 1,
+    owned: null,
+  };
+}
+
 async function flush(turns = 10): Promise<void> {
   for (let turn = 0; turn < turns; turn += 1) await Promise.resolve();
 }
@@ -100,7 +112,7 @@ beforeEach(() => {
 
   mocks.getStashBoxes.mockResolvedValue([{ endpoint: ENDPOINT, api_key: "k" }]);
   mocks.readPluginSettings.mockResolvedValue({});
-  mocks.loadTabPage.mockResolvedValue(undefined);
+  mocks.read.mockResolvedValue(page(0));
   // A source exists only for an entity the box knows (one stash id).
   mocks.entitySources.mockImplementation((links: unknown[]) =>
     links.length ? [{ endpoint: ENDPOINT, boxId: "st1" }] : []
@@ -151,18 +163,13 @@ describe("loadMissingScenes", () => {
     sessionState.loadError = "boom";
     sessionState.pageLoading = false;
     sessionState.filteredCount = 200;
-    sessionState.tabStoredWhole = true;
-    sessionState.tabWindow = {
-      matched: 200,
-      reach: 200,
-      whole: true,
-      ended: false,
-    };
-    mocks.loadTabPage.mockResolvedValue(true);
+    sessionState.queryBoxes = [{ endpoint: ENDPOINT, name: "Box" }];
+    sessionState.boxStashIds = { [ENDPOINT]: ["s1"] };
+    mocks.read.mockResolvedValue(page(200));
 
     await retryLoad();
 
-    expect(mocks.loadTabPage).toHaveBeenCalledWith(5);
+    expect(mocks.read.mock.calls.map(([readPage]) => readPage)).toEqual([5]);
     expect(sessionState.currentPage).toBe(5);
     expect(sessionState.loadError).toBe("");
   });

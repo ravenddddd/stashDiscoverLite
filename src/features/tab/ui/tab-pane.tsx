@@ -40,6 +40,7 @@ import {
   knownPageCount,
   missingTotal,
   sceneStateSet,
+  tabPages,
 } from "../data/sources";
 import {
   type SessionState,
@@ -194,7 +195,7 @@ export function TabPane(): unknown {
         // without an owned count the read's own count is the honest reach. An
         // empty list is a fact, not an estimate.
         totalIsApproximate={
-          total > 0 && (!tab.tabStoredWhole || tab.tabOwnedFailed)
+          total > 0 && (!tabPages.storedWhole || tab.tabOwnedFailed)
         }
         approximateTitle={t("dp.pager.approximate")}
         totalNote={

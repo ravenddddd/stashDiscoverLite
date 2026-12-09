@@ -8,10 +8,7 @@
  */
 import { prefetchImages } from "@/lib/image-cache";
 import { sortItems } from "@/lib/sort-items";
-import {
-  pagerFromWindow,
-  type PagerWindow,
-} from "@/ui/scene-list/window-pager";
+import { PagedList, type PagedApply } from "@/data/paged-list";
 import { streamSceneWindow, type SceneWindowSource } from "@/data/scene-window";
 import { sortMissingScenes } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
@@ -25,6 +22,7 @@ import {
 } from "@/features/filter/criteria";
 import { isIgnored, kindOf, markedAt } from "@/stores/decisions";
 import { sessionState as _state } from "@/features/tab/state/session";
+import { syncTabUrl } from "@/features/tab/state/url";
 import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
 
 /** The tab's sort as the shared model sees it. */
@@ -191,85 +189,61 @@ function tabStream(found: {
 }
 
 /**
- * Load one page of the entity's stream into the session.
+ * The tab's page machine.
  *
- * `quick` is the first paint: the store's rows without the ownership mirror or
- * the source walk. It never claims completeness — the fresh read that follows
- * decides that; a page read never claims it on the quick paint's behalf.
+ * One read at a time, a click made while it runs queued, the page it lands on
+ * written to the address, and the window it answered mirrored into the
+ * session for the pager, the toolbar and the badge. The machine decides when a
+ * turn is a store read (the whole list is stored and nothing changed) and when
+ * an empty page is the source's end rather than the filters'.
  */
-export async function loadTabPage(
-  page: number,
-  opts: { quick?: boolean } = {}
-): Promise<boolean> {
-  const quick = opts.quick === true;
-  const found = tabTarget();
-  if (!found) return false;
-  const offset = Math.max(0, (page - 1) * _state.perPage);
-  const generation = _state.loadGeneration;
-  // A turn inside a window whose pages are all stored is a store read: the
-  // mirrors and the head walk buy nothing a page the reader has not reached
-  // needs. The activation's head check is what keeps the fact fresh. The
-  // window only answers for the list that produced it, so a changed filter,
-  // order or source reads fresh.
-  const key = windowKey(found);
-  const storedTurn =
-    !quick && _state.tabStoredWhole && _state.tabWindowKey === key;
-  const result = await tabStream(found).read(page, {
-    quick: quick || storedTurn,
-  });
-  // The entity or source changed while this read was in flight: its rows
-  // belong to the old tab and must not be painted into the new one.
-  if (generation !== _state.loadGeneration) return false;
-  applyPage(result, quick, storedTurn, key);
-  // A page past the rows this list holds: go back to the page that had them
-  // and stop offering this one — but only when the source said the list ends
-  // there. A page can also come back empty because the local filters (owned
-  // rows, ignored entities) took every row of it out, and treating that as
-  // the ceiling was the "1-40 … then of 40" bug; the backend walks a few
-  // extra source pages for the requested slice before it answers.
-  if (!quick && offset > 0 && result.items.length === 0 && result.ended) {
-    // The list ends at the rows this read can answer, not at the page
-    // boundary it was asked for, and the window already says where the last
-    // rows are: jump straight there instead of walking back a page at a time
-    // (each step is a full plugin op, mirrors and all).
-    const end = result.window ? result.window.reach : result.count;
-    const lastPage = Math.max(1, Math.ceil(end / _state.perPage));
-    if (lastPage < page) await loadTabPage(lastPage);
-    return true;
-  }
-  prefetchImages(
-    result.items.map((item) => (item.images?.[0] as { url?: string })?.url)
-  );
-  return true;
-}
+export const tabPages = new PagedList<EntityWorksPage>({
+  signature: () => {
+    const found = tabTarget();
+    return found ? windowKey(found) : "";
+  },
+  page: () => _state.currentPage,
+  setPage: (page) => {
+    _state.currentPage = page;
+    syncTabUrl();
+  },
+  perPage: () => _state.perPage,
+  read: (page, options) => {
+    const found = tabTarget();
+    if (!found) throw new Error("the tab has no source to read");
+    return tabStream(found).read(page, options);
+  },
+  apply: applyPagedPage,
+  loading: (loading) => {
+    // A blocking read starts with a clean notice strip: the previous failure
+    // belongs to the page the reader has just left.
+    if (loading) _state.loadError = "";
+    _state.pageLoading = loading;
+  },
+  error: (failure) => {
+    console.error("[SDL] page read failed:", failure);
+    _state.loadError = (failure as Error | null)?.message ?? String(failure);
+  },
+});
 
-function applyPage(
-  result: EntityWorksPage,
-  quick = false,
-  storedTurn = false,
-  key = ""
-): void {
-  _state.cachedMissing = result.items;
-  // A stored turn answers rows only: the read is quick by construction, so
-  // its window says nothing about the list's reach or completeness and both
-  // stay as the last fresh read left them.
-  if (!storedTurn) {
-    // The window is the pager's numbers now. The quick paint does not vouch
-    // for the reach — the fresh read that follows replaces it — so it only
-    // seeds a window when there is none yet.
-    if (!quick || !_state.tabWindow) {
-      _state.tabWindow = result.window ?? null;
-      _state.tabWindowKey = key;
-    }
-    // The quick paint never claims completeness; the fresh read decides it.
-    _state.tabStoredWhole = (result.window?.whole ?? false) && !quick;
+/**
+ * Store what a read answered.
+ *
+ * A head check updates the numbers without replacing the rows; a stored turn
+ * and a quick paint keep the window the machine already had. The window itself
+ * lives in the machine; the pager helpers below read it there.
+ */
+function applyPagedPage(result: EntityWorksPage, meta: PagedApply): void {
+  if (meta.rows) {
+    _state.cachedMissing = result.items;
+    sortCachedMissing();
+    prefetchImages(
+      result.items.map((item) => (item.images?.[0] as { url?: string })?.url)
+    );
   }
-  _state.tabFetchedAt = result.fetchedAt;
-  // The status line's count: the rows this read answered for, which is what
-  // the filter and the pager above it describe.
   _state.filteredCount = result.count;
+  _state.tabFetchedAt = result.fetchedAt;
   applyOwned(result.owned);
-  sortCachedMissing();
 }
 
 /**
@@ -287,36 +261,6 @@ function applyOwned(
   // The reach already accounted for the owned count server-side; the tab only
   // keeps whether the count was readable, for the index's `?`.
   _state.tabOwnedFailed = !owned.ok;
-}
-
-/**
- * Confirm the head of this entity's list, without reading a page for it.
- *
- * Opening the tab is the moment a reader would notice a new release, and
- * paged mode reads nothing at that point. One stream read answers it: the
- * server re-reads the head only when the refresh interval has run out, so this
- * costs a source request at most once per interval and a local op the rest of
- * the time. Returns true when the head was re-read and the list on screen is
- * now out of date.
- */
-export async function confirmTabHead(): Promise<boolean> {
-  if (_state.pageLoading) return false;
-  const found = tabTarget();
-  if (!found) return false;
-  const generation = _state.loadGeneration;
-  const result = await tabStream(found).read(1);
-  // The entity, the source or the list changed while the head was being
-  // checked: its window and numbers are not this tab's to write.
-  if (generation !== _state.loadGeneration) return false;
-  if (!result.refreshed) return false;
-  // The head moved: everything the counters say came with it.
-  applyOwned(result.owned);
-  _state.tabWindow = result.window ?? _state.tabWindow;
-  _state.tabWindowKey = windowKey(found);
-  _state.tabFetchedAt = result.fetchedAt;
-  _state.tabStoredWhole = result.window?.whole ?? false;
-  _state.filteredCount = result.count;
-  return true;
 }
 
 /**
@@ -357,23 +301,14 @@ export function getFilteredMissing(
   );
 }
 
-/** The pager's numbers from the read's window, or the rows on screen. */
-function tabPager(): PagerWindow {
-  const win = _state.tabWindow ?? {
-    matched: _state.filteredCount,
-    reach: _state.filteredCount,
-  };
-  return pagerFromWindow(win, _state.perPage);
-}
-
 /** The pager's total: the read's window answered it. */
 export function missingTotal(): number {
-  return tabPager().total;
+  return tabPages.numbers().total;
 }
 
 /** The pages the list has, once every page is known. */
 export function missingPageCount(): number {
-  return tabPager().pages;
+  return tabPages.totalPages();
 }
 
 /**
@@ -387,6 +322,5 @@ export function missingPageCount(): number {
  * back empty after a long source walk.
  */
 export function knownPageCount(): number {
-  const pager = tabPager();
-  return Math.min(pager.pages, pager.jumpPages);
+  return tabPages.knownPages();
 }

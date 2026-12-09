@@ -14,7 +14,7 @@ import {
 } from "@/api/catalog";
 import { hostWithPort } from "@/lib/box-url";
 import { prefetchImages } from "@/lib/image-cache";
-import { pagerFromWindow } from "@/ui/scene-list/window-pager";
+import { pagerFromWindow } from "@/data/window-pager";
 import type { CatalogItem } from "@/features/discover/data/catalog";
 import {
   catalogRowToScene,

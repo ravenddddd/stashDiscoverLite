@@ -40,6 +40,7 @@ import {
 } from "@/features/filter/criteria";
 import {
   ensureData,
+  enterDatasets,
   loadDataset,
   refreshDatasets,
   viewDataKeys,
@@ -333,25 +334,11 @@ interface PageHistory {
 let router: PageHistory | null = null;
 
 /**
- * The datasets a view needs, with the Overview's shared ones forced.
- *
- * The Overview's Latest and Trending modules read the same `newest`/
- * `trending` datasets the paged views read. A paged view may have left a page
- * window (or a filtered read) in one of them, so entering the Overview asks
- * for its own read instead of drawing that window as a module.
+ * Enter a view: its datasets load or refresh behind their rows under the one
+ * rule every entry point shares (`enterDatasets`).
  */
-const OVERVIEW_SHARED_DATASETS = new Set(["newest", "trending"]);
-
-function ensureViewData(view: string, force: boolean): void {
-  const keys = viewDataKeys(view);
-  if (view !== "overview") {
-    ensureData(keys, force);
-    return;
-  }
-  const shared = keys.filter((key) => OVERVIEW_SHARED_DATASETS.has(key));
-  const rest = keys.filter((key) => !OVERVIEW_SHARED_DATASETS.has(key));
-  if (shared.length) ensureData(shared, true);
-  if (rest.length) ensureData(rest, force);
+function ensureViewData(view: string): void {
+  enterDatasets(viewDataKeys(view));
 }
 
 export function switchView(view: string): void {
@@ -362,7 +349,6 @@ export function switchView(view: string): void {
     _dp.scenesMode = view;
   }
   const changed = _dp.view !== view;
-  const wasPage = _dp.page;
   _dp.view = view;
   _dp.page = 1;
   if (changed) {
@@ -384,13 +370,11 @@ export function switchView(view: string): void {
   // one to another view would make the default look ignored, so a view change
   // starts from the lower layer. A view
   // re-selected in place keeps what it has.
-  const dropped = changed ? dropPageFilters() : false;
-  // A carried filter changed the read parameters, so this view's datasets are
-  // stale and are asked for again; the entity pages' own rows are not datasets
-  // and keep painting while their hooks refetch. Re-selecting the view in
-  // place resets the page, so a paged list has to re-read that window too —
-  // its dataset still holds the page the reader was on.
-  ensureViewData(view, changed ? dropped : wasPage > 1);
+  if (changed) dropPageFilters();
+  // The view's datasets enter under the shared rule: rows stay and refresh
+  // behind them when the question is unchanged, and read in front when a
+  // carried filter or the reset page made it a different list.
+  ensureViewData(view);
   notifyPage();
   try {
     // The performer filter is a page of its own; other internal states are
@@ -892,7 +876,7 @@ function followAddress(pathname: string, search: string): void {
   _dp.view = address.view;
   if (address.mode) _dp.scenesMode = address.mode;
   if (changes.resetPerformerGroup) _dp.performerGroup = null;
-  ensureViewData(address.view, false);
+  ensureViewData(address.view);
   notifyPage();
 }
 
@@ -986,7 +970,7 @@ export function Page(props: PageRouteProps = {}): unknown {
     // A converted view does not go through `paintView`, which is where the
     // other views ask for their data; the first load is started here. A later
     // view switch starts its own (`switchView`).
-    ensureViewData(_dp.view, false);
+    ensureViewData(_dp.view);
     // The subscription feed is the `Sync` task's, and it is only asked for
     // when it is due; the two source lists refresh on the configured interval
     // when they are read, so opening the page forces nothing (doc/todo.md
