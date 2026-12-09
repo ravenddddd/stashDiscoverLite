@@ -61,8 +61,6 @@ export interface PerformersListData {
   total: number;
   offset: number;
   limit: number;
-  /** `local`: the performers the reader follows on this source. */
-  linked: number | null;
 }
 
 /** The library default for a module that has no criteria of its own. */
@@ -77,7 +75,6 @@ function performersResult(
     total?: number;
     offset?: number;
     limit?: number;
-    linked?: number;
   }
 ): PerformersListData {
   return {
@@ -113,7 +110,6 @@ function performersResult(
     total: toInt(result.total),
     offset: toInt(result.offset),
     limit: toInt(result.limit),
-    linked: typeof result.linked === "number" ? result.linked : null,
   };
 }
 

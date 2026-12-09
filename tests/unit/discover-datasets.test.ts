@@ -719,7 +719,7 @@ describe("getPerformersData", () => {
 });
 
 describe("getLocalStarsData", () => {
-  it("asks for the subscription window and keeps the linked count", async () => {
+  it("asks for the subscription window without the library criterion", async () => {
     performerList.mockResolvedValue({
       endpoint: box.endpoint,
       mode: "local",
@@ -727,7 +727,6 @@ describe("getLocalStarsData", () => {
       total: 0,
       offset: 0,
       limit: 60,
-      linked: 0,
     });
 
     const result = await getLocalStarsData({});
@@ -742,6 +741,5 @@ describe("getLocalStarsData", () => {
       criteria?: Record<string, unknown>;
     };
     expect(call.criteria?.library).toBeUndefined();
-    expect(result.linked).toBe(0);
   });
 });

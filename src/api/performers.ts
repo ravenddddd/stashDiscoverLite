@@ -69,7 +69,6 @@ export interface PerformerListResult {
   offset: number;
   limit: number;
   /** `local`: how many performers the reader follows on this source. */
-  linked?: number;
 }
 
 /** One library performer's link to one source, with the record's state. */

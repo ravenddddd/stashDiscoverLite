@@ -309,12 +309,7 @@ def _attach_profile_fields(conn, endpoint, rows):
 
 
 def _local(conn, payload, plugin_dir, stash):
-    """Subscribed performers with new works in the recent window.
-
-    Returns `(rows, linked)`: `linked` is how many of the reader's performers
-    this source follows, so a caller can tell an empty list apart from a
-    reader who has linked nothing yet.
-    """
+    """Subscribed performers with new works in the recent window."""
     from ..services import subscriptions as subscriptions_service
     from ..store import catalog
     from . import entities, owned
@@ -330,7 +325,7 @@ def _local(conn, payload, plugin_dir, stash):
         if row.get("endpoint") == endpoint
     ]
     if not subscribed:
-        return [], 0
+        return []
 
     boxes = _boxes(payload, stash)
     # The scene filters read the ownership mirror ("missing") and the entity
@@ -394,7 +389,7 @@ def _local(conn, payload, plugin_dir, stash):
                 "in_library": True,
             }
         )
-    return performers, len(subscribed)
+    return performers
 
 
 def _co(conn, payload, plugin_dir, stash):
@@ -747,9 +742,8 @@ def linked(conn, payload, plugin_dir=None, stash=None):
 def list_performers(conn, payload, plugin_dir=None, stash=None):
     """One page of one performer list.
 
-    Answers `{endpoint, mode, performers, total, offset, limit}`; `mode=local`
-    adds `linked`, the number of followed performers the source carries, and
-    `mode=row` answers at most one row, looked up by `id`. The page's
+    Answers `{endpoint, mode, performers, total, offset, limit}`; `mode=row`
+    answers at most one row, looked up by `id`. The page's
     `genders`/`include_unknown` narrow the rows before the order and the
     window, so the total is the filtered list's. The rows are the list's
     natural rows and the page slices them after ordering, so the caller never
@@ -772,11 +766,6 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
         "row": _row,
     }
     rows = builders[mode](conn, payload, plugin_dir, stash)
-    linked = None
-    if isinstance(rows, tuple):
-        # `local` answers its list beside the number of followed performers,
-        # so an empty module can say which kind of empty it is.
-        rows, linked = rows
     # The filter dialog's criteria: name, aliases, country, birth date, the
     # catalog's work count, the gender bucket, favourite, the Stash id, the
     # reader's state and the library. They narrow the list before the order
@@ -839,8 +828,6 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
         "offset": offset,
         "limit": limit,
     }
-    if linked is not None:
-        answer["linked"] = linked
     return answer
 
 

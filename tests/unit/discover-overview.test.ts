@@ -167,10 +167,7 @@ describe("co-stars", () => {
 });
 
 describe("subscribed (recent)", () => {
-  function localStars(
-    performers: unknown[],
-    linked: number | null
-  ): Record<string, unknown> {
+  function localStars(performers: unknown[]): Record<string, unknown> {
     return {
       localStars: {
         source: { endpoint: "https://javstash.org/graphql" },
@@ -178,7 +175,6 @@ describe("subscribed (recent)", () => {
         total: performers.length,
         offset: 0,
         limit: 60,
-        linked,
       },
     };
   }
@@ -204,7 +200,7 @@ describe("subscribed (recent)", () => {
   it("draws the store's local list and opens the recent tab", () => {
     // The module is the performers page's first tab, not the browser's scene
     // groups: the rows come back aggregated by the store.
-    pageState.d = localStars([row], 7);
+    pageState.d = localStars([row]);
     const content = renderTree(React.createElement(OverviewView)).container;
     const section = content.querySelector('[data-mod="performer.recent"]');
     expect(section?.textContent).toContain("A");
@@ -221,12 +217,8 @@ describe("subscribed (recent)", () => {
   });
 
   it("draws the shared empty state when the window has no rows", () => {
-    pageState.d = localStars([], 0);
+    pageState.d = localStars([]);
     const content = renderTree(React.createElement(OverviewView)).container;
     expect(content.textContent).toContain("Nothing here yet");
-
-    pageState.d = localStars([], 7);
-    const other = renderTree(React.createElement(OverviewView)).container;
-    expect(other.textContent).toContain("Nothing here yet");
   });
 });
