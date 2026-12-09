@@ -14,7 +14,7 @@ import { installNativeSettingsCardLink } from "./features/settings/native-card";
 import { installDiscoverPage } from "./features/discover/index";
 import { setupObservers } from "./features/discover-tab/watch";
 import { syncStickyEnv } from "./features/discover/sticky";
-import { reload as reloadDecisions } from "./stores/decisions";
+import { reloadDecisions } from "./stores/decisions";
 import { getBackendHealth, setBackendHealth } from "./stores/backend-health";
 import { readPluginSettings } from "@/config/plugin-settings";
 import { installNativePages } from "./features/entity/native-pages";

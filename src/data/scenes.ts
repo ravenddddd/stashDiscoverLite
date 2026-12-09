@@ -1,7 +1,7 @@
 /**
  * Scene-list decisions that do not need the DOM or the session object.
  *
- * All three were inline in `main.ts` and read `_state` directly; taking the
+ * All three were inline in `main.ts` and read `sessionState` directly; taking the
  * values as arguments is what makes them testable without a Stash instance.
  */
 

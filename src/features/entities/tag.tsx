@@ -16,7 +16,7 @@ import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
 import { noBoxText } from "@/lib/errors";
 import { pageActions } from "@/features/core/context";
-import { pageState as state } from "@/features/core/state";
+import { pageState } from "@/features/core/state";
 import { type TagProfile } from "@/native/components/Tags/TagDetailsPanel";
 import { TagPage } from "@/native/components/Tags/TagPage";
 import { StatePanel } from "@/ui/scene-list/state-panel";
@@ -89,8 +89,10 @@ function fromBoxTag(profile: {
 }
 
 export function TagFilterView(): unknown {
-  const wantedId = state.tagId;
-  const { endpoint, ready: sourceReady } = useEntityEndpoint(state.tagEndpoint);
+  const wantedId = pageState.tagId;
+  const { endpoint, ready: sourceReady } = useEntityEndpoint(
+    pageState.tagEndpoint
+  );
 
   const [importVersion, setImportVersion] = React.useState(0);
   const { profile, loading, sourceOnly, localId, missing } =
@@ -120,7 +122,7 @@ export function TagFilterView(): unknown {
 
   const entityState = useEntityState("tag", localId);
   const filters = usePanelFilters();
-  const activeTab = state.tagTab === "recent" ? "recent" : "scenes";
+  const activeTab = pageState.tagTab === "recent" ? "recent" : "scenes";
   // The recent tab is the subscription window's read, not a slice of the
   // works list: same entity, same filters, one `since` apart.
   const since = subscriptionSince();

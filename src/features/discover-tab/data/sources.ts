@@ -21,15 +21,15 @@ import {
   setCachedOnly,
 } from "@/features/filter/criteria";
 import { isIgnored, kindOf, markedAt } from "@/stores/decisions";
-import { sessionState as _state } from "@/features/discover-tab/state/session";
+import { sessionState } from "@/features/discover-tab/state/session";
 import { syncTabUrl } from "@/features/discover-tab/state/url";
 import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
 
 /** The tab's sort as the shared model sees it. */
 function tabSort() {
   return {
-    key: _state.sortKey,
-    dir: _state.sortDir === "ASC" ? ("asc" as const) : ("desc" as const),
+    key: sessionState.sortKey,
+    dir: sessionState.sortDir === "ASC" ? ("asc" as const) : ("desc" as const),
   };
 }
 
@@ -52,7 +52,7 @@ function tabSortImplied(): boolean {
  */
 export function tabCriteria(): Record<string, unknown> {
   const model = filterFromPage(
-    { criteria: _state.criteria },
+    { criteria: sessionState.criteria },
     FilmListFilterOptions
   );
   // A stored-rows sort or search is answered from the cache; the server has to
@@ -68,11 +68,11 @@ export function tabCriteria(): Record<string, unknown> {
 export function tabCacheOnly(): boolean {
   return (
     cachedOnlyOf(
-      filterFromPage({ criteria: _state.criteria }, FilmListFilterOptions)
+      filterFromPage({ criteria: sessionState.criteria }, FilmListFilterOptions)
     ) ||
     tabSortImplied() ||
-    !!(_state.searchQuery || "").trim() ||
-    filterNeedsCache({ criteria: _state.criteria })
+    !!(sessionState.searchQuery || "").trim() ||
+    filterNeedsCache({ criteria: sessionState.criteria })
   );
 }
 
@@ -87,7 +87,7 @@ export function tabCacheOnly(): boolean {
  */
 export function includeOwnedForRead(): boolean {
   return includeOwnedOf(
-    filterFromPage({ criteria: _state.criteria }, FilmListFilterOptions)
+    filterFromPage({ criteria: sessionState.criteria }, FilmListFilterOptions)
   );
 }
 
@@ -102,7 +102,10 @@ export function includeOwnedForRead(): boolean {
 export function sceneStateSet(): ReadonlySet<string> | null {
   const values =
     criterionValuesOf(
-      filterFromPage({ criteria: _state.criteria }, FilmListFilterOptions),
+      filterFromPage(
+        { criteria: sessionState.criteria },
+        FilmListFilterOptions
+      ),
       "scene_state"
     ) ?? [];
   const named = values.filter(
@@ -119,12 +122,15 @@ export function sceneStateSet(): ReadonlySet<string> | null {
  * cannot drift from the orders the Discover lists use.
  */
 export function sortCachedMissing(): void {
-  if (_state.sortKey === "date") {
-    sortMissingScenes(_state.cachedMissing, _state.sortDir);
+  if (sessionState.sortKey === "date") {
+    sortMissingScenes(sessionState.cachedMissing, sessionState.sortDir);
     return;
   }
-  _state.cachedMissing = sortItems(_state.cachedMissing, tabSort(), (item) =>
-    markedAt(String(item.endpoint ?? ""), String(item.scene?.id ?? ""))
+  sessionState.cachedMissing = sortItems(
+    sessionState.cachedMissing,
+    tabSort(),
+    (item) =>
+      markedAt(String(item.endpoint ?? ""), String(item.scene?.id ?? ""))
   );
 }
 
@@ -135,12 +141,12 @@ export function sortCachedMissing(): void {
  * and the picker scope all start from it.
  */
 export function tabTarget(): {
-  box: (typeof _state.queryBoxes)[number];
+  box: (typeof sessionState.queryBoxes)[number];
   stashIds: string[];
 } | null {
-  const box = _state.queryBoxes[0];
+  const box = sessionState.queryBoxes[0];
   if (!box) return null;
-  const stashIds = _state.boxStashIds[box.endpoint];
+  const stashIds = sessionState.boxStashIds[box.endpoint];
   if (!stashIds?.length) return null;
   return { box, stashIds };
 }
@@ -151,17 +157,17 @@ export function tabTarget(): {
  * to answer — not one a stored page turn may carry over.
  */
 function windowKey(found: {
-  box: (typeof _state.queryBoxes)[number];
+  box: (typeof sessionState.queryBoxes)[number];
   stashIds: string[];
 }): string {
   return [
     found.box.endpoint,
     [...found.stashIds].sort().join(","),
-    _state.perPage,
-    _state.sortKey,
-    _state.sortDir,
-    String(_state.sortSeed),
-    _state.searchQuery || "",
+    sessionState.perPage,
+    sessionState.sortKey,
+    sessionState.sortDir,
+    String(sessionState.sortSeed),
+    sessionState.searchQuery || "",
     includeOwnedForRead() ? "owned" : "missing",
     JSON.stringify(tabCriteria()),
   ].join("|");
@@ -169,18 +175,18 @@ function windowKey(found: {
 
 /** The tab's stream source, with the session's current read options. */
 function tabStream(found: {
-  box: (typeof _state.queryBoxes)[number];
+  box: (typeof sessionState.queryBoxes)[number];
   stashIds: string[];
 }): SceneWindowSource {
   return streamSceneWindow({
     box: found.box,
-    entityType: _state.entityType,
+    entityType: sessionState.entityType,
     stashIds: found.stashIds,
-    perPage: _state.perPage,
-    sort: _state.sortKey,
-    direction: _state.sortDir === "ASC" ? "asc" : "desc",
-    seed: _state.sortSeed,
-    q: _state.searchQuery || undefined,
+    perPage: sessionState.perPage,
+    sort: sessionState.sortKey,
+    direction: sessionState.sortDir === "ASC" ? "asc" : "desc",
+    seed: sessionState.sortSeed,
+    q: sessionState.searchQuery || undefined,
     criteria: tabCriteria(),
     // The criterion is the read's truth; the toolbar's scalar is only what it
     // can draw (see `includeOwnedForRead`).
@@ -202,12 +208,12 @@ export const tabPages = new PagedList<EntityWorksPage>({
     const found = tabTarget();
     return found ? windowKey(found) : "";
   },
-  page: () => _state.currentPage,
+  page: () => sessionState.currentPage,
   setPage: (page) => {
-    _state.currentPage = page;
+    sessionState.currentPage = page;
     syncTabUrl();
   },
-  perPage: () => _state.perPage,
+  perPage: () => sessionState.perPage,
   read: (page, options) => {
     const found = tabTarget();
     if (!found) throw new Error("the tab has no source to read");
@@ -217,12 +223,13 @@ export const tabPages = new PagedList<EntityWorksPage>({
   loading: (loading) => {
     // A blocking read starts with a clean notice strip: the previous failure
     // belongs to the page the reader has just left.
-    if (loading) _state.loadError = "";
-    _state.pageLoading = loading;
+    if (loading) sessionState.loadError = "";
+    sessionState.pageLoading = loading;
   },
   error: (failure) => {
     console.error("[SDL] page read failed:", failure);
-    _state.loadError = (failure as Error | null)?.message ?? String(failure);
+    sessionState.loadError =
+      (failure as Error | null)?.message ?? String(failure);
   },
 });
 
@@ -235,14 +242,14 @@ export const tabPages = new PagedList<EntityWorksPage>({
  */
 function applyPagedPage(result: EntityWorksPage, meta: PagedApply): void {
   if (meta.rows) {
-    _state.cachedMissing = result.items;
+    sessionState.cachedMissing = result.items;
     sortCachedMissing();
     prefetchImages(
       result.items.map((item) => (item.images?.[0] as { url?: string })?.url)
     );
   }
-  _state.filteredCount = result.count;
-  _state.tabFetchedAt = result.fetchedAt;
+  sessionState.filteredCount = result.count;
+  sessionState.tabFetchedAt = result.fetchedAt;
   applyOwned(result.owned);
 }
 
@@ -260,7 +267,7 @@ function applyOwned(
   if (!owned) return;
   // The reach already accounted for the owned count server-side; the tab only
   // keeps whether the count was readable, for the index's `?`.
-  _state.tabOwnedFailed = !owned.ok;
+  sessionState.tabOwnedFailed = !owned.ok;
 }
 
 /**
@@ -295,8 +302,8 @@ function kindOfItem(item: EntityWorkItem): "wanted" | "ignored" | null {
 export function getFilteredMissing(
   states: ReadonlySet<string> | null = sceneStateSet()
 ): EntityWorkItem[] {
-  if (!states) return _state.cachedMissing;
-  return _state.cachedMissing.filter((item) =>
+  if (!states) return sessionState.cachedMissing;
+  return sessionState.cachedMissing.filter((item) =>
     states.has(kindOfItem(item) ?? "normal")
   );
 }

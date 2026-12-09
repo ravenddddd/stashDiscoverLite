@@ -5,7 +5,12 @@
  * the catalog read needs: the stash id maps the local entity onto each box.
  */
 import { callGQL } from "@/api/stash";
-import type { StashIdLink } from "@/data/performer-types";
+
+/** One entry of a local record's `stash_ids`. */
+export interface StashIdLink {
+  endpoint?: string | null;
+  stash_id?: string | number | null;
+}
 
 export interface LocalEntity {
   id?: string;

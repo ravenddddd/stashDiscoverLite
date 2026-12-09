@@ -48,8 +48,3 @@ export function genderEnumOf(value: unknown): string | undefined {
 export function genderDisplayOf(enumValue: string): string {
   return GENDER_DISPLAY[enumValue] ?? enumValue;
 }
-
-/** Is this one of Stash's gender spellings Stash's inputs accept? */
-export function isGenderEnum(value: unknown): boolean {
-  return genderEnumOf(value) !== undefined;
-}

@@ -25,7 +25,7 @@ import {
 } from "./page-data";
 import {
   notifyPage,
-  pageState as _dp,
+  pageState,
   pageVersion,
   subscribePage,
 } from "@/features/core/state";
@@ -101,7 +101,7 @@ function PageHead(): unknown {
   // page layer above it, so a pick here has to drop the address's value
   // first or it would be shadowed by it.
   const pickSource = () => {
-    if (_dp.sourceEndpoint !== null) setSourceEndpoint(null);
+    if (pageState.sourceEndpoint !== null) setSourceEndpoint(null);
     else reloadForSource();
   };
 
@@ -123,9 +123,9 @@ function PageHead(): unknown {
 
 function PageTabs(): unknown {
   // The three lists are one tab; whichever mode is on screen keeps it active.
-  const active = (MODE_VIEWS as readonly string[]).includes(_dp.view)
+  const active = (MODE_VIEWS as readonly string[]).includes(pageState.view)
     ? "scenes"
-    : _dp.view;
+    : pageState.view;
   return (
     <Tabs
       className="sdl-dp-tabs"
@@ -134,7 +134,7 @@ function PageTabs(): unknown {
       // A real address per tab: middle click and "open in a new tab" land on
       // the view, and the scenes tab opens the mode it last showed.
       hrefFor={(id: string) =>
-        viewHref(id === "scenes" ? _dp.scenesMode || "subscribed" : id)
+        viewHref(id === "scenes" ? pageState.scenesMode || "subscribed" : id)
       }
       entries={[
         ...VIEWS.map((entry) => ({
@@ -153,10 +153,10 @@ function NoBoxNotice(): unknown {
   return (
     <StatePanel
       kind="error"
-      message={errText(_dp.err.subscribed)}
+      message={errText(pageState.err.subscribed)}
       retry={() => {
-        _dp.err.subscribed = null;
-        ensureData(viewDataKeys(_dp.view), true);
+        pageState.err.subscribed = null;
+        ensureData(viewDataKeys(pageState.view), true);
       }}
     >
       <Button
@@ -190,18 +190,19 @@ const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
 
 /** The converted view, between the page chrome and its content. */
 function ViewHost(): unknown {
-  const view = _dp.view;
+  const view = pageState.view;
   const Component = VIEW_COMPONENTS[view] || OverviewView;
   const noBox =
     view !== "settings" &&
     view !== "downloads" &&
-    !_dp.d.subscribed &&
-    (_dp.err.subscribed as { sdlKind?: string } | null)?.sdlKind === "no-box";
+    !pageState.d.subscribed &&
+    (pageState.err.subscribed as { sdlKind?: string } | null)?.sdlKind ===
+      "no-box";
   return (
     <div
       className="sdl-dp-content"
       ref={(element: HTMLDivElement | null) => {
-        _dp.refs.content = element;
+        pageState.refs.content = element;
       }}
     >
       {noBox ? <NoBoxNotice /> : <Component view={view} />}
@@ -226,8 +227,8 @@ function startFromAddress(pathname: string, search: string): void {
   try {
     const address = parseAddress(pathname, search);
     applyAddress(address);
-    _dp.view = address.view;
-    if (address.mode) _dp.scenesMode = address.mode;
+    pageState.view = address.view;
+    if (address.mode) pageState.scenesMode = address.mode;
     // An entity path without an id shows the overview; leave the location
     // unseen so the follower rewrites it to the page's root (a host router
     // does that on mount, the poll on its next tick).
@@ -257,7 +258,7 @@ function followAddress(pathname: string, search: string): void {
   // reload or a shared link does not land on the empty path again.
   if (entityPathWithoutId(pathname)) {
     // The card that painted the previous entity is not this page's.
-    _dp.performerGroup = null;
+    pageState.performerGroup = null;
     replaceAddress(DISCOVER_PATH);
   }
   const sameEntity =
@@ -294,9 +295,9 @@ function followAddress(pathname: string, search: string): void {
     }
     return;
   }
-  _dp.view = address.view;
-  if (address.mode) _dp.scenesMode = address.mode;
-  if (changes.resetPerformerGroup) _dp.performerGroup = null;
+  pageState.view = address.view;
+  if (address.mode) pageState.scenesMode = address.mode;
+  if (changes.resetPerformerGroup) pageState.performerGroup = null;
   ensureViewData(address.view);
   notifyPage();
 }
@@ -391,16 +392,15 @@ export function Page(props: PageRouteProps = {}): unknown {
     // A converted view does not go through `paintView`, which is where the
     // other views ask for their data; the first load is started here. A later
     // view switch starts its own (`switchView`).
-    ensureViewData(_dp.view);
+    ensureViewData(pageState.view);
     // The subscription feed is the `Sync` task's, and it is only asked for
     // when it is due; the two source lists refresh on the configured interval
-    // when they are read, so opening the page forces nothing (doc/todo.md
-    // #24 — the refresh button's own meaning is still open).
+    // when they are read, so opening the page forces nothing.
     // A Sync just ran: the rows on screen are stale but still worth reading.
     // They stay until the re-read lands, and the status line says so.
     void syncIfDue().then((ran) => {
-      if (!ran || !_dp.refs.content?.isConnected) return;
-      refreshDatasets(viewDataKeys(_dp.view));
+      if (!ran || !pageState.refs.content?.isConnected) return;
+      refreshDatasets(viewDataKeys(pageState.view));
       notifyPage();
     });
   }, []);
@@ -417,7 +417,10 @@ export function Page(props: PageRouteProps = {}): unknown {
       lastWidth = width;
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (_dp.refs.content?.isConnected && _dp.view === "overview") {
+        if (
+          pageState.refs.content?.isConnected &&
+          pageState.view === "overview"
+        ) {
           notifyPage();
         }
       }, 200);
@@ -433,7 +436,7 @@ export function Page(props: PageRouteProps = {}): unknown {
     <div
       className="sdl-dp-page"
       ref={(element: HTMLDivElement | null) => {
-        _dp.refs.page = element;
+        pageState.refs.page = element;
       }}
     >
       <PageHead />

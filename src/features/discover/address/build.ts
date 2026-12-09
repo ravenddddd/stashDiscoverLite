@@ -25,7 +25,7 @@ import {
 import { DISCOVER_PATH } from "@/constants";
 import { withCriteriaParams } from "@/features/filter/host";
 import { appUrl, withPageParam, withSourceParam } from "@/lib/url";
-import { pageState as _dp } from "@/features/core/state";
+import { pageState } from "@/features/core/state";
 import {
   ENTITY_KINDS,
   ENTITY_ROUTES,
@@ -165,7 +165,7 @@ export function buildAddress(state: AddressState, view: string): string {
 
 /** The current page's address for one view. */
 export function pathForView(view: string): string {
-  return buildAddress(_dp, view);
+  return buildAddress(pageState, view);
 }
 
 /**
@@ -175,7 +175,7 @@ export function pathForView(view: string): string {
  * view alone; `appUrl` adds wherever Stash is mounted.
  */
 export function viewHref(view: string, search = ""): string {
-  const path = viewPath(_dp, view);
+  const path = viewPath(pageState, view);
   const query = String(search || "").replace(/^\?/, "");
   return appUrl(query ? `${path}?${query}` : path);
 }

@@ -32,7 +32,7 @@ export interface BoxItem<T = Record<string, unknown>> {
   endpoint: string;
   boxName?: string;
   box: { name?: string; endpoint: string };
-  _dp: true;
+  fromDiscover: true;
   scene: T;
   images: unknown[];
   hasLocalPerformer?: boolean;
@@ -46,10 +46,10 @@ export function shapeBoxItem<T = Record<string, unknown>>(
     endpoint: box.endpoint,
     boxName: box.name,
     // The main bundle's modal and save path read the source's endpoint; the
-    // API key stays on the server now, so the item carries no secret. `_dp`
-    // marks the item as coming from this page.
+    // API key stays on the server now, so the item carries no secret.
+    // `fromDiscover` marks the item as coming from this page.
     box: { name: box.name, endpoint: box.endpoint },
-    _dp: true,
+    fromDiscover: true,
     scene: rawScene,
     images: (rawScene as { images?: unknown[] } | null)?.images ?? [],
   };

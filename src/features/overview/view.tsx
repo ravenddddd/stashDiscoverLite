@@ -21,7 +21,7 @@ import {
 import { pageActions } from "@/features/core/context";
 import type { PerformerSource } from "@/config/performer-list";
 import { DiscoverSceneCard, type SceneItem } from "@/features/scene-card";
-import { pageState as state } from "@/features/core/state";
+import { pageState } from "@/features/core/state";
 import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 
 import type { PerformerCardOptions } from "@/ui/cards/performer-card";
@@ -105,7 +105,7 @@ function EmptyBody(props: { message?: string }): unknown {
 
 /** One dataset's load error, if any. */
 function errorOf(key: string): unknown {
-  return (state.err as Record<string, unknown>)[key];
+  return (pageState.err as Record<string, unknown>)[key];
 }
 
 /** A section's "more": a real address, and the page's own view switch. */
@@ -122,7 +122,7 @@ function moreFor(
 
 /** Clears one dataset's error and asks for a refetch. */
 function retryDataset(key: string): void {
-  (state.err as Record<string, unknown>)[key] = null;
+  (pageState.err as Record<string, unknown>)[key] = null;
   pageActions().ensureData([key]);
 }
 
@@ -134,7 +134,7 @@ function SceneModule(props: {
   view: string;
   emptyKey?: string;
 }): unknown {
-  const data = state.d[props.dataKey] as { items?: unknown[] } | undefined;
+  const data = pageState.d[props.dataKey] as { items?: unknown[] } | undefined;
   const items = (data?.items || []) as unknown as SceneItem[];
   useListItems(items);
   return (
@@ -246,7 +246,7 @@ function performerModeMore(mode: Exclude<PerformerSource, "cached">): {
 function RecentPerformers(): unknown {
   // The same `performers.list mode=local` the performers page's first tab
   // draws, at a module's height.
-  const data = state.d.localStars as PerformersListData | undefined;
+  const data = pageState.d.localStars as PerformersListData | undefined;
   const cards = React.useMemo<PerformerCardOptions[]>(() => {
     if (!data) return [];
     return data.performers.map((row) => ({
@@ -321,7 +321,7 @@ function RecentPerformers(): unknown {
 
 /** Performers who co-star with the followed ones across the cached scenes. */
 function CoStarPerformers(): unknown {
-  const data = state.d.coStars as PerformersListData | undefined;
+  const data = pageState.d.coStars as PerformersListData | undefined;
   const cards = React.useMemo<PerformerCardOptions[]>(() => {
     if (!data) return [];
     return data.performers.map((row) => ({
@@ -377,7 +377,7 @@ function CoStarPerformers(): unknown {
 
 /** The source's own trending performers, as the store ranked them. */
 function TrendingPerformers(): unknown {
-  const data = state.d.hotStars as PerformersListData | undefined;
+  const data = pageState.d.hotStars as PerformersListData | undefined;
   const cards = React.useMemo<PerformerCardOptions[]>(() => {
     if (!data) return [];
     return data.performers.map((row) => ({

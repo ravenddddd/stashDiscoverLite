@@ -24,7 +24,7 @@ let marks = new Map<string, number>();
 let loading: Promise<void> | null = null;
 
 /** Load (or reload) the decisions. Safe to call more than once. */
-export function reload(): Promise<void> {
+export function reloadDecisions(): Promise<void> {
   if (loading) return loading;
   loading = decisionsList()
     .then((rows) => {

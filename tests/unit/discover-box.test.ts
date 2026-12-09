@@ -13,7 +13,7 @@ describe("shapeBoxItem", () => {
     expect(item).toMatchObject({
       endpoint: "https://javstash.org/graphql",
       boxName: "JavStash",
-      _dp: true,
+      fromDiscover: true,
       box: { name: "JavStash", endpoint: "https://javstash.org/graphql" },
       images: [{ url: "a" }],
     });

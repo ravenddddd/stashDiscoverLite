@@ -60,7 +60,7 @@ import { pluginErrorMessage } from "@/api/plugin-op";
 import { toast } from "@/ui/toast";
 import {
   MAX_PAGE_SIZE,
-  sessionState as _state,
+  sessionState,
 } from "@/features/discover-tab/state/session";
 import { syncTabUrl } from "@/features/discover-tab/state/url";
 import {
@@ -81,36 +81,36 @@ import { tabPages, tabTarget } from "./data/sources";
  * enough because every writer bumps the same one.
  */
 export function invalidateTabLoads(): void {
-  _state.loadGeneration += 1;
+  sessionState.loadGeneration += 1;
   tabPages.reset();
 }
 
 /** Reads what the catalog has for the current entity, one page at a time. */
 export async function loadMissingScenes(): Promise<void> {
-  const performerId = _state.performerId;
+  const performerId = sessionState.performerId;
   if (!performerId) return;
-  const startType = _state.entityType;
-  const generation = ++_state.loadGeneration;
+  const startType = sessionState.entityType;
+  const generation = ++sessionState.loadGeneration;
   // The load may not write into a different entity's state: every write below
   // sits behind one of these checks.
   const stale = (): boolean =>
-    generation !== _state.loadGeneration ||
-    _state.performerId !== performerId ||
-    _state.entityType !== startType;
+    generation !== sessionState.loadGeneration ||
+    sessionState.performerId !== performerId ||
+    sessionState.entityType !== startType;
 
-  _state.loadInitiated = true;
-  _state.loadError = "";
-  _state.currentPage = 1;
-  _state.cachedMissing = [];
-  _state.searchQuery = "";
-  _state.filteredCount = 0;
-  _state.tabOwnedFailed = false;
-  _state.entityLinks = 0;
-  _state.pageLoading = false;
-  _state.refreshing = false;
-  _state.refreshFailed = false;
+  sessionState.loadInitiated = true;
+  sessionState.loadError = "";
+  sessionState.currentPage = 1;
+  sessionState.cachedMissing = [];
+  sessionState.searchQuery = "";
+  sessionState.filteredCount = 0;
+  sessionState.tabOwnedFailed = false;
+  sessionState.entityLinks = 0;
+  sessionState.pageLoading = false;
+  sessionState.refreshing = false;
+  sessionState.refreshFailed = false;
   // The pane shows Stash's loading panel until this read answers (or fails).
-  _state.viewState = "loading";
+  sessionState.viewState = "loading";
   // Everything the previous list taught the pager (its window and whether it
   // was stored whole) belongs to that list.
   tabPages.reset();
@@ -119,7 +119,9 @@ export async function loadMissingScenes(): Promise<void> {
 
   try {
     const [performer, boxes, settings] = await Promise.all([
-      (LOCAL_LOADERS[_state.entityType] ?? loadLocalPerformer)(performerId),
+      (LOCAL_LOADERS[sessionState.entityType] ?? loadLocalPerformer)(
+        performerId
+      ),
       getStashBoxes(),
       readPluginSettings(),
     ]);
@@ -131,43 +133,45 @@ export async function loadMissingScenes(): Promise<void> {
     // an address that names none is seeded from the session pick and the
     // setting, the way the Discover scenes lists open.
     const search = String(window.location.search || "");
-    _state.criteria = criteriaFromSearch(search);
+    sessionState.criteria = criteriaFromSearch(search);
     // The session pick and the setting seed only the entries the address does
     // not name; a shared link keeps its own (see `scene-criteria`). The bare
     // `c=` marker is the reader clearing the list: nothing is seeded then,
     // and the marker stays in the address so a reload stays cleared too.
-    const cleared = criteriaCleared(_state.criteria);
+    const cleared = criteriaCleared(sessionState.criteria);
     const defaults = {
       includeUpcoming: effectiveIncludeUpcoming(null, settings),
       sceneState: effectiveSceneState(null, settings),
       showOwned: effectiveShowOwned(settings),
     };
     let film = filterFromPage(
-      { criteria: _state.criteria },
+      { criteria: sessionState.criteria },
       FilmListFilterOptions
     );
     if (!cleared) {
       film = seedSceneCriteria(film, defaults);
-      _state.criteria = film.criteriaQueryParams();
+      sessionState.criteria = film.criteriaQueryParams();
     }
     // A first paint with a criterion the quick control cannot draw shows the
     // settings' default; a representable one is the list's own truth.
     const released = releasedShape(film);
     const owned = ownedShape(film);
     const state = sceneStateShape(film, defaults.sceneState, true);
-    _state.releasedOnly = released.representable
+    sessionState.releasedOnly = released.representable
       ? released.value
       : !defaults.includeUpcoming;
-    _state.releasedFrozen = !released.representable;
-    _state.includeOwned = owned.representable
+    sessionState.releasedFrozen = !released.representable;
+    sessionState.includeOwned = owned.representable
       ? owned.value
       : defaults.showOwned;
-    _state.ownedFrozen = !owned.representable;
-    _state.sceneState = state.representable ? state.value : defaults.sceneState;
-    _state.sceneStateFrozen = !state.representable;
+    sessionState.ownedFrozen = !owned.representable;
+    sessionState.sceneState = state.representable
+      ? state.value
+      : defaults.sceneState;
+    sessionState.sceneStateFrozen = !state.representable;
     // The address carries the criteria once they are seeded; a reload or a
     // shared link then opens the same list.
-    if (_state.tabActive) syncTabUrl();
+    if (sessionState.tabActive) syncTabUrl();
     // The sort is this page's own: the address names it, or the list opens at
     // date-descending. `hot` belongs to the Discover ranking, not the tab.
     const sortFromAddress = sortFromSearch(search);
@@ -175,17 +179,17 @@ export async function loadMissingScenes(): Promise<void> {
       sortFromAddress && sortFromAddress.key !== "hot"
         ? sortFromAddress
         : DATE_DESC;
-    _state.sortKey = tabSort.key;
-    _state.sortDir = tabSort.dir === "asc" ? "ASC" : "DESC";
-    _state.sortSeed = tabSort.seed ?? 0;
+    sessionState.sortKey = tabSort.key;
+    sessionState.sortDir = tabSort.dir === "asc" ? "ASC" : "DESC";
+    sessionState.sortSeed = tabSort.seed ?? 0;
     // The search is this page's own as well: the address names it, or the tab
     // opens with an empty query.
-    _state.searchQuery = searchFromSearch(search) ?? "";
+    sessionState.searchQuery = searchFromSearch(search) ?? "";
 
     if (!performer) {
       throw new Error(
         t("sdl.entities.error.notFound", {
-          entity: tn(_state.entityType),
+          entity: tn(sessionState.entityType),
         })
       );
     }
@@ -194,12 +198,12 @@ export async function loadMissingScenes(): Promise<void> {
     // The entity's own links, before the settings have a say: zero is "this
     // page cannot be asked", while links that no enabled source matches is a
     // different answer, and the pane words them differently.
-    _state.entityLinks = Object.keys(stashIdMap).length;
+    sessionState.entityLinks = Object.keys(stashIdMap).length;
     selectQueryBoxes(boxes, settings, stashIdMap);
     if (!tabTarget()) {
       // Nothing on an enabled source carries this entity: the tab is the empty
       // grid the renderer draws for any list with no rows.
-      _state.viewState = "";
+      sessionState.viewState = "";
       requestTabRepaint();
       return;
     }
@@ -220,9 +224,9 @@ export async function loadMissingScenes(): Promise<void> {
       },
     });
     if (stale()) return;
-    if (_state.cachedMissing.length > 0) {
-      _state.viewState = "content";
-      _state.refreshing = true;
+    if (sessionState.cachedMissing.length > 0) {
+      sessionState.viewState = "content";
+      sessionState.refreshing = true;
       requestTabRepaint();
     }
 
@@ -236,12 +240,12 @@ export async function loadMissingScenes(): Promise<void> {
       },
     });
     if (stale()) return;
-    _state.refreshing = false;
-    _state.refreshFailed = false;
+    sessionState.refreshing = false;
+    sessionState.refreshFailed = false;
 
     const answered = tabPages.currentWindow;
-    _state.viewState =
-      (answered?.reach ?? 0) === 0 && _state.cachedMissing.length === 0
+    sessionState.viewState =
+      (answered?.reach ?? 0) === 0 && sessionState.cachedMissing.length === 0
         ? "empty"
         : "content";
     requestTabRepaint();
@@ -251,12 +255,15 @@ export async function loadMissingScenes(): Promise<void> {
   } catch (error) {
     if (stale()) return;
     console.error("[SDL] catalog read failed:", error);
-    _state.refreshing = false;
-    if (_state.viewState === "content" && _state.cachedMissing.length > 0) {
+    sessionState.refreshing = false;
+    if (
+      sessionState.viewState === "content" &&
+      sessionState.cachedMissing.length > 0
+    ) {
       // The rows on screen survive a failed refresh: the status line says so
       // and offers the retry, while the reason goes to the toast. Setting
       // `loadError` here would take the grid away for the error panel.
-      _state.refreshFailed = true;
+      sessionState.refreshFailed = true;
       toast(
         t("sdl.general.failed", {
           subject: t("sdl.general.refresh"),
@@ -265,8 +272,9 @@ export async function loadMissingScenes(): Promise<void> {
         { variant: "danger" }
       );
     } else {
-      _state.loadError = (error as Error | null)?.message ?? String(error);
-      _state.viewState = "fatal";
+      sessionState.loadError =
+        (error as Error | null)?.message ?? String(error);
+      sessionState.viewState = "fatal";
     }
     requestTabRepaint();
   }
@@ -279,13 +287,16 @@ export async function loadMissingScenes(): Promise<void> {
  * takes the ordinary path.
  */
 export async function refreshTab(): Promise<void> {
-  if (_state.viewState !== "content" || _state.cachedMissing.length === 0) {
+  if (
+    sessionState.viewState !== "content" ||
+    sessionState.cachedMissing.length === 0
+  ) {
     await loadMissingScenes();
     return;
   }
-  _state.loadGeneration += 1;
-  _state.refreshing = true;
-  _state.refreshFailed = false;
+  sessionState.loadGeneration += 1;
+  sessionState.refreshing = true;
+  sessionState.refreshFailed = false;
   requestTabRepaint();
   try {
     // A stored turn may answer this read; the rows stay either way, and the
@@ -294,7 +305,7 @@ export async function refreshTab(): Promise<void> {
       force: false,
       quiet: true,
       error: (failure) => {
-        _state.refreshFailed = true;
+        sessionState.refreshFailed = true;
         toast(
           t("sdl.general.failed", {
             subject: t("sdl.general.refresh"),
@@ -305,7 +316,7 @@ export async function refreshTab(): Promise<void> {
       },
     });
   } finally {
-    _state.refreshing = false;
+    sessionState.refreshing = false;
     requestTabRepaint();
   }
 }
@@ -335,21 +346,21 @@ function selectQueryBoxes(
     ids.map((stash_id) => ({ endpoint, stash_id }))
   );
   const candidates = entitySources(links, boxes, settings, boxNameForEndpoint);
-  _state.sourceOptions = candidates;
+  sessionState.sourceOptions = candidates;
   const chosen = pickEntitySource(
     candidates,
-    _state.pageEndpoint,
+    sessionState.pageEndpoint,
     sessionSource()
   );
-  _state.sourceEndpoint = chosen?.endpoint ?? "";
+  sessionState.sourceEndpoint = chosen?.endpoint ?? "";
 
   // One source per tab (v20: a row belongs to one source).
-  _state.queryBoxes = chosen
+  sessionState.queryBoxes = chosen
     ? boxes.filter((box) => box.endpoint === chosen.endpoint).slice(0, 1)
     : [];
   const boxStashIds: Record<string, string[]> = {};
   if (chosen) boxStashIds[chosen.endpoint] = chosen.boxIds;
-  _state.boxStashIds = boxStashIds;
+  sessionState.boxStashIds = boxStashIds;
 }
 
 /**
@@ -389,11 +400,13 @@ export async function applyPendingPage(): Promise<void> {
 export async function setSource(endpoint: string): Promise<void> {
   const wanted = String(endpoint ?? "").trim();
   if (!wanted) return;
-  if (!_state.sourceOptions.some((option) => option.endpoint === wanted)) {
+  if (
+    !sessionState.sourceOptions.some((option) => option.endpoint === wanted)
+  ) {
     return;
   }
-  if (_state.pageEndpoint === wanted) return;
-  _state.pageEndpoint = wanted;
+  if (sessionState.pageEndpoint === wanted) return;
+  sessionState.pageEndpoint = wanted;
   syncTabUrl();
   await loadMissingScenes();
 }
@@ -413,7 +426,7 @@ async function reloadFirstPage(): Promise<void> {
 
 /** Change the page size, returning to the first page. */
 export async function changePerPage(newPerPage: number): Promise<void> {
-  _state.perPage = Math.min(
+  sessionState.perPage = Math.min(
     Math.max(1, Math.trunc(newPerPage) || 1),
     MAX_PAGE_SIZE
   );
@@ -432,39 +445,43 @@ export async function changePerPage(newPerPage: number): Promise<void> {
 export function seedSceneCriteriaFromSession(): void {
   // A list the reader cleared keeps its empty criteria: seeding here would
   // put the session pick and the saved answers back over the bare `c=`.
-  if (criteriaCleared(_state.criteria)) return;
+  if (criteriaCleared(sessionState.criteria)) return;
   const model = seedSceneCriteria(
-    filterFromPage({ criteria: _state.criteria }, FilmListFilterOptions),
+    filterFromPage({ criteria: sessionState.criteria }, FilmListFilterOptions),
     {
-      includeUpcoming: !_state.releasedOnly,
-      sceneState: _state.sceneState,
-      showOwned: _state.includeOwned,
+      includeUpcoming: !sessionState.releasedOnly,
+      sceneState: sessionState.sceneState,
+      showOwned: sessionState.includeOwned,
     }
   );
-  _state.criteria = model.criteriaQueryParams();
+  sessionState.criteria = model.criteriaQueryParams();
 }
 
 /** The toolbar's three choices, read back off the address's criteria. */
 export function syncSceneStateFromCriteria(): void {
   const film = filterFromPage(
-    { criteria: _state.criteria },
+    { criteria: sessionState.criteria },
     FilmListFilterOptions
   );
   // A deep link that names no criteria is a fresh list: the saved defaults
   // answer. Only an address with criteria (or the cleared marker) is the
   // reader's own, and there an absent entry is the widest answer.
-  const seeded = criteriaSeeded(_state.criteria);
+  const seeded = criteriaSeeded(sessionState.criteria);
   // A shape the control cannot draw keeps the last value it drew (the state
   // field) and only marks itself frozen; a drawable one replaces it.
   const released = releasedShape(film);
   const owned = ownedShape(film);
-  const state = sceneStateShape(film, _state.sceneState ?? "normal", seeded);
-  if (released.representable) _state.releasedOnly = released.value;
-  _state.releasedFrozen = !released.representable;
-  if (owned.representable) _state.includeOwned = owned.value;
-  _state.ownedFrozen = !owned.representable;
-  if (state.representable) _state.sceneState = state.value;
-  _state.sceneStateFrozen = !state.representable;
+  const state = sceneStateShape(
+    film,
+    sessionState.sceneState ?? "normal",
+    seeded
+  );
+  if (released.representable) sessionState.releasedOnly = released.value;
+  sessionState.releasedFrozen = !released.representable;
+  if (owned.representable) sessionState.includeOwned = owned.value;
+  sessionState.ownedFrozen = !owned.representable;
+  if (state.representable) sessionState.sceneState = state.value;
+  sessionState.sceneStateFrozen = !state.representable;
 }
 
 /** Rewrite the list's window/state/cache criteria, keeping the dialog's. */
@@ -472,11 +489,11 @@ function writeSceneCriteria(
   mutate: (model: ListFilterModel) => ListFilterModel
 ): void {
   let model = filterFromPage(
-    { criteria: _state.criteria },
+    { criteria: sessionState.criteria },
     FilmListFilterOptions
   );
   model = mutate(model);
-  _state.criteria = model.criteriaQueryParams();
+  sessionState.criteria = model.criteriaQueryParams();
 }
 
 /**
@@ -488,10 +505,10 @@ function writeSceneCriteria(
 export async function setIncludeOwned(value: boolean): Promise<void> {
   // A frozen switch shows a remembered value; pressing it writes that value
   // even when the scalar already matches, which repairs the criterion.
-  if (!_state.ownedFrozen && _state.includeOwned === value) return;
-  _state.ownedFrozen = false;
+  if (!sessionState.ownedFrozen && sessionState.includeOwned === value) return;
+  sessionState.ownedFrozen = false;
   writeSceneCriteria((model) => setLibraryIncludeOwned(model, value));
-  _state.includeOwned = value;
+  sessionState.includeOwned = value;
   await reloadFirstPage();
 }
 
@@ -505,9 +522,10 @@ export async function setIncludeOwned(value: boolean): Promise<void> {
 export async function setReleasedOnly(value: boolean): Promise<void> {
   // A frozen switch shows a remembered value; pressing it writes that value
   // even when the scalar already matches, which repairs the criterion.
-  if (!_state.releasedFrozen && _state.releasedOnly === value) return;
-  _state.releasedFrozen = false;
-  _state.releasedOnly = value;
+  if (!sessionState.releasedFrozen && sessionState.releasedOnly === value)
+    return;
+  sessionState.releasedFrozen = false;
+  sessionState.releasedOnly = value;
   writeSceneCriteria((model) =>
     setReleasedValues(model, value ? ["released"] : [])
   );
@@ -523,12 +541,13 @@ export async function setReleasedOnly(value: boolean): Promise<void> {
  */
 export async function setSort(key: SortKey, dir: SortDir): Promise<void> {
   const upper: "ASC" | "DESC" = dir === "asc" ? "ASC" : "DESC";
-  const sameChoice = _state.sortKey === key && _state.sortDir === upper;
+  const sameChoice =
+    sessionState.sortKey === key && sessionState.sortDir === upper;
   // Picking random again draws a new seed — that is the reshuffle.
   if (sameChoice && key !== "random") return;
-  _state.sortKey = key;
-  _state.sortDir = upper;
-  _state.sortSeed = key === "random" ? randomSeed() : 0;
+  sessionState.sortKey = key;
+  sessionState.sortDir = upper;
+  sessionState.sortSeed = key === "random" ? randomSeed() : 0;
   await reloadFirstPage();
 }
 
@@ -547,8 +566,8 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
   // A list the reader clears stays cleared: the bare `c=` marker says so in
   // the address (through a reload), so the read answers without a window, a
   // state or a library half instead of seeding the settings back.
-  _state.criteria = page.criteria.length ? page.criteria : [""];
-  _state.searchQuery = page.search;
+  sessionState.criteria = page.criteria.length ? page.criteria : [""];
+  sessionState.searchQuery = page.search;
   // The toolbar draws the three choices back off the criteria; a shape the
   // quick control cannot draw keeps its previous value (see the sync).
   syncSceneStateFromCriteria();
@@ -564,7 +583,7 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
  * paged list re-read at the page it is on.
  */
 export async function confirmTabHeadOnShow(): Promise<void> {
-  if (!_state.performerId) return;
+  if (!sessionState.performerId) return;
   try {
     const refreshed = await tabPages.confirmHead();
     if (!refreshed) return;
@@ -594,7 +613,7 @@ export async function scanEntity(): Promise<void> {
   const subject = t("sdl.discoverTab.scan.full");
   try {
     const jobId = await runPluginTask("Scan", {
-      scope: scanScope(endpoint, _state.entityType, stashIds),
+      scope: scanScope(endpoint, sessionState.entityType, stashIds),
     });
     if (!jobId) {
       toast(
@@ -645,7 +664,7 @@ export async function scanLatest(): Promise<void> {
     );
     const result = await catalogLatest({
       endpoint: found.box.endpoint,
-      stream: entityStream(_state.entityType, found.stashIds),
+      stream: entityStream(sessionState.entityType, found.stashIds),
     });
     if (!result?.ok) {
       toast(t("sdl.discoverTab.scan.locked"));
@@ -675,11 +694,12 @@ export async function scanLatest(): Promise<void> {
 export async function setSceneState(next: SceneStateFilter): Promise<void> {
   // A frozen button shows a remembered state; pressing it writes that state
   // even when the scalar already matches, which repairs the criterion.
-  if (!_state.sceneStateFrozen && _state.sceneState === next) return;
-  _state.sceneStateFrozen = false;
+  if (!sessionState.sceneStateFrozen && sessionState.sceneState === next)
+    return;
+  sessionState.sceneStateFrozen = false;
   // An explicit page value, even when it happens to equal the session pick or
   // the default: the address is the layer the click belongs to.
-  _state.sceneState = next;
+  sessionState.sceneState = next;
   writeSceneCriteria((model) => setSceneStateValues(model, [next]));
   await reloadFirstPage();
 }
@@ -688,8 +708,8 @@ export async function setSceneState(next: SceneStateFilter): Promise<void> {
 export async function retryLoad(): Promise<void> {
   // A page turn that failed retries that page; only a failure on page 1 (or
   // a fresh tab) restarts the list.
-  if (_state.loadError && _state.currentPage > 1) {
-    _state.loadError = "";
+  if (sessionState.loadError && sessionState.currentPage > 1) {
+    sessionState.loadError = "";
     await tabPages.refresh({ force: false });
     return;
   }
@@ -705,13 +725,13 @@ export async function retryLoad(): Promise<void> {
  */
 export async function setSearchQuery(query: string): Promise<void> {
   const next = String(query ?? "").trim();
-  if (_state.searchQuery === next) return;
-  _state.searchQuery = next;
+  if (sessionState.searchQuery === next) return;
+  sessionState.searchQuery = next;
   await reloadFirstPage();
 }
 
 /** Card size is a reading preference; it never re-queries. */
 export function setZoom(zoom: number): void {
-  _state.zoom = zoom;
+  sessionState.zoom = zoom;
   requestTabRepaint();
 }

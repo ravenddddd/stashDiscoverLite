@@ -6,4 +6,3 @@
  * draws and nothing else.
  */
 export { type SceneFilterKit, useSceneFilter } from "./scenes/filter";
-export { usePerformerFilter } from "./performers/filter";

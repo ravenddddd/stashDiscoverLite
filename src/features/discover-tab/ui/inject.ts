@@ -17,7 +17,7 @@ import {
 } from "@/features/discover-tab/controller";
 import {
   type EntityType,
-  sessionState as _state,
+  sessionState,
   useTabStore,
 } from "@/features/discover-tab/state/session";
 import { missingTotal, tabPages } from "@/features/discover-tab/data/sources";
@@ -82,10 +82,11 @@ useTabStore.subscribe(() => paintTabCount(missingTotal()));
  */
 function scheduleCountLoad(performerId: string): void {
   if (countTimer) clearTimeout(countTimer);
-  if (_state.loadInitiated) return;
+  if (sessionState.loadInitiated) return;
   countTimer = setTimeout(() => {
     countTimer = null;
-    if (_state.performerId !== performerId || _state.loadInitiated) return;
+    if (sessionState.performerId !== performerId || sessionState.loadInitiated)
+      return;
     void loadMissingScenes();
   }, 800);
 }
@@ -152,15 +153,15 @@ export function resetTabInjection(): void {
   // Page-layer values: the next entity's tab starts from the defaults. The
   // toolbar's source switch is page state too (the address carries it), and
   // the criteria are the list's whole filter.
-  _state.pageEndpoint = null;
-  _state.criteria = [];
-  _state.sceneState = "normal";
-  _state.sceneStateFrozen = false;
-  _state.releasedOnly = true;
-  _state.releasedFrozen = false;
+  sessionState.pageEndpoint = null;
+  sessionState.criteria = [];
+  sessionState.sceneState = "normal";
+  sessionState.sceneStateFrozen = false;
+  sessionState.releasedOnly = true;
+  sessionState.releasedFrozen = false;
   // The cache-only switch is page-layer too, through the criteria.
-  _state.includeOwned = false;
-  _state.ownedFrozen = false;
+  sessionState.includeOwned = false;
+  sessionState.ownedFrozen = false;
   // The old number belongs to the entity we are leaving; the next page shows
   // its own only once the read answers (the injection paints nothing until
   // then). Cleared here rather than left on screen for the new page.
@@ -202,7 +203,7 @@ export function ensureTabInjected(): void {
   // Only now is this page's type the session's type: the guard above compares
   // against the type the tab was injected for, and Stash's ids are per-table
   // (a performer 5 and a studio 5 are different entities).
-  _state.entityType = entityType;
+  sessionState.entityType = entityType;
 
   document.querySelector(".sdl-tab")?.remove();
   const oldPane = document.querySelector(".sdl-tab-pane");
@@ -216,7 +217,7 @@ export function ensureTabInjected(): void {
   const tabLink = document.createElement("a");
   tabLink.className = "nav-link sdl-nav-link";
   tabLink.href = discoverUrl(
-    discoverPathBase(_state.entityType, _state.performerId),
+    discoverPathBase(sessionState.entityType, sessionState.performerId),
     true
   );
   tabLink.setAttribute("role", "tab");
@@ -259,7 +260,7 @@ export function ensureTabInjected(): void {
   tabInjected = true;
   tabPerformerId = performerId;
   tabEntityType = entityType;
-  _state.performerId = performerId;
+  sessionState.performerId = performerId;
 
   scheduleCountLoad(performerId);
 
@@ -296,11 +297,11 @@ export function ensureTabInjected(): void {
   } else if (
     tabIntent &&
     tabIntent.id === performerId &&
-    tabIntent.kind === _state.entityType
+    tabIntent.kind === sessionState.entityType
   ) {
     const wanted = tabIntent.page;
-    _state.pageEndpoint = tabIntent.endpoint;
-    _state.criteria = tabIntent.criteria;
+    sessionState.pageEndpoint = tabIntent.endpoint;
+    sessionState.criteria = tabIntent.criteria;
     // The display scalars are read back off the captured filter before the
     // seeder runs: activation fills only what the intent does not name, so a
     // shared window/state/cache survives instead of being reset to defaults.
@@ -318,16 +319,25 @@ export function ensureTabInjected(): void {
  */
 function syncDiscoverUrl(on: boolean): void {
   if (on) {
-    const base = discoverPathBase(_state.entityType, _state.performerId);
+    const base = discoverPathBase(
+      sessionState.entityType,
+      sessionState.performerId
+    );
     if (!base) return;
     // A page the address asked for stays in the address until it is applied.
-    const page = Math.max(tabPages.requestedPage() ?? 1, _state.currentPage);
+    const page = Math.max(
+      tabPages.requestedPage() ?? 1,
+      sessionState.currentPage
+    );
     // The list's criteria (the dialog's, the window, the state and the cache
     // scope) ride along in the address.
     replaceUrlSilently(
       withCriteriaParams(
-        withEndpointParam(discoverPageUrl(base, page), _state.pageEndpoint),
-        _state.criteria
+        withEndpointParam(
+          discoverPageUrl(base, page),
+          sessionState.pageEndpoint
+        ),
+        sessionState.criteria
       )
     );
     return;
@@ -372,7 +382,7 @@ export function activateTab(): void {
   tabLink.setAttribute("aria-selected", "true");
   pane.classList.add("active", "show");
   pane.style.display = "";
-  _state.tabActive = true;
+  sessionState.tabActive = true;
 
   // The address may carry the list's criteria (a reload or a deep link);
   // read them only when the address still names the tab. Stash's redirect
@@ -380,8 +390,8 @@ export function activateTab(): void {
   // instead (see tabIntent below).
   const liveSearch = String(window.location.search || "");
   if (discoverTabRequested(liveSearch)) {
-    _state.pageEndpoint = endpointFromUrlSearch(liveSearch);
-    _state.criteria = criteriaFromSearch(liveSearch);
+    sessionState.pageEndpoint = endpointFromUrlSearch(liveSearch);
+    sessionState.criteria = criteriaFromSearch(liveSearch);
     syncSceneStateFromCriteria();
   }
 
@@ -397,7 +407,7 @@ export function activateTab(): void {
 
   // Load once per entity: error/empty panels carry their own retry, and
   // re-scanning on every tab click would repeat the same query.
-  if (!_state.loadInitiated) {
+  if (!sessionState.loadInitiated) {
     void loadMissingScenes();
   } else if (tabPages.requestedPage() !== null) {
     void applyPendingPage();
@@ -409,10 +419,10 @@ export function activateTab(): void {
 }
 
 export function deactivateTab(): void {
-  _state.tabActive = false;
+  sessionState.tabActive = false;
   // The page layer belongs to the address this tab owns; leaving drops it
   // with the parameter (see syncDiscoverUrl).
-  _state.pageEndpoint = null;
+  sessionState.pageEndpoint = null;
   syncDiscoverUrl(false);
   const tabLink = document.querySelector(".sdl-nav-link");
   const pane = document.querySelector<HTMLElement>(".sdl-tab-pane");

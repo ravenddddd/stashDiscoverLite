@@ -21,7 +21,6 @@ import { SearchAction, useIndexerAvailability } from "./search-action";
 import { WhisparrAction } from "./whisparr-action";
 
 export { setSceneActionHandlers } from "./handlers";
-export type { SceneActionHandlers } from "./handlers";
 
 export function SceneActions(): unknown {
   // An owned scene is a library fact: the acquisition half of the row has

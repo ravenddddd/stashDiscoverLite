@@ -16,7 +16,7 @@ import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
 import { noBoxText } from "@/lib/errors";
 import { pageActions } from "@/features/core/context";
-import { pageState as state } from "@/features/core/state";
+import { pageState } from "@/features/core/state";
 import { type StudioProfile } from "@/native/components/Studios/StudioDetailsPanel";
 import { StudioPage } from "@/native/components/Studios/StudioPage";
 import { StatePanel } from "@/ui/scene-list/state-panel";
@@ -110,9 +110,9 @@ function fromBoxStudio(profile: {
 }
 
 export function StudioFilterView(): unknown {
-  const wantedId = state.studioId;
+  const wantedId = pageState.studioId;
   const { endpoint, ready: sourceReady } = useEntityEndpoint(
-    state.studioEndpoint
+    pageState.studioEndpoint
   );
 
   const [importVersion, setImportVersion] = React.useState(0);
@@ -148,7 +148,7 @@ export function StudioFilterView(): unknown {
 
   const entityState = useEntityState("studio", localId);
   const filters = usePanelFilters();
-  const activeTab = state.studioTab === "recent" ? "recent" : "scenes";
+  const activeTab = pageState.studioTab === "recent" ? "recent" : "scenes";
   // The recent tab is the subscription window's read, not a slice of the
   // works list: same entity, same filters, one `since` apart.
   const since = subscriptionSince();

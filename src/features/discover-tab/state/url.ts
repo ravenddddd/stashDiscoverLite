@@ -15,32 +15,35 @@ import {
   replaceUrlSilently,
   withEndpointParam,
 } from "@/features/discover-tab/route";
-import { sessionState as _state } from "./session";
+import { sessionState } from "./session";
 
 export function syncTabUrl(): void {
   // The tab only owns the address while it is the pane on screen. The count
   // read runs before it is opened (the badge), and rewriting the address then
   // would drag the reader off the native tab they are on.
-  if (!_state.tabActive) return;
-  const base = discoverPathBase(_state.entityType, _state.performerId);
+  if (!sessionState.tabActive) return;
+  const base = discoverPathBase(
+    sessionState.entityType,
+    sessionState.performerId
+  );
   if (!base) return;
   const target = withCriteriaParams(
     withSearchParam(
       withSortParams(
         withEndpointParam(
-          discoverPageUrl(base, _state.currentPage),
-          _state.pageEndpoint
+          discoverPageUrl(base, sessionState.currentPage),
+          sessionState.pageEndpoint
         ),
         {
-          key: _state.sortKey,
-          dir: _state.sortDir === "ASC" ? "asc" : "desc",
-          seed: _state.sortSeed,
+          key: sessionState.sortKey,
+          dir: sessionState.sortDir === "ASC" ? "asc" : "desc",
+          seed: sessionState.sortSeed,
         },
         DATE_DESC
       ),
-      _state.searchQuery
+      sessionState.searchQuery
     ),
-    _state.criteria
+    sessionState.criteria
   );
   replaceUrlSilently(target);
 }

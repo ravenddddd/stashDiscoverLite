@@ -24,7 +24,8 @@ type SceneLike = {
   endpoint?: unknown;
   box?: unknown;
   scene?: unknown;
-  _dp?: boolean;
+  /** Set by this page's items; the injected tab's items leave it out. */
+  fromDiscover?: boolean;
 };
 
 function endpointOf(item: SceneLike): string {
@@ -154,7 +155,7 @@ function toggleDecision(kind: DecisionKind, item: SceneLike): void {
       );
       return;
     }
-    pendingRepaint = item._dp ? "discover" : "tab";
+    pendingRepaint = item.fromDiscover ? "discover" : "tab";
     settleAfterDecision();
   });
 }

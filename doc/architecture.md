@@ -235,9 +235,9 @@ Stash reads, or state in a database someone already has.
 |---|---|
 | The plugin id | the manifest's file name (`stashDiscoverLite.yml`) |
 | The bundle names | `build.mjs`: `stashDiscoverLite.js`, `.css`, `.py` |
-| Operation names and payload keys | `mode`/`op` strings, `backend/main.py` `MODES`, `backend/ops/store.py` `OPS` |
+| Operation names and payload keys | `mode`/`op` strings, `backend/entry/main.py` `MODES`, `backend/ops/store.py` `OPS` |
 | The schema and its version | `backend/store/schema.py`, `data/sdl.sqlite3` |
-| Plugin setting keys | the values under `configuration.plugins[<id>]` and every reader of them (`src/config/`, `backend/settings.py`) |
+| Plugin setting keys | the values under `configuration.plugins[<id>]` and every reader of them (`src/config/`, `backend/core/settings.py`) |
 | The copies' provenance | `src/native/**` keeps its upstream header, revision and licence |
 
 ### The front end, bottom up
@@ -264,7 +264,7 @@ Scenes tab owns its own mode table (`features/scenes/modes.ts`), which the
 page's address reads for `?mode=`; the Performers tab owns its address codec
 (`features/performers/route.ts`), with the mode/sort vocabulary and defaults
 in `config/performer-list.ts` so the store can type its own fields without
-reading a feature. The tab row itself is `src/ui/tabs.tsx`, since it is only
+reading a feature. The tab row itself is `src/ui/controls/tabs.tsx`, since it is only
 Stash's Nav plus clicks. Pure `import type` statements are not
 edges — they are erased before run time — so the ledger describes what may
 run, not what the compiler sees.

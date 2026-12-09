@@ -12,7 +12,7 @@ import { readPluginSettings } from "@/config/plugin-settings";
 import { PLUGIN_VERSION } from "@/constants";
 import { IGNORE_CHANGED_EVENT } from "@/lib/events";
 import { recentCutoffDate } from "@/lib/dates";
-import { reload as reloadDecisions } from "@/stores/decisions";
+import { reloadDecisions } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
 import { configureDatasets } from "@/features/core/data/base";
@@ -49,17 +49,11 @@ import {
   switchView,
 } from "./page";
 import { viewHref } from "./address";
-
-/** The scene dialog's page edges: the registry every surface registers with. */
-export {
-  canTurnListPage as canTurnDiscoverListPage,
-  turnListPage as turnDiscoverListPage,
-} from "@/ui/scene-list/pager";
 import {
   openPerformerFilter,
   openPerformer,
 } from "@/features/entities/performer";
-import { notifyPage, pageState as _dp } from "@/features/core/state";
+import { notifyPage, pageState } from "@/features/core/state";
 
 /** The slice of React this page needs from Stash (the page reads it itself). */
 interface ReactLike {
@@ -123,16 +117,16 @@ export function installDiscoverPage(): void {
   // The settings page needs four things from this page and may not import it
   // (the architecture rules name that edge as a cycle); it calls these.
   setDiscoverBridge({
-    boxes: () => (_dp.boxes as unknown[]) ?? [],
+    boxes: () => (pageState.boxes as unknown[]) ?? [],
     setBoxes: (boxes) => {
-      _dp.boxes = boxes;
+      pageState.boxes = boxes;
       notifyPage();
     },
     reload: () => {
-      _dp.d = {};
-      _dp.err = {};
-      _dp.page = 1;
-      ensureData(viewDataKeys(_dp.view));
+      pageState.d = {};
+      pageState.err = {};
+      pageState.page = 1;
+      ensureData(viewDataKeys(pageState.view));
       notifyPage();
     },
     toast: (text, options) => toast(text as string, options),
@@ -159,9 +153,9 @@ export function installDiscoverPage(): void {
   // the ignored scenes are still in the cache and are pruned on the way out.
   window.addEventListener(IGNORE_CHANGED_EVENT, () => {
     void reloadDecisions();
-    _dp.d = {};
-    _dp.err = {};
-    ensureData(viewDataKeys(_dp.view));
+    pageState.d = {};
+    pageState.err = {};
+    ensureData(viewDataKeys(pageState.view));
     notifyPage();
   });
 

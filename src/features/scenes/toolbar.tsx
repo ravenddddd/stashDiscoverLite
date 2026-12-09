@@ -2,7 +2,7 @@ import type { SceneStateFilter } from "@/config/scene-state";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import type { QuickValue } from "@/features/filter/quick";
 import { pageActions } from "@/features/core/context";
-import { pageState as state, setPageSize } from "@/features/core/state";
+import { pageState, setPageSize } from "@/features/core/state";
 import { SceneSourceSwitch } from "@/features/core/scene-source-switch";
 import { FilteredToolbar } from "@/ui/scene-list/filtered-toolbar";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
@@ -37,14 +37,14 @@ export function SceneToolbar(props: {
   onIncludeOwned(on: boolean): void;
   onSceneState(next: SceneStateFilter): void;
 }): unknown {
-  const choice = { key: state.sortKey, dir: state.sortDir };
+  const choice = { key: pageState.sortKey, dir: pageState.sortDir };
   const setSort = (key: SortKey, dir: "asc" | "desc"): void => {
     pageActions().setSort?.(key, dir);
   };
   return (
     <FilteredToolbar
       filterButton={props.filterButton}
-      search={state.search}
+      search={pageState.search}
       onSearch={(value) => pageActions().setSearch?.(value)}
       manual={props.manual}
       onSubmit={props.onSubmit}

@@ -33,7 +33,7 @@ import {
 import {
   MAX_STREAM_PAGE_SIZE,
   pageSize,
-  pageState as state,
+  pageState,
   toNum,
 } from "@/features/core/state";
 import type { DatasetOptions } from "@/features/core/data/base";
@@ -106,14 +106,15 @@ function windowFor(key: string): {
   if (!PAGED_DATASETS.has(key)) return { page: 1 };
   // The overview's modules are native front-page rows: one carousel window of
   // 25 cards each, whatever page size the list views are set to.
-  if (state.view === "overview") {
+  if (pageState.view === "overview") {
     return { page: 1, offset: 0, limit: OVERVIEW_LIMIT };
   }
   const limit = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
   // Only the list on screen is the page the reader turned to: an overview
   // module or an entity header reads the first window, whatever page the
   // feed was left on.
-  const page = state.view === key ? Math.max(1, toNum(state.page, 1)) : 1;
+  const page =
+    pageState.view === key ? Math.max(1, toNum(pageState.page, 1)) : 1;
   return { page, offset: (page - 1) * limit, limit };
 }
 
@@ -130,12 +131,12 @@ function signatureOf(key: string): string {
   return JSON.stringify([
     window.offset,
     window.limit,
-    state.sourceEndpoint,
-    state.criteria,
-    state.search,
-    state.sortKey,
-    state.sortDir,
-    state.sortSeed,
+    pageState.sourceEndpoint,
+    pageState.criteria,
+    pageState.search,
+    pageState.sortKey,
+    pageState.sortDir,
+    pageState.sortSeed,
   ]);
 }
 
@@ -187,10 +188,10 @@ function readOptions(
     offset: limit === undefined ? undefined : Math.max(0, (page - 1) * limit),
     limit,
     // Every paged list is ordered by the store, in the page's sort.
-    sort: PAGED_DATASETS.has(key) ? state.sortKey : undefined,
-    direction: PAGED_DATASETS.has(key) ? state.sortDir : undefined,
-    seed: PAGED_DATASETS.has(key) ? state.sortSeed : undefined,
-    q: state.search || undefined,
+    sort: PAGED_DATASETS.has(key) ? pageState.sortKey : undefined,
+    direction: PAGED_DATASETS.has(key) ? pageState.sortDir : undefined,
+    seed: PAGED_DATASETS.has(key) ? pageState.sortSeed : undefined,
+    q: pageState.search || undefined,
   };
 }
 
@@ -212,12 +213,12 @@ function toastRefreshFailure(key: string, error: unknown): void {
 }
 
 function fail(key: string, failure: unknown): void {
-  state.loading[key] = false;
-  state.refreshing[key] = false;
-  state.err[key] = failure;
+  pageState.loading[key] = false;
+  pageState.refreshing[key] = false;
+  pageState.err[key] = failure;
   // The rows on screen survive a failed refresh: say why beside them instead
   // of replacing them with the error panel.
-  if (state.d[key]) toastRefreshFailure(key, failure);
+  if (pageState.d[key]) toastRefreshFailure(key, failure);
   repaint();
 }
 
@@ -238,9 +239,9 @@ function listFor(key: string): PagedList<FeedPage> {
     setPage: (page) => {
       // Only the list on screen owns the page number; an overview module or a
       // stored header reads the first window whatever page the feed is on.
-      if (state.view !== key) return;
+      if (pageState.view !== key) return;
       if (writePage) writePage(page);
-      else state.page = page;
+      else pageState.page = page;
     },
     perPage: () => windowFor(key).limit ?? MAX_STREAM_PAGE_SIZE,
     read: (page, options) => {
@@ -250,7 +251,7 @@ function listFor(key: string): PagedList<FeedPage> {
     },
     apply: (page, meta) => applyPage(key, page, meta),
     loading: (loading) => {
-      state.loading[key] = loading;
+      pageState.loading[key] = loading;
     },
     error: (failure) => fail(key, failure),
   });
@@ -263,14 +264,14 @@ function applyPage(key: string, page: FeedPage, meta: PagedApply): void {
   // An empty quick answer is not worth painting — an empty list flashing
   // before the real one is worse than the spinner. The fresh read follows.
   if (meta.quick && paintedRows(result).length === 0) return;
-  state.d[key] = result;
-  state.loading[key] = false;
+  pageState.d[key] = result;
+  pageState.loading[key] = false;
   // A quick paint keeps the shell in "refreshing" until the fresh read lands;
   // the fresh answer (or a silent entry refresh) ends it.
-  state.refreshing[key] = meta.quick && !meta.storedTurn;
-  state.err[key] = null;
+  pageState.refreshing[key] = meta.quick && !meta.storedTurn;
+  pageState.err[key] = null;
   if (key === "subscribed") {
-    state.boxes = result.boxes || [];
+    pageState.boxes = result.boxes || [];
     syncSource();
   }
   repaint();
@@ -278,25 +279,25 @@ function applyPage(key: string, page: FeedPage, meta: PagedApply): void {
 
 /** The view already has rows and the same question: refresh behind them. */
 async function background(key: string): Promise<void> {
-  state.loading[key] = false;
-  state.refreshing[key] = true;
-  state.err[key] = null;
+  pageState.loading[key] = false;
+  pageState.refreshing[key] = true;
+  pageState.err[key] = null;
   repaint();
   await listFor(key).refresh({ quiet: true, force: true });
 }
 
 /** Read in front of the reader: another question, or no rows yet. */
 async function foreground(key: string): Promise<void> {
-  state.err[key] = null;
+  pageState.err[key] = null;
   repaint();
   await listFor(key).refresh({ force: true });
 }
 
 /** The first load: the store's rows, then the fresh read, in that order. */
 async function coldPaint(key: string): Promise<void> {
-  state.loading[key] = true;
-  state.refreshing[key] = false;
-  state.err[key] = null;
+  pageState.loading[key] = true;
+  pageState.refreshing[key] = false;
+  pageState.err[key] = null;
   repaint();
   const list = listFor(key);
   // The quick paint is a local read that may fail on its own; the fresh read
@@ -329,7 +330,7 @@ export function loadDataset(
   keepRows = false
 ): Promise<void> {
   if (!DATASETS[key]) return Promise.resolve();
-  if (!state.d[key]) return force ? foreground(key) : coldPaint(key);
+  if (!pageState.d[key]) return force ? foreground(key) : coldPaint(key);
   if (force) return keepRows ? background(key) : foreground(key);
   if (!sameQuestion(key)) return foreground(key);
   return Promise.resolve();
@@ -353,7 +354,7 @@ export function restartDataset(key: string): Promise<void> {
 export function refreshDatasets(keys: string[]): void {
   for (const key of keys) {
     if (!DATASETS[key]) continue;
-    if (state.d[key]) void background(key);
+    if (pageState.d[key]) void background(key);
     else void foreground(key);
   }
 }
@@ -464,7 +465,7 @@ export function ensureData(keys: string[], force?: boolean): void {
 export function enterDatasets(keys: string[]): void {
   for (const key of keys) {
     if (!DATASETS[key]) continue;
-    if (!state.d[key]) {
+    if (!pageState.d[key]) {
       void coldPaint(key);
       continue;
     }
@@ -473,7 +474,7 @@ export function enterDatasets(keys: string[]): void {
       // and showing them under the new number is what the shell avoids by
       // blanking. The Overview modules draw no loading row over data, so the
       // changed answer drops it too rather than flashing another list's rows.
-      delete state.d[key];
+      delete pageState.d[key];
       void foreground(key);
       continue;
     }

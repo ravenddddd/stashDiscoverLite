@@ -38,7 +38,7 @@ import type { StashID } from "@/native/components/Shared/StashIdPill";
 import { React } from "@/ui/react";
 import { pageActions } from "@/features/core/context";
 import { resolveBase } from "@/features/core/data/base";
-import { pageSize, pageState as state } from "@/features/core/state";
+import { pageSize, pageState } from "@/features/core/state";
 import { EntitySourceSwitch } from "./source-switch";
 import { FilterScenes } from "./scenes";
 
@@ -151,7 +151,7 @@ export function usePanelFilters(): {
   // both ends once criteria exist; before that the session pick and the
   // setting answer, the way the scenes lists open.
   const model = filterFromPage(
-    { criteria: state.criteria },
+    { criteria: pageState.criteria },
     FilmListFilterOptions
   );
   const defaults = {
@@ -159,7 +159,7 @@ export function usePanelFilters(): {
     sceneState: effectiveSceneState(null, settings),
     showOwned: effectiveShowOwned(settings),
   };
-  const seeded = criteriaSeeded(state.criteria, window.location.search);
+  const seeded = criteriaSeeded(pageState.criteria, window.location.search);
   const read = readSceneCriteria(model, defaults, seeded);
   // The entity page's toolbar owns the window and the state; the cache scope
   // is not its control (these lists are local reads).
@@ -278,12 +278,12 @@ export function useEntityWorks(input: {
   const since = input.since ?? undefined;
   const revision = useCatalogRevision();
   const perPage = pageSize();
-  const sort = state.sortKey;
-  const direction = state.sortDir;
-  const seed = state.sortSeed || undefined;
-  const query = state.search;
-  const criteriaKey = state.criteria.join("|");
-  const wanted = active ? Math.max(1, state.page) : 1;
+  const sort = pageState.sortKey;
+  const direction = pageState.sortDir;
+  const seed = pageState.sortSeed || undefined;
+  const query = pageState.search;
+  const criteriaKey = pageState.criteria.join("|");
+  const wanted = active ? Math.max(1, pageState.page) : 1;
   // Everything the read depends on, in one string: the same inputs are the
   // same page, and a page turn re-reads only what changed.
   const key = [
@@ -351,7 +351,7 @@ export function useEntityWorks(input: {
   if (!listRef.current) {
     listRef.current = new PagedList<EntityWorksPage>({
       signature: () => inputs.current.key,
-      page: () => (inputs.current.active ? Math.max(1, state.page) : 1),
+      page: () => (inputs.current.active ? Math.max(1, pageState.page) : 1),
       setPage: (next) => pageActions().setPage?.(next),
       perPage: () => inputs.current.perPage,
       read: async (wantedPage) => {
@@ -363,10 +363,10 @@ export function useEntityWorks(input: {
         // address the seed has not reached yet answers with the toolbar
         // values; once criteria exist, an absent window is both ends.
         let model = filterFromPage(
-          { criteria: state.criteria },
+          { criteria: pageState.criteria },
           FilmListFilterOptions
         );
-        if (!criteriaSeeded(state.criteria, window.location.search)) {
+        if (!criteriaSeeded(pageState.criteria, window.location.search)) {
           model = seedEntityCriteriaModel(
             model,
             c.includeUpcoming,

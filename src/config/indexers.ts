@@ -1,7 +1,7 @@
 /**
  * The indexer providers the settings can name, as one descriptor each.
  *
- * The backend has the same table (`backend/services/indexers.py`): the id,
+ * The backend has the same table (`backend/services/indexer/`): the id,
  * the URL/key setting keys, whether the key is required, whether the provider
  * has a site list, and whether it speaks Torznab or its own API. A new
  * provider is one entry here and one module there; the settings page, the

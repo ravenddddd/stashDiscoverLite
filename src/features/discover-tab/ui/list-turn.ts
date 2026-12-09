@@ -11,17 +11,17 @@ import { flushSyncWork } from "@/ui/react";
 import { goToPage } from "../controller";
 import { missingPageCount } from "../data/sources";
 import { requestTabRepaint } from "../data/runtime";
-import { sessionState as _state } from "../state/session";
+import { sessionState } from "../state/session";
 
 export function tabListTurn(): ListTurn {
   return {
     canTurn: (next: number) =>
-      _state.tabActive && next >= 1 && next <= missingPageCount(),
+      sessionState.tabActive && next >= 1 && next <= missingPageCount(),
     turnTo: async (next: number) => {
       await goToPage(next);
       // A failed read leaves the previous page's cards on screen; opening one
       // of them again would look like the dialog refused to move.
-      if (_state.currentPage !== next || _state.loadError) {
+      if (sessionState.currentPage !== next || sessionState.loadError) {
         throw new Error("the page was not read");
       }
       // The read repainted on the way, but that paint only scheduled React:

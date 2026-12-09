@@ -43,11 +43,7 @@ import {
   sceneStateSet,
   tabPages,
 } from "../data/sources";
-import {
-  type SessionState,
-  sessionState as _state,
-  useTabStore,
-} from "../state/session";
+import { type SessionState, sessionState, useTabStore } from "../state/session";
 import { tabListTurn } from "./list-turn";
 import { SceneGrid, type TabCard } from "./scene-card";
 import { TabToolbar } from "./toolbar";
@@ -62,7 +58,7 @@ import { TabToolbar } from "./toolbar";
  * there), the plugin's settings view for a source the settings left disabled.
  */
 function SourceNotice(props: { title: string; hint: string }): unknown {
-  const unlinked = _state.entityLinks === 0;
+  const unlinked = sessionState.entityLinks === 0;
   return (
     <div className="sdl-source-hint">
       <h4>{props.title}</h4>
@@ -97,7 +93,10 @@ export function TabPane(): unknown {
   // An ignored entity has no list to show: the state is what took its scenes
   // out of every Discover list, this tab included. Drawn first, because it
   // answers "why is this empty" before any read can.
-  const entityState = useEntityState(_state.entityType, _state.performerId);
+  const entityState = useEntityState(
+    sessionState.entityType,
+    sessionState.performerId
+  );
   // The rows the current filter leaves; the grid and the dialog walk these.
   const states = sceneStateSet();
   const rows = getFilteredMissing(states);
@@ -265,10 +264,10 @@ function sourceNoticeText(state: SessionState): {
  * unscoped list rather than an empty one.
  */
 function tabScope(endpoint: string): Record<string, unknown> | undefined {
-  const stashIds = _state.boxStashIds[endpoint];
+  const stashIds = sessionState.boxStashIds[endpoint];
   if (!stashIds?.length) return undefined;
   return {
-    [`${_state.entityType}_ids`]: stashIds,
+    [`${sessionState.entityType}_ids`]: stashIds,
     missing_only: true,
   };
 }

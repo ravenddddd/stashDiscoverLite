@@ -34,7 +34,7 @@ import { pageActions } from "@/features/core/context";
 import {
   MAX_STREAM_PAGE_SIZE,
   pageSize,
-  pageState as state,
+  pageState,
   setPageSize,
 } from "@/features/core/state";
 import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
@@ -75,7 +75,7 @@ import { usePerformerFilter } from "@/features/filter/performers/filter";
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
 
 function retryDataset(key: string): void {
-  (state.err as Record<string, unknown>)[key] = null;
+  (pageState.err as Record<string, unknown>)[key] = null;
   pageActions().ensureData([key]);
 }
 
@@ -125,15 +125,15 @@ function PerformerToolbar(props: {
       sceneState={props.sceneState}
       sceneStateFrozen={props.sceneStateFrozen}
       onSceneState={(next) => props.onSceneState(next)}
-      sortBy={state.performerSort}
+      sortBy={pageState.performerSort}
       sortOptions={performerSortOptions()}
       onSortBy={(key) => {
         const next = key as PerformerSortKey;
         pageActions().setPerformerSort?.(next, defaultPerformerDir(next));
       }}
-      sortDirection={state.performerSortDir}
+      sortDirection={pageState.performerSortDir}
       onSortDirection={(dir) =>
-        pageActions().setPerformerSort?.(state.performerSort, dir)
+        pageActions().setPerformerSort?.(pageState.performerSort, dir)
       }
       onReshuffleSort={() => pageActions().reshufflePerformerSort?.()}
       perPage={props.perPage}
@@ -256,8 +256,8 @@ function cardFor(
 }
 
 export function PerformersView(): unknown {
-  const data = state.d.performers as PerformersListData | undefined;
-  const source = state.performerSource;
+  const data = pageState.d.performers as PerformersListData | undefined;
+  const source = pageState.performerSource;
 
   // The page's own mode row, in the scenes page's shape.
   const tabs = (
@@ -297,8 +297,8 @@ export function PerformersView(): unknown {
   // and the sidebar, so there is one filter with three ways into it.
   const filterModel = filterFromPage(
     {
-      criteria: state.criteria,
-      search: state.search,
+      criteria: pageState.criteria,
+      search: pageState.search,
     },
     PerformerListFilterOptions
   );
@@ -318,7 +318,7 @@ export function PerformersView(): unknown {
     trans: gender.value.trans,
     lib: library.value,
   };
-  const seeded = criteriaSeeded(state.criteria, window.location.search);
+  const seeded = criteriaSeeded(pageState.criteria, window.location.search);
   const released = useQuickValue(
     releasedShape(filterModel),
     !sceneDefaults.includeUpcoming
@@ -348,9 +348,9 @@ export function PerformersView(): unknown {
     // An address that names criteria is a visit with a filter already chosen
     // (a back step, an edited link). The page's own address sync runs after
     // this effect, so without this check the defaults would be seeded into an
-    // empty `state.criteria`, rewrite the address and reset the page to 1
+    // empty `pageState.criteria`, rewrite the address and reset the page to 1
     // before the address's own values land.
-    if (criteriaSeeded(state.criteria, window.location.search)) {
+    if (criteriaSeeded(pageState.criteria, window.location.search)) {
       defaultsSeeded.current = true;
       return;
     }
@@ -388,7 +388,7 @@ export function PerformersView(): unknown {
     );
     if (!hasLibrary) return;
     applyFilter(removeLibraryFilter(filterModel));
-  }, [source, state.criteria.join("|")]);
+  }, [source, pageState.criteria.join("|")]);
   const filterKit = usePerformerFilter({
     filter: filterModel,
     total: data?.total ?? 0,
@@ -397,7 +397,7 @@ export function PerformersView(): unknown {
   });
   const toolbar = (
     <PerformerToolbar
-      search={state.search}
+      search={pageState.search}
       perPage={perPage}
       zoom={zoom}
       releasedOnly={releasedOnly}
@@ -426,7 +426,7 @@ export function PerformersView(): unknown {
     />
   );
 
-  const errors = state.err as Record<string, unknown>;
+  const errors = pageState.err as Record<string, unknown>;
   // A filter change clears the dataset and starts a read. The shell below
   // stays mounted through it — the sidebar used to vanish for that frame,
   // which re-laid the page out and read as a flash.
@@ -444,7 +444,7 @@ export function PerformersView(): unknown {
 
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / perPage));
-  const page = Math.min(Math.max(1, state.page), totalPages);
+  const page = Math.min(Math.max(1, pageState.page), totalPages);
   const serverError = errors.performers;
 
   const changePage = (next: number): void => {
@@ -464,7 +464,7 @@ export function PerformersView(): unknown {
         perPage={perPage}
         total={total}
         rowsOnPage={cards.length}
-        loading={!data || state.loading.performers === true}
+        loading={!data || pageState.loading.performers === true}
         error={serverError ? errText(serverError) : null}
         onRetry={() => retryDataset("performers")}
         onPage={changePage}

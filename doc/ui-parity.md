@@ -1,5 +1,13 @@
 # Tab UI parity
 
+> **Historical.** This is the plan as it stood on 2026-11-06, before the
+> pieces were built. Some paths below (`src/data/native-scene.ts`,
+> `src/native/SceneCard.tsx`, `src/native/nav.ts`, `src/native/TagLink.tsx`)
+> were superseded by the React card in `src/ui/cards/` and the copied rows;
+> the live rules for `src/native` are in `doc/stashDiscoverLite/native.md`,
+> with the copy audit beside it in `native-audit.md`. Keep this for the
+> decisions, not as a map of the tree.
+
 Goal: the plugin's Discover tab should look and behave like Stash's own list
 page. The data is ours (the catalog); the layout is native's.
 

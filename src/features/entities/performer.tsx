@@ -14,7 +14,7 @@ import { React } from "@/ui/react";
 import { SourceCloud } from "@/ui/source/source-cloud";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { pageActions } from "@/features/core/context";
-import { pageState as state } from "@/features/core/state";
+import { pageState } from "@/features/core/state";
 import { loadLinkedPerformers } from "@/features/core/data/source";
 import type { SceneItemLike } from "./scenes";
 import { StatePanel } from "@/ui/scene-list/state-panel";
@@ -69,7 +69,9 @@ interface PerformerGroup {
 /** Open one performer's page (the filter view) from a card. */
 export function openPerformer(payload: PerformerTarget): void {
   // A card from another source still opens its own source's page.
-  state.performerEndpoint = payload.endpoint ? String(payload.endpoint) : null;
+  pageState.performerEndpoint = payload.endpoint
+    ? String(payload.endpoint)
+    : null;
   // Co-star and trending cards say nothing about new releases: the page
   // opens on the full list and the reader can pick the recent tab.
   openPerformerFilterGroup(
@@ -110,12 +112,12 @@ export function openPerformerFilter(
 }
 
 function openPerformerFilterGroup(group: unknown, tab: string | null): void {
-  state.performerGroup = group;
+  pageState.performerGroup = group;
   // A card from the overview's store rows names its source; a card that does
   // not still has the page's own endpoint (or the address's).
   const endpoint = (group as PerformerGroup | null)?.endpoint;
-  if (endpoint) state.performerEndpoint = String(endpoint);
-  state.performerTab = tab;
+  if (endpoint) pageState.performerEndpoint = String(endpoint);
+  pageState.performerTab = tab;
   pageActions().switchView("performerFilter");
 }
 
@@ -139,11 +141,11 @@ function groupFromRow(row: PerformerListRow, stashId: string): PerformerGroup {
 }
 
 export function PerformerFilterView(): unknown {
-  const group = state.performerGroup as PerformerGroup | null;
+  const group = pageState.performerGroup as PerformerGroup | null;
   const { endpoint, ready: sourceReady } = useEntityEndpoint(
-    state.performerEndpoint
+    pageState.performerEndpoint
   );
-  const wantedId = state.performerId;
+  const wantedId = pageState.performerId;
   const performer = group?.performer;
   const [importVersion, setImportVersion] = React.useState(0);
   const performerStashId = String(performer?.stashId ?? "");
@@ -170,8 +172,8 @@ export function PerformerFilterView(): unknown {
     loadLocal: async (target, id) => {
       // A card carries the local id when it already knows it; resolve the
       // link only for a direct link or a card that was drawn source-only.
-      const known = (state.performerGroup as PerformerGroup | null)?.performer
-        ?.localId;
+      const known = (pageState.performerGroup as PerformerGroup | null)
+        ?.performer?.localId;
       let localId = known || "";
       if (!localId) {
         const linked = await loadLinkedPerformers([target]);
@@ -218,7 +220,7 @@ export function PerformerFilterView(): unknown {
         .then((linked) => {
           if (!live) return;
           const local = linked.find((entry) => entry.stashId === wantedId);
-          state.performerGroup = {
+          pageState.performerGroup = {
             performer: {
               stashId: wantedId,
               localId: local?.localId ?? "",
@@ -235,7 +237,7 @@ export function PerformerFilterView(): unknown {
       .then((row) => {
         if (!live) return;
         if (!row) return linkedGroup();
-        state.performerGroup = groupFromRow(row, wantedId);
+        pageState.performerGroup = groupFromRow(row, wantedId);
         pageActions().render();
       })
       .catch(() => {
@@ -258,9 +260,9 @@ export function PerformerFilterView(): unknown {
   const entityState = useEntityState("performer", localId ?? null);
   const filters = usePanelFilters();
   const activeTab =
-    state.performerTab === "recent"
+    pageState.performerTab === "recent"
       ? "recent"
-      : state.performerTab === "costars"
+      : pageState.performerTab === "costars"
         ? "costars"
         : "scenes";
   // The recent tab is the subscription window's read, not a slice of the
