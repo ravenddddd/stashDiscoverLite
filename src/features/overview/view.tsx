@@ -29,7 +29,6 @@ import { useListItems } from "@/ui/scene-list/pager";
 import { CardCarousel, PerformerCarousel } from "./carousel";
 import { errText } from "@/lib/errors";
 import { StatePanel } from "@/ui/scene-list/state";
-import { subLatest } from "@/ui/sub-latest";
 
 function Section(props: {
   mod: string;
@@ -278,7 +277,9 @@ function RecentPerformers(): unknown {
         gender: row.gender,
         birthDate: row.birthDate,
         country: row.country,
-        sub: subLatest(row.newest || ""),
+        sub: t("sdl.performers.card.popover.newest", {
+          date: row.newest || "—",
+        }),
         badge: t("sdl.performers.card.ribbon.new", { n: row.sceneCount }),
         badgeTone: "new",
         // The count is the new works, and it opens the page that lists them

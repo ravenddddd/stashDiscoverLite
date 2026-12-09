@@ -49,7 +49,6 @@ import {
   criteriaSeeded,
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
-import { subLatest } from "@/ui/sub-latest";
 import type { PerformersListData } from "./data";
 import {
   PerformerListFilterOptions,
@@ -172,7 +171,9 @@ function cardFor(
   if (mode === "local") {
     return {
       ...base,
-      sub: subLatest(row.newest || ""),
+      sub: t("sdl.performers.card.popover.newest", {
+        date: row.newest || "—",
+      }),
       badge: t("sdl.performers.card.ribbon.new", { n: row.sceneCount }),
       badgeTone: "new",
       // On this card the number is the new works: the page it opens lists
