@@ -8,7 +8,7 @@
  * here, so the released/scene filters, the works read and the tab wiring are
  * written once.
  */
-import { SCENE_SAVED_EVENT } from "@/constants";
+import { IGNORE_CHANGED_EVENT } from "@/lib/events";
 import { PagedList } from "@/data/paged-list";
 import type { EntityWorksPage } from "@/data/entity-works";
 import { storedSceneWindow } from "@/data/scene-window";
@@ -187,21 +187,16 @@ interface EntityWorksRead {
  * A counter bumped when the rows a page holds in component state go stale.
  *
  * The dataset lists reload through the page's own listener; the entity pages
- * read their works once per filter, so an ignore (or an imported scene,
- * which takes one out of "missing") has to re-run that read. The tab pages
- * repaint from their in-hand rows; this is the same signal for the React
- * lists.
+ * read their works once per filter, so an ignore — one that takes the scene
+ * out of "missing" — has to re-run that read. The tab pages repaint from
+ * their in-hand rows; this is the same signal for the React lists.
  */
 function useCatalogRevision(): number {
   const [revision, setRevision] = React.useState(0);
   React.useEffect(() => {
     const bump = () => setRevision((value) => value + 1);
-    window.addEventListener("sdl:ignore-changed", bump);
-    window.addEventListener(SCENE_SAVED_EVENT, bump);
-    return () => {
-      window.removeEventListener("sdl:ignore-changed", bump);
-      window.removeEventListener(SCENE_SAVED_EVENT, bump);
-    };
+    window.addEventListener(IGNORE_CHANGED_EVENT, bump);
+    return () => window.removeEventListener(IGNORE_CHANGED_EVENT, bump);
   }, []);
   return revision;
 }
@@ -491,7 +486,7 @@ export function useEntityProfile<
   React.useEffect(() => {
     if (!endpoint || !wantedId) return;
     let live = true;
-    setForKey(`${endpoint} ${wantedId}`);
+    setForKey(`${endpoint}\u0000${wantedId}`);
     setProfile(undefined);
     setSourceOnly(false);
     setLocalId(null);
@@ -542,7 +537,7 @@ export function useEntityProfile<
     };
   }, [endpoint, wantedId, version]);
 
-  const current = `${endpoint} ${wantedId}`;
+  const current = `${endpoint}\u0000${wantedId}`;
   if (forKey !== current) {
     // The first paint for a new target is the card's, never the old record.
     return {

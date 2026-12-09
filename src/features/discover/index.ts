@@ -9,16 +9,14 @@
 import { callGQL } from "@/api/stash";
 import { getStashBoxes } from "@/data/source-rows";
 import { readPluginSettings } from "@/config/plugin-settings";
-import { PLUGIN_VERSION, SCENE_SAVED_EVENT } from "@/constants";
+import { PLUGIN_VERSION } from "@/constants";
+import { IGNORE_CHANGED_EVENT } from "@/lib/events";
 import { recentCutoffDate } from "@/lib/dates";
 import { reload as reloadDecisions } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
 import { configureDatasets } from "@/features/core/data/base";
-import {
-  invalidateLocalMemos,
-  loadLinkedPerformers,
-} from "@/features/core/data/source";
+import { loadLinkedPerformers } from "@/features/core/data/source";
 import { setPageActions } from "@/features/core/context";
 import {
   ensureData,
@@ -156,32 +154,15 @@ export function installDiscoverPage(): void {
     loadLinked: loadLinkedPerformers,
   });
 
-  // A scene was imported: the local memos are stale (ownedKeys changed), so
-  // the cached rows still hold it until the next buildResult filters it out.
-  window.addEventListener(SCENE_SAVED_EVENT, invalidateLocalMemos);
-
   // An ignore record changed (ignored here, undone, or restored on the
   // management page): rerun the pipeline over the cache. No new box request —
   // the ignored scenes are still in the cache and are pruned on the way out.
-  window.addEventListener("sdl:ignore-changed", () => {
+  window.addEventListener(IGNORE_CHANGED_EVENT, () => {
     void reloadDecisions();
     _dp.d = {};
     _dp.err = {};
     ensureData(viewDataKeys(_dp.view));
     notifyPage();
-  });
-
-  // After an import the local memos are stale: rebuild the subscription dataset
-  // (the cache stays; buildResult re-filters with the new ownedKeys) and mark
-  // the saved scene read.
-  let savedDebounce: ReturnType<typeof setTimeout> | undefined;
-  window.addEventListener(SCENE_SAVED_EVENT, () => {
-    clearTimeout(savedDebounce);
-    savedDebounce = setTimeout(() => {
-      if (!_dp.refs.content) return;
-      _dp.d.subscribed = null;
-      ensureData(["subscribed"]);
-    }, 400);
   });
 
   console.log("[SDL] Discover page v" + PLUGIN_VERSION + " ready");

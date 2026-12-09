@@ -9,7 +9,7 @@
  * The handlers come from the controller through the shared channel in
  * `handlers.ts`.
  */
-import { DECISION_EVENT } from "@/constants";
+import { DECISION_EVENT } from "@/lib/events";
 import { t } from "@/lib/i18n";
 import { Button, faEyeSlash, faStar, Icon } from "@/native/stash";
 import { React } from "@/ui/react";

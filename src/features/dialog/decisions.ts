@@ -12,7 +12,7 @@ import { pluginErrorMessage } from "@/api/plugin-op";
 import { afterDecision } from "@/config/modal-behavior";
 import { t } from "@/lib/i18n";
 import { closeSceneDialog, dialogNavStep } from "./controller";
-import { DECISION_EVENT } from "@/constants";
+import { DECISION_EVENT, IGNORE_CHANGED_EVENT } from "@/lib/events";
 import { clear, kindOf, set } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
 
@@ -52,7 +52,7 @@ function sceneFields(item: SceneLike): {
 /** Fire the event the Discover page listens to (it repaints on it). */
 function announce(): void {
   try {
-    window.dispatchEvent(new CustomEvent("sdl:ignore-changed"));
+    window.dispatchEvent(new CustomEvent(IGNORE_CHANGED_EVENT));
   } catch {
     /* a missing CustomEvent support is not worth failing the ignore */
   }
