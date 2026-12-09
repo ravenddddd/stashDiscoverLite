@@ -220,7 +220,8 @@ describe("resolveBase", () => {
 
   it("reads the include-unreleased switch", async () => {
     configure({
-      readPluginSettings: () => Promise.resolve({ includeUpcoming: true }),
+      readPluginSettings: () =>
+        Promise.resolve({ sceneFilter: { released: [] } }),
     });
     expect((await resolveBase()).includeUpcoming).toBe(true);
     configure();
@@ -354,7 +355,8 @@ describe("getTrendingData", () => {
 describe("getTrendingData and the released window", () => {
   it("carries the window the reader chose, like the newest list", async () => {
     configure({
-      readPluginSettings: () => Promise.resolve({ includeUpcoming: "true" }),
+      readPluginSettings: () =>
+        Promise.resolve({ sceneFilter: { released: [] } }),
     });
     catalogStream.mockResolvedValue(streamResult([]));
 
@@ -460,7 +462,8 @@ describe("getLatestData", () => {
 
   it("follows the include-unreleased setting", async () => {
     configure({
-      readPluginSettings: () => Promise.resolve({ includeUpcoming: "true" }),
+      readPluginSettings: () =>
+        Promise.resolve({ sceneFilter: { released: [] } }),
     });
     catalogStream.mockResolvedValue(streamResult([]));
     await getLatestData({});

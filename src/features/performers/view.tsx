@@ -20,11 +20,11 @@ import {
 import { performerSortOptions } from "./route";
 import type { SceneStateFilter } from "@/config/scene-state";
 import {
-  effectiveIncludeUpcoming,
-  effectiveSceneState,
-  effectiveShowOwned,
   performerFilterValues,
+  releasedOnlyOf,
   savedPerformerFilter,
+  sceneFilterValues,
+  sceneStateOf,
 } from "@/config/list-preferences";
 import type {
   PerformerFilter,
@@ -290,11 +290,7 @@ export function PerformersView(): unknown {
   const settings = usePluginSettings();
   // The saved answers a list that names no criteria opens with; the criteria
   // are the list's truth (see `scene-criteria`).
-  const sceneDefaults = {
-    includeUpcoming: effectiveIncludeUpcoming(null, settings),
-    sceneState: effectiveSceneState(null, settings),
-    showOwned: effectiveShowOwned(settings),
-  };
+  const sceneDefaults = sceneFilterValues(settings);
   // The toolbar's quick buttons read and write the same criteria as the dialog
   // and the sidebar, so there is one filter with three ways into it.
   const filterModel = filterFromPage(
@@ -321,13 +317,14 @@ export function PerformersView(): unknown {
     lib: library.value,
   };
   const seeded = criteriaSeeded(pageState.criteria, window.location.search);
+  const stateDefault = sceneStateOf(sceneDefaults.states) ?? "normal";
   const released = useQuickValue(
     releasedShape(filterModel),
-    !sceneDefaults.includeUpcoming
+    releasedOnlyOf(sceneDefaults.released)
   );
   const stateQuick = useQuickValue(
-    sceneStateShape(filterModel, sceneDefaults.sceneState, seeded),
-    sceneDefaults.sceneState
+    sceneStateShape(filterModel, stateDefault, seeded),
+    stateDefault
   );
   const releasedOnly = released.value;
   // Null: the list applies no state filter, and the toolbar then offers no

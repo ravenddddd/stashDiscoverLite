@@ -8,11 +8,7 @@
  * this one answer, so they cannot disagree about which source they read or
  * which window they are in.
  */
-import {
-  effectiveIncludeUpcoming,
-  effectiveSceneState,
-  effectiveShowOwned,
-} from "@/config/list-preferences";
+import { sceneFilterValues } from "@/config/list-preferences";
 import type { SceneStateFilter } from "@/config/scene-state";
 import { searchNeedsCache } from "@/config/search";
 import { sortNeedsCache } from "@/config/sort";
@@ -138,11 +134,7 @@ export function resolveBase(): Promise<DiscoverBase> {
     // the settings answer this read, so it is not a slice of the wrong one.
     // A list that names them — including one the reader cleared — keeps its
     // own answers (see `scene-criteria`).
-    const defaults = {
-      includeUpcoming: effectiveIncludeUpcoming(null, yml),
-      sceneState: effectiveSceneState(null, yml),
-      showOwned: effectiveShowOwned(yml),
-    };
+    const defaults = sceneFilterValues(yml);
     const seeded = criteriaSeeded(pageState.criteria);
     let film = filterFromPage(
       { criteria: pageState.criteria },

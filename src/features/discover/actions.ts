@@ -23,9 +23,9 @@ import {
 import { seedEntityCriteriaValues } from "@/features/entities/criteria";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import {
-  effectiveIncludeUpcoming,
-  effectiveSceneState,
-  effectiveShowOwned,
+  releasedOnlyOf,
+  sceneFilterValues,
+  sceneStateOf,
 } from "@/config/list-preferences";
 import type { SceneStateFilter } from "@/config/scene-state";
 import {
@@ -362,8 +362,7 @@ export function setPerformerMode(mode: PerformerSource): void {
   const settings = pluginSettingsSnapshot();
   pageState.criteria = defaultPerformerCriteria(settings, {
     libraryLocked: mode === "local",
-    includeUpcoming: effectiveIncludeUpcoming(null, settings),
-    sceneState: effectiveSceneState(null, settings),
+    sceneDefaults: sceneFilterValues(settings),
   });
   pageState.performerSort = "";
   pageState.performerSortDir = "asc";
@@ -499,7 +498,8 @@ export function applySceneFilter(next: ListFilterModel): void {
  */
 export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
   const settings = pluginSettingsSnapshot();
-  const picked = includeUpcoming ?? effectiveIncludeUpcoming(null, settings);
+  const picked =
+    includeUpcoming ?? !releasedOnlyOf(sceneFilterValues(settings).released);
   let model = filterFromPage(
     { criteria: pageState.criteria },
     FilmListFilterOptions
@@ -519,7 +519,8 @@ export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
  */
 export function setSceneState(sceneState: SceneStateFilter | null): void {
   const settings = pluginSettingsSnapshot();
-  const picked = sceneState ?? effectiveSceneState(null, settings);
+  const picked =
+    sceneState ?? sceneStateOf(sceneFilterValues(settings).states) ?? "normal";
   let model = filterFromPage(
     { criteria: pageState.criteria },
     FilmListFilterOptions
@@ -553,9 +554,7 @@ export function seedEntityCriteria(): void {
   if (!settings) return;
   const next = seedEntityCriteriaValues(
     pageState.criteria,
-    effectiveIncludeUpcoming(null, settings),
-    effectiveSceneState(null, settings),
-    effectiveShowOwned(settings)
+    sceneFilterValues(settings)
   );
   if (
     next.length === pageState.criteria.length &&

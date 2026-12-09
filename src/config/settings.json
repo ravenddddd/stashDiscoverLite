@@ -31,9 +31,15 @@
     "importMetadata": { "type": "bool", "default": false },
     "importGenerate": { "type": "bool", "default": false },
     "syncEnabled": { "type": "bool", "default": true },
-    "showOwned": { "type": "bool", "default": false },
-    "includeUpcoming": { "type": "bool", "default": false },
     "performerFilter": { "type": "json", "default": { "library": ["remote"] } },
+    "sceneFilter": {
+      "type": "json",
+      "default": {
+        "released": ["released"],
+        "scene_state": ["normal"],
+        "library": ["missing"]
+      }
+    },
     "imageCacheEnabled": { "type": "bool", "default": true },
     "searchAdvanced": { "type": "json", "default": {} },
     "searchPrefs": { "type": "json", "default": {} },
@@ -50,11 +56,6 @@
       "configured": true
     },
 
-    "sceneState": {
-      "type": "enum",
-      "values": ["normal", "wanted", "ignored"],
-      "default": "normal"
-    },
     "modalAfter": {
       "type": "enum",
       "values": ["close", "stay", "next"],

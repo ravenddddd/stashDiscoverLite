@@ -28,14 +28,13 @@ import {
   SceneStateCriterionOption,
 } from "@/native/models/list-filter/scenes";
 import { CriterionModifier } from "@/native/models/list-filter/types";
-import { performerFilterValues } from "@/config/list-preferences";
-import { LIBRARY_VALUES } from "@/config/performer-filter";
 import {
-  multiValuesOf,
-  setMultiValues,
-  setReleasedValues,
-  setSceneStateValues,
-} from "../criteria";
+  performerFilterValues,
+  sceneFilterValues,
+  type SceneFilterValues,
+} from "@/config/list-preferences";
+import { LIBRARY_VALUES } from "@/config/performer-filter";
+import { multiValuesOf, setMultiValues } from "../criteria";
 import { GenderCriterionOption } from "./gender";
 import { filterToPage } from "../host";
 
@@ -138,11 +137,11 @@ export function defaultPerformerCriteria(
   settings: Record<string, unknown> | null | undefined,
   options: {
     libraryLocked?: boolean;
-    includeUpcoming?: boolean;
-    sceneState?: string;
+    sceneDefaults?: SceneFilterValues;
   } = {}
 ): string[] {
   const values = performerFilterValues(settings);
+  const sceneDefaults = options.sceneDefaults ?? sceneFilterValues(settings);
   let model = new ListFilterModel(PerformerListFilterOptions);
   // The saved values are the criteria themselves: empty is the neutral answer
   // (every gender, both halves), which is the absence of the criterion.
@@ -152,13 +151,10 @@ export function defaultPerformerCriteria(
   if (!options.libraryLocked) {
     model = setMultiValues(model, "library", values.library);
   }
-  // No release criterion means both ends of the window; released-only is
-  // written in. The scene state is always a choice, so normal is selected
-  // rather than implied by an empty criterion.
-  if (options.includeUpcoming !== true) {
-    model = setReleasedValues(model, ["released"]);
-  }
-  model = setSceneStateValues(model, [options.sceneState ?? "normal"]);
+  // The scene-set criteria are the scene filter's saved values, the same the
+  // scene lists open with.
+  model = setMultiValues(model, "released", sceneDefaults.released);
+  model = setMultiValues(model, "scene_state", sceneDefaults.states);
   return filterToPage(model).criteria;
 }
 

@@ -14,9 +14,10 @@
  */
 import { readPluginSettings } from "@/config/plugin-settings";
 import {
-  effectiveIncludeUpcoming,
-  effectiveSceneState,
-  effectiveShowOwned,
+  ownedIncludedOf,
+  releasedOnlyOf,
+  sceneFilterValues,
+  sceneStateOf,
 } from "@/config/list-preferences";
 import { listNoteText } from "@/ui/scene-list/list-note";
 import type { CatalogWindow } from "@/api/catalog";
@@ -127,11 +128,7 @@ function SceneFeedList(props: { view: string }): unknown {
   }, []);
   // The saved answers a list that names no criteria opens with. The criteria
   // are the list's truth; these only seed one (see `scene-criteria`).
-  const defaults = {
-    includeUpcoming: effectiveIncludeUpcoming(null, settings),
-    sceneState: effectiveSceneState(null, settings),
-    showOwned: effectiveShowOwned(settings),
-  };
+  const defaults = sceneFilterValues(settings);
 
   // The window and the scene state are criteria on these lists; the session
   // pick and the setting only seed a list that has none yet.
@@ -198,15 +195,19 @@ function SceneFeedList(props: { view: string }): unknown {
   );
   // The quick controls draw one value each; a criterion the dialog has in a
   // shape they cannot draw freezes them until a press writes the shown value.
+  const stateDefault = sceneStateOf(defaults.states) ?? "normal";
   const released = useQuickValue(
     releasedShape(filterModel),
-    !defaults.includeUpcoming
+    releasedOnlyOf(defaults.released)
   );
   const stateQuick = useQuickValue(
-    sceneStateShape(filterModel, defaults.sceneState, seeded),
-    defaults.sceneState
+    sceneStateShape(filterModel, stateDefault, seeded),
+    stateDefault
   );
-  const owned = useQuickValue(ownedShape(filterModel), defaults.showOwned);
+  const owned = useQuickValue(
+    ownedShape(filterModel),
+    ownedIncludedOf(defaults.library)
+  );
   // The saved preferences are the opening filter: seed a list whose address
   // names no criteria, once per mode. An address that names criteria (a back
   // step, an edited link) keeps its own, including the page it opens on; a

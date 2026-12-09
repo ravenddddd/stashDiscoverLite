@@ -13,6 +13,12 @@
  * they live here so "seeded" and "read back" cannot disagree.
  */
 import type { SceneStateFilter } from "@/config/scene-state";
+import {
+  ownedIncludedOf,
+  releasedOnlyOf,
+  sceneStateOf,
+  type SceneFilterValues,
+} from "@/config/list-preferences";
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import {
   cachedOnlyOf,
@@ -23,16 +29,6 @@ import {
   setSceneStateValues,
 } from "./criteria";
 import { criteriaFromSearch } from "./host";
-
-/** The saved answers a fresh list opens with. */
-interface SceneCriteriaDefaults {
-  /** Show pre-orders (the setting answered). */
-  includeUpcoming: boolean;
-  /** Null means the list applies no state filter (every state shows). */
-  sceneState: SceneStateFilter | null;
-  /** Include scenes the library already owns (the setting answered). */
-  showOwned: boolean;
-}
 
 /** What a list's criteria say, with the defaults answering for a fresh list. */
 interface SceneCriteriaValues {
@@ -67,21 +63,15 @@ export function criteriaSeeded(
 /** The model with every list-own criterion the criteria do not name. */
 export function seedSceneCriteria(
   model: ListFilterModel,
-  defaults: SceneCriteriaDefaults,
+  defaults: SceneFilterValues,
   options: { library?: boolean } = {}
 ): ListFilterModel {
   let next = model;
   if (criterionValuesOf(next, "released") === undefined) {
-    next = setReleasedValues(
-      next,
-      defaults.includeUpcoming ? [] : ["released"]
-    );
+    next = setReleasedValues(next, defaults.released);
   }
-  if (
-    defaults.sceneState !== null &&
-    criterionValuesOf(next, "scene_state") === undefined
-  ) {
-    next = setSceneStateValues(next, [defaults.sceneState]);
+  if (criterionValuesOf(next, "scene_state") === undefined) {
+    next = setSceneStateValues(next, defaults.states);
   }
   // The performer list carries its own "library" criterion (local/remote
   // performers), so that surface leaves this one alone.
@@ -89,7 +79,7 @@ export function seedSceneCriteria(
     options.library !== false &&
     criterionValuesOf(next, "library") === undefined
   ) {
-    next = setLibraryValues(next, defaults.showOwned ? [] : ["missing"]);
+    next = setLibraryValues(next, defaults.library);
   }
   return next;
 }
@@ -102,7 +92,7 @@ export function seedSceneCriteria(
  */
 export function readSceneCriteria(
   model: ListFilterModel,
-  defaults: SceneCriteriaDefaults,
+  defaults: SceneFilterValues,
   seeded: boolean
 ): SceneCriteriaValues {
   const released = criterionValuesOf(model, "released");
@@ -111,12 +101,12 @@ export function readSceneCriteria(
     ? released.includes("upcoming")
     : seeded
       ? true
-      : defaults.includeUpcoming;
+      : !releasedOnlyOf(defaults.released);
   const state = states?.length
     ? (states[0] as SceneStateFilter)
     : seeded
       ? null
-      : defaults.sceneState;
+      : sceneStateOf(defaults.states);
   const cache = cachedOnlyOf(model);
   const library = libraryValuesOf(model);
   // An absent library criterion is both halves once the list is its own; a
@@ -126,7 +116,7 @@ export function readSceneCriteria(
       ? !(library.length === 1 && library[0] === "missing")
       : seeded
         ? true
-        : defaults.showOwned;
+        : ownedIncludedOf(defaults.library);
   return {
     released,
     states,

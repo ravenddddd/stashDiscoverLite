@@ -7,9 +7,10 @@
  */
 import { type StashBox, getStashBoxes } from "@/data/source-rows";
 import {
-  effectiveIncludeUpcoming,
-  effectiveSceneState,
-  effectiveShowOwned,
+  ownedIncludedOf,
+  releasedOnlyOf,
+  sceneFilterValues,
+  sceneStateOf,
 } from "@/config/list-preferences";
 import type { SceneStateFilter } from "@/config/scene-state";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
@@ -139,11 +140,7 @@ export async function loadMissingScenes(): Promise<void> {
     // `c=` marker is the reader clearing the list: nothing is seeded then,
     // and the marker stays in the address so a reload stays cleared too.
     const cleared = criteriaCleared(sessionState.criteria);
-    const defaults = {
-      includeUpcoming: effectiveIncludeUpcoming(null, settings),
-      sceneState: effectiveSceneState(null, settings),
-      showOwned: effectiveShowOwned(settings),
-    };
+    const defaults = sceneFilterValues(settings);
     let film = filterFromPage(
       { criteria: sessionState.criteria },
       FilmListFilterOptions
@@ -156,18 +153,22 @@ export async function loadMissingScenes(): Promise<void> {
     // settings' default; a representable one is the list's own truth.
     const released = releasedShape(film);
     const owned = ownedShape(film);
-    const state = sceneStateShape(film, defaults.sceneState, true);
+    const state = sceneStateShape(
+      film,
+      sceneStateOf(defaults.states) ?? "normal",
+      true
+    );
     sessionState.releasedOnly = released.representable
       ? released.value
-      : !defaults.includeUpcoming;
+      : releasedOnlyOf(defaults.released);
     sessionState.releasedFrozen = !released.representable;
     sessionState.includeOwned = owned.representable
       ? owned.value
-      : defaults.showOwned;
+      : ownedIncludedOf(defaults.library);
     sessionState.ownedFrozen = !owned.representable;
     sessionState.sceneState = state.representable
       ? state.value
-      : defaults.sceneState;
+      : (sceneStateOf(defaults.states) ?? "normal");
     sessionState.sceneStateFrozen = !state.representable;
     // The address carries the criteria once they are seeded; a reload or a
     // shared link then opens the same list.
@@ -449,9 +450,9 @@ export function seedSceneCriteriaFromSession(): void {
   const model = seedSceneCriteria(
     filterFromPage({ criteria: sessionState.criteria }, FilmListFilterOptions),
     {
-      includeUpcoming: !sessionState.releasedOnly,
-      sceneState: sessionState.sceneState,
-      showOwned: sessionState.includeOwned,
+      released: sessionState.releasedOnly ? ["released"] : [],
+      states: sessionState.sceneState ? [sessionState.sceneState] : [],
+      library: sessionState.includeOwned ? [] : ["missing"],
     }
   );
   sessionState.criteria = model.criteriaQueryParams();

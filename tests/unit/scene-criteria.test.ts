@@ -14,9 +14,9 @@ import {
 } from "@/features/filter/scene-criteria";
 
 const defaults = {
-  includeUpcoming: false,
-  sceneState: "normal" as const,
-  showOwned: false,
+  released: ["released"],
+  states: ["normal"],
+  library: ["missing"],
 };
 
 function model(criteria: string[] = []) {
@@ -39,7 +39,7 @@ describe("seedSceneCriteria", () => {
   it("fills the window and the state", () => {
     const seeded = seedSceneCriteria(model(), {
       ...defaults,
-      sceneState: "wanted",
+      states: ["wanted"],
     });
     expect(criterionValuesOf(seeded, "released")).toEqual(["released"]);
     expect(criterionValuesOf(seeded, "scene_state")).toEqual(["wanted"]);
@@ -51,7 +51,7 @@ describe("seedSceneCriteria", () => {
   it("writes no window when the settings include pre-orders", () => {
     const seeded = seedSceneCriteria(model(), {
       ...defaults,
-      includeUpcoming: true,
+      released: [],
     });
     // Both ends is the absence of the criterion, as every list encodes it.
     expect(criterionValuesOf(seeded, "released")).toBeUndefined();
@@ -63,13 +63,13 @@ describe("seedSceneCriteria", () => {
     ).toEqual(["missing"]);
     const both = seedSceneCriteria(model(), {
       ...defaults,
-      showOwned: true,
+      library: [],
     });
     expect(criterionValuesOf(both, "library")).toBeUndefined();
   });
 
   it("leaves the state out when the defaults have none", () => {
-    const empty = { ...defaults, sceneState: null };
+    const empty = { ...defaults, states: [] };
     const seeded = seedSceneCriteria(model(), empty);
     expect(criterionValuesOf(seeded, "scene_state")).toBeUndefined();
     expect(readSceneCriteria(seeded, empty, true).sceneState).toBeNull();
@@ -79,7 +79,7 @@ describe("seedSceneCriteria", () => {
     const existing = setReleasedValues(model(), ["released"]);
     const seeded = seedSceneCriteria(existing, {
       ...defaults,
-      includeUpcoming: true,
+      released: [],
     });
     // The list's own window is kept, even against the settings' both ends.
     expect(criterionValuesOf(seeded, "released")).toEqual(["released"]);
@@ -99,7 +99,7 @@ describe("readSceneCriteria", () => {
   it("reads the saved library answer for a fresh list", () => {
     const read = readSceneCriteria(
       model(),
-      { ...defaults, showOwned: true },
+      { ...defaults, library: [] },
       false
     );
     expect(read.includeOwned).toBe(true);

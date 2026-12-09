@@ -295,7 +295,7 @@ describe("renderPerfFilter", () => {
   });
 
   it("includes unreleased works when the setting asks", async () => {
-    settingsState.value = { includeUpcoming: true };
+    settingsState.value = { sceneFilter: { released: [] } };
     pageState.performerGroup = performerGroup();
     await act(async () => {
       renderTree(React.createElement(PerformerFilterView));

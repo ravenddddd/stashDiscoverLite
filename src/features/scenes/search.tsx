@@ -12,9 +12,10 @@
  * the window, and only a submitted term asks the source again.
  */
 import {
-  defaultIncludeUpcoming,
-  defaultSceneState,
-  effectiveShowOwned,
+  ownedIncludedOf,
+  releasedOnlyOf,
+  sceneFilterValues,
+  sceneStateOf,
 } from "@/config/list-preferences";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { t, tn } from "@/lib/i18n";
@@ -75,18 +76,20 @@ export function SearchPane(props: {
     FilmListFilterOptions
   );
   const settings = pluginSettingsSnapshot() ?? {};
+  const defaults = sceneFilterValues(settings);
   const seeded = criteriaSeeded(pageState.criteria, window.location.search);
+  const stateDefault = sceneStateOf(defaults.states) ?? "normal";
   const released = useQuickValue(
     releasedShape(filterModel),
-    !defaultIncludeUpcoming(settings)
+    releasedOnlyOf(defaults.released)
   );
   const stateQuick = useQuickValue(
-    sceneStateShape(filterModel, defaultSceneState(settings), seeded),
-    defaultSceneState(settings)
+    sceneStateShape(filterModel, stateDefault, seeded),
+    stateDefault
   );
   const owned = useQuickValue(
     ownedShape(filterModel),
-    effectiveShowOwned(settings)
+    ownedIncludedOf(defaults.library)
   );
 
   const perPage = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);

@@ -192,8 +192,11 @@ describe("the performer filter model", () => {
       value: ["released"],
     });
     const upcoming = defaultPerformerCriteria(saved("both", true, true), {
-      includeUpcoming: true,
-      sceneState: "wanted",
+      sceneDefaults: {
+        released: [],
+        states: ["wanted"],
+        library: ["missing"],
+      },
     }).map((value) => JSON.parse(value));
     // No release criterion is both ends of the window.
     expect(upcoming.some((criterion) => criterion.type === "released")).toBe(

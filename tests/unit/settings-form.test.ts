@@ -50,33 +50,33 @@ afterEach(cleanup);
 describe("useSettingsForm", () => {
   it("shows a saved value before the write answers", () => {
     act(() => {
-      latest.save("includeUpcoming", true);
+      latest.save("autoScan", true);
     });
-    expect(latest.settings.includeUpcoming).toBe(true);
+    expect(latest.settings.autoScan).toBe(true);
   });
 
   it("a second click reads the first click's value", () => {
     act(() => {
-      latest.save("includeUpcoming", true);
+      latest.save("autoScan", true);
     });
     act(() => {
       // The page would compute this from the rendered settings.
-      latest.save("includeUpcoming", !latest.settings.includeUpcoming);
+      latest.save("autoScan", !latest.settings.autoScan);
     });
     expect(io.write).toHaveBeenCalledTimes(2);
-    expect(io.write).toHaveBeenNthCalledWith(1, { includeUpcoming: true });
-    expect(io.write).toHaveBeenNthCalledWith(2, { includeUpcoming: false });
-    expect(latest.settings.includeUpcoming).toBe(false);
+    expect(io.write).toHaveBeenNthCalledWith(1, { autoScan: true });
+    expect(io.write).toHaveBeenNthCalledWith(2, { autoScan: false });
+    expect(latest.settings.autoScan).toBe(false);
   });
 
   it("puts the stored value back when the write fails", async () => {
     io.write.mockRejectedValueOnce(new Error("busy"));
     await act(async () => {
-      latest.save("includeUpcoming", true);
+      latest.save("autoScan", true);
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(latest.settings.includeUpcoming).toBeUndefined();
+    expect(latest.settings.autoScan).toBeUndefined();
     expect(latest.note).not.toBe("");
   });
 });

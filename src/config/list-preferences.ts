@@ -10,12 +10,7 @@
  * filters do: a reload, a link or the back button reproduces the same list,
  * and leaving the page forgets the choice.
  */
-import { settingFlag } from "@/config/plugin-settings";
-import {
-  settingBool,
-  settingEnum,
-  settingJson,
-} from "@/config/settings-registry";
+import { settingDefault, settingJson } from "@/config/settings-registry";
 import {
   LIBRARY_VALUES,
   performerFilterOfValues,
@@ -24,40 +19,75 @@ import {
 import { GENDER_VALUES } from "@/data/gender";
 import type { SceneStateFilter } from "@/config/scene-state";
 
-/** The default layer: the `includeUpcoming` setting, however it was stored. */
-export function defaultIncludeUpcoming(
-  settings: Record<string, unknown> | null | undefined
-): boolean {
-  return settingFlag(settings?.includeUpcoming);
+/** The saved scene filter, as the three criteria's value sets. */
+export interface SceneFilterValues {
+  /** The released criterion's values; empty means both ends. */
+  released: string[];
+  /** The scene_state criterion's values; empty means every state. */
+  states: string[];
+  /** The library criterion's values; empty means both halves. */
+  library: string[];
 }
+
+/** The values the current lists know; an old save cannot add another. */
+const RELEASED_VALUES = ["released", "upcoming"] as const;
+const SCENE_STATE_VALUES: readonly string[] = ["normal", "wanted", "ignored"];
+const SCENE_LIBRARY_VALUES = ["owned", "missing"] as const;
 
 /**
- * The value a page uses: its own page-layer value (null when the page has
- * not made one), else the setting.
+ * The lists' opening filter, from the `sceneFilter` setting.
+ *
+ * The value is the filter's own parameters: the three criterion value sets a
+ * list would otherwise carry in its address. The registry default is the
+ * plugin's own answer — released only, normal scenes, the library's own rows
+ * left out.
  */
-export function effectiveIncludeUpcoming(
-  pageValue: boolean | null,
+export function sceneFilterValues(
   settings: Record<string, unknown> | null | undefined
-): boolean {
-  return pageValue !== null ? pageValue : defaultIncludeUpcoming(settings);
+): SceneFilterValues {
+  const saved = settingJson<
+    Partial<{
+      released: string[];
+      scene_state: string[];
+      library: string[];
+    }>
+  >(settings, "sceneFilter");
+  const fallback = settingDefault("sceneFilter") as Record<string, unknown>;
+  // A field the save does not name — an older save, or a caller writing only
+  // the entry it changed — answers with the registry's value. An empty list
+  // still means "no criterion", as the lists encode it.
+  const pick = (
+    values: unknown,
+    key: string,
+    known: readonly string[]
+  ): string[] => {
+    const raw = values === undefined ? fallback[key] : values;
+    return Array.isArray(raw)
+      ? raw.map(String).filter((value) => known.includes(value))
+      : [];
+  };
+  return {
+    released: pick(saved?.released, "released", RELEASED_VALUES),
+    states: pick(saved?.scene_state, "scene_state", SCENE_STATE_VALUES),
+    library: pick(saved?.library, "library", SCENE_LIBRARY_VALUES),
+  };
 }
 
-/** The default layer: the `sceneState` setting, however it was stored. */
-export function defaultSceneState(
-  settings: Record<string, unknown> | null | undefined
-): SceneStateFilter {
-  return settingEnum(settings, "sceneState") as SceneStateFilter;
+/** The released switch's value: released only, or both ends. */
+export function releasedOnlyOf(values: readonly string[]): boolean {
+  return values.includes("released") && !values.includes("upcoming");
 }
 
-/**
- * The value a page uses: its own page-layer value (null when the page has
- * not made one), else the setting.
- */
-export function effectiveSceneState(
-  pageValue: SceneStateFilter | null,
-  settings: Record<string, unknown> | null | undefined
-): SceneStateFilter {
-  return pageValue !== null ? pageValue : defaultSceneState(settings);
+/** The owned switch's value: both halves, or the source's rows only. */
+export function ownedIncludedOf(values: readonly string[]): boolean {
+  return values.length === 0 || values.includes("owned");
+}
+
+/** The state the one-value control draws; null when every state shows. */
+export function sceneStateOf(
+  values: readonly string[]
+): SceneStateFilter | null {
+  return (values[0] as SceneStateFilter | undefined) ?? null;
 }
 
 /** The saved performer filter, as the two criteria's value sets. */
@@ -83,15 +113,22 @@ export function performerFilterValues(
     settings,
     "performerFilter"
   );
-  const gender = Array.isArray(saved?.gender)
-    ? saved.gender.filter((value) => GENDER_VALUES.includes(String(value)))
-    : [];
-  const library = Array.isArray(saved?.library)
-    ? saved.library.filter((value) =>
-        (LIBRARY_VALUES as readonly string[]).includes(String(value))
-      )
-    : [];
-  return { gender, library };
+  const fallback = settingDefault("performerFilter") as Record<string, unknown>;
+  // A field the save does not name answers with the registry's value.
+  const pick = (
+    values: unknown,
+    key: string,
+    known: readonly string[]
+  ): string[] => {
+    const raw = values === undefined ? fallback[key] : values;
+    return Array.isArray(raw)
+      ? raw.map(String).filter((value) => known.includes(value))
+      : [];
+  };
+  return {
+    gender: pick(saved?.gender, "gender", GENDER_VALUES),
+    library: pick(saved?.library, "library", LIBRARY_VALUES),
+  };
 }
 
 /** The saved values as the toolbar's three-button shape. */
@@ -100,15 +137,4 @@ export function savedPerformerFilter(
 ): PerformerFilter {
   const values = performerFilterValues(settings);
   return performerFilterOfValues(values.gender, values.library);
-}
-
-/**
- * The saved answer for the library half: whether a fresh list also shows the
- * scenes the library already owns. Off is the plugin's default — every list
- * is a list of what the library lacks.
- */
-export function effectiveShowOwned(
-  settings: Record<string, unknown> | null | undefined
-): boolean {
-  return settingBool(settings, "showOwned");
 }

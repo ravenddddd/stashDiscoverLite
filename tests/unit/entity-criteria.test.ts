@@ -27,7 +27,11 @@ function decode(values: readonly string[]) {
 
 describe("an entity page's criteria", () => {
   it("seeds the window and the state into an empty address", () => {
-    const values = seedEntityCriteriaValues([], false, "wanted");
+    const values = seedEntityCriteriaValues([], {
+      released: ["released"],
+      states: ["wanted"],
+      library: ["missing"],
+    });
     expect(decode(values)).toMatchObject({
       released: { value: ["released"], modifier: "INCLUDES" },
       scene_state: { value: ["wanted"], modifier: "INCLUDES" },
@@ -36,7 +40,11 @@ describe("an entity page's criteria", () => {
 
   it("leaves the window out when the reader includes pre-orders", () => {
     // Absent is both ends; the scenes lists never write the two values.
-    const values = seedEntityCriteriaValues([], true, "normal");
+    const values = seedEntityCriteriaValues([], {
+      released: [],
+      states: ["normal"],
+      library: ["missing"],
+    });
     expect(decode(values)).not.toHaveProperty("released");
     expect(decode(values)).toMatchObject({
       scene_state: { value: ["normal"], modifier: "INCLUDES" },
@@ -52,8 +60,7 @@ describe("an entity page's criteria", () => {
           modifier: "INCLUDES",
         }),
       ],
-      false,
-      "normal"
+      { released: ["released"], states: ["normal"], library: ["missing"] }
     );
     expect(decode(seeded)).toMatchObject({
       released: { value: ["released"], modifier: "INCLUDES" },
@@ -70,8 +77,7 @@ describe("an entity page's criteria", () => {
           value: { value: 600, value2: 1200 },
         }),
       ],
-      false,
-      "normal"
+      { released: ["released"], states: ["normal"], library: ["missing"] }
     );
     expect(decode(seeded)).toMatchObject({
       duration: { modifier: "BETWEEN", value: 600, value2: 1200 },
@@ -102,7 +108,11 @@ describe("an entity page's criteria", () => {
       FilmListFilterOptions
     );
     expect(
-      seedEntityCriteriaModel(model, true, "ignored").criteriaQueryParams()
+      seedEntityCriteriaModel(model, {
+        released: [],
+        states: ["ignored"],
+        library: [],
+      }).criteriaQueryParams()
     ).toEqual(model.criteriaQueryParams());
   });
 });

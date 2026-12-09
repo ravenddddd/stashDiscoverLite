@@ -23,11 +23,7 @@ import {
   pluginSettingsSnapshot,
   readPluginSettings,
 } from "@/config/plugin-settings";
-import {
-  effectiveIncludeUpcoming,
-  effectiveSceneState,
-  effectiveShowOwned,
-} from "@/config/list-preferences";
+import { sceneFilterValues } from "@/config/list-preferences";
 import type { SceneStateFilter } from "@/config/scene-state";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { recentCutoffDate } from "@/lib/dates";
@@ -154,11 +150,7 @@ export function usePanelFilters(): {
     { criteria: pageState.criteria },
     FilmListFilterOptions
   );
-  const defaults = {
-    includeUpcoming: effectiveIncludeUpcoming(null, settings),
-    sceneState: effectiveSceneState(null, settings),
-    showOwned: effectiveShowOwned(settings),
-  };
+  const defaults = sceneFilterValues(settings);
   const seeded = criteriaSeeded(pageState.criteria, window.location.search);
   const read = readSceneCriteria(model, defaults, seeded);
   // The entity page's toolbar owns the window and the state; the cache scope
@@ -367,12 +359,11 @@ export function useEntityWorks(input: {
           FilmListFilterOptions
         );
         if (!criteriaSeeded(pageState.criteria, window.location.search)) {
-          model = seedEntityCriteriaModel(
-            model,
-            c.includeUpcoming,
-            c.sceneState,
-            c.includeOwned
-          );
+          model = seedEntityCriteriaModel(model, {
+            released: c.includeUpcoming ? [] : ["released"],
+            states: c.sceneState ? [c.sceneState] : [],
+            library: c.includeOwned ? [] : ["missing"],
+          });
         }
         const source = storedSceneWindow({
           box: {

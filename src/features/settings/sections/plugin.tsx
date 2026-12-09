@@ -8,11 +8,13 @@
  * route, which ships them with the stylesheets this page copies.
  */
 import { inclusionLabel, sceneToggleLabel } from "@/config/filter-labels";
-import { settingBool } from "@/config/settings-registry";
 import {
-  defaultSceneState,
+  ownedIncludedOf,
   performerFilterValues,
+  releasedOnlyOf,
   savedPerformerFilter,
+  sceneFilterValues,
+  sceneStateOf,
 } from "@/config/list-preferences";
 import { nextSceneState } from "@/config/scene-state";
 import { IconToggle } from "@/ui/filters/icon-toggle";
@@ -203,16 +205,17 @@ export function PluginSettingsSection(): unknown {
   // The unreleased default: the word before its toggle names the current
   // state, and the toggle's pressed look repeats the toolbar's filter — on
   // means released only, so the two buttons read the same way.
-  const includeUpcoming = settingBool(settings, "includeUpcoming");
-  const releasedOnly = !includeUpcoming;
+  const sceneDefaults = sceneFilterValues(settings);
+  const releasedOnly = releasedOnlyOf(sceneDefaults.released);
+  const includeUpcoming = !releasedOnly;
   const upcomingLabel = sceneToggleLabel(
     includeUpcoming,
     "sdl.filter.scene.release.upcoming"
   );
-  const sceneDefault = defaultSceneState(settings);
+  const sceneDefault = sceneStateOf(sceneDefaults.states) ?? "normal";
   const performerValues = performerFilterValues(settings);
   const performerFilter = savedPerformerFilter(settings);
-  const ownedDefault = settingBool(settings, "showOwned");
+  const ownedDefault = ownedIncludedOf(sceneDefaults.library);
   const ownedLabel = sceneToggleLabel(ownedDefault, "sdl.filter.scene.owned");
   const currentAfter = after ?? parseAfterDecision(settings.modalAfter);
 
@@ -304,7 +307,13 @@ export function PluginSettingsSection(): unknown {
                   pressed={releasedOnly}
                   dataAttr="data-sdl-released-toggle"
                   onClick={() => {
-                    save("includeUpcoming", !includeUpcoming);
+                    save(
+                      "sceneFilter",
+                      JSON.stringify({
+                        ...sceneDefaults,
+                        released: releasedOnly ? [] : ["released"],
+                      })
+                    );
                     reloadDatasets();
                   }}
                 />
@@ -320,7 +329,13 @@ export function PluginSettingsSection(): unknown {
                   dataAttr="data-sdl-state-toggle"
                   dataValue={sceneDefault}
                   onClick={() => {
-                    save("sceneState", nextSceneState(sceneDefault));
+                    save(
+                      "sceneFilter",
+                      JSON.stringify({
+                        ...sceneDefaults,
+                        scene_state: [nextSceneState(sceneDefault)],
+                      })
+                    );
                     reloadDatasets();
                   }}
                 />
@@ -336,7 +351,13 @@ export function PluginSettingsSection(): unknown {
                   pressed={ownedDefault}
                   dataAttr="data-sdl-owned-toggle"
                   onClick={() => {
-                    save("showOwned", !ownedDefault);
+                    save(
+                      "sceneFilter",
+                      JSON.stringify({
+                        ...sceneDefaults,
+                        library: ownedDefault ? ["missing"] : [],
+                      })
+                    );
                     reloadDatasets();
                   }}
                 />

@@ -14,9 +14,10 @@
 import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
 import type { SceneStateFilter } from "@/config/scene-state";
 import {
-  defaultIncludeUpcoming,
-  defaultSceneState,
-  effectiveShowOwned,
+  ownedIncludedOf,
+  releasedOnlyOf,
+  sceneFilterValues,
+  sceneStateOf,
 } from "@/config/list-preferences";
 import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
 import { React } from "@/ui/react";
@@ -72,20 +73,22 @@ export function FilterScenes(props: {
   // The settings answer the frozen controls' default; the page repaints on
   // its own reads, so a snapshot is enough here.
   const settings = pluginSettingsSnapshot() ?? {};
+  const defaults = sceneFilterValues(settings);
   const seeded = criteriaSeeded(pageState.criteria, window.location.search);
   // The quick controls draw one value each; a criterion the dialog has in a
   // shape they cannot draw freezes them until a press writes the shown value.
+  const stateDefault = sceneStateOf(defaults.states) ?? "normal";
   const released = useQuickValue(
     releasedShape(filterModel),
-    !defaultIncludeUpcoming(settings)
+    releasedOnlyOf(defaults.released)
   );
   const stateQuick = useQuickValue(
-    sceneStateShape(filterModel, defaultSceneState(settings), seeded),
-    defaultSceneState(settings)
+    sceneStateShape(filterModel, stateDefault, seeded),
+    stateDefault
   );
   const owned = useQuickValue(
     ownedShape(filterModel),
-    effectiveShowOwned(settings)
+    ownedIncludedOf(defaults.library)
   );
   const filterKit = useSceneFilter({
     endpoint: pageState.sourceEndpoint ?? "",
