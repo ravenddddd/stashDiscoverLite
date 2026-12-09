@@ -138,7 +138,7 @@ export interface EntityWorksRead {
   error: string | null;
   /** Whether a read is in flight. */
   loading: boolean;
-  /** Read one page now; the caller has written the page number. */
+  /** Move the list to a page; the machine writes the number and queues it. */
   goTo(page: number): Promise<void>;
 }
 
@@ -415,6 +415,8 @@ export function useEntityProfile<
     id: string
   ): Promise<{ profile: Profile; localId: string } | null>;
   loadBox(endpoint: string, id: string): Promise<Profile | null>;
+  /** The first paint, from the card that opened the page. */
+  seed?: Profile;
   /** Bumped when the entity gains a local record (an import): re-resolve. */
   version?: number;
 }): {
@@ -425,6 +427,9 @@ export function useEntityProfile<
   localId: string | null;
 } {
   const [profile, setProfile] = React.useState<Profile | undefined>(undefined);
+  // The entity the states above describe; a render for a new target must not
+  // read the previous one's profile (its stash ids would key the first read).
+  const [forKey, setForKey] = React.useState("");
   const [loading, setLoading] = React.useState(true);
   // True when the record came from the source: the name then carries the
   // cloud marker, as it does on the cards.
@@ -439,6 +444,7 @@ export function useEntityProfile<
   React.useEffect(() => {
     if (!endpoint || !wantedId) return;
     let live = true;
+    setForKey(`${endpoint} ${wantedId}`);
     setProfile(undefined);
     setSourceOnly(false);
     setLocalId(null);
@@ -482,7 +488,17 @@ export function useEntityProfile<
     };
   }, [endpoint, wantedId, version]);
 
-  return { profile, loading, sourceOnly, localId };
+  const current = `${endpoint} ${wantedId}`;
+  if (forKey !== current) {
+    // The first paint for a new target is the card's, never the old record.
+    return {
+      profile: input.seed,
+      loading: true,
+      sourceOnly: false,
+      localId: null,
+    };
+  }
+  return { profile: profile ?? input.seed, loading, sourceOnly, localId };
 }
 
 /** The page-level switch between the sources this entity is linked to. */
@@ -510,6 +526,62 @@ export function entitySourceSwitch(
 }
 
 /**
+ * The tabbed works body every entity page renders.
+ *
+ * The three pages differ in their header and profile lookup; below them the
+ * page is the same read twice (the subscription window and the whole list,
+ * plus the performer's co-stars) behind the same tab bar. One component owns
+ * that wiring so a page cannot forget a loading flag or a page turn.
+ */
+export function EntityWorksTabs(props: {
+  id: string;
+  activeTab: "recent" | "scenes" | "costars";
+  onSelect(tab: string | null): void;
+  recentLabel: string;
+  works: EntityWorksRead;
+  recent: EntityWorksRead;
+  /** The performer's co-starred tab; the other pages have no such tab. */
+  coStars?: EntityWorksRead;
+  includeUpcoming: boolean;
+  sceneState: SceneStateFilter | null;
+  sourceSwitch: unknown;
+}): unknown {
+  const pageTo = (
+    which: "recent" | "scenes" | "costars",
+    next: number
+  ): Promise<void> => {
+    const read =
+      which === "recent"
+        ? props.recent
+        : which === "costars"
+          ? props.coStars
+          : props.works;
+    return read ? read.goTo(next) : Promise.resolve();
+  };
+  return (
+    <EntitySceneTabs
+      id={props.id}
+      activeTab={props.activeTab}
+      onSelect={props.onSelect}
+      recentLabel={props.recentLabel}
+      recent={props.recent.page}
+      works={props.works.page}
+      coStars={props.coStars?.page}
+      recentLoading={props.recent.loading}
+      worksLoading={props.works.loading}
+      coStarsLoading={props.coStars?.loading}
+      recentError={props.recent.error}
+      worksError={props.works.error}
+      coStarsError={props.coStars?.error}
+      onPage={pageTo}
+      includeUpcoming={props.includeUpcoming}
+      sceneState={props.sceneState}
+      sourceSwitch={props.sourceSwitch}
+    />
+  );
+}
+
+/**
  * The two tabs every entity page ends with.
  *
  * A pane is mounted only while it is shown (`mountOnEnter`/`unmountOnExit`),
@@ -526,11 +598,14 @@ export function EntitySceneTabs(props: {
   recentLabel: string;
   recent: EntityWorksPage | null;
   works: EntityWorksPage | null;
+  recentLoading?: boolean;
+  worksLoading?: boolean;
   /**
    * The performer's co-starred scenes; omitted on studio and tag pages, whose
    * performers do not co-star in the same sense. `null` while the read runs.
    */
   coStars?: EntityWorksPage | null;
+  coStarsLoading?: boolean;
   recentError?: string | null;
   worksError?: string | null;
   coStarsError?: string | null;
@@ -565,10 +640,12 @@ export function EntitySceneTabs(props: {
   const list = (
     which: "recent" | "scenes" | "costars",
     page: EntityWorksPage | null,
-    error: string | null
+    error: string | null,
+    loading = false
   ): unknown => (
     <FilterScenes
       page={page}
+      loading={loading}
       error={error}
       onPage={(next) => props.onPage(which, next)}
       onReleasedOnly={(releasedOnly) => {
@@ -590,20 +667,35 @@ export function EntitySceneTabs(props: {
       unmountOnExit
     >
       <Tab eventKey="recent" title={tabTitle(props.recentLabel, props.recent)}>
-        {list("recent", props.recent, props.recentError ?? null)}
+        {list(
+          "recent",
+          props.recent,
+          props.recentError ?? null,
+          props.recentLoading === true
+        )}
       </Tab>
       <Tab
         eventKey="scenes"
         title={tabTitle(<FormattedMessage id="scenes" />, props.works)}
       >
-        {list("scenes", props.works, props.worksError ?? null)}
+        {list(
+          "scenes",
+          props.works,
+          props.worksError ?? null,
+          props.worksLoading === true
+        )}
       </Tab>
       {props.coStars !== undefined ? (
         <Tab
           eventKey="costars"
-          title={tabTitle(t("dp.performer.costars"), props.coStars)}
+          title={tabTitle(t("sdl.entities.costars"), props.coStars)}
         >
-          {list("costars", props.coStars, props.coStarsError ?? null)}
+          {list(
+            "costars",
+            props.coStars,
+            props.coStarsError ?? null,
+            props.coStarsLoading === true
+          )}
         </Tab>
       ) : null}
     </Tabs>

@@ -42,11 +42,6 @@
   "dp.pager.refreshFailedToast": "重新整理失敗：{message}",
   "dp.pager.refreshing": "正在重新整理…",
   "dp.pager.unconfirmed": "尚未重新整理",
-  "dp.panel.openFromPerformer": "請從演員卡片進入",
-  "dp.panel.openFromStudio": "請從工作室卡片進入",
-  "dp.panel.openFromTag": "請從標籤進入",
-  "dp.performer.costars": "共同出演",
-  "dp.performer.recent": "最近",
   "dp.shell.settings": "設定",
   "dp.shell.sourcePickHint": "在這個分頁改用另一個資料來源",
   "dp.sort.direction": "切換排序方向",
@@ -59,11 +54,6 @@
   "dp.state.loading": "載入中…",
   "dp.state.openSettings": "開啟設定",
   "dp.state.retry": "重試",
-  "dp.studio.recent": "最近",
-  "dp.tag.recent": "最近",
-  "entity.import": "匯入 Stash 收藏庫",
-  "entity.importExists": "已在 Stash 收藏庫中",
-  "entity.imported": "已匯入 Stash 收藏庫",
   "entity.openDiscover": "在發現中開啟",
   "entity.openNative": "在 Stash 中開啟",
   "error.pluginExit": "外掛後端執行出錯，具體原因在 Stash 日誌裡（搜尋 stashDiscoverLite 的 stderr）",
@@ -74,10 +64,6 @@
   "sdl.decision.save": "儲存標記",
   "sdl.decision.want": "想看",
   "sdl.decision.wanted": "已想看",
-  // The scene dialog's own strings; the words it shares with other features
-  // live under sdl.general and sdl.decision.
-  // The action row: the way back to Stash, the search trigger and the
-  // re-sync button's answers.
   "sdl.dialog.action.openInStash": "在 Stash 中開啟",
   "sdl.dialog.action.refresh": "重新同步",
   "sdl.dialog.action.refreshed": "短片已重新整理",
@@ -140,7 +126,6 @@
   "sdl.dialog.search.results.header.title": "搜尋結果 ({count})",
   "sdl.dialog.search.results.header.truncated": "共 {count} 條，僅顯示前 {shown} 條",
   "sdl.discoverTab.error.notFound": "未找到{entity}",
-  "sdl.discoverTab.ownedUnknown": "暫時讀不到庫歸屬資料：這個總數只按已載入的列計算。",
   "sdl.discoverTab.scan.done": "{scan}完成",
   "sdl.discoverTab.scan.failedReason": "未完成",
   "sdl.discoverTab.scan.full": "掃描完整片庫",
@@ -238,6 +223,16 @@
   "sdl.downloads.toolbar.sortStatus": "狀態",
   "sdl.downloads.toolbar.sourceAll": "全部來源",
   "sdl.downloads.toolbar.statusAll": "全部狀態",
+  "sdl.entities.costars": "共同出演",
+  "sdl.entities.import": "匯入 Stash 收藏庫",
+  "sdl.entities.importExists": "已在 Stash 收藏庫中",
+  "sdl.entities.imported": "已匯入 Stash 收藏庫",
+  // The scene dialog's own strings; the words it shares with other features
+  // live under sdl.general and sdl.decision.
+  // The action row: the way back to Stash, the search trigger and the
+  // re-sync button's answers.
+  "sdl.entities.openFrom": "請從{entity}進入",
+  "sdl.entities.recent": "最近",
   "sdl.filter.library": "庫內狀態",
   "sdl.filter.library.missing": "未入庫",
   "sdl.filter.library.owned": "已入庫",

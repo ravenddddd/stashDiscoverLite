@@ -42,11 +42,6 @@
   "dp.pager.refreshFailedToast": "更新に失敗しました：{message}",
   "dp.pager.refreshing": "更新中…",
   "dp.pager.unconfirmed": "まだ更新していません",
-  "dp.panel.openFromPerformer": "出演者カードから開いてください",
-  "dp.panel.openFromStudio": "スタジオカードから開いてください",
-  "dp.panel.openFromTag": "タグから開いてください",
-  "dp.performer.costars": "共演",
-  "dp.performer.recent": "最近",
   "dp.shell.settings": "設定",
   "dp.shell.sourcePickHint": "このタブで別のデータソースを使う",
   "dp.sort.direction": "並び順を切り替え",
@@ -59,11 +54,6 @@
   "dp.state.loading": "読み込み中…",
   "dp.state.openSettings": "設定を開く",
   "dp.state.retry": "再試行",
-  "dp.studio.recent": "最近",
-  "dp.tag.recent": "最近",
-  "entity.import": "Stash ライブラリに取り込む",
-  "entity.importExists": "すでに Stash ライブラリにあります",
-  "entity.imported": "Stash ライブラリに取り込みました",
   "entity.openDiscover": "発見で開く",
   "entity.openNative": "Stash で開く",
   "error.pluginExit": "プラグインのバックエンドがエラーで終了しました。詳細は Stash ログの stderr を確認してください",
@@ -74,10 +64,6 @@
   "sdl.decision.save": "マークの保存",
   "sdl.decision.want": "ウォッチ",
   "sdl.decision.wanted": "ウォッチ中",
-  // The scene dialog's own strings; the words it shares with other features
-  // live under sdl.general and sdl.decision.
-  // The action row: the way back to Stash, the search trigger and the
-  // re-sync button's answers.
   "sdl.dialog.action.openInStash": "Stash で開く",
   "sdl.dialog.action.refresh": "再同期",
   "sdl.dialog.action.refreshed": "シーンを更新しました",
@@ -140,7 +126,6 @@
   "sdl.dialog.search.results.header.title": "検索結果 ({count})",
   "sdl.dialog.search.results.header.truncated": "全 {count} 件のうち先頭 {shown} 件を表示しています",
   "sdl.discoverTab.error.notFound": "{entity}が見つかりません",
-  "sdl.discoverTab.ownedUnknown": "ライブラリの所有情報を読み取れませんでした。この合計は読み込み済みの行だけを数えています。",
   "sdl.discoverTab.scan.done": "{scan}が完了しました",
   "sdl.discoverTab.scan.failedReason": "完了しませんでした",
   "sdl.discoverTab.scan.full": "全作品スキャン",
@@ -238,6 +223,16 @@
   "sdl.downloads.toolbar.sortStatus": "状態",
   "sdl.downloads.toolbar.sourceAll": "すべてのソース",
   "sdl.downloads.toolbar.statusAll": "すべての状態",
+  "sdl.entities.costars": "共演",
+  "sdl.entities.import": "Stash ライブラリに取り込む",
+  "sdl.entities.importExists": "すでに Stash ライブラリにあります",
+  "sdl.entities.imported": "Stash ライブラリに取り込みました",
+  // The scene dialog's own strings; the words it shares with other features
+  // live under sdl.general and sdl.decision.
+  // The action row: the way back to Stash, the search trigger and the
+  // re-sync button's answers.
+  "sdl.entities.openFrom": "{entity}から開いてください",
+  "sdl.entities.recent": "最近",
   "sdl.filter.library": "ライブラリ",
   "sdl.filter.library.missing": "未登録",
   "sdl.filter.library.owned": "登録済み",

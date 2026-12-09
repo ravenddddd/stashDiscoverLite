@@ -11,37 +11,17 @@
  * The component reads the boxes and the settings itself, like the head's
  * picker: the toolbar is drawn before a dataset has answered.
  */
-import { getStashBoxes } from "@/data/source-rows";
-import { usePluginSettings } from "@/ui/use-plugin-settings";
-import {
-  firstEnabledSource,
-  orderedSources,
-  type SourceBox,
-} from "@/config/source-order";
+import { firstEnabledSource, orderedSources } from "@/config/source-order";
 import { sessionSource } from "@/stores/session-source";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { SourceSwitch } from "@/ui/source-switch";
+import { useSourceBoxes } from "@/ui/use-source-boxes";
 import { React } from "@/ui/react";
 import { pageActions } from "../context";
 import { pageState } from "../state";
 
 export function SceneSourceSwitch(): unknown {
-  const settings = usePluginSettings();
-  const [boxes, setBoxes] = React.useState<SourceBox[] | null>(null);
-
-  React.useEffect(() => {
-    let live = true;
-    getStashBoxes()
-      .then((value) => {
-        if (live) setBoxes(value as SourceBox[]);
-      })
-      .catch(() => {
-        if (live) setBoxes([]);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
+  const { settings, boxes } = useSourceBoxes();
 
   if (!boxes) return null;
   // The settings' order, never the page's pick: choosing a source must not

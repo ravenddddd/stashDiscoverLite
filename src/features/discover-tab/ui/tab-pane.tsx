@@ -198,17 +198,6 @@ export function TabPane(): unknown {
           total > 0 && (!tabPages.storedWhole || tab.tabOwnedFailed)
         }
         approximateTitle={t("dp.pager.approximate")}
-        totalNote={
-          tab.tabOwnedFailed ? (
-            <span
-              className="sdl-total-unknown"
-              title={t("sdl.discoverTab.ownedUnknown")}
-              aria-label={t("sdl.discoverTab.ownedUnknown")}
-            >
-              ?
-            </span>
-          ) : null
-        }
       >
         <SceneGrid cards={cards} zoom={tab.zoom} />
       </SceneListView>

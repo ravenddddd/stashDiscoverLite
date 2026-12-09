@@ -8,7 +8,7 @@
  */
 import { boxPerformerProfile } from "@/api/catalog";
 import { performerRow, type PerformerListRow } from "@/api/performers";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { pageActions } from "@/features/discover/context";
@@ -25,13 +25,18 @@ import { IgnoredNotice } from "@/features/entity/state/notice";
 import { EntityActions } from "@/features/entity/links";
 import { ImportEntityButton } from "./import-entity";
 import {
-  EntitySceneTabs,
+  EntityWorksTabs,
   entitySourceSwitch,
   stashIdsOn,
   subscriptionSince,
+  useEntityProfile,
   useEntityWorks,
   usePanelFilters,
 } from "./panel";
+import type { StashID } from "@/native/details";
+
+/** The performer record the header reads, with the links the page keys by. */
+type PerformerLoaded = PerformerDetail & { stashIds?: StashID[] };
 
 interface PanelPerformer {
   stashId: string;
@@ -162,44 +167,63 @@ export function PerformerFilterView(): unknown {
   const endpoint = usePerformerEndpoint();
   const wantedId = state.performerId;
   const performer = group?.performer;
-  // Set once an import has given the source-only performer a local record; the
-  // group itself is immutable and still says "no local id". Stored with its
-  // stash id: another performer's page must never reuse this local record.
-  const [imported, setImported] = React.useState<{
-    stashId: string;
-    localId: string;
-  } | null>(null);
-  // Cards (co-star, trending, cached) carry no local id, so a performer who is
-  // already in the library was drawn as source-only: no state controls, and an
-  // "Import" button for a record that exists. The link is resolved once below;
-  // it is stored with its stash id so a later group cannot reuse it.
-  const [resolved, setResolved] = React.useState<{
-    stashId: string;
-    localId: string;
-  } | null>(null);
+  const [importVersion, setImportVersion] = React.useState(0);
   const performerStashId = String(performer?.stashId ?? "");
-  const resolvedId =
-    resolved && performerStashId && resolved.stashId === performerStashId
-      ? resolved.localId
-      : null;
-  const importedId =
-    imported && performerStashId && imported.stashId === performerStashId
-      ? imported.localId
-      : null;
-  const localId = performer?.localId || importedId || resolvedId;
-  // Stored with the entity it describes: a record that arrives after the page
-  // moved to another performer is ignored, not painted under the new one.
-  const detailKey = localId
-    ? `local:${localId}`
-    : `box:${endpoint}:${performerStashId}`;
-  const [detailState, setDetailState] = React.useState<{
-    key: string;
-    data: PerformerDetail;
-  } | null>(null);
-  const detail = detailState?.key === detailKey ? detailState.data : null;
-  // The header paints immediately from what the card carried; the source's
-  // fuller profile arrives a moment later and fills the fields in place.
-  const [detailLoading, setDetailLoading] = React.useState(true);
+  // The header paints from the card at once; the local or source record fills
+  // it in place. A record for another performer is dropped by the hook.
+  const seed: PerformerLoaded = {
+    name: performer?.name || undefined,
+    image: performer?.image || undefined,
+    gender: performer?.gender,
+    birthdate: performer?.birthdate,
+    country: performer?.country,
+    aliases: performer?.aliases,
+  };
+  const {
+    profile: detail,
+    loading: detailLoading,
+    localId,
+  } = useEntityProfile<PerformerLoaded>({
+    endpoint,
+    wantedId: performerStashId || null,
+    seed,
+    version: importVersion,
+    loadLocal: async (target, id) => {
+      // A card carries the local id when it already knows it; resolve the
+      // link only for a direct link or a card that was drawn source-only.
+      const known = (state.performerGroup as PerformerGroup | null)?.performer
+        ?.localId;
+      let localId = known || "";
+      if (!localId) {
+        const linked = await loadLinkedPerformers([target]);
+        localId = linked.find((entry) => entry.stashId === id)?.localId ?? "";
+      }
+      if (!localId) return null;
+      const data = await pageActions().callGQL<{
+        findPerformer?: Record<string, unknown> | null;
+      }>(
+        "query($id:ID!){findPerformer(id:$id){id image_path gender birthdate" +
+          " country alias_list ethnicity hair_color eye_color height_cm" +
+          " measurements fake_tits career_start career_end" +
+          " stash_ids{endpoint stash_id}}}",
+        { id: localId }
+      );
+      const found = data?.findPerformer;
+      if (!found) return null;
+      return {
+        profile: {
+          ...(found as PerformerDetail),
+          image: String(found.image_path ?? ""),
+          stashIds: stashLinks(found.stash_ids, target),
+        },
+        localId: String(localId),
+      };
+    },
+    loadBox: (target, id) =>
+      boxPerformerProfile(target, id).then((profile) =>
+        profile ? performerFromBox(profile) : null
+      ),
+  });
 
   // A deep link names the performer, not the group: ask the store for their
   // row, and fall back to the library's link lookup when the store has never
@@ -243,106 +267,9 @@ export function PerformerFilterView(): unknown {
     };
   }, [group, wantedId, endpoint]);
 
-  // The card path: ask the library whether this source id already has a local
-  // record. The query is one per source (memoized in data/source), and a
-  // performer with no link simply stays source-only.
-  React.useEffect(() => {
-    if (!group || !performer) return;
-    if (performer.localId || importedId) return;
-    const stashId = String(performer.stashId || "");
-    if (!stashId || !endpoint) return;
-    let live = true;
-    loadLinkedPerformers([endpoint])
-      .then((linked) => {
-        if (!live) return;
-        const local = linked.find((entry) => entry.stashId === stashId);
-        if (local?.localId) setResolved({ stashId, localId: local.localId });
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [
-    group,
-    performer,
-    performer?.localId,
-    performer?.stashId,
-    importedId,
-    endpoint,
-  ]);
-
-  React.useEffect(() => {
-    setDetailLoading(true);
-    let live = true;
-    const done = () => {
-      if (live) setDetailLoading(false);
-    };
-    if (localId) {
-      // In the library: the local record is the fuller profile.
-      pageActions()
-        .callGQL<{ findPerformer?: Record<string, unknown> | null }>(
-          "query($id:ID!){findPerformer(id:$id){id image_path gender birthdate country alias_list ethnicity hair_color eye_color height_cm measurements fake_tits career_start career_end stash_ids{endpoint stash_id}}}",
-          { id: localId }
-        )
-        .then((data) => {
-          if (live && data?.findPerformer) {
-            const found = data.findPerformer as Record<string, unknown>;
-            setDetailState({
-              key: detailKey,
-              data: {
-                ...(found as PerformerDetail),
-                image: String(found.image_path ?? ""),
-              },
-            });
-          }
-        })
-        .catch(() => undefined)
-        .finally(done);
-    } else {
-      // Not in the library: ask the source for the full record. The server
-      // keeps it for a week, so this is one request per performer, not per
-      // visit.
-      boxPerformerProfile(endpoint, String(performer?.stashId ?? ""))
-        .then((profile) => {
-          if (!live || !profile) return;
-          setDetailState({
-            key: detailKey,
-            data: {
-              // Name and portrait too: a direct link has no card to carry them.
-              name: profile.name,
-              image: profile.image,
-              gender: profile.gender,
-              birth_date: profile.birth_date,
-              country: profile.country,
-              aliases: profile.aliases,
-              ethnicity: profile.ethnicity,
-              hair_color: profile.hair_color,
-              eye_color: profile.eye_color,
-              height_cm: profile.height,
-              measurements: measurementsOf(profile),
-              fake_tits: profile.breast_type,
-              tattoos: bodyMods(profile.tattoos),
-              piercings: bodyMods(profile.piercings),
-              career_start: profile.career_start_year
-                ? String(profile.career_start_year)
-                : null,
-              career_end: profile.career_end_year
-                ? String(profile.career_end_year)
-                : null,
-            },
-          });
-        })
-        .catch(() => undefined)
-        .finally(done);
-    }
-    return () => {
-      live = false;
-    };
-  }, [detailKey, localId, endpoint, performer?.stashId]);
-
   // The list is the performer's works as this plugin already knows them; see
   // `useEntityWorks`.
-  const stashId = String(performer?.stashId ?? "");
+  const stashId = performerStashId;
   // The state lives on the local record, so a source-only performer has none.
   const entityState = useEntityState("performer", localId ?? null);
   const filters = usePanelFilters();
@@ -357,7 +284,7 @@ export function PerformerFilterView(): unknown {
   const since = subscriptionSince();
   // A local performer may be linked to more than one source id; the list is
   // their union, the way the injected tab already reads it.
-  const worksStashIds = stashIdsOn(detail?.stash_ids, endpoint);
+  const worksStashIds = stashIdsOn(detail?.stashIds, endpoint);
   const worksState = useEntityWorks({
     endpoint,
     entity: "performer",
@@ -394,36 +321,22 @@ export function PerformerFilterView(): unknown {
     active: activeTab === "costars",
     coStarred: true,
   });
-  const pageTo = (
-    which: "recent" | "scenes" | "costars",
-    next: number
-  ): Promise<void> => {
-    const read =
-      which === "recent"
-        ? recentState
-        : which === "costars"
-          ? coStarsState
-          : worksState;
-    return read.goTo(next);
-  };
-
   if (!group || !endpoint || !performer) {
     return wantedId ? (
       <StatePanel kind="loading" />
     ) : (
-      <StatePanel kind="empty" message={t("dp.panel.openFromPerformer")} />
+      <StatePanel
+        kind="empty"
+        message={t("sdl.entities.openFrom", { entity: tn("performer") })}
+      />
     );
   }
 
   // The sources this performer is linked to, and the page-level switch
   // between them. A source-only performer has just the one.
-  const sourceLinks = (
-    (
-      detail as {
-        stash_ids?: Array<{ endpoint?: string; stash_id?: string }>;
-      } | null
-    )?.stash_ids ?? []
-  ).filter((link) => link?.endpoint && link?.stash_id);
+  const sourceLinks = (detail?.stashIds ?? []).filter(
+    (link) => link?.endpoint && link?.stash_id
+  );
   const resolvedLinks = sourceLinks.length
     ? sourceLinks
     : endpoint && performer?.stashId
@@ -451,9 +364,7 @@ export function PerformerFilterView(): unknown {
             endpoint={endpoint}
             stashId={stashId}
             name={detail?.name ?? undefined}
-            onImported={(id) =>
-              setImported({ stashId: performerStashId, localId: id })
-            }
+            onImported={() => setImportVersion((value) => value + 1)}
           />
         ) : null
       }
@@ -484,34 +395,29 @@ export function PerformerFilterView(): unknown {
         // The link belongs to the profile: it appears with the fields.
         stashIds: detailLoading
           ? undefined
-          : (detail?.stash_ids?.filter((id) => id?.endpoint && id?.stash_id)
-              .length
-              ? detail.stash_ids
+          : (detail?.stashIds?.length
+              ? detail.stashIds
               : [{ endpoint, stash_id: performer.stashId }]
             ).map((id) => ({
               endpoint: String(id.endpoint),
               stash_id: String(id.stash_id),
-              name: boxNameForEndpoint(String(id.endpoint)),
+              name: id.name ?? boxNameForEndpoint(String(id.endpoint)),
             })),
       }}
     >
       {entityState.state === "ignored" ? (
         <IgnoredNotice onRestore={() => entityState.set(null)} />
       ) : (
-        <EntitySceneTabs
+        <EntityWorksTabs
           id="sdl-performer-tabs"
           activeTab={activeTab}
           onSelect={(key) => {
             if (key) pageActions().switchPerfTab?.(key);
           }}
-          recentLabel={t("dp.performer.recent")}
-          recent={recentState.page}
-          works={worksState.page}
-          coStars={coStarsState.page}
-          recentError={recentState.error}
-          worksError={worksState.error}
-          coStarsError={coStarsState.error}
-          onPage={pageTo}
+          recentLabel={t("sdl.entities.recent")}
+          works={worksState}
+          recent={recentState}
+          coStars={coStarsState}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch(
@@ -523,6 +429,67 @@ export function PerformerFilterView(): unknown {
       )}
     </PerformerPage>
   );
+}
+
+/** The box links a local record carries, in the page's link shape. */
+function stashLinks(raw: unknown, endpoint: string): StashID[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (id): id is Record<string, unknown> =>
+        !!id && !!id.endpoint && !!id.stash_id
+    )
+    .map((id) => ({
+      endpoint: String(id.endpoint),
+      stash_id: String(id.stash_id),
+      name: boxNameForEndpoint(String(id.endpoint)),
+    }));
+}
+
+/** The source's performer profile in the header's record shape. */
+function performerFromBox(profile: {
+  name?: string;
+  image?: string;
+  gender?: string;
+  birth_date?: string;
+  country?: string;
+  aliases?: string[];
+  ethnicity?: string;
+  hair_color?: string;
+  eye_color?: string;
+  height?: number;
+  band_size?: number;
+  cup_size?: string;
+  waist_size?: number;
+  hip_size?: number;
+  breast_type?: string;
+  tattoos?: Array<{ location?: string; description?: string }>;
+  piercings?: Array<{ location?: string; description?: string }>;
+  career_start_year?: number | null;
+  career_end_year?: number | null;
+}): PerformerLoaded {
+  return {
+    name: profile.name,
+    image: profile.image,
+    gender: profile.gender,
+    birth_date: profile.birth_date,
+    country: profile.country,
+    aliases: profile.aliases,
+    ethnicity: profile.ethnicity,
+    hair_color: profile.hair_color,
+    eye_color: profile.eye_color,
+    height_cm: profile.height,
+    measurements: measurementsOf(profile),
+    fake_tits: profile.breast_type,
+    tattoos: bodyMods(profile.tattoos),
+    piercings: bodyMods(profile.piercings),
+    career_start: profile.career_start_year
+      ? String(profile.career_start_year)
+      : null,
+    career_end: profile.career_end_year
+      ? String(profile.career_end_year)
+      : null,
+  };
 }
 
 /**

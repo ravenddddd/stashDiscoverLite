@@ -54,8 +54,6 @@ export function FilterScenes(props: {
   onPage(next: number): void | Promise<void>;
   onReleasedOnly(releasedOnly: boolean): void;
   onSceneState(next: SceneStateFilter): void;
-  /** A page-specific control, beside the shared ones. */
-  extra?: unknown;
   /** The entity's source switch, drawn after the page size. */
   sourceSwitch?: unknown;
 }): unknown {
@@ -182,7 +180,6 @@ export function FilterScenes(props: {
             sceneState={stateQuick.value ?? undefined}
             sceneStateFrozen={stateQuick.frozen}
             onSceneState={props.onSceneState}
-            extra={props.extra}
             sourceSwitch={props.sourceSwitch}
           />
         }

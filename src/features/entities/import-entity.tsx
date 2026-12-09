@@ -17,7 +17,7 @@ import { forgetPerformerLink } from "@/data/performer-links";
 import { forgetStudioLink } from "@/data/studio-links";
 import { forgetTagLink } from "@/data/tag-links";
 import type { EntityKind } from "@/data/entity-kind";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { Button } from "@/native/stash";
 import { React } from "@/ui/react";
 import { pageActions } from "../discover/context";
@@ -30,19 +30,19 @@ const WARNING_REASONS: Record<string, string> = {
   name_exists: "sdl.downloads.conflict.warning.nameExists",
 };
 
-/** Stash's own names for the three kinds the importer can skip. */
-const KIND_WORDS: Record<string, string> = {
-  performer: "Performer",
-  studio: "Studio",
-  tag: "Tag",
-};
+/** The kind's name in the reader's language (Stash's own labels). */
+function kindWord(kind: string): string {
+  return kind === "performer" || kind === "studio" || kind === "tag"
+    ? tn(kind)
+    : kind;
+}
 
 function warningText(warning: ImportWarning): string {
   const key =
     WARNING_REASONS[String(warning.reason ?? "")] ??
     "sdl.downloads.conflict.warning.generic";
   return t(key, {
-    kind: KIND_WORDS[String(warning.kind ?? "")] ?? String(warning.kind ?? ""),
+    kind: kindWord(String(warning.kind ?? "")),
     name: String(warning.name ?? ""),
     other: String(warning.other ?? ""),
   });
@@ -84,8 +84,8 @@ export function ImportEntityButton(props: {
           pageActions().toast(
             t(
               result.created || result.linked
-                ? "entity.imported"
-                : "entity.importExists"
+                ? "sdl.entities.imported"
+                : "sdl.entities.importExists"
             )
           );
           return;
@@ -95,7 +95,7 @@ export function ImportEntityButton(props: {
           warning
             ? warningText(warning)
             : t("sdl.downloads.conflict.warning.generic", {
-                kind: KIND_WORDS[props.kind] ?? props.kind,
+                kind: kindWord(props.kind),
                 name: "",
                 other: "",
               }),
@@ -117,7 +117,7 @@ export function ImportEntityButton(props: {
       disabled={busy}
       onClick={run}
     >
-      {t("entity.import")}
+      {t("sdl.entities.import")}
     </Button>
   );
 }

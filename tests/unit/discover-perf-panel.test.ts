@@ -149,7 +149,7 @@ describe("renderPerfFilter", () => {
     const content = renderTree(
       React.createElement(PerformerFilterView)
     ).container;
-    expect(content.textContent).toContain("Open from a performer card");
+    expect(content.textContent).toContain("Open from a performer");
   });
 
   it("renders Stash's detail header and the scenes", async () => {

@@ -42,11 +42,6 @@
   "dp.pager.refreshFailedToast": "Refresh failed: {message}",
   "dp.pager.refreshing": "refreshing…",
   "dp.pager.unconfirmed": "not refreshed yet",
-  "dp.panel.openFromPerformer": "Open from a performer card",
-  "dp.panel.openFromStudio": "Open from a studio card",
-  "dp.panel.openFromTag": "Open from a tag chip",
-  "dp.performer.costars": "Co-starred",
-  "dp.performer.recent": "Recent",
   "dp.shell.settings": "Settings",
   "dp.shell.sourcePickHint": "Use another source in this tab",
   "dp.sort.direction": "Toggle sort direction",
@@ -59,11 +54,6 @@
   "dp.state.loading": "Loading…",
   "dp.state.openSettings": "Open settings",
   "dp.state.retry": "Retry",
-  "dp.studio.recent": "Recent",
-  "dp.tag.recent": "Recent",
-  "entity.import": "Import into Stash library",
-  "entity.importExists": "Already in the Stash library",
-  "entity.imported": "Imported into the Stash library",
   "entity.openDiscover": "Open in Discover",
   "entity.openNative": "Open in Stash",
   "error.pluginExit": "Plugin backend exited with an error — see the plugin stderr in the Stash log",
@@ -74,10 +64,6 @@
   "sdl.decision.save": "Saving the mark",
   "sdl.decision.want": "Want",
   "sdl.decision.wanted": "Wanted",
-  // The scene dialog's own strings; the words it shares with other features
-  // live under sdl.general and sdl.decision.
-  // The action row: the way back to Stash, the search trigger and the
-  // re-sync button's answers.
   "sdl.dialog.action.openInStash": "Open in Stash",
   "sdl.dialog.action.refresh": "Re-sync",
   "sdl.dialog.action.refreshed": "Scene refreshed",
@@ -140,7 +126,6 @@
   "sdl.dialog.search.results.header.title": "Search Results ({count})",
   "sdl.dialog.search.results.header.truncated": "Showing the first {shown} of {count} results",
   "sdl.discoverTab.error.notFound": "{entity} not found",
-  "sdl.discoverTab.ownedUnknown": "The library's ownership data could not be read: this total counts only the rows loaded so far.",
   "sdl.discoverTab.scan.done": "{scan} finished",
   "sdl.discoverTab.scan.failedReason": "it did not finish",
   "sdl.discoverTab.scan.full": "Scan the full filmography",
@@ -238,6 +223,16 @@
   "sdl.downloads.toolbar.sortStatus": "Status",
   "sdl.downloads.toolbar.sourceAll": "All sources",
   "sdl.downloads.toolbar.statusAll": "All statuses",
+  "sdl.entities.costars": "Co-starred",
+  "sdl.entities.import": "Import into Stash library",
+  "sdl.entities.importExists": "Already in the Stash library",
+  "sdl.entities.imported": "Imported into the Stash library",
+  // The scene dialog's own strings; the words it shares with other features
+  // live under sdl.general and sdl.decision.
+  // The action row: the way back to Stash, the search trigger and the
+  // re-sync button's answers.
+  "sdl.entities.openFrom": "Open from a {entity}",
+  "sdl.entities.recent": "Recent",
   "sdl.filter.library": "Library",
   "sdl.filter.library.missing": "Not in library",
   "sdl.filter.library.owned": "In library",

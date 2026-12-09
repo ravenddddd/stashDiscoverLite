@@ -7,16 +7,11 @@
  * included: on a single-source entity it names the source the page reads,
  * which the cards below otherwise leave implicit.
  */
-import { getStashBoxes } from "@/data/source-rows";
-import {
-  entitySources,
-  type EntitySource,
-  type SourceBox,
-} from "@/config/source-order";
-import { readPluginSettings } from "@/config/plugin-settings";
+import { entitySources, type EntitySource } from "@/config/source-order";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { React } from "@/ui/react";
 import { SourceSwitch } from "@/ui/source-switch";
+import { useSourceBoxes } from "@/ui/use-source-boxes";
 
 export function EntitySourceSwitch(props: {
   stashIds:
@@ -26,39 +21,11 @@ export function EntitySourceSwitch(props: {
   value: string;
   onPick(candidate: EntitySource): void;
 }): unknown {
-  const [settings, setSettings] = React.useState<Record<
-    string,
-    unknown
-  > | null>(null);
-  const [boxes, setBoxes] = React.useState<SourceBox[]>([]);
-
-  React.useEffect(() => {
-    let live = true;
-    readPluginSettings()
-      .then((value) => {
-        if (live) setSettings(value);
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  React.useEffect(() => {
-    let live = true;
-    getStashBoxes()
-      .then((found) => {
-        if (live) setBoxes(found as SourceBox[]);
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, []);
+  const { settings, boxes } = useSourceBoxes();
 
   const candidates = entitySources(
     props.stashIds ?? [],
-    boxes,
+    boxes ?? [],
     settings,
     boxNameForEndpoint
   );

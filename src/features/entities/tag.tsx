@@ -12,7 +12,7 @@ import { boxTagProfile } from "@/api/catalog";
 import { lookupTags } from "@/data/tag-links";
 import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { pageActions } from "@/features/discover/context";
 import { pageState as state } from "@/features/discover/state";
 import { TagPage, type TagProfile } from "@/native/TagPage";
@@ -24,7 +24,7 @@ import { EntityActions } from "@/features/entity/links";
 import { ImportEntityButton } from "./import-entity";
 import {
   currentSource,
-  EntitySceneTabs,
+  EntityWorksTabs,
   entitySourceSwitch,
   stashIdsOn,
   subscriptionSince,
@@ -148,16 +148,13 @@ export function TagFilterView(): unknown {
     active: activeTab === "recent",
     since: since,
   });
-  const pageTo = (
-    which: "recent" | "scenes" | "costars",
-    next: number
-  ): Promise<void> => {
-    pageActions().setPage?.(next);
-    return (which === "recent" ? recentState : worksState).goTo(next);
-  };
-
   if (!wantedId) {
-    return <StatePanel kind="empty" message={t("dp.panel.openFromTag")} />;
+    return (
+      <StatePanel
+        kind="empty"
+        message={t("sdl.entities.openFrom", { entity: tn("tag") })}
+      />
+    );
   }
 
   return (
@@ -191,18 +188,15 @@ export function TagFilterView(): unknown {
       {entityState.state === "ignored" ? (
         <IgnoredNotice onRestore={() => entityState.set(null)} />
       ) : (
-        <EntitySceneTabs
+        <EntityWorksTabs
           id="sdl-tag-tabs"
           activeTab={activeTab}
           onSelect={(key) => {
             if (key) pageActions().switchTagTab?.(key);
           }}
-          recentLabel={t("dp.tag.recent")}
-          recent={recentState.page}
-          works={worksState.page}
-          recentError={recentState.error}
-          worksError={worksState.error}
-          onPage={pageTo}
+          recentLabel={t("sdl.entities.recent")}
+          works={worksState}
+          recent={recentState}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch("tag", profile?.stashIds, endpoint)}
