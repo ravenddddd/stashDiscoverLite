@@ -42,9 +42,6 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
     <FilteredToolbar
       search={state.searchQuery}
       onSearch={(query) => void setSearchQuery(query)}
-      // A search and a sort both read the store, so neither waits for the
-      // whole filmography; only the scan button's mode does.
-      searchLocked={false}
       filterButton={props.filterButton}
       sortBy={state.sortKey}
       sortOptions={sortOptions("tab")}
@@ -57,9 +54,6 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
       }
       sortDirection={state.sortDir === "ASC" ? "asc" : "desc"}
       onSortDirection={(direction) => void setSort(state.sortKey, direction)}
-      // A paged list can sort from the store; only its search box waits for
-      // the whole filmography.
-      sortLocked={false}
       perPage={state.perPage}
       onPerPage={(size) => void changePerPage(size)}
       zoom={state.zoom}

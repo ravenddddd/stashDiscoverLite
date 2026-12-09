@@ -76,8 +76,6 @@ export function FilteredToolbar(props: {
   onPerPage(size: number): void;
   zoom: number;
   onZoom(zoom: number): void;
-  /** The result set cannot be filtered yet (one page of a date list). */
-  locked?: boolean;
   /** Hide the date sort (a ranking's own order is the sort). */
   showSort?: boolean;
   /** The sort key in use (config/sort). */
@@ -90,17 +88,6 @@ export function FilteredToolbar(props: {
    * is `random`: a new shuffle seed, same key.
    */
   onReshuffleSort?(): void;
-  /**
-   * Whether the sort control is locked. Defaults to the list's own lock; a
-   * paged list that can sort from the store passes false while its search box
-   * stays locked.
-   */
-  sortLocked?: boolean;
-  /**
-   * Whether the search box is locked. Defaults to the list's own lock; a tab
-   * whose search reads the store passes false.
-   */
-  searchLocked?: boolean;
   /** Hide the released switch (a surface that is not date-windowed). */
   showReleased?: boolean;
   releasedOnly: boolean;
@@ -172,11 +159,6 @@ export function FilteredToolbar(props: {
     if (props.manual && !value && draft) props.onSubmit?.("");
   };
 
-  const locked = props.locked === true;
-  // The lock is two facts, not one: the search box and the sort select are
-  // each disabled, and each says why. Stash's toolbar keeps both as direct
-  // children of the flex row, and so does this one.
-  const lockTitle = locked ? t("sdl.discoverTab.filter.locked") : undefined;
   // The released filter's word is its state, in every place it appears: the
   // toolbar button, the session button and the settings row.
   const releasedLabel = props.releasedOnly
@@ -198,8 +180,6 @@ export function FilteredToolbar(props: {
         onEnter={props.onSubmit ? submit : undefined}
         onCompositionStart={() => setComposing(true)}
         onCompositionEnd={() => setComposing(false)}
-        disabled={props.searchLocked ?? locked}
-        title={props.searchLocked === false ? undefined : lockTitle}
       />
 
       {props.filterButton}
@@ -224,8 +204,6 @@ export function FilteredToolbar(props: {
               props.sortDirection === "desc" ? "asc" : "desc"
             )
           }
-          disabled={props.sortLocked ?? locked}
-          title={props.sortLocked === false ? undefined : lockTitle}
         />
       )}
 

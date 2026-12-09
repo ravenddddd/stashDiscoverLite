@@ -48,7 +48,7 @@ import {
 } from "@/config/plugin-settings";
 import { entitySources, pickEntitySource } from "@/config/source-order";
 import { sessionSource } from "@/stores/session-source";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { runPluginTask, scanScope, catalogLatest } from "@/api/catalog";
 import { pluginErrorMessage } from "@/api/plugin-op";
@@ -179,11 +179,9 @@ export async function loadMissingScenes(): Promise<void> {
 
     if (!performer) {
       throw new Error(
-        _state.entityType === "studio"
-          ? t("sdl.discoverTab.error.studioNotFound")
-          : _state.entityType === "tag"
-            ? t("sdl.discoverTab.error.tagNotFound")
-            : t("sdl.discoverTab.error.performerNotFound")
+        t("sdl.discoverTab.error.notFound", {
+          entity: tn(_state.entityType),
+        })
       );
     }
 
