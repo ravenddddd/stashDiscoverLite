@@ -83,6 +83,31 @@ def _served_pages(state, cap_pages, quick):
     return pages if quick else min(pages, cap_pages)
 
 
+def _restore_state(conn, endpoint, key, prior):
+    """Put a reset stream back after its walk failed.
+
+    A reset clears the pages and the clock before the walk; without this a
+    failed walk (a source timeout, say) would leave the list answering empty
+    until a later source read succeeds. A ranking cannot be restored — the
+    walk cleared it, as a failed TTL refresh does — so `trend` keeps the
+    reset state.
+    """
+    if not prior:
+        return
+    streams.save(
+        conn,
+        endpoint,
+        key,
+        pages=prior.get("pages") or 0,
+        total=prior.get("total") or 0,
+        fetched_at=prior.get("fetched_at") or 0,
+        lock_at=prior.get("lock_at") or 0,
+        head_id=prior.get("head_id") or "",
+        baseline_at=prior.get("baseline_at") or "",
+        watermark=prior.get("watermark") or "",
+    )
+
+
 def _trim_over_cap(conn, endpoint, key, kind, cap_pages):
     """Shrink a view list whose stored pages exceed its row setting.
 
@@ -375,6 +400,7 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
     if budget is None:
         budget = streams.max_pages(key)
     state = streams.get(conn, endpoint, key)
+    prior = state
     if reset:
         streams.save(
             conn, endpoint, key, pages=0, total=0,
@@ -440,68 +466,78 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
         trend.clear(conn, endpoint)
     head_id = None
     top = ""
-    if refresh and entity:
-        # An entity's list only grows at its head, so a refresh reads from
-        # page one until it meets the row that was the head last time. Rows
-        # another stream wrote are not a stop signal; only the marker is.
-        marker = (state or {}).get("head_id") or ""
-        if marker or stored > 0:
-            pages, total, head_id, top = _walk_head(
-                conn,
-                box,
-                endpoint,
-                kind,
-                target_ids,
-                budget,
-                pause,
-                plugin_dir,
-                marker,
-            )
+    try:
+        if refresh and entity:
+            # An entity's list only grows at its head, so a refresh reads
+            # from page one until it meets the row that was the head last
+            # time. Rows another stream wrote are not a stop signal; only the
+            # marker is.
+            marker = (state or {}).get("head_id") or ""
+            if marker or stored > 0:
+                pages, total, head_id, top = _walk_head(
+                    conn,
+                    box,
+                    endpoint,
+                    kind,
+                    target_ids,
+                    budget,
+                    pause,
+                    plugin_dir,
+                    marker,
+                )
+            else:
+                # A stream that has never stored anything is lazy: page one
+                # is enough to establish the head, and its rows are the
+                # marker.
+                pages, total, _last_rows, head_id, top = walk(
+                    conn, box, endpoint, kind, target_ids, 1, 1, pause,
+                    plugin_dir=plugin_dir,
+                )
         else:
-            # A stream that has never stored anything is lazy: page one is
-            # enough to establish the head, and its rows are the marker.
-            pages, total, _last_rows, head_id, top = walk(
-                conn, box, endpoint, kind, target_ids, 1, 1, pause,
-                plugin_dir=plugin_dir,
+            pages, total, _last_rows, _first, top = walk(
+                conn, box, endpoint, kind, target_ids, first, last, pause,
+                on_page, plugin_dir,
             )
-    else:
-        pages, total, _last_rows, _first, top = walk(
-            conn, box, endpoint, kind, target_ids, first, last, pause,
-            on_page, plugin_dir,
+        # The two view streams restart their extent with the head a refresh
+        # just re-confirmed: `trend` because it cleared its ranking, `latest`
+        # because its rows survive in the catalog but are no longer confirmed.
+        # Keeping the old count would make `stored` promise rows nobody
+        # re-read, and `ensure` would never refill them (`stored >= need`).
+        restarts = refresh and kind in ("trend", "latest")
+        kept = pages if restarts else max(stored, pages)
+        # A stream that just became complete has a baseline: its first page is
+        # where the walk started (`baseline_at`). Recording that as the
+        # watermark means the edits made while the later pages were read are
+        # still newer than it, and the first delta picks them up. A stream
+        # that was already complete without a watermark is the pre-feature
+        # upgrade case and gets its clock from a one-page delta (`ensure`
+        # above).
+        baseline = current.get("baseline_at") or top
+        completed = total > 0 and kept * PAGE >= total
+        state = streams.save(
+            conn,
+            endpoint,
+            key,
+            pages=kept,
+            total=total or (state or {}).get("total") or 0,
+            fetched_at=now if refresh else None,
+            head_id=head_id if refresh and entity else None,
+            # A stream's first page is the baseline's start: edits during the
+            # rest of the baseline are newer than this, so the first delta
+            # after the baseline completes picks them up.
+            baseline_at=baseline if refresh else None,
+            watermark=(
+                baseline
+                if completed and not current.get("watermark")
+                else None
+            ),
         )
-    # The two view streams restart their extent with the head a refresh just
-    # re-confirmed: `trend` because it cleared its ranking, `latest` because
-    # its rows survive in the catalog but are no longer confirmed. Keeping the
-    # old count would make `stored` promise rows nobody re-read, and `ensure`
-    # would never refill them (`stored >= need`).
-    restarts = refresh and kind in ("trend", "latest")
-    kept = pages if restarts else max(stored, pages)
-    # A stream that just became complete has a baseline: its first page is
-    # where the walk started (`baseline_at`). Recording that as the watermark
-    # means the edits made while the later pages were read are still newer
-    # than it, and the first delta picks them up. A stream that was already
-    # complete without a watermark is the pre-feature upgrade case and gets
-    # its clock from a one-page delta (`ensure` above).
-    baseline = current.get("baseline_at") or top
-    completed = total > 0 and kept * PAGE >= total
-    state = streams.save(
-        conn,
-        endpoint,
-        key,
-        pages=kept,
-        total=total or (state or {}).get("total") or 0,
-        fetched_at=now if refresh else None,
-        head_id=head_id if refresh and entity else None,
-        # A stream's first page is the baseline's start: edits during the
-        # rest of the baseline are newer than this, so the first delta after
-        # the baseline completes picks them up.
-        baseline_at=baseline if refresh else None,
-        watermark=(
-            baseline
-            if completed and not current.get("watermark")
-            else None
-        ),
-    )
+    except Exception:
+        # A reset cleared the pages and the clock before the walk; a failed
+        # walk puts them back (a ranking's order cannot be).
+        if reset and kind != "trend":
+            _restore_state(conn, endpoint, key, prior)
+        raise
     return streams.get(conn, endpoint, key), pages - first + 1, refresh
 
 
@@ -649,13 +685,6 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # walk is what looks like a stuck request. It never reads the source.
     decision_view = bool(states) and "normal" not in states
     covered = False
-    # A lower ceiling has to reach pages already stored: reset the list (and
-    # its clock) so the source-backed read below re-walks from the head at the
-    # new depth. A quick or cache-only read never mutates the stream — it is
-    # the provisional paint (or a local-only answer) and its numbers are the
-    # stored rows, clamped to the ceiling it serves but not reset.
-    if not quick and not cached_only and not decision_view:
-        _trim_over_cap(conn, endpoint, key, kind, cap_pages)
     # A criterion is a local filter over stored rows: the source fills a page
     # without knowing about it, so asking for one asks for a cache-only read.
     # The window, the state and the cache scope are the list's own and do not.
@@ -704,6 +733,11 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                 state = current
                 refreshed = False
             else:
+                # A lower ceiling has to reach pages already stored: reset
+                # the list (and its clock) before the walk, so it re-reads
+                # from the head at the new depth. A read that never walks
+                # (quick, cache-only, a closed gate) leaves the stream alone.
+                _trim_over_cap(conn, endpoint, key, kind, cap_pages)
                 state, _, refreshed = ensure(
                     conn,
                     box,
@@ -850,13 +884,30 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                 break
 
     state = streams.get(conn, endpoint, key) or {}
+    # The ceiling the list serves: a view list never answers pages past the
+    # row setting (a leftover page from a larger setting included). A quick
+    # paint paints what is stored — the corrected read that follows applies
+    # the setting and replaces its numbers — but its window already reports
+    # the ceiling, not the old extent.
+    pages_painted = _served_pages(state, cap_pages, quick)
+    pages_counted = (
+        min(int(state.get("pages") or 0), cap_pages)
+        if kind in ("latest", "trend")
+        else int(state.get("pages") or 0)
+    )
+    ceiling = pages_counted * PAGE
     matched = None
     if kind == "trend":
+        # The stored ranking is served through the same ceiling as the rows:
+        # a page above it (a larger setting left it behind) is not answered,
+        # and the pager's numbers agree with what a page can hold.
+        start = min(offset, ceiling)
+        take = max(0, min(limit, ceiling - start))
         pairs = trend.page(
             conn,
             endpoint,
-            limit,
-            offset,
+            take,
+            start,
             missing_only=payload.get("missing_only") is True,
             # The window and the state are criteria, the same shape the
             # catalog read takes; the dialog's row criteria apply to a stored
@@ -876,12 +927,15 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         # What the filters leave of the stored ranking. A trend page's `count`
         # is its own length, so without this a "wanted" view of a 200-row
         # ranking promised 200 rows while holding four.
-        matched = trend.filtered_count(
-            conn,
-            endpoint,
-            missing_only=payload.get("missing_only") is True,
-            criteria=criteria if cached_only else window_criteria,
-            q=payload.get("q") if cached_only else None,
+        matched = min(
+            trend.filtered_count(
+                conn,
+                endpoint,
+                missing_only=payload.get("missing_only") is True,
+                criteria=criteria if cached_only else window_criteria,
+                q=payload.get("q") if cached_only else None,
+            ),
+            ceiling,
         )
         cards = catalog.cards_for(
             conn, [(endpoint, scene_id) for scene_id, _ in pairs], plugin_dir
@@ -910,13 +964,11 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                 "criteria": criteria if cached_only else window_criteria,
                 # "Newest" in the store means the newest list's stored pages,
                 # not the whole catalog: the paged rows are the ones that are
-                # certainly the source's newest (see `catalog.scenes`). The
-                # ceiling is the row setting, so a stored page above it is
-                # never answered.
+                # certainly the source's newest (see `catalog.scenes`). A
+                # quick paint may paint a page stored above the ceiling; the
+                # window below still reports the ceiling.
                 "newest_rows": (
-                    _served_pages(state, cap_pages, quick) * PAGE
-                    if kind == "latest"
-                    else None
+                    pages_painted * PAGE if kind == "latest" else None
                 ),
                 **_entity_filter(kind, target_ids),
             }),
@@ -929,13 +981,8 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # count says nothing once new releases push the old pages down. The page
     # based test stays where it belongs, in the walk's own refill check.
     rows = None
-    # The ceiling the list serves: a view list never answers pages past the
-    # row setting (a leftover page from a larger setting included). A quick
-    # paint serves what is stored — the corrected read that follows applies
-    # the setting and its numbers replace these.
-    pages_held = _served_pages(state, cap_pages, quick)
     total_known = int(state.get("total") or 0)
-    complete = total_known > 0 and pages_held * PAGE >= total_known
+    complete = total_known > 0 and ceiling >= total_known
     if kind.startswith("entity:"):
         rows = (
             entity_rows
@@ -962,6 +1009,10 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             streams.max_pages(key),
             PAGE,
         )
+    # A quick paint's extra stored pages are painted, not promised: the
+    # window it reports is the ceiling, and the read that follows replaces it.
+    if kind in ("latest", "trend") and quick:
+        count = min(count, ceiling)
     # The two numbers the pager draws, in the one place both lists agree on.
     # `total` and `stored` stay for the surfaces that have not moved to the
     # window yet; the window is what they should consume.
@@ -971,12 +1022,14 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         else (count if cached_only else int(state.get("total") or 0))
     )
     stored_value = (
-        int(matched or count or 0)
+        # A stored answer is counted through the same ceiling as the rows: a
+        # quick paint may hold more pages, its window does not promise them.
+        min(int(matched or count or 0), ceiling)
         if cached_only
         else (
             int(rows)
             if kind.startswith("entity:") and rows is not None
-            else pages_held * PAGE
+            else ceiling
         )
     )
     # The list's own ceiling: a view list follows its row setting, an entity

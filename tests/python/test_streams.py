@@ -549,6 +549,9 @@ class StreamTest(unittest.TestCase):
         result = self.run_op(dict(payload, quick=True), source, stash=raised)
 
         self.assertEqual(len(result["scenes"]), 100)
+        # The provisional window already reports the default ceiling, not the
+        # five pages it paints.
+        self.assertEqual(result["window"]["reach"], 200)
         conn = db.connect(db.db_path(self.dir))
         after = streams.get(conn, ENDPOINT, "latest")
         conn.close()
@@ -582,6 +585,70 @@ class StreamTest(unittest.TestCase):
         after = streams.get(conn, ENDPOINT, "latest")
         conn.close()
         self.assertEqual(int(after["pages"]), 3)
+
+    def test_a_lowered_trend_setting_clamps_a_cached_ranking(self):
+        source = FakeSource(total=300)
+        raised = ConfigStash({"trendRows": 300})
+        payload = {"endpoint": ENDPOINT, "stream": "trend", "limit": 100}
+        self.run_op(dict(payload), source, stash=raised)
+        self.run_op(dict(payload, offset=200), source, stash=raised)
+
+        cached = dict(
+            payload,
+            criteria={"cache": {"value": ["cached"], "modifier": "INCLUDES"}},
+        )
+        lowered = ConfigStash({"trendRows": 100})
+        result = self.run_op(dict(cached), source, stash=lowered)
+
+        self.assertEqual(result["window"]["reach"], 100)
+        self.assertEqual(len(result["scenes"]), 100)
+        deep = self.run_op(dict(cached, offset=300), source, stash=lowered)
+        self.assertEqual(deep["scenes"], [])
+
+    def test_a_closed_gate_does_not_trim_a_stored_list(self):
+        source = FakeSource(total=300)
+        raised = ConfigStash({"latestRows": 300})
+        payload = {"endpoint": ENDPOINT, "stream": "latest", "limit": 100}
+        self.run_op(dict(payload), source, stash=raised)
+        self.run_op(dict(payload, offset=200), source, stash=raised)
+        from backend.store import streams
+
+        self.block_source()
+        result = self.run_op(
+            dict(payload), source, stash=ConfigStash({"latestRows": 100})
+        )
+
+        self.assertEqual(len(result["scenes"]), 100)
+        conn = db.connect(db.db_path(self.dir))
+        after = streams.get(conn, ENDPOINT, "latest")
+        conn.close()
+        self.assertEqual(int(after["pages"]), 3)
+
+    def test_a_failed_reset_puts_the_stored_list_back(self):
+        class Down:
+            def page(self, *_args, **_kwargs):
+                raise RuntimeError("source down")
+
+            def count(self, *_args, **_kwargs):
+                return 0
+
+        source = FakeSource(total=300)
+        payload = {"endpoint": ENDPOINT, "stream": "latest", "limit": 100}
+        self.run_op(dict(payload), source)
+        from backend.store import streams
+
+        conn = db.connect(db.db_path(self.dir))
+        before = streams.get(conn, ENDPOINT, "latest")
+        conn.close()
+
+        with self.assertRaises(RuntimeError):
+            self.run_op(dict(payload, reset=True), Down())
+
+        conn = db.connect(db.db_path(self.dir))
+        after = streams.get(conn, ENDPOINT, "latest")
+        conn.close()
+        self.assertEqual(int(after["pages"]), int(before["pages"]))
+        self.assertEqual(int(after["fetched_at"]), int(before["fetched_at"]))
 
     def test_include_upcoming_returns_the_future_rows(self):
         dates = {index: "2999-01-01" for index in range(250)}
