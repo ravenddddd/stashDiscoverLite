@@ -71,22 +71,20 @@ python -m pip install -r requirements-dev.txt   # ruff, for `pnpm lint:py`
 pnpm test        # lint, format check, typecheck, build, unit tests, Python lint and tests
 ```
 
-The end-to-end tests need a real instance with this plugin installed:
+The end-to-end smoke needs a real instance with this plugin installed:
 
 ```bash
 cp .env.example .env   # fill in STASH_URL; add STASH_API_KEY if the instance has a password
 pnpm test:e2e
 ```
 
-They use the system Edge (`channel: "msedge"`). When the instance has a
+It uses the system Edge (`channel: "msedge"`). When the instance has a
 password, its API key is sent as Stash's `ApiKey` header; an instance with no
-password needs nothing. They are read-only.
-
-The behavioural specs mock GraphQL at the network layer, so they exercise the
-real Stash UI against synthetic data and never write to the library. The harness
-and the rules for extending it are described in
-[tests/NOTES.md](tests/NOTES.md). To try a local build on an instance without
-publishing, run `pnpm dev:install` (see `tools/dev-install.config.json`).
+password needs nothing. The only spec is read-only: it opens Stash and checks
+that the plugin's bundle loaded and reported its version. Behaviour is covered
+by the unit and Python suites; see [tests/NOTES.md](tests/NOTES.md). To try a
+local build on an instance without publishing, run `pnpm dev:install` (see
+`tools/dev-install.config.json`).
 
 `dist/` is assembled from three kinds of source: the manifest and the Python
 entry point at the repository root, the `backend/` package they import, and the

@@ -106,8 +106,9 @@ adaptations):
      with the plugin's default and note it in the file header.
 2. Replace `src/features/discover-tab/ui/scene-card.tsx`'s hand-written shell with the native card;
    keep the grid, the claim of `__sdlItem`, and the click/selection handlers.
-3. Keep the pinned E2E (`tests/e2e/specs/scene-card-structure.spec.ts`) as the
-   guard; extend it for the native image and popovers.
+3. ~~Keep the pinned E2E (`tests/e2e/specs/scene-card-structure.spec.ts`) as the
+   guard; extend it for the native image and popovers.~~ Retired 2026-12-11
+   with the seeded E2E suite; only the read-only plugin-load smoke remains.
 
 Known deviations to record in the copied file: no router context (anchors),
 no `TagPopover` (no tag detail in the catalog), no Apollo/GQL model (local

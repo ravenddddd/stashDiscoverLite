@@ -41,9 +41,7 @@ if (!baseURL) {
 
 export default defineConfig({
   testDir: "tests/e2e",
-  // The tab reads the shadow catalog, which is one SQLite database on the
-  // instance. Parallel specs would seed and clear it under each other, so the
-  // suite runs one file at a time.
+  // One read-only spec; no worker contention to manage.
   workers: 1,
   timeout: 60_000,
   expect: { timeout: 15_000 },
