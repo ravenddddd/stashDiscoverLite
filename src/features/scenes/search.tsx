@@ -12,7 +12,7 @@
  * the window, and only a submitted term asks the source again.
  */
 import {
-  ownedIncludedOf,
+  sceneLibraryIncluded,
   releasedOnlyOf,
   sceneFilterValues,
   sceneStateOf,
@@ -89,7 +89,7 @@ export function SearchPane(props: {
   );
   const owned = useQuickValue(
     ownedShape(filterModel),
-    ownedIncludedOf(defaults.library)
+    sceneLibraryIncluded(defaults.library)
   );
 
   const perPage = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);

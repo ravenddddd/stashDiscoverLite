@@ -9,10 +9,10 @@
  */
 import { inclusionLabel, sceneToggleLabel } from "@/config/filter-labels";
 import {
-  ownedIncludedOf,
+  sceneLibraryIncluded,
   performerFilterValues,
   releasedOnlyOf,
-  savedPerformerFilter,
+  savedPerformerShape,
   sceneFilterValues,
   sceneStateOf,
 } from "@/config/list-preferences";
@@ -22,7 +22,7 @@ import { STATE_LOOK } from "@/ui/filters/state-filter-button";
 import {
   genderLabel,
   genderValuesFor,
-  libraryValuesFor,
+  performerLibraryValuesFor,
 } from "@/config/performer-filter";
 import {
   PerformerGenderButton,
@@ -214,8 +214,8 @@ export function PluginSettingsSection(): unknown {
   );
   const sceneDefault = sceneStateOf(sceneDefaults.states) ?? "normal";
   const performerValues = performerFilterValues(settings);
-  const performerFilter = savedPerformerFilter(settings);
-  const ownedDefault = ownedIncludedOf(sceneDefaults.library);
+  const performerFilter = savedPerformerShape(settings);
+  const ownedDefault = sceneLibraryIncluded(sceneDefaults.library);
   const ownedLabel = sceneToggleLabel(ownedDefault, "sdl.filter.scene.owned");
   const currentAfter = after ?? parseAfterDecision(settings.modalAfter);
 
@@ -423,7 +423,7 @@ export function PluginSettingsSection(): unknown {
                       "performerFilter",
                       JSON.stringify({
                         ...performerValues,
-                        library: libraryValuesFor(lib),
+                        library: performerLibraryValuesFor(lib),
                       })
                     );
                     reloadDatasets();

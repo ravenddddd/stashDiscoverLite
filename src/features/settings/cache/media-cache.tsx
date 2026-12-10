@@ -24,7 +24,7 @@ import { Setting } from "../fields/setting-section";
 import { NumberInput } from "../fields/number-input";
 import {
   settingNumber,
-  settingNumberValue,
+  settingNumberClamped,
   type SettingKey,
 } from "@/config/settings-registry";
 import {
@@ -93,7 +93,7 @@ export function MediaCachePool(props: {
   }, [props.tick]);
 
   const saveBudget = (next: number): void => {
-    const value = settingNumberValue(SETTING_KEY[pool], next);
+    const value = settingNumberClamped(SETTING_KEY[pool], next);
     setNote("");
     writePluginSetting(SETTING_KEY[pool], value)
       .then(() => {

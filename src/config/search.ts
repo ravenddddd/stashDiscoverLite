@@ -6,9 +6,11 @@
  * The search belongs to the list on screen, like the sort and the other page
  * filters: switching views drops it. It is never saved to the settings.
  *
- * A source has no search, so a searched list reads stored rows. The read
- * modules derive "cache only" from this (see `config/list-preferences`); the
- * toolbar's switch states that as its lock reason.
+ * A source cannot search its own lists, so a searched feed reads stored rows:
+ * `searchNeedsCache` says so, and `features/core/data/base` turns that into
+ * the read. (The search mode has its own source-side window; that is
+ * `catalog.search`, not this page layer.) The toolbar's switch states the lock
+ * with the same answer.
  */
 import { withParam } from "@/lib/url";
 

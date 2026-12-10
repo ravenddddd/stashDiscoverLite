@@ -13,6 +13,7 @@
  * are checked — unknown types and repeats are dropped. An empty array is an
  * answer too: the reader emptied the overview on purpose.
  */
+import { moveItem } from "@/lib/lists";
 import { settingDefault } from "@/config/settings-registry";
 
 /** One row's window: native Stash's front page reads 25 cards per row. */
@@ -89,7 +90,7 @@ export const DEFAULT_OVERVIEW: readonly OverviewEntry[] = settingDefault(
   "overviewLayout"
 ) as OverviewEntry[];
 
-export function isOverviewType(value: unknown): value is OverviewType {
+function isOverviewType(value: unknown): value is OverviewType {
   return (OVERVIEW_TYPES as readonly unknown[]).includes(value);
 }
 
@@ -129,13 +130,11 @@ export function moveOverviewEntry(
   from: number,
   to: number
 ): OverviewEntry[] {
-  const next = list.map((entry) => ({ ...entry }));
-  if (from < 0 || to < 0 || from >= next.length || to >= next.length) {
-    return next;
-  }
-  const [entry] = next.splice(from, 1);
-  if (entry) next.splice(to, 0, entry);
-  return next;
+  return moveItem(
+    list.map((entry) => ({ ...entry })),
+    from,
+    to
+  );
 }
 
 /**

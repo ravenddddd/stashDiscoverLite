@@ -13,7 +13,7 @@ import { noteImage } from "@/lib/image-cache";
 import { appUrl, discoverPerformerPath } from "@/lib/url";
 import { React } from "@/ui/react";
 import {
-  defaultPerformerDir,
+  defaultPerformerSortDir,
   type PerformerSortKey,
   type PerformerSource,
 } from "@/config/performer-list";
@@ -22,7 +22,7 @@ import type { SceneStateFilter } from "@/config/scene-state";
 import {
   performerFilterValues,
   releasedOnlyOf,
-  savedPerformerFilter,
+  savedPerformerShape,
   sceneFilterValues,
   sceneStateOf,
 } from "@/config/list-preferences";
@@ -131,7 +131,7 @@ function PerformerToolbar(props: {
       sortOptions={performerSortOptions()}
       onSortBy={(key) => {
         const next = key as PerformerSortKey;
-        pageActions().setPerformerSort?.(next, defaultPerformerDir(next));
+        pageActions().setPerformerSort?.(next, defaultPerformerSortDir(next));
       }}
       sortDirection={pageState.performerSortDir}
       onSortDirection={(dir) =>
@@ -302,7 +302,7 @@ export function PerformersView(): unknown {
   );
   // A quick control shows one value; `quick` keeps its last representable one
   // while the dialog has the criterion in a shape it cannot draw.
-  const savedFilter = savedPerformerFilter(settings);
+  const savedFilter = savedPerformerShape(settings);
   const gender = useQuickValue(genderShape(filterModel), {
     gender: savedFilter.gender,
     trans: savedFilter.trans,

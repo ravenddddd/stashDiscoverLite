@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { defaultPerformerDir } from "@/config/performer-list";
+import { defaultPerformerSortDir } from "@/config/performer-list";
 import {
   performerSeedFromSearch,
   performerSortFromSearch,
@@ -83,9 +83,9 @@ describe("the address", () => {
   });
 
   it("starts each key in its natural direction", () => {
-    expect(defaultPerformerDir("name")).toBe("asc");
-    expect(defaultPerformerDir("scenes")).toBe("desc");
-    expect(defaultPerformerDir("newest")).toBe("desc");
-    expect(defaultPerformerDir("")).toBe("desc");
+    expect(defaultPerformerSortDir("name")).toBe("asc");
+    expect(defaultPerformerSortDir("scenes")).toBe("desc");
+    expect(defaultPerformerSortDir("newest")).toBe("desc");
+    expect(defaultPerformerSortDir("")).toBe("desc");
   });
 });

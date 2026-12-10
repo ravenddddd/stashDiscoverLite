@@ -14,7 +14,7 @@
  */
 import type { SceneStateFilter } from "@/config/scene-state";
 import {
-  ownedIncludedOf,
+  sceneLibraryIncluded,
   releasedOnlyOf,
   sceneStateOf,
   type SceneFilterValues,
@@ -116,7 +116,7 @@ export function readSceneCriteria(
       ? !(library.length === 1 && library[0] === "missing")
       : seeded
         ? true
-        : ownedIncludedOf(defaults.library);
+        : sceneLibraryIncluded(defaults.library);
   return {
     released,
     states,

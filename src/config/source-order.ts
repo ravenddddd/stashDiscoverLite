@@ -1,11 +1,15 @@
 /**
  * The order of the configured sources, and which of them are enabled.
  *
- * Stash keeps the plugin's settings as a flat string map, so the list is one
- * JSON string under `sources`. An entry names an endpoint; the display name
- * always comes from Stash's own configuration, so a renamed box keeps its new
- * name without touching this value.
+ * Stash keeps the plugin's settings as a flat map, so the list is one JSON
+ * value under `sources` — the array itself, or the string older writes stored.
+ * An entry names an endpoint; the display name always comes from Stash's own
+ * configuration, so a renamed box keeps its new name without touching this
+ * value.
  */
+import { moveItem } from "@/lib/lists";
+import { settingJson } from "@/config/settings-registry";
+
 export interface SourceEntry {
   endpoint: string;
   enabled: boolean;
@@ -35,22 +39,25 @@ export interface EntitySource {
 
 /** The stored list, or null when the setting is missing or not a list. */
 export function parseSourceOrder(raw: unknown): SourceEntry[] | null {
-  const text = typeof raw === "string" ? raw.trim() : "";
-  if (!text) return null;
-  try {
-    const parsed = JSON.parse(text) as unknown;
-    if (!Array.isArray(parsed)) return null;
-    const out: SourceEntry[] = [];
-    for (const item of parsed) {
-      const entry = item as { endpoint?: unknown; enabled?: unknown };
-      const endpoint = String(entry?.endpoint ?? "").trim();
-      if (!endpoint) continue;
-      out.push({ endpoint, enabled: entry?.enabled !== false });
+  let data: unknown = raw;
+  if (typeof raw === "string") {
+    const text = raw.trim();
+    if (!text) return null;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return null;
     }
-    return out.length ? out : null;
-  } catch {
-    return null;
   }
+  if (!Array.isArray(data)) return null;
+  const out: SourceEntry[] = [];
+  for (const item of data) {
+    const entry = item as { endpoint?: unknown; enabled?: unknown };
+    const endpoint = String(entry?.endpoint ?? "").trim();
+    if (!endpoint) continue;
+    out.push({ endpoint, enabled: entry?.enabled !== false });
+  }
+  return out.length ? out : null;
 }
 
 /**
@@ -90,7 +97,7 @@ export function savedSources(
   settings: Record<string, unknown> | null | undefined,
   boxes: readonly SourceBox[]
 ): SourceEntry[] {
-  const stored = parseSourceOrder(settings?.sources);
+  const stored = parseSourceOrder(settingJson<unknown>(settings, "sources"));
   if (stored) return reconcileSources(stored, boxes);
   // No saved list yet: nothing is authoritative, so every box stays on.
   return reconcileSources(null, boxes, true);
@@ -217,9 +224,5 @@ export function moveSource(
   from: number,
   to: number
 ): SourceEntry[] {
-  const next = list.slice();
-  const moved = next.splice(from, 1)[0];
-  if (!moved) return next;
-  next.splice(to, 0, moved);
-  return next;
+  return moveItem(list, from, to);
 }

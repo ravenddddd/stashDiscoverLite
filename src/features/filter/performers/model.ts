@@ -33,7 +33,7 @@ import {
   sceneFilterValues,
   type SceneFilterValues,
 } from "@/config/list-preferences";
-import { LIBRARY_VALUES } from "@/config/performer-filter";
+import { PERFORMER_LIBRARY_VALUES } from "@/config/performer-filter";
 import { multiValuesOf, setMultiValues } from "../criteria";
 import { GenderCriterionOption } from "./gender";
 import { filterToPage } from "../host";
@@ -52,7 +52,7 @@ const PerformerLibraryCriterionOption = new ModifierCriterionOption({
   type: "library",
   modifierOptions: [CriterionModifier.Includes],
   defaultModifier: CriterionModifier.Includes,
-  options: [...LIBRARY_VALUES],
+  options: [...PERFORMER_LIBRARY_VALUES],
   optionLabels: {
     local: "sdl.filter.library.owned",
     remote: "sdl.filter.library.missing",

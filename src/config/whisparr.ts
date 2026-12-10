@@ -7,7 +7,7 @@
  * JavStash or other-source row is not eligible — the action is not drawn for
  * it, rather than failing after the click.
  */
-import { serverText } from "@/api/plugin-op";
+import { serverText } from "@/lib/plugin-error";
 import type { WhisparrCheck } from "@/api/whisparr";
 import { settingFlag } from "@/config/plugin-settings";
 import { settingJson, settingText } from "@/config/settings-registry";

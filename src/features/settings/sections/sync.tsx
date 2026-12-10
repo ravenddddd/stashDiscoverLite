@@ -15,7 +15,7 @@ import {
 import {
   settingBool,
   settingNumber,
-  settingNumberValue,
+  settingNumberClamped,
 } from "@/config/settings-registry";
 import { t, unitWord } from "@/lib/i18n";
 import { ageText } from "@/lib/age";
@@ -182,7 +182,7 @@ export function SyncSection(): unknown {
           onApply={(next) => {
             void save(
               "recentDays",
-              settingNumberValue("recentDays", next)
+              settingNumberClamped("recentDays", next)
             ).catch(() => undefined);
           }}
           unit={unitWord(rangeDays, "day")}

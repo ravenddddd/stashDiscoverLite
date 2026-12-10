@@ -10,7 +10,7 @@
  */
 import type { SettingKey } from "./settings-registry";
 
-export interface IndexerSpec {
+interface IndexerSpec {
   id: string;
   name: string;
   urlKey: SettingKey;

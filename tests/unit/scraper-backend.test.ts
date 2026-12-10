@@ -7,6 +7,7 @@ const write = vi.hoisted(() =>
 
 vi.mock("@/config/plugin-settings", () => ({
   readPluginSettings: () => Promise.resolve(settings.current),
+  readPluginSettingsOrEmpty: () => Promise.resolve(settings.current),
   writePluginSetting: (...args: unknown[]) => write(...args),
 }));
 

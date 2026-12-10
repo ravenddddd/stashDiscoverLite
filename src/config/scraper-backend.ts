@@ -10,9 +10,13 @@
  * The value is one JSON string under `scraperBackend`, the same shape the
  * sources setting uses; the plugin settings map itself is flat.
  */
-import { readPluginSettings, writePluginSetting } from "./plugin-settings";
+import {
+  readPluginSettingsOrEmpty,
+  writePluginSetting,
+} from "./plugin-settings";
+import { settingJson } from "./settings-registry";
 
-export interface BackendRecord {
+interface BackendRecord {
   ok: boolean;
   status?: number;
   /** The probe's own words when the connection failed; empty when it had none. */
@@ -29,38 +33,27 @@ export const SCRAPER_BACKEND_KEY = "scraperBackend";
 export function parseBackendRecords(
   settings: Record<string, unknown>
 ): BackendRecords {
-  const raw = settings[SCRAPER_BACKEND_KEY];
-  if (typeof raw !== "string" || !raw.trim()) return {};
-  try {
-    const data = JSON.parse(raw);
-    if (!data || typeof data !== "object") return {};
-    const out: BackendRecords = {};
-    for (const [host, value] of Object.entries(data)) {
-      if (!value || typeof value !== "object") continue;
-      const entry = value as Partial<BackendRecord>;
-      const status = Number(entry.status);
-      const detail =
-        typeof entry.detail === "string" ? entry.detail.trim() : "";
-      out[host] = {
-        ok: entry.ok === true,
-        status: Number.isFinite(status) ? status : undefined,
-        detail: detail || undefined,
-        at: Number(entry.at) || 0,
-      };
-    }
-    return out;
-  } catch {
-    return {};
+  const data = settingJson<unknown>(settings, "scraperBackend");
+  if (!data || typeof data !== "object" || Array.isArray(data)) return {};
+  const out: BackendRecords = {};
+  for (const [host, value] of Object.entries(data)) {
+    if (!value || typeof value !== "object") continue;
+    const entry = value as Partial<BackendRecord>;
+    const status = Number(entry.status);
+    const detail = typeof entry.detail === "string" ? entry.detail.trim() : "";
+    out[host] = {
+      ok: entry.ok === true,
+      status: Number.isFinite(status) ? status : undefined,
+      detail: detail || undefined,
+      at: Number(entry.at) || 0,
+    };
   }
+  return out;
 }
 
 /** The stored answers; a failed read is "nothing checked yet". */
 export async function readBackendRecords(): Promise<BackendRecords> {
-  try {
-    return parseBackendRecords(await readPluginSettings());
-  } catch {
-    return {};
-  }
+  return parseBackendRecords(await readPluginSettingsOrEmpty());
 }
 
 /** Replaces the stored map. A failed write leaves the previous one in place. */

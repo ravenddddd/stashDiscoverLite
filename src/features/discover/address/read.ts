@@ -7,7 +7,7 @@
  */
 import {
   DEFAULT_PERFORMER_SOURCE,
-  defaultPerformerDir,
+  defaultPerformerSortDir,
   type PerformerSortDir,
   type PerformerSortKey,
   type PerformerSource,
@@ -79,7 +79,7 @@ function performerListAddress(search: string): PerformerListAddress {
   return {
     source: performerSourceFromSearch(search) ?? DEFAULT_PERFORMER_SOURCE,
     sort: key,
-    dir: picked?.dir ?? defaultPerformerDir(key),
+    dir: picked?.dir ?? defaultPerformerSortDir(key),
     // The seed only outlives the page turn for the shuffle; every other sort
     // carries none. Reading it here is what a reload or a shared link needs.
     seed: key === "random" ? performerSeedFromSearch(search) : null,

@@ -14,9 +14,9 @@
  */
 import registry from "./settings.json";
 
-export type SettingType = "bool" | "string" | "number" | "enum" | "json";
+type SettingType = "bool" | "string" | "number" | "enum" | "json";
 
-export interface SettingSpec {
+interface SettingSpec {
   type: SettingType;
   default?: unknown;
   /** `enum` only: the accepted values, in the order a control should offer. */
@@ -84,11 +84,11 @@ export function settingNumber(
   settings: Record<string, unknown> | null | undefined,
   key: SettingKey
 ): number {
-  return settingNumberValue(key, settings?.[key]);
+  return settingNumberClamped(key, settings?.[key]);
 }
 
 /** One raw value for `key`, clamped the way every reader of it clamps. */
-export function settingNumberValue(key: SettingKey, value: unknown): number {
+export function settingNumberClamped(key: SettingKey, value: unknown): number {
   const spec = SETTINGS[key];
   const fallback = typeof spec.default === "number" ? spec.default : 0;
   const parsed = Number.parseInt(String(value ?? ""), 10);

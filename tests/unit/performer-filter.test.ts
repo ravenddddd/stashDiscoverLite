@@ -2,14 +2,14 @@
 import { describe, expect, it } from "vitest";
 import {
   performerFilterValues,
-  savedPerformerFilter,
+  savedPerformerShape,
 } from "@/config/list-preferences";
 import {
   allowedGenders,
   genderBucketOf,
   genderValuesFor,
-  libraryIncluded,
-  libraryValuesFor,
+  performerLibraryIncluded,
+  performerLibraryValuesFor,
   nextPerformerGender,
   type PerformerFilter,
 } from "@/config/performer-filter";
@@ -43,7 +43,7 @@ describe("the gender mapping", () => {
 
 describe("the saved filter", () => {
   it("starts with every gender and the library excluded", () => {
-    expect(savedPerformerFilter({})).toEqual({
+    expect(savedPerformerShape({})).toEqual({
       gender: "both",
       trans: true,
       lib: false,
@@ -58,17 +58,17 @@ describe("the saved filter", () => {
     const settings = {
       performerFilter: JSON.stringify({
         gender: genderValuesFor("male", false),
-        library: libraryValuesFor(false),
+        library: performerLibraryValuesFor(false),
       }),
     };
-    expect(savedPerformerFilter(settings)).toEqual({
+    expect(savedPerformerShape(settings)).toEqual({
       gender: "male",
       trans: false,
       lib: false,
     });
     // The object form is accepted too (a caller that did not stringify).
     expect(
-      savedPerformerFilter({ performerFilter: { gender: ["Male"] } }).gender
+      savedPerformerShape({ performerFilter: { gender: ["Male"] } }).gender
     ).toBe("male");
   });
 
@@ -97,7 +97,11 @@ describe("the saved filter", () => {
         expect(shown).toEqual({ gender, trans });
       }
     }
-    expect(libraryIncluded(libraryValuesFor(true))).toBe(true);
-    expect(libraryIncluded(libraryValuesFor(false))).toBe(false);
+    expect(performerLibraryIncluded(performerLibraryValuesFor(true))).toBe(
+      true
+    );
+    expect(performerLibraryIncluded(performerLibraryValuesFor(false))).toBe(
+      false
+    );
   });
 });

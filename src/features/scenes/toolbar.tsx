@@ -1,5 +1,5 @@
 import type { SceneStateFilter } from "@/config/scene-state";
-import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
+import { defaultSortDir, sortOptions, type SortKey } from "@/config/sort";
 import type { QuickValue } from "@/features/filter/quick";
 import { pageActions } from "@/features/core/context";
 import { pageState, setPageSize } from "@/features/core/state";
@@ -52,7 +52,7 @@ export function SceneToolbar(props: {
       sortOptions={sortOptions(props.view)}
       onSortBy={(key) => {
         const next = key as SortKey;
-        setSort(next, defaultDirFor(next));
+        setSort(next, defaultSortDir(next));
       }}
       onReshuffleSort={() => setSort("random", choice.dir)}
       sortDirection={choice.dir}

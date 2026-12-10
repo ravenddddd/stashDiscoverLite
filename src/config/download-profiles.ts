@@ -6,7 +6,7 @@
  * reader edits it. The backend resolves the same way; this side only decides
  * what the settings dialog and the push dialog show and send.
  */
-import { settingText, settingValue } from "@/config/settings-registry";
+import { settingJson, settingValue } from "@/config/settings-registry";
 import { downloaderSpec } from "./downloaders";
 
 export const BUILTIN_ID = "default";
@@ -58,7 +58,7 @@ function list(value: unknown): string[] {
 }
 
 /** One stored record, every field defaulted; null when unusable. */
-export function normaliseProfile(raw: unknown): DownloadProfile | null {
+function normaliseProfile(raw: unknown): DownloadProfile | null {
   if (!raw || typeof raw !== "object") return null;
   const data = raw as Record<string, unknown>;
   const name = text(data.name);
@@ -109,17 +109,11 @@ export function normaliseProfile(raw: unknown): DownloadProfile | null {
 export function storedDownloadProfiles(
   settings: Record<string, unknown> | null
 ): DownloadProfile[] {
-  const raw = settingText(settings, "downloadProfiles");
-  if (!raw) return [];
-  try {
-    const data = JSON.parse(raw);
-    if (!Array.isArray(data)) return [];
-    return data
-      .map(normaliseProfile)
-      .filter((profile): profile is DownloadProfile => profile !== null);
-  } catch {
-    return [];
-  }
+  const data = settingJson<unknown>(settings, "downloadProfiles");
+  if (!Array.isArray(data)) return [];
+  return data
+    .map(normaliseProfile)
+    .filter((profile): profile is DownloadProfile => profile !== null);
 }
 
 /** The stored provider id; empty when the reader never chose one. */
@@ -134,7 +128,11 @@ export function providerOf(settings: Record<string, unknown> | null): string {
 export function builtinProfile(
   settings: Record<string, unknown> | null
 ): DownloadProfile | null {
-  const provider = providerOf(settings);
+  return builtinProfileFor(providerOf(settings));
+}
+
+/** The empty fallback policy for one provider, or null when unknown. */
+function builtinProfileFor(provider: string): DownloadProfile | null {
   if (!downloaderSpec(provider)) return null;
   return {
     id: BUILTIN_ID,
@@ -174,7 +172,9 @@ export function downloadProfiles(
     (profile) => profile.provider === provider
   );
   const saved = stored.find((profile) => profile.id === BUILTIN_ID);
-  const base = saved ? { ...saved, builtin: true } : builtinProfile(settings);
+  const base = saved
+    ? { ...saved, builtin: true }
+    : builtinProfileFor(provider);
   if (!base) return [];
   return [base, ...stored.filter((profile) => profile.id !== BUILTIN_ID)];
 }

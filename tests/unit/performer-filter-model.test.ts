@@ -22,7 +22,7 @@ import {
   genderBucketOf,
   genderValuesOf,
   genderValuesFor,
-  libraryValuesFor,
+  performerLibraryValuesFor,
 } from "@/config/performer-filter";
 import {
   DateCriterionOption,
@@ -136,7 +136,7 @@ describe("the performer filter model", () => {
     ) => ({
       performerFilter: JSON.stringify({
         gender: genderValuesFor(gender, trans),
-        library: libraryValuesFor(lib),
+        library: performerLibraryValuesFor(lib),
       }),
     });
     const parsed = defaultPerformerCriteria(saved("female", false, false)).map(

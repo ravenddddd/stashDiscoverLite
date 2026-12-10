@@ -69,7 +69,7 @@ export function nextPerformerGender(current: PerformerGender): PerformerGender {
 }
 
 /** The library criterion's values: the library's own rows or the source's. */
-export const LIBRARY_VALUES = ["local", "remote"] as const;
+export const PERFORMER_LIBRARY_VALUES = ["local", "remote"] as const;
 
 /** The criterion's values for a bucket, every gender it keeps. */
 export function genderValuesOf(
@@ -110,18 +110,18 @@ export function genderBucketOf(values: readonly string[]): {
 }
 
 /** The criterion's values for the library switch; both halves is no criterion. */
-export function libraryValuesFor(lib: boolean): string[] {
+export function performerLibraryValuesFor(lib: boolean): string[] {
   return lib ? [] : ["remote"];
 }
 
 /** Whether the library switch's value list keeps the library's own rows. */
-export function libraryIncluded(values: readonly string[]): boolean {
+export function performerLibraryIncluded(values: readonly string[]): boolean {
   // No criterion is "both"; only a remote-only set excludes the library.
   return values.length === 0 || values.includes("local");
 }
 
 /** The saved values as the toolbar's three-button shape. */
-export function performerFilterOfValues(
+export function performerFilterShape(
   genderValues: readonly string[],
   libraryValues: readonly string[]
 ): PerformerFilter {
@@ -131,6 +131,6 @@ export function performerFilterOfValues(
   return {
     gender: bucket.gender,
     trans: bucket.trans,
-    lib: libraryIncluded(libraryValues),
+    lib: performerLibraryIncluded(libraryValues),
   };
 }

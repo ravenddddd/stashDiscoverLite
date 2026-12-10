@@ -34,7 +34,7 @@ import {
   setSource,
   setZoom,
 } from "../controller";
-import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
+import { defaultSortDir, sortOptions, type SortKey } from "@/config/sort";
 
 export function TabToolbar(props: { filterButton?: unknown }): unknown {
   const state = useTabStore();
@@ -48,7 +48,7 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
       sortOptions={sortOptions("tab")}
       onSortBy={(key) => {
         const next = key as SortKey;
-        void setSort(next, defaultDirFor(next));
+        void setSort(next, defaultSortDir(next));
       }}
       onReshuffleSort={() =>
         void setSort("random", state.sortDir === "ASC" ? "asc" : "desc")

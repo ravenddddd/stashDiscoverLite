@@ -12,8 +12,8 @@
  */
 import { settingDefault, settingJson } from "@/config/settings-registry";
 import {
-  LIBRARY_VALUES,
-  performerFilterOfValues,
+  PERFORMER_LIBRARY_VALUES,
+  performerFilterShape,
   type PerformerFilter,
 } from "@/config/performer-filter";
 import { GENDER_VALUES } from "@/data/gender";
@@ -79,7 +79,7 @@ export function releasedOnlyOf(values: readonly string[]): boolean {
 }
 
 /** The owned switch's value: both halves, or the source's rows only. */
-export function ownedIncludedOf(values: readonly string[]): boolean {
+export function sceneLibraryIncluded(values: readonly string[]): boolean {
   return values.length === 0 || values.includes("owned");
 }
 
@@ -91,7 +91,7 @@ export function sceneStateOf(
 }
 
 /** The saved performer filter, as the two criteria's value sets. */
-export interface PerformerFilterValues {
+interface PerformerFilterValues {
   /** The gender criterion's values; empty means no gender criterion. */
   gender: string[];
   /** The library criterion's values; empty means both halves. */
@@ -127,14 +127,14 @@ export function performerFilterValues(
   };
   return {
     gender: pick(saved?.gender, "gender", GENDER_VALUES),
-    library: pick(saved?.library, "library", LIBRARY_VALUES),
+    library: pick(saved?.library, "library", PERFORMER_LIBRARY_VALUES),
   };
 }
 
 /** The saved values as the toolbar's three-button shape. */
-export function savedPerformerFilter(
+export function savedPerformerShape(
   settings: Record<string, unknown> | null | undefined
 ): PerformerFilter {
   const values = performerFilterValues(settings);
-  return performerFilterOfValues(values.gender, values.library);
+  return performerFilterShape(values.gender, values.library);
 }

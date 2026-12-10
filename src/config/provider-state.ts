@@ -6,14 +6,14 @@
  * (does it draw the search button?) ask here, so the two surfaces cannot
  * disagree about what "on" means.
  *
- * The indexer is whichever provider the settings name; its URL and key are the
- * generic keys, falling back to the pre-Prowlarr Jackett pair.
+ * The indexer is whichever provider the settings name; each provider's own
+ * keys come from `config/indexers` (an unknown id reads as Jackett).
  */
 import { downloaderSpec } from "@/config/downloaders";
 import { indexerSpec } from "@/config/indexers";
 import { settingFlag } from "@/config/plugin-settings";
 
-export interface ProviderState {
+interface ProviderState {
   indexer: boolean;
   downloader: boolean;
 }

@@ -6,14 +6,15 @@
  * the same value before matching — so it lives in the plugin settings, not in
  * this browser.
  */
+import { moveItem } from "@/lib/lists";
 import { writePluginSetting } from "./plugin-settings";
 
-export interface ChainState {
+interface ChainState {
   order: string[];
   disabled: string[];
 }
 
-export const SCRAPER_CHAIN_KEY = "scraperChain";
+const SCRAPER_CHAIN_KEY = "scraperChain";
 
 /** Moves one entry, keeping the rest in order. */
 export function moveRule<T extends { id: string }>(
@@ -21,19 +22,7 @@ export function moveRule<T extends { id: string }>(
   from: number,
   to: number
 ): T[] {
-  if (
-    from < 0 ||
-    to < 0 ||
-    from >= rules.length ||
-    to >= rules.length ||
-    from === to
-  ) {
-    return [...rules];
-  }
-  const next = [...rules];
-  const [moved] = next.splice(from, 1);
-  if (moved) next.splice(to, 0, moved);
-  return next;
+  return moveItem(rules, from, to);
 }
 
 /** Saves the order and the disabled ids as one setting. */

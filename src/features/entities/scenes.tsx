@@ -14,12 +14,12 @@
 import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
 import type { SceneStateFilter } from "@/config/scene-state";
 import {
-  ownedIncludedOf,
+  sceneLibraryIncluded,
   releasedOnlyOf,
   sceneFilterValues,
   sceneStateOf,
 } from "@/config/list-preferences";
-import { defaultDirFor, sortOptions, type SortKey } from "@/config/sort";
+import { defaultSortDir, sortOptions, type SortKey } from "@/config/sort";
 import { React } from "@/ui/react";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { pageActions } from "@/features/core/context";
@@ -88,7 +88,7 @@ export function FilterScenes(props: {
   );
   const owned = useQuickValue(
     ownedShape(filterModel),
-    ownedIncludedOf(defaults.library)
+    sceneLibraryIncluded(defaults.library)
   );
   const filterKit = useSceneFilter({
     endpoint: pageState.sourceEndpoint ?? "",
@@ -152,7 +152,7 @@ export function FilterScenes(props: {
             sortOptions={sortOptions(pageState.view)}
             onSortBy={(key) => {
               const next = key as SortKey;
-              pageActions().setSort?.(next, defaultDirFor(next));
+              pageActions().setSort?.(next, defaultSortDir(next));
             }}
             onReshuffleSort={() =>
               pageActions().setSort?.("random", choice.dir)

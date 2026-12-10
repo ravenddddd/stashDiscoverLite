@@ -15,13 +15,7 @@
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { settingDefault } from "@/config/settings-registry";
 
-export const RIBBON_KINDS = [
-  "preview",
-  "wanted",
-  "ignored",
-  "owned",
-  "rank",
-] as const;
+const RIBBON_KINDS = ["preview", "wanted", "ignored", "owned", "rank"] as const;
 
 export type RibbonKind = (typeof RIBBON_KINDS)[number];
 
@@ -58,7 +52,7 @@ export const DEFAULT_RIBBON_KINDS: readonly RibbonKind[] =
     (entry) => entry.kind
   );
 
-export function isRibbonKind(value: unknown): value is RibbonKind {
+function isRibbonKind(value: unknown): value is RibbonKind {
   return (RIBBON_KINDS as readonly unknown[]).includes(value);
 }
 

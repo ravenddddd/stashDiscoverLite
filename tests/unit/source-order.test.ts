@@ -27,6 +27,11 @@ describe("parseSourceOrder", () => {
       { endpoint: "https://javstash.org/graphql", enabled: true },
       { endpoint: "https://stashdb.org/graphql", enabled: false },
     ]);
+    // The settings registry hands the value back parsed, when it was stored
+    // as an array rather than a string.
+    expect(
+      parseSourceOrder([{ endpoint: "https://stashdb.org/graphql" }])
+    ).toEqual([{ endpoint: "https://stashdb.org/graphql", enabled: true }]);
   });
 
   it("is null for anything that is not a list", () => {

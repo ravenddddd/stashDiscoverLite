@@ -18,7 +18,7 @@ import {
 import {
   settingBool,
   settingNumber,
-  settingNumberValue,
+  settingNumberClamped,
 } from "@/config/settings-registry";
 import { t } from "@/lib/i18n";
 import { setImageCacheEnabled } from "@/lib/image-cache";
@@ -92,7 +92,10 @@ export function ImageCacheBody(props: {
    */
   const saveBudget = (next: number): void => {
     setNote("");
-    writePluginSetting("imageCacheMb", settingNumberValue("imageCacheMb", next))
+    writePluginSetting(
+      "imageCacheMb",
+      settingNumberClamped("imageCacheMb", next)
+    )
       .then(props.refresh)
       .catch(() => {
         setNote(t("sdl.settings.general.saveFailed"));

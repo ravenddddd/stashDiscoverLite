@@ -6,8 +6,10 @@
  *
  * `date` descending is the source's own order for the newest list; `hot` is
  * the ranking's. Every other key orders stored rows, so choosing one makes the
- * list read the cache (config/list-preferences derives that), and flipping the
- * date direction does the same: a source list is newest-first only.
+ * list read the cache: `sortNeedsCache` here and `searchNeedsCache` in
+ * `config/search` say so, and `features/core/data/base` turns that into the
+ * read. Flipping the date direction does the same: a source list is
+ * newest-first only.
  *
  * `random` keeps a seed while the list is on screen. Without one, every page
  * turn would shuffle the rows again; picking `random` again draws a new seed,
@@ -20,19 +22,22 @@
 import { t } from "@/lib/i18n";
 import { withParam } from "@/lib/url";
 
-export type SortKey =
-  | "date"
-  | "marked"
-  | "duration"
-  | "studio"
-  | "code"
-  | "title"
-  | "tag_count"
-  | "performer_count"
-  | "random"
-  | "hot"
+/** Every key a list may be ordered by, in the page's own vocabulary. */
+const SORT_KEYS = [
+  "date",
+  "marked",
+  "duration",
+  "studio",
+  "code",
+  "title",
+  "tag_count",
+  "performer_count",
+  "random",
+  "hot",
   /** The search mode's default: the source's own relevance order. */
-  | "relevance";
+  "relevance",
+] as const;
+export type SortKey = (typeof SORT_KEYS)[number];
 export type SortDir = "asc" | "desc";
 
 export interface SortChoice {
@@ -44,33 +49,19 @@ export interface SortChoice {
 
 export const DATE_DESC: SortChoice = { key: "date", dir: "desc" };
 /** The ranking's own order — the source list `trending` reads. */
-export const HOT_DESC: SortChoice = { key: "hot", dir: "desc" };
-
-const KEYS: readonly SortKey[] = [
-  "date",
-  "marked",
-  "duration",
-  "studio",
-  "code",
-  "title",
-  "tag_count",
-  "performer_count",
-  "random",
-  "hot",
-  "relevance",
-];
+const HOT_DESC: SortChoice = { key: "hot", dir: "desc" };
 
 export function isSortKey(value: unknown): value is SortKey {
-  return KEYS.includes(value as SortKey);
+  return (SORT_KEYS as readonly unknown[]).includes(value);
 }
 
 /** The direction a key starts in when the reader picks it. */
-export function defaultDirFor(key: SortKey): SortDir {
+export function defaultSortDir(key: SortKey): SortDir {
   return key === "studio" || key === "code" || key === "title" ? "asc" : "desc";
 }
 
 /** The source's relevance order: the search mode's default and its first key. */
-export const RELEVANCE_DESC: SortChoice = { key: "relevance", dir: "desc" };
+const RELEVANCE_DESC: SortChoice = { key: "relevance", dir: "desc" };
 
 /** The order a view opens with: relevance, the ranking, or newest first. */
 export function defaultSortFor(view: string): SortChoice {
@@ -99,7 +90,7 @@ export function sortFromSearch(search: string): SortChoice | null {
     const seed = Number.parseInt(params.get("seed") ?? "", 10);
     return {
       key: raw,
-      dir: dir === "asc" || dir === "desc" ? dir : defaultDirFor(raw),
+      dir: dir === "asc" || dir === "desc" ? dir : defaultSortDir(raw),
       seed: Number.isFinite(seed) && seed > 0 ? seed : undefined,
     };
   } catch {
@@ -113,11 +104,6 @@ export function sameSort(a: SortChoice, b: SortChoice): boolean {
   // A new seed is a new shuffle, so it is a different sort.
   if (a.key !== "random") return true;
   return (a.seed ?? 0) === (b.seed ?? 0);
-}
-
-/** The `sort` value the backend's catalog reads take. */
-export function sortToken(choice: SortChoice): string {
-  return `${choice.key}-${choice.dir}`;
 }
 
 /** `url` with the sort named, or with the parameters removed for the default. */
@@ -151,16 +137,30 @@ export function withSortParams(
  */
 export function sortNeedsCache(view: string, choice: SortChoice): boolean {
   if (view === "trending") return choice.key !== "hot";
-  if (view === "newest") return sortToken(choice) !== sortToken(DATE_DESC);
+  if (view === "newest")
+    return choice.key !== DATE_DESC.key || choice.dir !== DATE_DESC.dir;
   return false;
 }
 
 /** One entry of the sort control: a native message id, or a plugin label. */
-export interface SortOptionView {
+interface SortOptionView {
   value: SortKey;
   messageID?: string;
   label?: string;
 }
+
+/** The keys every scene list offers; the ranking and the search prepend one. */
+const BASE_SORT_KEYS: readonly SortKey[] = [
+  "random",
+  "date",
+  "marked",
+  "duration",
+  "studio",
+  "code",
+  "title",
+  "tag_count",
+  "performer_count",
+];
 
 /**
  * The keys a view's sort control offers.
@@ -171,44 +171,15 @@ export interface SortOptionView {
 export function sortOptions(view: string): SortOptionView[] {
   const keys: SortKey[] =
     view === "trending"
-      ? [
-          "hot",
-          "random",
-          "date",
-          "marked",
-          "duration",
-          "studio",
-          "code",
-          "title",
-          "tag_count",
-          "performer_count",
-        ]
+      ? ["hot", ...BASE_SORT_KEYS]
       : view === "search"
         ? [
             // The window arrives in the source's relevance order; every
             // other key reorders what the window already holds.
             "relevance",
-            "random",
-            "date",
-            "marked",
-            "duration",
-            "studio",
-            "code",
-            "title",
-            "tag_count",
-            "performer_count",
+            ...BASE_SORT_KEYS,
           ]
-        : [
-            "random",
-            "date",
-            "marked",
-            "duration",
-            "studio",
-            "code",
-            "title",
-            "tag_count",
-            "performer_count",
-          ];
+        : [...BASE_SORT_KEYS];
   return keys.map((key) =>
     key === "marked" || key === "hot" || key === "relevance"
       ? { value: key, label: t(`sdl.filter.sort.${key}`) }

@@ -7,7 +7,7 @@
  */
 import { type StashBox, getStashBoxes } from "@/data/source-rows";
 import {
-  ownedIncludedOf,
+  sceneLibraryIncluded,
   releasedOnlyOf,
   sceneFilterValues,
   sceneStateOf,
@@ -160,7 +160,7 @@ export async function loadMissingScenes(): Promise<void> {
     sessionState.releasedFrozen = !released.representable;
     sessionState.includeOwned = owned.representable
       ? owned.value
-      : ownedIncludedOf(defaults.library);
+      : sceneLibraryIncluded(defaults.library);
     sessionState.ownedFrozen = !owned.representable;
     sessionState.sceneState = state.representable
       ? state.value

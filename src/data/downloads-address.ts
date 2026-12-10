@@ -38,7 +38,7 @@ const KEYS = [
   "per",
 ] as const;
 
-export function defaultDirFor(sort: DownloadSort): "asc" | "desc" {
+export function defaultDownloadDir(sort: DownloadSort): "asc" | "desc" {
   return sort === "date" ? "desc" : "asc";
 }
 
@@ -66,7 +66,7 @@ export function readDownloadParams(search: string): DownloadParams {
     sortRaw === "title" || sortRaw === "status" ? sortRaw : "date";
   const dirRaw = String(params.get("dir") || "");
   const dir =
-    dirRaw === "asc" || dirRaw === "desc" ? dirRaw : defaultDirFor(sort);
+    dirRaw === "asc" || dirRaw === "desc" ? dirRaw : defaultDownloadDir(sort);
   const statuses = String(params.get("status") || "")
     .split(",")
     .map((value) => value.trim())
@@ -90,7 +90,8 @@ function queryString(params: DownloadParams): string {
   if (params.downloader) search.set("downloader", params.downloader);
   if (params.statuses.length) search.set("status", params.statuses.join(","));
   if (params.sort !== "date") search.set("sort", params.sort);
-  if (params.dir !== defaultDirFor(params.sort)) search.set("dir", params.dir);
+  if (params.dir !== defaultDownloadDir(params.sort))
+    search.set("dir", params.dir);
   if (params.page > 1) search.set("page", String(params.page));
   if (params.per !== DEFAULT_PAGE_SIZE) search.set("per", String(params.per));
   return search.toString();

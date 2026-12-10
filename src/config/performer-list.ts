@@ -31,6 +31,8 @@ export type PerformerSortDir = "asc" | "desc";
 export const DEFAULT_PERFORMER_SOURCE: PerformerSource = "co";
 
 /** The direction a sort key starts in. */
-export function defaultPerformerDir(key: PerformerSortKey): PerformerSortDir {
+export function defaultPerformerSortDir(
+  key: PerformerSortKey
+): PerformerSortDir {
   return key === "name" ? "asc" : "desc";
 }

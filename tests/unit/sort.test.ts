@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import {
-  defaultDirFor,
+  defaultSortDir,
   isSortKey,
   randomSeed,
   sameSort,
@@ -65,9 +65,9 @@ describe("the sort model", () => {
     expect(isSortKey("random")).toBe(true);
     expect(isSortKey("hot")).toBe(true);
     expect(isSortKey("performer")).toBe(false);
-    expect(defaultDirFor("title")).toBe("asc");
-    expect(defaultDirFor("tag_count")).toBe("desc");
-    expect(defaultDirFor("random")).toBe("desc");
+    expect(defaultSortDir("title")).toBe("asc");
+    expect(defaultSortDir("tag_count")).toBe("desc");
+    expect(defaultSortDir("random")).toBe("desc");
   });
 
   it("treats a new seed as a different sort", () => {

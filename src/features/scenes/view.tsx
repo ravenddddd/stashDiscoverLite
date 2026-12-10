@@ -14,7 +14,7 @@
  */
 import { readPluginSettings } from "@/config/plugin-settings";
 import {
-  ownedIncludedOf,
+  sceneLibraryIncluded,
   releasedOnlyOf,
   sceneFilterValues,
   sceneStateOf,
@@ -206,7 +206,7 @@ function SceneFeedList(props: { view: string }): unknown {
   );
   const owned = useQuickValue(
     ownedShape(filterModel),
-    ownedIncludedOf(defaults.library)
+    sceneLibraryIncluded(defaults.library)
   );
   // The saved preferences are the opening filter: seed a list whose address
   // names no criteria, once per mode. An address that names criteria (a back

@@ -22,7 +22,7 @@ import { t, tn } from "@/lib/i18n";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { downloaderSpec } from "@/config/downloaders";
 import {
-  defaultDirFor,
+  defaultDownloadDir,
   MAX_PAGE_SIZE,
   type DownloadParams,
   type DownloadSort,
@@ -103,7 +103,7 @@ export function DownloadsToolbar(props: {
         options={sortOptions}
         onChangeSortBy={(value: string | null) => {
           const sort = (value || "date") as DownloadSort;
-          onChange({ sort, dir: defaultDirFor(sort) }, true);
+          onChange({ sort, dir: defaultDownloadDir(sort) }, true);
         }}
         onChangeSortDirection={() =>
           onChange({ dir: params.dir === "asc" ? "desc" : "asc" }, true)

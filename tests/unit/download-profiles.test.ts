@@ -214,6 +214,17 @@ describe("download profiles", () => {
     expect(list.some((profile) => profile.id === "unknown")).toBe(false);
   });
 
+  it("builds the fallback for the provider the caller asked about", () => {
+    // The search panel follows the downloader this session is on, which may
+    // differ from the stored setting: the empty default belongs to that one.
+    const list = downloadProfiles(settings([]), "transmission");
+    expect(list[0]).toMatchObject({
+      id: BUILTIN_ID,
+      builtin: true,
+      provider: "transmission",
+    });
+  });
+
   it("has no policy at all without a chosen downloader", () => {
     expect(downloadProfiles({})).toEqual([]);
     expect(builtinProfile({})).toBeNull();
