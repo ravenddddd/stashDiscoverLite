@@ -26,7 +26,6 @@ from .read import (
     scenes,
     states,
 )
-from .remove import remove
 from .write import prune_links, upsert
 
 __all__ = [
@@ -38,7 +37,6 @@ __all__ = [
     "entities",
     "performer",
     "prune_links",
-    "remove",
     "scene",
     "scene_filter",
     "scenes",

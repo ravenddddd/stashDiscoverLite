@@ -17,9 +17,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.ops import store as store_ops  # noqa: E402
-from backend.store import catalog, db, schema  # noqa: E402
+from backend.store import catalog  # noqa: E402
 from backend.store.criteria import forces_cache  # noqa: E402
 from backend.store.mirrors import owned as owned_store  # noqa: E402
+
+from .store_call import call as store_call  # noqa: E402
 
 ENDPOINT = "https://stashdb.org/graphql"
 
@@ -74,22 +76,17 @@ class CriteriaTest(unittest.TestCase):
         return store_ops.run(op, payload or {}, self.dir, stash=stash)
 
     def upsert(self, *rows):
-        conn = db.connect(db.db_path(self.dir))
-        try:
-            schema.ensure_schema(conn)
-            return catalog.upsert(
-                conn, {"endpoint": ENDPOINT, "scenes": list(rows)}, self.dir
-            )
-        finally:
-            conn.close()
+        return store_call(
+            self.dir,
+            catalog.upsert,
+            {"endpoint": ENDPOINT, "scenes": list(rows)},
+            self.dir,
+        )
 
     def replace_owned(self, keys):
-        conn = db.connect(db.db_path(self.dir))
-        try:
-            schema.ensure_schema(conn)
-            return owned_store.replace_owned(conn, {"keys": keys})
-        finally:
-            conn.close()
+        return store_call(
+            self.dir, owned_store.refresh_owned, {key: "" for key in keys}
+        )
 
     def ids(self, criteria):
         result = self.run_op(

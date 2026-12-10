@@ -25,6 +25,8 @@ from backend.store import (
     source_caps,  # noqa: E402
 )
 
+from .store_call import call as store_call  # noqa: E402
+
 ENDPOINT = "https://stashdb.org/graphql"
 BOXES = [{"endpoint": ENDPOINT, "api_key": "k"}]
 
@@ -178,14 +180,12 @@ class StreamTest(unittest.TestCase):
             conn.close()
 
     def seed(self, scenes):
-        conn = db.connect(db.db_path(self.dir))
-        try:
-            schema.ensure_schema(conn)
-            return catalog.upsert(
-                conn, {"endpoint": ENDPOINT, "scenes": scenes}, self.dir
-            )
-        finally:
-            conn.close()
+        return store_call(
+            self.dir,
+            catalog.upsert,
+            {"endpoint": ENDPOINT, "scenes": scenes},
+            self.dir,
+        )
 
     def age(self, key, hours):
         """Move one stream's clock back, so the next read sees it stale."""

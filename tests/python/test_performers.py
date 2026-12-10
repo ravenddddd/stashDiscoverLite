@@ -22,6 +22,8 @@ from backend.services import subscriptions  # noqa: E402
 from backend.store import catalog, db, schema, trend  # noqa: E402
 from backend.store.mirrors import owned as owned_store  # noqa: E402
 
+from .store_call import call as store_call  # noqa: E402
+
 ENDPOINT = "https://javstash.org/graphql"
 BOXES = [{"name": "JavStash", "endpoint": ENDPOINT, "api_key": "k"}]
 
@@ -236,11 +238,12 @@ class PerformerListTest(unittest.TestCase):
             conn.close()
 
     def upsert(self, *scenes):
-        conn = db.connect(db.db_path(self.dir))
-        try:
-            catalog.upsert(conn, {"endpoint": ENDPOINT, "scenes": list(scenes)})
-        finally:
-            conn.close()
+        return store_call(
+            self.dir,
+            catalog.upsert,
+            {"endpoint": ENDPOINT, "scenes": list(scenes)},
+            self.dir,
+        )
 
     def set_profile(self, box_id, **fields):
         """Write one performer's stored profile, as a crawl would."""
@@ -350,8 +353,8 @@ class PerformerListTest(unittest.TestCase):
         )
         conn = db.connect(db.db_path(self.dir))
         try:
-            owned_store.replace_owned(
-                conn, {"keys": ["{}:s2".format(ENDPOINT)]}
+            owned_store.refresh_owned(
+                conn, {"{}:s2".format(ENDPOINT): ""}
             )
         finally:
             conn.close()
@@ -575,7 +578,7 @@ class PerformerListTest(unittest.TestCase):
         )
         conn = db.connect(db.db_path(self.dir))
         try:
-            owned_store.replace_owned(conn, {"keys": ["{}:s4".format(ENDPOINT)]})
+            owned_store.refresh_owned(conn, {"{}:s4".format(ENDPOINT): ""})
         finally:
             conn.close()
         # p2 is followed; p3 is not. s4 is shared but the library owns it.

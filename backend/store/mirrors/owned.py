@@ -47,27 +47,6 @@ def refresh_owned(conn, links):
     }
 
 
-def replace_owned(conn, payload, _plugin_dir=None):
-    """Replace the key set, keeping the local ids the mirror already knows.
-
-    The caller names keys, not local scene ids. Overwriting what the ownership
-    read wrote would take the library covers away until it ran again.
-    """
-    keys = payload.get("keys")
-    if not isinstance(keys, list):
-        raise ValueError("catalog.replace_owned needs a keys list")
-    wanted = [
-        str(key).strip().lower()
-        for key in keys
-        if isinstance(key, str) and key.strip()
-    ]
-    known = {
-        row[0]: row[1]
-        for row in conn.execute("SELECT key, local_id FROM owned_keys")
-    }
-    return refresh_owned(conn, {key: known.get(key, "") for key in wanted})
-
-
 # The three entity kinds the filter dialog picks from: the link table (if
 # any), how it meets the scene, the table that carries the name, the id
 # column, and the alias column the search reads.

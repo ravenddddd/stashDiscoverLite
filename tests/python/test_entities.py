@@ -21,6 +21,8 @@ from backend.ops import entities as entities_ops  # noqa: E402
 from backend.ops import store as store_ops  # noqa: E402
 from backend.store import catalog, db, schema  # noqa: E402
 
+from .store_call import call as store_call  # noqa: E402
+
 FIELD = "plugin.stashDiscoverLite.state"
 ENDPOINT = "https://stashdb.org/graphql"
 
@@ -222,14 +224,12 @@ class IgnoredScenesTest(unittest.TestCase):
         return store_ops.run(op, payload or {}, self.dir, stash=stash)
 
     def upsert(self, *scenes):
-        conn = db.connect(db.db_path(self.dir))
-        try:
-            schema.ensure_schema(conn)
-            return catalog.upsert(
-                conn, {"endpoint": ENDPOINT, "scenes": list(scenes)}, self.dir
-            )
-        finally:
-            conn.close()
+        return store_call(
+            self.dir,
+            catalog.upsert,
+            {"endpoint": ENDPOINT, "scenes": list(scenes)},
+            self.dir,
+        )
 
     def mark(self, kind, box_id, state, name="x"):
         conn = db.connect(db.db_path(self.dir))

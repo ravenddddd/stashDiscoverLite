@@ -19,8 +19,10 @@ if str(ROOT) not in sys.path:
 
 from backend.ops import owned as owned_ops  # noqa: E402
 from backend.ops import store as store_ops  # noqa: E402
-from backend.store import catalog, db, schema, streams  # noqa: E402
+from backend.store import catalog, db, schema  # noqa: E402
 from backend.store.mirrors import owned as owned_store  # noqa: E402
+
+from .store_call import call as store_call  # noqa: E402
 
 ENDPOINT = "https://stashdb.org/graphql"
 
@@ -137,46 +139,25 @@ class StoreTest(unittest.TestCase):
 
     def run_refresh_owned(self, payload, stash):
         # The op entry is gone; the mirror rebuild is an internal call now.
-        conn = self.connect()
-        try:
-            schema.ensure_schema(conn)
-            return owned_ops.refresh(conn, payload, self.dir, stash=stash)
-        finally:
-            conn.close()
+        return store_call(
+            self.dir, owned_ops.refresh, payload, self.dir, stash=stash
+        )
 
     def read_performer(self, payload):
-        conn = self.connect()
-        try:
-            schema.ensure_schema(conn)
-            return catalog.performer(conn, payload, self.dir)
-        finally:
-            conn.close()
+        return store_call(self.dir, catalog.performer, payload, self.dir)
 
     def upsert(self, *rows):
-        conn = self.connect()
-        try:
-            schema.ensure_schema(conn)
-            return catalog.upsert(
-                conn, {"endpoint": ENDPOINT, "scenes": list(rows)}, self.dir
-            )
-        finally:
-            conn.close()
-
-    def remove(self, payload):
-        conn = self.connect()
-        try:
-            schema.ensure_schema(conn)
-            return catalog.remove(conn, payload, self.dir)
-        finally:
-            conn.close()
+        return store_call(
+            self.dir,
+            catalog.upsert,
+            {"endpoint": ENDPOINT, "scenes": list(rows)},
+            self.dir,
+        )
 
     def replace_owned(self, keys):
-        conn = self.connect()
-        try:
-            schema.ensure_schema(conn)
-            return owned_store.replace_owned(conn, {"keys": keys})
-        finally:
-            conn.close()
+        return store_call(
+            self.dir, owned_store.refresh_owned, {key: "" for key in keys}
+        )
 
     def test_a_fresh_database_is_v20(self):
         self.run_op("decisions.list")
@@ -1928,28 +1909,6 @@ class StoreTest(unittest.TestCase):
         )
         self.assertEqual([row["id"] for row in kept["scenes"]], ["s1"])
 
-    def test_removing_scenes_drops_their_tag_links(self):
-        self.upsert(scene("s1", tags=[{"id": "t1", "name": "VR"}]))
-        result = self.remove({"endpoint": ENDPOINT, "scenes": ["s1"]})
-        self.assertEqual(result["removed"], 1)
-        conn = self.connect()
-        try:
-            links = conn.execute("SELECT COUNT(*) FROM scene_tags").fetchone()[0]
-        finally:
-            conn.close()
-        self.assertEqual(links, 0)
-
-    def test_removing_a_tag_entity_forgets_its_scenes(self):
-        self.upsert(
-            scene("s1", tags=[{"id": "t1", "name": "VR"}]),
-            scene("s2", tags=[{"id": "t2", "name": "Other"}]),
-        )
-        result = self.remove({"endpoint": ENDPOINT, "tag": "t1"})
-        self.assertEqual(result["removed"], 1)
-        self.assertEqual(result["stream"], "entity:tag:t1")
-        left = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"]
-        self.assertEqual([row["id"] for row in left], ["s2"])
-
     def test_a_v22_database_backfills_the_tag_links(self):
         self.upsert(scene("s1", tags=[{"id": "t1", "name": "VR"}]))
         # Back to the v22 shape: the rows exist, the links table is empty.
@@ -2734,54 +2693,6 @@ class StoreTest(unittest.TestCase):
         )
         self.assertEqual(cleared["removed"], 1)
 
-    def test_remove_drops_only_the_named_rows(self):
-        self.upsert(scene("s1"), scene("s2"))
-        result = self.remove({"endpoint": ENDPOINT, "scenes": ["s1"]})
-        self.assertEqual(result["removed"], 1)
-        left = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"]
-        self.assertEqual([row["id"] for row in left], ["s2"])
-
-    def test_remove_an_entity_forgets_its_scenes_and_stream(self):
-        self.upsert(
-            scene("s1"),
-            scene("s2", performers=[{"id": "p2", "name": "Other"}]),
-        )
-        # The state a tab read leaves behind; forgetting the entity must drop
-        # it too, or the next read would answer from the (now empty) store.
-        conn = self.connect()
-        try:
-            streams.save(
-                conn, ENDPOINT, "entity:performer:p1", pages=1, total=2
-            )
-        finally:
-            conn.close()
-
-        result = self.remove({"endpoint": ENDPOINT, "performer": "p1"})
-        self.assertEqual(result["removed"], 1)
-        self.assertEqual(result["stream"], "entity:performer:p1")
-
-        left = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"]
-        self.assertEqual([row["id"] for row in left], ["s2"])
-        conn = self.connect()
-        try:
-            streams_left = conn.execute(
-                "SELECT stream FROM stream_state WHERE endpoint = ?",
-                (ENDPOINT,),
-            ).fetchall()
-        finally:
-            conn.close()
-        self.assertEqual(streams_left, [])
-
-    def test_remove_a_studio_takes_the_studio_column(self):
-        self.upsert(
-            scene("s1"),
-            scene("s2", studio={"id": "studio-2", "name": "Other"}),
-        )
-        result = self.remove({"endpoint": ENDPOINT, "studio": "studio-1"})
-        self.assertEqual(result["removed"], 1)
-        left = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"]
-        self.assertEqual([row["id"] for row in left], ["s2"])
-
     def test_performer_profile_roundtrip(self):
         self.upsert(
             scene(
@@ -2866,7 +2777,7 @@ class StoreTest(unittest.TestCase):
         path = os.path.join(self.dir, "assets", "cache")
         self.assertTrue(os.path.isdir(path))
 
-    def test_replace_owned_is_idempotent(self):
+    def test_refresh_owned_is_idempotent(self):
         first = self.replace_owned(
             ["{}:s1".format(ENDPOINT), "{}:s1".format(ENDPOINT)]
         )

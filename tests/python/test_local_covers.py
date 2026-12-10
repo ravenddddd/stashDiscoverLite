@@ -63,20 +63,6 @@ class LocalCoverTest(unittest.TestCase):
         self.assertEqual(result["added"], 0)
         self.assertTrue(result["changed"])
 
-    def test_a_replace_keeps_the_local_ids_it_does_not_know(self):
-        # The caller names keys, not local scene ids: replacing the set must
-        # not take away a cover the ownership read already resolved, and it
-        # must skip values that cannot be keys.
-        owned.refresh_owned(self.conn, {KEY: "12"})
-        owned.replace_owned(
-            self.conn, {"keys": [KEY, KEY + "x", None, 3]}
-        )
-        rows = dict(
-            self.conn.execute("SELECT key, local_id FROM owned_keys")
-        )
-        self.assertEqual(rows[KEY], "12")
-        self.assertEqual(sorted(rows), sorted([KEY, KEY + "x"]))
-
     def test_an_owned_row_gets_the_library_screenshot(self):
         owned.refresh_owned(self.conn, {KEY: "12"})
         stash = FakeStash(
