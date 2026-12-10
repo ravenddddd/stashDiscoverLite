@@ -744,6 +744,7 @@
   // The lookback window the sync and the lists share.
   "sdl.settings.sync.window": "近期范围",
   "sdl.settings.sync.window.hint": "只同步和显示最近这么多天内发布的内容。",
+  "sdl.settings.sync.worker": "后台同步",
   // The panel states every list shares: empty, failed, loading and retry.
   // Drawn by ui/scene-list/state-panel.tsx and native/LoadingIndicator.tsx.
   "sdl.state.empty": "暂时没有内容",

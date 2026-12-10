@@ -16,8 +16,8 @@ import {
   subscribePluginSettings,
   writePluginSettings,
 } from "@/config/plugin-settings";
-import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
+import { toastSaveFailed } from "../save-failure";
 
 const EMPTY: Record<string, unknown> = {};
 
@@ -42,8 +42,6 @@ export interface SettingsForm {
   save(key: string, value: unknown): void;
   /** Several keys in one write, for a control that decides them together. */
   saveMany(patch: Record<string, unknown>): void;
-  /** The last write's failure, for the card that should say so. */
-  note: string;
 }
 
 export function useSettingsForm(): SettingsForm {
@@ -55,7 +53,6 @@ export function useSettingsForm(): SettingsForm {
   const [settled, setSettled] = React.useState(
     () => pluginSettingsSnapshot() !== null
   );
-  const [note, setNote] = React.useState("");
   // A write is a round trip; the switch has to answer now, or a fast second
   // click reads the old value and writes the first click's value again.
   const [pending, setPending] = React.useState<
@@ -102,12 +99,12 @@ export function useSettingsForm(): SettingsForm {
       writePluginSettings(patch)
         .then(() => {
           clearPending(keys, id);
-          setNote("");
         })
         .catch(() => {
-          // Put the stored value back; the write changed nothing.
+          // Put the stored value back; the write changed nothing, and the
+          // control's own revert plus the toast are the whole report.
           clearPending(keys, id);
-          setNote(t("sdl.settings.general.saveFailed"));
+          toastSaveFailed();
         });
     },
     [clearPending]
@@ -131,6 +128,5 @@ export function useSettingsForm(): SettingsForm {
     loaded: settled || snapshot !== null,
     save,
     saveMany,
-    note,
   };
 }

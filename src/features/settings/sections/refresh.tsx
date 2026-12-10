@@ -31,9 +31,9 @@ type RowsKey = "latestRows" | "trendRows";
 type FlagKey = "latestEnabled" | "trendEnabled";
 
 export function RefreshSection(): unknown {
-  // The page's shared form state: one subscription to the settings store, an
-  // optimistic value while a write is in flight, and the failure note.
-  const { settings, save, note } = useSettingsForm();
+  // The page's shared form state: one subscription to the settings store and
+  // an optimistic value while a write is in flight.
+  const { settings, save } = useSettingsForm();
   const number = (key: HourKey | RowsKey) => settingNumber(settings, key);
   const flag = (key: FlagKey) => settingBool(settings, key);
   const saveNumber = (key: HourKey | RowsKey, next: number) =>
@@ -95,7 +95,6 @@ export function RefreshSection(): unknown {
         "trendRows",
         "trendEnabled"
       )}
-      {note ? <Setting heading="">{note}</Setting> : null}
     </SettingSection>
   );
 }

@@ -9,7 +9,9 @@
  */
 import { settingFlag } from "@/config/plugin-settings";
 import { mediaDaemon, type DaemonStatus } from "@/api/daemon";
+import { pluginErrorMessage } from "@/api/plugin-op";
 import { t } from "@/lib/i18n";
+import { discoverBridge } from "@/stores/discover-bridge";
 import { React } from "@/ui/react";
 import { Button } from "@/native/stash";
 import { Setting, SettingSection } from "../fields/setting-section";
@@ -51,7 +53,15 @@ function MediaWorkerRow(): unknown {
     setBusy(true);
     mediaDaemon("start")
       .then(() => load())
-      .catch(() => undefined)
+      .catch((error: unknown) => {
+        discoverBridge().toast?.(
+          t("sdl.general.failed", {
+            subject: t("sdl.settings.scan.worker.restart"),
+            message: pluginErrorMessage(error),
+          }),
+          { variant: "danger" }
+        );
+      })
       .finally(() => setBusy(false));
   };
 
@@ -84,7 +94,7 @@ function MediaWorkerRow(): unknown {
 }
 
 export function ScanSettingsSection(): unknown {
-  const { settings, save, note } = useSettingsForm();
+  const { settings, save } = useSettingsForm();
 
   return (
     <SettingSection heading={t("sdl.settings.section.scan")}>
@@ -132,7 +142,6 @@ export function ScanSettingsSection(): unknown {
           />
         </span>
       </Setting>
-      {note ? <Setting heading="">{note}</Setting> : null}
     </SettingSection>
   );
 }

@@ -13,6 +13,7 @@ import { installReactDom } from "./helpers/react-dom";
 const io = vi.hoisted(() => ({
   snapshot: {} as Record<string, unknown>,
   write: vi.fn(),
+  toast: vi.fn(),
 }));
 
 vi.mock("@/config/plugin-settings", () => ({
@@ -23,6 +24,10 @@ vi.mock("@/config/plugin-settings", () => ({
     io.write(patch) as Promise<void>,
   writePluginSetting: (key: string, value: unknown) =>
     io.write({ [key]: value }) as Promise<void>,
+}));
+
+vi.mock("@/ui/toast", () => ({
+  toast: (...args: unknown[]) => io.toast(...args),
 }));
 
 import {
@@ -42,6 +47,7 @@ beforeEach(() => {
   io.snapshot = {};
   io.write.mockReset();
   io.write.mockImplementation(() => new Promise(() => undefined));
+  io.toast.mockReset();
   renderTree(React.createElement(Probe));
 });
 
@@ -69,7 +75,7 @@ describe("useSettingsForm", () => {
     expect(latest.settings.autoScan).toBe(false);
   });
 
-  it("puts the stored value back when the write fails", async () => {
+  it("puts the stored value back and says so when the write fails", async () => {
     io.write.mockRejectedValueOnce(new Error("busy"));
     await act(async () => {
       latest.save("autoScan", true);
@@ -77,6 +83,8 @@ describe("useSettingsForm", () => {
       await Promise.resolve();
     });
     expect(latest.settings.autoScan).toBeUndefined();
-    expect(latest.note).not.toBe("");
+    expect(io.toast).toHaveBeenCalledWith(expect.any(String), {
+      variant: "danger",
+    });
   });
 });

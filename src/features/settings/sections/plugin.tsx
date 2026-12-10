@@ -60,6 +60,7 @@ import {
 } from "@/data/source-rows";
 import { setBoxNames } from "@/lib/box-name";
 import { discoverBridge } from "@/stores/discover-bridge";
+import { toastSaveFailed } from "../save-failure";
 import type { StashBox } from "@/data/source-rows";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { Select } from "./controls";
@@ -69,7 +70,7 @@ import { OverviewLayoutSetting } from "../overview/layout-dialog";
 import { CardRibbonSetting } from "../cards/ribbon-dialog";
 
 export function PluginSettingsSection(): unknown {
-  const { settings, loaded, save, note } = useSettingsForm();
+  const { settings, loaded, save } = useSettingsForm();
   // The after-decision select is optimistic: the write is a round trip, and
   // the control must not snap back to the old value while it lands.
   const [after, setAfter] = React.useState<AfterDecision | null>(null);
@@ -285,8 +286,6 @@ export function PluginSettingsSection(): unknown {
             reloadDatasets();
           }}
         />
-
-        {note ? <Setting heading="">{note}</Setting> : null}
       </SettingSection>
       {/* How the plugin reads: the lists' opening filters, what a mark does,
           and the two layouts the pages draw from. */}
@@ -453,7 +452,7 @@ export function PluginSettingsSection(): unknown {
               setAfter(next);
               setAfterDecision(next).catch(() => {
                 setAfter(previous);
-                console.warn("[SDL] modal preference not saved");
+                toastSaveFailed();
               });
               discoverBridge().reload?.();
             }}

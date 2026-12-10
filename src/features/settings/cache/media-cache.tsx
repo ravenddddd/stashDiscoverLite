@@ -19,6 +19,7 @@ import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { Button, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
+import { toastSaveFailed } from "../save-failure";
 import { ConfirmDialog } from "@/ui/controls/confirm-dialog";
 import { Setting } from "../fields/setting-section";
 import { NumberInput } from "../fields/number-input";
@@ -62,7 +63,6 @@ export function MediaCachePool(props: {
     MediaPool,
     number
   > | null>(null);
-  const [note, setNote] = React.useState("");
   const [clearing, setClearing] = React.useState(false);
   const [confirm, setConfirm] = React.useState(false);
 
@@ -94,7 +94,6 @@ export function MediaCachePool(props: {
 
   const saveBudget = (next: number): void => {
     const value = settingNumberClamped(SETTING_KEY[pool], next);
-    setNote("");
     writePluginSetting(SETTING_KEY[pool], value)
       .then(() => {
         setBudgets((current) =>
@@ -103,7 +102,7 @@ export function MediaCachePool(props: {
         props.refresh();
       })
       .catch(() => {
-        setNote(t("sdl.settings.general.saveFailed"));
+        toastSaveFailed();
         props.refresh();
       });
   };
@@ -139,7 +138,7 @@ export function MediaCachePool(props: {
     budgetMb === null ? null : (
       <Setting
         heading={t("sdl.settings.cache.budget")}
-        sub={note || t("sdl.settings.cache.budgetHint")}
+        sub={t("sdl.settings.cache.budgetHint")}
       >
         <NumberInput value={String(budgetMb)} onApply={saveBudget} unit="MB" />
       </Setting>
@@ -225,12 +224,9 @@ export function MediaCachePool(props: {
 
       <Setting
         heading={t("sdl.settings.cache.clearHeading")}
-        sub={
-          note ||
-          t("sdl.settings.cache.clearHint", {
-            files: countText(data.files),
-          })
-        }
+        sub={t("sdl.settings.cache.clearHint", {
+          files: countText(data.files),
+        })}
       >
         <Button
           variant="danger"

@@ -26,6 +26,7 @@ import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { Button, FormSwitch, ProgressBar } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
+import { toastSaveFailed } from "../save-failure";
 import { ConfirmDialog } from "@/ui/controls/confirm-dialog";
 import { Setting } from "../fields/setting-section";
 import { NumberInput } from "../fields/number-input";
@@ -50,7 +51,6 @@ export function ImageCacheBody(props: {
   const [stats, setStats] = React.useState<ImageStats | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [budgetMb, setBudgetMb] = React.useState<number | null>(null);
-  const [note, setNote] = React.useState("");
   const [clearing, setClearing] = React.useState(false);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   /** The `imageCacheEnabled` switch, as this page currently knows it. */
@@ -91,14 +91,13 @@ export function ImageCacheBody(props: {
    * asked with, so the bar has to be asked again, not just redrawn.
    */
   const saveBudget = (next: number): void => {
-    setNote("");
     writePluginSetting(
       "imageCacheMb",
       settingNumberClamped("imageCacheMb", next)
     )
       .then(props.refresh)
       .catch(() => {
-        setNote(t("sdl.settings.general.saveFailed"));
+        toastSaveFailed();
         props.refresh();
       });
   };
@@ -109,7 +108,6 @@ export function ImageCacheBody(props: {
    * stats are re-read afterwards, since the card counts what is left.
    */
   const clearCache = (): void => {
-    setNote("");
     setClearing(true);
     clearDatabase({ what: "images" })
       .then(() => {
@@ -142,11 +140,10 @@ export function ImageCacheBody(props: {
   const toggleCache = (on: boolean): void => {
     setEnabled(on);
     setImageCacheEnabled(on);
-    setNote("");
     writePluginSetting("imageCacheEnabled", on)
       .then(props.refresh)
       .catch(() => {
-        setNote(t("sdl.settings.general.saveFailed"));
+        toastSaveFailed();
         setEnabled(!on);
         setImageCacheEnabled(!on);
       });
@@ -158,7 +155,7 @@ export function ImageCacheBody(props: {
     budgetMb === null ? null : (
       <Setting
         heading={t("sdl.settings.cache.budget")}
-        sub={note || t("sdl.settings.cache.budgetHint")}
+        sub={t("sdl.settings.cache.budgetHint")}
       >
         <NumberInput value={String(budgetMb)} onApply={saveBudget} unit="MB" />
       </Setting>
@@ -265,12 +262,9 @@ export function ImageCacheBody(props: {
 
       <Setting
         heading={t("sdl.settings.cache.clearHeading")}
-        sub={
-          note ||
-          t("sdl.settings.cache.clearHint", {
-            files: countText(stats.files),
-          })
-        }
+        sub={t("sdl.settings.cache.clearHint", {
+          files: countText(stats.files),
+        })}
       >
         <Button
           variant="danger"

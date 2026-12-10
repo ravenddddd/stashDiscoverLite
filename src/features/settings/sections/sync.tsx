@@ -23,10 +23,12 @@ import { React } from "@/ui/react";
 import { Button } from "@/native/stash";
 import { runPluginTask, syncStatus } from "@/api/tasks";
 import { syncDaemon, type DaemonStatus } from "@/api/daemon";
+import { pluginErrorMessage } from "@/api/plugin-op";
 import { discoverBridge } from "@/stores/discover-bridge";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { NumberInput } from "../fields/number-input";
 import { Switch } from "./controls";
+import { toastSaveFailed } from "../save-failure";
 
 export function SyncSection(): unknown {
   const [cfg, setCfg] = React.useState<Record<string, unknown> | null>(null);
@@ -38,7 +40,6 @@ export function SyncSection(): unknown {
     rows: number;
   }>({ groups: 0, pages: 0, rows: 0 });
   const [busy, setBusy] = React.useState("");
-  const [note, setNote] = React.useState("");
 
   const load = React.useCallback(() => {
     readPluginSettings(true)
@@ -98,17 +99,13 @@ export function SyncSection(): unknown {
     // Answer now: a second click has to read this value, not the stored one,
     // or a quick on/off writes the same value twice.
     setCfg((current) => ({ ...(current ?? {}), [key]: next }));
-    return writePluginSetting(key, next)
-      .then(() => {
-        setNote("");
-      })
-      .catch((error: unknown) => {
-        // The write changed nothing; the stored value answers again, and the
-        // caller must not act as though it had landed.
-        setNote(t("sdl.settings.general.saveFailed"));
-        load();
-        throw error;
-      });
+    return writePluginSetting(key, next).catch((error: unknown) => {
+      // The write changed nothing; the stored value answers again, and the
+      // caller must not act as though it had landed.
+      toastSaveFailed();
+      load();
+      throw error;
+    });
   };
 
   /** Queue a pass that ignores the interval; the job queue shows it. */
@@ -117,12 +114,10 @@ export function SyncSection(): unknown {
     runPluginTask("Sync", { force: true })
       .then(() => {
         const text = t("sdl.settings.sync.forceSync.queued");
-        setNote(text);
         discoverBridge().toast?.(text);
       })
       .catch((error: unknown) => {
-        const text = String((error as Error)?.message || error);
-        setNote(text);
+        const text = pluginErrorMessage(error);
         discoverBridge().toast?.(text, { variant: "danger" });
       })
       .finally(() => {
@@ -142,7 +137,18 @@ export function SyncSection(): unknown {
   const daemon = (action: "start" | "stop") => {
     setBusy(action);
     save("syncEnabled", action === "start")
-      .then(() => syncDaemon(action))
+      .then(() =>
+        // The setting landed; a failure here is the process, not the value.
+        syncDaemon(action).catch((error: unknown) => {
+          discoverBridge().toast?.(
+            t("sdl.general.failed", {
+              subject: t("sdl.settings.sync.worker"),
+              message: pluginErrorMessage(error),
+            }),
+            { variant: "danger" }
+          );
+        })
+      )
       .catch(() => undefined)
       .finally(() => {
         setBusy("");
@@ -213,7 +219,7 @@ export function SyncSection(): unknown {
         sub={
           busy
             ? t("sdl.settings.sync.forceSync.working")
-            : note || t("sdl.settings.sync.forceSync.hint")
+            : t("sdl.settings.sync.forceSync.hint")
         }
       >
         <Button

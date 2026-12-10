@@ -34,7 +34,7 @@ import { useSettingsForm } from "./form";
 import { WhisparrSettings } from "./whisparr";
 
 export function ProviderSettingsSection(): unknown {
-  const { settings, loaded, save, saveMany, note } = useSettingsForm();
+  const { settings, loaded, save, saveMany } = useSettingsForm();
   const text = (key: SettingKey): string => settingText(settings, key);
   /** The two provider switches: unset means "on when it was configured". */
   const enabled = (key: SettingKey, fallback: boolean): boolean =>
@@ -217,7 +217,6 @@ export function ProviderSettingsSection(): unknown {
           there is nothing to choose, so they hide with its other fields. */}
       {loaded && downloaderOn() ? <DownloadPoliciesSetting /> : null}
       <WhisparrSettings />
-      {note ? <Setting heading="">{note}</Setting> : null}
     </SettingSection>
   );
 }

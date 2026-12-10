@@ -53,7 +53,6 @@ vi.mock("@/features/settings/sections/form", () => ({
     loaded: true,
     save: () => undefined,
     saveMany: () => undefined,
-    note: "",
   }),
 }));
 

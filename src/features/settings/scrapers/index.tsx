@@ -31,6 +31,7 @@ import {
 } from "@/config/scraper-backend";
 import { moveRule, saveChain } from "@/config/scraper-chain";
 import { t } from "@/lib/i18n";
+import { toastSaveFailed } from "../save-failure";
 import {
   hostVerdict,
   testHost,
@@ -48,6 +49,17 @@ import {
 import { React } from "@/ui/react";
 import Sortable from "sortablejs";
 import { Setting, SettingSection } from "../fields/setting-section";
+
+/**
+ * Write one setting optimistically: a failed write puts `previous` back and
+ * says so. There is no inline note to keep the layout still.
+ */
+function saveSetting(write: Promise<unknown>, rollback: () => void): void {
+  void write.catch(() => {
+    rollback();
+    toastSaveFailed();
+  });
+}
 import {
   KINDS,
   declaredHosts,
@@ -120,10 +132,7 @@ export function ScraperChainSection(): unknown {
         order: next.map((rule) => rule.id),
         disabled: next.filter((rule) => !rule.enabled).map((rule) => rule.id),
       };
-      void saveChain(state).catch(() => {
-        setRules(previous);
-        console.warn("[SDL] scraper chain not saved");
-      });
+      saveSetting(saveChain(state), () => setRules(previous));
     },
     []
   );
@@ -272,10 +281,9 @@ export function ScraperChainSection(): unknown {
               const next = (event.target as HTMLSelectElement).value as Scope;
               const previous = mediaScope;
               setMediaScope(next);
-              void writePluginSetting("mediaScope", next).catch(() => {
-                setMediaScope(previous);
-                console.warn("[SDL] media scope not saved");
-              });
+              saveSetting(writePluginSetting("mediaScope", next), () =>
+                setMediaScope(previous)
+              );
             }}
           >
             <option value="all">
@@ -309,10 +317,9 @@ export function ScraperChainSection(): unknown {
                 .value as ShotsRoute;
               const previous = shotsRoute;
               setShotsRoute(next);
-              void writePluginSetting("shotsRoute", next).catch(() => {
-                setShotsRoute(previous);
-                console.warn("[SDL] shots route not saved");
-              });
+              saveSetting(writePluginSetting("shotsRoute", next), () =>
+                setShotsRoute(previous)
+              );
             }}
           >
             <option value="prefer-direct">
@@ -483,11 +490,9 @@ export function ScraperChainSection(): unknown {
             const previous = trailerPlay;
             const next = { ...previous, autoplay: !previous.autoplay };
             setTrailerPlay(next);
-            void writePluginSetting("trailerAutoplay", next.autoplay).catch(
-              () => {
-                setTrailerPlay(previous);
-                console.warn("[SDL] trailer autoplay not saved");
-              }
+            saveSetting(
+              writePluginSetting("trailerAutoplay", next.autoplay),
+              () => setTrailerPlay(previous)
             );
           }}
         />
@@ -503,10 +508,9 @@ export function ScraperChainSection(): unknown {
             const previous = trailerPlay;
             const next = { ...previous, muted: !previous.muted };
             setTrailerPlay(next);
-            void writePluginSetting("trailerMuted", next.muted).catch(() => {
-              setTrailerPlay(previous);
-              console.warn("[SDL] trailer mute not saved");
-            });
+            saveSetting(writePluginSetting("trailerMuted", next.muted), () =>
+              setTrailerPlay(previous)
+            );
           }}
         />
       </Setting>

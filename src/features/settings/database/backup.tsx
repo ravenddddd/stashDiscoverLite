@@ -23,9 +23,9 @@ import {
   backupTarget,
   type BackupTarget as Target,
 } from "@/api/backup";
-import { discoverBridge } from "@/stores/discover-bridge";
 import { t, tn } from "@/lib/i18n";
 import { React } from "@/ui/react";
+import { toast } from "@/ui/toast";
 import {
   Button,
   Modal,
@@ -68,12 +68,6 @@ function BackupDialog(props: { onClose(): void }): unknown {
   // this keeps a second delete (on close) from firing at a file already gone.
   const cleaned = React.useRef(false);
 
-  // Stash's toast has one non-default look: danger. A success is the plain
-  // one, and the dialog's own line says what happened besides.
-  const toast = (text: string, variant?: "danger"): void => {
-    discoverBridge().toast?.(text, variant ? { variant } : undefined);
-  };
-
   React.useEffect(() => {
     let live = true;
     backupTarget()
@@ -115,13 +109,6 @@ function BackupDialog(props: { onClose(): void }): unknown {
             message,
           })
         );
-        toast(
-          t("sdl.general.failed", {
-            subject: t("sdl.settings.database.backup.subject"),
-            message,
-          }),
-          "danger"
-        );
       })
       .finally(() => setBusy(false));
   };
@@ -151,13 +138,6 @@ function BackupDialog(props: { onClose(): void }): unknown {
             subject: t("sdl.settings.database.backup.subject"),
             message,
           })
-        );
-        toast(
-          t("sdl.general.failed", {
-            subject: t("sdl.settings.database.backup.subject"),
-            message,
-          }),
-          "danger"
         );
       })
       .finally(() => setBusy(false));

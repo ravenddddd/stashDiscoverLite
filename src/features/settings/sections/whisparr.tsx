@@ -24,7 +24,7 @@ import { Switch } from "./controls";
 import { useSettingsForm } from "./form";
 
 export function WhisparrSettings(): unknown {
-  const { settings, loaded, save, saveMany, note } = useSettingsForm();
+  const { settings, loaded, save, saveMany } = useSettingsForm();
   const url = settingText(settings, "whisparrUrl");
   const apiKey = settingText(settings, "whisparrApiKey");
   const profileId = settingText(settings, "whisparrQualityProfileId");
@@ -144,7 +144,6 @@ export function WhisparrSettings(): unknown {
           </span>
         ) : null}
       </Setting>
-      {note ? <Setting heading="">{note}</Setting> : null}
       {open && loaded ? (
         <WhisparrDialog
           settings={settings}

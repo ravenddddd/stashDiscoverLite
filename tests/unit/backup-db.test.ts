@@ -13,8 +13,8 @@ import { installReactDom } from "./helpers/react-dom";
 
 const api = vi.hoisted(() => ({ run: vi.fn(), toast: vi.fn() }));
 
-vi.mock("@/stores/discover-bridge", () => ({
-  discoverBridge: () => ({ toast: (...args: unknown[]) => api.toast(...args) }),
+vi.mock("@/ui/toast", () => ({
+  toast: (...args: unknown[]) => api.toast(...args),
 }));
 
 vi.mock("@/api/plugin-op", async (importOriginal) => {
@@ -101,8 +101,7 @@ describe("the backup dialog", () => {
     expect(container.textContent).toContain(EXPORTED.file);
     expect(container.textContent).toContain("4 KB");
     expect(api.toast).toHaveBeenCalledWith(
-      `Backup written: ${EXPORTED.file} (4 KB)`,
-      undefined
+      `Backup written: ${EXPORTED.file} (4 KB)`
     );
   });
 
@@ -131,7 +130,7 @@ describe("the backup dialog", () => {
     expect(download.disabled).toBe(true);
   });
 
-  it("says why a failure failed, inline and in a toast", async () => {
+  it("says why a failure failed, in the dialog only", async () => {
     api.run.mockImplementation((args: { op?: string }) => {
       if (args?.op === "backup.target") {
         return Promise.resolve({ ok: true, dir: "/backups", detail: "" });
@@ -146,7 +145,8 @@ describe("the backup dialog", () => {
       for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
     });
     expect(container.textContent).toContain("Backup failed: disk full");
-    expect(api.toast).toHaveBeenCalledWith("Backup failed: disk full", {
+    // A toast under the modal would report the same failure twice.
+    expect(api.toast).not.toHaveBeenCalledWith("Backup failed: disk full", {
       variant: "danger",
     });
   });
