@@ -15,6 +15,8 @@ export interface DialogScene {
   id?: string | number;
   title?: string | null;
   code?: string | null;
+  /** The scene's covers; a surface may copy them onto the item instead. */
+  images?: Array<{ url?: string | null } | null> | null;
   [key: string]: unknown;
 }
 

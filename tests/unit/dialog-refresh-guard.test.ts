@@ -290,6 +290,37 @@ describe("a page turn in flight", () => {
   });
 });
 
+describe("the covers an item opens with", () => {
+  // The entity lists build their items from catalog rows: the covers sit on
+  // the scene (`scene.images`), not on the item, and the first frame needs
+  // them — the empty hero is what the reader saw instead.
+  it("falls back to the scene's covers when the item carries none", async () => {
+    const item = {
+      endpoint: ENDPOINT,
+      scene: {
+        id: "a",
+        title: "A",
+        images: [{ url: "cover-a.jpg" }, { url: "cover-b.jpg" }],
+      },
+    } as unknown as DialogItem;
+    api.catalogScene.mockResolvedValue(null);
+    api.sceneShots.mockResolvedValue({ urls: [], status: "none" });
+
+    openSceneDialog(item);
+    // The first frame carries the cover, not the empty hero.
+    expect(useCarousel.getState().images).toEqual(["cover-a.jpg"]);
+
+    // The detail pass and the shot probe fill in the rest and leave the
+    // covers in place.
+    await flush();
+    expect(useCarousel.getState().images).toEqual([
+      "cover-a.jpg",
+      "cover-b.jpg",
+    ]);
+    expect(useCarousel.getState().shots).toBe("none");
+  });
+});
+
 describe("the refresh's covers", () => {
   it("replaces the carousel covers with the refreshed ones", async () => {
     const item = {
