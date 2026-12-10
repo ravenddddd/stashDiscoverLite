@@ -88,9 +88,15 @@ def boxes_from(payload, stash):
         endpoint = str(entry.get("endpoint") or "").strip().lower()
         if not endpoint:
             continue
+        try:
+            limit = int(entry.get("max_requests_per_minute") or 0)
+        except (TypeError, ValueError):
+            limit = 0
         out[endpoint] = {
             "endpoint": endpoint,
             "name": str(entry.get("name") or "").strip(),
             "api_key": str(entry.get("api_key") or "").strip(),
+            # 0 is Stash's "use the default" (240); box.py reads it as such.
+            "max_requests_per_minute": limit if limit > 0 else 0,
         }
     return out

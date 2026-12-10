@@ -6,9 +6,9 @@ passes the configured sources (endpoint and key) with the request to run a
 pass, and this module does the HTTP.
 
 Every source speaks stash-box GraphQL; there is no second protocol. A rate
-limit is per host and spaced, not parallel: one plugin process can only make
-one request at a time anyway, and a source's 429 is a statement about the
-whole account.
+limit is per source — Stash's `max_requests_per_minute`, default 240 — and
+spaced, not parallel: one plugin process can only make one request at a time
+anyway, and a source's 429 is a statement about the whole account.
 """
 
 import json
@@ -52,9 +52,8 @@ SCENE_FIELDS = (
 
 DEFAULT_TIMEOUT = 25
 MAX_RETRIES = 3
-# Space between two requests to the same host. The web client used 300 ms with
-# three in flight; one process in series needs far less.
-MIN_INTERVAL = 0.25
+# Stash's default when a source does not set its own cap (0 means "default").
+DEFAULT_MAX_REQUESTS_PER_MINUTE = 240
 
 _last_request = {}
 
@@ -85,16 +84,32 @@ def host_of(endpoint):
         return ""
 
 
-def _wait_for_slot(endpoint):
-    """Space requests to one host; returns how long this one waited, in ms."""
-    host = host_of(endpoint) or endpoint
-    last = _last_request.get(host, 0.0)
-    wait = MIN_INTERVAL - (time.monotonic() - last)
+def _requests_per_minute(box):
+    """The source's request cap: its own value, else Stash's default."""
+    try:
+        limit = int(box.get("max_requests_per_minute") or 0)
+    except (TypeError, ValueError):
+        limit = 0
+    return limit if limit > 0 else DEFAULT_MAX_REQUESTS_PER_MINUTE
+
+
+def _wait_for_slot(box):
+    """Space requests to one source; returns how long this one waited, in ms.
+
+    Stash limits each stash-box on its own (`max_requests_per_minute`, one
+    request at a time), so the slot is keyed by the endpoint and the interval
+    is that source's minute divided down.
+    """
+    endpoint = str(box.get("endpoint") or "").strip()
+    key = endpoint.lower() or endpoint
+    interval = 60.0 / _requests_per_minute(box)
+    last = _last_request.get(key, 0.0)
+    wait = interval - (time.monotonic() - last)
     if wait > 0:
         time.sleep(wait)
     else:
         wait = 0.0
-    _last_request[host] = time.monotonic()
+    _last_request[key] = time.monotonic()
     return int(max(0.0, wait) * 1000)
 
 
@@ -214,7 +229,7 @@ def query(
 
     attempt = 1
     while True:
-        wait_ms = _wait_for_slot(endpoint)
+        wait_ms = _wait_for_slot(box)
         started = time.monotonic()
         request = urllib.request.Request(
             endpoint, data=payload, headers=headers, method="POST"

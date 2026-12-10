@@ -65,31 +65,52 @@ class StashApi:
             raise RuntimeError(f"GQL error: {body['errors']}")
         return body.get("data", {})
 
+    # Stash's per-source request cap (0 means its default, 240) arrived in
+    # 2026-10; an older host rejects the field, and the list still matters.
+    BOX_QUERY = (
+        "query{configuration{general{stashBoxes{name endpoint api_key"
+        " max_requests_per_minute}}}}"
+    )
+    BOX_QUERY_LEGACY = (
+        "query{configuration{general{stashBoxes{name endpoint api_key}}}}"
+    )
+
     def stash_boxes(self):
         """The stash-box sources Stash is configured with.
 
         The same list the page reads for its own panels; the crawl needs it for
-        the endpoint and the API key, and reading it here means the page never
-        has to hand a key over.
+        the endpoint, the API key and the source's request cap, and reading it
+        here means the page never has to hand a key over.
         """
-        data = self.graphql(
-            "query{configuration{general{stashBoxes{name endpoint api_key}}}}"
-        )
+        try:
+            data = self.graphql(self.BOX_QUERY)
+        except RuntimeError as error:
+            if "max_requests_per_minute" not in str(error):
+                raise
+            data = self.graphql(self.BOX_QUERY_LEGACY)
         boxes = (
             ((data.get("configuration") or {}).get("general") or {}).get(
                 "stashBoxes"
             )
             or []
         )
-        return [
-            {
-                "name": box.get("name") or "",
-                "endpoint": str(box.get("endpoint") or "").strip(),
-                "api_key": str(box.get("api_key") or "").strip(),
-            }
-            for box in boxes
-            if box.get("endpoint")
-        ]
+        out = []
+        for box in boxes:
+            if not box.get("endpoint"):
+                continue
+            try:
+                limit = int(box.get("max_requests_per_minute") or 0)
+            except (TypeError, ValueError):
+                limit = 0
+            out.append(
+                {
+                    "name": box.get("name") or "",
+                    "endpoint": str(box.get("endpoint") or "").strip(),
+                    "api_key": str(box.get("api_key") or "").strip(),
+                    "max_requests_per_minute": limit if limit > 0 else 0,
+                }
+            )
+        return out
 
     def database_path(self):
         """The SQLite file this Stash is using, as Stash sees it.
