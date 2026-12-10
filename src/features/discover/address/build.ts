@@ -105,7 +105,7 @@ export function viewPath(state: AddressState, view: string): string {
     }
   }
   if (view === "scenes") {
-    return `${DISCOVER_PATH}/scenes?mode=${modeParam(state.scenesMode || "subscribed")}`;
+    return `${DISCOVER_PATH}/scenes?mode=${modeParam(state.scenesMode)}`;
   }
   if ((MODE_VIEWS as readonly string[]).includes(view)) {
     return `${DISCOVER_PATH}/scenes?mode=${modeParam(view)}`;

@@ -42,7 +42,7 @@ import type {
   PerformerSource,
 } from "@/config/performer-list";
 import { notifyPage, pageState } from "@/features/core/state";
-import { enabledMode, MODE_VIEWS } from "@/features/scenes/modes";
+import { enabledMode, MODE_VIEWS, modeParam } from "@/features/scenes/modes";
 import {
   ENTITY_ROUTES,
   ENTITY_VIEWS,
@@ -224,7 +224,7 @@ export function entityNotFound(kind: EntityKind): void {
 export function switchView(view: string): void {
   // The scenes tab opens the mode it last showed; its three modes are the
   // views the rest of the page (data, pager, address) already knows.
-  if (view === "scenes") view = pageState.scenesMode || "subscribed";
+  if (view === "scenes") view = modeParam(pageState.scenesMode);
   if ((MODE_VIEWS as readonly string[]).includes(view)) {
     // A list the reader switched off answers the subscription feed, even when
     // the session remembers it.

@@ -28,7 +28,7 @@ export type PerformerSortKey = (typeof PERFORMER_SORTS)[number];
 
 export type PerformerSortDir = "asc" | "desc";
 
-export const DEFAULT_PERFORMER_SOURCE: PerformerSource = "co";
+export const DEFAULT_PERFORMER_SOURCE: PerformerSource = "cached";
 
 /** The direction a sort key starts in. */
 export function defaultPerformerSortDir(

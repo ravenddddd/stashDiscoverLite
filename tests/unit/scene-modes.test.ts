@@ -10,6 +10,7 @@ import {
   enabledSceneModes,
   MODE_VIEWS,
   modeFromSearch,
+  modeParam,
   sceneModeEnabled,
 } from "@/features/scenes/modes";
 
@@ -45,23 +46,37 @@ describe("enabledSceneModes", () => {
 });
 
 describe("modeFromSearch", () => {
-  it("opens the subscription feed for a switched-off list", () => {
-    expect(modeFromSearch("?mode=trending", BOTH_OFF)).toBe("subscribed");
-    expect(modeFromSearch("?mode=newest", BOTH_OFF)).toBe("subscribed");
+  it("opens the cached list for a switched-off list", () => {
+    expect(modeFromSearch("?mode=trending", BOTH_OFF)).toBe("cached");
+    expect(modeFromSearch("?mode=newest", BOTH_OFF)).toBe("cached");
   });
 
   it("keeps a mode that is on", () => {
     expect(modeFromSearch("?mode=trending", {})).toBe("trending");
-    expect(modeFromSearch("", BOTH_OFF)).toBe("subscribed");
+  });
+
+  it("opens the cached list when the address names no mode", () => {
+    expect(modeFromSearch("", BOTH_OFF)).toBe("cached");
+    expect(modeFromSearch("?mode=bogus", {})).toBe("cached");
   });
 });
 
 describe("enabledMode", () => {
-  it("answers the subscription feed for a closed list only", () => {
-    expect(enabledMode("newest", { latestEnabled: false })).toBe("subscribed");
+  it("answers the cached list for a closed list only", () => {
+    expect(enabledMode("newest", { latestEnabled: false })).toBe("cached");
     expect(enabledMode("cached", BOTH_OFF)).toBe("cached");
     // A view that is not a mode is not the mode table's to rewrite.
     expect(enabledMode("overview", BOTH_OFF)).toBe("overview");
+  });
+});
+
+describe("modeParam", () => {
+  it("writes a known mode, and the default for an unset or unknown one", () => {
+    // The state starts empty until the scenes tab opens a mode; the codec is
+    // where that becomes an address, so the fallback lives here too.
+    expect(modeParam("trending")).toBe("trending");
+    expect(modeParam("")).toBe("cached");
+    expect(modeParam("bogus")).toBe("cached");
   });
 });
 

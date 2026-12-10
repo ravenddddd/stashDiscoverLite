@@ -15,6 +15,7 @@ import {
 import {
   endpointFromSearch,
   entityPathWithoutId,
+  parseAddress,
   pathForView,
   performerIdFromPath,
   performerTabFromPath,
@@ -85,9 +86,7 @@ describe("the Discover page's address", () => {
       viewFromPath("/plugins/stashDiscoverLite/scenes", window.location.search)
     ).toBe("trending");
     window.history.replaceState({}, "", "/plugins/stashDiscoverLite/scenes");
-    expect(viewFromPath("/plugins/stashDiscoverLite/scenes")).toBe(
-      "subscribed"
-    );
+    expect(viewFromPath("/plugins/stashDiscoverLite/scenes")).toBe("cached");
     window.history.replaceState(
       {},
       "",
@@ -166,6 +165,21 @@ describe("the Discover page's address", () => {
     expect(pathForView("subscribed")).toBe(
       "/plugins/stashDiscoverLite/scenes?mode=subscribed"
     );
+  });
+
+  it("opens the cached lists on a bare address", () => {
+    // A link with no mode names the store's cached rows, not the feed.
+    const scenes = parseAddress("/plugins/stashDiscoverLite/scenes", "");
+    expect(scenes.view).toBe("cached");
+    expect(scenes.mode).toBe("cached");
+    const performers = parseAddress(
+      "/plugins/stashDiscoverLite/performers",
+      ""
+    );
+    expect(performers.performers?.source).toBe("cached");
+    // The tab's own link goes through the same codec: unset names the default.
+    pageState.scenesMode = "";
+    expect(viewHref("scenes")).toContain("mode=cached");
   });
 
   it("carries the cached list's page and source", () => {

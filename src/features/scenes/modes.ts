@@ -20,6 +20,9 @@ export const SCENE_MODES = [
 /** The scenes tab's internal views; they are what the address resolves to. */
 export const MODE_VIEWS = SCENE_MODES.map((mode) => mode.id);
 
+/** The mode a bare `/scenes` address opens: the store's cached rows. */
+export const DEFAULT_SCENE_MODE = "cached";
+
 /** Whether a name is one of the tab's modes. */
 function isModeView(value: string): boolean {
   return (MODE_VIEWS as readonly string[]).includes(value);
@@ -48,25 +51,25 @@ export function enabledSceneModes(
   return SCENE_MODES.filter((mode) => sceneModeEnabled(mode.id, settings));
 }
 
-/** A mode id, with a closed list answering the subscription feed. */
+/** A mode id, with a closed list answering the default (cached) list. */
 export function enabledMode(
   view: string,
   settings: Record<string, unknown> | null = pluginSettingsSnapshot()
 ): string {
-  return sceneModeEnabled(view, settings) ? view : "subscribed";
+  return sceneModeEnabled(view, settings) ? view : DEFAULT_SCENE_MODE;
 }
 
-/** `?mode=subscribed|newest|trending` -> the internal view; default subscribed. */
+/** `?mode=subscribed|newest|trending|cached` -> the internal view; bare is cached. */
 export function modeFromSearch(
   search: string,
   settings: Record<string, unknown> | null = pluginSettingsSnapshot()
 ): string {
   const match = /[?&]mode=([a-z]+)/i.exec(search || "");
   const mode = match ? String(match[1]).toLowerCase() : "";
-  return isModeView(mode) ? enabledMode(mode, settings) : "subscribed";
+  return isModeView(mode) ? enabledMode(mode, settings) : DEFAULT_SCENE_MODE;
 }
 
-/** The internal view as the address names it. */
+/** The internal view as the address names it; an unset one names the default. */
 export function modeParam(view: string): string {
-  return isModeView(view) ? view : "subscribed";
+  return isModeView(view) ? view : DEFAULT_SCENE_MODE;
 }

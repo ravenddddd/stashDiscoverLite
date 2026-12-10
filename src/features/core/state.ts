@@ -1,3 +1,4 @@
+import { DEFAULT_PERFORMER_SOURCE } from "@/config/performer-list";
 import type {
   PerformerSortDir,
   PerformerSortKey,
@@ -13,7 +14,10 @@ export interface PageState {
    * (`performerFilter`, `studioFilter`, `tagFilter`).
    */
   view: string;
-  /** The scenes tab's last mode (subscribed|newest|trending|cached|search). */
+  /**
+   * The scenes tab's last mode (subscribed|newest|trending|cached|search);
+   * empty until the tab opens one, which the mode codec resolves.
+   */
   scenesMode: string;
   /** The performers tab's list (local|co|hot|cached), from `?mode=`. */
   performerSource: PerformerSource;
@@ -93,8 +97,8 @@ export interface PageRefs {
 
 export const pageState: PageState = {
   view: "overview",
-  scenesMode: "subscribed",
-  performerSource: "co",
+  scenesMode: "",
+  performerSource: DEFAULT_PERFORMER_SOURCE,
   performerSort: "",
   performerSortDir: "asc",
   performerSeed: null,

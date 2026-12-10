@@ -33,7 +33,11 @@ import { SourcePicker } from "./source-picker";
 import { errText } from "@/lib/failure-text";
 import { StatePanel } from "@/ui/scene-list/state-panel";
 import { Tabs } from "@/ui/controls/tabs";
-import { MODE_VIEWS, sceneModeEnabled } from "@/features/scenes/modes";
+import {
+  DEFAULT_SCENE_MODE,
+  MODE_VIEWS,
+  sceneModeEnabled,
+} from "@/features/scenes/modes";
 import {
   pluginSettingsSnapshot,
   readPluginSettings,
@@ -137,9 +141,7 @@ function PageTabs(): unknown {
       onSelect={switchView}
       // A real address per tab: middle click and "open in a new tab" land on
       // the view, and the scenes tab opens the mode it last showed.
-      hrefFor={(id: string) =>
-        viewHref(id === "scenes" ? pageState.scenesMode || "subscribed" : id)
-      }
+      hrefFor={viewHref}
       entries={[
         ...VIEWS.map((entry) => ({
           id: entry.id,
@@ -406,7 +408,7 @@ export function Page(props: PageRouteProps = {}): unknown {
       if (!live) return;
       const view = pageState.view;
       if (!sceneModeEnabled(view)) {
-        switchView("subscribed");
+        switchView(DEFAULT_SCENE_MODE);
         return;
       }
       ensureViewData(view);
