@@ -89,7 +89,7 @@ def _database(stash):
 def _read_links(conn, path, endpoints):
     """`<endpoint>:<stash id>` for the configured endpoints, from Stash's DB."""
     marks = ",".join("?" * len(endpoints))
-    with stash_db.reading(conn, path) as source:
+    with stash_db.read_only(conn, path) as source:
         rows = conn.execute(
             "SELECT DISTINCT lower(endpoint), lower(stash_id)"
             " FROM {}.scene_stash_ids"
@@ -136,7 +136,7 @@ def _count_owned(conn, path, endpoints, kind, box_ids):
         return 0
     marks = ",".join("?" * len(endpoints))
     id_marks = ",".join("?" * len(box_ids))
-    with stash_db.reading(conn, path) as source:
+    with stash_db.read_only(conn, path) as source:
         row = conn.execute(
             _COUNT_QUERIES[kind].format(
                 src=source, marks=marks, idmarks=id_marks

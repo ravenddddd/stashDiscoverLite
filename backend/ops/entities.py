@@ -46,7 +46,7 @@ _KINDS = (
 def _rows(conn, path):
     """One row per (source, entity) that carries a state."""
     rows = []
-    with stash_db.reading(conn, path) as source:
+    with stash_db.read_only(conn, path) as source:
         for kind, table, fields, links, id_col in _KINDS:
             sql = (
                 "SELECT e.id, e.name, cf.value, l.endpoint, l.stash_id"

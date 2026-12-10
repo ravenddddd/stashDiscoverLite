@@ -21,7 +21,7 @@ logger = logging.getLogger("stashDiscoverLite")
 
 def _rows(conn, path):
     out = []
-    with stash_db.reading(conn, path) as source:
+    with stash_db.read_only(conn, path) as source:
         for local_id, favorite, endpoint, stash_id in conn.execute(
             "SELECT p.id, p.favorite, l.endpoint, l.stash_id"
             " FROM {source}.performers p"

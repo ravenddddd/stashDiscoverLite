@@ -13,22 +13,35 @@ retries.
 """
 
 import contextlib
+import urllib.parse
 
 # Attached under a name of our own so a call site cannot collide with `main`.
-ATTACHED = "stash_source"
+_ATTACHED = "stash_source"
+
+
+def attach_uri(path):
+    """The read-only SQLite URI for Stash's database.
+
+    A SQLite URI wants forward slashes even on Windows, and its special
+    characters (a space in "My Stash", a `#` or `?`) have to be escaped: an
+    unescaped path is taken for the URI's own syntax and the attach fails.
+    `mode=ro` is what makes "never write Stash's database" a property of the
+    connection.
+    """
+    escaped = urllib.parse.quote(str(path).replace("\\", "/"), safe="/:")
+    return "file:{}?mode=ro".format(escaped)
 
 
 @contextlib.contextmanager
-def reading(conn, path):
+def read_only(conn, path):
     """Attach Stash's database read-only for the duration of the block."""
-    # A SQLite URI wants forward slashes even on Windows, and `mode=ro` is
-    # what makes "never write Stash's database" a property of the connection.
-    uri = "file:{}?mode=ro".format(path.replace("\\", "/"))
-    conn.execute("ATTACH DATABASE ? AS " + ATTACHED, (uri,))
+    conn.execute(
+        "ATTACH DATABASE ? AS " + _ATTACHED, (attach_uri(path),)
+    )
     try:
-        yield ATTACHED
+        yield _ATTACHED
     finally:
         try:
-            conn.execute("DETACH DATABASE " + ATTACHED)
+            conn.execute("DETACH DATABASE " + _ATTACHED)
         except Exception:  # noqa: BLE001 - the read already has its answer
             pass
