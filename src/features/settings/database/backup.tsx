@@ -15,7 +15,14 @@
  * Stash's `config.yml` and the fields in Stash's own database, which Stash's
  * backup covers.
  */
-import { pluginErrorMessage, runPluginOp } from "@/api/plugin-op";
+import { pluginErrorMessage } from "@/api/plugin-op";
+import {
+  backupCleanup,
+  backupExport,
+  backupPrepare,
+  backupTarget,
+  type BackupTarget as Target,
+} from "@/api/backup";
 import { discoverBridge } from "@/stores/discover-bridge";
 import { t, tn } from "@/lib/i18n";
 import { React } from "@/ui/react";
@@ -29,19 +36,6 @@ import {
 } from "@/native/stash";
 import { Setting } from "../fields/setting-section";
 import { sizeText } from "../fields/stat-tile";
-
-interface Snapshot {
-  token: string;
-  file: string;
-  url: string;
-  bytes: number;
-}
-
-interface Target {
-  ok: boolean;
-  dir: string;
-  detail: string;
-}
 
 export function BackupDbSetting(): unknown {
   const [open, setOpen] = React.useState(false);
@@ -82,7 +76,7 @@ function BackupDialog(props: { onClose(): void }): unknown {
 
   React.useEffect(() => {
     let live = true;
-    runPluginOp<Target>({ mode: "store", op: "backup.target", payload: {} })
+    backupTarget()
       .then((value) => {
         if (live) setTarget(value ?? { ok: false, dir: "", detail: "" });
       })
@@ -97,21 +91,13 @@ function BackupDialog(props: { onClose(): void }): unknown {
   const clean = (token: string): void => {
     if (cleaned.current) return;
     cleaned.current = true;
-    void runPluginOp({
-      mode: "store",
-      op: "backup.cleanup",
-      payload: { token },
-    }).catch(() => undefined);
+    void backupCleanup(token).catch(() => undefined);
   };
 
   const exportToDirectory = (): void => {
     setBusy(true);
     setError("");
-    runPluginOp<{ file: string; path: string; bytes: number }>({
-      mode: "store",
-      op: "backup.export",
-      payload: {},
-    })
+    backupExport()
       .then((value) => {
         if (!value?.file) throw new Error("no file");
         const written = t("sdl.settings.database.backup.exported", {
@@ -143,7 +129,7 @@ function BackupDialog(props: { onClose(): void }): unknown {
   const download = (): void => {
     setBusy(true);
     setError("");
-    runPluginOp<Snapshot>({ mode: "store", op: "backup.create", payload: {} })
+    backupPrepare()
       .then((value) => {
         if (!value?.url) throw new Error("no snapshot");
         // A plain anchor keeps the browser's own download handling: the file

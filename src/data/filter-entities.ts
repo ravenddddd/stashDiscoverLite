@@ -11,7 +11,7 @@
  * the answer is ordered by how many stored scenes carry the entity, which is
  * what makes an unfiltered list useful.
  */
-import { runPluginOp } from "@/api/plugin-op";
+import { catalogEntities } from "@/api/catalog";
 
 export type FilterEntityKind = "performers" | "studios" | "tags";
 
@@ -38,16 +38,12 @@ export async function loadFilterEntities(input: {
    */
   scope?: Record<string, unknown>;
 }): Promise<FilterEntity[]> {
-  const result = await runPluginOp<FilterEntity[]>({
-    mode: "store",
-    op: "catalog.entities",
-    payload: {
-      ...(input.scope ?? {}),
-      endpoint: input.endpoint,
-      kind: input.kind,
-      q: input.q ?? "",
-      limit: input.limit ?? 200,
-    },
+  const result = await catalogEntities<FilterEntity[]>({
+    endpoint: input.endpoint,
+    kind: input.kind,
+    q: input.q ?? "",
+    limit: input.limit ?? 200,
+    scope: input.scope,
   });
   return Array.isArray(result) ? result : [];
 }

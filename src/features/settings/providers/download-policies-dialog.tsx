@@ -21,7 +21,7 @@ import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { MultiSelect, type MultiOption } from "@/ui/controls/multi-select";
 import { probeDownloadPath, type PathProbeResult } from "@/api/path-probe";
 import { callGQL } from "@/api/stash";
-import { downloaderCategories } from "@/api/catalog";
+import { downloaderCategories } from "@/api/downloader";
 import { getStashBoxes } from "@/data/source-rows";
 import {
   BUILTIN_ID,

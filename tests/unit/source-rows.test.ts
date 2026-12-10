@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { runPluginOp } from "@/api/plugin-op";
 import {
   getSourceRows,
   getStashBoxes,
@@ -7,8 +6,17 @@ import {
   resetStashBoxesCache,
 } from "@/data/source-rows";
 
-vi.mock("@/api/plugin-op", () => ({ runPluginOp: vi.fn() }));
-const mockRunPluginOp = vi.mocked(runPluginOp);
+const ops = vi.hoisted(() => ({ run: vi.fn() }));
+vi.mock("@/api/plugin-op", () => ({
+  runPluginOp: ops.run,
+  storeOp: (op: string, payload?: Record<string, unknown>) =>
+    ops.run(
+      payload === undefined
+        ? { mode: "store", op }
+        : { mode: "store", op, payload }
+    ),
+}));
+const mockRunPluginOp = ops.run;
 
 function row(
   endpoint: string,

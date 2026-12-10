@@ -26,6 +26,8 @@ const captured = vi.hoisted(() => ({
 vi.mock("@/api/catalog", () => ({
   refreshBoxScene: (...args: unknown[]) => api.refreshBoxScene(...args),
   catalogScene: (...args: unknown[]) => api.catalogScene(...args),
+}));
+vi.mock("@/api/media", () => ({
   sceneShots: (...args: unknown[]) => api.sceneShots(...args),
 }));
 

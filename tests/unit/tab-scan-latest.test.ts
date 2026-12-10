@@ -36,6 +36,8 @@ vi.mock("@/lib/image-cache", () => ({
 
 vi.mock("@/api/catalog", () => ({
   catalogLatest: (...args: unknown[]) => mocks.catalogLatest(...args),
+}));
+vi.mock("@/api/tasks", () => ({
   runPluginTask: (...args: unknown[]) => mocks.runPluginTask(...args),
   scanScope: vi.fn(),
 }));

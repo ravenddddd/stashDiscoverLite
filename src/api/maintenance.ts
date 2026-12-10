@@ -6,7 +6,7 @@
  * Stash's database. `clear` and `maintenance` are the only writes, and the
  * page asks for confirmation before each.
  */
-import { runPluginOp } from "./plugin-op";
+import { storeOp } from "./plugin-op";
 
 export interface DatabaseStats {
   file_bytes: number;
@@ -24,9 +24,9 @@ export interface DatabaseStats {
   disk_free_bytes: number;
 }
 
-export type MaintenanceAction = "vacuum";
+type MaintenanceAction = "vacuum";
 
-export interface MaintenanceResult {
+interface MaintenanceResult {
   action: MaintenanceAction;
   before_bytes: number;
   after_bytes: number;
@@ -35,27 +35,19 @@ export interface MaintenanceResult {
 
 export type ClearTarget = "images" | "shots" | "trailers" | "catalog" | "all";
 
-export interface ClearResult {
+interface ClearResult {
   what: ClearTarget;
   removed: number;
 }
 
 export function readDatabaseStats(): Promise<DatabaseStats> {
-  return runPluginOp<DatabaseStats>({
-    mode: "store",
-    op: "db.stats",
-    payload: {},
-  });
+  return storeOp<DatabaseStats>("db.stats", {});
 }
 
 export function runDatabaseMaintenance(
   action: MaintenanceAction
 ): Promise<MaintenanceResult> {
-  return runPluginOp<MaintenanceResult>({
-    mode: "store",
-    op: "db.maintenance",
-    payload: { action },
-  });
+  return storeOp<MaintenanceResult>("db.maintenance", { action });
 }
 
 export function clearDatabase(input: {
@@ -63,13 +55,9 @@ export function clearDatabase(input: {
   endpoint?: string;
   confirm?: string;
 }): Promise<ClearResult> {
-  return runPluginOp<ClearResult>({
-    mode: "store",
-    op: "db.clear",
-    payload: {
-      what: input.what,
-      endpoint: input.endpoint,
-      confirm: input.confirm,
-    },
+  return storeOp<ClearResult>("db.clear", {
+    what: input.what,
+    endpoint: input.endpoint,
+    confirm: input.confirm,
   });
 }

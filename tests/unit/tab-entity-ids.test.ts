@@ -3,7 +3,7 @@
  * both name the whole set, sorted, so every surface agrees on one list.
  */
 import { describe, expect, it } from "vitest";
-import { scanScope } from "@/api/catalog";
+import { scanScope } from "@/api/tasks";
 import { entityStream } from "@/data/entity-works";
 
 describe("entity id sets", () => {

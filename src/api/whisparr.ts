@@ -6,37 +6,32 @@
  * plugin-side verdict on the path mapping. The values in the call are what
  * the reader currently sees, so a just-edited field is what gets checked.
  */
-import { runPluginOp, type ServerText } from "./plugin-op";
+import type { ConnectionCheck } from "./connection";
+import { runPluginOp } from "./plugin-op";
 
-export interface WhisparrProfile {
+interface WhisparrProfile {
   id: number | string;
   name: string;
 }
 
-export interface WhisparrRootFolder {
+interface WhisparrRootFolder {
   path: string;
   freeSpace?: number | null;
 }
 
-export interface WhisparrTag {
+interface WhisparrTag {
   id: number | string;
   label: string;
 }
 
-export interface WhisparrMapping {
+interface WhisparrMapping {
   root: string;
   path: string;
   exists: boolean;
   in_library: boolean;
 }
 
-export interface WhisparrCheck {
-  state: "ok" | "fail";
-  /** A message object (`{code, params}`), as the backend builds it. */
-  detail?: ServerText;
-  hint?: ServerText;
-  checked_at?: number;
-  version?: string;
+export interface WhisparrCheck extends ConnectionCheck {
   quality_profiles?: WhisparrProfile[];
   root_folders?: WhisparrRootFolder[];
   tags?: WhisparrTag[];
@@ -58,7 +53,7 @@ export function whisparrCheck(input: {
   });
 }
 
-export interface WhisparrPushResult {
+interface WhisparrPushResult {
   /** The ledger status after the push (requested / done / the row's state). */
   state: string;
   movie_id?: string;

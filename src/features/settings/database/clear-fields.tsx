@@ -16,7 +16,7 @@
  * starts from here.
  */
 import { callGQL } from "@/api/stash";
-import { runPluginTask } from "@/api/catalog";
+import { runPluginTask } from "@/api/tasks";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { STATE_FIELD } from "@/data/state-field";
 import { t, tn } from "@/lib/i18n";

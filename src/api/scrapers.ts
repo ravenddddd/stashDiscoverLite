@@ -7,7 +7,7 @@
  * policy: Stash's page cannot play an external video, so the backend always
  * downloads it.
  */
-import { runPluginOp } from "./plugin-op";
+import { storeOp } from "./plugin-op";
 
 export interface ScraperMedia {
   /** The host suffixes this media may live on. */
@@ -39,11 +39,7 @@ export interface BackendVerdict {
 }
 
 export async function scraperRules(): Promise<ScraperRule[]> {
-  const result = await runPluginOp<{ rules?: ScraperRule[] }>({
-    mode: "store",
-    op: "scrapers.list",
-    payload: {},
-  });
+  const result = await storeOp<{ rules?: ScraperRule[] }>("scrapers.list", {});
   return result?.rules ?? [];
 }
 
@@ -56,12 +52,8 @@ export async function scraperRules(): Promise<ScraperRule[]> {
 export async function scraperCheck(
   hosts?: string[]
 ): Promise<Record<string, BackendVerdict>> {
-  const result = await runPluginOp<{
+  const result = await storeOp<{
     hosts?: Record<string, BackendVerdict>;
-  }>({
-    mode: "store",
-    op: "scrapers.check",
-    payload: hosts ? { hosts } : {},
-  });
+  }>("scrapers.check", hosts ? { hosts } : {});
   return result?.hosts ?? {};
 }

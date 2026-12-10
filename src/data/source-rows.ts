@@ -1,4 +1,6 @@
-import { runPluginOp } from "@/api/plugin-op";
+import { sourceList, type SourceRow } from "@/api/sources";
+
+export type { SourceRow } from "@/api/sources";
 import { setBoxNames } from "@/lib/box-name";
 
 /**
@@ -20,25 +22,6 @@ export interface StashBox {
 
 /** A configured stash-box, as the page store and the settings page see it. */
 export type BoxLike = StashBox;
-
-/** One row of `sources.list`: the configured box and the plugin's view of it. */
-export interface SourceRow {
-  endpoint: string;
-  name?: string;
-  /** Whether the saved `sources` list mentions it. */
-  listed: boolean;
-  /** Whether the plugin may read it (the saved list's switch). */
-  enabled: boolean;
-  /** `ok`, `unsupported`, `error`, or `unknown` (never probed). */
-  status: string;
-  version?: string;
-  build_type?: string;
-  detail?: string;
-  /** Failed probes since the last success. */
-  failures?: number;
-  /** When the next automatic probe is due, in epoch milliseconds. */
-  retry_at?: number;
-}
 
 let rows: Promise<SourceRow[]> | null = null;
 
@@ -64,15 +47,11 @@ export function getSourceRows(
   // for a fresh answer instead of reusing it.
   if (!probe && !options.force && rows) return rows;
   const endpoint = String(options.endpoint ?? "").trim();
-  const request = runPluginOp<{ boxes?: SourceRow[] }>({
-    mode: "store",
-    op: "sources.list",
-    payload: {
-      probe,
-      force: options.probeForce === true,
-      ...(endpoint ? { endpoint } : {}),
-    },
-  }).then((result) => (Array.isArray(result?.boxes) ? result.boxes : []));
+  const request = sourceList({
+    probe,
+    force: options.probeForce === true,
+    endpoint,
+  });
   rows = request;
   request.catch(() => {
     if (rows === request) rows = null;

@@ -4,17 +4,11 @@
  * The type picks the provider's probe on the back end; the values are what
  * the row currently holds. The browser never talks to the downloader.
  */
-import { runPluginOp, type ServerText } from "./plugin-op";
+import type { ConnectionCheck } from "./connection";
+import { runPluginOp, storeOp } from "./plugin-op";
 
-export interface DownloaderCheck {
-  state: "ok" | "fail";
-  /** A message object (`{code, params}`) or a third-party body, as-is. */
-  detail?: ServerText;
-  hint?: ServerText;
-  /** qBittorrent's application version, when the probe could read it. */
-  version?: string;
-  checked_at?: number;
-}
+/** The downloader's answer: the shared verdict, version included. */
+export type DownloaderCheck = ConnectionCheck;
 
 export function downloaderCheck(input: {
   type: string;
@@ -35,4 +29,18 @@ export function downloaderCheck(input: {
     token: input.token,
     timeout: input.timeout,
   });
+}
+
+/** The downloader's categories and default save path (qB; empty otherwise). */
+interface DownloadCategories {
+  categories: Array<{ name: string; savePath: string }>;
+  defaultPath: string;
+  /** qBittorrent's application version, when the provider reports one. */
+  version?: string;
+}
+
+export async function downloaderCategories(
+  provider = ""
+): Promise<DownloadCategories> {
+  return storeOp<DownloadCategories>("downloader.categories", { provider });
 }

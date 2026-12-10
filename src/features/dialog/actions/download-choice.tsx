@@ -5,7 +5,7 @@
  * own, else the default); this dialog is the manual override, and it only
  * picks a policy — the details live in the settings editor, not here.
  */
-import { downloaderCategories } from "@/api/catalog";
+import { downloaderCategories } from "@/api/downloader";
 import { callGQL } from "@/api/stash";
 import { t, tn } from "@/lib/i18n";
 import { downloaderSpec } from "@/config/downloaders";

@@ -19,8 +19,12 @@ export async function callGQL<T = unknown>(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
+  if (!response.ok) {
+    throw new Error(`GraphQL request failed: HTTP ${response.status}`);
+  }
 
   const body = (await response.json()) as { data?: T; errors?: unknown[] };
-  if (body.errors) throw new Error(JSON.stringify(body.errors));
+  // An empty list is a spec-legal "no errors": it is not a failure.
+  if (body.errors?.length) throw new Error(JSON.stringify(body.errors));
   return body.data as T;
 }

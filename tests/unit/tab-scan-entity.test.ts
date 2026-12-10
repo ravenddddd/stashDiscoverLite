@@ -16,11 +16,13 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
-vi.mock("@/api/catalog", () => ({
+vi.mock("@/api/tasks", () => ({
   runPluginTask: (...args: unknown[]) => mocks.runPluginTask(...args),
   scanScope: (...args: unknown[]) => mocks.scanScope(...args),
-  catalogLatest: (...args: unknown[]) => mocks.catalogLatest(...args),
   waitPluginTask: (...args: unknown[]) => mocks.waitPluginTask(...args),
+}));
+vi.mock("@/api/catalog", () => ({
+  catalogLatest: (...args: unknown[]) => mocks.catalogLatest(...args),
 }));
 vi.mock("@/ui/toast", () => ({
   toast: (...args: unknown[]) => mocks.toast(...args),

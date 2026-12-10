@@ -5,9 +5,9 @@
  * this is a read-only view, so the call is a plain `store` operation and
  * never touches a source.
  */
-import { runPluginOp } from "./plugin-op";
+import { storeOp } from "./plugin-op";
 
-export interface RequestWindow {
+interface RequestWindow {
   requests: number;
   errors: number;
   retries: number;
@@ -17,7 +17,7 @@ export interface RequestWindow {
   avg_duration_ms: number | null;
 }
 
-export interface EndpointWindow {
+interface EndpointWindow {
   requests: number;
   errors: number;
   bytes: number;
@@ -26,11 +26,11 @@ export interface EndpointWindow {
 }
 
 /** One table row: a source and its numbers inside the selected range. */
-export interface RequestEndpointRow extends EndpointWindow {
+interface RequestEndpointRow extends EndpointWindow {
   endpoint: string;
 }
 
-export interface RequestOpRow {
+interface RequestOpRow {
   op: string;
   requests: number;
   errors: number;
@@ -41,7 +41,7 @@ export interface RequestOpRow {
   total: number;
 }
 
-export interface RequestCallerRow {
+interface RequestCallerRow {
   caller: string;
   requests: number;
   errors: number;
@@ -50,13 +50,13 @@ export interface RequestCallerRow {
 }
 
 /** One bar of the strip: a bucket start and the requests inside it. */
-export interface RequestBucket {
+interface RequestBucket {
   at: number;
   requests: number;
 }
 
 /** How one range's bars are counted; chosen by the backend from its span. */
-export type RequestBucketUnit = "hour" | "day" | "week" | "month";
+type RequestBucketUnit = "hour" | "day" | "week" | "month";
 
 export interface RequestStats {
   /** The range the answer covers, both ends inclusive milliseconds. */
@@ -81,11 +81,7 @@ export interface RequestStats {
 export function readRequestStats(
   range: { from?: number; to?: number } = {}
 ): Promise<RequestStats | null> {
-  return runPluginOp<RequestStats | null>({
-    mode: "store",
-    op: "stats.box",
-    payload: range,
-  })
+  return storeOp<RequestStats | null>("stats.box", range)
     .then((value) => value ?? null)
     .catch(() => null);
 }
@@ -112,17 +108,13 @@ export interface ImageStats {
 
 /** The image cache ledger, read against the caller's own budget. */
 export function readImageStats(budgetMb: number): Promise<ImageStats | null> {
-  return runPluginOp<ImageStats | null>({
-    mode: "store",
-    op: "stats.images",
-    payload: { budget_mb: budgetMb },
-  })
+  return storeOp<ImageStats | null>("stats.images", { budget_mb: budgetMb })
     .then((value) => value ?? null)
     .catch(() => null);
 }
 
 /** One media pool (shots or trailers): a ledger read, not a download. */
-export interface MediaPoolStats {
+interface MediaPoolStats {
   files: number;
   bytes: number;
   avg_bytes: number;
@@ -145,13 +137,9 @@ export function readMediaStats(
   shotsMb: number,
   trailersMb: number
 ): Promise<MediaStats | null> {
-  return runPluginOp<MediaStats | null>({
-    mode: "store",
-    op: "stats.media",
-    payload: {
-      shots_budget_mb: shotsMb,
-      trailers_budget_mb: trailersMb,
-    },
+  return storeOp<MediaStats | null>("stats.media", {
+    shots_budget_mb: shotsMb,
+    trailers_budget_mb: trailersMb,
   })
     .then((value) => value ?? null)
     .catch(() => null);

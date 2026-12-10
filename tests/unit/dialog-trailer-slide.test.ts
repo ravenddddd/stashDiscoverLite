@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
   pause: vi.fn(),
 }));
 
-vi.mock("@/api/catalog", () => ({
+vi.mock("@/api/media", () => ({
   ensureTrailer: (...args: unknown[]) => api.ensureTrailer(...args),
   downloadTrailer: (...args: unknown[]) => api.downloadTrailer(...args),
 }));

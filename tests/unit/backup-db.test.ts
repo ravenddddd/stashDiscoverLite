@@ -19,7 +19,16 @@ vi.mock("@/stores/discover-bridge", () => ({
 
 vi.mock("@/api/plugin-op", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/plugin-op")>();
-  return { ...actual, runPluginOp: (...args: unknown[]) => api.run(...args) };
+  return {
+    ...actual,
+    runPluginOp: (...args: unknown[]) => api.run(...args),
+    storeOp: (op: string, payload?: Record<string, unknown>) =>
+      api.run(
+        payload === undefined
+          ? { mode: "store", op }
+          : { mode: "store", op, payload }
+      ),
+  };
 });
 
 import { BackupDbSetting } from "@/features/settings/database/backup";

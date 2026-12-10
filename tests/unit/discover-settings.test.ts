@@ -21,7 +21,16 @@ const runPluginOp = vi.hoisted(() => vi.fn());
 
 vi.mock("@/api/plugin-op", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/plugin-op")>();
-  return { ...actual, runPluginOp };
+  return {
+    ...actual,
+    runPluginOp,
+    storeOp: (op: string, payload?: Record<string, unknown>) =>
+      runPluginOp(
+        payload === undefined
+          ? { mode: "store", op }
+          : { mode: "store", op, payload }
+      ),
+  };
 });
 
 beforeEach(() => {
@@ -88,6 +97,8 @@ function stubSettings(settings: Record<string, unknown>): void {
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => ({
+      ok: true,
+      status: 200,
       json: async () => ({
         data: {
           configuration: {

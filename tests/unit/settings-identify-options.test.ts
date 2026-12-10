@@ -27,6 +27,12 @@ vi.mock("@/api/stash", () => ({
 }));
 vi.mock("@/api/plugin-op", () => ({
   runPluginOp: (...args: unknown[]) => api.runPluginOp(...args),
+  storeOp: (op: string, payload?: Record<string, unknown>) =>
+    api.runPluginOp(
+      payload === undefined
+        ? { mode: "store", op }
+        : { mode: "store", op, payload }
+    ),
 }));
 vi.mock("@/ui/toast", () => ({ toast: vi.fn() }));
 

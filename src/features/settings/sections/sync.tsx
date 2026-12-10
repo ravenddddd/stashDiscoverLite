@@ -21,33 +21,16 @@ import { t, unitWord } from "@/lib/i18n";
 import { ageText } from "@/lib/age";
 import { React } from "@/ui/react";
 import { Button } from "@/native/stash";
-import { runPluginTask } from "@/api/catalog";
-import { runPluginOp } from "@/api/plugin-op";
+import { runPluginTask, syncStatus } from "@/api/tasks";
+import { syncDaemon, type DaemonStatus } from "@/api/daemon";
 import { discoverBridge } from "@/stores/discover-bridge";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { NumberInput } from "../fields/number-input";
 import { Switch } from "./controls";
 
-/** `SelectSetting` from Stash: a `Form.Control` rendered as a select. */
-export interface WorkerStatus {
-  running?: boolean;
-  pid?: number | null;
-  heartbeat_age_ms?: number | null;
-  version_matches?: boolean;
-}
-
-export interface SyncStatus {
-  at?: number;
-  summary?: {
-    groups?: number;
-    pages?: number;
-    rows?: number;
-  };
-}
-
 export function SyncSection(): unknown {
   const [cfg, setCfg] = React.useState<Record<string, unknown> | null>(null);
-  const [worker, setWorker] = React.useState<WorkerStatus | null>(null);
+  const [worker, setWorker] = React.useState<DaemonStatus | null>(null);
   const [lastSync, setLastSync] = React.useState<number>(0);
   const [summary, setSummary] = React.useState<{
     groups: number;
@@ -65,22 +48,14 @@ export function SyncSection(): unknown {
       .catch(() => {
         setCfg({});
       });
-    runPluginOp<WorkerStatus>({
-      mode: "store",
-      op: "sync.daemon",
-      payload: { action: "status" },
-    })
+    syncDaemon("status")
       .then((value) => {
         setWorker(value ?? null);
       })
       .catch(() => {
         setWorker(null);
       });
-    runPluginOp<SyncStatus>({
-      mode: "store",
-      op: "sync.status",
-      payload: {},
-    })
+    syncStatus()
       .then((value) => {
         setLastSync(Number(value?.at ?? 0));
         setSummary({
@@ -112,11 +87,7 @@ export function SyncSection(): unknown {
   React.useEffect(() => {
     if (!syncOn || worker?.running) return;
     const timer = window.setTimeout(() => {
-      runPluginOp<WorkerStatus>({
-        mode: "store",
-        op: "sync.daemon",
-        payload: { action: "status" },
-      })
+      syncDaemon("status")
         .then((status) => setWorker(status ?? null))
         .catch(() => undefined);
     }, 2000);
@@ -171,13 +142,7 @@ export function SyncSection(): unknown {
   const daemon = (action: "start" | "stop") => {
     setBusy(action);
     save("syncEnabled", action === "start")
-      .then(() =>
-        runPluginOp({
-          mode: "store",
-          op: "sync.daemon",
-          payload: { action },
-        })
-      )
+      .then(() => syncDaemon(action))
       .catch(() => undefined)
       .finally(() => {
         setBusy("");

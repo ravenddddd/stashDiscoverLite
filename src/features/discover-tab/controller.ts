@@ -51,12 +51,8 @@ import { entitySources, pickEntitySource } from "@/config/source-order";
 import { sessionSource } from "@/stores/session-source";
 import { t, tn } from "@/lib/i18n";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import {
-  runPluginTask,
-  scanScope,
-  catalogLatest,
-  waitPluginTask,
-} from "@/api/catalog";
+import { catalogLatest } from "@/api/catalog";
+import { runPluginTask, scanScope, waitPluginTask } from "@/api/tasks";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { toast } from "@/ui/toast";
 import {

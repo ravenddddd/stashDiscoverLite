@@ -5,6 +5,12 @@ const runPluginOp = vi.fn();
 
 vi.mock("@/api/plugin-op", () => ({
   runPluginOp: (...args: unknown[]) => runPluginOp(...args),
+  storeOp: (op: string, payload?: Record<string, unknown>) =>
+    runPluginOp(
+      payload === undefined
+        ? { mode: "store", op }
+        : { mode: "store", op, payload }
+    ),
 }));
 
 // Mutable so a test can change the budget the way the settings page does.
@@ -16,6 +22,12 @@ const settings = vi.hoisted(() => ({
 
 vi.mock("@/config/plugin-settings", () => ({
   readPluginSettings: () =>
+    Promise.resolve({
+      imageCacheMb: settings.imageCacheMb,
+      imageCacheEnabled: settings.imageCacheEnabled,
+      shotsCacheMb: settings.shotsCacheMb,
+    }),
+  readPluginSettingsOrEmpty: () =>
     Promise.resolve({
       imageCacheMb: settings.imageCacheMb,
       imageCacheEnabled: settings.imageCacheEnabled,

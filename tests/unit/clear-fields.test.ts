@@ -26,7 +26,7 @@ vi.mock("@/api/stash", () => ({
     }),
 }));
 
-vi.mock("@/api/catalog", () => ({
+vi.mock("@/api/tasks", () => ({
   runPluginTask: (...args: unknown[]) => api.runTask(...args),
 }));
 

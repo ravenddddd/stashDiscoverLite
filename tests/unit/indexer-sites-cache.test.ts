@@ -6,6 +6,12 @@ const ops = vi.hoisted(() => ({
 
 vi.mock("@/api/plugin-op", () => ({
   runPluginOp: (args: unknown) => ops.run(args),
+  storeOp: (op: string, payload?: Record<string, unknown>) =>
+    ops.run(
+      payload === undefined
+        ? { mode: "store", op }
+        : { mode: "store", op, payload }
+    ),
 }));
 
 import { indexerSites, resetIndexerSites } from "@/api/indexers";

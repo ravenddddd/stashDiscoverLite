@@ -40,7 +40,7 @@ const catalogApi = vi.hoisted(() => ({
     }> => Promise.resolve({ categories: [], defaultPath: "" })
   ),
 }));
-vi.mock("@/api/catalog", () => ({
+vi.mock("@/api/downloader", () => ({
   downloaderCategories: () => catalogApi.downloaderCategories(),
 }));
 

@@ -144,10 +144,10 @@ describe("the front end's layers", () => {
         edge.layer === "lib" && edge.to !== "lib" && !allowed.has(edge.to)
     ).map((edge) => `${edge.file} -> ${edge.spec}`);
     expect(sorted(violations)).toEqual([
-      // The image cache asks the plugin operation layer for a cached file and
-      // reads one setting; nineteen modules import it, so moving it is its own
-      // change (doc/architecture.md's non-goals).
-      "lib/image-cache.ts -> @/api/plugin-op",
+      // The image cache asks the media API for the batches and the store for
+      // its own ledger read; nineteen modules import the cache, so moving it
+      // is its own change (doc/architecture.md's non-goals).
+      "lib/image-cache.ts -> @/api/media",
       // The cache's switch: its default now comes from the registry instead of
       // the call site; the store read (`plugin-settings`) stays beside it.
       "lib/image-cache.ts -> @/config/plugin-settings",

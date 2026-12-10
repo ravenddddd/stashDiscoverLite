@@ -13,8 +13,8 @@
  * on-render download and no swap when a file lands later; the next load of the
  * list picks up the local path from the catalog row.
  */
-import { runPluginOp } from "@/api/plugin-op";
-import { readPluginSettings } from "@/config/plugin-settings";
+import { cacheShots, ensureImages } from "@/api/media";
+import { readPluginSettingsOrEmpty } from "@/config/plugin-settings";
 import { settingBool, settingNumber } from "@/config/settings-registry";
 import { PLUGIN_ID } from "@/constants";
 
@@ -63,20 +63,14 @@ export function setImageCacheEnabled(on: boolean): void {
 function ensureEnabled(): void {
   if (enabled !== null) return;
   enabled = true;
-  readPluginSettings()
-    .then((cfg) => {
-      enabled = settingBool(cfg, "imageCacheEnabled");
-    })
-    .catch(() => undefined);
+  readPluginSettingsOrEmpty().then((cfg) => {
+    enabled = settingBool(cfg, "imageCacheEnabled");
+  });
 }
 
 /** The `shotsCacheMb` setting, clamped the way the backend clamps it. */
 async function shotsCacheMb(): Promise<number> {
-  try {
-    return settingNumber(await readPluginSettings(), "shotsCacheMb");
-  } catch {
-    return settingNumber(null, "shotsCacheMb");
-  }
+  return settingNumber(await readPluginSettingsOrEmpty(), "shotsCacheMb");
 }
 
 /**
@@ -101,13 +95,9 @@ export async function ensureShotImages(
   const mb = await shotsCacheMb();
   for (let start = 0; start < wanted.length; start += 20) {
     try {
-      const result = await runPluginOp<{ files?: Record<string, string> }>({
-        mode: "store",
-        op: "shots.cache",
-        payload: {
-          urls: wanted.slice(start, start + 20),
-          cache_mb: mb,
-        },
+      const result = await cacheShots({
+        urls: wanted.slice(start, start + 20),
+        cacheMb: mb,
       });
       for (const [url, relPath] of Object.entries(result?.files ?? {})) {
         noteImage(url, relPath);
@@ -145,17 +135,13 @@ export function prefetchImages(
  *
  * The backend enforces it (it is the one that writes the files); the page only
  * passes the number so the trim uses what the reader set. Read on every batch
- * rather than remembered here: `readPluginSettings` is already the cache, and
- * it is the copy a settings write updates — a second copy in this module went
+ * rather than remembered here: the settings read is already the cache, and it
+ * is the copy a settings write updates — a second copy in this module went
  * stale, so a budget changed on the settings page did not reach the trim until
  * the page was reloaded.
  */
 async function cacheMb(): Promise<number> {
-  try {
-    return settingNumber(await readPluginSettings(), "imageCacheMb");
-  } catch {
-    return settingNumber(null, "imageCacheMb");
-  }
+  return settingNumber(await readPluginSettingsOrEmpty(), "imageCacheMb");
 }
 
 async function runPrefetch(): Promise<void> {
@@ -171,20 +157,13 @@ async function runPrefetch(): Promise<void> {
       }
       const batch = prefetchQueue.splice(0, PREFETCH_BATCH);
       try {
-        const result = await runPluginOp<{
-          files?: Record<string, string>;
-          errors?: Record<string, string>;
-        }>({
-          mode: "image",
-          op: "image.ensure",
-          payload: {
-            urls: batch,
-            // The server's default batch is smaller; it reads this as the
-            // count to take from `urls`.
-            limit: PREFETCH_BATCH,
-            cache_mb: await cacheMb(),
-            enabled: on,
-          },
+        const result = await ensureImages({
+          urls: batch,
+          // The server's default batch is smaller; it reads this as the
+          // count to take from `urls`.
+          limit: PREFETCH_BATCH,
+          cacheMb: await cacheMb(),
+          enabled: on,
         });
         for (const [url, relPath] of Object.entries(result?.files ?? {})) {
           if (relPath && !locals.has(url)) locals.set(url, relPath);

@@ -10,7 +10,8 @@
  * footer performs — they touch the tab and the ignore store, and are handed in
  * by `installDialogController`.
  */
-import { refreshBoxScene, catalogScene, sceneShots } from "@/api/catalog";
+import { refreshBoxScene, catalogScene } from "@/api/catalog";
+import { sceneShots } from "@/api/media";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { getStashBoxes } from "@/data/source-rows";
 import { catalogDetailToScene } from "@/data/catalog-scene";

@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { runPluginOp, pluginErrorCode, toast } = vi.hoisted(() => ({
+const { runPluginOp, storeOp, pluginErrorCode, toast } = vi.hoisted(() => ({
   runPluginOp: vi.fn(),
+  storeOp: (op: string, payload?: Record<string, unknown>) =>
+    runPluginOp(
+      payload === undefined
+        ? { mode: "store", op }
+        : { mode: "store", op, payload }
+    ),
   pluginErrorCode: vi.fn(() => null as string | null),
   toast: vi.fn(),
 }));
@@ -12,6 +18,7 @@ vi.mock("@/ui/toast", async (importOriginal) => ({
 }));
 vi.mock("@/api/plugin-op", () => ({
   runPluginOp: (...args: unknown[]) => runPluginOp(...args),
+  storeOp,
   pluginErrorCode: () => pluginErrorCode(),
   pluginErrorMessage: (error: unknown) =>
     String((error as { message?: string })?.message ?? error),

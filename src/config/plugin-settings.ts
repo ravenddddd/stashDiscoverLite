@@ -60,6 +60,20 @@ export async function readPluginSettings(
 }
 
 /**
+ * The settings, or an empty map when the first read fails.
+ *
+ * A budget or a scope is decoration on the call it rides with; the backend's
+ * own defaults answer when the map cannot be read.
+ */
+export async function readPluginSettingsOrEmpty(): Promise<PluginSettings> {
+  try {
+    return await readPluginSettings();
+  } catch {
+    return {};
+  }
+}
+
+/**
  * Writes are serialized because `configurePlugin` replaces the whole map:
  * two read-modify-write passes started from the same snapshot would each
  * send their own key plus the old rest, and the later response silently

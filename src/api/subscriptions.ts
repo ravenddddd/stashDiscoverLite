@@ -5,7 +5,7 @@
  * rows the sync walks. Counting in the page would mean paging Stash's whole
  * performer, studio and tag lists to produce three numbers per source.
  */
-import { runPluginOp } from "./plugin-op";
+import { storeOp } from "./plugin-op";
 
 export interface SourceCounts {
   /** Lowercased, like every endpoint the plugin compares. */
@@ -19,10 +19,9 @@ export interface SourceCounts {
 export async function readSubscriptionCounts(): Promise<
   Record<string, SourceCounts>
 > {
-  const result = await runPluginOp<{ counts?: SourceCounts[] }>({
-    mode: "store",
-    op: "subscriptions.counts",
-  });
+  const result = await storeOp<{ counts?: SourceCounts[] }>(
+    "subscriptions.counts"
+  );
   const out: Record<string, SourceCounts> = {};
   for (const row of result?.counts ?? []) {
     const endpoint = String(row?.endpoint ?? "")

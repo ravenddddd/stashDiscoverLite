@@ -18,6 +18,8 @@ const settingsSnapshot: { value: Record<string, unknown> | null } = {
 vi.mock("@/config/plugin-settings", () => ({
   pluginSettingsSnapshot: () => settingsSnapshot.value,
   readPluginSettings: () => Promise.resolve(settingsSnapshot.value),
+  readPluginSettingsOrEmpty: () =>
+    Promise.resolve(settingsSnapshot.value ?? {}),
   subscribePluginSettings: () => () => undefined,
   // The page's own readers fall back on this one.
   settingFlag: (value: unknown, fallback = false) => {

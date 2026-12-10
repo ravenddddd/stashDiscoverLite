@@ -39,8 +39,9 @@ import { ensureTabInjected } from "@/features/discover-tab/ui/inject";
 import { setTabHandlers } from "@/features/discover-tab/state/handlers";
 import { isPerformerPath } from "./features/discover-tab/route";
 import { isDiscoverPath } from "./features/discover/address";
-import { isMissingPython, runPluginOp } from "@/api/plugin-op";
-import { runPluginTask, syncStatus } from "@/api/catalog";
+import { isMissingPython } from "@/api/plugin-op";
+import { runPluginTask, syncStatus } from "@/api/tasks";
+import { mediaDaemon, syncDaemon } from "@/api/daemon";
 
 /**
  * Make sure the resident sync worker is running.
@@ -50,11 +51,7 @@ import { runPluginTask, syncStatus } from "@/api/catalog";
  * only asks the host to bring the process up if it is not already there.
  */
 function ensureSyncDaemon(): void {
-  void runPluginOp({
-    mode: "store",
-    op: "sync.daemon",
-    payload: { action: "ensure" },
-  }).catch(() => {
+  void syncDaemon("ensure").catch(() => {
     /* no store (Python missing): the plugin still works, without background sync */
   });
 }
@@ -68,11 +65,7 @@ function ensureSyncDaemon(): void {
  * it, and the settings page only reports whether it answered.
  */
 function ensureMediaWorker(): void {
-  void runPluginOp({
-    mode: "store",
-    op: "media.daemon",
-    payload: { action: "ensure" },
-  }).catch(() => {
+  void mediaDaemon("ensure").catch(() => {
     /* no store (Python missing): the download view simply does not move */
   });
 }

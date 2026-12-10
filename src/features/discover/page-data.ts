@@ -13,7 +13,7 @@
  * one means, and the flags the shell draws.
  */
 import { pluginErrorMessage } from "@/api/plugin-op";
-import { runPluginTask, syncStatus } from "@/api/catalog";
+import { runPluginTask, syncStatus } from "@/api/tasks";
 import { t } from "@/lib/i18n";
 import { toast } from "@/ui/toast";
 import { PagedList, type PagedApply, type PagedPage } from "@/data/paged-list";

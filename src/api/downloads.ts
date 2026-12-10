@@ -6,14 +6,14 @@
  * and refreshed by the plugin's heartbeat; the page only ever reads them, so
  * opening the dialog never talks to a downloader.
  */
-import { runPluginOp } from "./plugin-op";
+import { runPluginOp, storeOp } from "./plugin-op";
 
 /** The colour groups the filter and the row badge share. */
 export type DownloadGroup = "active" | "completed" | "attention" | "error";
 
 export type DownloadSort = "date" | "title" | "status";
 
-export type DownloadStatus =
+type DownloadStatus =
   | "downloading"
   | "done"
   | "importing"
@@ -79,7 +79,7 @@ export interface DownloadRow {
 }
 
 /** What the downloads page asks of the client that holds a torrent. */
-export type DownloadAction = "pause" | "resume" | "remove";
+type DownloadAction = "pause" | "resume" | "remove";
 
 /** The catalog's scene key: the store's own identity, lower-cased. */
 export function sceneKeyOf(endpoint: string, sceneId: unknown): string {
@@ -97,11 +97,10 @@ export function sceneKeyOf(endpoint: string, sceneId: unknown): string {
 export async function listDownloads(
   sceneKeys?: string[]
 ): Promise<DownloadRow[]> {
-  const result = await runPluginOp<{ downloads?: DownloadRow[] }>({
-    mode: "store",
-    op: "downloads.list",
-    payload: sceneKeys ? { scene_keys: sceneKeys } : {},
-  });
+  const result = await storeOp<{ downloads?: DownloadRow[] }>(
+    "downloads.list",
+    sceneKeys ? { scene_keys: sceneKeys } : {}
+  );
   return Array.isArray(result?.downloads) ? result.downloads : [];
 }
 
@@ -112,7 +111,7 @@ export interface DownloadPage {
 }
 
 /** The page's query: the backend filters, sorts and slices the ledger. */
-export interface DownloadQuery {
+interface DownloadQuery {
   q?: string;
   source?: string;
   downloader?: string;
@@ -126,23 +125,19 @@ export interface DownloadQuery {
 export async function downloadsPage(
   query: DownloadQuery
 ): Promise<DownloadPage> {
-  const result = await runPluginOp<{
+  const result = await storeOp<{
     downloads?: DownloadRow[];
     total?: number;
     downloaders?: string[];
-  }>({
-    mode: "store",
-    op: "downloads.list",
-    payload: {
-      q: query.q ?? "",
-      source: query.source ?? "",
-      downloader: query.downloader ?? "",
-      status: query.statuses ?? [],
-      sort: query.sort ?? "date",
-      dir: query.dir ?? "desc",
-      page: query.page ?? 1,
-      per: query.per ?? 40,
-    },
+  }>("downloads.list", {
+    q: query.q ?? "",
+    source: query.source ?? "",
+    downloader: query.downloader ?? "",
+    status: query.statuses ?? [],
+    sort: query.sort ?? "date",
+    dir: query.dir ?? "desc",
+    page: query.page ?? 1,
+    per: query.per ?? 40,
   });
   return {
     rows: Array.isArray(result?.downloads) ? result.downloads : [],
@@ -153,10 +148,8 @@ export async function downloadsPage(
 
 /** Stops tracking a scene's download; this also lifts the push lock. */
 export async function clearDownload(sceneKey: string): Promise<number> {
-  const result = await runPluginOp<{ removed?: number }>({
-    mode: "store",
-    op: "downloads.clear",
-    payload: { scene_key: sceneKey },
+  const result = await storeOp<{ removed?: number }>("downloads.clear", {
+    scene_key: sceneKey,
   });
   return Number(result?.removed) || 0;
 }
@@ -169,11 +162,7 @@ export async function clearDownload(sceneKey: string): Promise<number> {
  * work; returning here only means the row is queued.
  */
 export async function startImport(sceneKey: string): Promise<void> {
-  await runPluginOp({
-    mode: "store",
-    op: "downloads.import_now",
-    payload: { scene_key: sceneKey },
-  });
+  await storeOp("downloads.import_now", { scene_key: sceneKey });
 }
 
 /**
@@ -212,14 +201,10 @@ export async function listFiles(sceneKey: string): Promise<{
   files: DownloadFile[];
   error: string;
 }> {
-  const result = await runPluginOp<{
+  const result = await storeOp<{
     files?: DownloadFile[];
     error?: string;
-  }>({
-    mode: "store",
-    op: "downloads.files",
-    payload: { scene_key: sceneKey },
-  });
+  }>("downloads.files", { scene_key: sceneKey });
   return {
     files: Array.isArray(result?.files) ? result.files : [],
     error: String(result?.error || ""),
@@ -228,11 +213,7 @@ export async function listFiles(sceneKey: string): Promise<{
 
 /** Records the reader's file and queues the import for it. */
 export async function pickFile(sceneKey: string, path: string): Promise<void> {
-  await runPluginOp({
-    mode: "store",
-    op: "downloads.pick_file",
-    payload: { scene_key: sceneKey, path },
-  });
+  await storeOp("downloads.pick_file", { scene_key: sceneKey, path });
 }
 
 /** Runs the catch-up import steps on an already imported row. */
@@ -240,13 +221,9 @@ export async function refreshRow(
   sceneKey: string,
   steps: { metadata: boolean; generate: boolean }
 ): Promise<void> {
-  await runPluginOp({
-    mode: "store",
-    op: "downloads.refresh",
-    payload: {
-      scene_key: sceneKey,
-      metadata: steps.metadata,
-      generate: steps.generate,
-    },
+  await storeOp("downloads.refresh", {
+    scene_key: sceneKey,
+    metadata: steps.metadata,
+    generate: steps.generate,
   });
 }

@@ -4,11 +4,11 @@
  * The op refreshes the mirror from Stash's database before answering, so the
  * list is current even after a state was edited in Stash's own UI.
  */
-import { runPluginOp } from "./plugin-op";
+import { storeOp } from "./plugin-op";
 
-export type EntityStateKind = "performer" | "studio" | "tag";
+type EntityStateKind = "performer" | "studio" | "tag";
 
-export interface EntityStateRow {
+interface EntityStateRow {
   endpoint: string;
   kind: EntityStateKind;
   /** The entity's id on that source. */
@@ -20,10 +20,9 @@ export interface EntityStateRow {
 }
 
 export async function entityStates(): Promise<EntityStateRow[]> {
-  const result = await runPluginOp<{ entities: EntityStateRow[] }>({
-    mode: "store",
-    op: "entities.list",
-    payload: {},
-  });
+  const result = await storeOp<{ entities: EntityStateRow[] }>(
+    "entities.list",
+    {}
+  );
   return result?.entities ?? [];
 }

@@ -8,7 +8,7 @@
  * whether a name match was linked to the source, and what was refused.
  */
 import type { EntityKind } from "@/data/entity-kind";
-import { runPluginOp } from "./plugin-op";
+import { storeOp } from "./plugin-op";
 
 export interface ImportWarning {
   kind: string;
@@ -17,7 +17,7 @@ export interface ImportWarning {
   other?: string;
 }
 
-export interface EntityImportResult {
+interface EntityImportResult {
   /** The local record's id, or null when nothing was created or matched. */
   id: string | null;
   /** True when this call created the record. */
@@ -34,9 +34,10 @@ export async function importEntity(
   stashId: string,
   name?: string
 ): Promise<EntityImportResult> {
-  return runPluginOp<EntityImportResult>({
-    mode: "store",
-    op: "entity.import",
-    payload: { kind, endpoint, stash_id: stashId, name },
+  return storeOp<EntityImportResult>("entity.import", {
+    kind,
+    endpoint,
+    stash_id: stashId,
+    name,
   });
 }

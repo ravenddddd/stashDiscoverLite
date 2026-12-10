@@ -7,7 +7,8 @@
  * continuous ramp from full price to free, so a row's discount reads at a
  * glance without a legend.
  */
-import { pluginErrorMessage, runPluginOp } from "@/api/plugin-op";
+import { pluginErrorMessage } from "@/api/plugin-op";
+import { pushDownload } from "@/api/push";
 import { type DownloadRow } from "@/api/downloads";
 import { DISCOVER_PATH } from "@/constants";
 import { downloadStatusKey, isActiveDownload } from "@/config/download-status";
@@ -109,15 +110,14 @@ function PushButton(props: {
   const push = (profileId?: string) => {
     if (state.kind === "pushing") return;
     setState({ kind: "pushing" });
-    runPluginOp<{ downloader?: string; tracked?: boolean }>({
-      mode: "push_download",
-      magnet: props.magnet ?? "",
-      link: props.link ?? "",
-      endpoint: props.scene?.endpoint ?? "",
-      scene_id: props.scene?.sceneId ?? "",
-      title: props.title ?? "",
-      code: props.scene?.code ?? "",
-      profile_id: profileId ?? "",
+    pushDownload({
+      magnet: props.magnet,
+      link: props.link,
+      endpoint: props.scene?.endpoint,
+      sceneId: props.scene?.sceneId,
+      title: props.title,
+      code: props.scene?.code,
+      profileId,
       downloader: props.downloader,
     }).then(
       (result: { downloader?: string } | null | undefined) => {

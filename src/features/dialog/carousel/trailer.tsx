@@ -11,8 +11,8 @@
  * Both paths are one job: adopting and playing differ only in whether the job
  * may start the download and whether failures are worth a toast.
  */
-import { downloadTrailer, ensureTrailer } from "@/api/catalog";
-import type { TrailerResult } from "@/api/catalog";
+import { downloadTrailer, ensureTrailer } from "@/api/media";
+import type { TrailerResult } from "@/api/media";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { settingBool } from "@/config/settings-registry";
 import { localImage } from "@/lib/image-cache";

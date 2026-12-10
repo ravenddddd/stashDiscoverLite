@@ -15,9 +15,13 @@ function stubFetch(reply: Reply) {
     async (
       _url: string,
       init: RequestInit
-    ): Promise<{ json(): Promise<unknown> }> => {
+    ): Promise<{ ok: boolean; status: number; json(): Promise<unknown> }> => {
       const body = JSON.parse(String(init.body)) as { query: string };
-      return { json: async () => ({ data: reply(body.query) }) };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ data: reply(body.query) }),
+      };
     }
   );
   vi.stubGlobal("fetch", mock);

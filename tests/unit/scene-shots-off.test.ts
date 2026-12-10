@@ -5,6 +5,7 @@ const runOp = vi.hoisted(() => vi.fn());
 
 vi.mock("@/config/plugin-settings", () => ({
   readPluginSettings: () => Promise.resolve(settings.current),
+  readPluginSettingsOrEmpty: () => Promise.resolve(settings.current),
   settingFlag: (value: unknown, fallback = false) => {
     if (typeof value === "boolean") return value;
     const text = String(value ?? "")
@@ -16,11 +17,17 @@ vi.mock("@/config/plugin-settings", () => ({
 
 vi.mock("@/api/plugin-op", () => ({
   runPluginOp: (...args: unknown[]) => runOp(...args),
+  storeOp: (op: string, payload?: Record<string, unknown>) =>
+    runOp(
+      payload === undefined
+        ? { mode: "store", op }
+        : { mode: "store", op, payload }
+    ),
 }));
 
 vi.mock("@/api/stash", () => ({ callGQL: vi.fn() }));
 
-import { sceneShots } from "@/api/catalog";
+import { sceneShots } from "@/api/media";
 
 beforeEach(() => {
   settings.current = {};

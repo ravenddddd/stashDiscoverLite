@@ -5,11 +5,8 @@
  * drop it. The action row's "Search Resources" button only leaves a request in
  * `search/state`, which this hook picks up and turns into a query.
  */
-import {
-  pluginErrorCode,
-  pluginErrorMessage,
-  runPluginOp,
-} from "@/api/plugin-op";
+import { pluginErrorCode, pluginErrorMessage } from "@/api/plugin-op";
+import { sourceSearch } from "@/api/search";
 import { t, tn } from "@/lib/i18n";
 import { toast } from "@/ui/toast";
 import { React } from "@/ui/react";
@@ -91,12 +88,11 @@ export function useSearchRun(
     setSearchLoading(true);
     scrollToBottom();
 
-    runPluginOp<SearchPayload>({
-      mode: "search",
+    sourceSearch<SearchPayload>({
       query,
-      cat: advanced.categories.join(","),
+      categories: advanced.categories,
       indexers: advanced.indexers,
-      type: provider,
+      provider,
     })
       .then((payload) => {
         if (run !== runRef.current) return;

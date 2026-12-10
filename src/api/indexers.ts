@@ -7,9 +7,10 @@
  * provider and switching back to one reuses its answer instead of replaying
  * the other's ids.
  */
-import { runPluginOp, type ServerText } from "./plugin-op";
+import type { ConnectionCheck } from "./connection";
+import { runPluginOp } from "./plugin-op";
 
-export interface IndexerSite {
+interface IndexerSite {
   id: string;
   name: string;
 }
@@ -54,16 +55,8 @@ export function indexerSites(provider: string): Promise<IndexerSite[]> {
   return request;
 }
 
-export interface IndexerCheck {
-  /** The auto check has two states: a usable indexer, or a failure. */
-  state: "ok" | "fail";
-  /** A message object (`{code, params}`) or a third-party body, as-is. */
-  detail?: ServerText;
-  hint?: ServerText;
-  /** The provider's version, when the probe read one. */
-  version?: string;
-  checked_at?: number;
-}
+/** The indexer's check: the shared verdict, provider version included. */
+export type IndexerCheck = ConnectionCheck;
 
 /**
  * One connection check for the settings row. The values are what the row

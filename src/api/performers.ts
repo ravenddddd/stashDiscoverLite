@@ -7,14 +7,14 @@
  * performers who co-star with the followed ones across the cached scenes.
  */
 import type { CatalogScenesResult } from "./catalog";
-import { runPluginOp } from "./plugin-op";
+import { storeOp } from "./plugin-op";
 
 export type PerformerListMode = "local" | "co" | "hot" | "cached" | "row";
 
 /** The deep-link lookup: one performer by source id, not a list. */
 const PERFORMER_ROW_MODE: PerformerListMode = "row";
 
-export interface PerformerListQuery {
+interface PerformerListQuery {
   endpoint: string;
   mode: PerformerListMode;
   /** `row`: the performer's source id. */
@@ -72,7 +72,7 @@ export interface PerformerListResult {
 }
 
 /** One library performer's link to one source, with the record's state. */
-export interface LinkedPerformerRow {
+interface LinkedPerformerRow {
   local_id: string;
   stash_id: string;
   endpoint: string;
@@ -96,32 +96,27 @@ export interface LinkedPerformerRow {
 export async function linkedPerformers(
   endpoints?: readonly string[] | null
 ): Promise<LinkedPerformerRow[]> {
-  const result = await runPluginOp<{ performers?: LinkedPerformerRow[] }>({
-    mode: "store",
-    op: "performers.linked",
-    payload: endpoints ? { endpoints } : {},
-  });
+  const result = await storeOp<{ performers?: LinkedPerformerRow[] }>(
+    "performers.linked",
+    endpoints ? { endpoints } : {}
+  );
   return Array.isArray(result?.performers) ? result.performers : [];
 }
 
 export async function performerList(
   query: PerformerListQuery
 ): Promise<PerformerListResult> {
-  return runPluginOp<PerformerListResult>({
-    mode: "store",
-    op: "performers.list",
-    payload: {
-      endpoint: query.endpoint,
-      mode: query.mode,
-      id: query.id,
-      offset: query.offset,
-      limit: query.limit,
-      sort: query.sort,
-      direction: query.direction,
-      seed: query.seed,
-      q: query.q,
-      criteria: query.criteria,
-    },
+  return storeOp<PerformerListResult>("performers.list", {
+    endpoint: query.endpoint,
+    mode: query.mode,
+    id: query.id,
+    offset: query.offset,
+    limit: query.limit,
+    sort: query.sort,
+    direction: query.direction,
+    seed: query.seed,
+    q: query.q,
+    criteria: query.criteria,
   });
 }
 
@@ -145,7 +140,7 @@ export async function performerRow(
   return result.performers?.[0] ?? null;
 }
 
-export interface PerformerScenesQuery {
+interface PerformerScenesQuery {
   endpoint: string;
   /** The performer's id on that source. */
   performerId: string;
@@ -176,19 +171,15 @@ export interface PerformerScenesQuery {
 export async function performerScenes(
   query: PerformerScenesQuery
 ): Promise<CatalogScenesResult> {
-  return runPluginOp<CatalogScenesResult>({
-    mode: "store",
-    op: "performers.scenes",
-    payload: {
-      endpoint: query.endpoint,
-      performer_id: query.performerId,
-      q: query.q,
-      criteria: query.criteria ?? {},
-      sort: query.sort,
-      direction: query.direction,
-      seed: query.seed,
-      limit: query.limit,
-      offset: query.offset,
-    },
+  return storeOp<CatalogScenesResult>("performers.scenes", {
+    endpoint: query.endpoint,
+    performer_id: query.performerId,
+    q: query.q,
+    criteria: query.criteria ?? {},
+    sort: query.sort,
+    direction: query.direction,
+    seed: query.seed,
+    limit: query.limit,
+    offset: query.offset,
   });
 }

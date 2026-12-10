@@ -1,0 +1,50 @@
+/**
+ * The plugin database's backup operations.
+ *
+ * The copy is the plugin's own SQLite file, so putting it back is copying it
+ * over `data/sdl.sqlite3`. A copy written to Stash's backup directory is the
+ * reader's to keep; a downloaded one is staged under `assets/` and deleted as
+ * soon as the browser has started reading it.
+ */
+import { storeOp } from "./plugin-op";
+
+/** Where Stash's backup directory is, and whether it can be written. */
+export interface BackupTarget {
+  ok: boolean;
+  dir: string;
+  detail: string;
+}
+
+/** A copy staged for download, under the plugin's `assets/`. */
+export interface BackupSnapshot {
+  token: string;
+  file: string;
+  url: string;
+  bytes: number;
+}
+
+/** A copy written into Stash's backup directory. */
+export interface BackupExport {
+  file: string;
+  path: string;
+  bytes: number;
+}
+
+export function backupTarget(): Promise<BackupTarget> {
+  return storeOp<BackupTarget>("backup.target", {});
+}
+
+/** Write a copy into Stash's backup directory. */
+export function backupExport(): Promise<BackupExport> {
+  return storeOp<BackupExport>("backup.export", {});
+}
+
+/** Stage a copy for download; the token names it. */
+export function backupPrepare(): Promise<BackupSnapshot> {
+  return storeOp<BackupSnapshot>("backup.create", {});
+}
+
+/** Delete a staged copy (a closed tab's leftover is swept by the worker). */
+export function backupCleanup(token: string): Promise<void> {
+  return storeOp("backup.cleanup", { token }).then(() => undefined);
+}

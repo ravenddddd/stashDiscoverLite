@@ -27,6 +27,8 @@ const settingsState = vi.hoisted(() => ({
 
 vi.mock("@/api/catalog", () => ({
   catalogScenes: (...args: unknown[]) => catalogScenes(...args),
+}));
+vi.mock("@/api/profiles", () => ({
   boxTagProfile: (...args: unknown[]) => boxTagProfile(...args),
 }));
 

@@ -47,6 +47,12 @@ const ops = vi.hoisted(() => ({
 }));
 vi.mock("@/api/plugin-op", () => ({
   runPluginOp: (args: unknown) => ops.run(args),
+  storeOp: (op: string, payload?: Record<string, unknown>) =>
+    ops.run(
+      payload === undefined
+        ? { mode: "store", op }
+        : { mode: "store", op, payload }
+    ),
   pluginErrorCode: () => null,
   pluginErrorMessage: (error: unknown) =>
     String((error as { message?: string })?.message ?? error),

@@ -8,7 +8,7 @@
  * a way to bring it back.
  */
 import { settingFlag } from "@/config/plugin-settings";
-import { runPluginOp } from "@/api/plugin-op";
+import { mediaDaemon, type DaemonStatus } from "@/api/daemon";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { Button } from "@/native/stash";
@@ -21,22 +21,13 @@ import {
 import { Switch } from "./controls";
 import { useSettingsForm } from "./form";
 
-interface WorkerStatus {
-  running?: boolean;
-  pid?: number | null;
-}
-
 /** The media worker's row: what it is doing, and a restart when it stopped. */
 function MediaWorkerRow(): unknown {
-  const [worker, setWorker] = React.useState<WorkerStatus | null>(null);
+  const [worker, setWorker] = React.useState<DaemonStatus | null>(null);
   const [busy, setBusy] = React.useState(false);
 
   const load = React.useCallback(() => {
-    runPluginOp<WorkerStatus>({
-      mode: "store",
-      op: "media.daemon",
-      payload: { action: "status" },
-    })
+    mediaDaemon("status")
       .then((value) => {
         setWorker(value ?? null);
       })
@@ -58,11 +49,7 @@ function MediaWorkerRow(): unknown {
 
   const restart = (): void => {
     setBusy(true);
-    runPluginOp({
-      mode: "store",
-      op: "media.daemon",
-      payload: { action: "start" },
-    })
+    mediaDaemon("start")
       .then(() => load())
       .catch(() => undefined)
       .finally(() => setBusy(false));

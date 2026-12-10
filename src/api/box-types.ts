@@ -6,22 +6,22 @@
  * table and the dialog.
  */
 
-export interface BoxSceneImage {
+interface BoxSceneImage {
   url: string;
 }
 
-export interface BoxSiteCategory {
+interface BoxSiteCategory {
   name: string;
   sort_order: number;
 }
 
-export interface BoxSite {
+interface BoxSite {
   name: string;
   icon?: string | null;
   category?: BoxSiteCategory | null;
 }
 
-export interface BoxSceneUrl {
+interface BoxSceneUrl {
   url: string;
   site: BoxSite;
 }

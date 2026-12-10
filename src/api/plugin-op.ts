@@ -18,6 +18,24 @@ export async function runPluginOp<T = unknown>(
   return data?.runPluginOperation as T;
 }
 
+/**
+ * One store operation: the plugin's own SQLite (catalog, ledger, mirrors).
+ *
+ * The store answers on one channel — an `op` name and a payload — so this
+ * wrapper keeps `mode: "store"` in one place and the call sites read as the
+ * operation they ask for. No payload is sent when the op takes none.
+ */
+export function storeOp<T = unknown>(
+  op: string,
+  payload?: Record<string, unknown>
+): Promise<T> {
+  return runPluginOp<T>(
+    payload === undefined
+      ? { mode: "store", op }
+      : { mode: "store", op, payload }
+  );
+}
+
 // The wire message's words are a leaf module now; re-exported so the many
 // callers that read them from this module keep working.
 export {

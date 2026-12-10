@@ -11,7 +11,7 @@ import {
   decisionClear,
   decisionSet,
   decisionsList,
-} from "@/api/catalog";
+} from "@/api/decisions";
 
 /** `<endpoint>:<id>`, lower-cased — the key the store uses. */
 export function decisionKey(endpoint: string, sceneId: string): string {

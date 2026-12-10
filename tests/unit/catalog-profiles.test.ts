@@ -9,13 +9,19 @@ import { describe, expect, it, vi } from "vitest";
 const runPluginOp = vi.fn();
 vi.mock("@/api/plugin-op", () => ({
   runPluginOp: (...args: unknown[]) => runPluginOp(...args),
+  storeOp: (op: string, payload?: Record<string, unknown>) =>
+    runPluginOp(
+      payload === undefined
+        ? { mode: "store", op }
+        : { mode: "store", op, payload }
+    ),
 }));
 
 import {
   boxPerformerProfile,
   boxStudioProfile,
   boxTagProfile,
-} from "@/api/catalog";
+} from "@/api/profiles";
 
 describe("source profiles", () => {
   it("answers null when the source has no record", async () => {

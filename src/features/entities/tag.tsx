@@ -9,7 +9,7 @@
  */
 import { React } from "@/ui/react";
 import { SourceCloud } from "@/ui/source/source-cloud";
-import { boxTagProfile } from "@/api/catalog";
+import { boxTagProfile } from "@/api/profiles";
 import { lookupTags } from "@/data/tag-links";
 import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
 import { boxNameForEndpoint } from "@/lib/box-name";

@@ -58,7 +58,7 @@ vi.mock("@/config/source-order", () => ({
   pickEntitySource: (...args: unknown[]) => mocks.pickEntitySource(...args),
 }));
 
-vi.mock("@/api/catalog", () => ({
+vi.mock("@/api/tasks", () => ({
   runPluginTask: vi.fn(),
   scanScope: vi.fn(),
 }));
