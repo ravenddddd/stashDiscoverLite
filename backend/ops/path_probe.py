@@ -15,7 +15,7 @@ import os
 import time
 import uuid
 
-from ..core import log, protocol
+from ..core import log
 from ..core.errors import PluginError
 from ..services import downloader, importer
 
@@ -37,7 +37,7 @@ def _truthy(value):
 
 
 def run(ctx):
-    stash_path = protocol.safe_text(ctx.arg("stash_path", "")).strip()
+    stash_path = ctx.arg("stash_path", "").strip()
     if not stash_path:
         return _failure("needs_path")
 
@@ -54,9 +54,7 @@ def run(ctx):
 
     # A profile carries the downloader-side path (its category's save path);
     # the old settings row leaves it blank and uses the default save path.
-    downloader_path = protocol.safe_text(
-        ctx.arg("downloader_path", "")
-    ).strip()
+    downloader_path = ctx.arg("downloader_path", "").strip()
     if not downloader_path:
         try:
             downloader_path = downloader.with_token(

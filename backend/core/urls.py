@@ -15,11 +15,14 @@ _SECRET_PARAMS = frozenset({"apikey", "jackett_apikey", "api_key"})
 
 
 def redact_source(source):
-    """`source` with credential query parameters removed.
+    """`source` with its credentials removed.
 
-    A magnet link, a URL with no secret parameter, and anything that is not an
-    HTTP(S) URL are returned unchanged. The path, host and every other query
-    parameter survive, so a stored row still shows where the release came from.
+    A magnet link, a URL with neither a secret query parameter nor userinfo,
+    and anything that is not an HTTP(S) URL are returned unchanged. The path,
+    host and every other query parameter survive, so a stored row still shows
+    where the release came from; a `user:pass@` pair does not, because it is
+    as much a credential as the key and would otherwise reach the ledger or a
+    pasted log.
     """
     text = str(source or "").strip()
     if not text.lower().startswith(("http://", "https://")):
@@ -34,12 +37,19 @@ def redact_source(source):
         for name, value in pairs
         if name.lower() not in _SECRET_PARAMS
     ]
-    if len(kept) == len(pairs):
+    userinfo = parts.username is not None or parts.password is not None
+    if len(kept) == len(pairs) and not userinfo:
         return text
+    # Rebuild the netloc without `user:pass@`; IPv6 hosts keep their brackets.
+    host = parts.hostname or ""
+    if ":" in host:
+        host = "[{}]".format(host)
+    if parts.port is not None:
+        host = "{}:{}".format(host, parts.port)
     return urllib.parse.urlunsplit(
         (
             parts.scheme,
-            parts.netloc,
+            host,
             parts.path,
             urllib.parse.urlencode(kept, doseq=True),
             parts.fragment,

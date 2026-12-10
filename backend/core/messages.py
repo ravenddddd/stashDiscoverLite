@@ -33,12 +33,9 @@ PARAMS = {
     "downloads.actionUntracked": (),
     "downloads.actionImporting": (),
     "main.unknownMode": ("mode",),
-    # Connection test: Jackett.
+    # Connection tests: the indexers, then the downloader.
     "jackett.notTorznab": (),
-    # Connection test: a generic Torznab endpoint.
     "torznab.notTorznab": (),
-    # Connection test: Prowlarr.
-    # Connection test: the downloader.
     "qbittorrent.loginRefused": ("status",),
     "qbittorrent.loginRefusedHint": (),
     "qbittorrent.checkCredentials": (),

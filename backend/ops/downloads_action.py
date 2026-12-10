@@ -9,7 +9,6 @@ row, and only after the client accepted it. The page flips the button at once
 and the heartbeat's next poll corrects the state.
 """
 
-from ..core import protocol
 from ..core.errors import PluginError
 from ..services import downloader
 from ..store import db, downloads, schema
@@ -17,8 +16,8 @@ from ..store import db, downloads, schema
 ACTIONS = ("pause", "resume", "remove")
 
 def run(ctx):
-    scene_key = protocol.safe_text(ctx.arg("scene_key", "")).strip()
-    action = protocol.safe_text(ctx.arg("action", "")).strip().lower()
+    scene_key = ctx.arg("scene_key", "").strip()
+    action = ctx.arg("action", "").strip().lower()
     if not scene_key:
         raise ValueError("scene_key is required")
     if action not in ACTIONS:

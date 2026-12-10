@@ -9,7 +9,6 @@ row is locked — one download at a time — and a retry overwrites the row.
 import hashlib
 import os
 
-from ..core import protocol
 from ..core.errors import PluginError
 from ..core.urls import redact_source
 from ..services import downloader, downloads_poll, profiles
@@ -17,8 +16,8 @@ from ..store import db, downloads, fields, schema
 
 
 def _scene_key(ctx):
-    endpoint = protocol.safe_text(ctx.arg("endpoint", "")).strip()
-    scene_id = protocol.safe_text(ctx.arg("scene_id", "")).strip()
+    endpoint = ctx.arg("endpoint", "").strip()
+    scene_id = ctx.arg("scene_id", "").strip()
     if not endpoint or not scene_id:
         return "", ""
     return fields.stash_key(endpoint, scene_id), scene_id
@@ -27,7 +26,7 @@ def _scene_key(ctx):
 def categories(conn, payload, _plugin_dir=None, stash=None):
     """`downloader.categories` — the provider's categories and default path."""
     cfg = stash.config() if stash is not None else {}
-    kind = protocol.safe_text((payload or {}).get("provider", "")).strip().lower()
+    kind = (payload or {}).get("provider", "").strip().lower()
     if kind:
         cfg = {**cfg, "downloaderType": kind}
     return downloader.categories(cfg)
@@ -40,7 +39,7 @@ def run(ctx):
     # Naming one is also an explicit enable: the dialog only names a downloader
     # when its session picked a configured one (which it may do even with the
     # settings switch off) or when the settings already allow it.
-    kind = protocol.safe_text(ctx.arg("downloader", "")).strip().lower()
+    kind = ctx.arg("downloader", "").strip().lower()
     if kind:
         cfg = {**cfg, "downloaderType": kind, "downloaderEnabled": True}
     dl_url = downloader.url(cfg)
@@ -54,9 +53,9 @@ def run(ctx):
 
     # Many Jackett indexers return only a .torrent URL (the result carries no
     # magnet). qBittorrent accepts both in its `urls` field, so either works.
-    magnet = protocol.safe_text(ctx.arg("magnet", ""))
-    link = protocol.safe_text(ctx.arg("link", ""))
-    savepath = protocol.safe_text(ctx.arg("savepath", ""))
+    magnet = ctx.arg("magnet", "")
+    link = ctx.arg("link", "")
+    savepath = ctx.arg("savepath", "")
     source = (magnet or "").strip() or (link or "").strip()
     if not source:
         raise PluginError("push.noSource")
@@ -67,11 +66,11 @@ def run(ctx):
     ):
         raise PluginError("push.unsupportedURL")
 
-    title = protocol.safe_text(ctx.arg("title", "")).strip()
-    code = protocol.safe_text(ctx.arg("code", "")).strip()
-    profile_id = protocol.safe_text(ctx.arg("profile_id", "")).strip()
+    title = ctx.arg("title", "").strip()
+    code = ctx.arg("code", "").strip()
+    profile_id = ctx.arg("profile_id", "").strip()
     scene_key, scene_id = _scene_key(ctx)
-    endpoint = protocol.safe_text(ctx.arg("endpoint", "")).strip().lower()
+    endpoint = ctx.arg("endpoint", "").strip().lower()
 
     conn = None
     if scene_key:

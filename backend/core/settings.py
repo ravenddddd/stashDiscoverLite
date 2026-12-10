@@ -38,8 +38,9 @@ def flag(cfg, key, default=None):
 
     Stash hands the map back with strings and booleans mixed (an older UI wrote
     `"true"`); an absent key or an empty value means "never set", which is the
-    registry's default — except for the two integration switches, whose caller
-    passes "on when it was configured" instead.
+    registry's default — except for the integration switches (indexer,
+    downloader, Whisparr), whose caller passes "on when it was configured"
+    instead.
     """
     if default is None:
         default = settings_registry.default(key) is True

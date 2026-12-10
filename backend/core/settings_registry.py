@@ -51,7 +51,3 @@ def spec(key):
 def default(key):
     found = spec(key).get("default")
     return found
-
-
-def values(key):
-    return spec(key).get("values") or []
