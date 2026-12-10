@@ -41,10 +41,7 @@ if (!baseURL) {
 
 export default defineConfig({
   testDir: "tests/e2e",
-  // One read-only spec; no worker contention to manage.
-  workers: 1,
   timeout: 60_000,
-  expect: { timeout: 15_000 },
   reporter: [["list"]],
   use: {
     baseURL,

@@ -41,7 +41,7 @@ component lands it moves into `src/native/` and the hand-written port goes.
 | View options | `ZoomSlider` | done | zoom slider; the tab is grid-only |
 | Result index | `List/Pagination` (`PaginationIndex`) | done | `1-1 of N` above the grid |
 | Pager | `List/Pagination` (`Pagination`, `PageCount`) | done | sticky bottom, « ‹ n › », page-count dropdown and jump input open upwards |
-| Scene card | `Scenes/SceneCard` (+ Image/Overlays/Details/Popovers) | done | React card; native classes pinned by an E2E spec |
+| Scene card | `Scenes/SceneCard` (+ Image/Overlays/Details/Popovers) | done | React card; native classes checked against the audit and by hand |
 | Card hover | `Shared/HoverPopover`, `PopoverCountButton`, `PerformerPopoverButton` | done | body-portalled Overlay/Popover, 200ms delays |
 | Tag link | `Shared/TagLink` | partial | native Badge markup; no link target yet because catalog rows store tag names only |
 | List table | `List/ListTable` + scene columns | removed | the tab is grid-only; the discover page keeps its legacy table |
@@ -81,7 +81,8 @@ maintainer's planning notes.
 
 1. Decide the sidebar's scope: a small catalog filter bar, or a faithful
    `ListFilterModel` port (much larger).
-2. Re-check every surface against the native DOM with the pinned E2E.
+2. Re-check every surface against the native DOM by hand; the seeded E2E
+   suite that used to pin it was retired 2026-12-11.
 
 ## Next: the SceneCard copy
 

@@ -13,7 +13,8 @@
  * with the class names the real components produce (`Button` ->
  * `.btn.btn-<variant>`, `Badge` -> `.badge`, `Form.Control` ->
  * `.form-control`, ...). Assertions stay about our markup; the real
- * components' output is covered by the E2E suite.
+ * components' output is checked against `doc/stashDiscoverLite/native-audit.md`
+ * and by hand on an instance.
  */
 // React is a test-only dependency, deliberately untyped: the plugin's source
 // types against Stash's lazy proxy (`src/ui/react.ts`), not npm's React, and

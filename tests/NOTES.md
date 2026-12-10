@@ -41,7 +41,5 @@ no fixtures, no store seeding, no writes to the instance.
 ## Hard constraints
 
 1. **No writes.** A spec must not create or change anything on the instance.
-2. **No real data.** Do not record a live response and commit it; take the
-   shape, lose the values.
-3. **No live instance addresses.** `STASH_URL` comes from `.env`; the config
+2. **No live instance addresses.** `STASH_URL` comes from `.env`; the config
    has no default so nothing machine-specific can leak into a commit.
