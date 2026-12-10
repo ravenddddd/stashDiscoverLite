@@ -119,8 +119,13 @@ describe("the version", () => {
       path.join(DIST, ui.javascript[0] ?? ""),
       "utf8"
     );
-    const declared = /PLUGIN_VERSION = "([^"]+)"/.exec(bundle)?.[1];
-    expect(declared).toBe(manifest.version);
+    const version = String(manifest.version);
+    const declared =
+      /PLUGIN_VERSION\s*=\s*"([^"]+)"/.exec(bundle)?.[1] ??
+      // A minified bundle inlines the constant and drops its name; the
+      // literal still reaches the console lines and the page's data attribute.
+      (bundle.includes(version) ? version : undefined);
+    expect(declared).toBe(version);
   });
 });
 

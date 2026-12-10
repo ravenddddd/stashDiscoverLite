@@ -28,6 +28,14 @@ const ROOT = import.meta.dirname;
 const SRC = path.join(ROOT, "src");
 const DIST = path.join(ROOT, "dist");
 const BACKEND_DIR = "backend";
+/**
+ * A release build is minified; a dev install stays readable in the browser's
+ * debugger. The stylesheet is not minified: its rules carry their rationale in
+ * comments, and the artifact test compares dist with the partials byte for
+ * byte.
+ */
+const MINIFY =
+  process.env.SDL_MINIFY === "1" || process.argv.includes("--minify");
 
 const MANIFEST = "stashDiscoverLite.yml";
 const BUNDLE = "stashDiscoverLite.js";
@@ -110,7 +118,7 @@ const common = {
   jsx: "transform",
   jsxFactory: "React.createElement",
   jsxFragment: "React.Fragment",
-  minify: false,
+  minify: MINIFY,
   sourcemap: false,
   logLevel: "warning",
   // `@/x` -> src/x, matching tsconfig's paths. Scoped packages (`@scope/pkg`)
@@ -244,5 +252,5 @@ if (fs.existsSync(readme)) {
 }
 
 console.log(
-  `built dist/: ${BUNDLE} (esbuild) + ${STYLES} + ${MANIFEST} + ${ENTRY} + ${BACKEND_DIR}/`
+  `built dist/: ${BUNDLE} (esbuild${MINIFY ? ", minified" : ""}) + ${STYLES} + ${MANIFEST} + ${ENTRY} + ${BACKEND_DIR}/`
 );

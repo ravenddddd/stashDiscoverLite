@@ -15,6 +15,7 @@
     "format:check": "node tools/message-catalogs.mjs --check && biome format && node tools/sort-messages.mjs --check",
     "typecheck": "tsc --noEmit",
     "build": "node build.mjs",
+    "build:release": "node build.mjs --minify",
     "test:unit": "vitest run",
     "test:coverage": "vitest run --coverage",
     "lint:py": "python -m ruff check backend stashDiscoverLite.py tests/python",
