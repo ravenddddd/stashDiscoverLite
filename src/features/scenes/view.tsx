@@ -19,6 +19,7 @@ import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { Button, faRotate, Icon } from "@/native/stash";
 import { pageActions } from "@/features/core/context";
+import { syncStatus } from "@/api/tasks";
 import { useSceneQuickFilters } from "@/features/core/list-binding";
 import {
   DiscoverSceneCard,
@@ -38,6 +39,7 @@ import { useSceneList } from "@/ui/scene-list/use-scene-list";
 import { SceneGrid, SceneListView } from "@/ui/scene-list/view";
 import { streamExtent } from "./data";
 import { SceneToolbar } from "./toolbar";
+import { RefreshMenu } from "./refresh-menu";
 import { Tabs } from "@/ui/controls/tabs";
 import { SearchPane } from "./search";
 
@@ -53,9 +55,9 @@ interface SceneFeedData {
  * What the list can answer, and when its head was last read.
  *
  * The rows the stored source pages hold, and the age of the stream's refresh
- * interval — not the background sync's, which the settings page reports and
- * which says nothing about the list on screen. Drawn at the right of the
- * toolbar row.
+ * interval. The subscription feed has no stream of its own: its head is the
+ * `Sync` pass's, so the caller passes that clock instead. Drawn at the right
+ * of the toolbar row.
  */
 export function streamNoteText(
   data: { confirmedAt?: number },
@@ -234,11 +236,29 @@ function SceneFeedList(props: { view: string }): unknown {
   // "refreshing", a failed one says why and offers the retry.
   const refreshing = data ? pageState.refreshing[props.view] === true : false;
   const failed = data ? !refreshing && !!pageState.err[props.view] : false;
+  // The subscription feed's rows come from `Sync`, not from a stream: its
+  // head was read at the last pass, which the status op reports. Re-read on
+  // every answer, so a manual refresh's new time lands with its rows.
+  const [lastSyncAt, setLastSyncAt] = React.useState(0);
+  React.useEffect(() => {
+    if (props.view !== "subscribed") return;
+    let live = true;
+    syncStatus()
+      .then((status) => {
+        if (live) setLastSyncAt(Number(status?.at ?? 0));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [props.view, data]);
+  const noteSource =
+    props.view === "subscribed" ? { confirmedAt: lastSyncAt } : (data ?? {});
   const streamNote =
-    data && props.view !== "cached" && props.view !== "subscribed" ? (
+    data && props.view !== "cached" ? (
       <>
         {streamNoteText(
-          data,
+          noteSource,
           extent,
           refreshing ? "refreshing" : failed ? "failed" : undefined
         )}
@@ -284,6 +304,13 @@ function SceneFeedList(props: { view: string }): unknown {
             onZoom={list.setZoom}
             status={streamNote}
             quick={quick}
+            // The subscription feed is the one list a manual `Sync` refreshes;
+            // without a source there is nothing to name.
+            extra={
+              props.view === "subscribed" && effectiveEndpoint ? (
+                <RefreshMenu endpoint={effectiveEndpoint} />
+              ) : undefined
+            }
           />
         }
         // A feed's index is its reach — the source's count capped at what

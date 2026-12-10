@@ -354,6 +354,13 @@
   "sdl.scenes.search.noMatch": "沒有找到符合的短片",
   "sdl.scenes.search.prompt": "輸入{title}、{code}、{performer}或{studio}，按下 Enter 搜尋",
   "sdl.scenes.search.total": "{source} 共 {n} 筆",
+  "sdl.scenes.sync.all": "同步全部資料來源",
+  "sdl.scenes.sync.current": "重新整理 {source} 的訂閱",
+  "sdl.scenes.sync.done": "訂閱已重新整理",
+  "sdl.scenes.sync.empty": "沒有需要重新整理的訂閱",
+  "sdl.scenes.sync.failedReason": "同步沒有啟動",
+  "sdl.scenes.sync.started": "正在同步訂閱…",
+  "sdl.scenes.sync.title": "重新整理訂閱",
   // The card ribbon editor: the priority list and the label each status wears.
   "sdl.settings.browsing.cardRibbon": "卡片角標",
   "sdl.settings.browsing.cardRibbon.hint": "卡片角標顯示短片狀態。多個狀態同時適用時，按優先順序取第一個。",

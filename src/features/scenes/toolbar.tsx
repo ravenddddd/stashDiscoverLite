@@ -29,6 +29,8 @@ export function SceneToolbar(props: {
   onZoom(zoom: number): void;
   /** A quiet fact drawn at the far right of the row. */
   status?: unknown;
+  /** A control of its own, e.g. the subscription feed's refresh menu. */
+  extra?: unknown;
   /** Submit on Enter instead of searching as the reader types (search mode). */
   manual?: boolean;
   onSubmit?(value: string): void;
@@ -53,6 +55,7 @@ export function SceneToolbar(props: {
       slots={{
         filterButton: props.filterButton,
         status: props.status,
+        extra: props.extra,
         sourceSwitch: <SceneSourceSwitch />,
       }}
       showReleased

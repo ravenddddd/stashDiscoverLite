@@ -354,6 +354,13 @@
   "sdl.scenes.search.noMatch": "Nothing matched this search",
   "sdl.scenes.search.prompt": "Type a {title}, {code}, {performer} or {studio} and press Enter",
   "sdl.scenes.search.total": "{n} on {source}",
+  "sdl.scenes.sync.all": "Sync every source",
+  "sdl.scenes.sync.current": "Refresh {source} subscriptions",
+  "sdl.scenes.sync.done": "Subscriptions refreshed",
+  "sdl.scenes.sync.empty": "Nothing subscribed to refresh",
+  "sdl.scenes.sync.failedReason": "The sync did not start",
+  "sdl.scenes.sync.started": "Syncing subscriptions…",
+  "sdl.scenes.sync.title": "Refresh subscriptions",
   // The card ribbon editor: the priority list and the label each status wears.
   "sdl.settings.browsing.cardRibbon": "Card ribbon",
   "sdl.settings.browsing.cardRibbon.hint": "The card ribbon shows the scene's status. When several apply at once, the first in the list wins.",

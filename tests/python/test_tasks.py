@@ -316,6 +316,51 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(result["groups"], 0)
         self.assertEqual(self.calls, [])
 
+    def test_a_source_refresh_walks_only_that_source(self):
+        subs = [
+            {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"},
+            {"entity_type": "performer", "endpoint": OTHER, "stash_id": "p2"},
+        ]
+        boxes = [
+            {"endpoint": ENDPOINT, "api_key": "k"},
+            {"endpoint": OTHER, "api_key": "k"},
+        ]
+        result = self.run_task(
+            tasks.sync,
+            subscriptions=subs,
+            pages=[page("s1")],
+            ctx=FakeContext(
+                FakeStash(boxes=boxes),
+                {"scope": ""},
+                {"endpoint": ENDPOINT},
+            ),
+            boxes=boxes,
+        )
+
+        self.assertEqual(result["groups"], 1)
+        conn = self.connect()
+        try:
+            walked = {
+                row[0]
+                for row in conn.execute("SELECT DISTINCT endpoint FROM scenes")
+            }
+        finally:
+            conn.close()
+        self.assertEqual(walked, {ENDPOINT})
+
+    def test_a_failed_group_is_counted_in_the_result(self):
+        result = self.run_task(
+            tasks.sync,
+            subscriptions=[
+                {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}
+            ],
+            pages=[],
+            fail=True,
+        )
+
+        self.assertEqual(result["groups"], 0)
+        self.assertEqual(result["failed"], 1)
+
     def test_sync_keeps_every_box_when_no_list_was_saved(self):
         # With no saved list every configured box is on, so nothing is
         # filtered out before the settings page is ever opened.

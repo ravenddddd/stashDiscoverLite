@@ -153,6 +153,15 @@ def sync(conn, ctx):
     scrapers.set_config(config)
     subscriptions = subscriptions_service.subscribed(ctx.stash)
     groups = _groups(subscriptions)
+    # One source's pass ("refresh this source's subscriptions"): drop the
+    # other sources' groups before anything is counted or walked.
+    only = _endpoint_arg(ctx)
+    if only:
+        groups = {
+            (endpoint, kind): ids
+            for (endpoint, kind), ids in groups.items()
+            if endpoint == only
+        }
     if not subscriptions:
         log.info("Sync: nothing subscribed")
         progress.message("No subscribed performers, studios or tags")
@@ -162,7 +171,7 @@ def sync(conn, ctx):
         # stamp the pass so the interval starts from this check.
         sync_state.prune(conn, [])
         sync_state.mark(conn, LAST_PASS_KEY, db.now_ms())
-        return {"pages": 0, "upserted": 0, "groups": 0}
+        return {"pages": 0, "upserted": 0, "groups": 0, "failed": 0}
 
     boxes = sources.boxes_from({}, ctx.stash)
     usable = capabilities.usable_endpoints(conn, config, boxes)
@@ -182,7 +191,7 @@ def sync(conn, ctx):
         progress.message("No enabled source matches the subscribed links")
         sync_state.prune(conn, [])
         sync_state.mark(conn, LAST_PASS_KEY, db.now_ms())
-        return {"pages": 0, "upserted": 0, "groups": 0}
+        return {"pages": 0, "upserted": 0, "groups": 0, "failed": 0}
 
     cutoff = settings_service.cutoff_date(
         _int_setting(config, "recentDays", DEFAULT_RECENT_DAYS)
@@ -222,6 +231,7 @@ def sync(conn, ctx):
     pages = 0
     upserted = 0
     ran = 0
+    failed = 0
     force = _flag(ctx, "force")
     # One bar for the whole pass: the due groups are collected first, so each
     # page can be reported as a fraction of the pass instead of restarting the
@@ -301,6 +311,7 @@ def sync(conn, ctx):
             log.warn(
                 "Sync: {} {} failed: {}".format(kind, endpoint, error)
             )
+            failed += 1
             sync_state.mark_failed(conn, failure_key, now)
         else:
             pages += group_pages
@@ -327,12 +338,17 @@ def sync(conn, ctx):
             log.warn("Sync: analyze failed: {}".format(exc))
     progress.progress(1.0)
     log.info(
-        "Sync: {} groups, {} pages, {} rows".format(ran, pages, upserted)
+        "Sync: {} groups, {} pages, {} rows, {} failed".format(
+            ran, pages, upserted, failed
+        )
     )
+    if failed:
+        progress.message("{} group(s) failed; see the log".format(failed))
     return {
         "pages": pages,
         "upserted": upserted,
         "groups": ran,
+        "failed": failed,
         "owned": known["count"],
     }
 
@@ -362,6 +378,22 @@ def _scope_targets(scope, subscriptions):
                 if ids:
                     return [(endpoint.strip().lower(), kind, ids)]
     return []
+
+
+def _endpoint_arg(ctx):
+    """The `endpoint` argument, however the caller sent it.
+
+    The page's refresh button passes it as a top-level argument, beside the
+    manifest's `mode`/`task` defaults; a caller that sends a `payload` map is
+    what the tests use. Both shapes mean the same thing (`_scan_scope`).
+    """
+    payload = ctx.raw_arg("payload")
+    endpoint = ""
+    if isinstance(payload, dict):
+        endpoint = str(payload.get("endpoint") or "")
+    if not endpoint:
+        endpoint = str(ctx.arg("endpoint") or "")
+    return endpoint.strip().lower()
 
 
 def _scan_scope(ctx):
