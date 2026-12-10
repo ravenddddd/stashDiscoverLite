@@ -1,8 +1,10 @@
 /**
- * The downloader's connection check, for the settings row.
+ * The downloader's two questions for the settings page: can it connect, and
+ * what can a push be filed under.
  *
- * The type picks the provider's probe on the back end; the values are what
- * the row currently holds. The browser never talks to the downloader.
+ * The type picks the provider's probe and its category source on the back
+ * end; the values are what the row currently holds. The browser never talks
+ * to the downloader.
  */
 import type { ConnectionCheck } from "./connection";
 import { runPluginOp, storeOp } from "./plugin-op";

@@ -94,7 +94,7 @@ export function sceneKeyOf(endpoint: string, sceneId: unknown): string {
  * An empty key list is not "no filter": the ledger must answer nothing rather
  * than leak every row into a scene that has no identity.
  */
-export async function listDownloads(
+export async function downloadsForScenes(
   sceneKeys?: string[]
 ): Promise<DownloadRow[]> {
   const result = await storeOp<{ downloads?: DownloadRow[] }>(
@@ -171,7 +171,7 @@ export async function startImport(sceneKey: string): Promise<void> {
  * A removal also drops the ledger row (the scene's lock with it); the client
  * may keep the files, which is the caller's `deleteFiles` choice.
  */
-export async function downloadAction(
+export async function actOnDownload(
   sceneKey: string,
   action: DownloadAction,
   deleteFiles = false

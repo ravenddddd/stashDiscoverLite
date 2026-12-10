@@ -7,7 +7,7 @@
  * the page downloads nothing. The budget is the same setting the pool's trim
  * uses, so the usage figure and the field cannot disagree.
  */
-import { clearDatabase } from "@/api/maintenance";
+import { clearDatabase } from "@/api/database";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { readMediaStats, type MediaStats } from "@/api/stats";
 import {

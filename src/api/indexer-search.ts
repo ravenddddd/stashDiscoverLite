@@ -6,7 +6,7 @@
  */
 import { runPluginOp } from "./plugin-op";
 
-export interface SourceSearchInput {
+export interface IndexerSearchInput {
   query: string;
   /** The selected category ids, joined by the caller's panel. */
   categories: string[];
@@ -16,8 +16,8 @@ export interface SourceSearchInput {
   provider: string;
 }
 
-export function sourceSearch<T = unknown>(
-  input: SourceSearchInput
+export function indexerSearch<T = unknown>(
+  input: IndexerSearchInput
 ): Promise<T> {
   return runPluginOp<T>({
     mode: "search",

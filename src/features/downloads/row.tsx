@@ -7,7 +7,7 @@
  * is the way into that service's own page.
  */
 import {
-  downloadAction,
+  actOnDownload,
   listFiles,
   pickFile,
   startImport,
@@ -138,7 +138,7 @@ export function Row(props: {
 
   const act = (action: "pause" | "resume"): void => {
     setBusy(true);
-    downloadAction(row.scene_key, action)
+    actOnDownload(row.scene_key, action)
       .then(() => {
         // The row itself shows the new state (the icon and the paused mark);
         // a toast would only repeat it.

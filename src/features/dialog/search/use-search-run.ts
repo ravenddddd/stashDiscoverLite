@@ -6,7 +6,7 @@
  * `search/state`, which this hook picks up and turns into a query.
  */
 import { pluginErrorCode, pluginErrorMessage } from "@/api/plugin-op";
-import { sourceSearch } from "@/api/search";
+import { indexerSearch } from "@/api/indexer-search";
 import { t, tn } from "@/lib/i18n";
 import { toast } from "@/ui/toast";
 import { React } from "@/ui/react";
@@ -88,7 +88,7 @@ export function useSearchRun(
     setSearchLoading(true);
     scrollToBottom();
 
-    sourceSearch<SearchPayload>({
+    indexerSearch<SearchPayload>({
       query,
       categories: advanced.categories,
       indexers: advanced.indexers,

@@ -1,11 +1,13 @@
 /**
- * The server-side store: the reads and the decisions a page makes.
+ * The catalog's reads: the stored scenes every list draws.
  *
  * Everything that talks to a source happens in Python (doc/architecture.md,
  * invariant 1), so there is no "fetch a page, then upsert it" half here. A row
  * is a card: `catalog.scenes` answers from the local catalog, `catalog.stream`
  * makes sure a source list is stored long enough to answer, and the background
- * tasks (`Sync`, `Scan`) are Stash jobs, not calls from this module.
+ * tasks (`Sync`, `Scan`) are Stash jobs, not calls from this module. The
+ * source's own records are `box-profiles` and `box-types`; the reader's marks
+ * are `decisions`.
  */
 import { storeOp } from "./plugin-op";
 import type { CatalogListRow, CatalogSceneRow } from "@/data/catalog-rows";

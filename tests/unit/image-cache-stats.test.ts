@@ -51,7 +51,7 @@ vi.mock("@/config/plugin-settings", () => ({
 }));
 
 const clearDatabase = vi.hoisted(() => vi.fn());
-vi.mock("@/api/maintenance", () => ({ clearDatabase }));
+vi.mock("@/api/database", () => ({ clearDatabase }));
 
 beforeEach(() => {
   setLocale("");

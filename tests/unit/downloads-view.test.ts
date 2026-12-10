@@ -33,7 +33,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/api/downloads", () => ({
   downloadsPage: (...args: unknown[]) => api.page(...args),
   clearDownload: (...args: unknown[]) => api.clear(...args),
-  downloadAction: (...args: unknown[]) => api.action(...args),
+  actOnDownload: (...args: unknown[]) => api.action(...args),
   startImport: (...args: unknown[]) => api.start(...args),
   listFiles: (...args: unknown[]) => api.listFiles(...args),
   pickFile: (...args: unknown[]) => api.pickFile(...args),

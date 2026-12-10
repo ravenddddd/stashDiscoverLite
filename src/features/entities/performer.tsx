@@ -6,7 +6,7 @@
  * header and the profile lookup are the performer's own; the tabs below are
  * the shared entity page (`entity-panel`).
  */
-import { boxPerformerProfile } from "@/api/profiles";
+import { boxPerformerProfile } from "@/api/box-profiles";
 import { performerRow, type PerformerListRow } from "@/api/performers";
 import { t } from "@/lib/i18n";
 import { noBoxText } from "@/lib/errors";

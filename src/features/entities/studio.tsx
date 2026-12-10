@@ -9,7 +9,7 @@
  */
 import { React } from "@/ui/react";
 import { SourceCloud } from "@/ui/source/source-cloud";
-import { boxStudioProfile } from "@/api/profiles";
+import { boxStudioProfile } from "@/api/box-profiles";
 import { lookupStudios } from "@/data/studio-links";
 import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
 import { boxNameForEndpoint } from "@/lib/box-name";

@@ -21,7 +21,7 @@ import {
   boxPerformerProfile,
   boxStudioProfile,
   boxTagProfile,
-} from "@/api/profiles";
+} from "@/api/box-profiles";
 
 describe("source profiles", () => {
   it("answers null when the source has no record", async () => {

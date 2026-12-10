@@ -15,14 +15,14 @@ vi.mock("@/ui/hooks/use-plugin-settings", () => ({
 }));
 
 const api = vi.hoisted(() => ({
-  listDownloads: vi.fn(),
+  downloadsForScenes: vi.fn(),
   startImport: vi.fn(),
 }));
 vi.mock("@/api/downloads", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/api/downloads")>();
   return {
     ...actual,
-    listDownloads: api.listDownloads,
+    downloadsForScenes: api.downloadsForScenes,
     startImport: api.startImport,
   };
 });
@@ -57,8 +57,8 @@ const SCENE = {
 
 beforeEach(() => {
   store.settings = { ...READY };
-  api.listDownloads.mockReset();
-  api.listDownloads.mockResolvedValue([]);
+  api.downloadsForScenes.mockReset();
+  api.downloadsForScenes.mockResolvedValue([]);
   api.startImport.mockReset();
   api.startImport.mockResolvedValue(undefined);
   push.mockReset();
@@ -94,7 +94,7 @@ describe("the Whisparr action", () => {
 
   it("pushes an eligible scene and reads its row back", async () => {
     push.mockResolvedValue({ state: "requested", movie_id: "42" });
-    api.listDownloads
+    api.downloadsForScenes
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
         { provider: "whisparr", status: "requested", progress: 0 },
@@ -112,14 +112,14 @@ describe("the Whisparr action", () => {
       code: "ABC-1",
     });
     await waitFor(() =>
-      expect(api.listDownloads).toHaveBeenCalledWith([
+      expect(api.downloadsForScenes).toHaveBeenCalledWith([
         "https://stashdb.org/graphql:abc",
       ])
     );
   });
 
   it("links a row in flight to its downloads row", async () => {
-    api.listDownloads.mockResolvedValue([
+    api.downloadsForScenes.mockResolvedValue([
       { provider: "whisparr", status: "downloading", progress: 0.45 },
     ]);
     const container = mount();
@@ -133,17 +133,17 @@ describe("the Whisparr action", () => {
   });
 
   it("does not compete with a direct download", async () => {
-    api.listDownloads.mockResolvedValue([
+    api.downloadsForScenes.mockResolvedValue([
       { provider: "qbittorrent", status: "downloading", progress: 0.2 },
     ]);
     const container = mount();
-    await waitFor(() => expect(api.listDownloads).toHaveBeenCalled());
+    await waitFor(() => expect(api.downloadsForScenes).toHaveBeenCalled());
     expect(button(container)).toBeNull();
   });
 
   it("links an owned scene's row as its state", async () => {
     dialogState.item = { ...SCENE, state: "owned" };
-    api.listDownloads.mockResolvedValue([
+    api.downloadsForScenes.mockResolvedValue([
       { provider: "whisparr", status: "imported", progress: 1 },
     ]);
     const container = mount();
@@ -159,14 +159,14 @@ describe("the Whisparr action", () => {
 
   it("draws nothing on an owned scene without a row", async () => {
     dialogState.item = { ...SCENE, state: "owned" };
-    api.listDownloads.mockResolvedValue([]);
+    api.downloadsForScenes.mockResolvedValue([]);
     const container = mount();
-    await waitFor(() => expect(api.listDownloads).toHaveBeenCalled());
+    await waitFor(() => expect(api.downloadsForScenes).toHaveBeenCalled());
     expect(button(container)).toBeNull();
   });
 
   it("links a done row instead of importing it here", async () => {
-    api.listDownloads.mockResolvedValue([
+    api.downloadsForScenes.mockResolvedValue([
       { provider: "whisparr", status: "done", progress: 0 },
     ]);
     const container = mount();

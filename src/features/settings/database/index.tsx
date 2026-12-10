@@ -14,7 +14,7 @@ import {
   readDatabaseStats,
   runDatabaseMaintenance,
   type DatabaseStats,
-} from "@/api/maintenance";
+} from "@/api/database";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";

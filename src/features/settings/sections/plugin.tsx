@@ -46,7 +46,7 @@ import {
   ImportFavoritesSection,
   type ImportFavoritesResult,
 } from "@/features/settings/import/favorites";
-import { entityStates } from "@/api/entities";
+import { entityStates } from "@/api/entity-states";
 import {
   type AfterDecision,
   parseAfterDecision,

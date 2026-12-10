@@ -8,7 +8,7 @@
  * the trim uses, so the usage figure, the eviction rule and the field the
  * reader types into can never disagree.
  */
-import { clearDatabase } from "@/api/maintenance";
+import { clearDatabase } from "@/api/database";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { readImageStats, type ImageStats } from "@/api/stats";
 import {

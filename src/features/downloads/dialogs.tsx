@@ -5,7 +5,7 @@
  */
 import {
   clearDownload,
-  downloadAction,
+  actOnDownload,
   pickFile,
   refreshRow,
   type DownloadFile,
@@ -83,7 +83,7 @@ export function DeleteDialog(props: {
     const action = removing
       ? whisperr
         ? whisparrAct(row.scene_key, "remove", { files })
-        : downloadAction(row.scene_key, "remove", files)
+        : actOnDownload(row.scene_key, "remove", files)
       : clearDownload(row.scene_key);
     action
       .then(() => {

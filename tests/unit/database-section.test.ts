@@ -34,7 +34,7 @@ const { readDatabaseStats, runDatabaseMaintenance, clearDatabase } = vi.hoisted(
   })
 );
 
-vi.mock("@/api/maintenance", () => ({
+vi.mock("@/api/database", () => ({
   readDatabaseStats,
   runDatabaseMaintenance,
   clearDatabase,

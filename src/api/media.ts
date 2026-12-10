@@ -1,9 +1,10 @@
 /**
- * The scene's shots and its preview trailer.
+ * The scene's shots, its preview trailer and the image cache's batches.
  *
- * Both are lookups, not downloads: the backend fetches on its own schedule
- * (the image cache, the `Trailer` task) because the browser cannot reach the
- * hosts with the headers they want. The cache budgets ride with each call.
+ * All of them are lookups, not downloads: the backend fetches on its own
+ * schedule (the image cache, the shot pool, the `Trailer` task) because the
+ * browser cannot reach the hosts with the headers they want. The cache
+ * budgets ride with each call.
  */
 import { readPluginSettingsOrEmpty } from "@/config/plugin-settings";
 import { settingEnum, settingNumber } from "@/config/settings-registry";

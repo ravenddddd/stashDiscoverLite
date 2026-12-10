@@ -10,7 +10,7 @@
  * The row here is the ledger's, read once on open and after an action. Live
  * progress arrives with the poller's own refresh, not from this component.
  */
-import { listDownloads, sceneKeyOf } from "@/api/downloads";
+import { downloadsForScenes, sceneKeyOf } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrPush, type WhisparrPushOverrides } from "@/api/whisparr";
 import { downloadStatusKey } from "@/config/download-status";
@@ -67,7 +67,7 @@ export function WhisparrAction(): unknown {
 
   const load = React.useCallback((): void => {
     if (!sceneKey) return;
-    listDownloads([sceneKey])
+    downloadsForScenes([sceneKey])
       .then((rows) => {
         setRow(rows[0] ?? null);
         setLoaded(true);

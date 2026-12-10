@@ -4,7 +4,11 @@
  * One read on open and again after a push. A failed read is "no lock": an
  * unknown lock must not hide a push that might work.
  */
-import { listDownloads, type DownloadRow, sceneKeyOf } from "@/api/downloads";
+import {
+  downloadsForScenes,
+  type DownloadRow,
+  sceneKeyOf,
+} from "@/api/downloads";
 import { React } from "@/ui/react";
 
 export function useDownloadLock(
@@ -22,7 +26,7 @@ export function useDownloadLock(
       return;
     }
     let live = true;
-    listDownloads([sceneKey])
+    downloadsForScenes([sceneKey])
       .then((rows) => {
         if (live) setDownload(rows[0] ?? null);
       })
@@ -43,7 +47,7 @@ export function useDownloadLock(
         setDownload(null);
         return Promise.resolve();
       }
-      return listDownloads([sceneKey]).then(
+      return downloadsForScenes([sceneKey]).then(
         (rows) => setDownload(rows[0] ?? null),
         () => setDownload(null)
       );

@@ -27,12 +27,12 @@ vi.mock("@/features/dialog/actions/local-scenes", () => ({
   }),
 }));
 
-const listDownloads = vi.hoisted(() =>
+const downloadsForScenes = vi.hoisted(() =>
   vi.fn(() => Promise.resolve([] as unknown[]))
 );
 vi.mock("@/api/downloads", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/downloads")>()),
-  listDownloads,
+  downloadsForScenes,
 }));
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
@@ -75,7 +75,7 @@ function button(selector: string): HTMLButtonElement {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  listDownloads.mockResolvedValue([]);
+  downloadsForScenes.mockResolvedValue([]);
   vi.useFakeTimers();
   dialogState.item = null;
   (
@@ -249,7 +249,7 @@ describe("the scene action row", () => {
       endpoint: "https://javstash.org/graphql",
       scene: { id: "s1" },
     };
-    listDownloads.mockResolvedValue([
+    downloadsForScenes.mockResolvedValue([
       { provider: "qbittorrent", status: "imported" },
     ]);
     await act(async () => {
