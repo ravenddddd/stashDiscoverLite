@@ -216,7 +216,7 @@
   "sdl.entities.tab.costars": "Co-starred",
   "sdl.entities.tab.recent": "Recent",
   // The failures the page classifies itself; backend codes live under server.*.
-  // lib/errors.ts spells the no-box sentence, plugin-error.ts the HTTP wrapper.
+  // lib/failure-text.ts spells the no-box sentence, plugin-error.ts the HTTP wrapper.
   "sdl.error.httpReason": "HTTP {status}: {reason}",
   "sdl.error.noBox": "No stash-box configured — add one under {settings} → {providers}",
   "sdl.error.pluginExit": "Plugin backend exited with an error",

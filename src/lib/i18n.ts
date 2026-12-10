@@ -256,13 +256,14 @@ export function formatNumber(
  */
 export function unitWord(
   value: number,
-  unit: Intl.NumberFormatOptions["unit"]
+  unit: Intl.NumberFormatOptions["unit"],
+  display: "long" | "short" | "narrow" = "long"
 ): string {
   try {
     const parts = new Intl.NumberFormat(resolveLocale(locale), {
       style: "unit",
       unit,
-      unitDisplay: "long",
+      unitDisplay: display,
     }).formatToParts(value);
     return parts.find((part) => part.type === "unit")?.value ?? String(unit);
   } catch {

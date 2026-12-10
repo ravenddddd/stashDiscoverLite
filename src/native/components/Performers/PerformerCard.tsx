@@ -39,7 +39,7 @@
 import { defaultEntityImage } from "@/lib/default-image";
 import { localImage } from "@/lib/image-cache";
 import { t, tn } from "@/lib/i18n";
-import { ageAtDate } from "@/lib/performer-text";
+import { ageAtDate } from "@/lib/performer-age";
 import { CountryFlag } from "../Shared/CountryFlag";
 import { GridCard } from "../Shared/GridCard/GridCard";
 import { PopoverCountButton } from "../Shared/PopoverCountButton";

@@ -9,7 +9,7 @@
  * (which reproduces `TextUtils.age`, defaulting to today); gender labels come
  * from the host's intl first.
  */
-import { ageAtDate } from "@/lib/performer-text";
+import { ageAtDate } from "@/lib/performer-age";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { FormattedMessage, React } from "../../stash";
 import { CountryFlag } from "../Shared/CountryFlag";

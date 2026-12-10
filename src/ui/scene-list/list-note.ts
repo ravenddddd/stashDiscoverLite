@@ -7,7 +7,7 @@
  * model, the Discover scene-feed views from the read's extent — the sentence is
  * one, so the two cannot drift apart.
  */
-import { ageText } from "@/lib/age";
+import { ageText } from "@/lib/relative-time";
 import { t } from "@/lib/i18n";
 
 export function listNoteText(input: {

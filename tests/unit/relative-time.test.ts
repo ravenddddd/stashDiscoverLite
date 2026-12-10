@@ -5,7 +5,7 @@
  * read this; a caller that needs a verb adds the word.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { ageText } from "@/lib/age";
+import { ageText } from "@/lib/relative-time";
 import { setLocale } from "@/lib/i18n";
 
 afterEach(() => {

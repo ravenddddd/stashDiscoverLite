@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "@/lib/i18n";
 import { localDateStr, pad, recentCutoffDate, relativeAge } from "@/lib/dates";
 
 /** Fixes "now" to a known local date so the windows are deterministic. */
@@ -51,5 +52,16 @@ describe("relativeAge", () => {
     expect(relativeAge("")).toBe("");
     expect(relativeAge(undefined)).toBe("");
     expect(relativeAge("not a date")).toBe("");
+  });
+
+  it("keeps its unit word in the page's language", () => {
+    // CLDR's narrow Japanese writes the minute in Latin; Chinese keeps its
+    // own word, which is the case this pins.
+    setLocale("zh-CN");
+    try {
+      expect(relativeAge(now - 45 * 60_000)).toBe("45\u5206\u949f");
+    } finally {
+      setLocale("");
+    }
   });
 });

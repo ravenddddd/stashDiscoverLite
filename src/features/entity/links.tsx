@@ -12,7 +12,7 @@
  */
 import { STATE_FIELD } from "@/data/state-field";
 import { t } from "@/lib/i18n";
-import { stashListUrl } from "@/lib/stash-list";
+import { stashListUrl } from "@/lib/stash-list-url";
 import { RouterLink } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";

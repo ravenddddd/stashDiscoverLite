@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import { errText } from "@/lib/errors";
+import { errText } from "@/lib/failure-text";
 import { StatePanel } from "@/ui/scene-list/state-panel";
 import {
   clearNativeMessages,

@@ -14,7 +14,7 @@ import { lookupStudios } from "@/data/studio-links";
 import { boxIdFor, type StashIdLike } from "@/lib/stash-id";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
-import { noBoxText } from "@/lib/errors";
+import { noBoxText } from "@/lib/failure-text";
 import { pageActions } from "@/features/core/context";
 import { pageState } from "@/features/core/state";
 import { type StudioProfile } from "@/native/components/Studios/StudioDetailsPanel";

@@ -9,7 +9,7 @@
 import { boxPerformerProfile } from "@/api/box-profiles";
 import { performerRow, type PerformerListRow } from "@/api/performers";
 import { t } from "@/lib/i18n";
-import { noBoxText } from "@/lib/errors";
+import { noBoxText } from "@/lib/failure-text";
 import { React } from "@/ui/react";
 import { SourceCloud } from "@/ui/source/source-cloud";
 import { boxNameForEndpoint } from "@/lib/box-name";

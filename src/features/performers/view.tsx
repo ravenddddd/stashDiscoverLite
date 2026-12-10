@@ -44,7 +44,7 @@ import {
   type PerformerCardOptions,
 } from "@/ui/cards/performer-card";
 import { PerformerFilterButtons } from "@/ui/filters/performer-filter-buttons";
-import { errText } from "@/lib/errors";
+import { errText } from "@/lib/failure-text";
 import { Tabs } from "@/ui/controls/tabs";
 import { FilteredToolbar } from "@/ui/scene-list/filtered-toolbar";
 import { SceneListView } from "@/ui/scene-list/view";

@@ -9,7 +9,7 @@
  * of it.
  */
 import { describe, expect, it } from "vitest";
-import { encodeCriterion, stashListUrl } from "@/lib/stash-list";
+import { encodeCriterion, stashListUrl } from "@/lib/stash-list-url";
 import { entityStateListUrl } from "@/features/entity/links";
 
 const STATE_FIELD = "plugin.stashDiscoverLite.state";

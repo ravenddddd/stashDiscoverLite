@@ -15,7 +15,7 @@ describe("sortItems", () => {
     { scene: { release_date: "2026-03-01", title: "a" } },
     { scene: { release_date: "2026-02-01", title: "c" } },
   ];
-  const dates = (list: typeof items) =>
+  const dates = (list: Array<{ scene: { release_date?: string | null } }>) =>
     list.map((item) => item.scene.release_date);
 
   it("defaults to newest first", () => {
@@ -78,6 +78,24 @@ describe("sortItems", () => {
         (item) => item.scene.title
       )
     ).toEqual(["a", "c", "b"]);
+  });
+
+  it("keeps undated rows last in both directions", () => {
+    const rows = [
+      { scene: { release_date: "2026-01-01" } },
+      { scene: { release_date: "" } },
+      { scene: { release_date: "2026-02-01" } },
+    ];
+    expect(dates(sortItems(rows, { key: "date", dir: "asc" }))).toEqual([
+      "2026-01-01",
+      "2026-02-01",
+      "",
+    ]);
+    expect(dates(sortItems(rows, { key: "date", dir: "desc" }))).toEqual([
+      "2026-02-01",
+      "2026-01-01",
+      "",
+    ]);
   });
 
   it("sorts by title, empty titles last", () => {

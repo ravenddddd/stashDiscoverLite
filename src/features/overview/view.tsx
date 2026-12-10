@@ -27,7 +27,7 @@ import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 import type { PerformerCardOptions } from "@/ui/cards/performer-card";
 import { useListItems } from "@/ui/scene-list/pager";
 import { CardCarousel, PerformerCarousel } from "./carousel";
-import { errText } from "@/lib/errors";
+import { errText } from "@/lib/failure-text";
 import { StatePanel } from "@/ui/scene-list/state-panel";
 
 function Section(props: {

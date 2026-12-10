@@ -30,7 +30,7 @@ import {
   subscribePage,
 } from "@/features/core/state";
 import { SourcePicker } from "./source-picker";
-import { errText } from "@/lib/errors";
+import { errText } from "@/lib/failure-text";
 import { StatePanel } from "@/ui/scene-list/state-panel";
 import { Tabs } from "@/ui/controls/tabs";
 import { MODE_VIEWS } from "@/features/scenes/modes";

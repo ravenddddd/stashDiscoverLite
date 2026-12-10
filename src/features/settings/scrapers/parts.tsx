@@ -7,7 +7,7 @@
  */
 import type { ScraperMedia, ScraperShots } from "@/api/scrapers";
 import type { BackendRecords } from "@/config/scraper-backend";
-import { ageText } from "@/lib/age";
+import { ageText } from "@/lib/relative-time";
 import { t } from "@/lib/i18n";
 import { Badge, OverlayTrigger, Tooltip } from "@/native/stash";
 import { hostnameOf, type HostVerdict } from "@/stores/scraper-network";

@@ -27,7 +27,7 @@ import { sceneFilterValues } from "@/config/list-preferences";
 import type { SceneStateFilter } from "@/config/scene-state";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { recentCutoffDate } from "@/lib/dates";
-import { errText } from "@/lib/errors";
+import { errText } from "@/lib/failure-text";
 import { t } from "@/lib/i18n";
 import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
 import type { StashID } from "@/native/components/Shared/StashIdPill";

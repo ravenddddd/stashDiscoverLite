@@ -36,7 +36,7 @@ import {
   pageSize,
   pageState,
 } from "@/features/core/state";
-import { errText } from "@/lib/errors";
+import { errText } from "@/lib/failure-text";
 import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";

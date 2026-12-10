@@ -10,7 +10,7 @@
  */
 import { getLocale } from "@/lib/i18n";
 
-export interface CountryOption {
+interface CountryOption {
   label: string;
   value: string;
 }

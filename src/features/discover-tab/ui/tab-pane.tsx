@@ -19,7 +19,7 @@ import { IgnoredNotice } from "@/features/entity/state/notice";
 import { useEntityState } from "@/features/entity/state/hooks";
 import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
-import { errText } from "@/lib/errors";
+import { errText } from "@/lib/failure-text";
 import { t, tn } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";

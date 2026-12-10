@@ -18,7 +18,7 @@ import {
   settingNumberClamped,
 } from "@/config/settings-registry";
 import { t, unitWord } from "@/lib/i18n";
-import { ageText } from "@/lib/age";
+import { ageText } from "@/lib/relative-time";
 import { React } from "@/ui/react";
 import { Button } from "@/native/stash";
 import { runPluginTask, syncStatus } from "@/api/tasks";

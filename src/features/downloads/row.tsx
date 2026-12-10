@@ -18,7 +18,7 @@ import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrAct } from "@/api/whisparr";
 import { whisparrBaseUrl } from "@/config/whisparr";
 import { openSceneDialog } from "@/features/dialog/controller";
-import { ageText } from "@/lib/age";
+import { ageText } from "@/lib/relative-time";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t, tn } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";

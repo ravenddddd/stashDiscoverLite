@@ -44,7 +44,7 @@ import {
   pageSize,
   pageState,
 } from "@/features/core/state";
-import { errText } from "@/lib/errors";
+import { errText } from "@/lib/failure-text";
 import { StatePanel } from "@/ui/scene-list/state-panel";
 import { useSceneFilter } from "@/features/filter";
 import { SceneToolbar } from "./toolbar";

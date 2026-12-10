@@ -4,13 +4,14 @@
  * A server-paged list is ordered by the store; this is for the lists that
  * receive one page in the source's own order and re-order it locally (the
  * source search). `hot` and `relevance` keep the order they arrived in. Rows
- * with no marked time go last in either direction, as the server orders them.
+ * with nothing to compare — no marked time, no date, no text — go last in
+ * either direction, the rule the stored lists use.
  */
 import type { SortChoice } from "@/config/sort";
 import { shuffleRank } from "./shuffle-rank";
 
 /** The parts of a discover item these helpers read. */
-export interface DiscoverSceneLike {
+interface DiscoverSceneLike {
   id?: string | number;
   title?: string | null;
   code?: string | null;
@@ -24,7 +25,7 @@ export interface DiscoverSceneLike {
   tags?: Array<{ name?: string | null } | null> | null;
 }
 
-export interface DiscoverItemLike {
+interface DiscoverItemLike {
   endpoint?: string | null;
   scene?: DiscoverSceneLike | null;
   boxName?: string | null;
@@ -89,8 +90,8 @@ export function sortItems<T extends DiscoverItemLike>(
     }
     const av = field(a.scene || {});
     const bv = field(b.scene || {});
-    // Text keys keep their empty rows last in both directions.
-    if (key !== "date" && (!av || !bv)) {
+    // A missing date is empty text here, so it reads last both ways.
+    if (!av || !bv) {
       if (!av && !bv) return 0;
       return av ? -1 : 1;
     }
