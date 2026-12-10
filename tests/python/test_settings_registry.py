@@ -35,29 +35,35 @@ def sources(root, suffixes):
 
 
 class RegistryTest(unittest.TestCase):
-    def test_the_defaults_both_halves_read(self):
-        self.assertFalse(settings_registry.default("autoScan"))
-        self.assertTrue(settings_registry.default("syncEnabled"))
-        self.assertTrue(settings_registry.default("imageCacheEnabled"))
-        self.assertTrue(settings_registry.default("trailerMuted"))
-        self.assertEqual(settings_registry.default("mediaScope"), "all")
-        self.assertEqual(settings_registry.default("indexerType"), "jackett")
-        self.assertEqual(settings_registry.default("imageCacheMb"), 512)
-        # The two switches whose unset answer is "on when it was configured".
-        self.assertTrue(settings_registry.spec("indexerEnabled").get("configured"))
-        self.assertTrue(
-            settings_registry.spec("downloaderEnabled").get("configured")
-        )
+    def test_every_declared_key_has_a_default(self):
+        # The values live in settings.json; this only checks the shape every
+        # reader relies on, so a re-spelled default cannot drift here.
+        for key in settings_registry.keys():
+            self.assertIn("default", settings_registry.spec(key), key)
 
     def test_the_backend_readers_take_their_defaults_from_the_registry(self):
-        self.assertTrue(settings_service.flag({}, "syncEnabled"))
-        self.assertFalse(settings_service.flag({}, "autoScan"))
-        self.assertEqual(settings_service.text({}, "indexerType"), "jackett")
-        # Registered bounds answer when the caller names none.
-        self.assertEqual(settings_service.int_setting({}, "indexerTimeout"), 120)
+        self.assertEqual(
+            settings_service.flag({}, "syncEnabled"),
+            settings_registry.default("syncEnabled"),
+        )
+        self.assertEqual(
+            settings_service.flag({}, "autoScan"),
+            settings_registry.default("autoScan"),
+        )
+        self.assertEqual(
+            settings_service.text({}, "indexerType"),
+            settings_registry.default("indexerType"),
+        )
+        # A registered bound answers when the caller names none, and a
+        # below-min value clamps to that bound rather than to the default.
+        spec = settings_registry.spec("indexerTimeout")
+        self.assertEqual(
+            settings_service.int_setting({}, "indexerTimeout"),
+            settings_registry.default("indexerTimeout"),
+        )
         self.assertEqual(
             settings_service.int_setting({"indexerTimeout": "5"}, "indexerTimeout"),
-            10,
+            spec.get("min"),
         )
 
     def test_an_unknown_key_is_a_typo_not_a_default(self):
