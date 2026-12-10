@@ -12,11 +12,16 @@ trailer pool's `downloading` rows, or a failed download's `error` row — and
 evicting those would throw away progress or a backoff the caller still needs.
 """
 
+import concurrent.futures
+import hashlib
 import os
 
 from . import db
 
 DAY_MS = 24 * 60 * 60 * 1000
+# The fetch pool both media caches use: the sources answer too slowly to
+# download a batch one at a time, and the database stays on the main thread.
+WORKERS = 4
 
 
 def asset_path(plugin_dir, rel_path):
@@ -81,6 +86,133 @@ class Pool:
             .format(table=self.table),
             (url, rel_path, content_type, size, status, now, now),
         )
+
+    def localize(
+        self,
+        conn,
+        plugin_dir,
+        urls,
+        budget_bytes,
+        rel_dir,
+        fetch,
+        headers_for,
+        limit,
+        error_ttl_ms=60 * 60 * 1000,
+        force=False,
+    ):
+        """Fetch a batch into this pool; returns `(files, errors, evicted)`.
+
+        The caller says which URLs it wants and how to fetch one; the pool
+        owns the ledger side every cache repeats: a cached row is served and
+        touched, a recent failure is kept out of the way, the rest is fetched
+        in parallel, written under `rel_dir`, recorded, trimmed and re-checked
+        against the ledger.
+
+        `fetch(url, headers)` answers `(bytes, content_type, extension)` and
+        `headers_for(url)` the request's headers. `force` ignores the failure
+        TTL, for a reader who asked to retry now.
+        """
+        files = {}
+        errors = {}
+        missing = []
+        seen = set()
+        now = db.now_ms()
+        for raw in urls[:limit]:
+            url = raw.strip() if isinstance(raw, str) else ""
+            if not url.startswith(("http://", "https://")):
+                continue
+            if url in seen:
+                continue
+            seen.add(url)
+            row = conn.execute(
+                "SELECT rel_path, status, fetched_at FROM {table}"
+                " WHERE source_url=?".format(table=self.table),
+                (url,),
+            ).fetchone()
+            if row:
+                rel_path, status, fetched_at = row
+                if (
+                    status == "ok"
+                    and rel_path
+                    and os.path.exists(asset_path(plugin_dir, rel_path))
+                ):
+                    conn.execute(
+                        "UPDATE {table} SET accessed_at=?"
+                        " WHERE source_url=?".format(table=self.table),
+                        (now, url),
+                    )
+                    files[url] = rel_path
+                    continue
+                if (
+                    status != "ok"
+                    and not force
+                    and now - (fetched_at or 0) < error_ttl_ms
+                ):
+                    errors[url] = status
+                    continue
+                if status == "ok" and rel_path:
+                    # The file is gone (a plugin update or a manual delete):
+                    # give the row another chance instead of serving a dead
+                    # path.
+                    conn.execute(
+                        "DELETE FROM {table} WHERE source_url=?".format(
+                            table=self.table
+                        ),
+                        (url,),
+                    )
+            missing.append(url)
+
+        # The loop's `accessed_at` updates (and any stale-row delete) are
+        # persisted before the network phase: a fetch batch can take tens of
+        # seconds and must not hold the database's write lock for all of it.
+        conn.commit()
+
+        if missing:
+            # A source's host may want a Referer the browser cannot send;
+            # the rules are read once, not per worker.
+            headers = {url: headers_for(url) for url in missing}
+            with concurrent.futures.ThreadPoolExecutor(
+                max_workers=WORKERS
+            ) as pool:
+                futures = {
+                    url: pool.submit(fetch, url, headers[url])
+                    for url in missing
+                }
+                for url in missing:
+                    try:
+                        data, content_type, ext = futures[url].result()
+                    except Exception as exc:
+                        message = str(exc)[:200] or "fetch failed"
+                        self.record(conn, url, "", "", 0, "error", now)
+                        conn.commit()
+                        errors[url] = message
+                        continue
+                    name = hashlib.sha1(url.encode("utf-8")).hexdigest()
+                    rel_path = rel_dir + name + "." + ext
+                    target = asset_path(plugin_dir, rel_path)
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    temp = target + ".tmp-" + str(os.getpid())
+                    with open(temp, "wb") as handle:
+                        handle.write(data)
+                    os.replace(temp, target)
+                    self.record(
+                        conn, url, rel_path, content_type, len(data), "ok", now
+                    )
+                    # One commit per file: the next `.result()` may wait on a
+                    # slow sibling, and the lock must not be held across it.
+                    conn.commit()
+                    files[url] = rel_path
+
+        conn.commit()
+        # The files answered for this batch are not the ones to evict: a
+        # single file larger than the budget would otherwise be deleted and
+        # its path returned anyway.
+        evicted = self.trim(conn, plugin_dir, budget_bytes, keep=set(files))
+        conn.commit()
+        if files:
+            live = self.present(conn, files.keys())
+            files = {url: rel for url, rel in files.items() if url in live}
+        return files, errors, evicted
 
     def trim(self, conn, plugin_dir, budget, keep=None):
         """Drop least-recently-used ok rows until the pool is under budget.
@@ -227,12 +359,10 @@ class Pool:
         rows = conn.execute(
             "SELECT rel_path FROM {table}".format(table=self.table)
         ).fetchall()
-        removed = 0
         for (rel_path,) in rows:
             if rel_path and plugin_dir:
                 try:
                     os.remove(asset_path(plugin_dir, rel_path))
-                    removed += 1
                 except OSError:
                     pass
         conn.execute("DELETE FROM {table}".format(table=self.table))

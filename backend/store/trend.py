@@ -8,6 +8,7 @@ observation of one moment, not a property of the row.
 
 import datetime
 
+from . import criteria as criteria_filter
 from . import db, search, shuffle
 
 
@@ -45,8 +46,6 @@ def _filter_clause(missing_only=False, q=None, criteria=None):
 
     Returns `(sql, params)` — the params are the clause's own, in order.
     """
-    from . import criteria as criteria_filter
-
     payload = {"criteria": criteria if isinstance(criteria, dict) else {}}
     decision_states = criteria_filter.decision_states(payload)
     release_states = criteria_filter.release_states(payload)
@@ -112,8 +111,6 @@ def _filter_clause(missing_only=False, q=None, criteria=None):
     # The filter dialog's criteria, against the ranking's own rows: the same
     # expressions the catalog read uses, correlated to this rank's scene.
     if criteria:
-        from . import criteria as criteria_filter
-
         parts, values = criteria_filter.clauses(criteria)
         if parts:
             clause += (
@@ -252,8 +249,9 @@ def performers(conn, endpoint, limit, genders=(), q=None, missing_only=False,
     is what the old first-seen order got wrong.
 
     The scene conditions are the ranking read's own (`missing_only`, the
-    decision filter and `released_before`), so "which scenes are trending" and
-    "which performers are in them" always answer with the same rows. The
+    decision and release filters, and the criteria), so "which scenes are
+    trending" and "which performers are in them" always answer with the same
+    rows. The
     ranking's ignored performers, studios and tags are excluded by the same
     clause the scene list uses.
     """

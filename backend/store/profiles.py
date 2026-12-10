@@ -103,6 +103,7 @@ def load(conn, endpoint, performer_id):
 def save(conn, endpoint, performer_id, data, now=None):
     """Store one source answer: the basics and the extra fields."""
     now = db.now_ms() if now is None else now
+    data = data if isinstance(data, dict) else {}
     extra = extras_of(data)
     aliases = fields.string_list(data.get("aliases"), 40)
     images = data.get("images") or []

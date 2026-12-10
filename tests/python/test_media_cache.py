@@ -74,7 +74,8 @@ class MediaCacheTest(unittest.TestCase):
             "SELECT source_url, rel_path FROM shot_files"
         ).fetchall()
         self.assertEqual(
-            rows, [("https://pics.test/a.jpg", "cache/shots/a.jpg")]
+            [tuple(row) for row in rows],
+            [("https://pics.test/a.jpg", "cache/shots/a.jpg")],
         )
         self.assertTrue(os.path.exists(self.asset("cache/shots/a.jpg")))
         self.assertFalse(os.path.exists(self.asset("cache/a.jpg")))
@@ -119,6 +120,21 @@ class MediaCacheTest(unittest.TestCase):
                 self.dir,
             )
         self.assertEqual(second["files"], first["files"])
+
+    def test_a_repeated_url_in_the_batch_is_fetched_once(self):
+        url = "https://pics.test/a.jpg"
+        with mock.patch.object(
+            image_service,
+            "image_fetch",
+            return_value=(b"x", "image/jpeg", "jpg"),
+        ) as fetch:
+            result = shot_cache.ensure(
+                self.conn,
+                {"urls": [url, url], "cache_mb": 16},
+                self.dir,
+            )
+        self.assertEqual(fetch.call_count, 1)
+        self.assertEqual(list(result["files"]), [url])
 
     def test_the_shot_pool_trims_to_its_own_budget(self):
         self.write("cache/shots/big.jpg")

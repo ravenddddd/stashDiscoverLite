@@ -60,7 +60,7 @@ def replace(conn, rows):
 
 
 def listing(conn, kind=None):
-    """Every mirrored entity, newest name order, optionally one kind."""
+    """Every mirrored entity by kind and name, optionally one kind."""
     if kind:
         rows = conn.execute(
             "SELECT endpoint, kind, box_id, state, name, local_id"

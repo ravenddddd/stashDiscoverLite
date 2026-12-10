@@ -265,6 +265,32 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(result["upserted"], 2)
         self.assertEqual(write.call_count, 1)
 
+    def test_a_row_that_fails_mid_write_leaves_no_partial_row(self):
+        from unittest import mock
+
+        from backend.store import catalog as catalog_store
+
+        original = catalog_store._upsert_box_performer
+
+        def write(conn, endpoint, performer, now):
+            if performer.get("id") == "p2":
+                raise ValueError("bad performer")
+            return original(conn, endpoint, performer, now)
+
+        second = scene(
+            "s2",
+            performers=[
+                {"id": "p1", "name": "Performer"},
+                {"id": "p2", "name": "Other"},
+            ],
+        )
+        with mock.patch.object(catalog_store, "_upsert_box_performer", write):
+            result = self.upsert(scene("s1"), second)
+        self.assertEqual(result["upserted"], 1)
+        self.assertEqual(len(result["errors"]), 1)
+        data = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
+        self.assertEqual([card["id"] for card in data["scenes"]], ["s1"])
+
     def test_an_upsert_stores_the_card_fields(self):
         result = self.upsert(scene("s1"))
         self.assertEqual(result["upserted"], 1)
@@ -1927,7 +1953,7 @@ class StoreTest(unittest.TestCase):
         finally:
             conn.close()
         self.assertEqual(version, schema.SCHEMA_VERSION)
-        self.assertEqual(links, [("t1",)])
+        self.assertEqual([tuple(link) for link in links], [("t1",)])
 
     def test_a_since_window_and_paging(self):
         self.upsert(scene("s1"), scene("s2"), scene("s3"))

@@ -569,5 +569,18 @@ class ForcesCacheTest(unittest.TestCase):
         )
 
 
+class PerformerNumberCriterionTest(unittest.TestCase):
+    def test_a_value_that_is_not_a_number_does_not_raise(self):
+        # A source can hand back a formatted height ("170 cm"); the criterion
+        # must treat the row as unanswerable, not break the whole list.
+        from backend.store import performer_criteria
+
+        row = {"id": "p1", "height_cm": "170 cm"}
+        rows = performer_criteria.filter_rows(
+            [row], {"height_cm": {"modifier": "GREATER_THAN", "value": 160}}
+        )
+        self.assertEqual(rows, [row])
+
+
 if __name__ == "__main__":
     unittest.main()

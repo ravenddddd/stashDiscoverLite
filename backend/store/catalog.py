@@ -15,6 +15,7 @@ import os
 
 from ..services import images as image_service
 from ..services import scrapers
+from . import criteria as criteria_filter
 from . import db, fields, profiles, search, shuffle
 
 DETAIL_CLIP_CHARS = 4000
@@ -391,6 +392,10 @@ def upsert(conn, payload, _plugin_dir=None, stash=None):
     performer_seen = set()
     with conn:
         for index, scene in enumerate(scenes[:MAX_PAGE_SCENES]):
+            # One bad row must not lose the page, and must not leave half of
+            # itself behind either: a scene row written before its performers
+            # failed would be a card with a missing cast until its next walk.
+            conn.execute("SAVEPOINT scene_upsert")
             try:
                 if _upsert_scene(
                     conn,
@@ -403,7 +408,11 @@ def upsert(conn, payload, _plugin_dir=None, stash=None):
                     known += 1
                 upserted += 1
             except Exception as exc:  # one bad row must not lose the page
+                conn.execute("ROLLBACK TO scene_upsert")
+                conn.execute("RELEASE scene_upsert")
                 errors.append("scene {}: {}".format(index, exc))
+            else:
+                conn.execute("RELEASE scene_upsert")
     if len(scenes) > MAX_PAGE_SCENES:
         errors.append("page truncated to {} scenes".format(MAX_PAGE_SCENES))
     # Query-planner statistics follow the writes instead of a settings button:
@@ -564,19 +573,10 @@ def _where(payload):
     if isinstance(since, str) and since:
         clauses.append("s.release_date >= ?")
         params.append(since)
-    until = payload.get("until")
-    if isinstance(until, str) and until:
-        clauses.append(
-            "(s.release_date IS NULL OR s.release_date = ''"
-            " OR s.release_date <= ?)"
-        )
-        params.append(until)
     # The release window and the scene state are criteria: the lists send
     # them as such, and the performer aggregation hands the same sets as
     # explicit lists. A complete set (or none) is no filter at all; a row
     # without a date counts as upcoming.
-    from . import criteria as criteria_filter
-
     criteria_payload = payload.get("criteria")
     criteria_payload = (
         criteria_payload if isinstance(criteria_payload, dict) else {}
@@ -623,8 +623,9 @@ _SELECT = (
     " s.production_date, s.director,"
     " s.images_json, s.urls_json, s.tags_json,"
     " s.shots_status,"
-    " COALESCE(f.rel_path, ''), COALESCE(bs.image, ''),"
-    " COALESCE(fs.rel_path, '')"
+    " COALESCE(f.rel_path, '') AS cover_local,"
+    " COALESCE(bs.image, '') AS studio_image,"
+    " COALESCE(fs.rel_path, '') AS studio_image_local"
     " FROM scenes s"
     " LEFT JOIN image_files f ON f.source_url = s.cover_url"
     " LEFT JOIN box_studios bs ON bs.endpoint = s.endpoint"
@@ -648,40 +649,40 @@ _SELECT_PERFORMERS = (
 def _tags(row):
     return [
         tag if isinstance(tag, dict) else {"id": "", "name": str(tag)}
-        for tag in json.loads(row[13] or "[]")
+        for tag in json.loads(row["tags_json"] or "[]")
     ]
 
 
 def _cover_local(row):
-    return (row[15] if len(row) > 15 else "") or ""
+    return row["cover_local"] or ""
 
 
 def _studio(row):
     return {
-        "id": row[6] or "",
-        "name": row[7] or "",
-        "image": (row[16] if len(row) > 16 else "") or "",
-        "image_local": (row[17] if len(row) > 17 else "") or "",
+        "id": row["studio_id"] or "",
+        "name": row["studio_name"] or "",
+        "image": row["studio_image"] or "",
+        "image_local": row["studio_image_local"] or "",
     }
 
 
 def _scene_base(row):
     return {
-        "endpoint": row[0],
-        "id": row[1],
-        "key": fields.stash_key(row[0], row[1]),
-        "code": row[2],
-        "title": row[3],
-        "release_date": row[4],
-        "duration": row[5] or 0,
+        "endpoint": row["endpoint"],
+        "id": row["box_scene_id"],
+        "key": fields.stash_key(row["endpoint"], row["box_scene_id"]),
+        "code": row["code"],
+        "title": row["title"],
+        "release_date": row["release_date"],
+        "duration": row["duration"] or 0,
         "studio": _studio(row),
-        "details": row[8],
-        "production_date": row[9] or "",
-        "director": row[10] or "",
-        "images": json.loads(row[11] or "[]"),
-        "urls": fields.url_list(json.loads(row[12] or "[]"), MAX_URLS),
+        "details": row["details"],
+        "production_date": row["production_date"] or "",
+        "director": row["director"] or "",
+        "images": json.loads(row["images_json"] or "[]"),
+        "urls": fields.url_list(json.loads(row["urls_json"] or "[]"), MAX_URLS),
         "tags": _tags(row),
-        "shots_status": row[14] or "",
+        "shots_status": row["shots_status"] or "",
         "cover_local": _cover_local(row),
         "performers": [],
     }
@@ -689,22 +690,22 @@ def _scene_base(row):
 
 def _list_base(row):
     """The card's fields only; the modal reads the rest from catalog.scene."""
-    details = row[8]
+    details = row["details"]
     if not isinstance(details, str):
         details = "" if details is None else str(details)
     return {
-        "endpoint": row[0],
-        "id": row[1],
-        "key": fields.stash_key(row[0], row[1]),
-        "code": row[2],
-        "title": row[3],
-        "release_date": row[4],
-        "duration": row[5] or 0,
+        "endpoint": row["endpoint"],
+        "id": row["box_scene_id"],
+        "key": fields.stash_key(row["endpoint"], row["box_scene_id"]),
+        "code": row["code"],
+        "title": row["title"],
+        "release_date": row["release_date"],
+        "duration": row["duration"] or 0,
         "studio": _studio(row),
         "details": details[:LIST_DETAIL_CHARS],
-        "images": json.loads(row[11] or "[]"),
+        "images": json.loads(row["images_json"] or "[]"),
         "tags": _tags(row),
-        "shots_status": row[14] or "",
+        "shots_status": row["shots_status"] or "",
         "cover_local": _cover_local(row),
         "performers": [],
     }
@@ -769,7 +770,7 @@ def _scene_rows(conn, rows):
         for url in urls:
             url["icon_local"] = local.get(url.get("icon", ""), "")
 
-    _attach_performers(conn, scenes, [row[0] for row in rows])
+    _attach_performers(conn, scenes, [row["endpoint"] for row in rows])
     return scenes
 
 
@@ -815,7 +816,9 @@ def _list_rows(conn, rows):
     scenes = [_list_base(row) for row in rows]
     if scenes:
         _attach_trend(conn, scenes)
-        _attach_performers(conn, scenes, [row[0] for row in rows])
+        _attach_performers(
+            conn, scenes, [row["endpoint"] for row in rows]
+        )
     return scenes
 
 
@@ -942,7 +945,7 @@ def _shuffled_rows(
         + ")",
         args,
     ):
-        found[(row[0], row[1])] = row
+        found[(row["endpoint"], row["box_scene_id"])] = row
     return [found[key] for key in page if key in found]
 
 
@@ -985,8 +988,6 @@ def scenes(conn, payload, plugin_dir=None):
     offset = payload.get("offset", 0)
     if not isinstance(offset, int) or offset < 0:
         offset = 0
-
-    from . import criteria as criteria_filter
 
     requested_states = criteria_filter.decision_states(payload)
     hidden_count = None
@@ -1203,10 +1204,13 @@ def cards_for(conn, pairs, plugin_dir=None):
         )
         params = [value for row in chunk for value in row]
         for row in conn.execute(_SELECT + " WHERE " + conditions, params):
-            found[(row[0], row[1])] = row
+            found[(row["endpoint"], row["box_scene_id"])] = row
     rows = [found[pair] for pair in pairs if pair in found]
     cards = _verify_images(conn, plugin_dir, _list_rows(conn, rows))
-    return {(row[0], row[1]): card for row, card in zip(rows, cards)}
+    return {
+        (row["endpoint"], row["box_scene_id"]): card
+        for row, card in zip(rows, cards)
+    }
 
 
 def performer(conn, payload, _plugin_dir=None):

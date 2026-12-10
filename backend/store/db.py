@@ -49,6 +49,9 @@ def connect(path):
     prefix, so it is opened as a plain filename exactly as before.
     """
     conn = sqlite3.connect(path, timeout=60.0, uri=True)
+    # Rows read by column name: a projection's order stops being part of the
+    # contract, and a caller can add a column without renumbering the rest.
+    conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=30000")
     conn.execute("PRAGMA foreign_keys=ON")

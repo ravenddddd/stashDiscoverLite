@@ -13,6 +13,7 @@ switch travel beside the request (the toolbar and the dialog share their
 state), not in this payload.
 """
 
+import datetime
 import re
 
 
@@ -128,7 +129,10 @@ def _number(value, entry):
         return value in (None, "")
     if modifier == "NOT_NULL":
         return value not in (None, "")
-    number = float(value or 0)
+    try:
+        number = float(value or 0)
+    except (TypeError, ValueError):
+        return True
     try:
         target = float(entry.get("value") or 0)
     except (TypeError, ValueError):
@@ -314,8 +318,6 @@ def _year_of(value):
 
 def _age_of(value):
     """Whole years since the birth date, or 0 without one."""
-    import datetime
-
     text = str(value or "")
     try:
         born = datetime.date.fromisoformat(text[:10])

@@ -230,7 +230,8 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
         (sync_state.get(conn, key) for key in keys), default=None
     )
     last = sync_state.get(conn, sync_state.LAST_PASS_KEY)
-    # The question itself is `sync_state.due`: the scheduler and `Sync` ask it
+    # The question itself is `sync_state.any_due`: the scheduler and `Sync` ask
+    # it
     # too, and one copy keeps the three answers from drifting apart.
     due = sync_state.any_due(conn, interval, now)
     at = last or oldest or 0

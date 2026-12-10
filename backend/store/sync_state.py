@@ -41,21 +41,28 @@ def any_due(conn, interval_ms, now=None, stamp_key=LAST_PASS_KEY):
     `dispatch` for one the scheduler started.
     """
     now = db.now_ms() if now is None else now
-    keys = [
-        row[0]
+    clocks = {
+        row[0]: int(row[1] or 0)
         for row in conn.execute(
-            "SELECT key FROM sync_state WHERE key LIKE 'recent:%'"
+            "SELECT key, at FROM sync_state WHERE key LIKE 'recent:%'"
         )
-    ]
-    if not keys:
+    }
+    if not clocks:
         at = get(conn, stamp_key)
         return at <= 0 or now - at >= interval_ms
-    for key in keys:
-        at = get(conn, key)
+    # One read for the failure clocks too: the loop asks each group and a
+    # per-key query made a pass cost two round trips per group.
+    failures = {
+        row[0]: int(row[1] or 0)
+        for row in conn.execute(
+            "SELECT key, at FROM sync_state WHERE key LIKE 'failed:%'"
+        )
+    }
+    for key, at in clocks.items():
         if at > 0 and now - at < interval_ms:
             continue
-        failure_key = key.replace("recent:", "failed:", 1)
-        if failed(conn, failure_key, FAILURE_BACKOFF_MS, now):
+        failed_at = failures.get(key.replace("recent:", "failed:", 1), 0)
+        if failed_at > 0 and now - failed_at < FAILURE_BACKOFF_MS:
             continue
         return True
     return False
@@ -144,8 +151,3 @@ def prune(conn, keep):
     return removed
 
 
-def state(conn):
-    return {
-        row[0]: row[1]
-        for row in conn.execute("SELECT key, at FROM sync_state ORDER BY key")
-    }

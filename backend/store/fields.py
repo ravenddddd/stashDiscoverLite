@@ -6,8 +6,6 @@ received it decides whether that loses one record or the whole call.
 
 from urllib.parse import urlsplit
 
-from . import db
-
 # Guard rails for a malformed client. The browser already clips its snapshots
 # well below this, and one patch is a handful of ops.
 MAX_VALUE_CHARS = 20000
@@ -46,13 +44,6 @@ def image_url(value, endpoint):
         if parts.scheme and parts.netloc:
             return "{}://{}{}".format(parts.scheme, parts.netloc, text_value)
     return text_value
-
-
-def stamp(op):
-    value = op.get("created_at")
-    if isinstance(value, (int, float)) and value > 0:
-        return int(value)
-    return db.now_ms()
 
 
 def optional_text(value, max_chars=MAX_VALUE_CHARS):

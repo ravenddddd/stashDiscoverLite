@@ -61,10 +61,6 @@ def entity_key(kind, ids):
     return "entity:{}:{}".format(kind, ",".join(values))
 
 
-def per_page():
-    return _PER_PAGE
-
-
 def get(conn, endpoint, stream):
     row = conn.execute(
         "SELECT pages, total, fetched_at, lock_at, head_id,"

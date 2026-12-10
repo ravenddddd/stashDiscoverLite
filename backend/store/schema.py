@@ -1281,15 +1281,13 @@ def _complete(conn):
     return set(_TABLES).issubset(names)
 
 
-def reset(conn, drop_files=False):
+def reset(conn):
     """Drop every table and recreate the current schema (`debug.reset`)."""
     conn.execute("BEGIN IMMEDIATE")
     try:
         _drop_tables(conn)
         _create(conn)
         conn.execute("PRAGMA user_version = {}".format(SCHEMA_VERSION))
-        if drop_files:
-            conn.execute("DELETE FROM image_files")
         conn.commit()
     except Exception:
         conn.rollback()

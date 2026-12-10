@@ -47,7 +47,8 @@ def clause(term):
         "     THEN json_extract(bt.profile_json, '$.aliases')"
         "     ELSE '' END) LIKE ?)))"
     )
-    return sql, [like] * 11
+    # One bind per placeholder; a change to the SQL cannot drift out of sync.
+    return sql, [like] * sql.count("?")
 
 
 def apply(clauses, params, q):

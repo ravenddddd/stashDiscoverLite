@@ -50,11 +50,52 @@ _COLUMNS = (
 )
 
 
+_KEYS = tuple(name.strip() for name in _COLUMNS.split(","))
+
+# The columns a poller or the importer may change; the identity columns
+# (scene_key, provider, source, title, added_at) belong to the push.
+_UPDATABLE = frozenset({
+    "torrent_hash",
+    "torrent_id",
+    "status",
+    "state",
+    "progress",
+    "dlspeed",
+    "eta",
+    "content_path",
+    "save_path",
+    "error",
+    "warnings",
+    "checked_at",
+    "completed_at",
+    "imported_at",
+    "local_id",
+    "profile",
+    "path_from",
+    "path_to",
+    "group_id",
+    "tag_ids",
+    "claim_tag",
+    "external_id",
+    "queue_id",
+    "command_id",
+    "track_upgrades",
+    "upgraded_at",
+    "quality",
+    "indexer",
+    "external_path",
+    "external_size",
+    "import_file",
+    "metadata_at",
+    "generate_at",
+    "scan_job_id",
+})
+
+
 def _row(row):
     if row is None:
         return None
-    keys = [name.strip() for name in _COLUMNS.split(",")]
-    return dict(zip(keys, row))
+    return dict(zip(_KEYS, row))
 
 
 def get(conn, scene_key):
@@ -176,43 +217,7 @@ def update(conn, scene_key, values):
     allowed = {
         key: value
         for key, value in (values or {}).items()
-        if key
-        in (
-            "torrent_hash",
-            "torrent_id",
-            "status",
-            "state",
-            "progress",
-            "dlspeed",
-            "eta",
-            "content_path",
-            "save_path",
-            "error",
-            "warnings",
-            "checked_at",
-            "completed_at",
-            "imported_at",
-            "local_id",
-            "profile",
-            "path_from",
-            "path_to",
-            "group_id",
-            "tag_ids",
-            "claim_tag",
-            "external_id",
-            "queue_id",
-            "command_id",
-            "track_upgrades",
-            "upgraded_at",
-            "quality",
-            "indexer",
-            "external_path",
-            "external_size",
-            "import_file",
-            "metadata_at",
-            "generate_at",
-            "scan_job_id",
-        )
+        if key in _UPDATABLE
     }
     if not allowed:
         return get(conn, scene_key)

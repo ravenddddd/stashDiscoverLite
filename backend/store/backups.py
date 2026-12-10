@@ -44,15 +44,16 @@ def path_for(plugin_dir, token):
 def sweep(plugin_dir, max_age_ms=SWEEP_MS, now_ms=None):
     """Delete snapshots older than `max_age_ms`; returns how many went."""
     now = int(time.time() * 1000) if now_ms is None else now_ms
+    directory = root(plugin_dir)
     try:
-        names = os.listdir(root(plugin_dir))
+        names = os.listdir(directory)
     except OSError:
         return 0
     removed = 0
     for name in names:
         if not (name.startswith(PREFIX) and name.endswith(SUFFIX)):
             continue
-        path = os.path.join(root(plugin_dir), name)
+        path = os.path.join(directory, name)
         try:
             if now - int(os.path.getmtime(path) * 1000) < max_age_ms:
                 continue

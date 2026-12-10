@@ -106,8 +106,8 @@ def _local_urls(conn, payload, plugin_dir, urls, cache, fallback=False):
     # The shot pool takes at most 20 URLs per call; walk the list in windows
     # and ask for each window's size.
     try:
-        for start in range(0, len(sources), 20):
-            chunk = sources[start:start + 20]
+        for start in range(0, len(sources), shot_cache.SHOT_BATCH):
+            chunk = sources[start:start + shot_cache.SHOT_BATCH]
             result = shot_cache.ensure(
                 conn,
                 {
