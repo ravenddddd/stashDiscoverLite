@@ -96,7 +96,8 @@
 /* A source-only tag keeps the native chip and gains a small cloud. Stash's
    global `.fa-icon { margin: 0 .4rem }` would add the same blank space at the
    chip's start, so the icon drops its margin and the gap keeps only the
-   space between icon and text. */
+   space between icon and text. The mark is white, as the fork has always
+   drawn it: it sits on Stash's dark badge. */
 .sdl-tag-source-link {
   display: inline-flex;
   align-items: center;
@@ -106,6 +107,7 @@
 .sdl-tag-source-icon {
   width: 1rem;
   height: 1rem;
+  color: white;
   margin: 0;
 }
 
