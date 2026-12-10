@@ -7,7 +7,7 @@ the box CDN directly. The ledger that decides what to keep is `store/images`.
 
 import os
 
-IMAGE_MAX_BYTES = 4 * 1024 * 1024
+IMAGE_MAX_BYTES = 16 * 1024 * 1024
 IMAGE_TIMEOUT_S = 15
 IMAGE_UA = "stashDiscoverLite"
 IMAGE_EXT = {
@@ -55,8 +55,8 @@ def _image_headers(extra=None):
 def image_fetch(url, headers=None, max_bytes=IMAGE_MAX_BYTES):
     """Download one image; kept separate so tests can replace it.
 
-    The shot pool passes a larger cap: a full-size still is often well over
-    the 4 MiB the cover/performer cache accepts.
+    The shot pool passes its own cap; a full-size still and a cover are
+    allowed 16 MiB each, so the two pools agree on what one file may cost.
     """
     # The catalog imports this module for its path helpers; urllib (and the
     # http/email stack behind it) is not paid for unless an image is fetched.

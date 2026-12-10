@@ -14,8 +14,8 @@ from .pool import Pool
 SHOT_BATCH = 20
 DEFAULT_CACHE_MB = 512
 ERROR_TTL_MS = 3600 * 1000
-# A full-size still (Kink's gallery PNGs, say) is routinely over the 4 MiB
-# the cover cache accepts.
+# A full-size still (Kink's gallery PNGs, say) can be large; the cap matches
+# the cover cache's own.
 SHOT_MAX_BYTES = 16 * 1024 * 1024
 
 

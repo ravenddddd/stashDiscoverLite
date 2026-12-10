@@ -817,3 +817,44 @@ class MediaCacheTest(unittest.TestCase):
         self.assertEqual(
             result["trailers"]["budget_bytes"], 128 * 1024 * 1024
         )
+
+
+class ImageFetchLimitTest(unittest.TestCase):
+    """One cover, performer portrait or studio logo at a time."""
+
+    class Response:
+        def __init__(self, data):
+            self.data = data
+            self.headers = {"Content-Type": "image/jpeg"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self, size):
+            return self.data[:size]
+
+    def test_the_cap_is_sixteen_mib(self):
+        self.assertEqual(image_service.IMAGE_MAX_BYTES, 16 * 1024 * 1024)
+
+    def test_the_default_accepts_five_mib(self):
+        data = b"x" * (5 * 1024 * 1024)
+        with mock.patch.object(
+            urllib.request, "urlopen", return_value=self.Response(data)
+        ):
+            got, content_type, ext = image_service.image_fetch(
+                "https://img.test/a.jpg"
+            )
+        self.assertEqual(len(got), len(data))
+        self.assertEqual(content_type, "image/jpeg")
+        self.assertEqual(ext, "jpg")
+
+    def test_a_file_over_the_cap_is_refused(self):
+        data = b"x" * (16 * 1024 * 1024 + 1)
+        with mock.patch.object(
+            urllib.request, "urlopen", return_value=self.Response(data)
+        ):
+            with self.assertRaises(ValueError):
+                image_service.image_fetch("https://img.test/big.jpg")
