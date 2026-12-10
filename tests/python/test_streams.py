@@ -1641,7 +1641,9 @@ class StreamTest(unittest.TestCase):
 
         self.assertTrue(result["ok"])
         self.assertEqual([call[1] for call in source.calls], [1, 2, 3])
-        self.assertEqual(result["pages"], 2)
+        # One request per page read: three requests, two of them carrying new
+        # rows (the last only proved the walk met the stored list).
+        self.assertEqual(result["pages"], 3)
         self.assertEqual(result["added"], 150)
         self.assertEqual(result["rows"], 450)
         self.assertEqual(result["total"], 450)

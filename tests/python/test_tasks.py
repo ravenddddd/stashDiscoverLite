@@ -1057,6 +1057,36 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(state["baseline_at"], "2026-01-01T00:00:00+00:00")
         self.assertEqual(state["watermark"], "2026-01-01T00:00:00+00:00")
 
+    def test_a_quiet_pass_counts_its_one_request(self):
+        # Nothing changed since the last pass: the delta check still asked the
+        # source once, and the summary says so instead of "0 requests".
+        from backend.store import sync_summary
+
+        subs = [
+            {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}
+        ]
+        self.run_task(tasks.sync, subscriptions=subs, pages=[page("s1")])
+        self.calls = []
+
+        result = self.run_task(
+            tasks.sync,
+            subscriptions=subs,
+            pages=[page("s1")],
+            ctx=FakeContext(FakeStash(), {"scope": ""}, {"force": True}),
+        )
+
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(result["groups"], 1)
+        self.assertEqual(result["pages"], 1)
+        self.assertEqual(result["upserted"], 0)
+        conn = self.connect()
+        try:
+            summary = sync_summary.read(conn)
+        finally:
+            conn.close()
+        self.assertEqual(summary["pages"], 1)
+        self.assertEqual(summary["rows"], 0)
+
     def test_sync_then_follows_changes_by_update_time(self):
         subscriptions = [
             {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}

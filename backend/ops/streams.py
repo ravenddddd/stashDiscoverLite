@@ -293,10 +293,12 @@ def delta_pages(conn, box, endpoint, kind, target_ids, watermark,
     that is how a complete stream from before the watermark existed starts
     incrementing without a full re-walk.
 
-    Returns `(pages, watermark, rows_written, top, total)`. `top` is page
-    one's newest update (what a baseline records); `watermark` is the value
-    the caller should store — page one's `top` when the round read anything
-    new, otherwise the one it was given.
+    Returns `(pages, watermark, rows_written, top, total)`. `pages` counts
+    the pages *requested* — a quiet round is one request with no writes, and
+    the caller's summary reports requests. `top` is page one's newest update
+    (what a baseline records); `watermark` is the value the caller should
+    store — page one's `top` when the round read anything new, otherwise the
+    one it was given.
     """
     floor = source_time(watermark) if watermark else None
     pages = 0
@@ -317,6 +319,9 @@ def delta_pages(conn, box, endpoint, kind, target_ids, watermark,
                 sort="UPDATED_AT",
             ),
         )
+        # The request happened even when the page holds nothing new: the
+        # summary counts requests, and a quiet round is one of them.
+        pages = page
         scenes = result.get("scenes") or []
         rows = queries.catalog_rows(result)
         total = int(result.get("count") or 0) or total
@@ -328,7 +333,6 @@ def delta_pages(conn, box, endpoint, kind, target_ids, watermark,
                     conn, {"endpoint": endpoint, "scenes": rows}, plugin_dir
                 )
                 written += len(rows)
-                pages = 1
             break
         if not rows:
             break
@@ -348,7 +352,6 @@ def delta_pages(conn, box, endpoint, kind, target_ids, watermark,
             conn, {"endpoint": endpoint, "scenes": rows}, plugin_dir
         )
         written += len(rows)
-        pages = page
         if len(scenes) < PAGE:
             break
     newest = source_time(top) if top else None
