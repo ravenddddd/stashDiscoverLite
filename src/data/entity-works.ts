@@ -16,8 +16,13 @@ import {
 import { performerScenes } from "@/api/performers";
 import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/data/source-rows";
-import type { CatalogListRow, SceneState } from "@/data/catalog-rows";
+import type {
+  CatalogListRow,
+  OwnedStatus,
+  SceneState,
+} from "@/data/catalog-rows";
 import { catalogRowToScene } from "@/data/catalog-scene";
+import { uniqueIds } from "@/lib/lists";
 
 /** One box scene, the source it came from, and the images the card shows. */
 export interface EntityWorkItem {
@@ -52,7 +57,7 @@ export interface EntityWorksPage {
   ended: boolean;
   fetchedAt: number;
   /** Whether the ownership mirror could be read on this pass, and its count. */
-  owned: { ok: boolean; detail: string; ownedCount: number } | null;
+  owned: OwnedStatus | null;
 }
 
 /** The stream name for one entity's filmography (all its ids, sorted). */
@@ -60,10 +65,7 @@ export function entityStream(
   entityType: "performer" | "studio" | "tag",
   stashIds: readonly string[]
 ): string {
-  const ids = [
-    ...new Set(stashIds.map((id) => String(id ?? "").trim()).filter(Boolean)),
-  ].sort();
-  return `entity:${entityType}:${ids.join(",")}`;
+  return `entity:${entityType}:${uniqueIds(stashIds, { sorted: true }).join(",")}`;
 }
 
 function rowToItem(row: CatalogListRow, box: StashBox): EntityWorkItem {
@@ -82,7 +84,7 @@ function rowToItem(row: CatalogListRow, box: StashBox): EntityWorkItem {
 }
 
 /** The window and the rows every entity page read shares. */
-export interface EntityWorksInput {
+interface EntityWorksInput {
   box: StashBox;
   entityType: "performer" | "studio" | "tag";
   /** Every source id this entity is known by on the box. */
@@ -110,16 +112,14 @@ function idFilter(
   entityType: EntityWorksInput["entityType"],
   stashIds: readonly string[]
 ): Record<string, string[]> {
-  const ids = [
-    ...new Set(stashIds.map((id) => String(id ?? "").trim()).filter(Boolean)),
-  ];
+  const ids = uniqueIds(stashIds);
   if (entityType === "studio") return { studio_ids: ids };
   if (entityType === "tag") return { tag_ids: ids };
   return { performer_ids: ids };
 }
 
 /** The tab's read: the source's filmography, walked and stored on demand. */
-export async function loadEntityWorksPage(
+export async function loadStreamWorksPage(
   input: EntityWorksInput
 ): Promise<EntityWorksPage> {
   const result = await catalogStream({

@@ -8,14 +8,14 @@
  */
 import {
   loadCoStarsPage,
-  loadEntityWorksPage,
+  loadStreamWorksPage,
   loadStoredWorksPage,
   type EntityWorksPage,
 } from "./entity-works";
 import type { StashBox } from "./source-rows";
 
 /** What every scene source needs to answer one page. */
-export interface SceneWindowBase {
+interface SceneWindowBase {
   box: StashBox;
   entityType: "performer" | "studio" | "tag";
   /** Every source id the entity is known by. */
@@ -29,7 +29,7 @@ export interface SceneWindowBase {
   includeOwned?: boolean;
 }
 
-export interface SceneWindowHost extends SceneWindowBase {
+interface SceneWindowHost extends SceneWindowBase {
   /** Read the performer's missing scenes shared with a followed performer. */
   coStarred?: boolean;
   /** The subscription window's cutoff (the works read only). */
@@ -37,7 +37,7 @@ export interface SceneWindowHost extends SceneWindowBase {
 }
 
 /** Per-call flags a source may honour; the stored source ignores them. */
-export interface SceneWindowRead {
+interface SceneWindowRead {
   /** Answer from the rows on hand, without making the store fresh. */
   quick?: boolean;
 }
@@ -51,6 +51,23 @@ export interface SceneWindowSource<Page = EntityWorksPage> {
   read(page: number, options?: SceneWindowRead): Promise<Page>;
 }
 
+/** The one page every source reads: the host's window and order. */
+function pageInput(host: SceneWindowBase, page: number) {
+  return {
+    box: host.box,
+    entityType: host.entityType,
+    stashIds: host.stashIds.filter(Boolean),
+    offset: Math.max(0, (page - 1) * host.perPage),
+    limit: host.perPage,
+    sort: host.sort,
+    direction: host.direction,
+    seed: host.seed,
+    q: host.q,
+    criteria: host.criteria,
+    includeOwned: host.includeOwned,
+  };
+}
+
 /**
  * The stored source: the works read or the co-star read, chosen by the host.
  *
@@ -61,22 +78,9 @@ export interface SceneWindowSource<Page = EntityWorksPage> {
 export function storedSceneWindow(host: SceneWindowHost): SceneWindowSource {
   return {
     read(page: number): Promise<EntityWorksPage> {
-      const ids = host.stashIds.filter(Boolean);
-      const input = {
-        box: host.box,
-        entityType: host.entityType,
-        stashIds: host.coStarred ? ids.slice(0, 1) : ids,
-        offset: Math.max(0, (page - 1) * host.perPage),
-        limit: host.perPage,
-        sort: host.sort,
-        direction: host.direction,
-        seed: host.seed,
-        q: host.q,
-        criteria: host.criteria,
-        includeOwned: host.includeOwned,
-      };
+      const input = pageInput(host, page);
       return host.coStarred
-        ? loadCoStarsPage(input)
+        ? loadCoStarsPage({ ...input, stashIds: input.stashIds.slice(0, 1) })
         : loadStoredWorksPage({ ...input, since: host.since ?? undefined });
     },
   };
@@ -90,19 +94,9 @@ export function storedSceneWindow(host: SceneWindowHost): SceneWindowSource {
 export function streamSceneWindow(host: SceneWindowBase): SceneWindowSource {
   return {
     read(page: number, options?: SceneWindowRead): Promise<EntityWorksPage> {
-      return loadEntityWorksPage({
-        box: host.box,
-        entityType: host.entityType,
-        stashIds: host.stashIds.filter(Boolean),
-        offset: Math.max(0, (page - 1) * host.perPage),
-        limit: host.perPage,
-        sort: host.sort,
-        direction: host.direction,
-        seed: host.seed,
-        q: host.q,
-        criteria: host.criteria,
+      return loadStreamWorksPage({
+        ...pageInput(host, page),
         quick: options?.quick === true,
-        includeOwned: host.includeOwned,
       });
     },
   };

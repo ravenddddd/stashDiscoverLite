@@ -20,7 +20,7 @@ import {
 } from "@/data/window-pager";
 
 /** A read's window: the three numbers, plus what the read learned about the list. */
-export interface PagedWindow extends WindowNumbers {
+interface PagedWindow extends WindowNumbers {
   /** The stored rows cover the source's whole list. */
   whole?: boolean;
   /** The source itself said there are no more rows. */

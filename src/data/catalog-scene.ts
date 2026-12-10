@@ -10,6 +10,32 @@ import type { BoxScene } from "@/api/box-types";
 import { noteImage } from "@/lib/image-cache";
 import type { CatalogListRow, CatalogSceneRow } from "@/data/catalog-rows";
 
+/** One box performer as the card's nested shape; `detail` adds its page fields. */
+function performerToScene(
+  performer:
+    | CatalogListRow["performers"][number]
+    | CatalogSceneRow["performers"][number],
+  detail: boolean
+): BoxScene["performers"][number] {
+  const extra =
+    detail && "gender" in performer
+      ? {
+          gender: performer.gender,
+          birth_date: performer.birth_date,
+          country: performer.country,
+        }
+      : {};
+  return {
+    as: "",
+    performer: {
+      id: performer.id,
+      name: performer.name,
+      ...extra,
+      images: performer.image ? [{ url: performer.image }] : [],
+    },
+  };
+}
+
 export function catalogRowToScene(row: CatalogListRow): BoxScene {
   // Seed the local-image map: the server already knows which file backs the
   // cover and each performer photo, so the first paint needs no op.
@@ -34,14 +60,9 @@ export function catalogRowToScene(row: CatalogListRow): BoxScene {
           image_local: row.studio.image_local ?? "",
         }
       : null,
-    performers: (row.performers ?? []).map((performer) => ({
-      as: "",
-      performer: {
-        id: performer.id,
-        name: performer.name,
-        images: performer.image ? [{ url: performer.image }] : [],
-      },
-    })),
+    performers: (row.performers ?? []).map((performer) =>
+      performerToScene(performer, false)
+    ),
     tags: (row.tags ?? []).map((tag) => ({ id: tag.id, name: tag.name })),
     images: (row.images ?? []).map((url) => ({ url })),
   };
@@ -76,16 +97,8 @@ export function catalogDetailToScene(row: CatalogSceneRow): BoxScene {
         icon_local: url.icon_local ?? "",
       },
     })),
-    performers: (row.performers ?? []).map((performer) => ({
-      as: "",
-      performer: {
-        id: performer.id,
-        name: performer.name,
-        gender: performer.gender,
-        birth_date: performer.birth_date,
-        country: performer.country,
-        images: performer.image ? [{ url: performer.image }] : [],
-      },
-    })),
+    performers: (row.performers ?? []).map((performer) =>
+      performerToScene(performer, true)
+    ),
   };
 }

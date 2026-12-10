@@ -6,7 +6,7 @@ vi.mock("../../src/api/catalog", () => ({
 }));
 
 import { catalogStream } from "@/api/catalog";
-import { loadEntityWorksPage } from "@/data/entity-works";
+import { loadStreamWorksPage } from "@/data/entity-works";
 import { catalogDetailToScene, catalogRowToScene } from "@/data/catalog-scene";
 import type { CatalogListRow, CatalogSceneRow } from "@/data/catalog-rows";
 
@@ -107,7 +107,7 @@ describe("catalogDetailToScene", () => {
   });
 });
 
-describe("loadEntityWorksPage", () => {
+describe("loadStreamWorksPage", () => {
   it("asks for the entity stream with the ownership and ignore filters", async () => {
     mockStream.mockResolvedValue({
       endpoint: BOX.endpoint,
@@ -123,7 +123,7 @@ describe("loadEntityWorksPage", () => {
         ended: false,
       },
     });
-    const page = await loadEntityWorksPage({
+    const page = await loadStreamWorksPage({
       box: BOX,
       entityType: "performer",
       stashIds: ["p1"],
@@ -153,7 +153,7 @@ describe("loadEntityWorksPage", () => {
       fetched_at: 1,
       refreshed: false,
     });
-    await loadEntityWorksPage({
+    await loadStreamWorksPage({
       box: BOX,
       entityType: "performer",
       stashIds: ["p1"],
@@ -175,7 +175,7 @@ describe("loadEntityWorksPage", () => {
       fetched_at: 0,
       refreshed: false,
     });
-    await loadEntityWorksPage({
+    await loadStreamWorksPage({
       box: BOX,
       entityType: "tag",
       stashIds: ["t2", "t1"],
@@ -199,7 +199,7 @@ describe("loadEntityWorksPage", () => {
       fetched_at: 0,
       refreshed: false,
     });
-    await loadEntityWorksPage({
+    await loadStreamWorksPage({
       box: BOX,
       entityType: "performer",
       stashIds: ["p1"],
@@ -235,7 +235,7 @@ describe("loadEntityWorksPage", () => {
       fetched_at: 0,
       refreshed: false,
     });
-    await loadEntityWorksPage({
+    await loadStreamWorksPage({
       box: BOX,
       entityType: "performer",
       stashIds: ["p1"],
@@ -263,7 +263,7 @@ describe("loadEntityWorksPage", () => {
       fetched_at: 0,
       refreshed: false,
     });
-    await loadEntityWorksPage({
+    await loadStreamWorksPage({
       box: BOX,
       entityType: "studio",
       stashIds: ["st1"],

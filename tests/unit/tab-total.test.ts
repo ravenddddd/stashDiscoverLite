@@ -9,9 +9,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const loadEntityWorksPage = vi.hoisted(() => vi.fn());
+const loadStreamWorksPage = vi.hoisted(() => vi.fn());
 vi.mock("@/data/entity-works", () => ({
-  loadEntityWorksPage,
+  loadStreamWorksPage,
   entityStream: () => "entity:test",
 }));
 
@@ -73,7 +73,7 @@ beforeEach(() => {
 
 describe("missingTotal", () => {
   it("draws the read's window", async () => {
-    loadEntityWorksPage.mockResolvedValue(
+    loadStreamWorksPage.mockResolvedValue(
       pageOf([{ scene: { id: "s1" } }], {}, { matched: 30, reach: 210 })
     );
     await tabPages.restart();
@@ -92,7 +92,7 @@ describe("missingTotal", () => {
 
 describe("the page machine's window", () => {
   it("stores the window a page read answered", async () => {
-    loadEntityWorksPage.mockResolvedValue(
+    loadStreamWorksPage.mockResolvedValue(
       pageOf(
         [{ scene: { id: "s1" } }],
         {},
@@ -105,11 +105,11 @@ describe("the page machine's window", () => {
   });
 
   it("does not let a quick paint replace a window", async () => {
-    loadEntityWorksPage.mockResolvedValue(
+    loadStreamWorksPage.mockResolvedValue(
       pageOf([{ scene: { id: "s1" } }], {}, { reach: 800 })
     );
     await tabPages.restart();
-    loadEntityWorksPage.mockResolvedValue(
+    loadStreamWorksPage.mockResolvedValue(
       pageOf([{ scene: { id: "s1" } }], {}, { reach: 10, whole: false })
     );
 
@@ -119,7 +119,7 @@ describe("the page machine's window", () => {
   });
 
   it("seeds the window from a quick paint when there is none yet", async () => {
-    loadEntityWorksPage.mockResolvedValue(
+    loadStreamWorksPage.mockResolvedValue(
       pageOf([{ scene: { id: "s1" } }], {}, { reach: 10, whole: false })
     );
 
@@ -129,7 +129,7 @@ describe("the page machine's window", () => {
   });
 
   it("keeps a failed owned count for the index, not the reach", async () => {
-    loadEntityWorksPage.mockResolvedValue(
+    loadStreamWorksPage.mockResolvedValue(
       pageOf([{ scene: { id: "s1" } }], {
         owned: { ok: false, detail: "no path", ownedCount: 0 },
       })
@@ -142,7 +142,7 @@ describe("the page machine's window", () => {
 
 describe("a page read past the end", () => {
   it("jumps straight to the last page with rows", async () => {
-    loadEntityWorksPage.mockImplementation(
+    loadStreamWorksPage.mockImplementation(
       async ({ offset }: { offset: number }) => {
         if (offset === 0) {
           return pageOf([{ scene: { id: "s0" } }], {}, { reach: 1200 });
@@ -157,39 +157,39 @@ describe("a page read past the end", () => {
       }
     );
     await tabPages.restart();
-    loadEntityWorksPage.mockClear();
+    loadStreamWorksPage.mockClear();
 
     await tabPages.turnTo(28);
 
-    expect(loadEntityWorksPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
+    expect(loadStreamWorksPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
       1080, 560,
     ]);
     expect(sessionState.cachedMissing).toHaveLength(1);
   });
 
   it("does not jump when an empty page was only filtered away", async () => {
-    loadEntityWorksPage.mockImplementation(
+    loadStreamWorksPage.mockImplementation(
       async ({ offset }: { offset: number }) =>
         offset > 0
           ? pageOf([], { count: 24, ended: false }, { reach: 24 })
           : pageOf([{ scene: { id: "s0" } }], {}, { reach: 80 })
     );
     await tabPages.restart();
-    loadEntityWorksPage.mockClear();
+    loadStreamWorksPage.mockClear();
 
     await tabPages.turnTo(2);
 
-    expect(loadEntityWorksPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
+    expect(loadStreamWorksPage.mock.calls.map(([arg]) => arg.offset)).toEqual([
       40,
     ]);
   });
 
   it("keeps a full page's rows when the page has them", async () => {
-    loadEntityWorksPage.mockResolvedValue(
+    loadStreamWorksPage.mockResolvedValue(
       pageOf([{ scene: { id: "s41" } }], {}, { reach: 800 })
     );
     await tabPages.restart();
-    loadEntityWorksPage.mockClear();
+    loadStreamWorksPage.mockClear();
 
     await tabPages.turnTo(2);
 

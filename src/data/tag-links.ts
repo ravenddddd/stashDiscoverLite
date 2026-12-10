@@ -6,8 +6,7 @@
  * card's tags are one query and the cards that mount together share it.
  * Matches and misses are cached for the page.
  */
-import { callGQL } from "@/api/stash";
-import { createLinkLookup } from "./link-queue";
+import { createStashLinkLookup, stashIdsFilter } from "./link-queue";
 import { STATE_FIELD, stateOf, type EntityState } from "./state-field";
 
 export interface LocalTag {
@@ -28,9 +27,7 @@ interface LocalTagRow {
 }
 
 function queryFor(endpoint: string, boxIds: string[]): string {
-  const filter =
-    `{stash_ids_endpoint:{endpoint:${JSON.stringify(endpoint)},` +
-    `stash_ids:${JSON.stringify(boxIds)},modifier:EQUALS}}`;
+  const filter = stashIdsFilter(endpoint, boxIds);
   return (
     `query{findTags(tag_filter:${filter},filter:{per_page:-1})` +
     `{tags{id name custom_fields stash_ids{endpoint stash_id}}}}`
@@ -45,34 +42,11 @@ function localOf(row: LocalTagRow): LocalTag {
   };
 }
 
-const links = createLinkLookup<LocalTag>(async (endpoint, boxIds) => {
-  const data = await callGQL<{
-    findTags?: { tags?: LocalTagRow[] } | null;
-  }>(queryFor(endpoint, boxIds));
-  const wanted = new Map(
-    boxIds.map((boxId) => [boxId.trim().toLowerCase(), boxId])
-  );
-  const endpointKey = endpoint.trim().toLowerCase();
-  const out = new Map<string, LocalTag>();
-  for (const row of data?.findTags?.tags ?? []) {
-    const local = localOf(row);
-    for (const link of row.stash_ids ?? []) {
-      if (
-        String(link.endpoint ?? "")
-          .trim()
-          .toLowerCase() !== endpointKey
-      ) {
-        continue;
-      }
-      const boxId = wanted.get(
-        String(link.stash_id ?? "")
-          .trim()
-          .toLowerCase()
-      );
-      if (boxId) out.set(boxId, local);
-    }
-  }
-  return out;
+const links = createStashLinkLookup<LocalTagRow, LocalTag>({
+  query: queryFor,
+  field: "findTags",
+  list: "tags",
+  localOf,
 });
 
 /**

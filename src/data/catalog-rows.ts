@@ -1,13 +1,14 @@
 /**
- * A stash-box page reduced to the shape the catalog stores.
+ * The stored scene rows: one flat row per scene, as the catalog keeps it.
  *
- * The box returns nested objects, performers wrapped in `as`, and full image
- * lists; the catalog keeps one flat row per scene. The row carries everything
- * the dialog shows — director, production date, performer gender and URL site
- * names included — so opening a scene never needs a second box request.
+ * The box answers nested objects (performers wrapped in `as`, full image
+ * lists); `catalog-scene` turns a row back into that shape for the card and
+ * the dialog. The row carries everything the dialog shows — director,
+ * production date, performer gender and URL site names included — so opening
+ * a scene never needs a second box request.
  */
 
-export interface CatalogPerformerRef {
+interface CatalogPerformerRef {
   id: string;
   name: string;
   image: string;
@@ -18,7 +19,7 @@ export interface CatalogPerformerRef {
   image_local?: string;
 }
 
-export interface CatalogSceneUrl {
+interface CatalogSceneUrl {
   url: string;
   site: string;
   /** The box's site icon; cached like any other image. */
@@ -30,7 +31,7 @@ export interface CatalogSceneUrl {
   icon_local?: string;
 }
 
-export interface CatalogTagRef {
+interface CatalogTagRef {
   id: string;
   name: string;
 }
@@ -40,7 +41,7 @@ export interface CatalogTagRef {
  * the synopsis clipped and the dialog-only fields left out. Opening a scene
  * reads the full row through `catalog.scene`.
  */
-export interface CatalogListPerformer {
+interface CatalogListPerformer {
   id: string;
   name: string;
   image: string;
@@ -50,6 +51,16 @@ export interface CatalogListPerformer {
   country?: string;
   /** The cached file, written by `image.ensure`; empty until then. */
   image_local?: string;
+}
+
+/**
+ * What a read learned about the library's ownership: whether the mirror
+ * could be refreshed, its own words, and the entity's owned count.
+ */
+export interface OwnedStatus {
+  ok: boolean;
+  detail: string;
+  ownedCount: number;
 }
 
 /** owned | ignored | wanted | none (doc/architecture.md §4). */

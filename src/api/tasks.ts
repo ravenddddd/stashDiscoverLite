@@ -8,6 +8,7 @@
 import { PLUGIN_ID } from "@/constants";
 import { storeOp } from "./plugin-op";
 import { callGQL } from "./stash";
+import { uniqueIds } from "@/lib/lists";
 
 export interface SyncStatus {
   /** The subscription feed is older than its window. */
@@ -104,8 +105,6 @@ export function scanScope(
   entityType: "performer" | "studio" | "tag",
   stashIds: readonly string[]
 ): string {
-  const ids = [
-    ...new Set(stashIds.map((id) => String(id ?? "").trim()).filter(Boolean)),
-  ].sort();
+  const ids = uniqueIds(stashIds, { sorted: true });
   return `entity:${endpoint}|${entityType}|${ids.join(",")}`;
 }

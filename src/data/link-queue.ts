@@ -13,6 +13,8 @@
  * shared rather than repeated.
  */
 
+import { callGQL } from "@/api/stash";
+
 interface Pending<T> {
   endpoint: string;
   boxId: string;
@@ -20,7 +22,7 @@ interface Pending<T> {
   resolvers: Array<(value: T | null) => void>;
 }
 
-export interface LinkLookup<T> {
+interface LinkLookup<T> {
   /** The matching local records, keyed by box id; misses are absent. */
   lookup(endpoint: string, boxIds: string[]): Promise<Map<string, T>>;
   /** Forget one answer: an import makes an earlier miss wrong. */
@@ -144,4 +146,79 @@ export function createLinkLookup<T>(
   }
 
   return { lookup, forget, reset };
+}
+
+/** The filter every stash-id lookup sends: one endpoint and the ids to match. */
+export function stashIdsFilter(endpoint: string, boxIds: string[]): string {
+  return (
+    `{stash_ids_endpoint:{endpoint:${JSON.stringify(endpoint)},` +
+    `stash_ids:${JSON.stringify(boxIds)},modifier:EQUALS}}`
+  );
+}
+
+/** The link fields a local row carries, however the entity spells the rest. */
+interface StashLinkRow {
+  stash_ids?: Array<{
+    endpoint?: string | null;
+    stash_id?: string | null;
+  }> | null;
+}
+
+/** Rows keyed by the box id the caller asked with, matching case-insensitively. */
+function matchLinks<Row extends StashLinkRow, Local>(
+  rows: readonly Row[],
+  endpoint: string,
+  boxIds: readonly string[],
+  localOf: (row: Row) => Local
+): Map<string, Local> {
+  const wanted = new Map(
+    boxIds.map((boxId) => [boxId.trim().toLowerCase(), boxId])
+  );
+  const endpointKey = endpoint.trim().toLowerCase();
+  const out = new Map<string, Local>();
+  for (const row of rows) {
+    const local = localOf(row);
+    for (const link of row.stash_ids ?? []) {
+      if (
+        String(link.endpoint ?? "")
+          .trim()
+          .toLowerCase() !== endpointKey
+      ) {
+        continue;
+      }
+      const boxId = wanted.get(
+        String(link.stash_id ?? "")
+          .trim()
+          .toLowerCase()
+      );
+      if (boxId) out.set(boxId, local);
+    }
+  }
+  return out;
+}
+
+/**
+ * One entity kind's stash-id lookups: the query and its row fields, plugged
+ * into the queue above.
+ *
+ * `field`/`list` name where the answer nests its rows (`findPerformers` →
+ * `performers`); `localOf` maps a row to the local record the cards read.
+ */
+export function createStashLinkLookup<
+  Row extends StashLinkRow,
+  Local,
+>(options: {
+  query(endpoint: string, boxIds: string[]): string;
+  field: string;
+  list: string;
+  localOf(row: Row): Local;
+  chunkSize?: number;
+}): LinkLookup<Local> {
+  return createLinkLookup<Local>(async (endpoint, boxIds) => {
+    const data = await callGQL<
+      Record<string, Record<string, Row[]> | null | undefined>
+    >(options.query(endpoint, boxIds));
+    const rows = data?.[options.field]?.[options.list] ?? [];
+    return matchLinks(rows, endpoint, boxIds, options.localOf);
+  }, options.chunkSize);
 }

@@ -8,8 +8,7 @@
  * cards that mount together into one more. Matches and misses are cached for
  * the page.
  */
-import { callGQL } from "@/api/stash";
-import { createLinkLookup } from "./link-queue";
+import { createStashLinkLookup, stashIdsFilter } from "./link-queue";
 import { STATE_FIELD, stateOf, type EntityState } from "./state-field";
 
 export interface LocalPerformer {
@@ -39,9 +38,7 @@ interface LocalPerformerRow {
 }
 
 function queryFor(endpoint: string, boxIds: string[]): string {
-  const filter =
-    `{stash_ids_endpoint:{endpoint:${JSON.stringify(endpoint)},` +
-    `stash_ids:${JSON.stringify(boxIds)},modifier:EQUALS}}`;
+  const filter = stashIdsFilter(endpoint, boxIds);
   return (
     `query{findPerformers(performer_filter:${filter},` +
     `filter:{per_page:-1}){performers{id name gender birthdate country ` +
@@ -61,36 +58,11 @@ function localOf(row: LocalPerformerRow): LocalPerformer {
   };
 }
 
-const links = createLinkLookup<LocalPerformer>(async (endpoint, boxIds) => {
-  const data = await callGQL<{
-    findPerformers?: { performers?: LocalPerformerRow[] } | null;
-  }>(queryFor(endpoint, boxIds));
-  // The answer is keyed by the spelling the caller asked with; the local
-  // record may carry the same link in another case.
-  const wanted = new Map(
-    boxIds.map((boxId) => [boxId.trim().toLowerCase(), boxId])
-  );
-  const endpointKey = endpoint.trim().toLowerCase();
-  const out = new Map<string, LocalPerformer>();
-  for (const row of data?.findPerformers?.performers ?? []) {
-    const local = localOf(row);
-    for (const link of row.stash_ids ?? []) {
-      if (
-        String(link.endpoint ?? "")
-          .trim()
-          .toLowerCase() !== endpointKey
-      ) {
-        continue;
-      }
-      const boxId = wanted.get(
-        String(link.stash_id ?? "")
-          .trim()
-          .toLowerCase()
-      );
-      if (boxId) out.set(boxId, local);
-    }
-  }
-  return out;
+const links = createStashLinkLookup<LocalPerformerRow, LocalPerformer>({
+  query: queryFor,
+  field: "findPerformers",
+  list: "performers",
+  localOf,
 });
 
 /**

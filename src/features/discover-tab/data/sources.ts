@@ -10,6 +10,7 @@ import { prefetchImages } from "@/lib/image-cache";
 import { sortItems } from "@/lib/sort-items";
 import { PagedList, type PagedApply } from "@/data/paged-list";
 import { streamSceneWindow, type SceneWindowSource } from "@/data/scene-window";
+import type { OwnedStatus } from "@/data/catalog-rows";
 import { sortMissingScenes } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
@@ -261,9 +262,7 @@ function applyPagedPage(result: EntityWorksPage, meta: PagedApply): void {
  * as current. A failed read of Stash's database leaves the pager on the rows
  * this read answered and marks the total uncertain (`?`).
  */
-function applyOwned(
-  owned: { ok: boolean; detail: string; ownedCount: number } | null
-): void {
+function applyOwned(owned: OwnedStatus | null): void {
   if (!owned) return;
   // The reach already accounted for the owned count server-side; the tab only
   // keeps whether the count was readable, for the index's `?`.

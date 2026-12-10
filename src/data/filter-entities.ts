@@ -15,7 +15,7 @@ import { catalogEntities } from "@/api/catalog";
 
 export type FilterEntityKind = "performers" | "studios" | "tags";
 
-export interface FilterEntity {
+interface FilterEntity {
   id: string;
   /** The source's own name. */
   name: string;

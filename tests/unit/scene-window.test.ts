@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
   loadCoStarsPage: vi.fn((_input: Record<string, unknown>) =>
     Promise.resolve({ input: _input })
   ),
-  loadEntityWorksPage: vi.fn((_input: Record<string, unknown>) =>
+  loadStreamWorksPage: vi.fn((_input: Record<string, unknown>) =>
     Promise.resolve({ input: _input })
   ),
 }));
@@ -20,8 +20,8 @@ vi.mock("@/data/entity-works", () => ({
     api.loadStoredWorksPage(input),
   loadCoStarsPage: (input: Record<string, unknown>) =>
     api.loadCoStarsPage(input),
-  loadEntityWorksPage: (input: Record<string, unknown>) =>
-    api.loadEntityWorksPage(input),
+  loadStreamWorksPage: (input: Record<string, unknown>) =>
+    api.loadStreamWorksPage(input),
 }));
 
 import { storedSceneWindow, streamSceneWindow } from "@/data/scene-window";
@@ -42,7 +42,7 @@ const HOST = {
 beforeEach(() => {
   api.loadStoredWorksPage.mockClear();
   api.loadCoStarsPage.mockClear();
-  api.loadEntityWorksPage.mockClear();
+  api.loadStreamWorksPage.mockClear();
 });
 
 describe("storedSceneWindow", () => {
@@ -111,7 +111,7 @@ describe("streamSceneWindow", () => {
   it("reads one page of the stream and honours the quick flag", async () => {
     await streamSceneWindow(HOST).read(3, { quick: true });
 
-    expect(api.loadEntityWorksPage).toHaveBeenCalledWith(
+    expect(api.loadStreamWorksPage).toHaveBeenCalledWith(
       expect.objectContaining({
         box: HOST.box,
         entityType: "performer",
@@ -134,7 +134,7 @@ describe("streamSceneWindow", () => {
   it("only marks a read quick when the caller asks", async () => {
     await streamSceneWindow(HOST).read(1);
 
-    expect(api.loadEntityWorksPage).toHaveBeenCalledWith(
+    expect(api.loadStreamWorksPage).toHaveBeenCalledWith(
       expect.objectContaining({ offset: 0, quick: false })
     );
   });
@@ -142,7 +142,7 @@ describe("streamSceneWindow", () => {
   it("drops empty ids from the stream", async () => {
     await streamSceneWindow({ ...HOST, stashIds: ["", "p9"] }).read(1);
 
-    expect(api.loadEntityWorksPage).toHaveBeenCalledWith(
+    expect(api.loadStreamWorksPage).toHaveBeenCalledWith(
       expect.objectContaining({ stashIds: ["p9"] })
     );
   });

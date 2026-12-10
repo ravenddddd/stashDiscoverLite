@@ -21,3 +21,14 @@ export function moveItem<T>(list: readonly T[], from: number, to: number): T[] {
   next.splice(to, 0, moved as T);
   return next;
 }
+
+/** The entries as ids: trimmed, de-duplicated, optionally sorted. */
+export function uniqueIds(
+  ids: readonly unknown[],
+  options: { sorted?: boolean } = {}
+): string[] {
+  const out = [
+    ...new Set(ids.map((id) => String(id ?? "").trim()).filter(Boolean)),
+  ];
+  return options.sorted ? out.sort() : out;
+}

@@ -6,10 +6,9 @@
  * list of ids, so a card's studios are one query and the cards that mount
  * together share it. Matches and misses are cached for the page.
  */
-import { callGQL } from "@/api/stash";
-import { createLinkLookup } from "./link-queue";
+import { createStashLinkLookup, stashIdsFilter } from "./link-queue";
 
-export interface LocalStudio {
+interface LocalStudio {
   id: string;
   name?: string | null;
 }
@@ -24,46 +23,24 @@ interface LocalStudioRow {
 }
 
 function queryFor(endpoint: string, boxIds: string[]): string {
-  const filter =
-    `{stash_ids_endpoint:{endpoint:${JSON.stringify(endpoint)},` +
-    `stash_ids:${JSON.stringify(boxIds)},modifier:EQUALS}}`;
+  const filter = stashIdsFilter(endpoint, boxIds);
   return (
     `query{findStudios(studio_filter:${filter},filter:{per_page:-1})` +
     `{studios{id name stash_ids{endpoint stash_id}}}}`
   );
 }
 
-const links = createLinkLookup<LocalStudio>(async (endpoint, boxIds) => {
-  const data = await callGQL<{
-    findStudios?: { studios?: LocalStudioRow[] } | null;
-  }>(queryFor(endpoint, boxIds));
-  // The answer is keyed by the spelling the caller asked with; the local
-  // record may carry the same link in another case.
-  const wanted = new Map(
-    boxIds.map((boxId) => [boxId.trim().toLowerCase(), boxId])
-  );
-  const endpointKey = endpoint.trim().toLowerCase();
-  const out = new Map<string, LocalStudio>();
-  for (const row of data?.findStudios?.studios ?? []) {
-    const local = { id: String(row.id ?? ""), name: row.name ?? null };
-    for (const link of row.stash_ids ?? []) {
-      if (
-        String(link.endpoint ?? "")
-          .trim()
-          .toLowerCase() !== endpointKey
-      ) {
-        continue;
-      }
-      const boxId = wanted.get(
-        String(link.stash_id ?? "")
-          .trim()
-          .toLowerCase()
-      );
-      if (boxId) out.set(boxId, local);
-    }
-  }
-  return out;
-}, 20);
+function localOf(row: LocalStudioRow): LocalStudio {
+  return { id: String(row.id ?? ""), name: row.name ?? null };
+}
+
+const links = createStashLinkLookup<LocalStudioRow, LocalStudio>({
+  query: queryFor,
+  field: "findStudios",
+  list: "studios",
+  localOf,
+  chunkSize: 20,
+});
 
 /**
  * The local records for a card's studio, keyed by box id; misses are absent.

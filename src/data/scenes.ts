@@ -16,7 +16,7 @@ export interface SceneItemLike {
   };
 }
 
-export type SceneSortDirection = "ASC" | "DESC";
+type SceneSortDirection = "ASC" | "DESC";
 
 /**
  * Sort in place by release date, undated last in both directions.
