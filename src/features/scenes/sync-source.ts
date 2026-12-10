@@ -28,6 +28,8 @@ export async function refreshSubscriptions(
       toast(t("sdl.scenes.sync.empty"));
       return false;
     }
+    // Failures that were already on the clocks are not this pass's doing.
+    const before = new Set(status.failed_keys ?? []);
     const jobId = await runPluginTask("Sync", {
       force: true,
       ...(endpoint ? { endpoint } : {}),
@@ -55,12 +57,15 @@ export async function refreshSubscriptions(
       return false;
     }
     // The job queue does not hand back the task's result, so the failed
-    // groups are read from the clocks the pass just rewrote: a forced pass
-    // retries every backing-off group, so what remains failed is current.
+    // groups are read from the clocks the pass just rewrote: count only the
+    // keys that were not failed before, so a source this pass never reached
+    // cannot be reported as newly failed.
     let failed = 0;
     try {
       const after = await syncStatus();
-      failed = (after.failed_keys ?? []).filter(ours).length;
+      failed = (after.failed_keys ?? []).filter(
+        (key) => ours(key) && !before.has(key)
+      ).length;
     } catch {
       // The pass itself finished; an unread clock is not a failed refresh.
     }

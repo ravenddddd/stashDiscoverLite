@@ -19,7 +19,6 @@ import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { Button, faRotate, Icon } from "@/native/stash";
 import { pageActions } from "@/features/core/context";
-import { syncStatus } from "@/api/tasks";
 import { useSceneQuickFilters } from "@/features/core/list-binding";
 import {
   DiscoverSceneCard,
@@ -34,13 +33,24 @@ import {
 } from "@/features/core/state";
 import { errText } from "@/lib/failure-text";
 import { useSceneFilter } from "@/features/filter";
-import { seedSceneCriteria } from "@/features/filter/scene-criteria";
+import {
+  readSceneCriteria,
+  seedSceneCriteria,
+} from "@/features/filter/scene-criteria";
 import { useSceneList } from "@/ui/scene-list/use-scene-list";
 import { SceneGrid, SceneListView } from "@/ui/scene-list/view";
 import { streamExtent } from "./data";
 import { SceneToolbar } from "./toolbar";
 import { RefreshMenu } from "./refresh-menu";
 import { StreamRefresh } from "./stream-refresh";
+import {
+  refreshSyncClock,
+  subscribeSyncClock,
+  syncClockSnapshot,
+} from "./sync-clock";
+import { sortNeedsCache } from "@/config/sort";
+import { searchNeedsCache } from "@/config/search";
+import { filterNeedsCache } from "@/features/filter/host";
 import { Tabs } from "@/ui/controls/tabs";
 import { SearchPane } from "./search";
 
@@ -238,18 +248,27 @@ function SceneFeedList(props: { view: string }): unknown {
   const refreshing = data ? pageState.refreshing[props.view] === true : false;
   const failed = data ? !refreshing && !!pageState.err[props.view] : false;
   // The subscription feed's rows come from `Sync`, not from a stream: its
-  // head was read at the last pass, which the status op reports. Re-read on
-  // every answer, so a manual refresh's new time lands with its rows.
-  const [lastSyncAt, setLastSyncAt] = React.useState(0);
-  const readSyncClock = React.useCallback(() => {
-    syncStatus()
-      .then((status) => setLastSyncAt(Number(status?.at ?? 0)))
-      .catch(() => undefined);
-  }, []);
+  // head was read at the last pass. One shared store answers the time (the
+  // page load's own `Sync` updates it too), so a repaint costs no process.
+  const lastSyncAt = React.useSyncExternalStore(
+    subscribeSyncClock,
+    syncClockSnapshot,
+    syncClockSnapshot
+  );
   React.useEffect(() => {
-    if (props.view !== "subscribed") return;
-    readSyncClock();
-  }, [props.view, readSyncClock]);
+    if (props.view === "subscribed") refreshSyncClock();
+  }, [props.view]);
+  // A list answering from stored rows only has nothing to refresh from the
+  // source: the same rules `resolveBase` uses to turn a read cache-only.
+  const criteria = readSceneCriteria(quick.model, quick.defaults, quick.seeded);
+  const cacheOnly =
+    criteria.cacheOnly ||
+    sortNeedsCache(pageState.view, {
+      key: pageState.sortKey,
+      dir: pageState.sortDir,
+    }) ||
+    searchNeedsCache(pageState.view, pageState.search) ||
+    filterNeedsCache({ criteria: quick.model.criteriaQueryParams() });
   const noteSource =
     props.view === "subscribed" ? { confirmedAt: lastSyncAt } : (data ?? {});
   const streamNote =
@@ -309,10 +328,10 @@ function SceneFeedList(props: { view: string }): unknown {
               props.view === "subscribed" && effectiveEndpoint ? (
                 <RefreshMenu
                   endpoint={effectiveEndpoint}
-                  onSynced={readSyncClock}
+                  onSynced={refreshSyncClock}
                 />
               ) : props.view === "newest" || props.view === "trending" ? (
-                <StreamRefresh view={props.view} />
+                <StreamRefresh view={props.view} cacheOnly={cacheOnly} />
               ) : undefined
             }
           />

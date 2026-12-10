@@ -102,6 +102,19 @@ describe("refreshSubscriptions", () => {
     expect(api.toast).toHaveBeenLastCalledWith("sdl.scenes.sync.doneFailed");
   });
 
+  it("does not blame a source for failures it already had", async () => {
+    const failedKey = `failed:${ENDPOINT}:performer`;
+    api.syncStatus
+      .mockResolvedValueOnce(status([], [failedKey]))
+      .mockResolvedValueOnce(status([], [failedKey]));
+    api.runPluginTask.mockResolvedValue("job-6");
+    api.waitPluginTask.mockResolvedValue({ outcome: "finished", error: "" });
+
+    await refreshSubscriptions(ENDPOINT);
+
+    expect(api.toast).toHaveBeenLastCalledWith("sdl.scenes.sync.done");
+  });
+
   it("omits the endpoint for every source", async () => {
     api.syncStatus.mockResolvedValue(status(["recent:x.test:performer"]));
     api.runPluginTask.mockResolvedValue("job-2");

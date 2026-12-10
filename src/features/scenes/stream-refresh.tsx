@@ -19,12 +19,18 @@ import { React } from "@/ui/react";
 import { pageActions } from "@/features/core/context";
 import { toast } from "@/ui/toast";
 
-export function StreamRefresh(props: { view: string }): unknown {
+export function StreamRefresh(props: {
+  view: string;
+  /** A stored-rows list has no source read to force: the item says so. */
+  cacheOnly: boolean;
+}): unknown {
   const [busy, setBusy] = React.useState(false);
   const run = () => {
+    const action = pageActions().refreshStream;
+    if (!action) return;
     setBusy(true);
     toast(t("sdl.scenes.refresh.started"));
-    void Promise.resolve(pageActions().refreshStream?.(props.view))
+    void Promise.resolve(action(props.view))
       .then((ok) => {
         // A failed read keeps its rows and says why in the status line; only
         // an answer that landed is worth the second toast.
@@ -34,12 +40,18 @@ export function StreamRefresh(props: { view: string }): unknown {
   };
   return (
     <Dropdown className="sdl-tab-scan">
-      <Tip label={t("sdl.scenes.refresh.title")}>
+      <Tip
+        label={
+          props.cacheOnly
+            ? t("sdl.scenes.refresh.cacheOnly")
+            : t("sdl.scenes.refresh.title")
+        }
+      >
         <DropdownToggle
           variant="secondary"
           id="sdl-stream-refresh-toggle"
           aria-label={t("sdl.scenes.refresh.title")}
-          disabled={busy}
+          disabled={busy || props.cacheOnly}
         >
           <Icon icon={faRotate} />
         </DropdownToggle>

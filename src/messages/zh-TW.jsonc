@@ -348,16 +348,20 @@
   "sdl.scenes.mode.search": "搜尋",
   "sdl.scenes.mode.subscribed": "訂閱",
   "sdl.scenes.mode.trending": "熱門",
+  // The source lists' manual refresh: the menu item, its toasts and its
+  // cache-only state.
+  "sdl.scenes.refresh.cacheOnly": "只顯示已快取短片",
   "sdl.scenes.refresh.done": "清單已重新整理",
   "sdl.scenes.refresh.item": "重新讀取並重設重新整理間隔",
   "sdl.scenes.refresh.started": "正在重新讀取清單…",
+  "sdl.scenes.refresh.title": "重新整理清單",
   // The scenes page's search mode: the summary line, the opening prompt and
   // the no-match note.
-  // The search mode's summary line, opening prompt and no-match note.
-  "sdl.scenes.refresh.title": "重新整理清單",
   "sdl.scenes.search.noMatch": "沒有找到符合的短片",
   "sdl.scenes.search.prompt": "輸入{title}、{code}、{performer}或{studio}，按下 Enter 搜尋",
   "sdl.scenes.search.total": "{source} 共 {n} 筆",
+  // The subscription feed's manual refresh: the two passes, their toasts and
+  // the empty answer.
   "sdl.scenes.sync.all": "同步全部資料來源",
   "sdl.scenes.sync.current": "重新整理 {source} 的訂閱",
   "sdl.scenes.sync.done": "訂閱已重新整理",

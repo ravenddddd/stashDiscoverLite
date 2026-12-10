@@ -13,7 +13,7 @@
  * one means, and the flags the shell draws.
  */
 import { pluginErrorMessage } from "@/api/plugin-op";
-import { runPluginTask, syncStatus } from "@/api/tasks";
+import { runPluginTask, syncStatus, waitPluginTask } from "@/api/tasks";
 import { t } from "@/lib/i18n";
 import { toast } from "@/ui/toast";
 import { PagedList, type PagedApply, type PagedPage } from "@/data/paged-list";
@@ -42,6 +42,7 @@ import { overviewDataKeys } from "@/config/overview-layout";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { OVERVIEW_LIMIT } from "@/config/overview-layout";
 import { sceneModeEnabled } from "@/features/scenes/modes";
+import { refreshSyncClock } from "@/features/scenes/sync-clock";
 
 interface DatasetResult {
   boxes?: unknown[];
@@ -414,7 +415,15 @@ export async function syncIfDue(): Promise<boolean> {
   try {
     const status = await syncStatus();
     if (!status?.due) return false;
-    await runPluginTask("Sync");
+    const jobId = await runPluginTask("Sync");
+    // The pass stamps the sync clock when it finishes, not when it starts:
+    // the subscription note follows it in the background, without holding
+    // this call (the page's own re-read runs either way).
+    if (jobId) {
+      void waitPluginTask(jobId)
+        .then(() => refreshSyncClock())
+        .catch(() => undefined);
+    }
     return true;
   } catch {
     // No store or no task runner: the page still draws what it has.

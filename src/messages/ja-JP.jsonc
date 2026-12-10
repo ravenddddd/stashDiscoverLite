@@ -348,16 +348,20 @@
   "sdl.scenes.mode.search": "検索",
   "sdl.scenes.mode.subscribed": "購読",
   "sdl.scenes.mode.trending": "人気",
+  // The source lists' manual refresh: the menu item, its toasts and its
+  // cache-only state.
+  "sdl.scenes.refresh.cacheOnly": "キャッシュ済みのシーンのみ表示",
   "sdl.scenes.refresh.done": "一覧を更新しました",
   "sdl.scenes.refresh.item": "再読み込みして更新間隔をリセット",
   "sdl.scenes.refresh.started": "一覧を再読み込みしています…",
+  "sdl.scenes.refresh.title": "一覧を更新",
   // The scenes page's search mode: the summary line, the opening prompt and
   // the no-match note.
-  // The search mode's summary line, opening prompt and no-match note.
-  "sdl.scenes.refresh.title": "一覧を更新",
   "sdl.scenes.search.noMatch": "一致する作品が見つかりません",
   "sdl.scenes.search.prompt": "{title}・{code}・{performer}・{studio} を入力して Enter",
   "sdl.scenes.search.total": "{source} に {n} 件",
+  // The subscription feed's manual refresh: the two passes, their toasts and
+  // the empty answer.
   "sdl.scenes.sync.all": "すべてのソースを同期",
   "sdl.scenes.sync.current": "{source} の購読を更新",
   "sdl.scenes.sync.done": "購読を更新しました",

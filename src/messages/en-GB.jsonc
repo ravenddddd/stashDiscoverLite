@@ -348,16 +348,20 @@
   "sdl.scenes.mode.search": "Search",
   "sdl.scenes.mode.subscribed": "Subscribed",
   "sdl.scenes.mode.trending": "Trending",
+  // The source lists' manual refresh: the menu item, its toasts and its
+  // cache-only state.
+  "sdl.scenes.refresh.cacheOnly": "Cached scenes only",
   "sdl.scenes.refresh.done": "List refreshed",
   "sdl.scenes.refresh.item": "Re-read and reset the refresh interval",
   "sdl.scenes.refresh.started": "Re-reading the list…",
+  "sdl.scenes.refresh.title": "Refresh list",
   // The scenes page's search mode: the summary line, the opening prompt and
   // the no-match note.
-  // The search mode's summary line, opening prompt and no-match note.
-  "sdl.scenes.refresh.title": "Refresh list",
   "sdl.scenes.search.noMatch": "Nothing matched this search",
   "sdl.scenes.search.prompt": "Type a {title}, {code}, {performer} or {studio} and press Enter",
   "sdl.scenes.search.total": "{n} on {source}",
+  // The subscription feed's manual refresh: the two passes, their toasts and
+  // the empty answer.
   "sdl.scenes.sync.all": "Sync every source",
   "sdl.scenes.sync.current": "Refresh {source} subscriptions",
   "sdl.scenes.sync.done": "Subscriptions refreshed",
