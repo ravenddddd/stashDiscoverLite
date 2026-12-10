@@ -13,7 +13,7 @@ import { React } from "@/ui/react";
 import { SceneCardHost } from "@/ui/cards/scene-card-host";
 import { buildSceneCardView } from "@/ui/cards/scene-card-view";
 import { openSceneDialog } from "@/features/dialog/controller";
-import { kindOf } from "@/stores/decisions";
+import { decisionKindOf } from "@/stores/decisions";
 
 /** One row of a grid: a box scene plus the source it came from. */
 export interface SceneItem {
@@ -42,7 +42,7 @@ function viewFor(item: SceneItem, zoom: number) {
       showIgnored: false,
       ignored: false,
       owned: item.state === "owned",
-      decision: kindOf(
+      decision: decisionKindOf(
         String(item.endpoint ?? ""),
         String(item.scene.id ?? "")
       ),

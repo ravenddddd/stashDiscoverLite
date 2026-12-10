@@ -29,15 +29,13 @@ vi.mock("@/lib/image-cache", async (importOriginal) => ({
 const decisionState = vi.hoisted(() => ({ ignored: new Set<string>() }));
 
 vi.mock("../../src/stores/decisions", () => ({
-  kindOf: (endpoint: string, id: string) =>
+  decisionKindOf: (endpoint: string, id: string) =>
     decisionState.ignored.has(`${endpoint}:${id}`.toLowerCase())
       ? "ignored"
       : null,
   isIgnored: (endpoint: string, id: string) =>
     decisionState.ignored.has(`${endpoint}:${id}`.toLowerCase()),
-  isWanted: () => false,
   markedAt: () => 0,
-  keysOf: () => [...decisionState.ignored],
   set: async (_kind: string, endpoint: string, id: string) => {
     const key = `${endpoint}:${id}`.toLowerCase();
     decisionState.ignored.add(key);

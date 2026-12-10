@@ -8,7 +8,7 @@
  */
 import { create } from "zustand";
 
-export type BackendHealth = "unknown" | "ok" | "missing";
+type BackendHealth = "unknown" | "ok" | "missing";
 
 interface BackendHealthStore {
   health: BackendHealth;

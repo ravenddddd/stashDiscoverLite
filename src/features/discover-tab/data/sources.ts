@@ -21,7 +21,7 @@ import {
   includeOwnedOf,
   setCachedOnly,
 } from "@/features/filter/criteria";
-import { isIgnored, kindOf, markedAt } from "@/stores/decisions";
+import { isIgnored, decisionKindOf, markedAt } from "@/stores/decisions";
 import { sessionState } from "@/features/discover-tab/state/session";
 import { syncTabUrl } from "@/features/discover-tab/state/url";
 import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
@@ -281,10 +281,10 @@ export function isItemIgnored(item: EntityWorkItem): boolean {
 }
 
 /** The decision a row carries: the read's own answer first, then the store. */
-function kindOfItem(item: EntityWorkItem): "wanted" | "ignored" | null {
+function decisionKindOfItem(item: EntityWorkItem): "wanted" | "ignored" | null {
   if (item.state === "wanted" || item.state === "ignored") return item.state;
   const endpoint = String(item.endpoint ?? item.box?.endpoint ?? "");
-  return kindOf(endpoint, String(item.scene?.id ?? ""));
+  return decisionKindOf(endpoint, String(item.scene?.id ?? ""));
 }
 
 /**
@@ -301,7 +301,7 @@ export function getFilteredMissing(
 ): EntityWorkItem[] {
   if (!states) return sessionState.cachedMissing;
   return sessionState.cachedMissing.filter((item) =>
-    states.has(kindOfItem(item) ?? "normal")
+    states.has(decisionKindOfItem(item) ?? "normal")
   );
 }
 

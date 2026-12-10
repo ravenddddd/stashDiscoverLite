@@ -10,7 +10,7 @@
  * Optional throughout: on a page whose Discover side never installed, a
  * settings action leaves the caller's own state alone rather than throwing.
  */
-export interface DiscoverBridge {
+interface DiscoverBridge {
   /** The sources the page holds, as the settings page lists them. */
   boxes?(): unknown[];
   /** Replace them, and let the page repaint. */

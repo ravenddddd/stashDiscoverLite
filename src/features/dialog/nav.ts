@@ -14,7 +14,7 @@
  * was opened under. A second press that lands back on the recorded kind —
  * clearing it in the normal view, say — is visible again.
  */
-import { kindOf } from "@/stores/decisions";
+import { decisionKindOf } from "@/stores/decisions";
 import { pagerForList } from "@/ui/scene-list/pager";
 import { type DialogItem } from "./dialog-state";
 
@@ -45,7 +45,7 @@ export function itemKey(item: DialogItem): string {
 export function itemKind(item: DialogItem): DecisionKind {
   const { endpoint, id } = identityOf(item);
   if (!endpoint || !id) return null;
-  return kindOf(endpoint, id);
+  return decisionKindOf(endpoint, id);
 }
 
 /** The nearest visible card in one direction, skipping decided ones. */

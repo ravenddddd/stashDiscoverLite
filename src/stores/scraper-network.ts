@@ -47,17 +47,6 @@ export const useHostVerdicts = create<HostVerdictStore>()(
   )
 );
 
-/** One host's verdict, when this tab has probed it. */
-export function getHostVerdict(host: string): HostVerdict | undefined {
-  return useHostVerdicts.getState().hosts[host];
-}
-
-/** Records an answer; an empty host is only the answer, not a key. */
-export function setHostVerdict(host: string, verdict: HostVerdict): void {
-  if (!host) return;
-  useHostVerdicts.getState().remember(host, verdict);
-}
-
 /** Empty the map; tests start each case here. */
 export function clearHostVerdicts(): void {
   useHostVerdicts.getState().clear();
@@ -73,19 +62,19 @@ export function hostnameOf(url: string): string {
 }
 
 /** Records an answer and returns it. */
-export function rememberHost(
+export function rememberHostVerdict(
   host: string,
   ok: boolean,
   now = Date.now()
 ): HostVerdict {
   const verdict = { ok, at: now };
-  setHostVerdict(host, verdict);
+  if (host) useHostVerdicts.getState().remember(host, verdict);
   return verdict;
 }
 
 /** One host's verdict, or undefined when it was never checked. */
 export function hostVerdict(host: string): HostVerdict | undefined {
-  return getHostVerdict(host);
+  return useHostVerdicts.getState().hosts[host];
 }
 
 /**
@@ -98,7 +87,7 @@ export async function testHost(
   sample: string
 ): Promise<HostVerdict> {
   if (!sample) return hostVerdict(host) ?? { ok: false, at: 0 };
-  return rememberHost(host, await probeImage(sample));
+  return rememberHostVerdict(host, await probeImage(sample));
 }
 
 /** The remembered verdict when there is one, otherwise a check. */

@@ -13,7 +13,7 @@ import { afterDecision } from "@/config/modal-behavior";
 import { t } from "@/lib/i18n";
 import { closeSceneDialog, dialogNavStep } from "./controller";
 import { DECISION_EVENT, IGNORE_CHANGED_EVENT } from "@/lib/events";
-import { clear, kindOf, set } from "@/stores/decisions";
+import { clearDecision, decisionKindOf, setDecision } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
 
 /**
@@ -137,10 +137,10 @@ function toggleDecision(kind: DecisionKind, item: SceneLike): void {
   const sceneId = scene.id;
   if (!endpoint || !sceneId) return;
 
-  const wasKind = kindOf(endpoint, sceneId) === kind;
+  const wasKind = decisionKindOf(endpoint, sceneId) === kind;
   const write = wasKind
-    ? clear(kind, endpoint, sceneId)
-    : set(kind, endpoint, sceneId);
+    ? clearDecision(kind, endpoint, sceneId)
+    : setDecision(kind, endpoint, sceneId);
   void write.then((result) => {
     // The buttons re-read after a failure too: the store rolled the write
     // back, and they should show that rather than the click that failed.

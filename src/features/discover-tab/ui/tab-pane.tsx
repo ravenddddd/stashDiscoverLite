@@ -24,7 +24,7 @@ import { t, tn } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
-import { kindOf } from "@/stores/decisions";
+import { decisionKindOf } from "@/stores/decisions";
 import { buildSceneCardView } from "@/ui/cards/scene-card-view";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { useSceneList } from "@/ui/scene-list/use-scene-list";
@@ -113,7 +113,7 @@ export function TabPane(): unknown {
       showIgnored: states?.has("ignored") === true,
       ignored: isItemIgnored(entry),
       owned: entry.state === "owned",
-      decision: kindOf(
+      decision: decisionKindOf(
         String(entry.endpoint ?? ""),
         String(entry.scene?.id ?? "")
       ),

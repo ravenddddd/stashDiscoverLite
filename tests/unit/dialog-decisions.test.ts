@@ -16,9 +16,9 @@ const decisions = vi.hoisted(() => ({
 }));
 
 vi.mock("@/stores/decisions", () => ({
-  kindOf: () => decisions.kind,
-  set: (...args: unknown[]) => decisions.set(...args),
-  clear: (...args: unknown[]) => decisions.clear(...args),
+  decisionKindOf: () => decisions.kind,
+  setDecision: (...args: unknown[]) => decisions.set(...args),
+  clearDecision: (...args: unknown[]) => decisions.clear(...args),
 }));
 
 vi.mock("@/features/dialog/controller", () => ({

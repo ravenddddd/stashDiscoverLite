@@ -1,7 +1,7 @@
 /**
  * The server-side decisions: ignored and wanted.
  *
- * v20 has one decision per (kind, `<endpoint>:<box scene id>`), with no URL
+ * There is one decision per (kind, `<endpoint>:<box scene id>`), with no URL
  * expansion and no per-performer ignore. The module keeps a loaded copy so the
  * UI can answer "is this ignored?" synchronously, and every write updates that
  * copy before the op answers (the click must not wait for a round trip).
@@ -14,7 +14,7 @@ import {
 } from "@/api/decisions";
 
 /** `<endpoint>:<id>`, lower-cased — the key the store uses. */
-export function decisionKey(endpoint: string, sceneId: string): string {
+function decisionKey(endpoint: string, sceneId: string): string {
   return `${String(endpoint || "").toLowerCase()}:${String(sceneId || "").toLowerCase()}`;
 }
 
@@ -49,7 +49,10 @@ export function reloadDecisions(): Promise<void> {
   return loading;
 }
 
-export function kindOf(endpoint: string, sceneId: string): DecisionKind | null {
+export function decisionKindOf(
+  endpoint: string,
+  sceneId: string
+): DecisionKind | null {
   return kinds.get(decisionKey(endpoint, sceneId)) ?? null;
 }
 
@@ -59,14 +62,14 @@ export function markedAt(endpoint: string, sceneId: string): number {
 }
 
 export function isIgnored(endpoint: string, sceneId: string): boolean {
-  return kindOf(endpoint, sceneId) === "ignored";
+  return decisionKindOf(endpoint, sceneId) === "ignored";
 }
 
 /**
  * Write one decision. The local copy is updated first so the card can hide
  * immediately; a failed write rolls it back and reports `ok: false`.
  */
-export async function set(
+export async function setDecision(
   kind: DecisionKind,
   endpoint: string,
   sceneId: string
@@ -87,7 +90,7 @@ export async function set(
 }
 
 /** Remove one decision (the undo path). */
-export async function clear(
+export async function clearDecision(
   kind: DecisionKind,
   endpoint: string,
   sceneId: string

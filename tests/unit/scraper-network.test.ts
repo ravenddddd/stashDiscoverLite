@@ -12,7 +12,7 @@ import {
   ensureHostVerdict,
   hostnameOf,
   hostVerdict,
-  rememberHost,
+  rememberHostVerdict,
   testHost,
 } from "@/stores/scraper-network";
 
@@ -52,13 +52,13 @@ describe("the per-host scraper verdict", () => {
   });
 
   it("remembers an answer without a probe", () => {
-    const verdict = rememberHost("dmm.co.jp", false, 42);
+    const verdict = rememberHostVerdict("dmm.co.jp", false, 42);
     expect(verdict).toEqual({ ok: false, at: 42 });
     expect(hostVerdict("dmm.co.jp")).toEqual({ ok: false, at: 42 });
   });
 
   it("forgets the answers when the store is cleared", () => {
-    rememberHost("dmm.co.jp", true);
+    rememberHostVerdict("dmm.co.jp", true);
     clearHostVerdicts();
     expect(hostVerdict("dmm.co.jp")).toBeUndefined();
   });
