@@ -269,6 +269,9 @@ function getStreamData(
         // A quick read is answered from stored rows only; the server skips
         // the mirrors and the head walk for it.
         quick: opts.quick === true,
+        // The manual refresh: the stream's stored pages and clock clear, and
+        // the walk starts at the head again.
+        reset: opts.reset === true,
         // A cache-only list reads stored rows in the chosen order. The
         // ranking takes a direction even when it is served from the store
         // without a source walk (`hot` reversed).

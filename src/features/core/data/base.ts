@@ -80,6 +80,8 @@ export interface DiscoverBase {
 /** What a caller may pass to any dataset entry point. */
 export interface DatasetOptions {
   force?: boolean;
+  /** Start the source list over: clear its stored pages and clock first. */
+  reset?: boolean;
   /**
    * The page's first paint: answer from the stored rows only (no ownership
    * mirror refresh, no source walk). The normal read follows and replaces it.

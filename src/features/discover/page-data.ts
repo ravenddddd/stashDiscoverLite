@@ -179,13 +179,16 @@ function feedPage(result: DatasetResult): FeedPage {
 function readOptions(
   key: string,
   page: number,
-  options: { quick?: boolean; force?: boolean }
+  options: { quick?: boolean; force?: boolean; reset?: boolean }
 ): DatasetOptions {
   const window = windowFor(key);
   const limit = window.limit;
   return {
     force: options.force === true,
     quick: options.quick === true,
+    // The manual refresh starts the source list over: stored pages and the
+    // refresh clock go, and the answer is the head's.
+    reset: options.reset === true,
     offset: limit === undefined ? undefined : Math.max(0, (page - 1) * limit),
     limit,
     // Every paged list is ordered by the store, in the page's sort.
@@ -364,6 +367,15 @@ export function restartDataset(key: string): Promise<void> {
   return listFor(key)
     .restart()
     .then(() => undefined);
+}
+
+/**
+ * The manual refresh of a source list: back to page 1 with the stream's
+ * clock reset, so the head is read now and the answer is page 1's.
+ */
+export function refreshStreamDataset(key: string): Promise<boolean> {
+  if (!DATASETS[key] || !datasetEnabled(key)) return Promise.resolve(false);
+  return listFor(key).restart({ reset: true });
 }
 
 /** The sweep after `Sync`, and the loop behind `refreshDataset`. */

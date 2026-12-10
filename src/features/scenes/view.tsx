@@ -40,6 +40,7 @@ import { SceneGrid, SceneListView } from "@/ui/scene-list/view";
 import { streamExtent } from "./data";
 import { SceneToolbar } from "./toolbar";
 import { RefreshMenu } from "./refresh-menu";
+import { StreamRefresh } from "./stream-refresh";
 import { Tabs } from "@/ui/controls/tabs";
 import { SearchPane } from "./search";
 
@@ -301,14 +302,17 @@ function SceneFeedList(props: { view: string }): unknown {
             onZoom={list.setZoom}
             status={streamNote}
             quick={quick}
-            // The subscription feed is the one list a manual `Sync` refreshes;
-            // without a source there is nothing to name.
+            // The subscription feed is the one list a manual `Sync` refreshes
+            // (without a source there is nothing to name); the two source
+            // lists re-read themselves with their clocks reset.
             extra={
               props.view === "subscribed" && effectiveEndpoint ? (
                 <RefreshMenu
                   endpoint={effectiveEndpoint}
                   onSynced={readSyncClock}
                 />
+              ) : props.view === "newest" || props.view === "trending" ? (
+                <StreamRefresh view={props.view} />
               ) : undefined
             }
           />

@@ -34,6 +34,11 @@ export interface PageActions {
   /** Restart one list at page 1 (a page size change, a list change). */
   restartDataset?(key: string): void;
   /**
+   * Re-read one source list now, with its stream's clock reset: back to page
+   * 1, stored pages cleared, the head read again (the manual refresh).
+   */
+  refreshStream?(key: string): Promise<boolean>;
+  /**
    * The same read, as a promise, for a caller that must wait for the rows
    * before it paints (the scene dialog's page edges). A paged list's window
    * comes from the list's page number, so `force` re-reads it after a turn.

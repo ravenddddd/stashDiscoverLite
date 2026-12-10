@@ -73,7 +73,7 @@ export interface PagedListHost<Page extends PagedPage> {
    */
   read(
     page: number,
-    options: { quick?: boolean; force?: boolean }
+    options: { quick?: boolean; force?: boolean; reset?: boolean }
   ): Promise<Page>;
   /** The read landed; store its rows and mirror the numbers. */
   apply(page: Page, state: PagedApply): void;
@@ -86,6 +86,8 @@ export interface PagedListHost<Page extends PagedPage> {
 interface RunOptions {
   /** Read even when the whole list is stored (a filter or sort changed). */
   force?: boolean;
+  /** Start the source list over (the manual refresh resets its clock). */
+  reset?: boolean;
   /** A first paint: the store's rows only, never claiming completeness. */
   quick?: boolean;
   /** A failure handler for this run only (a refresh that keeps its rows). */
@@ -197,9 +199,9 @@ export class PagedList<Page extends PagedPage = PagedPage> {
   }
 
   /** The list changed: page 1, read again (even when the list is stored). */
-  async restart(): Promise<boolean> {
+  async restart(options: { reset?: boolean } = {}): Promise<boolean> {
     this.host.setPage(1);
-    return this.run(1, { force: true });
+    return this.run(1, { force: true, reset: options.reset });
   }
 
   /**
@@ -232,12 +234,15 @@ export class PagedList<Page extends PagedPage = PagedPage> {
       quiet?: boolean;
       /** A stored turn may answer when the whole list is stored. */
       force?: boolean;
+      /** Start the source list over: its stored pages and clock clear. */
+      reset?: boolean;
     } = {}
   ): Promise<boolean> {
     return this.run(this.host.page(), {
       force: options.force !== false,
       quiet: options.quiet,
       error: options.error,
+      reset: options.reset,
     });
   }
 
@@ -291,6 +296,7 @@ export class PagedList<Page extends PagedPage = PagedPage> {
       data = await this.host.read(page, {
         quick: quick || storedTurn,
         force: options.force === true && !quick,
+        reset: options.reset === true,
       });
     } catch (error) {
       failure = error;

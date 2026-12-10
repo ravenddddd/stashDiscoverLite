@@ -348,9 +348,13 @@
   "sdl.scenes.mode.search": "Search",
   "sdl.scenes.mode.subscribed": "Subscribed",
   "sdl.scenes.mode.trending": "Trending",
+  "sdl.scenes.refresh.done": "List refreshed",
+  "sdl.scenes.refresh.item": "Re-read and reset the refresh interval",
+  "sdl.scenes.refresh.started": "Re-reading the list…",
   // The scenes page's search mode: the summary line, the opening prompt and
   // the no-match note.
   // The search mode's summary line, opening prompt and no-match note.
+  "sdl.scenes.refresh.title": "Refresh list",
   "sdl.scenes.search.noMatch": "Nothing matched this search",
   "sdl.scenes.search.prompt": "Type a {title}, {code}, {performer} or {studio} and press Enter",
   "sdl.scenes.search.total": "{n} on {source}",
