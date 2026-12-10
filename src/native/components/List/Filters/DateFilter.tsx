@@ -29,15 +29,21 @@ function DateField(props: {
   value: string;
   placeholder: string;
   onChange: (value: string) => void;
+  /** A release date can be in the future; a birth date cannot. */
+  allowFuture?: boolean;
 }): unknown {
   return (
     <DateInput
       value={props.value}
       onValueChange={props.onChange}
       placeholder={props.placeholder}
+      allowFuture={props.allowFuture}
     />
   );
 }
+
+/** The one criterion whose dates can still be ahead of the reader. */
+const FUTURE_DATE_CRITERIA = new Set(["date"]);
 
 export function DateFilter(props: {
   criterion: ModifierCriterion<IDateValue>;
@@ -46,6 +52,9 @@ export function DateFilter(props: {
   const intl = useIntl();
   const { value } = props.criterion;
   const modifier = props.criterion.modifier;
+  const allowFuture = FUTURE_DATE_CRITERIA.has(
+    props.criterion.criterionOption.type
+  );
 
   function onChanged(newValue: string, property: "value" | "value2"): void {
     const valueCopy = { ...value };
@@ -63,6 +72,7 @@ export function DateFilter(props: {
         value={value?.value ?? ""}
         onChange={(v) => onChanged(v, "value")}
         placeholder={intl.formatMessage({ id: "criterion.value" })}
+        allowFuture={allowFuture}
       />
     );
   }
@@ -78,6 +88,7 @@ export function DateFilter(props: {
         value={value?.value ?? ""}
         onChange={(v) => onChanged(v, "value")}
         placeholder={intl.formatMessage({ id: "criterion.greater_than" })}
+        allowFuture={allowFuture}
       />
     );
   }
@@ -102,6 +113,7 @@ export function DateFilter(props: {
           )
         }
         placeholder={intl.formatMessage({ id: "criterion.less_than" })}
+        allowFuture={allowFuture}
       />
     );
   }

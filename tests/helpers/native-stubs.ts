@@ -301,6 +301,14 @@ const StubForm = {
   Switch: StubFormCheck,
 };
 
+// Bootstrap's InputGroup is a component with the two group slots on it; the
+// date field renders it directly, so an object without a callable body is not
+// enough.
+const StubInputGroup = Object.assign(withPrefix("div", "input-group"), {
+  Append: withPrefix("div", "input-group-append"),
+  Prepend: withPrefix("div", "input-group-prepend"),
+});
+
 /** The namespace, built fresh: a test may replace one entry and keep the rest. */
 export function nativeBootstrapStubs(): Record<string, unknown> {
   return {
@@ -316,7 +324,7 @@ export function nativeBootstrapStubs(): Record<string, unknown> {
       props.in ? React.createElement("div", null, props.children) : null,
     Dropdown: StubDropdown,
     Form: StubForm,
-    InputGroup: { Prepend: withPrefix("div", "input-group-prepend") },
+    InputGroup: StubInputGroup,
     Modal: StubModalComponent,
     Nav: StubNavComponent,
     // A tooltip trigger is its child: the overlay never shows in jsdom, and

@@ -6,7 +6,8 @@
  * Adaptations: imports from `./stash`; the fuzzy date helpers are the ones
  * from Stash's `utils/text`; only the date half of `isTime` is carried (the
  * filter has no date-time criterion), and `BulkUpdateDateInput` is not
- * copied. The picker is the same
+ * copied. `allowFuture` drops the today cap for a release date, which can be
+ * in the future (an upcoming pre-order). The picker is the same
  * `react-datepicker@4.10.0` Stash bundles, and its stylesheet ships with the
  * plugin beside its own (`src/styles/`).
  */
@@ -62,6 +63,8 @@ const _DateInput = (props: {
   error?: string;
   appendBefore?: unknown;
   appendAfter?: unknown;
+  /** Allow dates after today: a release date can be a future pre-order. */
+  allowFuture?: boolean;
 }): unknown => {
   const intl = useIntl();
   const date = stringToFuzzyDate(props.value);
@@ -86,7 +89,7 @@ const _DateInput = (props: {
       showYearDropdown
       scrollableMonthYearDropdown
       scrollableYearDropdown
-      maxDate={new Date()}
+      maxDate={props.allowFuture ? undefined : new Date()}
       yearDropdownItemNumber={100}
       portalId="date-picker-portal"
     />
