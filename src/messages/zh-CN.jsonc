@@ -128,6 +128,8 @@
   "sdl.downloads.action.remove.hint.noTorrent": "没有种子标识，无法从 {provider} 移除",
   "sdl.downloads.action.remove.hint.requiresDownloader": "勾选「{action}」后才可用",
   "sdl.downloads.action.remove.hint.unconfigured": "这个下载器已不在设置里，无法从它移除任务",
+  "sdl.downloads.action.remove.hint.whisparrQueue": "（进行中的下载也会停止，并从下载器移除）",
+  "sdl.downloads.action.remove.queueFailed": "电影已移除，但未能停止其进行中的下载。",
   "sdl.downloads.action.remove.record": "删除这条记录",
   "sdl.downloads.action.resume": "继续",
   // Asking Whisparr to search for the release again.

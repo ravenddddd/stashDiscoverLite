@@ -102,12 +102,18 @@ export function whisparrPush(input: {
 export type WhisparrAction = "cancel" | "retry" | "remove";
 
 /** One Whisparr row's action (the downloads page's own controls). */
+export interface WhisparrActionResult {
+  state: string;
+  /** A running queue entry could not be stopped; the movie still went. */
+  queue_failed?: boolean;
+}
+
 export function whisparrAct(
   sceneKey: string,
   action: WhisparrAction,
   options?: { files?: boolean }
-): Promise<{ state: string }> {
-  return runPluginOp<{ state: string }>({
+): Promise<WhisparrActionResult> {
+  return runPluginOp<WhisparrActionResult>({
     mode: "whisparr_action",
     scene_key: sceneKey,
     action,

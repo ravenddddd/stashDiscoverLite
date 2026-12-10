@@ -362,6 +362,73 @@ class ActionTest(TestBase):
         )
         self.assertIsNone(downloads.get(self.conn, KEY))
 
+    def test_remove_stops_every_download_still_running(self):
+        self.scene()
+        self.row(status="downloading", queue_id="5")
+        queue = [
+            {"id": 5, "movieId": 42, "status": "downloading", "sizeleft": 100},
+            {"id": 9, "movieId": 42, "status": "queued", "sizeleft": 50},
+        ]
+        result = self.run_action("remove", queue=queue, movies=[{"id": 42}])
+        deletes = [
+            url.split("/queue/", 1)[1].split("?", 1)[0]
+            for method, url, _data in self.requests
+            if method == "DELETE" and "/queue/" in url
+        ]
+        self.assertEqual(sorted(deletes), ["5", "9"])
+        self.assertFalse(result["queue_failed"])
+        self.assertIsNone(downloads.get(self.conn, KEY))
+
+    def test_remove_leaves_a_finished_download_in_the_queue(self):
+        # A completed entry is waiting for import, not still running. Its data
+        # must survive the movie's removal.
+        self.scene()
+        self.row(status="downloading", queue_id="5")
+        queue = [
+            {"id": 5, "movieId": 42, "status": "completed", "sizeleft": 0},
+            {"id": 9, "movieId": 42, "status": "importPending", "sizeleft": 0},
+        ]
+        result = self.run_action("remove", queue=queue, movies=[{"id": 42}])
+        self.assertFalse(
+            any(
+                method == "DELETE" and "/queue/" in url
+                for method, url, _data in self.requests
+            )
+        )
+        self.assertFalse(result["queue_failed"])
+        self.assertTrue(
+            any(
+                method == "DELETE" and "/movie/42" in url
+                for method, url, _data in self.requests
+            )
+        )
+
+    def test_remove_does_not_stop_a_finished_row_from_its_saved_id(self):
+        self.scene()
+        self.row(status="done", queue_id="5")
+        self.run_action("remove", queue=[], movies=[{"id": 42}])
+        self.assertFalse(
+            any(
+                method == "DELETE" and "/queue/" in url
+                for method, url, _data in self.requests
+            )
+        )
+
+    def test_remove_falls_back_to_the_rows_id_when_the_queue_is_down(self):
+        self.scene()
+        self.row(status="downloading", queue_id="5")
+        with mock.patch.object(
+            whisparr_service, "queue", side_effect=RuntimeError("down")
+        ):
+            result = self.run_action("remove", movies=[{"id": 42}])
+        self.assertTrue(
+            any(
+                method == "DELETE" and "/queue/5" in url
+                for method, url, _data in self.requests
+            )
+        )
+        self.assertFalse(result["queue_failed"])
+
     def test_retry_relinks_a_movie_that_came_back(self):
         self.scene()
         self.row(status="error", external_id="")

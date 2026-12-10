@@ -639,6 +639,49 @@ describe("the downloads view", () => {
     expect(api.clear).not.toHaveBeenCalled();
   });
 
+  it("says that a running download stops with the movie", async () => {
+    api.rows = [
+      row({ provider: "whisparr", status: "downloading", external_id: "9" }),
+    ];
+    await mount();
+    await act(async () => {
+      button(document.body, "Remove download")?.click();
+      await Promise.resolve();
+    });
+    expect(document.body.textContent).toContain(
+      "in-progress downloads stop and are removed"
+    );
+  });
+
+  it("warns when the movie went but its download could not be stopped", async () => {
+    whisparrApi.act.mockResolvedValue({
+      state: "removed",
+      queue_failed: true,
+    });
+    api.rows = [
+      row({ provider: "whisparr", status: "downloading", external_id: "9" }),
+    ];
+    await mount();
+    await act(async () => {
+      button(document.body, "Remove download")?.click();
+      await Promise.resolve();
+    });
+    const boxes = document.querySelectorAll(".modal input[type=checkbox]");
+    await act(async () => {
+      (boxes[1] as HTMLElement).click();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      byText(document, "Remove download")?.click();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(toastApi.toast).toHaveBeenCalledWith(
+      "The movie was removed, but its in-progress download could not be stopped.",
+      { variant: "danger" }
+    );
+  });
+
   it("deletes the movie's files when both boxes are checked", async () => {
     api.rows = [
       row({ provider: "whisparr", status: "downloading", external_id: "9" }),

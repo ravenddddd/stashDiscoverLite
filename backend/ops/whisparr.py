@@ -16,6 +16,7 @@ import os
 import time
 import urllib.parse
 
+from ..core import log
 from ..core import settings as settings_service
 from ..core.errors import PluginError
 from ..core.messages import message
@@ -429,6 +430,59 @@ def _profile_id(value):
         return text
 
 
+# A row's own status while the download it owns is still running. A completed
+# row (`done`, `importing`, `imported`) is not stopped through the queue: the
+# torrent removal deletes its data, and a finished download has nothing left to
+# stop.
+_ACTIVE_ROW_STATUSES = frozenset({
+    "downloading",
+    "requested",
+    "searching",
+    "waiting_release",
+})
+
+
+def _movie_queue_entries(cfg, movie_id):
+    """One movie's queue entries, or None when the queue cannot be read."""
+    try:
+        entries = whisparr_service.queue(cfg)
+    except Exception as error:  # noqa: BLE001 - the caller has a fallback
+        log.warn("whisparr queue lookup failed: {}".format(error))
+        return None
+    return [
+        entry
+        for entry in entries
+        if str(entry.get("movieId")) == str(movie_id)
+    ]
+
+
+def _queue_ids(cfg, row, movie_id):
+    """The active queue entries a movie owns.
+
+    Only entries with data left are returned: a completed download sitting in
+    Whisparr's queue awaits import, and removing the movie would delete data
+    the reader may still want. A queue that cannot be read falls back to the id
+    the row remembers, and only while the row itself still looks active.
+    """
+    known = str(row.get("queue_id") or "").strip()
+    if movie_id:
+        entries = _movie_queue_entries(cfg, movie_id)
+        if entries is not None:
+            return [
+                str(entry.get("id") or "").strip()
+                for entry in entries
+                if _still_downloading(entry)
+                and str(entry.get("id") or "").strip()
+            ]
+    status = str(row.get("status") or "").strip().lower()
+    return [known] if known and status in _ACTIVE_ROW_STATUSES else []
+
+
+def _still_downloading(entry):
+    """Whether a queue entry still has data to fetch."""
+    return float(entry.get("sizeleft") or 0) > 0
+
+
 def action(ctx):
     """Cancel, retry or remove one Whisparr row."""
     cfg = ctx.config or {}
@@ -448,19 +502,8 @@ def action(ctx):
         if what == "cancel":
             queue_id = str(row["queue_id"] or "")
             if not queue_id and movie_id:
-                try:
-                    entries = whisparr_service.queue(cfg)
-                    found = next(
-                        (
-                            entry
-                            for entry in entries
-                            if str(entry.get("movieId")) == movie_id
-                        ),
-                        None,
-                    )
-                    queue_id = str((found or {}).get("id") or "")
-                except PluginError:
-                    queue_id = ""
+                entries = _movie_queue_entries(cfg, movie_id) or []
+                queue_id = str((entries[0] if entries else {}).get("id") or "")
             if queue_id:
                 whisparr_service.remove_queue_entry(cfg, queue_id)
             if movie_id:
@@ -482,6 +525,18 @@ def action(ctx):
             if not movie_id:
                 raise PluginError("whisparr.movieMissing")
             delete_files = ctx.arg("files", False) is True
+            # The movie delete does not touch the download client's queue. A
+            # running torrent would finish with no movie to import it, so its
+            # entries are stopped first; a failed stop still lets the movie go.
+            queue_failed = False
+            for queue_id in _queue_ids(cfg, row, movie_id):
+                try:
+                    whisparr_service.remove_queue_entry(cfg, queue_id)
+                except Exception as error:  # noqa: BLE001 - the movie still goes
+                    queue_failed = True
+                    log.warn(
+                        "whisparr queue removal failed: {}".format(error)
+                    )
             # A movie that is already gone has nothing left to delete; the
             # ledger row still goes.
             if whisparr_service.movie(cfg, _profile_id(movie_id)):
@@ -489,7 +544,11 @@ def action(ctx):
                     cfg, _profile_id(movie_id), delete_files
                 )
             downloads.clear(conn, scene_key)
-            return {"mode": "whisparr_action", "state": "removed"}
+            return {
+                "mode": "whisparr_action",
+                "state": "removed",
+                "queue_failed": queue_failed,
+            }
         if what == "retry":
             if str(row.get("error") or "") == "movie gone":
                 # The movie record vanished from Whisparr (deleted, or re-added

@@ -128,6 +128,8 @@
   "sdl.downloads.action.remove.hint.noTorrent": "No torrent identity, so it cannot be removed from {provider}",
   "sdl.downloads.action.remove.hint.requiresDownloader": "Available after “{action}” is checked",
   "sdl.downloads.action.remove.hint.unconfigured": "This downloader is no longer in the settings, so its task cannot be removed",
+  "sdl.downloads.action.remove.hint.whisparrQueue": "(in-progress downloads stop and are removed from the downloader)",
+  "sdl.downloads.action.remove.queueFailed": "The movie was removed, but its in-progress download could not be stopped.",
   "sdl.downloads.action.remove.record": "Delete this record",
   "sdl.downloads.action.resume": "Resume",
   // Asking Whisparr to search for the release again.

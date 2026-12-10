@@ -77,12 +77,29 @@ export function DeleteDialog(props: {
         ? t("sdl.downloads.action.remove.hint.importedFiles")
         : "";
 
+  const removeLabel = (
+    <>
+      {t("sdl.downloads.action.remove.downloader", {
+        provider: providerName(row.provider),
+      })}
+      {whisperr ? (
+        <> {t("sdl.downloads.action.remove.hint.whisparrQueue")}</>
+      ) : null}
+    </>
+  );
+
   const confirm = (): void => {
     setBusy(true);
     const removing = canRemove && remove;
     const action = removing
       ? whisperr
-        ? whisparrAct(row.scene_key, "remove", { files })
+        ? whisparrAct(row.scene_key, "remove", { files }).then((result) => {
+            if (result.queue_failed) {
+              toast(t("sdl.downloads.action.remove.queueFailed"), {
+                variant: "danger",
+              });
+            }
+          })
         : actOnDownload(row.scene_key, "remove", files)
       : clearDownload(row.scene_key);
     action
@@ -137,16 +154,10 @@ export function DeleteDialog(props: {
           onChange={() => setRemove(!remove)}
           label={
             canRemove ? (
-              t("sdl.downloads.action.remove.downloader", {
-                provider: providerName(row.provider),
-              })
+              removeLabel
             ) : (
               <Tip label={reason}>
-                <span>
-                  {t("sdl.downloads.action.remove.downloader", {
-                    provider: providerName(row.provider),
-                  })}
-                </span>
+                <span>{removeLabel}</span>
               </Tip>
             )
           }

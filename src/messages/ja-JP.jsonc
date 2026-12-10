@@ -128,6 +128,8 @@
   "sdl.downloads.action.remove.hint.noTorrent": "トレントの識別子がないため、{provider} から削除できません",
   "sdl.downloads.action.remove.hint.requiresDownloader": "「{action}」をオンにすると使えます",
   "sdl.downloads.action.remove.hint.unconfigured": "このダウンローダーは設定にないため、タスクを削除できません",
+  "sdl.downloads.action.remove.hint.whisparrQueue": "（進行中のダウンロードも停止し、ダウンローダーから削除されます）",
+  "sdl.downloads.action.remove.queueFailed": "映画は削除されましたが、進行中のダウンロードを停止できませんでした。",
   "sdl.downloads.action.remove.record": "この記録を削除",
   "sdl.downloads.action.resume": "再開",
   // Asking Whisparr to search for the release again.

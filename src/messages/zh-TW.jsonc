@@ -128,6 +128,8 @@
   "sdl.downloads.action.remove.hint.noTorrent": "沒有種子識別，無法從 {provider} 移除",
   "sdl.downloads.action.remove.hint.requiresDownloader": "勾選「{action}」後才可用",
   "sdl.downloads.action.remove.hint.unconfigured": "這個下載器已不在設定裡，無法從它移除任務",
+  "sdl.downloads.action.remove.hint.whisparrQueue": "（進行中的下載也會停止，並從下載器移除）",
+  "sdl.downloads.action.remove.queueFailed": "電影已移除，但未能停止其進行中的下載。",
   "sdl.downloads.action.remove.record": "刪除這條記錄",
   "sdl.downloads.action.resume": "繼續",
   // Asking Whisparr to search for the release again.
