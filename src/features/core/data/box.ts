@@ -6,7 +6,7 @@
  * the item carries the source it came from, and `shapeBoxItem` builds that
  * wrapper.
  */
-import type { BoxLike } from "@/data/source-rows";
+import type { StashBox } from "@/data/source-rows";
 import { hostWithPort } from "@/lib/box-url";
 
 /** One configured source, as the page's own source picker describes it. */
@@ -17,7 +17,7 @@ export interface Box {
 }
 
 /** The configured sources, in the shape the item wrapper wants. */
-export function boxesOf(boxes: readonly BoxLike[]): Box[] {
+export function boxesOf(boxes: readonly StashBox[]): Box[] {
   return boxes
     .filter((box) => box?.endpoint)
     .map((box) => ({

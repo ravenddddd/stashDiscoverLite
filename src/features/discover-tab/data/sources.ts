@@ -11,7 +11,7 @@ import { sortItems } from "@/lib/sort-items";
 import { PagedList, type PagedApply } from "@/data/paged-list";
 import { streamSceneWindow, type SceneWindowSource } from "@/data/scene-window";
 import type { OwnedStatus } from "@/data/catalog-rows";
-import { sortMissingScenes } from "@/data/scenes";
+import { sortScenesInPlace } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
@@ -118,13 +118,13 @@ export function sceneStateSet(): ReadonlySet<string> | null {
 /**
  * Re-sorts the cache by the current key and direction.
  *
- * The date key keeps `sortMissingScenes`' rule (rows with no date last in
+ * The date key keeps `sortScenesInPlace`' rule (rows with no date last in
  * either direction); every other key is the shared `sortItems`, so the tab
  * cannot drift from the orders the Discover lists use.
  */
 export function sortCachedMissing(): void {
   if (sessionState.sortKey === "date") {
-    sortMissingScenes(sessionState.cachedMissing, sessionState.sortDir);
+    sortScenesInPlace(sessionState.cachedMissing, sessionState.sortDir);
     return;
   }
   sessionState.cachedMissing = sortItems(
@@ -245,9 +245,7 @@ function applyPagedPage(result: EntityWorksPage, meta: PagedApply): void {
   if (meta.rows) {
     sessionState.cachedMissing = result.items;
     sortCachedMissing();
-    prefetchImages(
-      result.items.map((item) => (item.images?.[0] as { url?: string })?.url)
-    );
+    prefetchImages(result.items.map((item) => item.scene.images?.[0]?.url));
   }
   sessionState.filteredCount = result.count;
   sessionState.tabFetchedAt = result.fetchedAt;

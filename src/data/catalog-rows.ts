@@ -97,6 +97,10 @@ export interface CatalogListRow {
   trend_total?: number | null;
 }
 
+/**
+ * The whole stored row, for the dialog's detail pass: the card's fields plus
+ * the URL list (with its site icons) and the production fields.
+ */
 export interface CatalogSceneRow {
   endpoint: string;
   id: string;

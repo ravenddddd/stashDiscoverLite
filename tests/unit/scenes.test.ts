@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sceneKey, sortMissingScenes, type SceneItemLike } from "@/data/scenes";
+import { sceneKey, sortScenesInPlace, type SceneItemLike } from "@/data/scenes";
 
 function item(
   id: string,
@@ -13,7 +13,7 @@ function item(
   };
 }
 
-describe("sortMissingScenes", () => {
+describe("sortScenesInPlace", () => {
   it("sorts newest first and leaves undated items last", () => {
     const items = [
       item("a", "2020-01-01"),
@@ -21,7 +21,7 @@ describe("sortMissingScenes", () => {
       item("c", "2024-01-01"),
     ];
     expect(
-      sortMissingScenes(items, "DESC").map((entry) => entry.scene.id)
+      sortScenesInPlace(items, "DESC").map((entry) => entry.scene.id)
     ).toEqual(["c", "a", "b"]);
   });
 
@@ -32,14 +32,14 @@ describe("sortMissingScenes", () => {
       item("c", "2024-01-01"),
     ];
     expect(
-      sortMissingScenes(items, "ASC").map((entry) => entry.scene.id)
+      sortScenesInPlace(items, "ASC").map((entry) => entry.scene.id)
     ).toEqual(["a", "c", "b"]);
   });
 
   it("keeps the order of two undated items", () => {
     const items = [item("a", ""), item("b", "")];
     expect(
-      sortMissingScenes(items, "DESC").map((entry) => entry.scene.id)
+      sortScenesInPlace(items, "DESC").map((entry) => entry.scene.id)
     ).toEqual(["a", "b"]);
   });
 });

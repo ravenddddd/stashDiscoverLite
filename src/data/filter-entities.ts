@@ -13,6 +13,10 @@
  */
 import { catalogEntities } from "@/api/catalog";
 
+/**
+ * The entity set a picker asks for, in the op's own plural spelling — not
+ * `EntityKind`'s singular performer/studio/tag.
+ */
 export type FilterEntityKind = "performers" | "studios" | "tags";
 
 interface FilterEntity {

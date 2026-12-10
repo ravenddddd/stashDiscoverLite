@@ -60,7 +60,7 @@ import {
 } from "@/data/source-rows";
 import { setBoxNames } from "@/lib/box-name";
 import { discoverBridge } from "@/stores/discover-bridge";
-import type { BoxLike } from "@/data/source-rows";
+import type { StashBox } from "@/data/source-rows";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { Select } from "./controls";
 import { useSettingsForm } from "./form";
@@ -87,7 +87,7 @@ export function PluginSettingsSection(): unknown {
       .filter((row) => row.status === "ok")
       .map((row) => ({ endpoint: row.endpoint, name: row.name }));
     setBoxNames(usable);
-    discoverBridge().setBoxes?.(usable as BoxLike[]);
+    discoverBridge().setBoxes?.(usable as StashBox[]);
   }, []);
 
   React.useEffect(() => {
@@ -261,7 +261,7 @@ export function PluginSettingsSection(): unknown {
         {boxesReady ? (
           <SourceOrderList
             boxes={
-              sourceRows ?? ((discoverBridge().boxes?.() ?? []) as BoxLike[])
+              sourceRows ?? ((discoverBridge().boxes?.() ?? []) as StashBox[])
             }
             value={settings.sources}
             counts={sourceCounts}

@@ -1,8 +1,8 @@
 /**
  * Scene-list decisions that do not need the DOM or the session object.
  *
- * All three were inline in `main.ts` and read `sessionState` directly; taking the
- * values as arguments is what makes them testable without a Stash instance.
+ * They were inline in `main.ts` when the page was merged into the bundle; taking
+ * the values as arguments is what makes them testable without a Stash instance.
  */
 
 /** The parts of a missing-scene item these decisions read. */
@@ -24,7 +24,7 @@ type SceneSortDirection = "ASC" | "DESC";
  * The box returns pages date-sorted, but multiple sources and the local cache
  * are merged, so the order has to be restored after every merge.
  */
-export function sortMissingScenes<T extends SceneItemLike>(
+export function sortScenesInPlace<T extends SceneItemLike>(
   items: T[],
   direction: SceneSortDirection
 ): T[] {

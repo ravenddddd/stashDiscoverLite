@@ -20,9 +20,6 @@ export interface StashBox {
   endpoint: string;
 }
 
-/** A configured stash-box, as the page store and the settings page see it. */
-export type BoxLike = StashBox;
-
 let rows: Promise<SourceRow[]> | null = null;
 
 /**

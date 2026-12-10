@@ -31,7 +31,6 @@ export interface EntityWorkItem {
   boxName: string;
   endpoint: string;
   scene: BoxScene;
-  images: Array<{ url: string; type: string }>;
   /** The cached r18 shot verdict, so the dialog's badge is instant. */
   shotsStatus?: string;
   /** owned | wanted | ignored | none, from the store. */
@@ -74,7 +73,6 @@ function rowToItem(row: CatalogListRow, box: StashBox): EntityWorkItem {
     boxName: box.name || box.endpoint,
     endpoint: box.endpoint,
     scene: catalogRowToScene(row),
-    images: (row.images ?? []).map((url) => ({ url, type: "image" })),
     shotsStatus: row.shots_status ?? "",
     state: row.state ?? "none",
     key: row.key,

@@ -6,7 +6,7 @@
  * a manual refresh drops them, because a library change is invisible to the
  * plugin and that is exactly what the reader is asking to see.
  */
-import type { BoxLike } from "@/data/source-rows";
+import type { StashBox } from "@/data/source-rows";
 import { hostWithPort } from "@/lib/box-url";
 import { firstEnabledSource } from "@/config/source-order";
 import { linkedPerformers } from "@/api/performers";
@@ -25,7 +25,7 @@ export interface Source {
  * this read.
  */
 export function resolveSource(
-  boxes: readonly BoxLike[],
+  boxes: readonly StashBox[],
   ymlSettings: Record<string, unknown> | null | undefined,
   preferred?: string | null
 ): Source | null {

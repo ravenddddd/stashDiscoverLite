@@ -22,7 +22,7 @@ import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { Button, FormControl } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
-import type { BoxLike } from "@/data/source-rows";
+import type { StashBox } from "@/data/source-rows";
 import { discoverBridge } from "@/stores/discover-bridge";
 import { ConfirmDialog } from "@/ui/controls/confirm-dialog";
 import { Setting, SettingSection } from "../fields/setting-section";
@@ -74,7 +74,7 @@ export function DatabaseSection(): unknown {
 
   const refresh = (): void => setTick((value) => value + 1);
 
-  const boxes = (discoverBridge().boxes?.() ?? []) as BoxLike[];
+  const boxes = (discoverBridge().boxes?.() ?? []) as StashBox[];
   const endpoints = boxes.map((box) => String(box.endpoint)).filter(Boolean);
   const chosen = source || endpoints[0] || "";
 

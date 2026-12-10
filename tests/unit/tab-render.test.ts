@@ -105,7 +105,6 @@ function item(overrides: Partial<BoxScene> = {}): EntityWorkItem {
     boxName: "StashDB",
     endpoint: BOX.endpoint,
     scene: scene(overrides),
-    images: [],
   };
 }
 

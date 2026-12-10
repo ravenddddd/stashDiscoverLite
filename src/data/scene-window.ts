@@ -15,7 +15,7 @@ import {
 import type { StashBox } from "./source-rows";
 
 /** What every scene source needs to answer one page. */
-interface SceneWindowBase {
+interface SceneWindowInput {
   box: StashBox;
   entityType: "performer" | "studio" | "tag";
   /** Every source id the entity is known by. */
@@ -27,17 +27,14 @@ interface SceneWindowBase {
   q?: string;
   criteria?: Record<string, unknown>;
   includeOwned?: boolean;
-}
-
-interface SceneWindowHost extends SceneWindowBase {
-  /** Read the performer's missing scenes shared with a followed performer. */
+  /** Stored source only: read the performer's co-starred missing scenes. */
   coStarred?: boolean;
-  /** The subscription window's cutoff (the works read only). */
+  /** Stored source only: the subscription window's cutoff. */
   since?: string | null;
 }
 
 /** Per-call flags a source may honour; the stored source ignores them. */
-interface SceneWindowRead {
+interface SceneWindowOptions {
   /** Answer from the rows on hand, without making the store fresh. */
   quick?: boolean;
 }
@@ -48,11 +45,11 @@ interface SceneWindowRead {
  * confirmation time), so the page type is the caller's.
  */
 export interface SceneWindowSource<Page = EntityWorksPage> {
-  read(page: number, options?: SceneWindowRead): Promise<Page>;
+  read(page: number, options?: SceneWindowOptions): Promise<Page>;
 }
 
 /** The one page every source reads: the host's window and order. */
-function pageInput(host: SceneWindowBase, page: number) {
+function pageInput(host: SceneWindowInput, page: number) {
   return {
     box: host.box,
     entityType: host.entityType,
@@ -75,7 +72,7 @@ function pageInput(host: SceneWindowBase, page: number) {
  * filtered by the subscription `since`; the works read takes the entity's
  * whole id union and the window.
  */
-export function storedSceneWindow(host: SceneWindowHost): SceneWindowSource {
+export function storedSceneWindow(host: SceneWindowInput): SceneWindowSource {
   return {
     read(page: number): Promise<EntityWorksPage> {
       const input = pageInput(host, page);
@@ -91,9 +88,9 @@ export function storedSceneWindow(host: SceneWindowHost): SceneWindowSource {
  * stored on demand. This is the injected tab's read; `quick` is the first
  * paint that answers from what the store holds without refreshing it.
  */
-export function streamSceneWindow(host: SceneWindowBase): SceneWindowSource {
+export function streamSceneWindow(host: SceneWindowInput): SceneWindowSource {
   return {
-    read(page: number, options?: SceneWindowRead): Promise<EntityWorksPage> {
+    read(page: number, options?: SceneWindowOptions): Promise<EntityWorksPage> {
       return loadStreamWorksPage({
         ...pageInput(host, page),
         quick: options?.quick === true,

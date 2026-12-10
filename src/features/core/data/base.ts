@@ -22,7 +22,7 @@ import {
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import { sessionSource } from "@/stores/session-source";
 import { MAX_STREAM_PAGE_SIZE, pageState } from "../state";
-import type { BoxLike } from "@/data/source-rows";
+import type { StashBox } from "@/data/source-rows";
 import { type LinkedPerformer, resolveSource, type Source } from "./source";
 
 /** The fallback window for a read the caller gave no window for. */
@@ -42,7 +42,7 @@ export function streamLimit(opts: DatasetOptions): number {
 }
 
 export interface DatasetDeps {
-  getStashBoxes(): Promise<BoxLike[]>;
+  getStashBoxes(): Promise<StashBox[]>;
   readPluginSettings(): Promise<Record<string, unknown>>;
   recentCutoffDate(days: number): string | null;
   loadLinked(endpoints: readonly string[] | null): Promise<LinkedPerformer[]>;
@@ -61,7 +61,7 @@ export function requireDeps(): DatasetDeps {
 
 /** The resolved source and the windows every dataset is fetched with. */
 export interface DiscoverBase {
-  boxes: BoxLike[];
+  boxes: StashBox[];
   yml: Record<string, unknown>;
   source: Source;
   since: string | null;
