@@ -385,6 +385,47 @@ class TaskTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_a_transient_failure_keeps_the_sources_clock(self):
+        # The source is still enabled and still subscribed; a bad key or an
+        # outage is a retry, not a reason to forget it for a day.
+        conn = self.connect()
+        try:
+            schema.ensure_schema(conn)
+            sync_state.mark(conn, "recent:{}:performer".format(OTHER), now=1)
+        finally:
+            conn.close()
+        boxes = [
+            {"endpoint": ENDPOINT, "api_key": "k"},
+            {"endpoint": OTHER, "api_key": "k"},
+        ]
+
+        def probe(box, timeout=None):
+            if box["endpoint"] == OTHER:
+                return probe_failed(box, timeout=timeout)
+            return probe_ok(box, timeout=timeout)
+
+        result = self.run_task(
+            tasks.sync,
+            subscriptions=[
+                {"entity_type": "performer", "endpoint": OTHER, "stash_id": "p2"}
+            ],
+            pages=[page("s1")],
+            probe=probe,
+            config={},
+            boxes=boxes,
+        )
+
+        self.assertEqual(result["groups"], 0)
+        conn = self.connect()
+        try:
+            self.assertEqual(
+                sync_state.get(conn, "recent:{}:performer".format(OTHER)), 1
+            )
+            # Still due: the pass clock did not settle it.
+            self.assertEqual(sync_state.get(conn, "last"), 0)
+        finally:
+            conn.close()
+
     def test_a_source_refresh_with_no_reachable_group_keeps_every_clock(self):
         conn = self.connect()
         try:

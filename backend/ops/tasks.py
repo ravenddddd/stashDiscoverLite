@@ -125,6 +125,28 @@ def _group_hold(conn, key):
     return data if isinstance(data, dict) else {}
 
 
+def _kept_clocks(conn, config, boxes, groups):
+    """The group clocks a prune keeps.
+
+    A subscription outlives a transient source failure: a clock on a source
+    the reader still enables whose capability is `error` (or still unknown)
+    stays, so the source is retried rather than forgotten for a day. Clocks
+    of a box Stash dropped, one the reader switched off, or a source proven
+    unsupported go.
+    """
+    keep = []
+    for endpoint in sources.enabled_endpoints(config, boxes):
+        row = capabilities.ensure(conn, endpoint, boxes[endpoint])
+        if row is not None and row["status"] == capabilities.UNSUPPORTED:
+            continue
+        keep.extend(
+            "recent:{}:{}".format(ep, kind)
+            for (ep, kind) in groups
+            if ep == endpoint
+        )
+    return keep
+
+
 def _flag(ctx, key):
     """A task argument as a boolean, however the caller sent it."""
     return str(ctx.arg(key) or "").strip().lower() in ("true", "1", "yes", "on")
@@ -190,11 +212,9 @@ def sync(conn, ctx):
         for (endpoint, kind), ids in groups.items()
         if endpoint in usable
     }
-    reachable_all = {
-        (endpoint, kind): ids
-        for (endpoint, kind), ids in all_groups.items()
-        if endpoint in usable
-    }
+    # What a later prune may keep: usable groups plus those on a source in a
+    # transient failure (not one switched off, dropped or unsupported).
+    kept = _kept_clocks(conn, config, boxes, all_groups)
     if not reachable:
         log.info("Sync: no enabled source for the subscribed links")
         progress.message("No enabled source matches the subscribed links")
@@ -202,8 +222,10 @@ def sync(conn, ctx):
             # One source asked and has nothing to walk: the other sources'
             # clocks and the pass clock are not this call's to touch.
             return {"pages": 0, "upserted": 0, "groups": 0, "failed": 0}
-        sync_state.prune(conn, [])
-        sync_state.mark(conn, LAST_PASS_KEY, db.now_ms())
+        sync_state.prune(conn, kept)
+        if not kept:
+            # Nothing left to retry: stamp the pass so the due check settles.
+            sync_state.mark(conn, LAST_PASS_KEY, db.now_ms())
         return {"pages": 0, "upserted": 0, "groups": 0, "failed": 0}
 
     cutoff = settings_service.cutoff_date(
@@ -233,13 +255,7 @@ def sync(conn, ctx):
 
     # A group that is gone leaves its clock behind; keeping it would hold the
     # "last sync" reading at the day it stopped and make every pass look due.
-    sync_state.prune(
-        conn,
-        [
-            "recent:{}:{}".format(endpoint, kind)
-            for (endpoint, kind) in reachable_all
-        ],
-    )
+    sync_state.prune(conn, kept)
     now = db.now_ms()
     pages = 0
     upserted = 0
