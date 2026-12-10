@@ -170,7 +170,7 @@ class TaskTest(unittest.TestCase):
                 tasks.box_service, "scene_count", fake_count
             ), mock.patch.object(
                 tasks.capabilities, "probe", probe or probe_ok
-            ):
+            ), mock.patch.object(tasks.time, "sleep"):
                 return handler(
                     conn,
                     ctx or FakeContext(stash, {"scope": self.scope}),

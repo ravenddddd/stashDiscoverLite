@@ -1321,7 +1321,12 @@ def ensure_schema(conn):
         current_but_partial = version >= SCHEMA_VERSION
         if version < 20 or version > SCHEMA_VERSION or current_but_partial:
             _migrate_v20(conn)
-            version = 20
+            # v20 recreates the database from the target DDL, which is the
+            # current schema. The steps below exist for a database that
+            # predates it, not for one just built at it: running them would
+            # execute the whole DDL once per migration for nothing (and did,
+            # on every fresh test database).
+            version = SCHEMA_VERSION
         for target, step in MIGRATIONS:
             if version < target:
                 step(conn)

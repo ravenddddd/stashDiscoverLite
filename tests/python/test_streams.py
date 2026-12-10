@@ -166,6 +166,11 @@ class StreamTest(unittest.TestCase):
                 stream_ops.box_service, "scene_page", source.page
             ), mock.patch.object(
                 stream_ops.box_service, "scene_count", source.count
+            ), mock.patch.object(
+                # The pause is the production rate limit, not this test's
+                # subject; waiting it out only makes the suite slow.
+                stream_ops.time,
+                "sleep",
             ):
                 return stream_ops.stream(
                     conn, dict(payload, boxes=BOXES), stash=stash
@@ -380,7 +385,7 @@ class StreamTest(unittest.TestCase):
                 stream_ops.box_service, "scene_count", source.count
             ), mock.patch.object(
                 stream_ops.catalog, "upsert", wraps=stream_ops.catalog.upsert
-            ) as upsert:
+            ) as upsert, mock.patch.object(stream_ops.time, "sleep"):
                 stream_ops.stream(
                     conn,
                     {
