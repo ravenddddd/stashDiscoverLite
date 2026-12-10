@@ -46,7 +46,7 @@ import {
 import { PerformerFilterButtons } from "@/ui/filters/performer-filter-buttons";
 import { errText } from "@/lib/failure-text";
 import { Tabs } from "@/ui/controls/tabs";
-import { FilteredToolbar } from "@/ui/scene-list/filtered-toolbar";
+import { ListToolbar, type ListBinding } from "@/ui/scene-list/list-binding";
 import { SceneListView } from "@/ui/scene-list/view";
 import { SceneSourceSwitch } from "@/features/core/scene-source-switch";
 import {
@@ -103,50 +103,54 @@ function PerformerToolbar(props: {
   onSceneState(next: SceneStateFilter): void;
   onZoom(zoom: number): void;
 }): unknown {
+  const binding: ListBinding = {
+    search: props.search,
+    onSearch: (query) => pageActions().setSearch?.(query),
+    sortBy: pageState.performerSort,
+    sortOptions: performerSortOptions(),
+    onSortBy: (key) => {
+      const next = key as PerformerSortKey;
+      pageActions().setPerformerSort?.(next, defaultPerformerSortDir(next));
+    },
+    onReshuffleSort: () => pageActions().reshufflePerformerSort?.(),
+    sortDirection: pageState.performerSortDir,
+    onSortDirection: (dir) =>
+      pageActions().setPerformerSort?.(pageState.performerSort, dir),
+    perPage: props.perPage,
+    onPerPage: (size) => {
+      setPageSize(size);
+      pageActions().restartDataset?.("performers");
+    },
+    zoom: props.zoom,
+    onZoom: props.onZoom,
+    // The lists are derived from the same scenes, so the scene filters are
+    // the reader's to change here too.
+    releasedOnly: props.releasedOnly,
+    releasedFrozen: props.releasedFrozen,
+    onReleasedOnly: (only) => props.onReleasedOnly(only),
+    sceneState: props.sceneState,
+    sceneStateFrozen: props.sceneStateFrozen,
+    onSceneState: (next) => props.onSceneState(next),
+  };
   return (
-    <FilteredToolbar
-      search={props.search}
-      onSearch={(query) => pageActions().setSearch?.(query)}
-      // The lists are derived from the same scenes, so the scene filters are
-      // the reader's to change here too.
+    <ListToolbar
+      binding={binding}
+      slots={{
+        filterButton: props.filterButton,
+        sourceSwitch: <SceneSourceSwitch />,
+        filters: (
+          <PerformerFilterButtons
+            filter={props.filter}
+            libraryLocked={props.libraryLocked}
+            genderFrozen={props.genderFrozen}
+            libraryFrozen={props.libraryFrozen}
+            onGender={props.onGender}
+            onTrans={props.onTrans}
+            onLibrary={props.onLibrary}
+          />
+        ),
+      }}
       showReleased
-      releasedOnly={props.releasedOnly}
-      releasedFrozen={props.releasedFrozen}
-      onReleasedOnly={(only) => props.onReleasedOnly(only)}
-      filters={
-        <PerformerFilterButtons
-          filter={props.filter}
-          libraryLocked={props.libraryLocked}
-          genderFrozen={props.genderFrozen}
-          libraryFrozen={props.libraryFrozen}
-          onGender={props.onGender}
-          onTrans={props.onTrans}
-          onLibrary={props.onLibrary}
-        />
-      }
-      sceneState={props.sceneState}
-      sceneStateFrozen={props.sceneStateFrozen}
-      onSceneState={(next) => props.onSceneState(next)}
-      sortBy={pageState.performerSort}
-      sortOptions={performerSortOptions()}
-      onSortBy={(key) => {
-        const next = key as PerformerSortKey;
-        pageActions().setPerformerSort?.(next, defaultPerformerSortDir(next));
-      }}
-      sortDirection={pageState.performerSortDir}
-      onSortDirection={(dir) =>
-        pageActions().setPerformerSort?.(pageState.performerSort, dir)
-      }
-      onReshuffleSort={() => pageActions().reshufflePerformerSort?.()}
-      perPage={props.perPage}
-      onPerPage={(size) => {
-        setPageSize(size);
-        pageActions().restartDataset?.("performers");
-      }}
-      zoom={props.zoom}
-      onZoom={props.onZoom}
-      filterButton={props.filterButton}
-      sourceSwitch={<SceneSourceSwitch />}
     />
   );
 }

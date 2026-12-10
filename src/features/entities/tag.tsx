@@ -203,8 +203,6 @@ export function TagFilterView(): unknown {
             />
           }
           discoverStatus={<DiscoverStatus read={reads.discover} />}
-          includeUpcoming={filters.includeUpcoming}
-          sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch("tag", profile?.stashIds, endpoint)}
         />
       )}

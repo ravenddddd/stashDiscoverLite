@@ -229,8 +229,6 @@ export function StudioFilterView(): unknown {
             />
           }
           discoverStatus={<DiscoverStatus read={reads.discover} />}
-          includeUpcoming={filters.includeUpcoming}
-          sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch(
             "studio",
             profile?.stashIds,

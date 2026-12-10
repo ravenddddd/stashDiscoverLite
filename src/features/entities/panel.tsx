@@ -28,6 +28,7 @@ import type { SceneStateFilter } from "@/config/scene-state";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { recentCutoffDate } from "@/lib/dates";
 import { errText } from "@/lib/failure-text";
+import type { StashIdLike } from "@/lib/stash-id";
 import { t } from "@/lib/i18n";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { toast } from "@/ui/toast";
@@ -117,7 +118,7 @@ export function useEntityEndpoint(direct: string | null): {
  * Computed rather than read from the `subscribed` dataset: the entity pages
  * no longer load the feed, and the window is a setting, not the feed's fact.
  */
-export function subscriptionSince(): string | null | undefined {
+function subscriptionSince(): string | null | undefined {
   const yml = pluginSettingsSnapshot();
   if (!yml) return undefined;
   const days = Number(yml.recentDays);
@@ -222,15 +223,9 @@ function useCatalogRevision(): number {
   return revision;
 }
 
-/** One link between a local record and a source's id. */
-export interface StashIdLink {
-  endpoint?: string | null;
-  stash_id?: string | null;
-}
-
 /** The box ids one local record carries on this source, deduplicated. */
-export function stashIdsOn(
-  links: ReadonlyArray<StashIdLink> | null | undefined,
+function stashIdsOn(
+  links: ReadonlyArray<StashIdLike> | null | undefined,
   endpoint: string
 ): string[] {
   const wanted = endpoint.trim().toLowerCase();
@@ -258,7 +253,7 @@ export function stashIdsOn(
  * follows the pager; the others stay on their first page, so a page turn
  * costs one read, not four.
  */
-export function useEntityWorks(input: {
+function useEntityWorks(input: {
   endpoint: string;
   entity: EntityKind;
   /** The entity's id on that source; empty when the address names none. */
@@ -442,7 +437,7 @@ export function useEntityWorks(input: {
 }
 
 /** The discover tab's read: the source walked, rather than the store. */
-export function useEntityDiscover(
+function useEntityDiscover(
   input: Omit<Parameters<typeof useEntityWorks>[0], "stream">
 ): EntityWorksRead {
   return useEntityWorks({ ...input, stream: true });
@@ -469,8 +464,6 @@ export function entityTabOf(
 
 /** The reads one entity page's tabs share. */
 export interface EntityPageReads {
-  /** Every box id the entity is known by on this source. */
-  stashIds: string[];
   works: EntityWorksRead;
   recent: EntityWorksRead;
   discover: EntityWorksRead;
@@ -495,7 +488,7 @@ export function useEntityPageReads(input: {
   /** The entity's id on that source; empty when the address names none. */
   target: string;
   /** The local record's source links (the list is their union here). */
-  links?: ReadonlyArray<StashIdLink> | null;
+  links?: ReadonlyArray<StashIdLike> | null;
   /** The tab on screen; only it follows the pager. */
   tab: EntityTab;
   filters: PanelFilters;
@@ -531,14 +524,16 @@ export function useEntityPageReads(input: {
     enabled: input.coStars === true,
   });
   return {
-    stashIds,
     works,
     recent,
     discover,
+    // The scan menu acts on the same ids the read walks; before the local
+    // record's links land, the address's id is the whole list (the read's own
+    // fallback), so the menu must not scan an empty one.
     discoverTarget: {
       endpoint: input.endpoint,
       entityType: input.kind,
-      stashIds,
+      stashIds: stashIds.length ? stashIds : [input.target].filter(Boolean),
     },
     coStars: input.coStars === true ? coStars : undefined,
   };
@@ -778,8 +773,6 @@ export function EntityWorksTabs(props: {
   discoverStatus?: unknown;
   /** The performer's co-starred tab; the other pages have no such tab. */
   coStars?: EntityWorksRead;
-  includeUpcoming: boolean;
-  sceneState: SceneStateFilter | null;
   sourceSwitch: unknown;
 }): unknown {
   const pageTo = (
@@ -817,8 +810,6 @@ export function EntityWorksTabs(props: {
       discoverError={props.discover?.error}
       coStarsError={props.coStars?.error}
       onPage={pageTo}
-      includeUpcoming={props.includeUpcoming}
-      sceneState={props.sceneState}
       sourceSwitch={props.sourceSwitch}
     />
   );
@@ -862,8 +853,6 @@ function EntitySceneTabs(props: {
     which: "recent" | "scenes" | "discover" | "costars",
     next: number
   ): void | Promise<void>;
-  includeUpcoming: boolean;
-  sceneState: SceneStateFilter | null;
   sourceSwitch: unknown;
 }): unknown {
   const tabTitle = (label: unknown, page: EntityWorksPage | null): unknown => (

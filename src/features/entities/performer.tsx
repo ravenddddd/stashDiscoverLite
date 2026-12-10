@@ -381,8 +381,6 @@ export function PerformerFilterView(): unknown {
           }
           discoverStatus={<DiscoverStatus read={reads.discover} />}
           coStars={reads.coStars}
-          includeUpcoming={filters.includeUpcoming}
-          sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch(
             "performer",
             resolvedLinks,
