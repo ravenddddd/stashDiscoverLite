@@ -40,7 +40,6 @@ import {
   DropdownToggle,
   faRotate,
   faSatelliteDish,
-  FormattedMessage,
   Icon,
   Tab,
   Tabs,
@@ -950,7 +949,7 @@ function EntitySceneTabs(props: {
       ) : null}
       <Tab
         eventKey="scenes"
-        title={tabTitle(<FormattedMessage id="scenes" />, props.works)}
+        title={tabTitle(t("sdl.entities.tab.cached"), props.works)}
       >
         {list(
           "scenes",
