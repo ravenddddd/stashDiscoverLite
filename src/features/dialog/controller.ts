@@ -175,8 +175,9 @@ export function openSceneDialog(item: DialogItem): void {
 
   // The covers ride on the item on some surfaces (the Discover lists) and on
   // the scene alone on others (a catalog row, which the entity lists carry);
-  // both are the same list, so either answers the opening slide.
-  const covers = item.images ?? item.scene.images ?? [];
+  // both are the same list, so either answers the opening slide. An item that
+  // carries an empty list still gets the scene's covers.
+  const covers = item.images?.length ? item.images : (item.scene.images ?? []);
   const list = covers
     .map((image) => image?.url)
     .filter((url): url is string => typeof url === "string" && !!url);
