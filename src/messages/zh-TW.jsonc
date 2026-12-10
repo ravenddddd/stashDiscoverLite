@@ -212,7 +212,7 @@
   // page. Drawn by entities/panel.tsx.
   "sdl.entities.link.openDiscover": "在發現中開啟",
   "sdl.entities.link.openNative": "在 Stash 中開啟",
-  // The two tabs the entity pages add: recent works and co-stars.
+  // Two of the tabs the entity pages add: recent works and co-stars.
   "sdl.entities.tab.costars": "共同出演",
   "sdl.entities.tab.recent": "最近",
   // The failures the page classifies itself; backend codes live under server.*.

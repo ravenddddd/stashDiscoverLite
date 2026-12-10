@@ -195,7 +195,15 @@ describe("the Discover page's address", () => {
     expect(
       performerTabFromPath("/plugins/stashDiscoverLite/performer/abc")
     ).toBeNull();
-    // Only the two tabs this page has.
+    // The source-walking tab the performer page added.
+    pageState.performerTab = "discover";
+    expect(pathForView("performerFilter")).toBe(
+      "/plugins/stashDiscoverLite/performer/abc/discover"
+    );
+    expect(
+      performerTabFromPath("/plugins/stashDiscoverLite/performer/abc/discover")
+    ).toBe("discover");
+    // Only the tabs this page has.
     expect(
       performerTabFromPath("/plugins/stashDiscoverLite/performer/abc/nope")
     ).toBeNull();

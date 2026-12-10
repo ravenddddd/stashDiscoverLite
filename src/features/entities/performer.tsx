@@ -30,6 +30,9 @@ import {
   entitySourceSwitch,
   stashIdsOn,
   subscriptionSince,
+  DiscoverExtra,
+  DiscoverStatus,
+  useEntityDiscover,
   useEntityEndpoint,
   useEntityProfile,
   useEntityWorks,
@@ -262,9 +265,11 @@ export function PerformerFilterView(): unknown {
   const activeTab =
     pageState.performerTab === "recent"
       ? "recent"
-      : pageState.performerTab === "costars"
-        ? "costars"
-        : "scenes";
+      : pageState.performerTab === "discover"
+        ? "discover"
+        : pageState.performerTab === "costars"
+          ? "costars"
+          : "scenes";
   // The recent tab is the subscription window's read, not a slice of the
   // works list: same performer, same filters, one `since` apart.
   const since = subscriptionSince();
@@ -294,6 +299,24 @@ export function PerformerFilterView(): unknown {
     active: activeTab === "recent",
     since: since,
   });
+  // The discover tab: the same lists walked on the source, so a scene the
+  // library lacks can be fetched rather than only read from the catalog.
+  const discoverState = useEntityDiscover({
+    endpoint,
+    entity: "performer",
+    target: stashId,
+    stashIds: worksStashIds,
+    includeUpcoming: filters.includeUpcoming,
+    sceneState: filters.sceneState,
+    includeOwned: filters.includeOwned,
+    ready: filters.ready,
+    active: activeTab === "discover",
+  });
+  const discoverTarget = {
+    endpoint,
+    entityType: "performer" as const,
+    stashIds: worksStashIds,
+  };
   // The co-starred tab: this performer's missing scenes that a followed
   // performer also appears in, the same set the co list counts.
   const coStarsState = useEntityWorks({
@@ -406,6 +429,11 @@ export function PerformerFilterView(): unknown {
           recentLabel={t("sdl.entities.tab.recent")}
           works={worksState}
           recent={recentState}
+          discover={discoverState}
+          discoverExtra={
+            <DiscoverExtra target={discoverTarget} read={discoverState} />
+          }
+          discoverStatus={<DiscoverStatus read={discoverState} />}
           coStars={coStarsState}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}

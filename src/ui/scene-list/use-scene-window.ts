@@ -26,6 +26,13 @@ export interface SceneWindowHost<Page extends PagedPage> {
   source(): SceneWindowSource<Page>;
   /** The surface's words for a failed read. */
   errorText(failure: unknown): string;
+  /**
+   * Paint the stored rows first, then re-read behind them (the injected
+   * tab's cold paint). A blocking read otherwise.
+   */
+  quickPaint?: boolean;
+  /** A background re-read failed; the rows stay and the surface says why. */
+  refreshError?(failure: unknown): void;
   /** Mirror whatever rides beside the rows (counts, freshness). */
   applied?(page: Page, meta: PagedApply): void;
 }
@@ -36,6 +43,10 @@ export interface SceneWindowHandles<Page extends PagedPage> {
   loading: boolean;
   /** The failure in the surface's words; null when the last read worked. */
   error: string | null;
+  /** A background re-read is in flight (the quick paint is on screen). */
+  refreshing: boolean;
+  /** That re-read failed; the rows on screen stand, with a retry. */
+  refreshFailed: boolean;
   /** Turn to a page (queued while another read runs). */
   goTo(page: number): Promise<void>;
   /** The machine, for the surface's own first paint or refresh. */
@@ -51,6 +62,11 @@ export function useSceneWindow<Page extends PagedPage>(
   const [page, setPage] = React.useState<Page | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [refreshing, setRefreshing] = React.useState(false);
+  const [refreshFailed, setRefreshFailed] = React.useState(false);
+  // The rows painted so far, for the background read's failure branch. A
+  // ref because the refresh can answer before React re-renders the page.
+  const painted = React.useRef<Page | null>(null);
   const listRef = React.useRef<PagedList<Page> | null>(null);
   if (!listRef.current) {
     listRef.current = new PagedList<Page>({
@@ -60,13 +76,16 @@ export function useSceneWindow<Page extends PagedPage>(
       perPage: () => latest.current.perPage(),
       read: (wanted, options) => latest.current.source().read(wanted, options),
       apply: (result, meta) => {
+        painted.current = result;
         setPage(result);
         setError(null);
+        setRefreshFailed(false);
         latest.current.applied?.(result, meta);
       },
       loading: setLoading,
       error: (failure) => {
         // A failed read is the shell's error panel, not an empty list.
+        painted.current = null;
         setPage(null);
         setError(latest.current.errorText(failure));
       },
@@ -84,7 +103,34 @@ export function useSceneWindow<Page extends PagedPage>(
     if (!ready) return;
     if (opened.current?.key === key && opened.current.page === wanted) return;
     opened.current = { key, page: wanted };
-    void list.open(wanted);
+    const hostNow = latest.current;
+    if (hostNow.quickPaint !== true) {
+      void list.open(wanted);
+      return;
+    }
+    // The tab's cold paint: the stored rows now, the source behind them.
+    setRefreshing(true);
+    setRefreshFailed(false);
+    void list
+      .firstPaint()
+      .catch(() => undefined)
+      .then(() =>
+        list.refresh({
+          quiet: true,
+          force: true,
+          error: (failure) => {
+            if (painted.current) {
+              setRefreshFailed(true);
+              hostNow.refreshError?.(failure);
+              return;
+            }
+            // Nothing was painted first: this is the list's failure.
+            setPage(null);
+            setError(hostNow.errorText(failure));
+          },
+        })
+      )
+      .finally(() => setRefreshing(false));
   }, [list, key, wanted, ready]);
 
   const goTo = React.useCallback(
@@ -95,5 +141,5 @@ export function useSceneWindow<Page extends PagedPage>(
     [list]
   );
 
-  return { page, loading, error, goTo, list };
+  return { page, loading, error, refreshing, refreshFailed, goTo, list };
 }

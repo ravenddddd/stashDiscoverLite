@@ -2,9 +2,9 @@
  * One entity's works, as a page read.
  *
  * The stored source: a page of the catalog's rows for the entity and the
- * window it answered. The Discover entity pages and (later) the cached tab
- * share it; the injected tab's stream source is a different implementation of
- * the same `read(page)` contract.
+ * window it answered. The entity pages' cached tabs share it; the discover
+ * tab beside them walks the source (`streamSceneWindow`), the injected tab's
+ * read, under the same `read(page)` contract.
  */
 import {
   loadCoStarsPage,
@@ -37,6 +37,8 @@ interface SceneWindowInput {
 interface SceneWindowOptions {
   /** Answer from the rows on hand, without making the store fresh. */
   quick?: boolean;
+  /** Ask the source again rather than take a stored turn. */
+  force?: boolean;
 }
 
 /**

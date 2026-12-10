@@ -51,8 +51,6 @@ import { entitySources, pickEntitySource } from "@/config/source-order";
 import { sessionSource } from "@/stores/session-source";
 import { t, tn } from "@/lib/i18n";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { catalogLatest } from "@/api/catalog";
-import { runPluginTask, scanScope, waitPluginTask } from "@/api/tasks";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { toast } from "@/ui/toast";
 import {
@@ -66,7 +64,7 @@ import {
   loadLocalPerformer,
 } from "./data/local";
 import { requestTabRepaint } from "./data/runtime";
-import { entityStream } from "@/data/entity-works";
+import { scanSourceFull, scanSourceLatest } from "@/features/core/data/scan";
 import { tabPages, tabTarget } from "./data/sources";
 
 /**
@@ -597,87 +595,29 @@ export async function confirmTabHeadOnShow(): Promise<void> {
   }
 }
 
-/**
- * Ask Stash to run `Scan` for this entity: the toolbar's "whole filmography"
- * action. The task stores the whole filmography; search and sort then answer
- * from the store.
- */
+/** "Full filmography": the queued `Scan` task (see `core/data/scan`). */
 export async function scanEntity(): Promise<void> {
   const found = tabTarget();
   if (!found) return;
-  const { endpoint } = found.box;
-  const stashIds = found.stashIds;
-  const subject = t("sdl.discoverTab.scan.full");
-  try {
-    const jobId = await runPluginTask("Scan", {
-      scope: scanScope(endpoint, sessionState.entityType, stashIds),
-    });
-    if (!jobId) {
-      toast(
-        t("sdl.general.failed", {
-          subject,
-          message: t("sdl.discoverTab.scan.failedReason"),
-        }),
-        { variant: "danger" }
-      );
-      return;
-    }
-    toast(t("sdl.discoverTab.scan.started", { scan: subject }));
-    const outcome = await waitPluginTask(jobId);
-    if (outcome.outcome !== "finished") {
-      toast(
-        t("sdl.general.failed", {
-          subject,
-          message: outcome.error || t("sdl.discoverTab.scan.failedReason"),
-        }),
-        { variant: "danger" }
-      );
-      return;
-    }
-    toast(t("sdl.discoverTab.scan.done", { scan: subject }));
-  } catch (error) {
-    toast(String((error as Error)?.message ?? error), { variant: "danger" });
-  }
+  await scanSourceFull({
+    endpoint: found.box.endpoint,
+    entityType: sessionState.entityType,
+    stashIds: found.stashIds,
+  });
 }
 
-/**
- * "Scan for new releases": the TTL refresh, asked for now.
- *
- * The backend clears the stream's clock and walks the head until a page holds
- * a row the store already knows, so a quiet day costs one source request.
- * Unlike `Scan` — a queued task over the whole filmography — this answers on
- * the spot, and the list restarts at page 1: new rows land at the head, which
- * is where a reader who just asked looks. A full scan holding the stream's
- * lock is answered by the backend rather than queued behind, and says so.
- */
+/** "New releases": the head walk now, then the list's first page. */
 export async function scanLatest(): Promise<void> {
   const found = tabTarget();
   if (!found) return;
-  try {
-    toast(
-      t("sdl.discoverTab.scan.started", {
-        scan: t("sdl.discoverTab.scan.latest"),
-      })
-    );
-    const result = await catalogLatest({
+  await scanSourceLatest(
+    {
       endpoint: found.box.endpoint,
-      stream: entityStream(sessionState.entityType, found.stashIds),
-    });
-    if (!result?.ok) {
-      toast(t("sdl.discoverTab.scan.locked"));
-      return;
-    }
-    toast(
-      t("sdl.discoverTab.scan.done", {
-        scan: t("sdl.discoverTab.scan.latest"),
-        added: result.added,
-      })
-    );
-    // The head may have grown: the read that follows answers a fresh window.
-    await reloadFirstPage();
-  } catch (error) {
-    toast(String((error as Error)?.message ?? error), { variant: "danger" });
-  }
+      entityType: sessionState.entityType,
+      stashIds: found.stashIds,
+    },
+    reloadFirstPage
+  );
 }
 
 /**

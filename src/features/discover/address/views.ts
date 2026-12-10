@@ -71,9 +71,14 @@ function decode(part: string | undefined): string {
 
 export type EntityKind = "performer" | "studio" | "tag";
 
-export const PERF_TABS = ["recent", "scenes", "costars"] as const;
-export const STUDIO_TABS = ["recent", "scenes"] as const;
-export const TAG_TABS = ["recent", "scenes"] as const;
+export const PERFORMER_TABS = [
+  "recent",
+  "scenes",
+  "discover",
+  "costars",
+] as const;
+export const STUDIO_TABS = ["recent", "scenes", "discover"] as const;
+export const TAG_TABS = ["recent", "scenes", "discover"] as const;
 
 /** One entity page's place in the address and in `pageState`. */
 export interface EntityRoute {
@@ -91,7 +96,7 @@ export const ENTITY_ROUTES: Record<EntityKind, EntityRoute> = {
   performer: {
     segment: "performer",
     view: "performerFilter",
-    tabs: PERF_TABS,
+    tabs: PERFORMER_TABS,
     id: "performerId",
     tab: "performerTab",
     endpoint: "performerEndpoint",

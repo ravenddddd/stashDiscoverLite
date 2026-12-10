@@ -26,12 +26,15 @@ import { IgnoredNotice } from "@/features/entity/state/notice";
 import { EntityActions } from "@/features/entity/links";
 import { ImportEntityButton } from "./import-entity";
 import {
+  DiscoverExtra,
+  DiscoverStatus,
   EntityWorksTabs,
   entitySourceSwitch,
   stashIdsOn,
   subscriptionSince,
   useEntityEndpoint,
   useEntityProfile,
+  useEntityDiscover,
   useEntityWorks,
   usePanelFilters,
 } from "./panel";
@@ -122,7 +125,12 @@ export function TagFilterView(): unknown {
 
   const entityState = useEntityState("tag", localId);
   const filters = usePanelFilters();
-  const activeTab = pageState.tagTab === "recent" ? "recent" : "scenes";
+  const activeTab =
+    pageState.tagTab === "recent"
+      ? "recent"
+      : pageState.tagTab === "discover"
+        ? "discover"
+        : "scenes";
   // The recent tab is the subscription window's read, not a slice of the
   // works list: same entity, same filters, one `since` apart.
   const since = subscriptionSince();
@@ -152,6 +160,24 @@ export function TagFilterView(): unknown {
     active: activeTab === "recent",
     since: since,
   });
+  // The discover tab: the same lists walked on the source, the way the
+  // injected tab reads them.
+  const discoverState = useEntityDiscover({
+    endpoint,
+    entity: "tag",
+    target: wantedId ?? "",
+    stashIds: worksStashIds,
+    includeUpcoming: filters.includeUpcoming,
+    sceneState: filters.sceneState,
+    includeOwned: filters.includeOwned,
+    ready: filters.ready,
+    active: activeTab === "discover",
+  });
+  const discoverTarget = {
+    endpoint,
+    entityType: "tag" as const,
+    stashIds: worksStashIds,
+  };
   // Neither the library nor the source has this tag: nothing to open.
   React.useEffect(() => {
     if (missing) pageActions().entityNotFound?.("tag");
@@ -207,6 +233,11 @@ export function TagFilterView(): unknown {
           recentLabel={t("sdl.entities.tab.recent")}
           works={worksState}
           recent={recentState}
+          discover={discoverState}
+          discoverExtra={
+            <DiscoverExtra target={discoverTarget} read={discoverState} />
+          }
+          discoverStatus={<DiscoverStatus read={discoverState} />}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch("tag", profile?.stashIds, endpoint)}

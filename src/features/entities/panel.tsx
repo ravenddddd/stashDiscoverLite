@@ -2,16 +2,16 @@
  * The shared body of the three entity pages.
  *
  * A performer, a studio and a tag page are the same page: a native detail
- * header, then two tabs — the subscription window ("recent") and everything
- * the catalog holds ("scenes") — and the same scene list under each. Only the
- * header and the profile lookup belong to the kind; everything below them is
- * here, so the released/scene filters, the works read and the tab wiring are
- * written once.
+ * header, then the same tabs — the subscription window ("recent"), everything
+ * the catalog holds ("scenes"), the performer's co-stars, and the source walk
+ * ("discover") — and the same scene list under each. Only the header and the
+ * profile lookup belong to the kind; everything below them is here, so the
+ * released/scene filters, the works read and the tab wiring are written once.
  */
 import { IGNORE_CHANGED_EVENT } from "@/lib/events";
 import { useSceneWindow } from "@/ui/scene-list/use-scene-window";
 import type { EntityWorksPage } from "@/data/entity-works";
-import { storedSceneWindow } from "@/data/scene-window";
+import { storedSceneWindow, streamSceneWindow } from "@/data/scene-window";
 import { filterFromPage } from "@/features/filter/host";
 import {
   criteriaSeeded,
@@ -29,7 +29,29 @@ import { boxNameForEndpoint } from "@/lib/box-name";
 import { recentCutoffDate } from "@/lib/dates";
 import { errText } from "@/lib/failure-text";
 import { t } from "@/lib/i18n";
-import { Badge, FormattedMessage, Tab, Tabs } from "@/native/stash";
+import { pluginErrorMessage } from "@/api/plugin-op";
+import { toast } from "@/ui/toast";
+import {
+  Badge,
+  Button,
+  Dropdown,
+  DropdownItem,
+  DropdownMenu,
+  DropdownToggle,
+  faRotate,
+  faSatelliteDish,
+  FormattedMessage,
+  Icon,
+  Tab,
+  Tabs,
+} from "@/native/stash";
+import { Tip } from "@/ui/tip";
+import { listNoteText } from "@/ui/scene-list/list-note";
+import {
+  scanSourceFull,
+  scanSourceLatest,
+  type ScanTarget,
+} from "@/features/core/data/scan";
 import type { StashID } from "@/native/components/Shared/StashIdPill";
 import { React } from "@/ui/react";
 import { pageActions } from "@/features/core/context";
@@ -171,8 +193,14 @@ interface EntityWorksRead {
   error: string | null;
   /** Whether a read is in flight. */
   loading: boolean;
+  /** A background re-read is behind the rows on screen (the quick paint). */
+  refreshing: boolean;
+  /** That re-read failed; the rows stand and the surface offers a retry. */
+  refreshFailed: boolean;
   /** Move the list to a page; the machine writes the number and queues it. */
   goTo(page: number): Promise<void>;
+  /** Re-read page 1 now (a scan added rows at the head). */
+  reload(): Promise<void>;
 }
 
 /**
@@ -219,10 +247,12 @@ export function stashIdsOn(
 /**
  * One page of an entity's works.
  *
- * The Discover entity pages are the cached view: their read never walks the
- * source (`loadStoredWorksPage`), unlike the injected tab's stream. The tab
- * on screen follows the pager; the others stay on their first page, so a
- * page turn costs one read, not three.
+ * The Discover entity pages are the cached view by default: the read never
+ * walks the source (`loadStoredWorksPage`). The discover tab passes `stream`
+ * and walks it the way the injected tab does, so a scene the library lacks
+ * can be fetched rather than only read from the catalog. The tab on screen
+ * follows the pager; the others stay on their first page, so a page turn
+ * costs one read, not four.
  */
 export function useEntityWorks(input: {
   endpoint: string;
@@ -247,6 +277,8 @@ export function useEntityWorks(input: {
   coStarred?: boolean;
   /** The subscription window's cutoff, for the recent tab. */
   since?: string | null;
+  /** Walk the source (the discover tab) instead of reading the store. */
+  stream?: boolean;
 }): EntityWorksRead {
   const {
     endpoint,
@@ -266,6 +298,7 @@ export function useEntityWorks(input: {
       : [target];
   const stashKey = stashIds.join(",");
   const coStarred = input.coStarred === true;
+  const stream = input.stream === true;
   const active = input.active !== false;
   const since = input.since ?? undefined;
   const revision = useCatalogRevision();
@@ -284,6 +317,7 @@ export function useEntityWorks(input: {
     stashKey,
     since ?? "",
     coStarred ? "co" : "all",
+    stream ? "stream" : "stored",
     includeOwned ? "owned" : "missing",
     criteriaKey,
     sort,
@@ -312,6 +346,7 @@ export function useEntityWorks(input: {
     sceneState,
     active,
     ready,
+    stream,
     key,
   });
   inputs.current = {
@@ -331,63 +366,155 @@ export function useEntityWorks(input: {
     sceneState,
     active,
     ready,
+    stream,
     key,
   };
 
-  const { page, error, loading, goTo } = useSceneWindow<EntityWorksPage>({
-    ready: () => {
-      const c = inputs.current;
-      return c.ready && Boolean(c.endpoint) && Boolean(c.target);
-    },
-    signature: () => inputs.current.key,
-    requestedPage: () =>
-      inputs.current.active ? Math.max(1, pageState.page) : 1,
-    setPage: (next) => pageActions().setPage?.(next),
-    perPage: () => inputs.current.perPage,
-    source: () => {
-      const c = inputs.current;
-      if (!c.ready || !c.endpoint || !c.target) {
-        throw new Error("the entity is not ready");
-      }
-      // The window and the state are criteria, like the dialog's own. An
-      // address the seed has not reached yet answers with the toolbar values;
-      // once criteria exist, an absent window is both ends.
-      let model = filterFromPage(
-        { criteria: pageState.criteria },
-        FilmListFilterOptions
-      );
-      if (!criteriaSeeded(pageState.criteria, window.location.search)) {
-        model = seedEntityCriteriaModel(model, {
-          released: c.includeUpcoming ? [] : ["released"],
-          states: c.sceneState ? [c.sceneState] : [],
-          library: c.includeOwned ? [] : ["missing"],
-        });
-      }
-      return storedSceneWindow({
-        box: {
+  const { page, error, loading, goTo, list, refreshing, refreshFailed } =
+    useSceneWindow<EntityWorksPage>({
+      ready: () => {
+        const c = inputs.current;
+        return c.ready && Boolean(c.endpoint) && Boolean(c.target);
+      },
+      signature: () => inputs.current.key,
+      requestedPage: () =>
+        inputs.current.active ? Math.max(1, pageState.page) : 1,
+      setPage: (next) => pageActions().setPage?.(next),
+      perPage: () => inputs.current.perPage,
+      source: () => {
+        const c = inputs.current;
+        if (!c.ready || !c.endpoint || !c.target) {
+          throw new Error("the entity is not ready");
+        }
+        // The window and the state are criteria, like the dialog's own. An
+        // address the seed has not reached yet answers with the toolbar values;
+        // once criteria exist, an absent window is both ends.
+        let model = filterFromPage(
+          { criteria: pageState.criteria },
+          FilmListFilterOptions
+        );
+        if (!criteriaSeeded(pageState.criteria, window.location.search)) {
+          model = seedEntityCriteriaModel(model, {
+            released: c.includeUpcoming ? [] : ["released"],
+            states: c.sceneState ? [c.sceneState] : [],
+            library: c.includeOwned ? [] : ["missing"],
+          });
+        }
+        const box = {
           endpoint: c.endpoint,
           name: boxNameForEndpoint(c.endpoint),
-        },
-        entityType: c.entity,
+        };
         // The co-stars read is the source's own pair count, named by one id;
         // the works lists are the local entity's whole filmography.
-        stashIds: c.coStarred
+        const ids = c.coStarred
           ? [c.target]
-          : c.stashKey.split(",").filter(Boolean),
-        perPage: c.perPage,
-        coStarred: c.coStarred,
-        since: c.since,
-        sort: c.sort || undefined,
-        direction: c.direction,
-        seed: c.seed,
-        q: c.query || undefined,
-        criteria: model.makeFilter(),
-        includeOwned: c.includeOwned,
-      });
-    },
-    errorText: errText,
+          : c.stashKey.split(",").filter(Boolean);
+        const windowInput = {
+          box,
+          entityType: c.entity,
+          stashIds: ids,
+          perPage: c.perPage,
+          coStarred: c.coStarred,
+          since: c.since,
+          sort: c.sort || undefined,
+          direction: c.direction,
+          seed: c.seed,
+          q: c.query || undefined,
+          criteria: model.makeFilter(),
+          includeOwned: c.includeOwned,
+        };
+        return c.stream
+          ? streamSceneWindow(windowInput)
+          : storedSceneWindow(windowInput);
+      },
+      errorText: errText,
+      // The discover tab paints the store first and reads the source behind it,
+      // the way the injected tab does; the cached tabs read once.
+      quickPaint: stream,
+      refreshError: (failure) => {
+        toast(
+          t("sdl.general.failed", {
+            subject: t("sdl.general.refresh"),
+            message: pluginErrorMessage(failure),
+          }),
+          { variant: "danger" }
+        );
+      },
+    });
+  const reload = React.useCallback(
+    () => list.restart().then(() => undefined),
+    [list]
+  );
+  return { page, error, loading, refreshing, refreshFailed, goTo, reload };
+}
+
+/** The discover tab's read: the source walked, rather than the store. */
+export function useEntityDiscover(
+  input: Omit<Parameters<typeof useEntityWorks>[0], "stream">
+): EntityWorksRead {
+  return useEntityWorks({ ...input, stream: true });
+}
+
+/** The discover tab's scan menu: new releases now, or the whole filmography. */
+export function DiscoverExtra(props: {
+  target: ScanTarget;
+  read: EntityWorksRead;
+}): unknown {
+  return (
+    <Dropdown className="sdl-tab-scan">
+      <Tip label={t("sdl.discoverTab.scan.title")}>
+        <DropdownToggle
+          variant="secondary"
+          id="sdl-entity-scan-toggle"
+          aria-label={t("sdl.discoverTab.scan.title")}
+        >
+          <Icon icon={faRotate} />
+        </DropdownToggle>
+      </Tip>
+      <DropdownMenu>
+        <DropdownItem
+          onClick={() => void scanSourceLatest(props.target, props.read.reload)}
+        >
+          {t("sdl.discoverTab.scan.latest")}
+        </DropdownItem>
+        <DropdownItem onClick={() => void scanSourceFull(props.target)}>
+          {t("sdl.discoverTab.scan.full")}
+        </DropdownItem>
+      </DropdownMenu>
+    </Dropdown>
+  );
+}
+
+/** The discover tab's status: the rows, the head's age, and a failed retry. */
+export function DiscoverStatus(props: { read: EntityWorksRead }): unknown {
+  const read = props.read;
+  const note = listNoteText({
+    cached: read.page?.count ?? 0,
+    confirmedAt: read.page?.fetchedAt || undefined,
+    phase:
+      read.refreshing || read.loading
+        ? "refreshing"
+        : read.refreshFailed || read.error
+          ? "failed"
+          : undefined,
   });
-  return { page, error, loading, goTo };
+  return (
+    <>
+      {note}
+      {read.error || read.refreshFailed ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          className="sdl-note-retry"
+          title={t("sdl.state.retry")}
+          aria-label={t("sdl.state.retry")}
+          onClick={() => void read.reload()}
+        >
+          <Icon icon={faRotate} />
+        </Button>
+      ) : null}
+    </>
+  );
 }
 
 /**
@@ -550,11 +677,16 @@ export function entitySourceSwitch(
  */
 export function EntityWorksTabs(props: {
   id: string;
-  activeTab: "recent" | "scenes" | "costars";
+  activeTab: "recent" | "scenes" | "discover" | "costars";
   onSelect(tab: string | null): void;
   recentLabel: string;
   works: EntityWorksRead;
   recent: EntityWorksRead;
+  /** The source-walking tab, on every entity page. */
+  discover?: EntityWorksRead;
+  /** The discover tab's toolbar slots (the scan menu and the list note). */
+  discoverExtra?: unknown;
+  discoverStatus?: unknown;
   /** The performer's co-starred tab; the other pages have no such tab. */
   coStars?: EntityWorksRead;
   includeUpcoming: boolean;
@@ -562,7 +694,7 @@ export function EntityWorksTabs(props: {
   sourceSwitch: unknown;
 }): unknown {
   const pageTo = (
-    which: "recent" | "scenes" | "costars",
+    which: "recent" | "scenes" | "discover" | "costars",
     next: number
   ): Promise<void> => {
     const read =
@@ -570,7 +702,9 @@ export function EntityWorksTabs(props: {
         ? props.recent
         : which === "costars"
           ? props.coStars
-          : props.works;
+          : which === "discover"
+            ? props.discover
+            : props.works;
     return read ? read.goTo(next) : Promise.resolve();
   };
   return (
@@ -581,12 +715,17 @@ export function EntityWorksTabs(props: {
       recentLabel={props.recentLabel}
       recent={props.recent.page}
       works={props.works.page}
+      discover={props.discover?.page}
+      discoverExtra={props.discoverExtra}
+      discoverStatus={props.discoverStatus}
       coStars={props.coStars?.page}
       recentLoading={props.recent.loading}
       worksLoading={props.works.loading}
+      discoverLoading={props.discover?.loading}
       coStarsLoading={props.coStars?.loading}
       recentError={props.recent.error}
       worksError={props.works.error}
+      discoverError={props.discover?.error}
       coStarsError={props.coStars?.error}
       onPage={pageTo}
       includeUpcoming={props.includeUpcoming}
@@ -597,7 +736,7 @@ export function EntityWorksTabs(props: {
 }
 
 /**
- * The two tabs every entity page ends with.
+ * The tabs every entity page ends with.
  *
  * A pane is mounted only while it is shown (`mountOnEnter`/`unmountOnExit`),
  * so the card grid underneath lays itself out again whenever the reader comes
@@ -607,14 +746,18 @@ export function EntityWorksTabs(props: {
 function EntitySceneTabs(props: {
   /** Stash's `Tabs` wants a unique id per page. */
   id: string;
-  activeTab: "recent" | "scenes" | "costars";
+  activeTab: "recent" | "scenes" | "discover" | "costars";
   onSelect(tab: string | null): void;
   /** The recent tab's label, e.g. `dp.studio.recent`. */
   recentLabel: string;
   recent: EntityWorksPage | null;
   works: EntityWorksPage | null;
+  discover?: EntityWorksPage | null;
+  discoverExtra?: unknown;
+  discoverStatus?: unknown;
   recentLoading?: boolean;
   worksLoading?: boolean;
+  discoverLoading?: boolean;
   /**
    * The performer's co-starred scenes; omitted on studio and tag pages, whose
    * performers do not co-star in the same sense. `null` while the read runs.
@@ -623,10 +766,11 @@ function EntitySceneTabs(props: {
   coStarsLoading?: boolean;
   recentError?: string | null;
   worksError?: string | null;
+  discoverError?: string | null;
   coStarsError?: string | null;
   /** The pager moved: write the page and read that tab's window. */
   onPage(
-    which: "recent" | "scenes" | "costars",
+    which: "recent" | "scenes" | "discover" | "costars",
     next: number
   ): void | Promise<void>;
   includeUpcoming: boolean;
@@ -653,15 +797,25 @@ function EntitySceneTabs(props: {
   // read's state goes to the shared shell, which keeps the toolbar in place
   // and draws the loading or error panel in the list area.
   const list = (
-    which: "recent" | "scenes" | "costars",
+    which: "recent" | "scenes" | "discover" | "costars",
     page: EntityWorksPage | null,
     error: string | null,
-    loading = false
+    loading = false,
+    slots: { status?: unknown; extra?: unknown } = {}
   ): unknown => (
     <FilterScenes
       page={page}
       loading={loading}
       error={error}
+      extra={slots.extra}
+      status={slots.status}
+      // The tab's `?`: a reach that may not be the list's last row.
+      approximate={
+        which === "discover" && page
+          ? page.window?.whole !== true ||
+            (page.owned !== null && page.owned.ok === false)
+          : false
+      }
       onPage={(next) => props.onPage(which, next)}
       onReleasedOnly={(releasedOnly) => {
         // The page layer: the address carries it, the shell re-reads with it.
@@ -689,6 +843,19 @@ function EntitySceneTabs(props: {
           props.recentLoading === true
         )}
       </Tab>
+      {props.coStars !== undefined ? (
+        <Tab
+          eventKey="costars"
+          title={tabTitle(t("sdl.entities.tab.costars"), props.coStars)}
+        >
+          {list(
+            "costars",
+            props.coStars,
+            props.coStarsError ?? null,
+            props.coStarsLoading === true
+          )}
+        </Tab>
+      ) : null}
       <Tab
         eventKey="scenes"
         title={tabTitle(<FormattedMessage id="scenes" />, props.works)}
@@ -700,16 +867,23 @@ function EntitySceneTabs(props: {
           props.worksLoading === true
         )}
       </Tab>
-      {props.coStars !== undefined ? (
+      {props.discover !== undefined ? (
         <Tab
-          eventKey="costars"
-          title={tabTitle(t("sdl.entities.tab.costars"), props.coStars)}
+          eventKey="discover"
+          title={tabTitle(
+            <>
+              <Icon className="mr-1" icon={faSatelliteDish} />
+              {t("sdl.general.discover")}
+            </>,
+            props.discover
+          )}
         >
           {list(
-            "costars",
-            props.coStars,
-            props.coStarsError ?? null,
-            props.coStarsLoading === true
+            "discover",
+            props.discover,
+            props.discoverError ?? null,
+            props.discoverLoading === true,
+            { status: props.discoverStatus, extra: props.discoverExtra }
           )}
         </Tab>
       ) : null}

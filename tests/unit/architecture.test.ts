@@ -188,6 +188,7 @@ describe("the front end's layers", () => {
       "discover -> scenes",
       "discover -> settings",
       // The injected entity tab, which is a surface of its own.
+      "discover-tab -> core",
       "discover-tab -> entity",
       "discover-tab -> filter",
       // The downloads ledger's one link into the scene dialog.

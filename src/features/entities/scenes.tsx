@@ -22,6 +22,7 @@ import {
 import { defaultSortDir, sortOptions, type SortKey } from "@/config/sort";
 import { React } from "@/ui/react";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
+import { t } from "@/lib/i18n";
 import { pageActions } from "@/features/core/context";
 import { pageSize, pageState, setPageSize } from "@/features/core/state";
 import { FilteredToolbar } from "@/ui/scene-list/filtered-toolbar";
@@ -58,6 +59,12 @@ export function FilterScenes(props: {
   onSceneState(next: SceneStateFilter): void;
   /** The entity's source switch, drawn after the page size. */
   sourceSwitch?: unknown;
+  /** A surface-specific control, e.g. the discover tab's scan menu. */
+  extra?: unknown;
+  /** The total is a reach, not a confirmed count: draw it as `?`. */
+  approximate?: boolean;
+  /** The quiet note at the right: how many rows, when the head was read. */
+  status?: unknown;
 }): unknown {
   const [perPage, setPerPageState] = React.useState(() => pageSize());
   const choice = { key: pageState.sortKey, dir: pageState.sortDir };
@@ -99,8 +106,8 @@ export function FilterScenes(props: {
     // studios, co-performers and tags — native scopes its own pickers the
     // same way, off the filtered result set.
     scope: entityScope(),
-    // These rows are the catalog's stored read; there is no source to ask, so
-    // the cache scope is not a choice (the toolbar switch says so).
+    // The lists' own read: the cached tabs read the store, the discover tab
+    // walks the source. Neither offers a cache-scope switch here.
   });
 
   const items = (props.page?.items ?? []) as unknown as SceneItemLike[];
@@ -138,6 +145,8 @@ export function FilterScenes(props: {
     <>
       <SceneListView
         {...list.viewProps}
+        totalIsApproximate={props.approximate === true}
+        approximateTitle={t("sdl.scenes.list.pager.approximate")}
         items={items}
         tags={filterKit.tags}
         sidebar={filterKit.sidebar}
@@ -171,8 +180,8 @@ export function FilterScenes(props: {
             }}
             zoom={list.zoom}
             onZoom={list.setZoom}
-            // These rows are the catalog's stored read: the list never asks a
-            // source, so the switch is a statement.
+            // The switch is a criterion either way; the discover tab reads it
+            // through the source, the cached tabs through the store.
             releasedOnly={released.value}
             releasedFrozen={released.frozen}
             onReleasedOnly={props.onReleasedOnly}
@@ -185,6 +194,8 @@ export function FilterScenes(props: {
             sceneStateFrozen={stateQuick.frozen}
             onSceneState={props.onSceneState}
             sourceSwitch={props.sourceSwitch}
+            extra={props.extra}
+            status={props.status}
           />
         }
       >

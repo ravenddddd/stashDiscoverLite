@@ -83,6 +83,66 @@ describe("useSceneWindow", () => {
     expect(result.current.loading).toBe(false);
   });
 
+  it("paints the store first and reads the source behind it", async () => {
+    const reads: Array<{ quick: boolean; force: boolean }> = [];
+    const source: SceneWindowSource<Page> = {
+      read: (wanted, options) => {
+        reads.push({
+          quick: options?.quick === true,
+          force: options?.force === true,
+        });
+        return Promise.resolve(page(`p${wanted}`));
+      },
+    };
+    const { result } = renderHook(() =>
+      useSceneWindow<Page>({
+        ready: () => true,
+        signature: () => "list",
+        requestedPage: () => 1,
+        setPage: () => undefined,
+        perPage: () => 10,
+        source: () => source,
+        errorText: (failure) => String(failure),
+        quickPaint: true,
+      })
+    );
+    await waitFor(() => expect(result.current.page?.label).toBe("p1"));
+    expect(reads[0]).toEqual({ quick: true, force: false });
+    expect(reads[1]).toEqual({ quick: false, force: true });
+    await waitFor(() => expect(result.current.refreshing).toBe(false));
+    expect(result.current.refreshFailed).toBe(false);
+  });
+
+  it("keeps the painted rows when the background read fails", async () => {
+    let calls = 0;
+    const refreshError = vi.fn();
+    const source: SceneWindowSource<Page> = {
+      read: (wanted) => {
+        calls += 1;
+        return calls === 1
+          ? Promise.resolve(page(`p${wanted}`))
+          : Promise.reject(new Error("down"));
+      },
+    };
+    const { result } = renderHook(() =>
+      useSceneWindow<Page>({
+        ready: () => true,
+        signature: () => "list",
+        requestedPage: () => 1,
+        setPage: () => undefined,
+        perPage: () => 10,
+        source: () => source,
+        errorText: (failure) => String(failure),
+        quickPaint: true,
+        refreshError,
+      })
+    );
+    await waitFor(() => expect(result.current.refreshFailed).toBe(true));
+    expect(result.current.page?.label).toBe("p1");
+    expect(result.current.error).toBeNull();
+    expect(refreshError).toHaveBeenCalledTimes(1);
+  });
+
   it("waits for the surface's readiness before the first read", async () => {
     const read = vi.fn((wanted: number) => Promise.resolve(page(`p${wanted}`)));
     let ready = false;
