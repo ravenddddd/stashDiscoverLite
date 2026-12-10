@@ -25,6 +25,7 @@ import type { EntityState } from "@/features/entity/state/api";
 import { useKnownEntityStates } from "@/features/entity/state/hooks";
 import { React } from "@/ui/react";
 import { groupSceneUrls } from "./link-groups";
+import { hasHorizontalOverflow } from "../scroll";
 import {
   detailsHandlers,
   entityStateIn,
@@ -55,7 +56,7 @@ function PerformerRow(props: {
     const row = rowRef.current;
     if (!row) return;
     setNav({
-      overflow: row.scrollWidth > row.clientWidth + 2,
+      overflow: hasHorizontalOverflow(row),
       start: row.scrollLeft <= 2,
       end: row.scrollLeft + row.clientWidth >= row.scrollWidth - 2,
     });

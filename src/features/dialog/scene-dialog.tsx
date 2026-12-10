@@ -23,6 +23,7 @@ import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import { sceneDialogBody, setSceneDialogBody } from "./dialog-state";
 import { SceneActions } from "./actions/row";
 import { SceneDialogBody } from "./body";
+import { startsInHorizontalScroller } from "./scroll";
 
 export interface SceneDialogNav {
   index: number;
@@ -316,9 +317,12 @@ export function SceneDialog(): unknown {
     if (!body) return;
 
     // Swipe on the body navigates scenes; the carousel owns swipes that start
-    // on its hero.
+    // on its hero, and a sideways scroller owns its own. Whether a gesture
+    // belongs to a scroller is checked once it has turned out to be a real
+    // sideways swipe: on every tap it would only cost a layout read.
     let startX = 0;
     let startY = 0;
+    let startTarget: Element | null = null;
     let tracking = false;
     const onStart = (event: TouchEvent) => {
       tracking = false;
@@ -327,6 +331,7 @@ export function SceneDialog(): unknown {
       if (target?.closest?.("[data-sdl-carousel-hero]")) return;
       startX = event.touches[0]?.clientX ?? 0;
       startY = event.touches[0]?.clientY ?? 0;
+      startTarget = target;
       tracking = true;
     };
     const onEnd = (event: TouchEvent) => {
@@ -337,6 +342,7 @@ export function SceneDialog(): unknown {
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
       if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 2) return;
+      if (startsInHorizontalScroller(startTarget, body)) return;
       if (dx > 0) handlers?.onPrev();
       else handlers?.onNext();
     };

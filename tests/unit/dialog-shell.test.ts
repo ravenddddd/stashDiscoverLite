@@ -64,9 +64,15 @@ function headerStub(props: Record<string, unknown>): unknown {
     close
   );
 }
+// The frame registers its body through a ref; a plain function component
+// would drop it and the swipe/scroll helpers would see no element.
+const BodyStub = React.forwardRef(
+  (props: Record<string, unknown>, ref: unknown): unknown =>
+    React.createElement("div", { className: "modal-body", ref }, props.children)
+);
 const ModalBootstrap = Object.assign(modalStub, {
   Header: headerStub,
-  Body: withChildren("div", "modal-body"),
+  Body: BodyStub,
   Footer: withChildren("div", "modal-footer"),
   Title: withChildren("h4", "modal-title"),
 });
@@ -79,6 +85,22 @@ function open(nav: { index: number; count: number; title?: string }): void {
       title: nav.title ?? "",
     });
   });
+}
+
+/** One horizontal swipe over `target` (the body by default). */
+function swipe(fromX: number, toX: number, target?: Element | null): void {
+  const body = document.querySelector(".modal-body") as HTMLElement;
+  const start = new Event("touchstart", { bubbles: true });
+  Object.defineProperty(start, "touches", {
+    value: [{ clientX: fromX, clientY: 100 }],
+  });
+  (target ?? body).dispatchEvent(start);
+  const end = new Event("touchend", { bubbles: true });
+  Object.defineProperty(end, "touches", { value: [] });
+  Object.defineProperty(end, "changedTouches", {
+    value: [{ clientX: toX, clientY: 100 }],
+  });
+  (target ?? body).dispatchEvent(end);
 }
 
 beforeEach(() => {
@@ -236,6 +258,30 @@ describe("the dialog frame", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("turns the scene on a horizontal body swipe", () => {
+    open({ index: 1, count: 3 });
+    act(() => swipe(200, 100));
+    expect(onNext).toHaveBeenCalledTimes(1);
+    act(() => swipe(100, 200));
+    expect(onPrev).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a sideways swipe to the element that scrolls it", () => {
+    // The search results table and the performer row scroll horizontally on a
+    // phone; the gesture belongs to them, or the last column is unreachable.
+    open({ index: 1, count: 3 });
+    const row = document.createElement("div");
+    row.style.overflowX = "auto";
+    Object.defineProperty(row, "scrollWidth", { value: 640 });
+    Object.defineProperty(row, "clientWidth", { value: 320 });
+    document.querySelector(".modal-body")?.appendChild(row);
+
+    act(() => swipe(200, 100, row));
+
+    expect(onNext).not.toHaveBeenCalled();
+    row.remove();
   });
 
   it("leaves the keys to a dialog stacked over it", () => {
