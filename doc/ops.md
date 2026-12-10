@@ -37,8 +37,6 @@ in one of them, and when an op is missing from this file.
 | `backup.cleanup` | `backend.ops.backup.cleanup` | Delete that snapshot once the browser has it. |
 | `backup.target` | `backend.ops.backup.target` | Stash's backup directory (configured, else beside its database), or why it cannot be resolved. |
 | `backup.export` | `backend.ops.backup.export` | Write the snapshot straight into that directory; no browser involved. |
-| `catalog.remove` | `backend.store.catalog.remove` | Remove catalog rows (used by tests and cleanup tools). |
-| `catalog.replace_owned` | `backend.store.catalog.replace_owned` |  |
 | `downloader.categories` | `backend.ops.push.categories` | The provider’s categories (name + save path) and default path, for the download-policy editor. |
 | `catalog.latest` | `backend.ops.streams.latest` | Re-read one entity's head now: clears the stream's clock and takes the TTL refresh's walk (pages until one holds a known row). Answers `locked` while a full `Scan` holds the stream. |
 | `catalog.scene` | `backend.store.catalog.scene` | One scene with everything the dialog shows, for a catalog-only open. |
@@ -48,7 +46,6 @@ in one of them, and when an op is missing from this file.
 | `performers.linked` | `backend.ops.performers.linked` | Every library performer's source links, with the record's state and card fields, from one host read. `endpoints` narrows the links to those sources. The subscription feed groups its scenes by followed performer, and the entity page resolves a source id to its local record, so this answers for every link, not only the subscribed rows. |
 | `performers.list` | `backend.ops.performers.list_performers` | One page of one performers list, aggregated over stored scenes: `mode=local` is the subscription feed's performers with new works (and carries `linked`, how many performers the source follows); `mode=co` is the performers who co-star with the followed ones across the cached scenes; `mode=hot` is the stored ranking's performers, in rank order; `mode=cached` counts the performers the stored scenes carry; `mode=row` answers one performer looked up by `id`, for a page addressed at them. Ordered, searched and paged here; nothing is derived in the browser. |
 | `performers.scenes` | `backend.ops.performers.performer_scenes` | One performer's missing scenes that a followed performer also appears in, for the performer page's co-starred tab; released/decision/ignored-entity filters answer from `catalog.scenes`. |
-| `catalog.upsert` | `backend.store.catalog.upsert` |  |
 | `db.clear` | `backend.ops.maintenance.clear` | `db.clear` — the destructive operations, each with its own scope. |
 | `db.maintenance` | `backend.ops.maintenance.maintenance` | `db.maintenance` — optimize, checkpoint or vacuum. |
 | `db.stats` | `backend.ops.maintenance.stats` | `db.stats` — the file, its pages and its health. |

@@ -17,7 +17,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.ops import store as store_ops  # noqa: E402
+from backend.store import catalog, db, schema  # noqa: E402
 from backend.store.criteria import forces_cache  # noqa: E402
+from backend.store.mirrors import owned as owned_store  # noqa: E402
 
 ENDPOINT = "https://stashdb.org/graphql"
 
@@ -72,9 +74,22 @@ class CriteriaTest(unittest.TestCase):
         return store_ops.run(op, payload or {}, self.dir, stash=stash)
 
     def upsert(self, *rows):
-        return self.run_op(
-            "catalog.upsert", {"endpoint": ENDPOINT, "scenes": list(rows)}
-        )
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            return catalog.upsert(
+                conn, {"endpoint": ENDPOINT, "scenes": list(rows)}, self.dir
+            )
+        finally:
+            conn.close()
+
+    def replace_owned(self, keys):
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            return owned_store.replace_owned(conn, {"keys": keys})
+        finally:
+            conn.close()
 
     def ids(self, criteria):
         result = self.run_op(
@@ -270,9 +285,7 @@ class CriteriaTest(unittest.TestCase):
 
     def test_the_library_criterion_reads_the_ownership_mirror(self):
         self.upsert(row("a1"), row("a2"))
-        self.run_op(
-            "catalog.replace_owned", {"keys": [ENDPOINT.lower() + ":a1"]}
-        )
+        self.replace_owned([ENDPOINT.lower() + ":a1"])
         self.assertEqual(
             self.ids({"library": {"modifier": "EQUALS", "value": "missing"}}),
             ["a2"],

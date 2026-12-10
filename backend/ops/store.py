@@ -322,7 +322,6 @@ def debug_reset(conn, payload, plugin_dir=None):
 # and op module for all of them is what a cold start used to cost. Tests assert
 # the names; the frontend's ops are all here.
 OPS = {
-    "catalog.upsert": ("backend.store.catalog", "upsert", {STASH, SCRAPERS}),
     "catalog.scenes": (None, "catalog_scenes", {STASH}),
     "catalog.stream": ("backend.ops.streams", "stream", {STASH, SCRAPERS}),
     "catalog.latest": ("backend.ops.streams", "latest", {STASH, SCRAPERS}),
@@ -337,12 +336,6 @@ OPS = {
     "performers.linked": ("backend.ops.performers", "linked", {STASH}),
     "performers.list": ("backend.ops.performers", "list_performers", {STASH}),
     "performers.scenes": ("backend.ops.performers", "performer_scenes", {STASH}),
-    "catalog.remove": ("backend.store.catalog", "remove", frozenset()),
-    "catalog.replace_owned": (
-        "backend.store.mirrors.owned",
-        "replace_owned",
-        frozenset(),
-    ),
     "decisions.set": ("backend.store.decisions", "set_op", frozenset()),
     "decisions.clear": ("backend.store.decisions", "clear_op", frozenset()),
     "decisions.list": ("backend.store.decisions", "list_op", frozenset()),

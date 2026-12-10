@@ -17,7 +17,6 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.core.errors import PluginError  # noqa: E402
-from backend.ops import store as store_ops  # noqa: E402
 from backend.ops import streams as stream_ops  # noqa: E402
 from backend.store import (
     catalog,  # noqa: E402
@@ -175,6 +174,16 @@ class StreamTest(unittest.TestCase):
                 return stream_ops.stream(
                     conn, dict(payload, boxes=BOXES), stash=stash
                 )
+        finally:
+            conn.close()
+
+    def seed(self, scenes):
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            return catalog.upsert(
+                conn, {"endpoint": ENDPOINT, "scenes": scenes}, self.dir
+            )
         finally:
             conn.close()
 
@@ -1086,14 +1095,7 @@ class StreamTest(unittest.TestCase):
         # newest, not the whole catalog.
         source = FakeSource(total=300)
         self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
-        store_ops.run(
-            "catalog.upsert",
-            {
-                "endpoint": ENDPOINT,
-                "scenes": [make_scene(900, date="2000-01-01")],
-            },
-            self.dir,
-        )
+        self.seed([make_scene(900, date="2000-01-01")])
         source.calls = []
         result = self.run_op(
             {
@@ -1115,14 +1117,7 @@ class StreamTest(unittest.TestCase):
         # reader asks for; an old row another read stored must not enter it.
         source = FakeSource(total=300)
         self.run_op({"endpoint": ENDPOINT, "stream": "latest", "limit": 40}, source)
-        store_ops.run(
-            "catalog.upsert",
-            {
-                "endpoint": ENDPOINT,
-                "scenes": [make_scene(900, date="2000-01-01")],
-            },
-            self.dir,
-        )
+        self.seed([make_scene(900, date="2000-01-01")])
         source.calls = []
 
         result = self.run_op(

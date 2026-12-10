@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
 
 from backend.ops import entities as entities_ops  # noqa: E402
 from backend.ops import store as store_ops  # noqa: E402
-from backend.store import db, schema  # noqa: E402
+from backend.store import catalog, db, schema  # noqa: E402
 
 FIELD = "plugin.stashDiscoverLite.state"
 ENDPOINT = "https://stashdb.org/graphql"
@@ -222,9 +222,14 @@ class IgnoredScenesTest(unittest.TestCase):
         return store_ops.run(op, payload or {}, self.dir, stash=stash)
 
     def upsert(self, *scenes):
-        self.run_op(
-            "catalog.upsert", {"endpoint": ENDPOINT, "scenes": list(scenes)}
-        )
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            return catalog.upsert(
+                conn, {"endpoint": ENDPOINT, "scenes": list(scenes)}, self.dir
+            )
+        finally:
+            conn.close()
 
     def mark(self, kind, box_id, state, name="x"):
         conn = db.connect(db.db_path(self.dir))

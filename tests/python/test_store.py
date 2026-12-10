@@ -20,6 +20,7 @@ if str(ROOT) not in sys.path:
 from backend.ops import owned as owned_ops  # noqa: E402
 from backend.ops import store as store_ops  # noqa: E402
 from backend.store import catalog, db, schema, streams  # noqa: E402
+from backend.store.mirrors import owned as owned_store  # noqa: E402
 
 ENDPOINT = "https://stashdb.org/graphql"
 
@@ -152,10 +153,30 @@ class StoreTest(unittest.TestCase):
             conn.close()
 
     def upsert(self, *rows):
-        return self.run_op(
-            "catalog.upsert",
-            {"endpoint": ENDPOINT, "scenes": list(rows)},
-        )
+        conn = self.connect()
+        try:
+            schema.ensure_schema(conn)
+            return catalog.upsert(
+                conn, {"endpoint": ENDPOINT, "scenes": list(rows)}, self.dir
+            )
+        finally:
+            conn.close()
+
+    def remove(self, payload):
+        conn = self.connect()
+        try:
+            schema.ensure_schema(conn)
+            return catalog.remove(conn, payload, self.dir)
+        finally:
+            conn.close()
+
+    def replace_owned(self, keys):
+        conn = self.connect()
+        try:
+            schema.ensure_schema(conn)
+            return owned_store.replace_owned(conn, {"keys": keys})
+        finally:
+            conn.close()
 
     def test_a_fresh_database_is_v20(self):
         self.run_op("decisions.list")
@@ -1909,9 +1930,7 @@ class StoreTest(unittest.TestCase):
 
     def test_removing_scenes_drops_their_tag_links(self):
         self.upsert(scene("s1", tags=[{"id": "t1", "name": "VR"}]))
-        result = self.run_op(
-            "catalog.remove", {"endpoint": ENDPOINT, "scenes": ["s1"]}
-        )
+        result = self.remove({"endpoint": ENDPOINT, "scenes": ["s1"]})
         self.assertEqual(result["removed"], 1)
         conn = self.connect()
         try:
@@ -1925,9 +1944,7 @@ class StoreTest(unittest.TestCase):
             scene("s1", tags=[{"id": "t1", "name": "VR"}]),
             scene("s2", tags=[{"id": "t2", "name": "Other"}]),
         )
-        result = self.run_op(
-            "catalog.remove", {"endpoint": ENDPOINT, "tag": "t1"}
-        )
+        result = self.remove({"endpoint": ENDPOINT, "tag": "t1"})
         self.assertEqual(result["removed"], 1)
         self.assertEqual(result["stream"], "entity:tag:t1")
         left = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"]
@@ -2209,9 +2226,7 @@ class StoreTest(unittest.TestCase):
 
     def test_owned_keys_hide_rows(self):
         self.upsert(scene("s1"), scene("s2"))
-        self.run_op(
-            "catalog.replace_owned", {"keys": ["{}:s1".format(ENDPOINT)]}
-        )
+        self.replace_owned(["{}:s1".format(ENDPOINT)])
         missing = self.run_op(
             "catalog.scenes", {"endpoint": ENDPOINT, "missing_only": True}
         )
@@ -2225,9 +2240,7 @@ class StoreTest(unittest.TestCase):
         # criterion (a tab's frozen switch used to). The criterion names the
         # half the list is about; ANDing the two matched nothing.
         self.upsert(scene("s1"), scene("s2"))
-        self.run_op(
-            "catalog.replace_owned", {"keys": ["{}:s1".format(ENDPOINT)]}
-        )
+        self.replace_owned(["{}:s1".format(ENDPOINT)])
         result = self.run_op(
             "catalog.scenes",
             {
@@ -2329,7 +2342,7 @@ class StoreTest(unittest.TestCase):
         # The page's first paint answers from the mirror it already has:
         # Stash's database is not read at all.
         self.upsert(scene("s1"), scene("s2"))
-        self.run_op("catalog.replace_owned", {"keys": ["{}:s1".format(ENDPOINT)]})
+        self.replace_owned(["{}:s1".format(ENDPOINT)])
         path = os.path.join(self.dir, "stash-go.sqlite")
         write_stash_db(path, [(ENDPOINT, "s1"), (ENDPOINT, "s2")])
         stash = FakeStash(path)
@@ -2361,9 +2374,7 @@ class StoreTest(unittest.TestCase):
 
     def test_refresh_owned_leaves_the_mirror_when_the_database_is_missing(self):
         self.upsert(scene("s1"))
-        self.run_op(
-            "catalog.replace_owned", {"keys": ["{}:s1".format(ENDPOINT)]}
-        )
+        self.replace_owned(["{}:s1".format(ENDPOINT)])
         result = self.run_refresh_owned({"boxes": [{"endpoint": ENDPOINT}]},
             stash=FakeStash(os.path.join(self.dir, "missing.sqlite")),
         )
@@ -2725,9 +2736,7 @@ class StoreTest(unittest.TestCase):
 
     def test_remove_drops_only_the_named_rows(self):
         self.upsert(scene("s1"), scene("s2"))
-        result = self.run_op(
-            "catalog.remove", {"endpoint": ENDPOINT, "scenes": ["s1"]}
-        )
+        result = self.remove({"endpoint": ENDPOINT, "scenes": ["s1"]})
         self.assertEqual(result["removed"], 1)
         left = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"]
         self.assertEqual([row["id"] for row in left], ["s2"])
@@ -2747,9 +2756,7 @@ class StoreTest(unittest.TestCase):
         finally:
             conn.close()
 
-        result = self.run_op(
-            "catalog.remove", {"endpoint": ENDPOINT, "performer": "p1"}
-        )
+        result = self.remove({"endpoint": ENDPOINT, "performer": "p1"})
         self.assertEqual(result["removed"], 1)
         self.assertEqual(result["stream"], "entity:performer:p1")
 
@@ -2770,9 +2777,7 @@ class StoreTest(unittest.TestCase):
             scene("s1"),
             scene("s2", studio={"id": "studio-2", "name": "Other"}),
         )
-        result = self.run_op(
-            "catalog.remove", {"endpoint": ENDPOINT, "studio": "studio-1"}
-        )
+        result = self.remove({"endpoint": ENDPOINT, "studio": "studio-1"})
         self.assertEqual(result["removed"], 1)
         left = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"]
         self.assertEqual([row["id"] for row in left], ["s2"])
@@ -2862,12 +2867,11 @@ class StoreTest(unittest.TestCase):
         self.assertTrue(os.path.isdir(path))
 
     def test_replace_owned_is_idempotent(self):
-        first = self.run_op(
-            "catalog.replace_owned",
-            {"keys": ["{}:s1".format(ENDPOINT), "{}:s1".format(ENDPOINT)]},
+        first = self.replace_owned(
+            ["{}:s1".format(ENDPOINT), "{}:s1".format(ENDPOINT)]
         )
         self.assertEqual(first["count"], 1)
-        second = self.run_op("catalog.replace_owned", {"keys": []})
+        second = self.replace_owned([])
         self.assertEqual(second["count"], 0)
 
 
