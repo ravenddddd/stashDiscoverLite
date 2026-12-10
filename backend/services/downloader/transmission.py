@@ -51,11 +51,11 @@ def _fetch_torrent(url):
             return "magnet", location
         raise
     if len(data) > TORRENT_MAX_BYTES:
-        raise ValueError("torrent too large")
+        raise PluginError("transmission.torrentTooLarge")
     if not data:
-        raise ValueError("empty torrent")
+        raise PluginError("transmission.torrentEmpty")
     if not data.startswith(b"d"):
-        raise ValueError("not a torrent")
+        raise PluginError("transmission.torrentInvalid")
     return "torrent", data
 
 
@@ -241,6 +241,8 @@ def push(base_url, username, password, source, savepath="", options=None):
     elif text.lower().startswith(("http://", "https://")):
         try:
             kind, value = _fetch_torrent(text)
+        except PluginError:
+            raise
         except Exception as exc:  # noqa: BLE001 - the answer names the reason
             raise PluginError(
                 "transmission.fetchFailed", detail=str(exc)[:200]

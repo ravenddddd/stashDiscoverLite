@@ -25,6 +25,7 @@ import subprocess
 import time
 
 from ..core import log
+from ..core.errors import PluginError
 from ..store import catalog, db, downloads
 
 SCAN_TIMEOUT_SECONDS = 600
@@ -1705,7 +1706,7 @@ def _row_folder(conn, stash, row):
     return target, local, ""
 
 
-def _pickable(conn, row):
+def _pickable(row):
     """The reason a row cannot pick a file, or "" when it can."""
     if row is None:
         return "missing"
@@ -1730,7 +1731,7 @@ def _video_entries(stash, local):
 def candidates(conn, stash, scene_key):
     """The row's videos for the manual picker, with best-effort durations."""
     row = downloads.get(conn, scene_key)
-    reason = _pickable(conn, row)
+    reason = _pickable(row)
     if reason:
         return {"error": reason}
     _target, local, reason = _row_folder(conn, stash, row)
@@ -1750,6 +1751,14 @@ def candidates(conn, stash, scene_key):
     return {"files": entries}
 
 
+# Why a row's folder cannot take a manual pick, as the code the dialog words.
+_FOLDER_ERRORS = {
+    "no folder": "downloads.noFolder",
+    "not in library": "downloads.notInLibrary",
+    "missing": "downloads.folderMissing",
+}
+
+
 def choose_file(conn, stash, scene_key, relative):
     """Records the reader's manual file and queues the import for it.
 
@@ -1757,25 +1766,28 @@ def choose_file(conn, stash, scene_key, relative):
     value must not make the importer scan a file elsewhere on the disk.
     """
     row = downloads.get(conn, scene_key)
-    reason = _pickable(conn, row)
-    if reason:
-        raise ValueError(reason)
+    if row is None:
+        raise PluginError("downloads.actionMissing")
+    if not int(row.get("import_enabled", 1) or 0):
+        raise PluginError("downloads.importDisabled")
+    if row.get("status") in ("downloading", "untracked", "importing"):
+        raise PluginError("downloads.notDone")
     _target, local, reason = _row_folder(conn, stash, row)
     if reason:
-        raise ValueError(reason)
+        raise PluginError(_FOLDER_ERRORS[reason])
     relative = str(relative or "").replace("\\", "/").strip().lstrip("/")
     if not relative:
-        raise ValueError("file is required")
+        raise PluginError("downloads.fileRequired")
     base = local if os.path.isdir(local) else os.path.dirname(local)
     base = os.path.realpath(base)
     full = os.path.realpath(os.path.join(base, *relative.split("/")))
     if os.path.commonpath([base, full]) != base:
-        raise ValueError("file outside the folder")
+        raise PluginError("downloads.fileOutside")
     if not os.path.isfile(full):
-        raise ValueError("file is missing")
+        raise PluginError("downloads.fileMissing")
     extension = relative.rsplit(".", 1)[-1].lower() if "." in relative else ""
     if extension not in video_extensions(stash):
-        raise ValueError("not a video")
+        raise PluginError("downloads.fileNotVideo")
     downloads.update(
         conn,
         scene_key,
@@ -1793,10 +1805,10 @@ def refresh(conn, stash, scene_key, metadata=False, generate=False, plugin_dir="
     """Runs the catch-up import steps on a row that is already imported."""
     row = downloads.get(conn, scene_key)
     if row is None:
-        raise ValueError("no such download")
+        raise PluginError("downloads.actionMissing")
     scene_id = str(row.get("local_id") or "")
     if row.get("status") != "imported" or not scene_id:
-        raise ValueError("not imported")
+        raise PluginError("downloads.notImported")
     values = {}
     if metadata:
         endpoint, box_id = _split_key(scene_key)
@@ -1820,7 +1832,7 @@ def refresh(conn, stash, scene_key, metadata=False, generate=False, plugin_dir="
     if generate:
         flags = generate_flags(stash)
         if not flags:
-            raise ValueError("no generate flags")
+            raise PluginError("downloads.noGenerateFlags")
         payload = dict(flags)
         payload["sceneIDs"] = [scene_id]
         stash.graphql(

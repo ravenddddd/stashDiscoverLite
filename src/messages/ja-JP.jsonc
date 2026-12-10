@@ -775,9 +775,19 @@
   "server.downloads.actionMissing": "そのダウンロード記録はもうありません。",
   "server.downloads.actionUnconfigured": "受け持ったダウンローダー（{provider}）が設定されていません。",
   "server.downloads.actionUntracked": "トレントの識別情報がまだ取れないため操作できません。",
+  // The manual file pick and the catch-up refresh.
+  "server.downloads.fileMissing": "そのファイルはもう存在しません",
+  "server.downloads.fileNotVideo": "そのファイルは動画ではありません",
+  "server.downloads.fileOutside": "そのファイルはダウンロードのフォルダーの外にあります",
+  "server.downloads.fileRequired": "先にダウンロードからファイルを選んでください",
+  "server.downloads.folderMissing": "ダウンロードのフォルダーがディスク上にありません",
   // The download ledger's own action failures (pause, resume, remove).
   "server.downloads.importDisabled": "このダウンロードは取り込み対象ではありません",
+  "server.downloads.noFolder": "このダウンロードにはまだフォルダーがありません",
+  "server.downloads.noGenerateFlags": "Stash に実行できる生成オプションがありません",
   "server.downloads.notDone": "ダウンロードはまだ完了していません",
+  "server.downloads.notImported": "取り込み済みのダウンロードだけを更新できます",
+  "server.downloads.notInLibrary": "このダウンロードは Stash ライブラリの外にあるため、ファイルを選べません",
   // The indexer setting and a failed search request.
   "server.indexer.disabled": "インデクサーはプラグイン設定でオフになっています。",
   "server.indexer.notConfigured": "インデクサーが設定されていません。インデクサーの URL と API キーを設定してください。",
@@ -816,6 +826,9 @@
   "server.transmission.authFailed": "認証に失敗しました",
   "server.transmission.authFailedHint": "ユーザー名とパスワードを確認してください。Transmission の認証が無効な場合は両方空欄で構いません。",
   "server.transmission.fetchFailed": "トレントを取得できませんでした：{detail}",
+  "server.transmission.torrentEmpty": "リンクが空の応答を返しました。トレントではありません",
+  "server.transmission.torrentInvalid": "リンクが返したのはトレントファイルではありません",
+  "server.transmission.torrentTooLarge": "トレントファイルがプラグインの取得上限 10 MB を超えています",
   // Whisparr's checks, root mappings and push.
   "server.whisparr.actionUnknown": "不明な Whisparr 操作です：{action}",
   "server.whisparr.badResponse": "Whisparr の応答が JSON ではありません",

@@ -775,9 +775,19 @@
   "server.downloads.actionMissing": "這筆下載紀錄已經不存在。",
   "server.downloads.actionUnconfigured": "接管它的下載器（{provider}）沒有設定。",
   "server.downloads.actionUntracked": "這個下載還拿不到種子識別，無法操作。",
+  // The manual file pick and the catch-up refresh.
+  "server.downloads.fileMissing": "這個檔案已經不存在",
+  "server.downloads.fileNotVideo": "這個檔案不是影片",
+  "server.downloads.fileOutside": "這個檔案不在下載的資料夾裡",
+  "server.downloads.fileRequired": "先從這個下載裡選擇檔案",
+  "server.downloads.folderMissing": "下載的資料夾在磁碟上已不存在",
   // The download ledger's own action failures (pause, resume, remove).
   "server.downloads.importDisabled": "這筆下載只是下載，沒有入庫",
+  "server.downloads.noFolder": "這個下載還沒有資料夾",
+  "server.downloads.noGenerateFlags": "Stash 沒有可執行的產生選項",
   "server.downloads.notDone": "下載還沒有完成",
+  "server.downloads.notImported": "只有已入庫的下載可以重新整理",
+  "server.downloads.notInLibrary": "這個下載不在 Stash 媒體庫內，無法選擇其中的檔案",
   // The indexer setting and a failed search request.
   "server.indexer.disabled": "索引器已在外掛設定裡關閉。",
   "server.indexer.notConfigured": "索引器尚未設定，請先設定索引器 URL 和 API key。",
@@ -816,6 +826,9 @@
   "server.transmission.authFailed": "認證失敗",
   "server.transmission.authFailedHint": "檢查使用者名稱和密碼；Transmission 也可能沒有開啟認證，此時兩項留空即可。",
   "server.transmission.fetchFailed": "取得種子失敗：{detail}",
+  "server.transmission.torrentEmpty": "連結回傳了空內容，不是種子",
+  "server.transmission.torrentInvalid": "連結回傳的內容不是種子檔案",
+  "server.transmission.torrentTooLarge": "種子檔案超過了外掛可讀取的 10 MB 上限",
   // Whisparr's checks, root mappings and push.
   "server.whisparr.actionUnknown": "未知的 Whisparr 操作：{action}",
   "server.whisparr.badResponse": "Whisparr 回傳的不是 JSON",

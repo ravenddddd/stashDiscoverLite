@@ -51,14 +51,6 @@ _QUERIES = {
     ),
 }
 
-_MUTATIONS = {
-    "performer": "mutation($input:PerformerUpdateInput!)"
-    "{performerUpdate(input:$input){id}}",
-    "studio": "mutation($input:StudioUpdateInput!){studioUpdate(input:$input){id}}",
-    "tag": "mutation($input:TagUpdateInput!){tagUpdate(input:$input){id}}",
-}
-
-
 # The whole linked set: the feed groups its scenes by followed performer and
 # the entity page resolves a source id to its local record, so both need every
 # link, subscribed or not. One query, like the old browser one, without its

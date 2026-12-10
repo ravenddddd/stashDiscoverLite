@@ -12,7 +12,7 @@ unclaimed source uses it, and it is the row the editor always keeps.
 
 import json
 
-from ..core import log
+from ..core import log, values
 from ..core import settings as settings_service
 from ..core.errors import PluginError
 from .downloader import specs as downloader_specs
@@ -25,12 +25,11 @@ def _text(value):
 
 
 def _flag(value, default=False):
-    if isinstance(value, bool):
-        return value
-    raw = str(value or "").strip().lower()
-    if not raw:
+    """A stored switch; a blank value keeps the caller's default."""
+    text = "" if value is None else str(value).strip()
+    if not text:
         return default
-    return raw in ("true", "1", "yes", "on")
+    return values.truthy(value)
 
 
 def _list(value):

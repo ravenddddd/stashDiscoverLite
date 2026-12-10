@@ -14,6 +14,22 @@ from backend.services.downloader import transmission
 SESSION_HEADERS = {"X-Transmission-Session-Id": "abc123"}
 
 
+class FakeResponse:
+    """A urlopen answer over fixed bytes."""
+
+    def __init__(self, data):
+        self.data = data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+    def read(self, _size):
+        return self.data
+
+
 class TransmissionCallTest(unittest.TestCase):
     def test_the_409_handshake_is_retried_with_the_session(self):
         responses = [
@@ -68,23 +84,45 @@ class FetchTorrentTest(unittest.TestCase):
             )
 
     def test_a_plain_response_returns_the_torrent_bytes(self):
-        class Response:
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_args):
-                return False
-
-            def read(self, _size):
-                return b"d4:infoe"
-
         with mock.patch.object(
-            transmission.urllib.request, "urlopen", return_value=Response()
+            transmission.urllib.request,
+            "urlopen",
+            return_value=FakeResponse(b"d4:infoe"),
         ):
             self.assertEqual(
                 transmission._fetch_torrent("http://indexer/x.torrent"),
                 ("torrent", b"d4:infoe"),
             )
+
+    def test_an_empty_answer_is_refused(self):
+        with mock.patch.object(
+            transmission.urllib.request,
+            "urlopen",
+            return_value=FakeResponse(b""),
+        ):
+            with self.assertRaises(PluginError) as caught:
+                transmission._fetch_torrent("http://indexer/x.torrent")
+        self.assertEqual(caught.exception.code, "transmission.torrentEmpty")
+
+    def test_an_oversized_answer_is_refused(self):
+        with mock.patch.object(
+            transmission.urllib.request,
+            "urlopen",
+            return_value=FakeResponse(b"d" + b"x" * 10),
+        ), mock.patch.object(transmission, "TORRENT_MAX_BYTES", 4):
+            with self.assertRaises(PluginError) as caught:
+                transmission._fetch_torrent("http://indexer/x.torrent")
+        self.assertEqual(caught.exception.code, "transmission.torrentTooLarge")
+
+    def test_a_body_that_is_not_a_torrent_is_refused(self):
+        with mock.patch.object(
+            transmission.urllib.request,
+            "urlopen",
+            return_value=FakeResponse(b"<html>login</html>"),
+        ):
+            with self.assertRaises(PluginError) as caught:
+                transmission._fetch_torrent("http://indexer/x.torrent")
+        self.assertEqual(caught.exception.code, "transmission.torrentInvalid")
 
     def test_an_http_error_without_a_magnet_is_raised(self):
         headers = email.message.Message()
@@ -191,6 +229,19 @@ class TransmissionPushTest(unittest.TestCase):
                 )
         self.assertEqual(caught.exception.code, "transmission.fetchFailed")
         self.assertIn("not a torrent", caught.exception.params["detail"])
+
+    def test_a_refused_body_keeps_its_own_code(self):
+        # The body checks read as the reason they are, not as a fetch failure.
+        with mock.patch.object(
+            transmission,
+            "_fetch_torrent",
+            side_effect=PluginError("transmission.torrentInvalid"),
+        ):
+            with self.assertRaises(PluginError) as caught:
+                transmission.push(
+                    "http://t:9091", "", "", "http://indexer/x.torrent", ""
+                )
+        self.assertEqual(caught.exception.code, "transmission.torrentInvalid")
 
     def test_the_answer_names_the_torrent(self):
         body = (

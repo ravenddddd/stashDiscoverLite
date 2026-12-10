@@ -16,6 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.core.errors import PluginError  # noqa: E402
 from backend.services import box as box_service  # noqa: E402
 from backend.services import importer  # noqa: E402
 from backend.store import catalog, db, downloads, schema  # noqa: E402
@@ -1098,19 +1099,28 @@ class ManualPickTest(unittest.TestCase):
         self.assertEqual(row["status"], "importing")
 
     def test_refuses_a_path_outside_the_folder(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(PluginError) as caught:
             importer.choose_file(
                 self.conn, self.stash, KEY, "../outside.mp4"
             )
+        self.assertEqual(caught.exception.code, "downloads.fileOutside")
 
     def test_refuses_a_file_that_is_not_a_video(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(PluginError) as caught:
             importer.choose_file(self.conn, self.stash, KEY, "notes.txt")
+        self.assertEqual(caught.exception.code, "downloads.fileNotVideo")
 
     def test_refuses_a_missing_file(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(PluginError) as caught:
             importer.choose_file(self.conn, self.stash, KEY, "gone.mp4")
+        self.assertEqual(caught.exception.code, "downloads.fileMissing")
+
+    def test_refuses_an_empty_choice(self):
+        with self.assertRaises(PluginError) as caught:
+            importer.choose_file(self.conn, self.stash, KEY, "  ")
+        self.assertEqual(caught.exception.code, "downloads.fileRequired")
 
     def test_refresh_needs_an_imported_row(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(PluginError) as caught:
             importer.refresh(self.conn, self.stash, KEY, metadata=True)
+        self.assertEqual(caught.exception.code, "downloads.notImported")

@@ -46,6 +46,14 @@ class IndexerProviderTest(unittest.TestCase):
 
 
 class DownloaderProviderTest(unittest.TestCase):
+    def test_every_exported_name_exists(self):
+        # `__all__` is a second copy of the facade's names, so a rename has to
+        # reach both; `import *` would only fail at its use otherwise.
+        missing = [
+            name for name in downloader.__all__ if not hasattr(downloader, name)
+        ]
+        self.assertEqual(missing, [])
+
     def test_the_configured_provider_is_qbittorrent(self):
         with mock.patch.object(qbittorrent, "push") as push:
             downloader.push(CFG, "magnet:?xt=abc", "/save")

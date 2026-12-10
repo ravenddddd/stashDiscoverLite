@@ -78,6 +78,12 @@ def ordered_endpoints(cfg, boxes):
 
 
 def boxes_from(payload, stash):
+    """The payload's sources, or the configured ones, keyed by endpoint.
+
+    Raises `PluginError("source.notConfigured")` when there is no list at all.
+    A source with no endpoint is skipped: keying by one is what makes it
+    usable.
+    """
     out = {}
     boxes = payload.get("boxes") if isinstance(payload, dict) else None
     if boxes is None and stash is not None:

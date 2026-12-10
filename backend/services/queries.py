@@ -19,6 +19,15 @@ ENTITY_FIELDS = {
 }
 
 
+def _first_image(images):
+    """The first image with a URL; "" when the list has none."""
+    for image in images or []:
+        url = (image or {}).get("url")
+        if url:
+            return url
+    return ""
+
+
 def scene_input(kind, page, per_page, cutoff=None, ids=None, sort=None):
     """The query for one stream page.
 
@@ -62,7 +71,7 @@ def catalog_rows(page):
             performers.append({
                 "id": str(performer.get("id")),
                 "name": performer.get("name") or "",
-                "image": (images[0] or {}).get("url") if images else "",
+                "image": _first_image(images),
                 "gender": performer.get("gender") or "",
                 "birth_date": performer.get("birth_date") or "",
                 "country": performer.get("country") or "",
@@ -101,6 +110,7 @@ def catalog_rows(page):
                 "category": category.get("name") or "",
                 "category_order": category.get("sort_order") or 0,
             })
+        image = _first_image(scene.get("images"))
         rows.append({
             "id": str(scene.get("id") or ""),
             "updated": scene.get("updated") or "",
@@ -114,29 +124,16 @@ def catalog_rows(page):
                 {
                     "id": str((scene.get("studio") or {}).get("id") or ""),
                     "name": (scene.get("studio") or {}).get("name") or "",
-                    "image": (
-                        next(
-                            (
-                                (image or {}).get("url")
-                                for image in (
-                                    (scene.get("studio") or {}).get("images")
-                                    or []
-                                )
-                                if (image or {}).get("url")
-                            ),
-                            "",
-                        )
+                    "image": _first_image(
+                        (scene.get("studio") or {}).get("images")
                     ),
                 }
                 if scene.get("studio")
                 else None
             ),
             "details": scene.get("details") or "",
-            "images": [
-                (image or {}).get("url")
-                for image in (scene.get("images") or [])[:1]
-                if (image or {}).get("url")
-            ],
+            # One cover: the first image the source actually filled in.
+            "images": [image] if image else [],
             "urls": urls,
             "tags": [
                 {

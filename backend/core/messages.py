@@ -34,6 +34,16 @@ PARAMS = {
     "downloads.actionImporting": (),
     "downloads.importDisabled": (),
     "downloads.notDone": (),
+    # The manual file pick and the catch-up refresh.
+    "downloads.fileRequired": (),
+    "downloads.fileOutside": (),
+    "downloads.fileMissing": (),
+    "downloads.fileNotVideo": (),
+    "downloads.noFolder": (),
+    "downloads.notInLibrary": (),
+    "downloads.folderMissing": (),
+    "downloads.notImported": (),
+    "downloads.noGenerateFlags": (),
     "main.unknownMode": ("mode",),
     # Connection tests: the indexers, then the downloader.
     "jackett.notTorznab": (),
@@ -69,6 +79,10 @@ PARAMS = {
     "transmission.authFailedHint": (),
     "transmission.addFailed": ("status", "detail"),
     "transmission.fetchFailed": ("detail",),
+    # A fetched .torrent that is unusable, whatever the link answered.
+    "transmission.torrentTooLarge": (),
+    "transmission.torrentEmpty": (),
+    "transmission.torrentInvalid": (),
     # Source-level failures a page reports as a sentence: a configured source
     # that went away, or one the capability gate closed.
     "source.notConfigured": (),

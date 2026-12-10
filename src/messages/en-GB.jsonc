@@ -775,9 +775,19 @@
   "server.downloads.actionMissing": "That download is no longer in the ledger.",
   "server.downloads.actionUnconfigured": "The downloader that took it ({provider}) is not configured.",
   "server.downloads.actionUntracked": "This download has no torrent identity yet, so it cannot be controlled.",
+  // The manual file pick and the catch-up refresh.
+  "server.downloads.fileMissing": "That file no longer exists",
+  "server.downloads.fileNotVideo": "That file is not a video",
+  "server.downloads.fileOutside": "That file is outside the download's folder",
+  "server.downloads.fileRequired": "Choose a file from the download first",
+  "server.downloads.folderMissing": "The download's folder is missing on disk",
   // The download ledger's own action failures (pause, resume, remove).
   "server.downloads.importDisabled": "This download was pushed without importing",
+  "server.downloads.noFolder": "This download has no folder yet",
+  "server.downloads.noGenerateFlags": "Stash has no generation options to run",
   "server.downloads.notDone": "The download has not finished",
+  "server.downloads.notImported": "Only an imported download can be refreshed",
+  "server.downloads.notInLibrary": "The download is not inside the Stash library, so its files cannot be picked",
   // The indexer setting and a failed search request.
   "server.indexer.disabled": "The indexer is turned off in the plugin settings.",
   "server.indexer.notConfigured": "The indexer is not configured. Set the indexer URL and API key in the plugin settings.",
@@ -816,6 +826,9 @@
   "server.transmission.authFailed": "Authentication failed",
   "server.transmission.authFailedHint": "Check the username and password; Transmission may have authentication disabled — leave both empty then.",
   "server.transmission.fetchFailed": "Could not fetch the torrent: {detail}",
+  "server.transmission.torrentEmpty": "The link answered with an empty body, not a torrent",
+  "server.transmission.torrentInvalid": "The link answered with something that is not a torrent file",
+  "server.transmission.torrentTooLarge": "The torrent file is larger than the 10 MB the plugin will fetch",
   // Whisparr's checks, root mappings and push.
   "server.whisparr.actionUnknown": "Unknown Whisparr action: {action}",
   "server.whisparr.badResponse": "Whisparr did not answer with JSON",

@@ -775,9 +775,19 @@
   "server.downloads.actionMissing": "这条下载记录已经不存在。",
   "server.downloads.actionUnconfigured": "接管它的下载器（{provider}）没有配置。",
   "server.downloads.actionUntracked": "这个下载还拿不到种子标识，无法操作。",
+  // The manual file pick and the catch-up refresh.
+  "server.downloads.fileMissing": "这个文件已经不存在",
+  "server.downloads.fileNotVideo": "这个文件不是视频",
+  "server.downloads.fileOutside": "这个文件不在下载的文件夹里",
+  "server.downloads.fileRequired": "先从这个下载里选择文件",
+  "server.downloads.folderMissing": "下载的文件夹在磁盘上已不存在",
   // The download ledger's own action failures (pause, resume, remove).
   "server.downloads.importDisabled": "这条下载只是下载，没有入库",
+  "server.downloads.noFolder": "这个下载还没有文件夹",
+  "server.downloads.noGenerateFlags": "Stash 没有可执行的生成选项",
   "server.downloads.notDone": "下载还没有完成",
+  "server.downloads.notImported": "只有已入库的下载可以刷新",
+  "server.downloads.notInLibrary": "这个下载不在 Stash 媒体库内，无法选择其中的文件",
   // The indexer setting and a failed search request.
   "server.indexer.disabled": "索引器已在插件设置里关闭。",
   "server.indexer.notConfigured": "索引器尚未配置，请先设置索引器 URL 和 API 密钥。",
@@ -816,6 +826,9 @@
   "server.transmission.authFailed": "认证失败",
   "server.transmission.authFailedHint": "检查用户名和密码；Transmission 也可能没有开启认证，此时两项留空即可。",
   "server.transmission.fetchFailed": "获取种子失败：{detail}",
+  "server.transmission.torrentEmpty": "链接返回了空内容，不是种子",
+  "server.transmission.torrentInvalid": "链接返回的内容不是种子文件",
+  "server.transmission.torrentTooLarge": "种子文件超过了插件可读取的 10 MB 上限",
   // Whisparr's checks, root mappings and push.
   "server.whisparr.actionUnknown": "未知的 Whisparr 操作：{action}",
   "server.whisparr.badResponse": "Whisparr 返回的不是 JSON",
