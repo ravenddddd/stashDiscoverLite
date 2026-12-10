@@ -7,11 +7,12 @@ package stays a plain stdlib module tree rather than a service.
 
 Layers, top to bottom:
 
-    main        mode dispatch; the only writer of the result line
-    ops         one module per mode; reads the input, calls services
-    services    Jackett, qBittorrent, r18 and image downloads (network only)
+    entry       the process boundary: mode dispatch and the resident worker
+    core        protocol, errors, messages, settings, log, progress, urls
+    adapters    Stash's GraphQL API and SQLite file, outbound HTTP
+    ops         one module per mode or store op; reads the input, calls services
+    services    sources, indexers, downloaders, import and scrapers (network)
     store       the plugin's own SQLite database (SQL only)
-    support     protocol, errors, messages, log, net
 
 Two rules keep the layers apart: a handler returns a value or raises
 `PluginError` (it never prints), and nothing below `ops` knows about the
@@ -20,3 +21,4 @@ frontend's args. The backend holds no human text: messages travel as
 """
 
 PLUGIN_ID = "stashDiscoverLite"
+MANIFEST = PLUGIN_ID + ".yml"

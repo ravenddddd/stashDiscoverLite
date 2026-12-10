@@ -59,11 +59,9 @@ sys.path[:] = _without_script_dir(sys.path)
 if _PLUGIN_DIR not in sys.path:
     sys.path.insert(0, _PLUGIN_DIR)
 
-MANIFEST = "stashDiscoverLite.yml"
-# The Stash plugin id the reverse probe looks for. It is the package id (the
-# installed directory), not the manifest's display name; a fork that renames
-# the package must change this too.
-PLUGIN_ID = "stashDiscoverLite"
+from backend import MANIFEST, PLUGIN_ID  # noqa: E402 - after the path fix
+from backend.core.daemon_files import NAMES, ROLE_MEDIA  # noqa: E402
+
 # How often the process asks Stash whether it is still enabled. The directory
 # check runs on the same beat; both are cheap and neither touches the source.
 PROBE_SECONDS = 60
@@ -72,13 +70,6 @@ PROBE_SECONDS = 60
 IMPORT_DRAIN_SECONDS = 60
 DEFAULT_INTERVAL = 300
 DEFAULT_REFRESH_HOURS = 24
-DISPATCH_KEY = "dispatch"
-
-# The two roles this file runs. One process each: the sync scheduler decides
-# when `Sync` runs, the media worker polls the downloader and imports. They
-# share this code because the process shape is the same — runtime file, control
-# file, version check — but neither depends on the other.
-ROLE_MEDIA = "media"
 
 # The download ledger has its own clock: seconds while a torrent is moving,
 # a minute when the list is empty. A tick is one batch query per provider plus
@@ -116,41 +107,23 @@ def _positive_int(value, default):
     return number if number > 0 else default
 
 
-def _due(conn, interval_ms):
-    """True when some subscription group (or the never-synced state) is due.
+def _ctx(runtime, plugin_dir):
+    """A context over the runtime's connection, for the worker's own calls.
 
-    The actual decision is `Sync`'s: this only answers "could anything be
-    due?", so a group that regained its window still gets a run. A group
-    backing off from a failure does not count: `Sync` would skip it anyway,
-    and the tick would start a process to do nothing.
+    The fragment carries only what `Ctx` reads — the connection — because the
+    worker is not a plugin operation and has no mode, op or payload.
     """
-    from backend.store import db, sync_state
+    from backend.entry.context import Ctx
 
-    now = db.now_ms()
-    keys = [
-        row[0]
-        for row in conn.execute(
-            "SELECT key FROM sync_state WHERE key LIKE 'recent:%'"
-        )
-    ]
-    if not keys:
-        at = sync_state.get(conn, DISPATCH_KEY)
-        return at <= 0 or now - at >= interval_ms
-    for key in keys:
-        at = sync_state.get(conn, key)
-        if at > 0 and now - at < interval_ms:
-            continue
-        failure_key = key.replace("recent:", "failed:", 1)
-        if sync_state.failed(
-            conn, failure_key, sync_state.FAILURE_BACKOFF_MS, now
-        ):
-            continue
-        return True
-    return False
+    return Ctx({"server_connection": runtime.get("connection") or {}}, plugin_dir)
 
 
 def _busy(stash):
-    """Another `Sync` is queued or running: do not add a second one."""
+    """Another `Sync` is queued or running: do not add a second one.
+
+    Stash names a plugin job `<plugin name> : <task>`, so the suffix is what
+    identifies it without depending on the plugin's display name.
+    """
     try:
         for job in stash.job_queue():
             description = str(job.get("description") or "")
@@ -169,14 +142,9 @@ def tick_once(runtime):
     The answer's `enabled` says whether the setting still wants this process;
     the loop exits on `False` instead of idling forever.
     """
-    from backend.entry.context import Ctx
     from backend.store import db, schema, sync_state
 
-    fragment = {
-        "server_connection": runtime.get("connection") or {},
-        "args": {"mode": "store", "op": "sync.daemon", "payload": {}},
-    }
-    ctx = Ctx(fragment, runtime["plugin_dir"])
+    ctx = _ctx(runtime, runtime["plugin_dir"])
     conn = db.connect(db.db_path(runtime["plugin_dir"]))
     try:
         schema.ensure_schema(conn)
@@ -194,12 +162,14 @@ def tick_once(runtime):
         interval = _positive_int(
             config.get("recentRefreshHours"), DEFAULT_REFRESH_HOURS
         ) * 60 * 60 * 1000
-        if not _due(conn, interval):
+        if not sync_state.any_due(
+            conn, interval, stamp_key=sync_state.DISPATCH_KEY
+        ):
             return {"enabled": True, "dispatched": False, "reason": "fresh"}
         if _busy(ctx.stash):
             return {"enabled": True, "dispatched": False, "reason": "busy"}
         job_id = ctx.stash.run_plugin_task("Sync")
-        sync_state.mark(conn, DISPATCH_KEY)
+        sync_state.mark(conn, sync_state.DISPATCH_KEY)
         return {"enabled": True, "dispatched": True, "job": job_id}
     finally:
         conn.close()
@@ -216,16 +186,11 @@ _imports_lock = threading.Lock()
 def _import_one(runtime, scene_key):
     """Imports one queued row; the ledger row is the only state it keeps."""
     from backend.core import settings as settings_service
-    from backend.entry.context import Ctx
     from backend.services import importer
     from backend.store import db, schema
 
-    fragment = {
-        "server_connection": runtime.get("connection") or {},
-        "args": {"mode": "store", "op": "sync.daemon", "payload": {}},
-    }
     try:
-        ctx = Ctx(fragment, runtime["plugin_dir"])
+        ctx = _ctx(runtime, runtime["plugin_dir"])
         from backend.services import source_routing
         from backend.store import requests as request_log
 
@@ -292,7 +257,6 @@ def poll_downloads(runtime):
     Returns whether anything is still moving. A failed read is the caller's to
     retry: an exception leaves the rows as they are, and the loop backs off.
     """
-    from backend.entry.context import Ctx
     from backend.services import downloads_poll, whisparr_poll
     from backend.store import backups, db, schema, sync_state
     from backend.store import downloads as ledger
@@ -301,11 +265,7 @@ def poll_downloads(runtime):
     # browser that asked for it.
     backups.sweep(runtime["plugin_dir"])
 
-    fragment = {
-        "server_connection": runtime.get("connection") or {},
-        "args": {"mode": "store", "op": "sync.daemon", "payload": {}},
-    }
-    ctx = Ctx(fragment, runtime["plugin_dir"])
+    ctx = _ctx(runtime, runtime["plugin_dir"])
     conn = db.connect(db.db_path(runtime["plugin_dir"]))
     try:
         schema.ensure_schema(conn)
@@ -368,16 +328,9 @@ def _still_wanted(runtime, plugin_dir):
         # the control file and the version check.
         return "ok"
     try:
-        from backend.entry.context import Ctx
-
-        ctx = Ctx(
-            {
-                "server_connection": connection,
-                "args": {"mode": "store", "op": "sync.daemon", "payload": {}},
-            },
-            plugin_dir,
+        data = _ctx(runtime, plugin_dir).stash.graphql(
+            "query{plugins{id enabled}}"
         )
-        data = ctx.stash.graphql("query{plugins{id enabled}}")
     except Exception:  # noqa: BLE001 - an unreachable Stash is not a verdict
         return "ok"
     plugins = (data or {}).get("plugins")
@@ -398,11 +351,10 @@ def _remove_worker_files(plugin_dir, role):
     `_path`: that helper creates the directory, and an uninstalled plugin
     directory must not be recreated just to delete files in it.
     """
-    try:
-        from backend.core.daemon_files import NAMES
-
-        files = NAMES.get(role) or NAMES["sync"]
-    except Exception:  # noqa: BLE001 - cleanup is best effort
+    files = NAMES.get(role)
+    if files is None:
+        # An unknown role names no files; deleting another role's would be
+        # worse than leaving this one behind.
         return
     data_dir = os.path.join(plugin_dir, "data")
     for key in ("pid", "runtime", "control"):
@@ -427,11 +379,15 @@ def run(runtime_path, sleep=time.sleep):
         runtime = json.load(handle)
     plugin_dir = runtime["plugin_dir"]
     role = str(runtime["role"])
-    interval = int(runtime.get("interval_seconds") or DEFAULT_INTERVAL)
+    interval = max(
+        1, int(runtime.get("interval_seconds") or DEFAULT_INTERVAL)
+    )
     control = runtime.get("control") or ""
     # Check for stop and for an upgrade every few seconds, not once per
     # interval: a worker asleep for five minutes cannot be stopped promptly.
-    slice_seconds = min(5, interval)
+    # At least a second, or a runtime file with a zero interval would make the
+    # loop spin.
+    slice_seconds = max(1, min(5, interval))
 
     stopping = {"value": False}
 

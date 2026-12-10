@@ -18,14 +18,11 @@ import subprocess
 import sys
 import time
 
-from ..core.daemon_files import NAMES
+from .. import MANIFEST
+from ..core.daemon_files import NAMES, ROLE_MEDIA, ROLE_SYNC
 from ..store import db, sync_state
 
-MANIFEST = "stashDiscoverLite.yml"
 DEFAULT_INTERVAL = 300
-
-ROLE_SYNC = "sync"
-ROLE_MEDIA = "media"
 
 # The file names are shared with the worker, which removes them when it stops
 # itself (the entry layer cannot import this module).

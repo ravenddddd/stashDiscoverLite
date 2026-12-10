@@ -60,6 +60,32 @@ class DaemonRunTest(unittest.TestCase):
             daemon.run(path, sleep=lambda _s: None)
         self.assertEqual(len(ticks), 1)
 
+    def test_a_negative_interval_still_sleeps(self):
+        # A runtime file with a nonsense interval must not make the loop spin.
+        path = self.runtime(role="media", interval_seconds=-5)
+        slept = []
+
+        def fake_sleep(seconds):
+            slept.append(seconds)
+            open(os.path.join(self.dir, "stop.flag"), "w").close()
+
+        daemon.run(path, sleep=fake_sleep)
+
+        self.assertEqual(slept[0], 1)
+
+    def test_an_unknown_role_removes_no_files(self):
+        from backend.core.daemon_files import NAMES
+
+        data = os.path.join(self.dir, "data")
+        os.makedirs(data, exist_ok=True)
+        for name in NAMES["sync"].values():
+            open(os.path.join(data, name), "w").close()
+
+        daemon._remove_worker_files(self.dir, "bogus")
+
+        for name in NAMES["sync"].values():
+            self.assertTrue(os.path.exists(os.path.join(data, name)))
+
     def test_exits_when_the_plugin_version_changed(self):
         path = self.runtime(version="0.0.1")
         with mock.patch.object(daemon, "tick_once") as tick:
@@ -361,14 +387,22 @@ class DaemonRunTest(unittest.TestCase):
             schema.ensure_schema(conn)
             sync_state.mark(conn, key, now=db.now_ms() - interval - 1)
             sync_state.mark_failed(conn, failure_key, now=db.now_ms())
-            self.assertFalse(daemon._due(conn, interval))
+            self.assertFalse(
+                sync_state.any_due(
+                    conn, interval, stamp_key=sync_state.DISPATCH_KEY
+                )
+            )
 
             sync_state.mark_failed(
                 conn,
                 failure_key,
                 now=db.now_ms() - sync_state.FAILURE_BACKOFF_MS - 1,
             )
-            self.assertTrue(daemon._due(conn, interval))
+            self.assertTrue(
+                sync_state.any_due(
+                    conn, interval, stamp_key=sync_state.DISPATCH_KEY
+                )
+            )
         finally:
             conn.close()
 

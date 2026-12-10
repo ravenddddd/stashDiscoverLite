@@ -15,7 +15,6 @@ class Ctx:
         self.input = PluginInput(fragment)
         self.stash = StashApi(fragment)
         self.plugin_dir = plugin_dir
-        self._config = None
 
     @property
     def mode(self):
@@ -29,6 +28,6 @@ class Ctx:
 
     @property
     def config(self):
-        if self._config is None:
-            self._config = self.stash.config()
-        return self._config
+        # The adapter caches the map per process; this is the handler-facing
+        # name for it.
+        return self.stash.config()

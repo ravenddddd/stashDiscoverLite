@@ -30,7 +30,6 @@ PAGE = queries.PER_PAGE
 DEFAULT_RECENT_DAYS = 30
 DEFAULT_REFRESH_HOURS = 24
 # The clock the settings page reads as "last sync"; `recent:*` stays per group.
-LAST_PASS_KEY = "last"
 SCAN_PAUSE = 0.5
 
 
@@ -196,7 +195,7 @@ def sync(conn, ctx):
         # dispatches an empty pass that returns here again. Prune them, and
         # stamp the pass so the interval starts from this check.
         sync_state.prune(conn, [])
-        sync_state.mark(conn, LAST_PASS_KEY, db.now_ms())
+        sync_state.mark(conn, sync_state.LAST_PASS_KEY, db.now_ms())
         return {"pages": 0, "upserted": 0, "groups": 0, "failed": 0}
 
     boxes = sources.boxes_from({}, ctx.stash)
@@ -225,7 +224,7 @@ def sync(conn, ctx):
         sync_state.prune(conn, kept)
         if not kept:
             # Nothing left to retry: stamp the pass so the due check settles.
-            sync_state.mark(conn, LAST_PASS_KEY, db.now_ms())
+            sync_state.mark(conn, sync_state.LAST_PASS_KEY, db.now_ms())
         return {"pages": 0, "upserted": 0, "groups": 0, "failed": 0}
 
     cutoff = settings_service.cutoff_date(
@@ -353,7 +352,7 @@ def sync(conn, ctx):
     # The page reports this as "last sync": the pass that actually refreshed
     # something, not the oldest group underneath it.
     if ran:
-        sync_state.mark(conn, LAST_PASS_KEY, now)
+        sync_state.mark(conn, sync_state.LAST_PASS_KEY, now)
         # The same numbers this pass logs, kept for the settings page. A
         # one-source pass describes that source, not the library, so it does
         # not replace the site-wide summary.

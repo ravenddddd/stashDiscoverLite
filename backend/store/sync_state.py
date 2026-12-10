@@ -17,6 +17,11 @@ HEARTBEAT_MEDIA = "heartbeat:media"
 # backoff only keeps a page open (or a tick) from hammering a source that just
 # broke.
 FAILURE_BACKOFF_MS = 10 * 60 * 1000
+# The pass's own clock, for an install with no group clocks to read: `last`
+# is stamped by a pass that ran, `dispatch` by the resident scheduler when it
+# started one.
+LAST_PASS_KEY = "last"
+DISPATCH_KEY = "dispatch"
 
 
 def get(conn, key):
@@ -24,6 +29,36 @@ def get(conn, key):
         "SELECT at FROM sync_state WHERE key=?", (key,)
     ).fetchone()
     return int(row[0]) if row else 0
+
+
+def any_due(conn, interval_ms, now=None, stamp_key=LAST_PASS_KEY):
+    """Whether the subscription feed is due, by the rule every reader uses.
+
+    `Sync`, the page's `sync.status` and the resident scheduler ask the same
+    question: a group is due when its clock is older than the window and it
+    is not backing off from a failure. With no group clocks at all, the
+    pass's own stamp is the only clock — `last` for a pass that ran,
+    `dispatch` for one the scheduler started.
+    """
+    now = db.now_ms() if now is None else now
+    keys = [
+        row[0]
+        for row in conn.execute(
+            "SELECT key FROM sync_state WHERE key LIKE 'recent:%'"
+        )
+    ]
+    if not keys:
+        at = get(conn, stamp_key)
+        return at <= 0 or now - at >= interval_ms
+    for key in keys:
+        at = get(conn, key)
+        if at > 0 and now - at < interval_ms:
+            continue
+        failure_key = key.replace("recent:", "failed:", 1)
+        if failed(conn, failure_key, FAILURE_BACKOFF_MS, now):
+            continue
+        return True
+    return False
 
 
 def value(conn, key):

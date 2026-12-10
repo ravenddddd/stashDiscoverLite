@@ -224,7 +224,7 @@ class TaskTest(unittest.TestCase):
             self.assertEqual(keys, [])
             # The empty pass stamped itself, so the next check is an interval
             # away instead of immediate.
-            self.assertGreater(sync_state.get(conn, tasks.LAST_PASS_KEY), 1)
+            self.assertGreater(sync_state.get(conn, sync_state.LAST_PASS_KEY), 1)
         finally:
             conn.close()
 
@@ -260,7 +260,7 @@ class TaskTest(unittest.TestCase):
                 )
             ]
             self.assertEqual(keys, [])
-            self.assertGreater(sync_state.get(conn, tasks.LAST_PASS_KEY), 1)
+            self.assertGreater(sync_state.get(conn, sync_state.LAST_PASS_KEY), 1)
         finally:
             conn.close()
 
