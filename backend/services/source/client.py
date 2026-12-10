@@ -17,7 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from ..store import requests as request_log
+from ...store import requests as request_log
 
 # The performer page's full profile, shared by the page's own single-record
 # read and the crawl's nested selection below. The scene query carries it so
@@ -197,7 +197,7 @@ def query(
     # that process already holds the queue, and waiting for a nested job would
     # deadlock. The task writes the request log; the caller's `summarize` is
     # not serializable across the task, so routed rows carry no returned/total.
-    from . import source_routing
+    from . import routing as source_routing
 
     if source_routing.should_route():
         return source_routing.fetch(

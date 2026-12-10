@@ -8,7 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.services import importer  # noqa: E402
+from backend.services.importer import rows  # noqa: E402
 
 SCENE = {"id": "s1"}
 
@@ -74,7 +74,7 @@ class PolicyActionsTest(unittest.TestCase):
                 "tags": [{"id": "t9"}],
             },
         )
-        ok, reason = importer._apply_policy_actions(
+        ok, reason = rows.apply_policy_actions(
             stash, SCENE, row(["g1"], ["t1", "t2"])
         )
         self.assertTrue(ok, reason)
@@ -89,14 +89,14 @@ class PolicyActionsTest(unittest.TestCase):
 
     def test_a_deleted_group_fails_the_first_time(self):
         stash = FakeStash(groups=[])
-        ok, reason = importer._apply_policy_actions(stash, SCENE, row(["gone"]))
+        ok, reason = rows.apply_policy_actions(stash, SCENE, row(["gone"]))
         self.assertFalse(ok)
         self.assertEqual(reason, "group missing")
         self.assertIsNone(stash.updated)
 
     def test_a_retry_skips_the_missing_group(self):
         stash = FakeStash(groups=[])
-        ok, reason = importer._apply_policy_actions(
+        ok, reason = rows.apply_policy_actions(
             stash, SCENE, row(["gone"], error="group missing")
         )
         self.assertTrue(ok, reason)
@@ -109,7 +109,7 @@ class PolicyActionsTest(unittest.TestCase):
                 "tags": [],
             },
         )
-        ok, reason = importer._apply_policy_actions(
+        ok, reason = rows.apply_policy_actions(
             stash, SCENE, row(["g1", "g2", "g1"])
         )
         self.assertTrue(ok, reason)
@@ -120,7 +120,7 @@ class PolicyActionsTest(unittest.TestCase):
 
     def test_a_plain_group_id_from_an_old_row_still_applies(self):
         stash = FakeStash(groups=[{"id": "g1"}])
-        ok, reason = importer._apply_policy_actions(
+        ok, reason = rows.apply_policy_actions(
             stash, SCENE, {"group_id": "g1", "tag_ids": "[]", "error": ""}
         )
         self.assertTrue(ok, reason)
@@ -128,14 +128,14 @@ class PolicyActionsTest(unittest.TestCase):
 
     def test_a_deleted_tag_fails_the_first_time_and_is_skipped_later(self):
         stash = FakeStash(tags=[{"id": "t1"}], scene={"groups": [], "tags": []})
-        ok, reason = importer._apply_policy_actions(
+        ok, reason = rows.apply_policy_actions(
             stash, SCENE, row([], ["t1", "gone"])
         )
         self.assertFalse(ok)
         self.assertEqual(reason, "tag missing")
 
         stash.updated = None
-        ok, reason = importer._apply_policy_actions(
+        ok, reason = rows.apply_policy_actions(
             stash, SCENE, row([], ["t1", "gone"], error="tag missing")
         )
         self.assertTrue(ok, reason)
@@ -143,7 +143,7 @@ class PolicyActionsTest(unittest.TestCase):
 
     def test_nothing_to_do_makes_no_call(self):
         stash = FakeStash()
-        ok, reason = importer._apply_policy_actions(stash, SCENE, row())
+        ok, reason = rows.apply_policy_actions(stash, SCENE, row())
         self.assertTrue(ok, reason)
         self.assertIsNone(stash.updated)
 

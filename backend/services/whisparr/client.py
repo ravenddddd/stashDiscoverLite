@@ -13,9 +13,9 @@ the settings check rather than half-supported here.
 import json
 import urllib.parse
 
-from ..adapters import net
-from ..core import settings as settings_service
-from ..core.errors import PluginError
+from ...adapters import net
+from ...core import settings as settings_service
+from ...core.errors import PluginError
 
 API_ROOT = "/api/v3"
 DEFAULT_TIMEOUT = 8

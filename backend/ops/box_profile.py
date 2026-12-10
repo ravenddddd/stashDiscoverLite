@@ -7,8 +7,8 @@ opening the same page again is a local read.
 """
 
 from ..core.errors import PluginError
-from ..services import box as box_service
-from ..services import capabilities, sources
+from ..services.source import capabilities, sources
+from ..services.source import client as box_service
 from ..store import db, fields, profiles
 
 

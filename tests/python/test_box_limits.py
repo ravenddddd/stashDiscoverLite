@@ -10,8 +10,8 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.adapters.stash import StashApi  # noqa: E402
-from backend.services import box as box_service  # noqa: E402
-from backend.services import sources  # noqa: E402
+from backend.services.source import client as box_service  # noqa: E402
+from backend.services.source import sources  # noqa: E402
 
 BOX = {"endpoint": "https://box.test/graphql"}
 LIMITED = {"endpoint": "https://limited.test/graphql", "max_requests_per_minute": 60}

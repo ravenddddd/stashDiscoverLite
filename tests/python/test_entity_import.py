@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.services import importer  # noqa: E402
+from backend.services.importer import entities  # noqa: E402
 
 ENDPOINT = "https://stashdb.org/graphql"
 
@@ -90,11 +90,11 @@ def detail_for(mapping):
     def detail(_self, _endpoint, kind, box_id):
         return mapping.get((kind, box_id)) or mapping.get(kind) or {}
 
-    return mock.patch.object(importer.BoxAccess, "detail", detail)
+    return mock.patch.object(entities.BoxAccess, "detail", detail)
 
 
 def import_op(stash, kind, box_id, name="Alice"):
-    return importer.import_entity(
+    return entities.import_entity(
         None,
         {
             "kind": kind,

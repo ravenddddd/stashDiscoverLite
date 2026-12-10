@@ -15,8 +15,9 @@ Four participants, and each has exactly one job:
 | **SQLite store** (`data/sdl.sqlite3`) | The catalog, decisions, ownership mirror, crawl timestamps and stream state. |
 | **Browser** | Reads the store and asks for work. **It never talks to a source.** |
 
-Source requests live in `backend/services/box.py`, so API keys never reach the
-page, rate limiting is one place, and a 429 is retried once for everyone.
+Source requests live in `backend/services/source/client.py`, so API keys never
+reach the page, rate limiting is one place, and a 429 is retried once for
+everyone.
 
 ## 2. One operation, end to end
 
@@ -187,7 +188,7 @@ A group's walk has no request cap: the `recentDays` window is its bound, and
 6. Execution has one place: a Stash job. There is no second queue.
 7. Success writes no log line; failure and warnings do, with a readable reason.
 8. Every source request is rate limited and 429-retried in one module
-   (`backend/services/box.py`).
+   (`backend/services/source/client.py`).
 
 ## 9. Known limits
 

@@ -1,6 +1,6 @@
 """The source request log: one row per HTTP attempt to a stash-box.
 
-`services/box.py` is the only place that talks to a source, so it is also the
+`services/source/client.py` is the only place that talks to a source, so it is also the
 only writer here. A row says what was asked (operation, page size, variables
 summary), what it cost (throttle wait, duration, retry wait, bytes) and what
 came back (the number of entities and the source's total).

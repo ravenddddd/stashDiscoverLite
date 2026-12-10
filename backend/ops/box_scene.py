@@ -8,9 +8,9 @@ refresh needs.
 
 from ..core import log
 from ..core.errors import PluginError
-from ..services import box as box_service
-from ..services import capabilities, sources
-from ..services.queries import catalog_rows
+from ..services.source import capabilities, sources
+from ..services.source import client as box_service
+from ..services.source.queries import catalog_rows
 from ..store import catalog
 
 

@@ -1,7 +1,7 @@
 """The settings page's statistics: the request log and the image cache.
 
 Nothing here talks to a source or downloads anything; the request rows are
-written by `services/box.py`, the image rows by `store/images.py`, and both
+written by `services/source/client.py`, the image rows by `store/images.py`, and both
 ops read them back as aggregates.
 """
 

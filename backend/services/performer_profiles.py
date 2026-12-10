@@ -2,7 +2,7 @@
 
 The crawl currently stores the page-only fields inline: `SCENE_FIELDS` selects
 `PERFORMER_FIELDS` inside every scene's performer block, so `catalog.upsert`
-writes a full profile on every scene write (`services/queries.catalog_rows`).
+writes a full profile on every scene write (`services/source/queries.catalog_rows`).
 This module is the lower-bandwidth alternative: one `findPerformers(ids:)`
 request per batch, deduplicated over the page, instead of repeating each
 performer's profile once per scene.
@@ -26,7 +26,7 @@ process, and the endpoint is left alone after the first refusal.
 
 from ..core import log
 from ..store import db, profiles
-from . import box as box_service
+from .source import client as box_service
 
 # Ids per request: a full profile is a wide row (tattoos, piercings, images),
 # and a long id list is query complexity the source may reject.
@@ -146,7 +146,7 @@ def sync(conn, box, endpoint, performer_ids, now=None, budget=None):
 def warm(conn, box, endpoint, rows, now=None):
     """Sync the profiles of the performers one scene page carries.
 
-    `rows` is the shape `services/queries.catalog_rows` returns, so every
+    `rows` is the shape `services/source/queries.catalog_rows` returns, so every
     crawl path can call this after `catalog.upsert` without mapping again.
     """
     performer_ids = []

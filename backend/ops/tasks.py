@@ -19,9 +19,10 @@ import time
 
 from ..core import log, progress
 from ..core import settings as settings_service
-from ..services import box as box_service
-from ..services import capabilities, queries, scrapers, sources
+from ..services import scrapers
 from ..services import subscriptions as subscriptions_service
+from ..services.source import capabilities, queries, sources
+from ..services.source import client as box_service
 from ..store import catalog, db, images, streams, sync_state, sync_summary
 from . import entities, owned
 from . import streams as stream_ops

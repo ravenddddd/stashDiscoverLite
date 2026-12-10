@@ -11,7 +11,7 @@ import os
 
 from ..core.errors import PluginError
 from ..core.urls import redact_source
-from ..services import downloader, downloads_poll, profiles
+from ..services import download_profiles, downloader, downloads_poll
 from ..store import db, downloads, fields, schema
 
 
@@ -96,7 +96,7 @@ def run(ctx):
         # ledger row: editing the policy later cannot change this fate.
         spec = downloader.spec_for(cfg)
         provider = downloader.name(cfg)
-        chosen, _why = profiles.resolve(cfg, endpoint, profile_id, provider)
+        chosen, _why = download_profiles.resolve(cfg, endpoint, profile_id, provider)
         torrent_hash = downloader.torrent_hash_from_source(source)
         # A provider that answers a hashless add has to be claimed by a tag;
         # Transmission always names the torrent it created.
@@ -111,12 +111,12 @@ def run(ctx):
             options["sequential"] = bool(chosen.get("sequential", False))
         if spec["location"] == "category":
             options["category"] = chosen.get("category", "")
-            options["tags"] = profiles.label_values(chosen, claim_tag)
+            options["tags"] = download_profiles.label_values(chosen, claim_tag)
             if spec["caps"]["firstLast"]:
                 options["firstLast"] = bool(chosen.get("firstLast", False))
         else:
             # A directory provider calls its free tags labels.
-            options["labels"] = profiles.label_values(chosen)
+            options["labels"] = download_profiles.label_values(chosen)
 
         # A directory provider keeps the per-scene folder (its add call names
         # the directory); a category provider's path comes from the category.
@@ -154,7 +154,7 @@ def run(ctx):
                 torrent_hash,
                 torrent_id,
                 status,
-                profiles.row_policy(chosen, claim_tag),
+                download_profiles.row_policy(chosen, claim_tag),
             )
         return {
             "mode": "push_download",

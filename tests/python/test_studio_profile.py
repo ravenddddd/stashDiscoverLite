@@ -11,7 +11,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.ops import store as store_ops  # noqa: E402
-from backend.services import box as box_service  # noqa: E402
+from backend.services.source import client as box_service  # noqa: E402
 from backend.store import db, schema, source_caps  # noqa: E402
 
 ENDPOINT = "https://javstash.org/graphql"

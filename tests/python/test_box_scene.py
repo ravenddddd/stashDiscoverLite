@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
 
 from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import box_scene  # noqa: E402
-from backend.services import box as box_service  # noqa: E402
+from backend.services.source import client as box_service  # noqa: E402
 from backend.store import db, schema, source_caps  # noqa: E402
 
 ENDPOINT = "https://box.test/graphql"

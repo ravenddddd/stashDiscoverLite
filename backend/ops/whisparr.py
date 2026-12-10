@@ -20,7 +20,7 @@ from ..core import settings as settings_service
 from ..core.errors import PluginError
 from ..core.messages import message
 from ..services import downloads_poll, importer
-from ..services import whisparr as whisparr_service
+from ..services.whisparr import client as whisparr_service
 from ..store import db, downloads, fields, schema
 
 DEFAULT_TIMEOUT = 8

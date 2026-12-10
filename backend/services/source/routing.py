@@ -14,9 +14,9 @@ import json
 import time
 import uuid
 
-from ..store import db, request_results
-from ..store import requests as request_log
-from . import box as box_service
+from ...store import db, request_results
+from ...store import requests as request_log
+from . import client as box_service
 
 TASK_NAME = "Request"
 POLL_SECONDS = 1.0

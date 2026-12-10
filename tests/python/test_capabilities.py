@@ -18,7 +18,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.services import capabilities  # noqa: E402
+from backend.services.source import capabilities  # noqa: E402
 from backend.store import db, schema, source_caps  # noqa: E402
 
 ENDPOINT = "https://stashdb.org/graphql"

@@ -227,9 +227,10 @@ on the next lookup.
 
 ### box_requests (v26)
 
-One row per HTTP attempt to a source, written by `services/box.py` (the only
-caller that talks to a stash-box) and read by the settings page's request
-statistics (`stats.box`). The row keeps what was asked (`op`, `page`,
+One row per HTTP attempt to a source, written by
+`services/source/client.py` (the only caller that talks to a stash-box) and
+read by the settings page's request statistics (`stats.box`). The row keeps
+what was asked (`op`, `page`,
 `per_page`, a truncated `vars` JSON), what it cost (`wait_ms` for the per-host
 throttle, `duration_ms`, `retry_wait_ms`, `bytes`) and what came back
 (`returned`, `total`). `outcome` is `ok`, `retry`, `auth`, `http`, `ratelimit`,

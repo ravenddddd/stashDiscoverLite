@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
 
 from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import source_search  # noqa: E402
-from backend.services import box as box_service  # noqa: E402
+from backend.services.source import client as box_service  # noqa: E402
 from backend.store import (  # noqa: E402
     catalog,
     db,

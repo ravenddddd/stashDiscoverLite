@@ -19,7 +19,7 @@ if str(ROOT) not in sys.path:
 from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import whisparr as whisparr_ops  # noqa: E402
 from backend.services import importer  # noqa: E402
-from backend.services import whisparr as whisparr_service  # noqa: E402
+from backend.services.whisparr import client as whisparr_service  # noqa: E402
 from backend.store import db, downloads, schema  # noqa: E402
 
 ENDPOINT = "http://whisparr.test:6969"

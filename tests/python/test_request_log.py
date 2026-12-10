@@ -1,6 +1,6 @@
 """The source request log: what one attempt writes, and what reads give back.
 
-`services/box.py`'s `query()` is the only writer; these tests drive it with a
+`services/source/client.py`'s `query()` is the only writer; these tests drive it with a
 fake HTTP layer, then read the aggregates the settings page asks for.
 """
 
@@ -18,7 +18,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.services import box as box_service  # noqa: E402
+from backend.services.source import client as box_service  # noqa: E402
 from backend.store import db, requests, schema  # noqa: E402
 
 ENDPOINT = "https://box.test/graphql"

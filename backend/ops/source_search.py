@@ -16,8 +16,8 @@ it, and a window the prune dropped falls back to a source search.
 """
 
 from ..core.errors import PluginError
-from ..services import box as box_service
-from ..services import capabilities, queries, sources
+from ..services.source import capabilities, queries, sources
+from ..services.source import client as box_service
 from ..store import catalog, fields, search_windows
 from ..store import criteria as criteria_filter
 from . import entities, owned

@@ -138,7 +138,7 @@ def _upsert_box_performer(conn, endpoint, performer, now):
     aliases = fields.string_list(performer.get("aliases"), 20)
     aliases_json = json.dumps(aliases, ensure_ascii=False)
     # A scene query asks for the performer page's fields too, so every crawl
-    # leaves a full profile behind (see services/queries.catalog_rows). The
+    # leaves a full profile behind (see services/source/queries.catalog_rows). The
     # marker keeps a hand-built row from claiming an empty profile is fresh.
     seen = performer.get("profile_seen") is True
     extra = profiles.extras_of(performer) if seen else {}

@@ -26,7 +26,7 @@ import os
 from ..adapters import stash_db
 from ..core import log
 from ..core.errors import PluginError
-from ..services import sources
+from ..services.source import sources
 from ..store import catalog, db
 
 # Stash's own tables. An entity's stash ids live in its own link table

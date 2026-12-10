@@ -12,7 +12,7 @@ capability probe in `capabilities.py`.
 
 import json
 
-from ..core.errors import PluginError
+from ...core.errors import PluginError
 
 
 def _stored_sources(cfg):

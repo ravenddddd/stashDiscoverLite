@@ -17,8 +17,8 @@ data request". `unknown` is resolved by probing at the gate, so it is a short
 lived state rather than a third kind of permission.
 """
 
-from ..store import db, source_caps
-from . import box as box_service
+from ...store import db, source_caps
+from . import client as box_service
 from . import sources
 
 SUPPORTED = "ok"

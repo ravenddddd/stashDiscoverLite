@@ -701,7 +701,7 @@ def _row(conn, payload, plugin_dir, stash):
 
 def _boxes(payload, stash):
     """The configured boxes as `owned.refresh` wants them."""
-    from ..services import sources
+    from ..services.source import sources
 
     try:
         boxes = sources.boxes_from(payload, stash)

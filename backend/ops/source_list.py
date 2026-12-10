@@ -13,8 +13,8 @@ the Discover page never waits on an external source just to paint.
 """
 
 from ..core import values
-from ..services import capabilities
-from ..services import sources as source_service
+from ..services.source import capabilities
+from ..services.source import sources as source_service
 from ..store import source_caps
 
 # A probe is a tiny metadata query; it should not hold the settings page for

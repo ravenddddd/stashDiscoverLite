@@ -19,12 +19,12 @@ import json
 import os
 import re
 
-from ..core import log
-from ..core import settings as settings_service
-from ..core.errors import PluginError
-from ..store import db, downloads
-from . import importer
-from . import whisparr as whisparr_service
+from ...core import log
+from ...core import settings as settings_service
+from ...core.errors import PluginError
+from ...store import db, downloads
+from .. import importer
+from . import client as whisparr_service
 
 # Released but not imported after a day: the search found nothing (yet).
 RELEASE_GRACE_MS = 24 * 60 * 60 * 1000

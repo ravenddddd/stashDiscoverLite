@@ -9,7 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.services import profiles  # noqa: E402
+from backend.services import download_profiles as profiles  # noqa: E402
 
 CFG = {"downloaderType": "qbittorrent"}
 SOURCE = "https://javstash.org/graphql"

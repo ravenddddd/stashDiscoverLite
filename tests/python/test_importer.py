@@ -17,8 +17,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.core.errors import PluginError  # noqa: E402
-from backend.services import box as box_service  # noqa: E402
-from backend.services import importer  # noqa: E402
+from backend.services.importer import (  # noqa: E402
+    entities,
+    files,
+    metadata,
+    pick,
+    run,
+    scan,
+)
+from backend.services.source import client as box_service  # noqa: E402
 from backend.store import catalog, db, downloads, schema  # noqa: E402
 
 ENDPOINT = "https://stashdb.org/graphql"
@@ -190,40 +197,40 @@ class OptionCtx:
 
 class PickMainTest(unittest.TestCase):
     def test_one_file_with_the_box_duration_is_the_scene(self):
-        picked, reason = importer.pick_main(
+        picked, reason = files.pick_main(
             [entry("main.mp4", 1800), entry("ad.mp4", 30)], 1800
         )
         self.assertEqual(picked["path"], "main.mp4")
         self.assertEqual(reason, "")
 
     def test_an_ad_alone_is_no_match(self):
-        picked, reason = importer.pick_main([entry("ad.mp4", 30)], 1800)
+        picked, reason = files.pick_main([entry("ad.mp4", 30)], 1800)
         self.assertIsNone(picked)
         self.assertEqual(reason, "no match")
 
     def test_two_equally_good_files_stop(self):
-        picked, reason = importer.pick_main(
+        picked, reason = files.pick_main(
             [entry("a.mp4", 1800), entry("b.mp4", 1805)], 1800
         )
         self.assertIsNone(picked)
         self.assertEqual(reason, "no match (2 candidates)")
 
     def test_no_box_duration_is_an_error(self):
-        picked, reason = importer.pick_main([entry("main.mp4", 1800)], 0)
+        picked, reason = files.pick_main([entry("main.mp4", 1800)], 0)
         self.assertIsNone(picked)
         self.assertEqual(reason, "no duration")
 
 
 class SelectFilesTest(unittest.TestCase):
     def test_a_split_release_is_not_imported_automatically(self):
-        chosen, reason = importer.select_files(
+        chosen, reason = files.select_files(
             [entry("cd1.mp4", 900), entry("cd2.mp4", 900)], 1800
         )
         self.assertEqual(chosen, [])
         self.assertEqual(reason, "no match")
 
     def test_a_split_release_with_an_ad_still_stops(self):
-        chosen, reason = importer.select_files(
+        chosen, reason = files.select_files(
             [entry("cd1.mp4", 900), entry("cd2.mp4", 900), entry("ad.mp4", 5)],
             1800,
         )
@@ -231,7 +238,7 @@ class SelectFilesTest(unittest.TestCase):
         self.assertEqual(reason, "no match")
 
     def test_parts_that_do_not_add_up_stop(self):
-        chosen, reason = importer.select_files(
+        chosen, reason = files.select_files(
             [entry("cd1.mp4", 900), entry("ad.mp4", 30)], 1800
         )
         self.assertEqual(chosen, [])
@@ -241,13 +248,13 @@ class SelectFilesTest(unittest.TestCase):
 class FilesystemPathTest(unittest.TestCase):
     def test_a_relative_library_path_resolves_against_stash(self):
         self.assertEqual(
-            importer.filesystem_path("data/sdl-A", "/"),
+            files.filesystem_path("data/sdl-A", "/"),
             os.path.join("/", "data/sdl-A"),
         )
 
     def test_an_absolute_path_is_left_alone(self):
         self.assertEqual(
-            importer.filesystem_path("/download/sdl-A", "/"), "/download/sdl-A"
+            files.filesystem_path("/download/sdl-A", "/"), "/download/sdl-A"
         )
 
 
@@ -276,7 +283,7 @@ class ScenePatchTest(unittest.TestCase):
             "urls": [{"url": "https://box/page"}],
             "_id": BOX_ID,
         }
-        patch = importer.scene_patch(
+        patch = metadata.scene_patch(
             local, box, {"studio": None, "performers": [], "tags": []}, "", None
         )
         self.assertNotIn("title", patch)
@@ -293,7 +300,7 @@ class ScenePatchTest(unittest.TestCase):
             "studio": {"id": "st9"},
             "urls": [{"url": "https://local/a"}],
         }
-        patch = importer.scene_patch(
+        patch = metadata.scene_patch(
             local,
             {"urls": [{"url": "https://box/b"}]},
             {"studio": "st-new", "performers": ["p1"], "tags": ["t1"]},
@@ -310,9 +317,9 @@ class ScenePatchTest(unittest.TestCase):
 
 class BoxAccessDetailTest(unittest.TestCase):
     def test_a_source_failure_is_not_swallowed(self):
-        access = importer.BoxAccess(FakeStash())
+        access = entities.BoxAccess(FakeStash())
         with mock.patch(
-            "backend.services.box.performer_detail",
+            "backend.services.source.client.performer_detail",
             side_effect=box_service.BoxError("network", "down"),
         ):
             with self.assertRaises(box_service.BoxError):
@@ -321,16 +328,16 @@ class BoxAccessDetailTest(unittest.TestCase):
     def test_an_unconfigured_box_fails_the_row(self):
         # The source was removed or respelled after the push; creating a
         # name-only entity would not be repaired by a later retry.
-        access = importer.BoxAccess(FakeStash())
+        access = entities.BoxAccess(FakeStash())
         with self.assertRaises(RuntimeError):
             access.detail("https://other/graphql", "performer", "p1")
 
     def test_an_unreadable_source_list_fails_the_row(self):
         with mock.patch(
-            "backend.services.sources.boxes_from",
+            "backend.services.source.sources.boxes_from",
             side_effect=RuntimeError("no connection"),
         ):
-            access = importer.BoxAccess(FakeStash())
+            access = entities.BoxAccess(FakeStash())
         with self.assertRaises(RuntimeError) as caught:
             access.detail(ENDPOINT, "performer", "p1")
         self.assertIn("no connection", str(caught.exception))
@@ -339,7 +346,7 @@ class BoxAccessDetailTest(unittest.TestCase):
 class AliasesTest(unittest.TestCase):
     def test_the_name_and_case_insensitive_repeats_are_dropped(self):
         self.assertEqual(
-            importer._aliases(
+            entities._aliases(
                 ["Alias", "alias", "ALIAS", "Name", " Other "], "Name"
             ),
             ["Alias", "Other"],
@@ -348,7 +355,7 @@ class AliasesTest(unittest.TestCase):
 
 class MergeLinksTest(unittest.TestCase):
     def test_an_absent_link_is_appended(self):
-        merged = importer.merge_links(
+        merged = entities.merge_links(
             [{"endpoint": "https://other", "stash_id": "o1"}],
             ENDPOINT,
             BOX_ID,
@@ -358,7 +365,7 @@ class MergeLinksTest(unittest.TestCase):
 
     def test_an_existing_link_is_left_alone(self):
         self.assertIsNone(
-            importer.merge_links(
+            entities.merge_links(
                 [{"endpoint": ENDPOINT, "stash_id": BOX_ID}], ENDPOINT, BOX_ID
             )
         )
@@ -366,8 +373,8 @@ class MergeLinksTest(unittest.TestCase):
 
 class EntityQueryTest(unittest.TestCase):
     def test_every_entity_query_closes_its_selections(self):
-        for kind in importer.ENTITY_SPEC:
-            query, _root, _items = importer._entity_query(kind)
+        for kind in entities.ENTITY_SPEC:
+            query, _root, _items = entities._entity_query(kind)
             # A missing brace is only a GraphQL parse error at the server, so
             # the shape is pinned here rather than by a mocked call.
             self.assertEqual(query.count("{"), query.count("}"), kind)
@@ -376,7 +383,7 @@ class EntityQueryTest(unittest.TestCase):
 class CollisionTest(unittest.TestCase):
     def test_a_duplicate_alias_keeps_its_name(self):
         self.assertEqual(
-            importer._collision(
+            entities._collision(
                 "performer contains duplicate alias 'Drama'"
             ),
             ("duplicate_alias", "Drama"),
@@ -384,7 +391,7 @@ class CollisionTest(unittest.TestCase):
 
     def test_an_alias_owner_is_kept(self):
         self.assertEqual(
-            importer._collision("name 'X' is used as alias for 'Y'"),
+            entities._collision("name 'X' is used as alias for 'Y'"),
             ("alias_collision", "Y"),
         )
 
@@ -400,7 +407,7 @@ class ScenesUnderTest(unittest.TestCase):
                 calls.append((query, variables))
                 return {"findScenes": {"scenes": [{"id": "1", "files": []}]}}
 
-        scenes = importer.scenes_under(Stash(), "/data/a file.mp4")
+        scenes = scan.scenes_under(Stash(), "/data/a file.mp4")
         self.assertEqual(len(calls), 1)
         self.assertIn("modifier:EQUALS", calls[0][0])
         self.assertEqual(calls[0][1]["p"], "/data/a file.mp4")
@@ -416,7 +423,7 @@ class ScenesUnderTest(unittest.TestCase):
                     return {"findScenes": {"scenes": []}}
                 return {"findScenes": {"scenes": [{"id": "2", "files": []}]}}
 
-        scenes = importer.scenes_under(Stash(), "/data/a file.mp4")
+        scenes = scan.scenes_under(Stash(), "/data/a file.mp4")
         self.assertEqual(len(calls), 2)
         self.assertIn("modifier:INCLUDES", calls[1][0])
         self.assertEqual(calls[1][1]["p"], '"/data/a file.mp4"')
@@ -502,9 +509,9 @@ class ImportRunTest(unittest.TestCase):
 
     def run_import(self, stash, options=None):
         with mock.patch.object(
-            importer, "probe_duration", side_effect=self.durations
+            files, "probe_duration", side_effect=self.durations
         ):
-            return importer.run_one(
+            return run.run_one(
                 self.conn,
                 stash,
                 KEY,
@@ -521,8 +528,8 @@ class ImportRunTest(unittest.TestCase):
         result = self.run_import(stash)
         self.assertEqual(result["status"], "imported")
         self.assertEqual(
-            importer._norm_path(stash.scanned["paths"][0]),
-            importer._norm_path(str(self.main)),
+            files._norm_path(stash.scanned["paths"][0]),
+            files._norm_path(str(self.main)),
         )
         self.assertEqual(stash.updated["id"], "scene-9")
         self.assertEqual(stash.updated["title"], "Box title")
@@ -546,11 +553,11 @@ class ImportRunTest(unittest.TestCase):
         self.conn.commit()
         stash = self.stash()
         with mock.patch.object(
-            importer,
+            files,
             "probe_duration",
             side_effect=AssertionError("a manual pick must not probe"),
         ):
-            result = importer.run_one(
+            result = run.run_one(
                 self.conn,
                 stash,
                 KEY,
@@ -561,8 +568,8 @@ class ImportRunTest(unittest.TestCase):
             )
         self.assertEqual(result["status"], "imported")
         self.assertEqual(
-            importer._norm_path(stash.scanned["paths"][0]),
-            importer._norm_path(str(self.main)),
+            files._norm_path(stash.scanned["paths"][0]),
+            files._norm_path(str(self.main)),
         )
 
     def test_a_split_release_is_not_scanned(self):
@@ -572,9 +579,9 @@ class ImportRunTest(unittest.TestCase):
             pathlib.Path(self.dir, name).write_bytes(b"x")
         stash = self.stash()
         with mock.patch.object(
-            importer, "probe_duration", return_value=900.0
+            files, "probe_duration", return_value=900.0
         ):
-            result = importer.run_one(
+            result = run.run_one(
                 self.conn,
                 stash,
                 KEY,
@@ -591,8 +598,8 @@ class ImportRunTest(unittest.TestCase):
 
     def test_unreadable_durations_fail_without_a_folder_scan(self):
         stash = self.stash()
-        with mock.patch.object(importer, "probe_duration", return_value=None):
-            result = importer.run_one(
+        with mock.patch.object(files, "probe_duration", return_value=None):
+            result = run.run_one(
                 self.conn,
                 stash,
                 KEY,
@@ -694,7 +701,7 @@ class ImportRunTest(unittest.TestCase):
             "tag": {"name": "Drama", "aliases": []},
         }
         with mock.patch.object(
-            importer.BoxAccess,
+            entities.BoxAccess,
             "detail",
             lambda _self, _endpoint, kind, _box_id: details[kind],
         ):
@@ -841,7 +848,7 @@ class ImportRunTest(unittest.TestCase):
             "tag": {"name": "Drama", "aliases": []},
         }
         with mock.patch.object(
-            importer.BoxAccess,
+            entities.BoxAccess,
             "detail",
             lambda _self, _endpoint, kind, _box_id: details[kind],
         ):
@@ -869,7 +876,7 @@ class ImportRunTest(unittest.TestCase):
         )
         details = {"tag": {"name": "Drama", "aliases": []}}
         with mock.patch.object(
-            importer.BoxAccess,
+            entities.BoxAccess,
             "detail",
             lambda _self, _endpoint, _kind, _box_id: details["tag"],
         ):
@@ -882,7 +889,7 @@ class ImportRunTest(unittest.TestCase):
             identify=identify_config({"tags": {"create_missing": True}})
         )
         with mock.patch.object(
-            importer.BoxAccess,
+            entities.BoxAccess,
             "detail",
             side_effect=box_service.BoxError("network", "down"),
         ):
@@ -900,7 +907,7 @@ class ImportRunTest(unittest.TestCase):
         )
         details = {"tag": {"name": "Drama", "aliases": []}}
         with mock.patch.object(
-            importer.BoxAccess,
+            entities.BoxAccess,
             "detail",
             lambda _self, _endpoint, _kind, _box_id: details["tag"],
         ):
@@ -925,7 +932,7 @@ class ImportRunTest(unittest.TestCase):
                 return {"name": "x", "aliases": [], "images": []}
             return parent if box_id == "parent-1" else studio
 
-        with mock.patch.object(importer.BoxAccess, "detail", detail):
+        with mock.patch.object(entities.BoxAccess, "detail", detail):
             self.run_import(stash, {"metadata": True, "generate": False})
         studios = [
             payload
@@ -1048,7 +1055,7 @@ class ImportRunTest(unittest.TestCase):
         )
         stash = self.stash()
         with mock.patch.object(
-            importer, "map_path", lambda _path, _mapping: self.folder
+            files, "map_path", lambda _path, _mapping: self.folder
         ):
             result = self.run_import(stash)
         self.assertEqual(result["status"], "imported")
@@ -1086,41 +1093,41 @@ class ManualPickTest(unittest.TestCase):
         self.stash = FakeStash(stashes=[self.root])
 
     def test_lists_videos_largest_first(self):
-        with mock.patch.object(importer, "probe_duration", return_value=None):
-            result = importer.candidates(self.conn, self.stash, KEY)
+        with mock.patch.object(files, "probe_duration", return_value=None):
+            result = pick.candidates(self.conn, self.stash, KEY)
         self.assertEqual(
             [item["path"] for item in result["files"]], ["a.mp4", "b.mp4"]
         )
         self.assertEqual(result["files"][0]["size"], 20)
 
     def test_records_the_chosen_file(self):
-        row = importer.choose_file(self.conn, self.stash, KEY, "b.mp4")
+        row = pick.choose_file(self.conn, self.stash, KEY, "b.mp4")
         self.assertEqual(row["import_file"], "b.mp4")
         self.assertEqual(row["status"], "importing")
 
     def test_refuses_a_path_outside_the_folder(self):
         with self.assertRaises(PluginError) as caught:
-            importer.choose_file(
+            pick.choose_file(
                 self.conn, self.stash, KEY, "../outside.mp4"
             )
         self.assertEqual(caught.exception.code, "downloads.fileOutside")
 
     def test_refuses_a_file_that_is_not_a_video(self):
         with self.assertRaises(PluginError) as caught:
-            importer.choose_file(self.conn, self.stash, KEY, "notes.txt")
+            pick.choose_file(self.conn, self.stash, KEY, "notes.txt")
         self.assertEqual(caught.exception.code, "downloads.fileNotVideo")
 
     def test_refuses_a_missing_file(self):
         with self.assertRaises(PluginError) as caught:
-            importer.choose_file(self.conn, self.stash, KEY, "gone.mp4")
+            pick.choose_file(self.conn, self.stash, KEY, "gone.mp4")
         self.assertEqual(caught.exception.code, "downloads.fileMissing")
 
     def test_refuses_an_empty_choice(self):
         with self.assertRaises(PluginError) as caught:
-            importer.choose_file(self.conn, self.stash, KEY, "  ")
+            pick.choose_file(self.conn, self.stash, KEY, "  ")
         self.assertEqual(caught.exception.code, "downloads.fileRequired")
 
     def test_refresh_needs_an_imported_row(self):
         with self.assertRaises(PluginError) as caught:
-            importer.refresh(self.conn, self.stash, KEY, metadata=True)
+            pick.refresh(self.conn, self.stash, KEY, metadata=True)
         self.assertEqual(caught.exception.code, "downloads.notImported")

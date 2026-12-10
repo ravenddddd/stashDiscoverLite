@@ -178,14 +178,14 @@ def _import_one(runtime, scene_key):
 
     try:
         ctx = _ctx(runtime, runtime["plugin_dir"])
-        from backend.services import source_routing
+        from backend.services.source import routing
         from backend.store import requests as request_log
 
         # The daemon is not a Stash job: its source reads are submitted as
         # one-request tasks, so they queue behind a Sync or Scan instead of
         # racing it. The request task logs under this label.
         request_log.configure(runtime["plugin_dir"], "import")
-        source_routing.configure(
+        routing.configure(
             ctx.stash, runtime["plugin_dir"], in_task=False
         )
         conn = db.connect(db.db_path(runtime["plugin_dir"]))
@@ -244,7 +244,8 @@ def poll_downloads(runtime):
     Returns whether anything is still moving. A failed read is the caller's to
     retry: an exception leaves the rows as they are, and the loop backs off.
     """
-    from backend.services import downloads_poll, whisparr_poll
+    from backend.services import downloads_poll
+    from backend.services.whisparr import poll as whisparr_poll
     from backend.store import backups, db, schema, sync_state
     from backend.store import downloads as ledger
 

@@ -6,7 +6,7 @@ the catalog. `stream_state` remembers how many pages of each list are stored,
 so the next request is a local query.
 
 A stream is `trend`, `latest`, or `entity:<kind>:<box id>`. They share the
-paging rules; only the query differs (`services/queries.scene_input`).
+paging rules; only the query differs (`services/source/queries.scene_input`).
 """
 
 import math
@@ -16,8 +16,9 @@ from datetime import datetime
 from ..core import settings as settings_service
 from ..core import values
 from ..core.errors import PluginError
-from ..services import box as box_service
-from ..services import capabilities, paging, queries, sources
+from ..services import paging
+from ..services.source import capabilities, queries, sources
+from ..services.source import client as box_service
 from ..store import catalog, db, fields, streams, trend
 from . import entities, owned
 
