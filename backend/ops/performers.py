@@ -11,16 +11,12 @@ here; until then they are their own ops.
 """
 
 import json
-import re
 
+from ..core import log, values
 from ..core import settings as settings_service
-from ..core import values
+from ..core.urls import asset_path
 from ..store import criteria as criteria_filter
 from ..store import fields, shuffle
-
-# Stash builds image URLs from the host the plugin called it on, which is the
-# plugin process's loopback; the browser needs the same path on its own host.
-_ABSOLUTE_URL = re.compile(r"^https?://[^/]+(/.*)$")
 
 DEFAULT_LIMIT = 40
 MAX_LIMIT = 500
@@ -77,11 +73,61 @@ def _image_path(value):
     Stash on — the plugin process's loopback — and that address is not the
     browser's. The path is the same on any host, so the absolute prefix goes.
     """
-    text = str(value or "").strip()
-    if not text:
+    return asset_path(str(value or "").strip()) or None
+
+
+def _library_portrait(value):
+    """The performer's own portrait, or None when Stash has none.
+
+    Stash never answers a null `image_path`: a performer without a photo gets
+    `<origin>/performer/<id>/image?t=…&default=true`, and that route serves the
+    generic silhouette. A source row already has a real portrait, which is the
+    better picture, so the default does not replace it.
+    """
+    path = _image_path(value)
+    if path and "default=true" in path:
         return None
-    match = _ABSOLUTE_URL.match(text)
-    return match.group(1) if match else text
+    return path
+
+
+def _attach_local_images(stash, rows):
+    """Add `local_image` for the page's in-library rows.
+
+    The row already names its local record; one batched `findPerformers(ids:)`
+    gets the portrait Stash would draw. A source-only row keeps the source
+    image, and a failed lookup leaves every row as it was.
+    """
+    local_ids = [
+        str(row.get("local_id") or "").strip()
+        for row in rows
+        if str(row.get("local_id") or "").strip()
+    ]
+    if not local_ids:
+        return rows
+    images = {}
+    try:
+        wanted = list(dict.fromkeys(local_ids))
+        for start in range(0, len(wanted), 100):
+            chunk = wanted[start:start + 100]
+            data = stash.graphql(
+                "query($ids:[ID!]!){findPerformers(ids:$ids){performers{id"
+                " image_path}}}",
+                {"ids": chunk},
+            ) or {}
+            for performer in (
+                (data.get("findPerformers") or {}).get("performers") or []
+            ):
+                image = _library_portrait(performer.get("image_path"))
+                if image:
+                    images[str(performer.get("id") or "")] = image
+    except Exception as error:  # noqa: BLE001 - a portrait is not worth a failure
+        log.warn("local performer images unavailable: {}".format(error))
+        return rows
+    for row in rows:
+        image = images.get(str(row.get("local_id") or ""))
+        if image:
+            row["local_image"] = image
+    return rows
 
 
 def _window(payload):
@@ -812,6 +858,11 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
         rows = _ordered(rows, sort, direction, payload.get("seed"))
     total = len(rows)
     page_rows = rows[offset:offset + limit]
+    # The local list is built from the library's own performers, so its rows
+    # already carry the library portrait; asking Stash again would return the
+    # same path. The source lists are the ones that need the lookup.
+    if mode != "local":
+        _attach_local_images(stash, page_rows)
     if profiles_attached:
         # The card answer stays the card shape; the extra fields are the
         # filter's and the sort's own.

@@ -320,6 +320,26 @@ describe("renderPerformers", () => {
     expect(country?.querySelector(".fi-jp")).not.toBeNull();
   });
 
+  it("prefers the library's portrait the read attached", () => {
+    pageState.performerSource = "local";
+    pageState.d = {
+      performers: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers: [
+          localRow({ libraryImage: "/performer/7/image?t=1780745790" }),
+        ],
+        total: 1,
+        offset: 0,
+        limit: 40,
+      },
+    };
+    const content = renderTree(React.createElement(PerformersView)).container;
+    const img = content.querySelector(
+      ".performer-card img"
+    ) as HTMLImageElement;
+    expect(img.getAttribute("src")).toBe("/performer/7/image?t=1780745790");
+  });
+
   it("uses the cached photo for a trending performer", () => {
     pageState.performerSource = "hot";
     pageState.d = {

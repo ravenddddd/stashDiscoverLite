@@ -39,6 +39,8 @@ export interface PerformerListRow {
   image: string | null;
   /** The cached file for that portrait, when the plugin has it. */
   image_local?: string;
+  /** The library record's Stash portrait, for an in-library row. */
+  local_image?: string;
   favorite: boolean;
   gender: string | null;
   birth_date: string | null;

@@ -212,7 +212,7 @@ function performerCardBase(
   noteImage(row.image, row.imageLocal);
   return {
     name: row.name,
-    image: row.image ?? undefined,
+    image: (row.libraryImage || row.image) ?? undefined,
     stashId: row.id,
     href,
     gender: row.gender,
@@ -285,7 +285,7 @@ function RecentPerformers(): unknown {
               stashId: row.id,
               localId: row.localId,
               name: row.name,
-              image: row.image ?? undefined,
+              image: (row.libraryImage || row.image) ?? undefined,
             },
             items: [],
             newest: row.newest,
@@ -348,7 +348,7 @@ function CoStarPerformers(): unknown {
           endpoint: data.source.endpoint,
           stashId: row.id,
           name: row.name,
-          image: row.image ?? undefined,
+          image: (row.libraryImage || row.image) ?? undefined,
           items: [],
         });
       },
@@ -399,7 +399,7 @@ function TrendingPerformers(): unknown {
           endpoint: data.source.endpoint,
           stashId: row.id,
           name: row.name,
-          image: row.image ?? undefined,
+          image: (row.libraryImage || row.image) ?? undefined,
         });
       },
     }));

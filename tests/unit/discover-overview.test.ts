@@ -13,6 +13,7 @@ import { OverviewView } from "@/features/overview/view";
 const render = vi.fn();
 const ensureData = vi.fn();
 const openPerformerFilter = vi.fn();
+const openPerformer = vi.fn();
 const actions = vi.hoisted(() => ({
   switchView: vi.fn(),
   setPerformerMode: vi.fn(),
@@ -35,7 +36,7 @@ beforeEach(() => {
     viewHref: actions.viewHref,
     ensureData,
     openPerformerFilter,
-    openPerformer: vi.fn(),
+    openPerformer,
     toast: vi.fn(),
     callGQL: vi.fn(),
   });
@@ -162,6 +163,46 @@ describe("co-stars", () => {
     expect(section).not.toBeNull();
     expect(section?.textContent).toContain("C1");
     expect(section?.textContent).toContain("2");
+  });
+
+  it("opens the panel with the library's portrait, not the source one", () => {
+    // The card draws `libraryImage`; the panel it opens must start from the
+    // same picture instead of flashing the source portrait.
+    pageState.d = {
+      coStars: {
+        source: { endpoint: "https://javstash.org/graphql" },
+        performers: [
+          {
+            id: "co1",
+            localId: "7",
+            name: "C1",
+            image: "source.jpg",
+            libraryImage: "/performer/7/image?t=5",
+            imageLocal: "",
+            favorite: false,
+            gender: "FEMALE",
+            birthDate: null,
+            country: null,
+            sceneCount: 2,
+            newest: "2026-01-02",
+            state: null,
+            inLibrary: true,
+            coWith: [],
+          },
+        ],
+        total: 1,
+        offset: 0,
+        limit: 60,
+      },
+    };
+    const content = renderTree(React.createElement(OverviewView)).container;
+    const link = content.querySelector(
+      '[data-mod="performer.costars"] .performer-card a'
+    ) as HTMLElement;
+    link.click();
+    expect(openPerformer).toHaveBeenCalledWith(
+      expect.objectContaining({ image: "/performer/7/image?t=5" })
+    );
   });
 });
 

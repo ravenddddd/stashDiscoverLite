@@ -14,6 +14,24 @@ import urllib.parse
 _SECRET_PARAMS = frozenset({"apikey", "jackett_apikey", "api_key"})
 
 
+def asset_path(value):
+    """A Stash asset URL as the path the page loads it from.
+
+    Stash answers image and screenshot URLs with its configured external
+    origin; the plugin is served from that same origin, so the prefix goes. A
+    relative path is returned unchanged, and an unreadable URL is left as it
+    came rather than losing the image.
+    """
+    text = str(value or "").strip()
+    if not text.lower().startswith(("http://", "https://")):
+        return text
+    try:
+        parts = urllib.parse.urlsplit(text)
+    except ValueError:
+        return text
+    return parts.path + ("?" + parts.query if parts.query else "")
+
+
 def redact_source(source):
     """`source` with its credentials removed.
 

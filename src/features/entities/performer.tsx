@@ -131,7 +131,9 @@ function groupFromRow(row: PerformerListRow, stashId: string): PerformerGroup {
       stashId,
       localId: row.local_id,
       name: row.name,
-      image: row.image ?? undefined,
+      // The card already draws the library's portrait when there is one; the
+      // header started from the source one and swapped on load.
+      image: row.local_image || row.image || undefined,
       gender: row.gender ?? undefined,
       birthdate: row.birth_date ?? undefined,
       country: row.country ?? undefined,

@@ -8,6 +8,7 @@
  * cards that mount together into one more. Matches and misses are cached for
  * the page.
  */
+import { sameOriginPath } from "@/lib/url";
 import { createStashLinkLookup, stashIdsFilter } from "./link-queue";
 import { STATE_FIELD, stateOf, type EntityState } from "./state-field";
 
@@ -53,7 +54,7 @@ function localOf(row: LocalPerformerRow): LocalPerformer {
     gender: row.gender ?? null,
     birth_date: row.birthdate ?? null,
     country: row.country ?? null,
-    image_path: row.image_path ?? null,
+    image_path: sameOriginPath(row.image_path) || null,
     state: stateOf(row.custom_fields?.[STATE_FIELD]),
   };
 }

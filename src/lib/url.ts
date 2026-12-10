@@ -32,6 +32,26 @@ export function appUrl(path: string | null | undefined): string {
   }
 }
 
+/**
+ * A Stash asset URL as the page's own path.
+ *
+ * Stash's GraphQL answers image paths with its configured external origin
+ * (`http://nas:9998/performer/7/image?t=...`). The plugin is served from that
+ * same origin, so dropping the origin keeps the URL working behind a proxy or
+ * another host name — and keeps it out of the source-image cache.
+ */
+export function sameOriginPath(value: string | null | undefined): string {
+  const raw = String(value ?? "").trim();
+  try {
+    const asset = new URL(raw);
+    if (asset.protocol !== "http:" && asset.protocol !== "https:") return raw;
+    return asset.pathname + asset.search;
+  } catch {
+    // A relative path is already what this returns.
+    return raw;
+  }
+}
+
 /** The plugin page's address for one entity, with the source it came from. */
 export function discoverEntityPath(
   kind: "performer" | "studio" | "tag",

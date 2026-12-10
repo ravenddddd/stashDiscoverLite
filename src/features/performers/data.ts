@@ -39,6 +39,8 @@ export interface PerformersListData {
     image: string | null;
     /** The cached file for a source portrait, when the plugin has it. */
     imageLocal: string;
+    /** The library record's Stash portrait, for an in-library row. */
+    libraryImage: string;
     favorite: boolean;
     gender: string | null;
     birthDate: string | null;
@@ -86,6 +88,7 @@ function performersResult(
       name: row.name,
       image: row.image,
       imageLocal: row.image_local || "",
+      libraryImage: row.local_image || "",
       favorite: row.favorite === true,
       gender: row.gender,
       birthDate: row.birth_date,

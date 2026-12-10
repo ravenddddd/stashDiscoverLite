@@ -162,10 +162,11 @@ function cardFor(
   endpoint: string
 ): PerformerCardOptions {
   noteImage(row.image, row.imageLocal);
+  const image = row.libraryImage || row.image || undefined;
   const href = appUrl(discoverPerformerPath(row.id, endpoint, "recent"));
   const base: PerformerCardOptions = {
     name: row.name,
-    image: row.image ?? undefined,
+    image,
     stashId: row.id,
     href,
     gender: row.gender,
@@ -218,7 +219,7 @@ function cardFor(
           endpoint,
           stashId: row.id,
           name: row.name,
-          image: row.image ?? undefined,
+          image,
           items: [],
         });
       },
@@ -239,7 +240,7 @@ function cardFor(
           endpoint,
           stashId: row.id,
           name: row.name,
-          image: row.image ?? undefined,
+          image,
         });
       },
     };
@@ -255,7 +256,7 @@ function cardFor(
         endpoint,
         stashId: row.id,
         name: row.name,
-        image: row.image ?? undefined,
+        image,
       });
     },
   };

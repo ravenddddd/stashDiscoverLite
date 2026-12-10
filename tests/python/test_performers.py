@@ -276,6 +276,38 @@ class PerformerListTest(unittest.TestCase):
         self.assertEqual(rows["p2"]["scene_count"], 1)
         self.assertEqual(result["total"], 2)
 
+    def test_the_local_list_does_not_reask_for_its_own_portraits(self):
+        # `mode=local` reads the subscription feed's rows, whose `image` is
+        # already the library portrait. A second lookup would return the same
+        # path, so the page pays no extra round trip.
+        self.upsert(scene("s1", days_ago(1), ["p1"]))
+        stash = FakeStash([entity("1", "p1", "Alice")])
+        result = self.run_op({"mode": "local"}, stash)
+        row = result["performers"][0]
+        self.assertEqual(row["image"], "/performers/1/image")
+        self.assertNotIn("local_image", row)
+
+    def test_the_library_portrait_rides_on_a_source_row(self):
+        stash = FakeStash([entity("1", "p1", "Alice")])
+        rows = [{"local_id": "1", "image": "https://box.test/alice.jpg"}]
+        performer_ops._attach_local_images(stash, rows)
+        self.assertEqual(rows[0]["local_image"], "/performers/1/image")
+
+    def test_the_default_silhouette_does_not_replace_a_source_portrait(self):
+        # Stash answers an image-less performer with `default=true`, which is
+        # its generic silhouette; the source portrait is the better picture.
+        stash = FakeStash([
+            entity(
+                "1",
+                "p1",
+                "Alice",
+                image_path="/performer/1/image?t=5&default=true",
+            )
+        ])
+        rows = [{"local_id": "1", "image": "https://box.test/alice.jpg"}]
+        performer_ops._attach_local_images(stash, rows)
+        self.assertNotIn("local_image", rows[0])
+
     def test_a_performer_without_new_works_is_left_out(self):
         self.upsert(scene("s1", days_ago(1), ["p1"]))
         stash = FakeStash(
