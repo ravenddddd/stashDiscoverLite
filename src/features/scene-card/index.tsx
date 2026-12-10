@@ -65,7 +65,13 @@ export function DiscoverSceneCard({
       view={viewFor(item, zoom)}
       item={item}
       endpoint={item.endpoint}
-      onOpen={(entry) => openSceneDialog(entry as SceneItem)}
+      onOpen={(entry) =>
+        // Every user of this card is one of the page's own lists; the
+        // injected tab has its own card. The dialog uses that to route a
+        // decision's repaint back here on close. The item itself is passed
+        // through unchanged: the list registry matches rows by identity.
+        openSceneDialog(entry as SceneItem, { fromPage: true })
+      }
     />
   );
 }

@@ -8,12 +8,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/features/core/state";
 import { setPageActions } from "@/features/core/context";
 import { DiscoverSceneCard } from "@/features/scene-card";
+
+const openSceneDialog = vi.hoisted(() => vi.fn());
+vi.mock("@/features/dialog/controller", () => ({
+  openSceneDialog: (...args: unknown[]) => openSceneDialog(...args),
+}));
 
 const repaint = vi.fn();
 
@@ -93,6 +98,18 @@ describe("DiscoverSceneCard", () => {
       ".sdl-card-decision button"
     ) as HTMLElement;
     expect(mark?.getAttribute("aria-label")).toBe("In library");
+  });
+
+  it("opens the dialog as the page's own, with the row itself", () => {
+    const value = item("a");
+    const grid = card(value);
+    const link = grid.querySelector(".sdl-scene-card a") as HTMLElement;
+    fireEvent.click(link);
+    expect(openSceneDialog).toHaveBeenCalledTimes(1);
+    // The same object: the list registry matches rows by identity, and a
+    // copy would leave the dialog with an empty stepping range.
+    expect(openSceneDialog.mock.calls[0]?.[0]).toBe(value);
+    expect(openSceneDialog.mock.calls[0]?.[1]).toEqual({ fromPage: true });
   });
 
   it("marks an unreleased scene with the unreleased ribbon", () => {

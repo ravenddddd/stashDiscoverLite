@@ -127,6 +127,8 @@ export function Row(props: {
   const openScene = (): void => {
     if (!parts.endpoint || !parts.sceneId) return;
     const localId = String(row.local_id || "");
+    // Not a Discover list: a decision made in this dialog has no page list
+    // behind it to repaint (the dialog's default surface is the tab).
     openSceneDialog({
       endpoint: parts.endpoint,
       boxName: boxNameForEndpoint(parts.endpoint),

@@ -80,8 +80,10 @@ vi.mock("@/features/dialog/actions/row", () => ({
 
 import {
   closeSceneDialog,
-  installDialogController,
+  dialogDecisionSurface,
   dialogNavStep,
+  dialogSequence,
+  installDialogController,
   openSceneDialog,
   type DialogItem,
 } from "@/features/dialog/controller";
@@ -430,5 +432,35 @@ describe("a registered list", () => {
     } finally {
       unregister();
     }
+  });
+});
+
+describe("the surface a decision repaints", () => {
+  function item(id: string): DialogItem {
+    return { endpoint: ENDPOINT, scene: { id, images: [] } } as DialogItem;
+  }
+
+  it("lasts for the whole dialog and resets with the next one", async () => {
+    api.catalogScene.mockResolvedValue(null);
+    api.sceneShots.mockResolvedValue(null);
+    const a = item("a");
+    const b = item("b");
+    openSceneDialog(a, { fromPage: true });
+    expect(dialogDecisionSurface()).toBe("page");
+    const session = dialogSequence();
+
+    // A step to the next card keeps the surface but moves the generation,
+    // which is what tells a late write not to settle the new card.
+    openSceneDialog(b);
+    expect(dialogDecisionSurface()).toBe("page");
+    expect(dialogSequence()).not.toBe(session);
+
+    closeSceneDialog();
+    expect(dialogDecisionSurface()).toBe("tab");
+
+    // A fresh dialog does not inherit the closed one's surface.
+    openSceneDialog(b);
+    expect(dialogDecisionSurface()).toBe("tab");
+    await flush();
   });
 });

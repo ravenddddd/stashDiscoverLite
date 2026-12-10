@@ -11,7 +11,12 @@
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { afterDecision } from "@/config/modal-behavior";
 import { t } from "@/lib/i18n";
-import { closeSceneDialog, dialogNavStep } from "./controller";
+import {
+  closeSceneDialog,
+  dialogDecisionSurface,
+  dialogNavStep,
+  dialogSequence,
+} from "./controller";
 import { DECISION_EVENT, IGNORE_CHANGED_EVENT } from "@/lib/events";
 import { clearDecision, decisionKindOf, setDecision } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
@@ -24,8 +29,6 @@ type SceneLike = {
   endpoint?: unknown;
   box?: unknown;
   scene?: unknown;
-  /** Set by this page's items; the injected tab's items leave it out. */
-  fromDiscover?: boolean;
 };
 
 function endpointOf(item: SceneLike): string {
@@ -82,7 +85,7 @@ function announceDecision(): void {
  * so the cards do not flash under it once per decision, and a run of "next"
  * clicks ends with one refresh rather than one per scene.
  */
-let pendingRepaint: "tab" | "discover" | null = null;
+let pendingRepaint: "page" | "tab" | null = null;
 
 /**
  * How to repaint the tab, installed by the plugin's wiring.
@@ -100,7 +103,7 @@ export function setTabDecisionRepaint(repaint: () => void): void {
 export function flushPendingDecisionRepaint(): void {
   const where = pendingRepaint;
   pendingRepaint = null;
-  if (where === "discover") announce();
+  if (where === "page") announce();
   else if (where === "tab") repaintTab?.();
 }
 
@@ -137,6 +140,10 @@ function toggleDecision(kind: DecisionKind, item: SceneLike): void {
   const sceneId = scene.id;
   if (!endpoint || !sceneId) return;
 
+  // The surface and the dialog generation are read at the click, not when
+  // the write lands: a slow write can outlive the dialog that asked for it.
+  const surface = dialogDecisionSurface();
+  const session = dialogSequence();
   const wasKind = decisionKindOf(endpoint, sceneId) === kind;
   const write = wasKind
     ? clearDecision(kind, endpoint, sceneId)
@@ -155,7 +162,14 @@ function toggleDecision(kind: DecisionKind, item: SceneLike): void {
       );
       return;
     }
-    pendingRepaint = item.fromDiscover ? "discover" : "tab";
+    pendingRepaint = surface;
+    // The dialog closed, reopened or stepped while the write was in flight.
+    // The list it was opened over still owes the repaint, but the current
+    // dialog is not this decision's to settle.
+    if (session !== dialogSequence()) {
+      flushPendingDecisionRepaint();
+      return;
+    }
     settleAfterDecision();
   });
 }
