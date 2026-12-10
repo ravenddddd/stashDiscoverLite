@@ -154,10 +154,11 @@ class DownloadsStoreTest(unittest.TestCase):
             {"importEnabled": False},
         )
         self.assertEqual(downloads.get(self.conn, "e:s")["import_enabled"], 0)
-        with self.assertRaises(ValueError):
+        with self.assertRaises(PluginError) as caught:
             downloads_ops.import_now(
                 self.conn, {"scene_key": "e:s"}, self._tmp.name
             )
+        self.assertEqual(caught.exception.code, "downloads.importDisabled")
         self.assertEqual(downloads.get(self.conn, "e:s")["status"], "done")
 
 

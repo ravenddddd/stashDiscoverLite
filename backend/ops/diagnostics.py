@@ -30,10 +30,17 @@ from ..services.indexer import torznab
 
 
 def _host_of(url):
+    # The netloc can carry `user:pass@`; a message shows the host alone.
     try:
-        return urllib.parse.urlparse(url).netloc or url
+        parts = urllib.parse.urlparse(url)
     except Exception:
         return url
+    if not parts.hostname:
+        return parts.netloc or url
+    host = parts.hostname
+    if ":" in host:
+        host = "[{}]".format(host)
+    return "{}:{}".format(host, parts.port) if parts.port else host
 
 
 def _body_hint(body):

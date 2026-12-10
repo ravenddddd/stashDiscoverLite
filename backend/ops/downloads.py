@@ -7,6 +7,7 @@ heartbeat is what refreshes the rows. `downloads.clear` is the reader's
 
 import json
 
+from ..core import values
 from ..core.errors import PluginError
 from ..services import downloads_poll, importer
 from ..store import catalog, db, downloads
@@ -103,14 +104,6 @@ def _title_key(row):
     ).casefold()
 
 
-def _int(value, fallback, low, high):
-    try:
-        number = int(value)
-    except (TypeError, ValueError):
-        return fallback
-    return max(low, min(high, number))
-
-
 def _list(value):
     if isinstance(value, list):
         return [str(item).strip() for item in value if str(item).strip()]
@@ -146,8 +139,8 @@ def list_rows(conn, payload, plugin_dir=None):
         sort = "date"
     direction = "asc" if str(payload.get("dir") or "") == "asc" else "desc"
     statuses = {value for value in _list(payload.get("status")) if value in GROUPS}
-    page = _int(payload.get("page"), 1, 1, 100000)
-    per = _int(payload.get("per"), 40, 1, 1000)
+    page = values.clamp_int(payload.get("page"), 1, 100000, 1)
+    per = values.clamp_int(payload.get("per"), 1, 1000, 40)
 
     cards = {}
     if not paged:
@@ -214,11 +207,11 @@ def import_now(conn, payload, plugin_dir=None):
         raise ValueError("scene_key is required")
     row = downloads.get(conn, scene_key)
     if row is None:
-        raise ValueError("no such download")
+        raise PluginError("downloads.actionMissing")
     if not int(row.get("import_enabled", 1) or 0):
-        raise ValueError("download only")
+        raise PluginError("downloads.importDisabled")
     if row["status"] in ("downloading", "untracked"):
-        raise ValueError("download is not done")
+        raise PluginError("downloads.notDone")
     downloads.update(
         conn,
         scene_key,

@@ -47,7 +47,12 @@ class ProfileTest(unittest.TestCase):
         )
 
     def test_the_schema_carries_the_profile_columns(self):
-        self.run_op(self.payload())
+        # The source is not this test's subject, and a real request makes it
+        # depend on the network answering.
+        with mock.patch.object(
+            box_service, "performer_detail", lambda *_args, **_kwargs: {"id": "p1"}
+        ):
+            self.run_op(self.payload())
         conn = db.connect(db.db_path(self.dir))
         try:
             columns = {

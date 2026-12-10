@@ -755,8 +755,10 @@
   "sdl.subscription.ignored": "已忽略",
   "sdl.subscription.subscribe": "訂閱",
   "sdl.subscription.subscribed": "已訂閱",
-  // Messages shared by every service: an unreachable host, an unexpected
-  // status, a rejected key, a missing setting, and the success lines.
+  "server.backup.noConnection": "備份目錄需要 Stash 連線",
+  "server.backup.noDirectory": "Stash 沒有提供備份目錄",
+  "server.box.sceneNotFound": "來源站沒有這部短片",
+  "server.box.sceneNotStored": "短片未能寫入目錄",
   "server.common.errorResponse": "{product} 傳回錯誤：{description}",
   "server.common.httpStatus": "HTTP {status}",
   "server.common.keyRejected": "API 金鑰被拒絕",
@@ -769,11 +771,13 @@
   "server.downloader.disabled": "下載器已在外掛設定裡關閉。",
   "server.downloader.notConfigured": "下載器位址未填寫。",
   "server.downloader.unsupported": "不支援下載器類型 {type}",
-  // The download ledger's own action failures (pause, resume, remove).
   "server.downloads.actionImporting": "掃描正在進行，等入庫完成後再刪除。",
   "server.downloads.actionMissing": "這筆下載紀錄已經不存在。",
   "server.downloads.actionUnconfigured": "接管它的下載器（{provider}）沒有設定。",
   "server.downloads.actionUntracked": "這個下載還拿不到種子識別，無法操作。",
+  // The download ledger's own action failures (pause, resume, remove).
+  "server.downloads.importDisabled": "這筆下載只是下載，沒有入庫",
+  "server.downloads.notDone": "下載還沒有完成",
   // The indexer setting and a failed search request.
   "server.indexer.disabled": "索引器已在外掛設定裡關閉。",
   "server.indexer.notConfigured": "索引器尚未設定，請先設定索引器 URL 和 API key。",
@@ -801,6 +805,10 @@
   "server.qbittorrent.sessionRejectedHint": "登入成功但後續請求被拒，通常是反向代理沒有轉送 cookie",
   // The search request's own failures.
   "server.search.noQuery": "沒有搜尋關鍵字。",
+  // Messages shared by every service: an unreachable host, an unexpected
+  // status, a rejected key, a missing setting, and the success lines.
+  "server.source.notConfigured": "沒有設定來源站",
+  "server.source.unavailable": "來源站暫時無法使用：{detail}",
   // A generic Torznab endpoint's caps check.
   "server.torznab.notTorznab": "位址有回應，但不是 Torznab",
   // The Transmission probe and its actions on a download.

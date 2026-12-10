@@ -15,6 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import source_search  # noqa: E402
 from backend.services import box as box_service  # noqa: E402
 from backend.store import (  # noqa: E402
@@ -166,8 +167,9 @@ class SearchOpTest(unittest.TestCase):
             retry_at=db.now_ms() + 60 * 60 * 1000,
         )
         with mock.patch.object(box_service, "search_scenes") as search:
-            with self.assertRaises(ValueError):
+            with self.assertRaises(PluginError) as caught:
                 self.run_op()
+        self.assertEqual(caught.exception.code, "source.unavailable")
         search.assert_not_called()
 
     def test_the_rows_are_stored_like_any_other_source_page(self):
@@ -278,11 +280,12 @@ class SearchOpTest(unittest.TestCase):
         self.assertEqual(result["scenes"], [])
 
     def test_an_unknown_source_is_an_error(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(PluginError) as caught:
             self.run_op(
                 {"endpoint": "https://other.test/graphql", "q": "x",
                  "boxes": BOXES}
             )
+        self.assertEqual(caught.exception.code, "source.notConfigured")
 
 
 class SearchQueryTest(unittest.TestCase):

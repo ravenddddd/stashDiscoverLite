@@ -755,8 +755,10 @@
   "sdl.subscription.ignored": "無視中",
   "sdl.subscription.subscribe": "登録する",
   "sdl.subscription.subscribed": "登録済み",
-  // Messages shared by every service: an unreachable host, an unexpected
-  // status, a rejected key, a missing setting, and the success lines.
+  "server.backup.noConnection": "バックアップ先には Stash への接続が必要です",
+  "server.backup.noDirectory": "Stash がバックアップ先を返しません",
+  "server.box.sceneNotFound": "ソースにこのシーンはありません",
+  "server.box.sceneNotStored": "シーンを保存できませんでした",
   "server.common.errorResponse": "{product} がエラーを返しました：{description}",
   "server.common.httpStatus": "HTTP {status}",
   "server.common.keyRejected": "API キーが拒否されました",
@@ -769,11 +771,13 @@
   "server.downloader.disabled": "ダウンローダーはプラグイン設定でオフになっています。",
   "server.downloader.notConfigured": "ダウンローダーの URL が設定されていません。",
   "server.downloader.unsupported": "未対応のダウンローダーの種類です：{type}",
-  // The download ledger's own action failures (pause, resume, remove).
   "server.downloads.actionImporting": "スキャン中です。取り込みが終わってから削除してください。",
   "server.downloads.actionMissing": "そのダウンロード記録はもうありません。",
   "server.downloads.actionUnconfigured": "受け持ったダウンローダー（{provider}）が設定されていません。",
   "server.downloads.actionUntracked": "トレントの識別情報がまだ取れないため操作できません。",
+  // The download ledger's own action failures (pause, resume, remove).
+  "server.downloads.importDisabled": "このダウンロードは取り込み対象ではありません",
+  "server.downloads.notDone": "ダウンロードはまだ完了していません",
   // The indexer setting and a failed search request.
   "server.indexer.disabled": "インデクサーはプラグイン設定でオフになっています。",
   "server.indexer.notConfigured": "インデクサーが設定されていません。インデクサーの URL と API キーを設定してください。",
@@ -801,6 +805,10 @@
   "server.qbittorrent.sessionRejectedHint": "ログインは成功しましたが、以降のリクエストが拒否されました。多くの場合リバースプロキシが cookie を転送していません",
   // The search request's own failures.
   "server.search.noQuery": "検索キーワードがありません。",
+  // Messages shared by every service: an unreachable host, an unexpected
+  // status, a rejected key, a missing setting, and the success lines.
+  "server.source.notConfigured": "ソースが設定されていません",
+  "server.source.unavailable": "ソースを利用できません：{detail}",
   // A generic Torznab endpoint's caps check.
   "server.torznab.notTorznab": "応答はありましたが Torznab ではありません",
   // The Transmission probe and its actions on a download.

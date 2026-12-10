@@ -12,7 +12,7 @@ pushed download's progress is ever to move. Two processes do that, one each:
   pushed download's progress and a manual import both need it, while `autoScan`
   only decides whether a finished row is queued by itself.
 
-Both are started detached (see `ops/sync_daemon.py`) with a runtime file holding
+Both are started detached (see `ops/daemons.py`) with a runtime file holding
 everything they need — the Stash connection, the API key if there is one, the
 plugin directory and their role. The role picks which half of `run()` a process
 executes; the process shape, the runtime file, the control file and the version
@@ -60,6 +60,7 @@ if _PLUGIN_DIR not in sys.path:
     sys.path.insert(0, _PLUGIN_DIR)
 
 from backend import MANIFEST, PLUGIN_ID  # noqa: E402 - after the path fix
+from backend.core import values  # noqa: E402
 from backend.core.daemon_files import NAMES, ROLE_MEDIA  # noqa: E402
 
 # How often the process asks Stash whether it is still enabled. The directory
@@ -91,20 +92,6 @@ def read_version(plugin_dir):
     except OSError:
         return ""
     return ""
-
-
-def _truthy(value):
-    if isinstance(value, bool):
-        return value
-    return str(value or "").strip().lower() in ("true", "1", "yes", "on")
-
-
-def _positive_int(value, default):
-    try:
-        number = int(str(value or "").strip())
-    except (TypeError, ValueError):
-        return default
-    return number if number > 0 else default
 
 
 def _ctx(runtime, plugin_dir):
@@ -157,9 +144,9 @@ def tick_once(runtime):
         wanted = config.get("syncEnabled", True)
         if isinstance(wanted, str) and not wanted.strip():
             wanted = True
-        if not _truthy(wanted):
+        if not values.truthy(wanted):
             return {"enabled": False, "dispatched": False, "reason": "disabled"}
-        interval = _positive_int(
+        interval = values.positive_int(
             config.get("recentRefreshHours"), DEFAULT_REFRESH_HOURS
         ) * 60 * 60 * 1000
         if not sync_state.any_due(

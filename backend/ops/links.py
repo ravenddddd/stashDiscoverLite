@@ -10,13 +10,9 @@ Only the rows that carry a source link matter: a local performer with no
 stash-box id cannot match any row of any list.
 """
 
-import logging
-import os
-
 from ..adapters import stash_db
 from ..store import performer_links
-
-logger = logging.getLogger("stashDiscoverLite")
+from . import mirrors
 
 
 def _rows(conn, path):
@@ -40,19 +36,10 @@ def _rows(conn, path):
 
 def refresh(conn, _payload=None, plugin_dir=None, stash=None):
     """Rebuild `performer_links` from Stash's database."""
-    if stash is None:
-        return {"refreshed": False, "changed": False, "count": 0}
-    try:
-        path = stash.database_path()
-        if not path or not os.path.exists(path):
-            raise RuntimeError(
-                "Stash database is not reachable from the plugin: {!r}".format(
-                    path
-                )
-            )
-        rows = _rows(conn, path)
-    except Exception as error:  # noqa: BLE001 - a read must not fail on this
-        logger.warning("[SDL] performer link read failed: %s", error)
-        return {"refreshed": False, "changed": False, "count": 0}
-    changed = performer_links.replace(conn, rows)
-    return {"refreshed": True, "changed": changed, "count": len(rows)}
+    return mirrors.refresh_mirror(
+        conn,
+        stash,
+        "performer link",
+        lambda path: _rows(conn, path),
+        lambda rows: performer_links.replace(conn, rows),
+    )

@@ -22,13 +22,9 @@ written by hand
 in Stash's edit panel is enough for a test instance.
 """
 
-import logging
-import os
-
 from ..adapters import stash_db
 from ..store import entity_states
-
-logger = logging.getLogger("stashDiscoverLite")
+from . import mirrors
 
 STATE_FIELD = "plugin.stashDiscoverLite.state"
 STATES = ("subscribed", "ignored")
@@ -77,22 +73,13 @@ def _rows(conn, path):
 
 def refresh(conn, _payload=None, plugin_dir=None, stash=None):
     """Rebuild `entity_states` from the custom fields in Stash's database."""
-    if stash is None:
-        return {"refreshed": False, "changed": False, "count": 0}
-    try:
-        path = stash.database_path()
-        if not path or not os.path.exists(path):
-            raise RuntimeError(
-                "Stash database is not reachable from the plugin: {!r}".format(
-                    path
-                )
-            )
-        rows = _rows(conn, path)
-    except Exception as error:  # noqa: BLE001 - a read must not fail on this
-        logger.warning("[SDL] entity-state read failed: %s", error)
-        return {"refreshed": False, "changed": False, "count": 0}
-    changed = entity_states.replace(conn, rows)
-    return {"refreshed": True, "changed": changed, "count": len(rows)}
+    return mirrors.refresh_mirror(
+        conn,
+        stash,
+        "entity-state",
+        lambda path: _rows(conn, path),
+        lambda rows: entity_states.replace(conn, rows),
+    )
 
 
 def excluded(conn, payload=None, _plugin_dir=None, _stash=None):

@@ -15,6 +15,7 @@ from ..store import db, downloads, schema
 
 ACTIONS = ("pause", "resume", "remove")
 
+
 def run(ctx):
     scene_key = ctx.arg("scene_key", "").strip()
     action = ctx.arg("action", "").strip().lower()
@@ -56,9 +57,10 @@ def run(ctx):
             downloads.clear(conn, scene_key)
             return {"action": action, "removed": True}
 
-        downloader.with_token(
-            getattr(module, action), *endpoint, [torrent], token=token
-        )
+        method = getattr(module, action, None)
+        if method is None:
+            raise ValueError("the provider cannot {}".format(action))
+        downloader.with_token(method, *endpoint, [torrent], token=token)
         downloads.update(
             conn,
             scene_key,

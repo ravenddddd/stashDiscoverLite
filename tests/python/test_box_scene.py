@@ -14,6 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import box_scene  # noqa: E402
 from backend.services import box as box_service  # noqa: E402
 from backend.store import db, schema, source_caps  # noqa: E402
@@ -146,8 +147,9 @@ class RefreshSceneTest(unittest.TestCase):
 
     def test_a_missing_scene_is_an_error(self):
         with mock.patch.object(box_service, "scene_detail", return_value=None):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(PluginError) as caught:
                 self.run_op()
+        self.assertEqual(caught.exception.code, "box.sceneNotFound")
 
     def test_a_blocked_source_is_not_asked(self):
         source_caps.put(
@@ -158,8 +160,9 @@ class RefreshSceneTest(unittest.TestCase):
             retry_at=db.now_ms() + 60 * 60 * 1000,
         )
         with mock.patch.object(box_service, "scene_detail") as detail:
-            with self.assertRaises(ValueError):
+            with self.assertRaises(PluginError) as caught:
                 self.run_op()
+        self.assertEqual(caught.exception.code, "source.unavailable")
         detail.assert_not_called()
 
     def test_a_source_failure_propagates(self):

@@ -10,7 +10,6 @@ def run(ctx):
         raise PluginError("search.noQuery")
     # The panel may name a provider for this search only; the settings hold
     # the default. Overriding the copy keeps every helper reading the same key.
-    kind = ctx.arg("type", "").strip().lower()
-    cfg = {**ctx.config, "indexerType": kind} if kind else ctx.config
+    cfg = indexer.with_provider(ctx.config, ctx.arg("type", ""))
     indexer.require_enabled(cfg)
     return indexer.search(cfg, query, ctx.arg("cat", ""), ctx.raw_arg("indexers", []))

@@ -21,14 +21,13 @@ answer says whether the attempt worked (`refreshed`/`ok`, `detail`), so callers
 can mark what they show as possibly stale.
 """
 
-import logging
 import os
 
 from ..adapters import stash_db
+from ..core import log
+from ..core.errors import PluginError
 from ..services import sources
 from ..store import catalog, db
-
-logger = logging.getLogger("stashDiscoverLite")
 
 # Stash's own tables. An entity's stash ids live in its own link table
 # (`performer_stash_ids` since schema 14, `tag_stash_ids` since 74), not in a
@@ -73,7 +72,7 @@ def _endpoints(payload, stash):
     """The configured sources, or an empty list when none can be read."""
     try:
         return sorted(sources.boxes_from(payload, stash))
-    except ValueError:
+    except (ValueError, PluginError):
         return []
 
 
@@ -178,13 +177,13 @@ def refresh(conn, payload=None, _plugin_dir=None, stash=None):
         path = _database(stash)
         keys = _read_links(conn, path, endpoints)
     except Exception as error:  # noqa: BLE001 - a read must not fail on this
-        logger.warning("[SDL] ownership read failed: %s", error)
+        log.warn("ownership read failed: {}".format(error))
         return _outcome(at, detail=str(error))
     result = catalog.refresh_owned(conn, keys)
     try:
         owned_count = _count_owned(conn, path, endpoints, kind, box_ids)
     except Exception as error:  # noqa: BLE001 - the mirror stands regardless
-        logger.warning("[SDL] owned count failed: %s", error)
+        log.warn("owned count failed: {}".format(error))
         return {
             **_outcome(at, detail=str(error)),
             "count": int(result.get("count") or 0),

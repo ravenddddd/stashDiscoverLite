@@ -55,7 +55,7 @@ const ORIENTATION_REMEASURE_MS = 250;
 /**
  * Make sure the resident sync worker is running.
  *
- * The worker is a detached process (see `backend/ops/sync_daemon.py`): it does
+ * The worker is a detached process (see `backend/ops/daemons.py`): it does
  * the scheduling and the crawling, so this call must not start any sync — it
  * only asks the host to bring the process up if it is not already there.
  */
@@ -68,7 +68,7 @@ function ensureSyncWorker(): void {
 /**
  * Make sure the media worker is running.
  *
- * A second detached process (see `backend/ops/sync_daemon.py`): it polls the
+ * A second detached process (see `backend/ops/daemons.py`): it polls the
  * downloader and runs the imports. No setting gates it — a pushed download's
  * progress and a manual import both need it — so a page load always asks for
  * it, and the settings page only reports whether it answered.

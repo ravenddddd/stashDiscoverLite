@@ -6,6 +6,8 @@ so the browser makes no request to a source and only receives the card row the
 refresh needs.
 """
 
+from ..core import log
+from ..core.errors import PluginError
 from ..services import box as box_service
 from ..services import capabilities, sources
 from ..services.queries import catalog_rows
@@ -30,25 +32,25 @@ def refresh_scene(conn, payload, plugin_dir=None, stash=None):
 
     cap = capabilities.ensure(conn, endpoint, box)
     if not cap or cap["status"] != capabilities.SUPPORTED:
-        raise ValueError(
-            "source is unavailable: {}".format(
-                capabilities.unavailable_detail(cap)
-            )
+        raise PluginError(
+            "source.unavailable",
+            detail=capabilities.unavailable_detail(cap),
         )
 
     detail = box_service.scene_detail(
         {"endpoint": endpoint, "api_key": api_key}, scene_id
     )
     if not detail:
-        raise ValueError("scene not found on the source")
+        raise PluginError("box.sceneNotFound")
 
     rows = catalog_rows({"scenes": [detail]})
     if not rows:
-        raise ValueError("scene not found on the source")
+        raise PluginError("box.sceneNotFound")
     result = catalog.upsert(conn, {"endpoint": endpoint, "scenes": rows},
                             plugin_dir)
     if not result.get("upserted"):
         errors = result.get("errors") or []
-        raise ValueError(errors[0] if errors else "scene was not stored")
+        log.warn("box.refresh_scene: not stored: {}".format(errors or "?"))
+        raise PluginError("box.sceneNotStored")
 
     return {"scene": catalog.card(conn, endpoint, rows[0]["id"], plugin_dir)}

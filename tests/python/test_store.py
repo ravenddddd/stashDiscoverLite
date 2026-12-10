@@ -2924,7 +2924,7 @@ class BackupSnapshotTest(unittest.TestCase):
 
         result = backup.target(None, {}, self.dir, EmptyStash())
         self.assertFalse(result["ok"])
-        self.assertTrue(result["detail"])
+        self.assertEqual(result["code"], "backup.noDirectory")
 
     def test_the_sweep_takes_old_snapshots_only(self):
         from backend.store import backups

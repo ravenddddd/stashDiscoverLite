@@ -16,6 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import store as store_ops  # noqa: E402
 from backend.ops import streams as stream_ops  # noqa: E402
 from backend.store import (
@@ -301,7 +302,7 @@ class StreamTest(unittest.TestCase):
         self.block_source()
         conn = db.connect(db.db_path(self.dir))
         try:
-            with self.assertRaises(ValueError):
+            with self.assertRaises(PluginError) as caught:
                 stream_ops.latest(
                     conn,
                     {
@@ -312,6 +313,7 @@ class StreamTest(unittest.TestCase):
                 )
         finally:
             conn.close()
+        self.assertEqual(caught.exception.code, "source.unavailable")
 
     def test_a_view_list_follows_the_shared_refresh_interval(self):
         # The newest list's clock is `recentRefreshHours`, the same one the

@@ -181,7 +181,8 @@ function BackupDialog(props: { onClose(): void }): unknown {
           </p>
         ) : (
           <p className="text-danger">
-            {t("sdl.settings.database.backup.targetUnknown")} {target.detail}
+            {t("sdl.settings.database.backup.targetUnknown")}{" "}
+            {target.code ? t(`server.${target.code}`) : target.detail}
           </p>
         )}
         {exported ? <p className="sdl-backup-exported">{exported}</p> : null}

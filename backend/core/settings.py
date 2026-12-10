@@ -8,7 +8,7 @@ told apart from a real value).
 
 import datetime
 
-from . import settings_registry
+from . import settings_registry, values
 
 
 def cutoff_date(days):
@@ -52,7 +52,7 @@ def flag(cfg, key, default=None):
     raw = str(value or "").strip().lower()
     if not raw:
         return default
-    return raw in ("true", "1", "yes", "on")
+    return values.truthy(raw)
 
 
 def indexer_timeout(cfg):

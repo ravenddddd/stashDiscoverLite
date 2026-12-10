@@ -17,14 +17,12 @@ backup already covers.
 import os
 import time
 
+from .. import PLUGIN_ID
+from ..core.errors import PluginError
 from ..store import backups, db
 
 # File ledgers, not data: their rows point at files outside the backup.
 CACHE_TABLES = ("image_files", "shot_files", "trailer_files")
-PLUGIN_ID = "stashDiscoverLite"
-
-
-PLUGIN_DIR_NAME = "stashDiscoverLite"
 
 
 def _target_dir(stash):
@@ -34,7 +32,7 @@ def _target_dir(stash):
     Stash's own process resolves it.
     """
     if stash is None:
-        raise ValueError("backup directory needs a Stash connection")
+        raise PluginError("backup.noConnection")
     data = stash.graphql(
         "query{configuration{general{backupDirectoryPath databasePath}}"
         " systemStatus{workingDir}}"
@@ -49,13 +47,19 @@ def _target_dir(stash):
     database = str(general.get("databasePath") or "").strip()
     if database:
         return os.path.dirname(database)
-    raise ValueError("Stash reports no backup directory")
+    raise PluginError("backup.noDirectory")
 
 
 def target(conn, payload=None, plugin_dir=None, stash=None):
-    """Where an export-to-directory would land, or why it cannot."""
+    """Where an export-to-directory would land, or why it cannot.
+
+    An expected failure comes back as its message code, which the dialog
+    translates; anything else keeps its text, which a bug report needs.
+    """
     try:
-        return {"ok": True, "detail": "", "dir": _target_dir(stash)}
+        return {"ok": True, "dir": _target_dir(stash)}
+    except PluginError as error:
+        return {"ok": False, "code": error.code, "dir": ""}
     except Exception as error:  # noqa: BLE001 - the dialog shows the reason
         return {"ok": False, "detail": str(error), "dir": ""}
 
@@ -82,7 +86,7 @@ def export(conn, payload=None, plugin_dir=None, stash=None):
     directory = _target_dir(stash)
     os.makedirs(directory, exist_ok=True)
     name = "{}-{}.sqlite".format(
-        PLUGIN_DIR_NAME, time.strftime("%Y%m%d-%H%M%S")
+        PLUGIN_ID, time.strftime("%Y%m%d-%H%M%S")
     )
     path = os.path.join(directory, name)
     # The same second is an acceptable overwrite: the name is a moment, not a

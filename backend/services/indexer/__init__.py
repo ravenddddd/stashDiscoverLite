@@ -28,6 +28,12 @@ def provider(cfg):
     return found
 
 
+def with_provider(cfg, kind):
+    """The settings with this request's provider, when it names one."""
+    kind = str(kind or "").strip().lower()
+    return {**cfg, "indexerType": kind} if kind else cfg
+
+
 def require_enabled(cfg):
     return provider(cfg).require_enabled(cfg)
 

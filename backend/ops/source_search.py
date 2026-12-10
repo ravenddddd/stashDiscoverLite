@@ -15,14 +15,16 @@ ids. A submitted term replaces the window; a filter, sort or page turn reads
 it, and a window the prune dropped falls back to a source search.
 """
 
+from ..core.errors import PluginError
 from ..services import box as box_service
 from ..services import capabilities, queries, sources
 from ..store import catalog, fields, search_windows
 from ..store import criteria as criteria_filter
 from . import entities, owned
 
-# The source's per-page maximum, and the one-shot window the page draws from.
-PER_PAGE = 100
+# The source's per-page maximum, and the one-shot window the page draws from:
+# the same page size every other source read uses.
+PER_PAGE = queries.PER_PAGE
 
 
 def _window_read(payload, endpoint, ids):
@@ -68,7 +70,7 @@ def run(conn, payload, plugin_dir=None, stash=None):
     boxes = sources.boxes_from(payload, stash)
     box = boxes.get(endpoint)
     if box is None:
-        raise ValueError("source is not configured")
+        raise PluginError("source.notConfigured")
 
     # A stored window answers filters, sorts and page turns without the
     # source, so the capability check belongs to the reads that ask it — a
@@ -77,10 +79,9 @@ def run(conn, payload, plugin_dir=None, stash=None):
     if payload.get("refresh") is True or window is None:
         cap = capabilities.ensure(conn, endpoint, box)
         if not cap or cap["status"] != capabilities.SUPPORTED:
-            raise ValueError(
-                "source is unavailable: {}".format(
-                    capabilities.unavailable_detail(cap)
-                )
+            raise PluginError(
+                "source.unavailable",
+                detail=capabilities.unavailable_detail(cap),
             )
         page = box_service.search_scenes(box, term, per_page=PER_PAGE)
         rows = [row for row in queries.catalog_rows(page) if row.get("id")]

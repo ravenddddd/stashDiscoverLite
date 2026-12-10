@@ -755,8 +755,10 @@
   "sdl.subscription.ignored": "已忽略",
   "sdl.subscription.subscribe": "订阅",
   "sdl.subscription.subscribed": "已订阅",
-  // Messages shared by every service: an unreachable host, an unexpected
-  // status, a rejected key, a missing setting, and the success lines.
+  "server.backup.noConnection": "备份目录需要 Stash 连接",
+  "server.backup.noDirectory": "Stash 没有提供备份目录",
+  "server.box.sceneNotFound": "源站没有这个短片",
+  "server.box.sceneNotStored": "短片未能写入目录",
   "server.common.errorResponse": "{product} 返回错误：{description}",
   "server.common.httpStatus": "HTTP {status}",
   "server.common.keyRejected": "API 密钥被拒绝",
@@ -769,11 +771,13 @@
   "server.downloader.disabled": "下载器已在插件设置里关闭。",
   "server.downloader.notConfigured": "下载器地址未填写。",
   "server.downloader.unsupported": "不支持下载器类型 {type}",
-  // The download ledger's own action failures (pause, resume, remove).
   "server.downloads.actionImporting": "扫描正在进行，等入库完成后再删除。",
   "server.downloads.actionMissing": "这条下载记录已经不存在。",
   "server.downloads.actionUnconfigured": "接管它的下载器（{provider}）没有配置。",
   "server.downloads.actionUntracked": "这个下载还拿不到种子标识，无法操作。",
+  // The download ledger's own action failures (pause, resume, remove).
+  "server.downloads.importDisabled": "这条下载只是下载，没有入库",
+  "server.downloads.notDone": "下载还没有完成",
   // The indexer setting and a failed search request.
   "server.indexer.disabled": "索引器已在插件设置里关闭。",
   "server.indexer.notConfigured": "索引器尚未配置，请先设置索引器 URL 和 API 密钥。",
@@ -801,6 +805,10 @@
   "server.qbittorrent.sessionRejectedHint": "登录成功了但后续请求被拒，通常是反代没转发 cookie",
   // The search request's own failures.
   "server.search.noQuery": "没有搜索关键词。",
+  // Messages shared by every service: an unreachable host, an unexpected
+  // status, a rejected key, a missing setting, and the success lines.
+  "server.source.notConfigured": "没有配置源站",
+  "server.source.unavailable": "源站暂不可用：{detail}",
   // A generic Torznab endpoint's caps check.
   "server.torznab.notTorznab": "地址有响应，但不是 Torznab",
   // The Transmission probe and its actions on a download.

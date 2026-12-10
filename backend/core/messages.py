@@ -32,6 +32,8 @@ PARAMS = {
     "downloads.actionUnconfigured": ("provider",),
     "downloads.actionUntracked": (),
     "downloads.actionImporting": (),
+    "downloads.importDisabled": (),
+    "downloads.notDone": (),
     "main.unknownMode": ("mode",),
     # Connection tests: the indexers, then the downloader.
     "jackett.notTorznab": (),
@@ -67,6 +69,17 @@ PARAMS = {
     "transmission.authFailedHint": (),
     "transmission.addFailed": ("status", "detail"),
     "transmission.fetchFailed": ("detail",),
+    # Source-level failures a page reports as a sentence: a configured source
+    # that went away, or one the capability gate closed.
+    "source.notConfigured": (),
+    "source.unavailable": ("detail",),
+    # The scene modal's refresh: the source has no such scene, or storing it
+    # failed.
+    "box.sceneNotFound": (),
+    "box.sceneNotStored": (),
+    # The backup dialog's target.
+    "backup.noConnection": (),
+    "backup.noDirectory": (),
     # Shared.
     "common.unreachable": ("host",),
     "common.httpStatus": ("status",),

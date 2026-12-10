@@ -755,8 +755,10 @@
   "sdl.subscription.ignored": "Ignored",
   "sdl.subscription.subscribe": "Subscribe",
   "sdl.subscription.subscribed": "Subscribed",
-  // Messages shared by every service: an unreachable host, an unexpected
-  // status, a rejected key, a missing setting, and the success lines.
+  "server.backup.noConnection": "The backup directory needs a Stash connection",
+  "server.backup.noDirectory": "Stash reports no backup directory",
+  "server.box.sceneNotFound": "Scene not found on the source",
+  "server.box.sceneNotStored": "The scene could not be stored",
   "server.common.errorResponse": "{product} answered with an error: {description}",
   "server.common.httpStatus": "HTTP {status}",
   "server.common.keyRejected": "API key rejected",
@@ -769,11 +771,13 @@
   "server.downloader.disabled": "The downloader is turned off in the plugin settings.",
   "server.downloader.notConfigured": "Downloader URL is not configured.",
   "server.downloader.unsupported": "Unsupported downloader type: {type}",
-  // The download ledger's own action failures (pause, resume, remove).
   "server.downloads.actionImporting": "The scan is running; wait for it to finish before deleting this download.",
   "server.downloads.actionMissing": "That download is no longer in the ledger.",
   "server.downloads.actionUnconfigured": "The downloader that took it ({provider}) is not configured.",
   "server.downloads.actionUntracked": "This download has no torrent identity yet, so it cannot be controlled.",
+  // The download ledger's own action failures (pause, resume, remove).
+  "server.downloads.importDisabled": "This download was pushed without importing",
+  "server.downloads.notDone": "The download has not finished",
   // The indexer setting and a failed search request.
   "server.indexer.disabled": "The indexer is turned off in the plugin settings.",
   "server.indexer.notConfigured": "The indexer is not configured. Set the indexer URL and API key in the plugin settings.",
@@ -801,6 +805,10 @@
   "server.qbittorrent.sessionRejectedHint": "Login worked but later requests were refused — usually a reverse proxy not passing cookies through",
   // The search request's own failures.
   "server.search.noQuery": "No search query provided.",
+  // Messages shared by every service: an unreachable host, an unexpected
+  // status, a rejected key, a missing setting, and the success lines.
+  "server.source.notConfigured": "No source is configured",
+  "server.source.unavailable": "Source unavailable: {detail}",
   // A generic Torznab endpoint's caps check.
   "server.torznab.notTorznab": "That address answered, but not with Torznab",
   // The Transmission probe and its actions on a download.

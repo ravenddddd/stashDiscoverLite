@@ -3,20 +3,19 @@
 from ..services import indexer
 
 
-def _config(ctx):
-    """The settings with this request's provider, when it names one."""
-    kind = ctx.arg("provider", "").strip().lower()
-    return {**ctx.config, "indexerType": kind} if kind else ctx.config
-
-
 def indexers(ctx):
     """`t=indexers` — the sites the panel can offer before a first search."""
-    return {"mode": "indexers", "indexers": indexer.fetch_indexers(_config(ctx))}
+    return {"mode": "indexers", "indexers": indexer.fetch_indexers(
+        indexer.with_provider(ctx.config, ctx.arg("provider", ""))
+    )}
 
 
 def caps(ctx):
     """`t=caps` per selected site — the category union the picker shows."""
     return {
         "mode": "caps",
-        "caps": indexer.fetch_caps(_config(ctx), ctx.raw_arg("indexers", [])),
+        "caps": indexer.fetch_caps(
+            indexer.with_provider(ctx.config, ctx.arg("provider", "")),
+            ctx.raw_arg("indexers", []),
+        ),
     }

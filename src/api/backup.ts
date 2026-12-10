@@ -12,7 +12,10 @@ import { storeOp } from "./plugin-op";
 export interface BackupTarget {
   ok: boolean;
   dir: string;
-  detail: string;
+  /** The failure as a message code, translated by the dialog. */
+  code?: string;
+  /** An unexpected failure's own text, for a bug report. */
+  detail?: string;
 }
 
 /** A copy staged for download, under the plugin's `assets/`. */

@@ -35,8 +35,6 @@ def _bytes(path):
 
 def stats(conn, payload, _plugin_dir=None):
     """`db.stats` — the file, its pages and its health."""
-    payload = payload if isinstance(payload, dict) else {}
-    del payload
     path = db.db_path(_plugin_dir)
     page_size = int(conn.execute("PRAGMA page_size").fetchone()[0] or 0)
     page_count = int(conn.execute("PRAGMA page_count").fetchone()[0] or 0)

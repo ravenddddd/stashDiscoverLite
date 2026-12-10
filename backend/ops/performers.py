@@ -14,6 +14,7 @@ import json
 import re
 
 from ..core import settings as settings_service
+from ..core import values
 from ..store import criteria as criteria_filter
 from ..store import fields, shuffle
 
@@ -67,14 +68,6 @@ PROFILE_SORT_KEYS = frozenset({
     "career_start",
     "career_end",
 })
-
-
-def _positive_int(value, default):
-    try:
-        number = int(str(value or "").strip())
-    except (TypeError, ValueError):
-        return default
-    return number if number > 0 else default
 
 
 def _image_path(value):
@@ -316,7 +309,9 @@ def _local(conn, payload, plugin_dir, stash):
 
     endpoint = fields.part(payload, "endpoint")
     config = stash.config() if hasattr(stash, "config") else {}
-    days = _positive_int(config.get("recentDays"), DEFAULT_RECENT_DAYS)
+    days = values.positive_int(
+            config.get("recentDays"), DEFAULT_RECENT_DAYS
+        )
     cutoff = settings_service.cutoff_date(days)
 
     subscribed = [

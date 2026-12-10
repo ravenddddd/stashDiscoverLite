@@ -12,6 +12,8 @@ capability probe in `capabilities.py`.
 
 import json
 
+from ..core.errors import PluginError
+
 
 def _stored_sources(cfg):
     """The saved `sources` list as endpoint → enabled, or None when unset.
@@ -81,7 +83,7 @@ def boxes_from(payload, stash):
     if boxes is None and stash is not None:
         boxes = stash.stash_boxes()
     if not isinstance(boxes, list):
-        raise ValueError("no configured sources")
+        raise PluginError("source.notConfigured")
     for entry in boxes:
         if not isinstance(entry, dict):
             continue

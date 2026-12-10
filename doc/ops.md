@@ -75,8 +75,8 @@ in one of them, and when an op is missing from this file.
 | `stats.media` | `backend.ops.stats.media_stats` | `stats.media` — the shot and trailer pools, side by side. |
 | `subscriptions.counts` | `backend/ops/store.py::subscription_counts` | Subscribed performers, studios and tags per source. |
 | `sources.list` | `backend.ops.source_list.list_sources` | The configured boxes with the reader's switches and the capability verdict; never an API key. |
-| `media.daemon` | `backend.ops.sync_daemon.media_action` | The media worker: no setting gates it, so `ensure` always starts; status/start/stop are direct. |
-| `sync.daemon` | `backend.ops.sync_daemon.action` | `ensure` starts only when the setting asks for it; start/stop are direct. |
+| `media.daemon` | `backend.ops.daemons.media_action` | The media worker: no setting gates it, so `ensure` always starts; status/start/stop are direct. |
+| `sync.daemon` | `backend.ops.daemons.action` | `ensure` starts only when the setting asks for it; start/stop are direct. |
 | `sync.status` | `backend/ops/store.py::sync_status` | The page-open due check: is the subscription feed due? Reads the interval from `recentRefreshHours`, the same clock as the daemon and `Sync`. |
 | `trailer.ensure` | `backend.store.trailers.ensure` | The cache lookup the carousel polls. |
 

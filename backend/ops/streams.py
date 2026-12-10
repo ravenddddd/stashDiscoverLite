@@ -14,6 +14,8 @@ import time
 from datetime import datetime
 
 from ..core import settings as settings_service
+from ..core import values
+from ..core.errors import PluginError
 from ..services import box as box_service
 from ..services import capabilities, paging, queries, sources
 from ..store import catalog, db, fields, streams, trend
@@ -163,10 +165,7 @@ def spec(payload):
 
 
 def _clamp(payload, key, default, hi):
-    value = payload.get(key)
-    if not isinstance(value, int) or value <= 0:
-        value = default
-    return min(value, hi)
+    return min(values.positive_int(payload.get(key), default), hi)
 
 
 def _fetch_page(conn, box, endpoint, kind, target_ids, page, plugin_dir=""):
@@ -560,13 +559,12 @@ def latest(conn, payload, plugin_dir=None, stash=None):
     boxes = sources.boxes_from(payload, stash)
     box = boxes.get(endpoint)
     if box is None:
-        raise ValueError("source is not configured")
+        raise PluginError("source.notConfigured")
     cap = capabilities.ensure(conn, endpoint, box)
     if not cap or cap["status"] != capabilities.SUPPORTED:
-        raise ValueError(
-            "source is unavailable: {}".format(
-                capabilities.unavailable_detail(cap)
-            )
+        raise PluginError(
+            "source.unavailable",
+            detail=capabilities.unavailable_detail(cap),
         )
     state = streams.get(conn, endpoint, key)
     if state and streams.locked(state):
@@ -606,7 +604,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     boxes = sources.boxes_from(payload, stash)
     box = boxes.get(endpoint)
     if box is None:
-        raise ValueError("source is not configured")
+        raise PluginError("source.notConfigured")
 
     limit = _clamp(payload, "limit", 100, 500)
     offset = payload.get("offset", 0)

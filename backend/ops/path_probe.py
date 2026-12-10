@@ -15,7 +15,7 @@ import os
 import time
 import uuid
 
-from ..core import log
+from ..core import log, values
 from ..core.errors import PluginError
 from ..services import downloader, importer
 
@@ -30,10 +30,6 @@ def _name(path):
 
 def _failure(error, **extra):
     return {"ok": False, "error": error, **extra}
-
-
-def _truthy(value):
-    return str(value or "").strip().lower() in ("1", "true", "yes", "on")
 
 
 def run(ctx):
@@ -89,7 +85,7 @@ def run(ctx):
         return _failure("missing", **base)
     if not os.path.isdir(root):
         return _failure("not_dir", **base)
-    if _truthy(ctx.arg("skip_test", "")):
+    if values.truthy(ctx.arg("skip_test", "")):
         # No marker is written: the pair is saved as given, unverified. For a
         # Stash that cannot write to the folder, or a provider with no listing.
         return {

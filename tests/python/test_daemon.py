@@ -13,7 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.entry import daemon  # noqa: E402
-from backend.ops import sync_daemon  # noqa: E402
+from backend.ops import daemons  # noqa: E402
 from backend.store import db, schema  # noqa: E402
 
 MANIFEST = "version: 1.2.3\nname: test\n"
@@ -317,8 +317,8 @@ class DaemonRunTest(unittest.TestCase):
         # The two process files must never be read as one another: the media
         # pid recorded here is what the media status sees, and the sync status
         # keeps saying it is not running.
-        media_pid = sync_daemon.FILES[sync_daemon.ROLE_MEDIA]["pid"]
-        self.assertNotEqual(media_pid, sync_daemon.PID_FILE)
+        media_pid = daemons.FILES[daemons.ROLE_MEDIA]["pid"]
+        self.assertNotEqual(media_pid, daemons.PID_FILE)
         path = os.path.join(self.dir, "data")
         os.makedirs(path, exist_ok=True)
         with open(os.path.join(path, media_pid), "w", encoding="utf-8") as h:
@@ -327,8 +327,8 @@ class DaemonRunTest(unittest.TestCase):
         conn = db.connect(db.db_path(self.dir))
         try:
             schema.ensure_schema(conn)
-            media = sync_daemon.status(conn, self.dir, None, sync_daemon.ROLE_MEDIA)
-            sync = sync_daemon.status(conn, self.dir)
+            media = daemons.status(conn, self.dir, None, daemons.ROLE_MEDIA)
+            sync = daemons.status(conn, self.dir)
         finally:
             conn.close()
         self.assertTrue(media["running"])
@@ -340,18 +340,18 @@ class DaemonRunTest(unittest.TestCase):
                 # The sync switch is off; the media worker does not read it.
                 return {"syncEnabled": False}
 
-        with mock.patch.object(sync_daemon, "start") as start:
+        with mock.patch.object(daemons, "start") as start:
             start.return_value = {"running": True}
             conn = db.connect(db.db_path(self.dir))
             try:
                 schema.ensure_schema(conn)
-                sync_daemon.media_action(
+                daemons.media_action(
                     conn, {"action": "ensure"}, self.dir, FakeStash()
                 )
             finally:
                 conn.close()
         start.assert_called_once()
-        self.assertEqual(start.call_args.kwargs["role"], sync_daemon.ROLE_MEDIA)
+        self.assertEqual(start.call_args.kwargs["role"], daemons.ROLE_MEDIA)
 
     def test_a_sync_tick_answers_whether_the_setting_still_wants_it(self):
         from backend.store import sync_state
@@ -428,7 +428,7 @@ class DaemonOpsTest(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.dir = self._tmp.name
         with open(
-            os.path.join(self.dir, sync_daemon.MANIFEST),
+            os.path.join(self.dir, daemons.MANIFEST),
             "w",
             encoding="utf-8",
         ) as handle:
@@ -438,7 +438,7 @@ class DaemonOpsTest(unittest.TestCase):
         schema.ensure_schema(self.conn)
 
     def test_status_reports_not_running(self):
-        state = sync_daemon.status(self.conn, self.dir)
+        state = daemons.status(self.conn, self.dir)
         self.assertEqual(state["running"], False)
         self.assertIsNone(state["pid"])
         self.assertEqual(state["plugin_version"], "1.2.3")
@@ -447,16 +447,16 @@ class DaemonOpsTest(unittest.TestCase):
         path = os.path.join(self.dir, "data")
         os.makedirs(path, exist_ok=True)
         with open(
-            os.path.join(path, sync_daemon.PID_FILE),
+            os.path.join(path, daemons.PID_FILE),
             "w",
             encoding="utf-8",
         ) as handle:
             json.dump({"pid": 999999, "version": "1.2.3"}, handle)
-        state = sync_daemon.status(self.conn, self.dir)
+        state = daemons.status(self.conn, self.dir)
         self.assertEqual(state["running"], False)
 
     def test_stopping_what_is_not_running_is_harmless(self):
-        result = sync_daemon.stop(self.conn, {}, self.dir)
+        result = daemons.stop(self.conn, {}, self.dir)
         self.assertEqual(result["message"], "not running")
         self.assertEqual(result["running"], False)
 
@@ -465,15 +465,15 @@ class DaemonOpsTest(unittest.TestCase):
             def graphql(self, _query):
                 return {"configuration": {"general": {"apiKey": " abc "}}}
 
-        self.assertEqual(sync_daemon._api_key(FakeStash()), "abc")
+        self.assertEqual(daemons._api_key(FakeStash()), "abc")
 
     def test_no_api_key_is_a_valid_answer(self):
         class NoKey:
             def graphql(self, _query):
                 raise RuntimeError("unauthorized")
 
-        self.assertEqual(sync_daemon._api_key(NoKey()), "")
-        self.assertEqual(sync_daemon._api_key(None), "")
+        self.assertEqual(daemons._api_key(NoKey()), "")
+        self.assertEqual(daemons._api_key(None), "")
 
     def test_ensure_is_governed_by_the_one_setting(self):
         # One setting now decides both the process and its work. Absent means
@@ -485,12 +485,12 @@ class DaemonOpsTest(unittest.TestCase):
             def config(self):
                 return self.cfg
 
-        with mock.patch.object(sync_daemon, "start") as start:
+        with mock.patch.object(daemons, "start") as start:
             start.return_value = {"running": True}
-            sync_daemon.action(self.conn, {"action": "ensure"}, self.dir, FakeStash({}))
+            daemons.action(self.conn, {"action": "ensure"}, self.dir, FakeStash({}))
             start.assert_called_once()
             start.reset_mock()
-            sync_daemon.action(
+            daemons.action(
                 self.conn,
                 {"action": "ensure"},
                 self.dir,

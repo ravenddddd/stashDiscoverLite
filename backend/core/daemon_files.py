@@ -1,6 +1,6 @@
 """The per-role file names shared by the launcher and the resident worker.
 
-The launcher (`ops/sync_daemon.py`) writes them; the worker
+The launcher (`ops/daemons.py`) writes them; the worker
 (`entry/daemon.py`) removes them when it stops itself because the plugin was
 disabled or uninstalled. They live in `core` because the entry layer may not
 import `ops` (see `tests/python/test_layering.py`).

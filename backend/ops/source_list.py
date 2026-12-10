@@ -12,6 +12,7 @@ one source. The read paths (source pickers) do not force a probe, so opening
 the Discover page never waits on an external source just to paint.
 """
 
+from ..core import values
 from ..services import capabilities
 from ..services import sources as source_service
 from ..store import source_caps
@@ -19,12 +20,6 @@ from ..store import source_caps
 # A probe is a tiny metadata query; it should not hold the settings page for
 # the scene request timeout when a source is unreachable.
 PROBE_TIMEOUT = 10
-
-
-def _flag(value):
-    if isinstance(value, bool):
-        return value
-    return str(value or "").strip().lower() in ("true", "1", "yes", "on")
 
 
 def list_sources(conn, payload, _plugin_dir=None, stash=None):
@@ -37,12 +32,12 @@ def list_sources(conn, payload, _plugin_dir=None, stash=None):
     config = stash.config() if stash is not None else {}
     boxes = source_service.boxes_from({}, stash)
     states = source_service.source_states(config, boxes)
-    if _flag(payload.get("probe")):
+    if values.truthy(payload.get("probe")):
         wanted = str(payload.get("endpoint") or "").strip().lower()
         targets = [wanted] if wanted else source_service.ordered_endpoints(
             config, boxes
         )
-        force = _flag(payload.get("force"))
+        force = values.truthy(payload.get("force"))
         for endpoint in targets:
             if endpoint not in boxes:
                 continue
