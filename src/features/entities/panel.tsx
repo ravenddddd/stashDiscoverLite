@@ -9,7 +9,7 @@
  * written once.
  */
 import { IGNORE_CHANGED_EVENT } from "@/lib/events";
-import { PagedList } from "@/data/paged-list";
+import { useSceneWindow } from "@/ui/scene-list/use-scene-window";
 import type { EntityWorksPage } from "@/data/entity-works";
 import { storedSceneWindow } from "@/data/scene-window";
 import { filterFromPage } from "@/features/filter/host";
@@ -275,7 +275,6 @@ export function useEntityWorks(input: {
   const seed = pageState.sortSeed || undefined;
   const query = pageState.search;
   const criteriaKey = pageState.criteria.join("|");
-  const wanted = active ? Math.max(1, pageState.page) : 1;
   // Everything the read depends on, in one string: the same inputs are the
   // same page, and a page turn re-reads only what changed.
   const key = [
@@ -294,12 +293,8 @@ export function useEntityWorks(input: {
     perPage,
     revision,
   ].join("|");
-  const [page, setPage] = React.useState<EntityWorksPage | null>(null);
-  const [error, setError] = React.useState<string | null>(null);
-  const [loading, setLoading] = React.useState(false);
-  const loaded = React.useRef<{ key: string; page: number } | null>(null);
-  // The read's inputs as they are now; the machine's host reads this ref at
-  // call time, so the instance is created once per hook rather than per render.
+  // The read's inputs as they are now; the hook's host reads this ref at call
+  // time, so the machine is created once per hook rather than per render.
   const inputs = React.useRef({
     endpoint,
     entity,
@@ -339,86 +334,59 @@ export function useEntityWorks(input: {
     key,
   };
 
-  const listRef = React.useRef<PagedList<EntityWorksPage> | null>(null);
-  if (!listRef.current) {
-    listRef.current = new PagedList<EntityWorksPage>({
-      signature: () => inputs.current.key,
-      page: () => (inputs.current.active ? Math.max(1, pageState.page) : 1),
-      setPage: (next) => pageActions().setPage?.(next),
-      perPage: () => inputs.current.perPage,
-      read: async (wantedPage) => {
-        const c = inputs.current;
-        if (!c.ready || !c.endpoint || !c.target) {
-          throw new Error("the entity is not ready");
-        }
-        // The window and the state are criteria, like the dialog's own. An
-        // address the seed has not reached yet answers with the toolbar
-        // values; once criteria exist, an absent window is both ends.
-        let model = filterFromPage(
-          { criteria: pageState.criteria },
-          FilmListFilterOptions
-        );
-        if (!criteriaSeeded(pageState.criteria, window.location.search)) {
-          model = seedEntityCriteriaModel(model, {
-            released: c.includeUpcoming ? [] : ["released"],
-            states: c.sceneState ? [c.sceneState] : [],
-            library: c.includeOwned ? [] : ["missing"],
-          });
-        }
-        const source = storedSceneWindow({
-          box: {
-            endpoint: c.endpoint,
-            name: boxNameForEndpoint(c.endpoint),
-          },
-          entityType: c.entity,
-          // The co-stars read is the source's own pair count, named by one
-          // id; the works lists are the local entity's whole filmography.
-          stashIds: c.coStarred
-            ? [c.target]
-            : c.stashKey.split(",").filter(Boolean),
-          perPage: c.perPage,
-          coStarred: c.coStarred,
-          since: c.since,
-          sort: c.sort || undefined,
-          direction: c.direction,
-          seed: c.seed,
-          q: c.query || undefined,
-          criteria: model.makeFilter(),
-          includeOwned: c.includeOwned,
-        });
-        return source.read(wantedPage);
-      },
-      apply: (result) => {
-        setPage(result);
-        setError(null);
-      },
-      loading: (on) => setLoading(on),
-      error: (failure) => {
-        // A failed read is the shell's error panel, not an empty list.
-        setPage(null);
-        setError(errText(failure));
-      },
-    });
-  }
-  const list = listRef.current;
-
-  // A new question (the entity, the filters, the tab) opens its page; a page
-  // turn goes through `goTo` and is queued by the machine if one is running.
-  React.useEffect(() => {
-    if (!ready || !endpoint || !target) return;
-    if (loaded.current?.key === key && loaded.current.page === wanted) return;
-    loaded.current = { key, page: wanted };
-    void list.open(wanted);
-  }, [list, key, wanted, ready, endpoint, target]);
-
-  const goTo = React.useCallback(
-    (next: number): Promise<void> => {
-      loaded.current = { key: inputs.current.key, page: next };
-      return list.turnTo(next).then(() => undefined);
+  const { page, error, loading, goTo } = useSceneWindow<EntityWorksPage>({
+    ready: () => {
+      const c = inputs.current;
+      return c.ready && Boolean(c.endpoint) && Boolean(c.target);
     },
-    [list]
-  );
-
+    signature: () => inputs.current.key,
+    requestedPage: () =>
+      inputs.current.active ? Math.max(1, pageState.page) : 1,
+    setPage: (next) => pageActions().setPage?.(next),
+    perPage: () => inputs.current.perPage,
+    source: () => {
+      const c = inputs.current;
+      if (!c.ready || !c.endpoint || !c.target) {
+        throw new Error("the entity is not ready");
+      }
+      // The window and the state are criteria, like the dialog's own. An
+      // address the seed has not reached yet answers with the toolbar values;
+      // once criteria exist, an absent window is both ends.
+      let model = filterFromPage(
+        { criteria: pageState.criteria },
+        FilmListFilterOptions
+      );
+      if (!criteriaSeeded(pageState.criteria, window.location.search)) {
+        model = seedEntityCriteriaModel(model, {
+          released: c.includeUpcoming ? [] : ["released"],
+          states: c.sceneState ? [c.sceneState] : [],
+          library: c.includeOwned ? [] : ["missing"],
+        });
+      }
+      return storedSceneWindow({
+        box: {
+          endpoint: c.endpoint,
+          name: boxNameForEndpoint(c.endpoint),
+        },
+        entityType: c.entity,
+        // The co-stars read is the source's own pair count, named by one id;
+        // the works lists are the local entity's whole filmography.
+        stashIds: c.coStarred
+          ? [c.target]
+          : c.stashKey.split(",").filter(Boolean),
+        perPage: c.perPage,
+        coStarred: c.coStarred,
+        since: c.since,
+        sort: c.sort || undefined,
+        direction: c.direction,
+        seed: c.seed,
+        q: c.query || undefined,
+        criteria: model.makeFilter(),
+        includeOwned: c.includeOwned,
+      });
+    },
+    errorText: errText,
+  });
   return { page, error, loading, goTo };
 }
 

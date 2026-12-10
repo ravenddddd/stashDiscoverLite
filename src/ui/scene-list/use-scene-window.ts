@@ -1,0 +1,99 @@
+/**
+ * One React surface's paged read, in the shared machine.
+ *
+ * A surface supplies where the page lives, what one read is, and what an
+ * answer means; the hook owns the `PagedList`, the page on screen, the
+ * spinner and the error, and opens the page the address asks for when the
+ * list changes. The controller-driven surfaces (the injected tab, the
+ * Discover feeds) build their `PagedList` directly: they outlive the React
+ * tree, so a hook cannot own theirs.
+ */
+import { PagedList, type PagedApply, type PagedPage } from "@/data/paged-list";
+import type { SceneWindowSource } from "@/data/scene-window";
+import { React } from "@/ui/react";
+
+/** What one surface must supply to the shared read. */
+export interface SceneWindowHost<Page extends PagedPage> {
+  /** Whether a read may start yet (the profile, the source). */
+  ready(): boolean;
+  /** The read's identity: same string, same list. */
+  signature(): string;
+  /** The page the surface wants on screen; a change opens it. */
+  requestedPage(): number;
+  setPage(page: number): void;
+  perPage(): number;
+  /** The source for the read now; a filter change builds a new one. */
+  source(): SceneWindowSource<Page>;
+  /** The surface's words for a failed read. */
+  errorText(failure: unknown): string;
+  /** Mirror whatever rides beside the rows (counts, freshness). */
+  applied?(page: Page, meta: PagedApply): void;
+}
+
+export interface SceneWindowHandles<Page extends PagedPage> {
+  /** The last answer; null before the first one, or after a failure. */
+  page: Page | null;
+  loading: boolean;
+  /** The failure in the surface's words; null when the last read worked. */
+  error: string | null;
+  /** Turn to a page (queued while another read runs). */
+  goTo(page: number): Promise<void>;
+  /** The machine, for the surface's own first paint or refresh. */
+  list: PagedList<Page>;
+}
+
+export function useSceneWindow<Page extends PagedPage>(
+  host: SceneWindowHost<Page>
+): SceneWindowHandles<Page> {
+  // The machine is built once; its callbacks read the latest host object.
+  const latest = React.useRef(host);
+  latest.current = host;
+  const [page, setPage] = React.useState<Page | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const listRef = React.useRef<PagedList<Page> | null>(null);
+  if (!listRef.current) {
+    listRef.current = new PagedList<Page>({
+      signature: () => latest.current.signature(),
+      page: () => latest.current.requestedPage(),
+      setPage: (next) => latest.current.setPage(next),
+      perPage: () => latest.current.perPage(),
+      read: (wanted, options) => latest.current.source().read(wanted, options),
+      apply: (result, meta) => {
+        setPage(result);
+        setError(null);
+        latest.current.applied?.(result, meta);
+      },
+      loading: setLoading,
+      error: (failure) => {
+        // A failed read is the shell's error panel, not an empty list.
+        setPage(null);
+        setError(latest.current.errorText(failure));
+      },
+    });
+  }
+  const list = listRef.current;
+
+  const key = host.signature();
+  const wanted = Math.max(1, host.requestedPage());
+  const ready = host.ready();
+  // The page this hook already opened, so a render for the same list does not
+  // read it again (and a page turn the reader made is not repeated).
+  const opened = React.useRef<{ key: string; page: number } | null>(null);
+  React.useEffect(() => {
+    if (!ready) return;
+    if (opened.current?.key === key && opened.current.page === wanted) return;
+    opened.current = { key, page: wanted };
+    void list.open(wanted);
+  }, [list, key, wanted, ready]);
+
+  const goTo = React.useCallback(
+    (next: number): Promise<void> => {
+      opened.current = { key: latest.current.signature(), page: next };
+      return list.turnTo(next).then(() => undefined);
+    },
+    [list]
+  );
+
+  return { page, loading, error, goTo, list };
+}
