@@ -15,9 +15,10 @@ from . import db
 # `entityRefreshHours` for an entity); this is the fallback for a caller that
 # names none.
 TTL_MS = 24 * 60 * 60 * 1000
-# A view list (the newest list and the ranking) never walks further than this:
-# two pages of a hundred is more than its pager ever shows, and anything more
-# would only cost requests.
+# A view list (the newest list and the ranking) never walks further than this
+# by default: two pages of a hundred is more than its pager ever shows, and
+# anything more would only cost requests. The settings (`latestRows` /
+# `trendRows`) answer for each list; this is the fallback.
 VIEW_MAX_PAGES = 2
 # An entity's filmography may be deeper: `Scan` walks it page by page.
 ENTITY_MAX_PAGES = 20
@@ -27,8 +28,20 @@ LOCK_MS = 60 * 1000
 _PER_PAGE = 100
 
 
+def rows_to_pages(rows):
+    """The source pages needed to hold `rows` rows of one view list."""
+    value = int(rows or 0)
+    return max(1, -(-value // _PER_PAGE))
+
+
 def max_pages(stream):
-    """How many source pages one stream may keep in the store."""
+    """The default page budget of one stream.
+
+    A view list's real budget comes from its row setting
+    (`ops.streams._view_pages`); this is the fallback for a caller without
+    settings. An entity stream keeps the page budget, since its filmography
+    is walked by `Scan`.
+    """
     return VIEW_MAX_PAGES if stream in ("latest", "trend") else ENTITY_MAX_PAGES
 
 

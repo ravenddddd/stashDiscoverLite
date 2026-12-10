@@ -14,7 +14,8 @@
  * answer too: the reader emptied the overview on purpose.
  */
 import { moveItem } from "@/lib/lists";
-import { settingDefault } from "@/config/settings-registry";
+import { pluginSettingsSnapshot } from "@/config/plugin-settings";
+import { settingBool, settingDefault } from "@/config/settings-registry";
 
 /** One row's window: native Stash's front page reads 25 cards per row. */
 export const OVERVIEW_LIMIT = 25;
@@ -94,6 +95,23 @@ function isOverviewType(value: unknown): value is OverviewType {
   return (OVERVIEW_TYPES as readonly unknown[]).includes(value);
 }
 
+/**
+ * Whether a module's source list is switched on.
+ *
+ * The newest and trending scene lists are the reader's to close (the refresh
+ * settings); a module over a closed list is not drawn, is not offered in the
+ * dialog and costs no read. Its layout entry stays, so switching the list
+ * back on restores it where it was.
+ */
+export function overviewTypeEnabled(
+  type: OverviewType,
+  settings: Record<string, unknown> | null = pluginSettingsSnapshot()
+): boolean {
+  if (type === "scene.latest") return settingBool(settings, "latestEnabled");
+  if (type === "scene.trending") return settingBool(settings, "trendEnabled");
+  return true;
+}
+
 function defaultEntries(): OverviewEntry[] {
   return DEFAULT_OVERVIEW.map((entry) => ({ ...entry }));
 }
@@ -141,9 +159,13 @@ export function moveOverviewEntry(
  * The datasets the overview must read, given the layout: a module that is not
  * in the layout is not fetched, and an empty layout asks for nothing.
  */
-export function overviewDataKeys(raw: unknown): string[] {
+export function overviewDataKeys(
+  raw: unknown,
+  settings: Record<string, unknown> | null = pluginSettingsSnapshot()
+): string[] {
   const wanted = new Set<string>();
   for (const entry of parseOverviewLayout(raw)) {
+    if (!overviewTypeEnabled(entry.type, settings)) continue;
     for (const key of DATASETS[entry.type]) wanted.add(key);
   }
   return DATASET_ORDER.filter((key) => wanted.has(key));

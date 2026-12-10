@@ -85,6 +85,20 @@
     "recentDays": { "type": "number", "default": 30, "min": 1 },
     "recentRefreshHours": { "type": "number", "default": 24, "min": 1 },
     "entityRefreshHours": { "type": "number", "default": 24, "min": 1 },
+    "latestEnabled": { "type": "bool", "default": true },
+    "trendEnabled": { "type": "bool", "default": true },
+    "latestRows": {
+      "type": "number",
+      "default": 200,
+      "min": 100,
+      "max": 1000
+    },
+    "trendRows": {
+      "type": "number",
+      "default": 200,
+      "min": 100,
+      "max": 1000
+    },
     "indexerTimeout": {
       "type": "number",
       "default": 120,

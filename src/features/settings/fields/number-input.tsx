@@ -17,6 +17,8 @@ export function NumberInput(props: {
   value: string;
   onApply: (value: number) => void;
   unit?: string;
+  /** A control that belongs with a switch that is off. */
+  disabled?: boolean;
 }): unknown {
   const [text, setText] = React.useState(props.value);
   React.useEffect(() => {
@@ -28,6 +30,7 @@ export function NumberInput(props: {
         className="input-control"
         type="number"
         min={0}
+        disabled={props.disabled}
         value={text}
         onChange={(event: Event) => {
           setText((event.target as HTMLInputElement).value);

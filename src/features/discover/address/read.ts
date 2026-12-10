@@ -30,6 +30,7 @@ import { pageFromSearch } from "@/lib/url";
 import {
   endpointFromSearch,
   MODE_VIEWS,
+  enabledMode,
   PAGE_VIEWS,
   performerIdFromPath,
   performerTabFromPath,
@@ -94,7 +95,9 @@ export function parseAddress(pathname: string, search: string): Address {
     picked && sortAllowed(view, picked.key) ? picked : defaultSortFor(view);
   return {
     view,
-    mode: (MODE_VIEWS as readonly string[]).includes(view) ? view : null,
+    mode: (MODE_VIEWS as readonly string[]).includes(view)
+      ? enabledMode(view)
+      : null,
     page: PAGE_VIEWS.has(view) ? (pageFromSearch(search) ?? 1) : 1,
     source: endpoint,
     sort: {

@@ -35,6 +35,7 @@ import {
   OVERVIEW_GROUP,
   OVERVIEW_LABEL,
   OVERVIEW_TYPES,
+  overviewTypeEnabled,
   parseOverviewLayout,
   type OverviewEntry,
   type OverviewType,
@@ -132,7 +133,8 @@ function OverviewLayoutDialog(props: {
   }, []);
 
   const unused = OVERVIEW_TYPES.filter(
-    (type) => !entries.some((entry) => entry.type === type)
+    (type) =>
+      overviewTypeEnabled(type) && !entries.some((entry) => entry.type === type)
   );
 
   return (
@@ -150,44 +152,56 @@ function OverviewLayoutDialog(props: {
         <p>{t("sdl.settings.browsing.overview.intro")}</p>
         {entries.length ? (
           <div className="sdl-drag-list" ref={hostRef}>
-            {entries.map((entry) => (
-              <div
-                className="sdl-drag-row sdl-overview-row"
-                key={entry.type}
-                data-type={entry.type}
-              >
-                <span
-                  className="sdl-drag-grip sdl-overview-grip"
-                  aria-hidden="true"
+            {entries.map((entry) => {
+              // A module over a switched-off list stays in the layout (so it
+              // returns when the list does) but is not drawn: say so, and do
+              // not let it be removed by accident.
+              const off = !overviewTypeEnabled(entry.type);
+              return (
+                <div
+                  className="sdl-drag-row sdl-overview-row"
+                  key={entry.type}
+                  data-type={entry.type}
                 >
-                  <Icon icon={faGripVertical} />
-                </span>
-                <span className="sdl-drag-who">
-                  {/* The two kinds, drawn with the nav's own pair: the scenes
-                      tab's play mark and the performers tab's person. */}
-                  <KindMark type={entry.type} />
-                  <span className="sdl-drag-name">
-                    {t(OVERVIEW_LABEL[entry.type])}
+                  <span
+                    className="sdl-drag-grip sdl-overview-grip"
+                    aria-hidden="true"
+                  >
+                    <Icon icon={faGripVertical} />
                   </span>
-                </span>
-                <Button
-                  variant="secondary"
-                  className="sdl-overview-remove"
-                  aria-label={t("sdl.settings.browsing.overview.remove", {
-                    name: t(OVERVIEW_LABEL[entry.type]),
-                  })}
-                  onClick={() => {
-                    commit(
-                      latest.current.filter(
-                        (candidate) => candidate.type !== entry.type
-                      )
-                    );
-                  }}
-                >
-                  <Icon icon={faTrashCan} />
-                </Button>
-              </div>
-            ))}
+                  <span className="sdl-drag-who">
+                    {/* The two kinds, drawn with the nav's own pair: the scenes
+                      tab's play mark and the performers tab's person. */}
+                    <KindMark type={entry.type} />
+                    <span className="sdl-drag-name">
+                      {t(OVERVIEW_LABEL[entry.type])}
+                    </span>
+                    {off ? (
+                      <span className="text-muted sdl-overview-off">
+                        {t("sdl.settings.browsing.overview.off")}
+                      </span>
+                    ) : null}
+                  </span>
+                  <Button
+                    variant="secondary"
+                    className="sdl-overview-remove"
+                    disabled={off}
+                    aria-label={t("sdl.settings.browsing.overview.remove", {
+                      name: t(OVERVIEW_LABEL[entry.type]),
+                    })}
+                    onClick={() => {
+                      commit(
+                        latest.current.filter(
+                          (candidate) => candidate.type !== entry.type
+                        )
+                      );
+                    }}
+                  >
+                    <Icon icon={faTrashCan} />
+                  </Button>
+                </div>
+              );
+            })}
           </div>
         ) : (
           <p className="text-muted">

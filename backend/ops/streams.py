@@ -51,19 +51,59 @@ def source_time(value):
         return None
 
 
-def _ttl_ms(kind, stash):
+def _ttl_ms(kind, cfg):
     """One stream's freshness clock, from the settings.
 
     The newest and trending lists share `recentRefreshHours` with the
     subscription sync; an entity's filmography has its own
     `entityRefreshHours`, so opening a tab does not follow the feed's clock.
     """
-    cfg = stash.config() if stash is not None else {}
     if kind.startswith("entity:"):
         hours = settings_service.int_setting(cfg, "entityRefreshHours")
     else:
         hours = settings_service.int_setting(cfg, "recentRefreshHours")
     return hours * 60 * 60 * 1000
+
+
+def _view_pages(kind, cfg):
+    """The page budget of a view list, from its row setting.
+
+    `None` for an entity stream: those keep the store's page budget, since
+    `Scan` walks a filmography past what the feeds ever show.
+    """
+    if kind not in ("latest", "trend"):
+        return None
+    key = "trendRows" if kind == "trend" else "latestRows"
+    return streams.rows_to_pages(settings_service.int_setting(cfg, key))
+
+
+def _trim_over_cap(conn, endpoint, key, kind, cap_pages):
+    """Shrink a view list whose stored pages exceed its row setting.
+
+    A lower ceiling has to reach pages already stored, or the pager keeps
+    promising and serving them. The stream is reset rather than sliced — its
+    clock goes with it, so the next read re-walks from the head to the new
+    ceiling — and a ranking's order is cleared with it.
+    """
+    if kind not in ("latest", "trend"):
+        return
+    state = streams.get(conn, endpoint, key)
+    if not state or int(state.get("pages") or 0) <= cap_pages:
+        return
+    streams.save(
+        conn,
+        endpoint,
+        key,
+        pages=0,
+        total=0,
+        fetched_at=0,
+        lock_at=0,
+        head_id="",
+        baseline_at="",
+        watermark="",
+    )
+    if kind == "trend":
+        trend.clear(conn, endpoint)
 
 
 def spec(payload):
@@ -486,6 +526,7 @@ def latest(conn, payload, plugin_dir=None, stash=None):
     state = streams.get(conn, endpoint, key)
     if state and streams.locked(state):
         return {"ok": False, "locked": True, "pages": 0, "added": 0, "total": 0}
+    cfg = stash.config() if stash is not None else {}
     entity = kind.split(":", 1)[1]
     before = catalog.count_entity(conn, endpoint, entity, target_ids)
     # The clock is what makes `ensure` refresh; clearing it is the whole
@@ -501,7 +542,7 @@ def latest(conn, payload, plugin_dir=None, stash=None):
         target_ids,
         1,
         plugin_dir=plugin_dir or "",
-        ttl_ms=_ttl_ms(kind, stash),
+        ttl_ms=_ttl_ms(kind, cfg),
     )
     after = catalog.count_entity(conn, endpoint, entity, target_ids)
     return {
@@ -555,6 +596,13 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # refreshes them; this one has to stay a single SELECT so the reader sees
     # the list at once instead of a spinner.
     quick = payload.get("quick") is True
+    # One config read for the whole op: `stash.config()` is a GraphQL request.
+    # A quick paint must stay a single local SELECT, so it uses the registry's
+    # defaults for the provisional numbers; the read that follows corrects them.
+    cfg = {} if quick else (stash.config() if stash is not None else {})
+    # The list's own ceiling: a view list follows its row setting, an entity
+    # stream keeps the page budget.
+    cap_pages = _view_pages(kind, cfg) or streams.max_pages(key)
     wants_owned = criteria_filter.owned_requested(payload.get("criteria"))
     owned_state = None
     if not quick and (
@@ -592,6 +640,9 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # walk is what looks like a stuck request. It never reads the source.
     decision_view = bool(states) and "normal" not in states
     covered = False
+    # A lower ceiling has to reach pages already stored: reset the list (and
+    # its clock) so the read below re-walks from the head at the new depth.
+    _trim_over_cap(conn, endpoint, key, kind, cap_pages)
     # A criterion is a local filter over stored rows: the source fills a page
     # without knowing about it, so asking for one asks for a cache-only read.
     # The window, the state and the cache scope are the list's own and do not.
@@ -613,7 +664,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             and payload.get("reset") is not True
             and current is not None
             and not streams.stale(
-                current, ttl_ms=_ttl_ms(kind, stash)
+                current, ttl_ms=_ttl_ms(kind, cfg)
             )
             and offset > 0
         ):
@@ -651,8 +702,9 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                     reset=payload.get("reset") is True,
                     ignore_lock=payload.get("force") is True,
                     on_page=None,
+                    budget=cap_pages,
                     plugin_dir=plugin_dir or "",
-                    ttl_ms=_ttl_ms(kind, stash),
+                    ttl_ms=_ttl_ms(kind, cfg),
                 )
 
     # An expired view list answers the head. Its deeper pages were stored but
@@ -709,7 +761,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                 done = streams.complete(state)
             if (
                 count >= target
-                or state["pages"] >= streams.max_pages(key)
+                or state["pages"] >= cap_pages
                 or done
             ):
                 break
@@ -755,7 +807,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         budget = REFILL_PAGES
         while budget > 0:
             current = streams.get(conn, endpoint, key) or {}
-            if int(current.get("pages") or 0) >= streams.max_pages(key):
+            if int(current.get("pages") or 0) >= cap_pages:
                 break
             left = trend.filtered_count(
                 conn,
@@ -845,10 +897,16 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                 "criteria": criteria if cached_only else window_criteria,
                 # "Newest" in the store means the newest list's stored pages,
                 # not the whole catalog: the paged rows are the ones that are
-                # certainly the source's newest (see `catalog.scenes`).
+                # certainly the source's newest (see `catalog.scenes`). The
+                # ceiling is the row setting, so a stored page above it is
+                # never answered.
                 "newest_rows": (
-                    int((state or {}).get("pages") or 0) * PAGE
-                    if cached_only and kind == "latest"
+                    min(
+                        int((state or {}).get("pages") or 0),
+                        cap_pages,
+                    )
+                    * PAGE
+                    if kind == "latest"
                     else None
                 ),
                 **_entity_filter(kind, target_ids),
@@ -862,7 +920,13 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # count says nothing once new releases push the old pages down. The page
     # based test stays where it belongs, in the walk's own refill check.
     rows = None
-    complete = streams.complete(state)
+    # A view list never counts (or serves) pages past its ceiling, even when
+    # rows stored above it are still on disk from a larger setting.
+    pages_held = int(state.get("pages") or 0)
+    if not kind.startswith("entity:"):
+        pages_held = min(pages_held, cap_pages)
+    total_known = int(state.get("total") or 0)
+    complete = total_known > 0 and pages_held * PAGE >= total_known
     if kind.startswith("entity:"):
         rows = (
             entity_rows
@@ -903,9 +967,11 @@ def stream(conn, payload, plugin_dir=None, stash=None):
         else (
             int(rows)
             if kind.startswith("entity:") and rows is not None
-            else int(state.get("pages") or 0) * PAGE
+            else pages_held * PAGE
         )
     )
+    # The list's own ceiling: a view list follows its row setting, an entity
+    # stream keeps the page budget.
     result = {
         "endpoint": endpoint,
         "stream": key,
@@ -941,9 +1007,9 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             ended=ended,
             complete=complete,
             cap=(
-                min(total_value, streams.max_pages(key) * PAGE)
+                min(total_value, cap_pages * PAGE)
                 if total_value > 0
-                else streams.max_pages(key) * PAGE
+                else cap_pages * PAGE
             ),
             count=count,
         ),

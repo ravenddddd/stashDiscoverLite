@@ -16,6 +16,7 @@ import type { PerformersListData } from "@/features/performers/data";
 import {
   OVERVIEW_LABEL,
   type OverviewType,
+  overviewTypeEnabled,
   parseOverviewLayout,
 } from "@/config/overview-layout";
 import { pageActions } from "@/features/core/context";
@@ -438,7 +439,9 @@ const MODULE_BODIES: Record<OverviewType, () => unknown> = {
 /** The overview, as one component: the reader's layout, in the reader's order. */
 export function OverviewView(): unknown {
   const settings = usePluginSettings();
-  const layout = parseOverviewLayout(settings.overviewLayout);
+  const layout = parseOverviewLayout(settings.overviewLayout).filter((entry) =>
+    overviewTypeEnabled(entry.type, settings)
+  );
   if (!layout.length) {
     return (
       <div className="sdl-dp-secs-empty text-muted">

@@ -374,6 +374,7 @@
   "sdl.settings.browsing.overview.intro": "Each row is one module of the overview. Drag the grip to reorder.",
   "sdl.settings.browsing.overview.layout": "Overview layout",
   "sdl.settings.browsing.overview.layoutHint": "Sets the modules the overview shows and their order.",
+  "sdl.settings.browsing.overview.off": "This list is switched off — the module is hidden until it is on again.",
   "sdl.settings.browsing.overview.remove": "Remove {name}",
   // The cache tabs: budget, usage line and clear controls.
   "sdl.settings.cache.budget": "Cache limit",
@@ -578,6 +579,7 @@
   "sdl.settings.refresh.entity.hint": "Performer, studio and tag lists refresh once they are older than this.",
   "sdl.settings.refresh.interval": "List refresh interval",
   "sdl.settings.refresh.interval.hint": "The newest and trending lists and subscription groups refresh once they are older than this.",
+  "sdl.settings.refresh.list.hint": "Turning it off hides this list and stops reading the source. Sets the scene limit read from the source.",
   // The scan that runs when a download finishes. The hint is adapted
   // from Stash's config.tasks.scan_for_content_desc (ui/v2.5/src/locales).
   "sdl.settings.scan.autoScan": "Scan finished downloads",

@@ -25,7 +25,7 @@ import {
   sceneCardKey,
   type SceneItem,
 } from "@/features/scene-card";
-import { MODE_VIEWS, SCENE_MODES } from "./modes";
+import { enabledSceneModes, MODE_VIEWS } from "./modes";
 import {
   MAX_STREAM_PAGE_SIZE,
   pageSize,
@@ -126,7 +126,7 @@ function SceneFeedList(props: { view: string }): unknown {
       active={props.view}
       onSelect={(id) => pageActions().switchView(id)}
       hrefFor={(id: string) => pageActions().viewHref?.(id) ?? ""}
-      entries={SCENE_MODES.map((mode) => ({
+      entries={enabledSceneModes().map((mode) => ({
         id: mode.id,
         label: t(mode.label),
       }))}

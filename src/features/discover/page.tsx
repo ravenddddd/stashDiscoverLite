@@ -33,7 +33,11 @@ import { SourcePicker } from "./source-picker";
 import { errText } from "@/lib/failure-text";
 import { StatePanel } from "@/ui/scene-list/state-panel";
 import { Tabs } from "@/ui/controls/tabs";
-import { MODE_VIEWS } from "@/features/scenes/modes";
+import { MODE_VIEWS, sceneModeEnabled } from "@/features/scenes/modes";
+import {
+  pluginSettingsSnapshot,
+  readPluginSettings,
+} from "@/config/plugin-settings";
 import {
   applyAddress,
   entityPathWithoutId,
@@ -392,7 +396,25 @@ export function Page(props: PageRouteProps = {}): unknown {
     // A converted view does not go through `paintView`, which is where the
     // other views ask for their data; the first load is started here. A later
     // view switch starts its own (`switchView`).
-    ensureViewData(pageState.view);
+    //
+    // The entry waits for the settings: a bookmark can name a list the reader
+    // switched off, and before the first read the switches look on (the
+    // registry's defaults). The read was started by the plugin install; a
+    // failed one means the defaults answer it.
+    let live = true;
+    const enter = () => {
+      if (!live) return;
+      const view = pageState.view;
+      if (!sceneModeEnabled(view)) {
+        switchView("subscribed");
+        return;
+      }
+      ensureViewData(view);
+    };
+    const settingsReady = pluginSettingsSnapshot()
+      ? Promise.resolve()
+      : readPluginSettings().catch(() => undefined);
+    void settingsReady.then(enter);
     // The subscription feed is the `Sync` task's, and it is only asked for
     // when it is due; the two source lists refresh on the configured interval
     // when they are read, so opening the page forces nothing.
@@ -403,6 +425,9 @@ export function Page(props: PageRouteProps = {}): unknown {
       refreshDatasets(viewDataKeys(pageState.view));
       notifyPage();
     });
+    return () => {
+      live = false;
+    };
   }, []);
 
   // Width changes only: the overview's row trim needs a real layout width. The

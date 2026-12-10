@@ -41,6 +41,7 @@ import { invalidateLocalMemos } from "@/features/core/data/source";
 import { overviewDataKeys } from "@/config/overview-layout";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { OVERVIEW_LIMIT } from "@/config/overview-layout";
+import { sceneModeEnabled } from "@/features/scenes/modes";
 
 interface DatasetResult {
   boxes?: unknown[];
@@ -308,6 +309,19 @@ async function coldPaint(key: string): Promise<void> {
   await list.refresh({ quiet: true, force: true });
 }
 
+/**
+ * Whether a dataset's source list is switched on.
+ *
+ * `viewDataKeys` already leaves a closed list out of a view's entry, but the
+ * direct calls (a retry, a refresh sweep, a page turn) name a key themselves;
+ * a closed list must answer none of them.
+ */
+function datasetEnabled(key: string): boolean {
+  if (key === "newest") return sceneModeEnabled("newest");
+  if (key === "trending") return sceneModeEnabled("trending");
+  return true;
+}
+
 /** Whether the machine's last answer is still the question on screen. */
 function sameQuestion(key: string): boolean {
   return lists.get(key)?.currentKey === signatureOf(key);
@@ -329,7 +343,7 @@ export function loadDataset(
   force?: boolean,
   keepRows = false
 ): Promise<void> {
-  if (!DATASETS[key]) return Promise.resolve();
+  if (!DATASETS[key] || !datasetEnabled(key)) return Promise.resolve();
   if (!pageState.d[key]) return force ? foreground(key) : coldPaint(key);
   if (force) return keepRows ? background(key) : foreground(key);
   if (!sameQuestion(key)) return foreground(key);
@@ -353,7 +367,7 @@ export function restartDataset(key: string): Promise<void> {
 /** The sweep after `Sync`, and the loop behind `refreshDataset`. */
 export function refreshDatasets(keys: string[]): void {
   for (const key of keys) {
-    if (!DATASETS[key]) continue;
+    if (!DATASETS[key] || !datasetEnabled(key)) continue;
     if (pageState.d[key]) void background(key);
     else void foreground(key);
   }
@@ -419,9 +433,11 @@ export function viewDataKeys(view: string): string[] {
     case "subscribed":
       return ["subscribed"];
     case "newest":
-      return ["newest"];
+      // A list the reader switched off answers no read, even if some stale
+      // view still names it.
+      return sceneModeEnabled("newest") ? ["newest"] : [];
     case "trending":
-      return ["trending"];
+      return sceneModeEnabled("trending") ? ["trending"] : [];
     case "cached":
       return ["cached"];
     // The search reads only after the reader submits a term, so opening the
@@ -464,7 +480,7 @@ export function ensureData(keys: string[], force?: boolean): void {
  */
 export function enterDatasets(keys: string[]): void {
   for (const key of keys) {
-    if (!DATASETS[key]) continue;
+    if (!DATASETS[key] || !datasetEnabled(key)) continue;
     if (!pageState.d[key]) {
       void coldPaint(key);
       continue;

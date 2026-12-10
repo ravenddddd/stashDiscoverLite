@@ -778,8 +778,8 @@ def _attach_trend(conn, scenes):
 
     One read per endpoint for the page (the ranking table is small and keyed
     by `(endpoint, scene id)`); a scene outside the ranking gets neither
-    field. The total is the stored ranking's row count — the plugin keeps two
-    source pages of it — not the filtered list's length.
+    field. The total is the stored ranking's row count — the list keeps what
+    its row setting says — not the filtered list's length.
     """
     by_endpoint = {}
     for scene in scenes:

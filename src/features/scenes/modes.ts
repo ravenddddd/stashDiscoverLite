@@ -6,6 +6,9 @@
  * the fifth mode, and the only one that reads nothing when it opens: its one
  * read waits for the reader to submit a term.
  */
+import { pluginSettingsSnapshot } from "@/config/plugin-settings";
+import { settingBool } from "@/config/settings-registry";
+
 export const SCENE_MODES = [
   { id: "subscribed", label: "sdl.scenes.mode.subscribed" },
   { id: "newest", label: "sdl.scenes.mode.latest" },
@@ -22,11 +25,45 @@ function isModeView(value: string): boolean {
   return (MODE_VIEWS as readonly string[]).includes(value);
 }
 
+/**
+ * Whether a scene mode's source list is switched on.
+ *
+ * The newest and trending lists are the reader's to close (the refresh
+ * settings); a closed one hides its tab, answers no read, and an address that
+ * names it opens the subscription feed instead.
+ */
+export function sceneModeEnabled(
+  id: string,
+  settings: Record<string, unknown> | null = pluginSettingsSnapshot()
+): boolean {
+  if (id === "newest") return settingBool(settings, "latestEnabled");
+  if (id === "trending") return settingBool(settings, "trendEnabled");
+  return true;
+}
+
+/** The modes the tab row offers, in tab order. */
+export function enabledSceneModes(
+  settings: Record<string, unknown> | null = pluginSettingsSnapshot()
+): ReadonlyArray<(typeof SCENE_MODES)[number]> {
+  return SCENE_MODES.filter((mode) => sceneModeEnabled(mode.id, settings));
+}
+
+/** A mode id, with a closed list answering the subscription feed. */
+export function enabledMode(
+  view: string,
+  settings: Record<string, unknown> | null = pluginSettingsSnapshot()
+): string {
+  return sceneModeEnabled(view, settings) ? view : "subscribed";
+}
+
 /** `?mode=subscribed|newest|trending` -> the internal view; default subscribed. */
-export function modeFromSearch(search: string): string {
+export function modeFromSearch(
+  search: string,
+  settings: Record<string, unknown> | null = pluginSettingsSnapshot()
+): string {
   const match = /[?&]mode=([a-z]+)/i.exec(search || "");
   const mode = match ? String(match[1]).toLowerCase() : "";
-  return isModeView(mode) ? mode : "subscribed";
+  return isModeView(mode) ? enabledMode(mode, settings) : "subscribed";
 }
 
 /** The internal view as the address names it. */

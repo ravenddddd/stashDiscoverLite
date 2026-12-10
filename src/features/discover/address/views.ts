@@ -12,7 +12,12 @@ import { faDownload, faHouse, faPlayCircle, faUser } from "@/native/stash";
 import { MODE_VIEWS, modeFromSearch } from "@/features/scenes/modes";
 
 /** The scenes tab's mode table and its URL codec, shared with the sets below. */
-export { MODE_VIEWS, modeFromSearch, modeParam } from "@/features/scenes/modes";
+export {
+  enabledMode,
+  MODE_VIEWS,
+  modeFromSearch,
+  modeParam,
+} from "@/features/scenes/modes";
 
 /** One entry of the page's tab row. */
 export interface NavView {

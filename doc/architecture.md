@@ -196,9 +196,10 @@ A group's walk has no request cap: the `recentDays` window is its bound, and
   of the same scene as missing.
 - There is no per-performer ignore; a future version would extend
   `decisions.kind` without adding a table.
-- A ranking or the newest list keeps at most two source pages (~200 scenes)
-  in the store on its own; an entity's filmography may keep twenty, and the
-  deeper reaches need `Scan`.
+- A ranking or the newest list keeps what its row setting says
+  (`latestRows` / `trendRows`, 200 by default, rounded up to whole 100-row
+  source pages) and can be switched off; an entity's filmography may keep
+  twenty pages, and the deeper reaches need `Scan`.
 - The search is a page-layer query (`?q=`) over the stored card fields and the
   entities they carry: title, code, details, director, studio, performer and
   tag names with their aliases (`backend/store/search.py`). A searched

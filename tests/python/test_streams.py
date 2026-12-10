@@ -453,6 +453,83 @@ class StreamTest(unittest.TestCase):
             )
         )
 
+    def test_the_default_row_cap_stops_before_released_rows(self):
+        # Two pages of preorders, then real releases: the default 200-row
+        # ceiling cannot reach them, so the release-only list is empty.
+        dates = {index: "2999-01-01" for index in range(200)}
+        dates.update({index: "2020-01-01" for index in range(200, 400)})
+        source = FakeSource(dates=dates)
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "latest",
+                "limit": 10,
+                "criteria": {
+                    "released": {
+                        "value": ["released"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+            },
+            source,
+        )
+        self.assertEqual([call[1] for call in source.calls], [1, 2])
+        self.assertEqual(len(result["scenes"]), 0)
+
+    def test_a_raised_row_setting_walks_to_the_released_rows(self):
+        dates = {index: "2999-01-01" for index in range(200)}
+        dates.update({index: "2020-01-01" for index in range(200, 400)})
+        source = FakeSource(dates=dates)
+        result = self.run_op(
+            {
+                "endpoint": ENDPOINT,
+                "stream": "latest",
+                "limit": 10,
+                "criteria": {
+                    "released": {
+                        "value": ["released"],
+                        "modifier": "INCLUDES",
+                    }
+                },
+            },
+            source,
+            stash=ConfigStash({"latestRows": 300}),
+        )
+        self.assertEqual([call[1] for call in source.calls], [1, 2, 3])
+        self.assertEqual(len(result["scenes"]), 10)
+        self.assertTrue(
+            all(
+                row["release_date"] == "2020-01-01"
+                for row in result["scenes"]
+            )
+        )
+
+    def test_a_lowered_row_setting_shrinks_a_stored_list(self):
+        # Three stored pages, then a one-page ceiling: the list must shrink,
+        # and its clock goes with it so the head is re-read now.
+        source = FakeSource(total=250)
+        raised = ConfigStash({"latestRows": 300})
+        payload = {"endpoint": ENDPOINT, "stream": "latest", "limit": 100}
+        self.run_op(dict(payload), source, stash=raised)
+        self.run_op(dict(payload, offset=200), source, stash=raised)
+        from backend.store import streams
+
+        conn = db.connect(db.db_path(self.dir))
+        before = streams.get(conn, ENDPOINT, "latest")
+        conn.close()
+        self.assertEqual(int(before["pages"]), 3)
+
+        result = self.run_op(
+            dict(payload), source, stash=ConfigStash({"latestRows": 100})
+        )
+        self.assertEqual(result["window"]["reach"], 100)
+        self.assertEqual(len(result["scenes"]), 100)
+        self.assertTrue(result["refreshed"])
+        conn = db.connect(db.db_path(self.dir))
+        after = streams.get(conn, ENDPOINT, "latest")
+        conn.close()
+        self.assertEqual(int(after["pages"]), 1)
+
     def test_include_upcoming_returns_the_future_rows(self):
         dates = {index: "2999-01-01" for index in range(250)}
         source = FakeSource(dates=dates)
@@ -1749,3 +1826,38 @@ class StreamTest(unittest.TestCase):
         )
         self.assertEqual(source.calls, [])
         self.assertEqual(result["count"], 100)
+
+
+class StreamBudgetTest(unittest.TestCase):
+    """The page budget a view list derives from its row setting."""
+
+    def test_each_view_list_reads_its_own_setting(self):
+        from backend.ops import streams as stream_ops
+
+        self.assertEqual(stream_ops._view_pages("trend", {"trendRows": 300}), 3)
+        self.assertEqual(
+            stream_ops._view_pages("latest", {"trendRows": 300}), 2
+        )
+        self.assertEqual(
+            stream_ops._view_pages("latest", {"latestRows": 500}), 5
+        )
+        self.assertIsNone(stream_ops._view_pages("entity:tag:a", {}))
+
+    def test_rows_to_pages_rounds_up_and_keeps_one_page(self):
+        from backend.store import streams
+
+        self.assertEqual(streams.rows_to_pages(0), 1)
+        self.assertEqual(streams.rows_to_pages(100), 1)
+        self.assertEqual(streams.rows_to_pages(200), 2)
+        self.assertEqual(streams.rows_to_pages(201), 3)
+        self.assertEqual(streams.rows_to_pages(1000), 10)
+
+    def test_the_default_budget_keeps_two_view_pages_and_twenty_entity(self):
+        from backend.store import streams
+
+        self.assertEqual(streams.max_pages("latest"), streams.VIEW_MAX_PAGES)
+        self.assertEqual(streams.max_pages("trend"), streams.VIEW_MAX_PAGES)
+        self.assertEqual(
+            streams.max_pages("entity:tag:a,b"),
+            streams.ENTITY_MAX_PAGES,
+        )

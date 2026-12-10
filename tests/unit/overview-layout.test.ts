@@ -4,6 +4,7 @@ import {
   DEFAULT_OVERVIEW,
   moveOverviewEntry,
   overviewDataKeys,
+  overviewTypeEnabled,
   parseOverviewLayout,
 } from "@/config/overview-layout";
 
@@ -89,5 +90,37 @@ describe("overviewDataKeys", () => {
       "localStars",
     ]);
     expect(overviewDataKeys("[]")).toEqual([]);
+  });
+
+  it("asks nothing for a module whose list is switched off", () => {
+    const layout = JSON.stringify([
+      { type: "scene.latest" },
+      { type: "scene.trending" },
+      { type: "performer.recent" },
+    ]);
+    expect(
+      overviewDataKeys(layout, { latestEnabled: false, trendEnabled: false })
+    ).toEqual(["localStars"]);
+    expect(overviewDataKeys(layout, { latestEnabled: false })).toEqual([
+      "trending",
+      "localStars",
+    ]);
+  });
+});
+
+describe("overviewTypeEnabled", () => {
+  it("follows the two list switches, and leaves the rest on", () => {
+    const off = { latestEnabled: false, trendEnabled: false };
+    expect(overviewTypeEnabled("scene.latest", off)).toBe(false);
+    expect(overviewTypeEnabled("scene.trending", off)).toBe(false);
+    for (const type of [
+      "scene.subscribed",
+      "performer.recent",
+      "performer.costars",
+      "performer.trending",
+    ] as const) {
+      expect(overviewTypeEnabled(type, off)).toBe(true);
+    }
+    expect(overviewTypeEnabled("scene.latest", {})).toBe(true);
   });
 });
