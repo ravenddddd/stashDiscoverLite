@@ -2,9 +2,9 @@
  * Plugin startup: the one place that wires the modules together.
  *
  * The order is deliberate: the i18n bridge first (the early UI re-renders on
- * the locale event), then the server store (its load starts before any tab is
- * injected), then the handlers the React surfaces call back through, then the
- * synchronous registrations, then the DOM watchers.
+ * the locale event), then the backend probe (its answer gates the tab and the
+ * entity-page patches), then the handlers the React surfaces call back
+ * through, then the synchronous registrations, then the DOM watchers.
  */
 import { installIntlBridge } from "./lib/i18n";
 import { appUrl, discoverPerformerPath } from "./lib/url";
@@ -43,6 +43,15 @@ import { isMissingPython } from "@/api/plugin-op";
 import { runPluginTask, syncStatus } from "@/api/tasks";
 import { mediaDaemon, syncDaemon } from "@/api/daemon";
 
+/** Sticky-header measurements after the SPA mounts the nav bar. */
+const STICKY_MEASURE_DELAYS = [400, 1200, 3000] as const;
+
+/** Tab injections after the probe answered; the second retries a late mount. */
+const TAB_INJECT_DELAYS = [300, 1000] as const;
+
+/** A rotation can move the nav bar without a resize event following. */
+const ORIENTATION_REMEASURE_MS = 250;
+
 /**
  * Make sure the resident sync worker is running.
  *
@@ -50,7 +59,7 @@ import { mediaDaemon, syncDaemon } from "@/api/daemon";
  * the scheduling and the crawling, so this call must not start any sync — it
  * only asks the host to bring the process up if it is not already there.
  */
-function ensureSyncDaemon(): void {
+function ensureSyncWorker(): void {
   void syncDaemon("ensure").catch(() => {
     /* no store (Python missing): the plugin still works, without background sync */
   });
@@ -85,10 +94,9 @@ export function installPlugin(): void {
   // reader is there looking at the feed. A browse of the library should not
   // start a crawl behind their back; the resident worker still does, when
   // the reader left it on.
-  const ready = syncStatus().then(
+  const backendReady = syncStatus().then(
     (status) => {
-      installBackendUiSafely();
-      setBackendHealth("ok");
+      markBackendOk();
       if (status?.due && isDiscoverPath(window.location.pathname)) {
         void runPluginTask("Sync");
       }
@@ -99,13 +107,14 @@ export function installPlugin(): void {
         setBackendHealth("missing");
         return null;
       }
-      installBackendUiSafely();
-      setBackendHealth("ok");
+      markBackendOk();
       return null;
     }
   );
 
-  function installBackendUiSafely(): void {
+  /** The backend answered: record it, then install what needs it. */
+  function markBackendOk(): void {
+    setBackendHealth("ok");
     try {
       installBackendUi();
     } catch (e) {
@@ -129,7 +138,7 @@ export function installPlugin(): void {
     // The state card in Stash's "edit filters" dialog.
     installEditFilterCard();
     // A page load brings the heartbeat up if the setting asks for it.
-    ensureSyncDaemon();
+    ensureSyncWorker();
     // The media worker has no switch: progress and imports need it alive.
     ensureMediaWorker();
   }
@@ -186,7 +195,11 @@ export function installPlugin(): void {
   // before the first plugin card renders.
   installNativeSettingsCardLink();
 
-  function initPlugin(): void {
+  /**
+   * The DOM is ready: mark the bundle, measure the nav bar, and wait for the
+   * probe before the watchers (a page without Python gets no tab).
+   */
+  function start(): void {
     console.log("[SDL] stashDiscoverLite v" + PLUGIN_VERSION + " loaded");
     // The one marker the E2E smoke test polls: the plugin has no public
     // surface any more, and a data attribute is cheaper to check than a
@@ -195,18 +208,19 @@ export function installPlugin(): void {
     syncStickyEnv();
     // The nav bar is mounted by the SPA and may not be in the DOM on the
     // first pass; measure it again a few beats later.
-    [400, 1200, 3000].forEach((t) => {
-      setTimeout(syncStickyEnv, t);
-    });
+    for (const delay of STICKY_MEASURE_DELAYS) {
+      setTimeout(syncStickyEnv, delay);
+    }
     // The tab watchers and the first injection wait for the probe: a page
     // without Python must not get a tab. The nav measurement above does not
     // depend on the backend and stays synchronous.
-    void ready.then(() => {
+    void backendReady.then(() => {
       if (getBackendHealth() !== "ok") return;
       setupObservers();
       if (isPerformerPath(window.location)) {
-        setTimeout(ensureTabInjected, 300);
-        setTimeout(ensureTabInjected, 1000);
+        for (const delay of TAB_INJECT_DELAYS) {
+          setTimeout(ensureTabInjected, delay);
+        }
       }
     });
     window.addEventListener("resize", () => {
@@ -215,13 +229,13 @@ export function installPlugin(): void {
     // On rotation Stash moves the nav bar from the bottom to the top (or
     // back), and a resize event does not always follow; measure once more.
     window.addEventListener("orientationchange", () => {
-      setTimeout(syncStickyEnv, 250);
+      setTimeout(syncStickyEnv, ORIENTATION_REMEASURE_MS);
     });
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initPlugin);
+    document.addEventListener("DOMContentLoaded", start);
   } else {
-    initPlugin();
+    start();
   }
 }
