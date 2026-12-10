@@ -957,6 +957,46 @@ class StoreTest(unittest.TestCase):
         self.assertNotIn("truncated_count", columns)
         self.assertEqual(tuple(row), (5, 2, 3, 4))
 
+    def test_a_v56_summary_gains_the_group_counters(self):
+        # v57 adds attempted/failed/partial. An older row's only attempt
+        # count is its succeeded groups; it has no recorded failures.
+        self.run_op("decisions.list")
+        conn = self.connect()
+        try:
+            conn.execute("DROP TABLE IF EXISTS sync_summary")
+            conn.execute(
+                "CREATE TABLE sync_summary ("
+                " id INTEGER PRIMARY KEY CHECK (id = 1),"
+                " at INTEGER NOT NULL DEFAULT 0,"
+                " groups_count INTEGER NOT NULL DEFAULT 0,"
+                " pages_count INTEGER NOT NULL DEFAULT 0,"
+                " rows_count INTEGER NOT NULL DEFAULT 0)"
+            )
+            conn.execute(
+                "INSERT INTO sync_summary"
+                "(id, at, groups_count, pages_count, rows_count)"
+                " VALUES(1, 5, 2, 3, 4)"
+            )
+            conn.execute("PRAGMA user_version = 56")
+            conn.commit()
+        finally:
+            conn.close()
+        self.run_op("decisions.list")
+        conn = self.connect()
+        try:
+            summary = (
+                conn.execute(
+                    "SELECT at, groups_count, attempted_count, failed_count,"
+                    " partial_count, pages_count, rows_count"
+                    " FROM sync_summary"
+                ).fetchone()
+            )
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(version, schema.SCHEMA_VERSION)
+        self.assertEqual(tuple(summary), (5, 2, 2, 0, 0, 3, 4))
+
     def test_a_v27_mirror_gains_the_local_id_column(self):
         # v27 shipped its table without `local_id` for a few development
         # builds. Such a database claims to be current (the table is there),
@@ -2502,7 +2542,15 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(result["at"], 5000)
         self.assertEqual(
             result["summary"],
-            {"at": 5000, "groups": 2, "pages": 3, "rows": 4},
+            {
+                "at": 5000,
+                "groups": 2,
+                "attempted": 2,
+                "failed": 0,
+                "partial": 0,
+                "pages": 3,
+                "rows": 4,
+            },
         )
 
     def test_sync_status_falls_back_to_the_oldest_group(self):

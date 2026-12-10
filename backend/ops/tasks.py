@@ -56,7 +56,7 @@ def _groups(subscriptions):
 
 
 def _walk_window(conn, box, endpoint, kind, ids, plugin_dir="", since=None,
-                 on_progress=None):
+                 on_progress=None, counters=None):
     """One subscription group's recent window, newest first.
 
     The date filter (`date > since`) keeps both the released days and the
@@ -67,7 +67,9 @@ def _walk_window(conn, box, endpoint, kind, ids, plugin_dir="", since=None,
     There is no page budget: the walk stops at the window's short page. The
     window itself is `recentDays` wide, so the source decides how many pages
     that is. `on_progress(0..1)` reports this group's own fraction; the caller
-    turns it into the pass's single bar.
+    turns it into the pass's single bar. `counters`, when given, carries the
+    pages requested and rows written so far — the only counts a failed group
+    leaves.
     """
     pages = 0
     upserted = 0
@@ -77,6 +79,10 @@ def _walk_window(conn, box, endpoint, kind, ids, plugin_dir="", since=None,
         page = pages + 1
         if page > 1:
             time.sleep(0.25)
+        # Count the request even when it fails: the summary reports requests.
+        pages = page
+        if counters is not None:
+            counters["pages"] = page
         result = box_service.scene_page(
             box,
             queries.scene_input(
@@ -100,7 +106,8 @@ def _walk_window(conn, box, endpoint, kind, ids, plugin_dir="", since=None,
             "scenes": rows,
         }, plugin_dir)
         upserted += written.get("upserted", 0)
-        pages = page
+        if counters is not None:
+            counters["rows"] = upserted
         if page == 1:
             # The source's count for the window is what the bar divides by;
             # absent, it stays where it is until the next group.
@@ -109,7 +116,7 @@ def _walk_window(conn, box, endpoint, kind, ids, plugin_dir="", since=None,
             on_progress(min(page * PAGE / float(expected), 0.99))
         if len(scenes) < PAGE:
             break
-    return pages, upserted, top
+    return top
 
 
 def _group_hold(conn, key):
@@ -283,6 +290,7 @@ def sync(conn, ctx):
                 continue
         targets.append((key, failure_key, endpoint, kind, ids))
     total = len(targets)
+    partial = 0
     for index, (key, failure_key, endpoint, kind, ids) in enumerate(targets):
         box = boxes[endpoint]
         progress.message("Refreshing {} {}".format(kind, endpoint))
@@ -290,28 +298,32 @@ def sync(conn, ctx):
         def report(fraction, index=index, total=total):
             progress.progress(min((index + fraction) / total, 0.99))
 
+        # The pages and rows this group writes; both the success and failure
+        # branches read them, so a partial group is counted too.
+        written = {"pages": 0, "rows": 0}
+
         # One walk: the source's date filter keeps the released days and the
         # upcoming pre-orders together, so the second pass the old code ran
-        # only reread the same rows. A failed walk writes nothing and leaves
-        # the due clock where it was; a short failure backoff keeps page
-        # opens from retrying it at once.
+        # only reread the same rows. A failed walk may have written earlier
+        # pages — those stay and are counted — and it leaves the due clock
+        # where it was; a short failure backoff keeps page opens from retrying
+        # it at once.
         hold = _group_hold(conn, key)
         try:
             if hold.get("baseline") and hold.get("wm"):
                 # The recent window is filled; from here the group follows
                 # the source's changes, so a quiet day costs one page.
-                group_pages, wm, group_rows, _top, _total = (
-                    stream_ops.delta_pages(
-                        conn,
-                        box,
-                        endpoint,
-                        "entity:" + kind,
-                        ids,
-                        str(hold["wm"]),
-                        cutoff=cutoff,
-                        plugin_dir=ctx.plugin_dir,
-                    )
-                )
+                wm = stream_ops.delta_pages(
+                    conn,
+                    box,
+                    endpoint,
+                    "entity:" + kind,
+                    ids,
+                    str(hold["wm"]),
+                    cutoff=cutoff,
+                    plugin_dir=ctx.plugin_dir,
+                    progress=written,
+                )[1]
                 sync_state.set_value(
                     conn,
                     key,
@@ -320,11 +332,12 @@ def sync(conn, ctx):
                     ),
                 )
             else:
-                group_pages, group_rows, top = _walk_window(
+                top = _walk_window(
                     conn, box, endpoint, kind, ids,
                     ctx.plugin_dir,
                     since=cutoff,
                     on_progress=report,
+                    counters=written,
                 )
                 if top:
                     sync_state.set_value(
@@ -342,10 +355,16 @@ def sync(conn, ctx):
                 "Sync: {} {} failed: {}".format(kind, endpoint, error)
             )
             failed += 1
+            # The group's earlier pages are real writes; count them, and mark
+            # the pass as partial when a failed group contributed rows.
+            pages += written["pages"]
+            upserted += written["rows"]
+            if written["rows"]:
+                partial += 1
             sync_state.mark_failed(conn, failure_key, now)
         else:
-            pages += group_pages
-            upserted += group_rows
+            pages += written["pages"]
+            upserted += written["rows"]
             sync_state.clear_failed(conn, failure_key)
             ran += 1
         # A failed group still counts as visited, so the bar moves on.
@@ -356,10 +375,17 @@ def sync(conn, ctx):
     if ran:
         sync_state.mark(conn, sync_state.LAST_PASS_KEY, now)
         # The same numbers this pass logs, kept for the settings page. A
-        # one-source pass describes that source, not the library, so it does
-        # not replace the site-wide summary.
-        if not only:
-            sync_summary.record(conn, ran, pages, upserted, now)
+        # one-source pass still replaces them: the age above and the counts
+        # must describe one run, even when that run covered one source.
+        sync_summary.record(
+            conn,
+            ran,
+            pages,
+            upserted,
+            failed=failed,
+            partial=partial,
+            now=now,
+        )
     # The planner's statistics follow the bulk write. The per-page `optimize`
     # is sampled and leaves a table it considers small at its old row count —
     # a stale count is what sends the performers aggregation down a

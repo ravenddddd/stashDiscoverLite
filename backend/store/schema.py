@@ -115,6 +115,9 @@ store reads as every other list instead of over a client-side copy.
 v56 records the local scene behind an owned key, so a read can draw the
 library's own cover for an owned row instead of the source's.
 
+v57 counts what a Sync pass attempted, failed and left partial, so the
+settings summary can show a mixed pass instead of only its successful groups.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -124,7 +127,7 @@ import sqlite3
 
 from ..core.urls import redact_source
 
-SCHEMA_VERSION = 56
+SCHEMA_VERSION = 57
 
 _TABLES = (
     "scenes",
@@ -245,6 +248,9 @@ CREATE TABLE IF NOT EXISTS sync_summary (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   at INTEGER NOT NULL DEFAULT 0,
   groups_count INTEGER NOT NULL DEFAULT 0,
+  attempted_count INTEGER NOT NULL DEFAULT 0,
+  failed_count INTEGER NOT NULL DEFAULT 0,
+  partial_count INTEGER NOT NULL DEFAULT 0,
   pages_count INTEGER NOT NULL DEFAULT 0,
   rows_count INTEGER NOT NULL DEFAULT 0
 );
@@ -1247,6 +1253,28 @@ def _migrate_v56(conn):
         )
 
 
+def _migrate_v57(conn):
+    """v57 counts what a Sync pass attempted, failed and left partial.
+
+    A summary written before this version knows only its successful groups;
+    that is the best attempt count it can hold, and it has no failures.
+    """
+    _create(conn)
+    columns = {
+        row[1] for row in conn.execute("PRAGMA table_info(sync_summary)")
+    }
+    for name in ("attempted_count", "failed_count", "partial_count"):
+        if name not in columns:
+            conn.execute(
+                "ALTER TABLE sync_summary"
+                " ADD COLUMN {} INTEGER NOT NULL DEFAULT 0".format(name)
+            )
+    conn.execute(
+        "UPDATE sync_summary SET attempted_count=groups_count"
+        " WHERE attempted_count=0 AND groups_count>0"
+    )
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -1285,6 +1313,7 @@ MIGRATIONS = (
     (54, _migrate_v54),
     (55, _migrate_v55),
     (56, _migrate_v56),
+    (57, _migrate_v57),
 )
 
 

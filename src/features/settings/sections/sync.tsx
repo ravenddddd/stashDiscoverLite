@@ -21,7 +21,7 @@ import { t, unitWord } from "@/lib/i18n";
 import { ageText } from "@/lib/relative-time";
 import { React } from "@/ui/react";
 import { Button } from "@/native/stash";
-import { runPluginTask, syncStatus } from "@/api/tasks";
+import { runPluginTask, syncStatus, type SyncStatus } from "@/api/tasks";
 import { syncDaemon, type DaemonStatus } from "@/api/daemon";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { discoverBridge } from "@/stores/discover-bridge";
@@ -30,15 +30,52 @@ import { NumberInput } from "../fields/number-input";
 import { Switch } from "./controls";
 import { toastSaveFailed } from "../save-failure";
 
+/** The six counters the settings line reads, all present once a row exists. */
+type SummaryCounts = Required<
+  Pick<
+    NonNullable<SyncStatus["summary"]>,
+    "groups" | "attempted" | "failed" | "partial" | "pages" | "rows"
+  >
+>;
+
+const EMPTY_SUMMARY: SummaryCounts = {
+  groups: 0,
+  attempted: 0,
+  failed: 0,
+  partial: 0,
+  pages: 0,
+  rows: 0,
+};
+
+/** The last pass's counts, with the failed and partial groups when there are any. */
+function summaryText(summary: SummaryCounts): string | undefined {
+  if (!summary.attempted) return undefined;
+  let text = t("sdl.settings.sync.lastSync.summary", {
+    succeeded: summary.groups,
+    attempted: summary.attempted,
+    requests: summary.pages,
+    rows: summary.rows,
+  });
+  if (summary.failed) {
+    text +=
+      " · " +
+      t("sdl.settings.sync.lastSync.failed", {
+        failed: summary.failed,
+      });
+    if (summary.partial) {
+      text += t("sdl.settings.sync.lastSync.partial", {
+        partial: summary.partial,
+      });
+    }
+  }
+  return text;
+}
+
 export function SyncSection(): unknown {
   const [cfg, setCfg] = React.useState<Record<string, unknown> | null>(null);
   const [worker, setWorker] = React.useState<DaemonStatus | null>(null);
   const [lastSync, setLastSync] = React.useState<number>(0);
-  const [summary, setSummary] = React.useState<{
-    groups: number;
-    pages: number;
-    rows: number;
-  }>({ groups: 0, pages: 0, rows: 0 });
+  const [summary, setSummary] = React.useState<SummaryCounts>(EMPTY_SUMMARY);
   const [busy, setBusy] = React.useState("");
 
   const load = React.useCallback(() => {
@@ -61,13 +98,16 @@ export function SyncSection(): unknown {
         setLastSync(Number(value?.at ?? 0));
         setSummary({
           groups: Number(value?.summary?.groups ?? 0),
+          attempted: Number(value?.summary?.attempted ?? 0),
+          failed: Number(value?.summary?.failed ?? 0),
+          partial: Number(value?.summary?.partial ?? 0),
           pages: Number(value?.summary?.pages ?? 0),
           rows: Number(value?.summary?.rows ?? 0),
         });
       })
       .catch(() => {
         setLastSync(0);
-        setSummary({ groups: 0, pages: 0, rows: 0 });
+        setSummary(EMPTY_SUMMARY);
       });
   }, []);
 
@@ -168,14 +208,7 @@ export function SyncSection(): unknown {
     >
       <Setting
         heading={t("sdl.settings.sync.lastSync")}
-        sub={
-          summary.groups
-            ? t("sdl.settings.sync.lastSync.summary", {
-                requests: summary.pages,
-                rows: summary.rows,
-              })
-            : undefined
-        }
+        sub={summaryText(summary)}
       >
         <span>{ageText(lastSync ? Date.now() - lastSync : null)}</span>
       </Setting>

@@ -23,6 +23,11 @@ export interface SyncStatus {
   summary?: {
     at?: number;
     groups?: number;
+    /** Groups the pass tried, including the failed ones. */
+    attempted?: number;
+    /** Groups that failed; `partial` is how many of those wrote rows. */
+    failed?: number;
+    partial?: number;
     pages?: number;
     rows?: number;
   };

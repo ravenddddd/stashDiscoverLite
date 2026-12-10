@@ -305,7 +305,7 @@ def _walk_head(conn, box, endpoint, kind, target_ids, budget, pause,
 
 def delta_pages(conn, box, endpoint, kind, target_ids, watermark,
                 cutoff=None, pause=READ_PAUSE, plugin_dir="",
-                bootstrap=False):
+                bootstrap=False, progress=None):
     """Read the changes newer than `watermark`, newest first.
 
     The query is ordered by the source's `updated`, so page one holds the
@@ -324,6 +324,9 @@ def delta_pages(conn, box, endpoint, kind, target_ids, watermark,
     (what a baseline records); `watermark` is the value the caller should
     store — page one's `top` when the round read anything new, otherwise the
     one it was given.
+    `progress`, when given, receives the pages requested and rows written so
+    far, so a failed walk still has counts to add; the bootstrap branch
+    reports its one page too.
     """
     floor = source_time(watermark) if watermark else None
     pages = 0
@@ -333,6 +336,11 @@ def delta_pages(conn, box, endpoint, kind, target_ids, watermark,
     for page in range(1, DELTA_MAX_PAGES + 1):
         if page > 1:
             time.sleep(pause)
+        # The request happens even when the page holds nothing new, and one
+        # that fails was still made: the summary counts requests.
+        pages = page
+        if progress is not None:
+            progress["pages"] = page
         result = box_service.scene_page(
             box,
             queries.scene_input(
@@ -344,9 +352,6 @@ def delta_pages(conn, box, endpoint, kind, target_ids, watermark,
                 sort="UPDATED_AT",
             ),
         )
-        # The request happened even when the page holds nothing new: the
-        # summary counts requests, and a quiet round is one of them.
-        pages = page
         scenes = result.get("scenes") or []
         rows = queries.catalog_rows(result)
         total = int(result.get("count") or 0) or total
@@ -358,6 +363,8 @@ def delta_pages(conn, box, endpoint, kind, target_ids, watermark,
                     conn, {"endpoint": endpoint, "scenes": rows}, plugin_dir
                 )
                 written += len(rows)
+                if progress is not None:
+                    progress["rows"] = written
             break
         if not rows:
             break
@@ -377,6 +384,8 @@ def delta_pages(conn, box, endpoint, kind, target_ids, watermark,
             conn, {"endpoint": endpoint, "scenes": rows}, plugin_dir
         )
         written += len(rows)
+        if progress is not None:
+            progress["rows"] = written
         if len(scenes) < PAGE:
             break
     newest = source_time(top) if top else None

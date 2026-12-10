@@ -51,6 +51,9 @@ beforeEach(() => {
         at: Date.now() - 60_000,
         summary: {
           groups: 2,
+          attempted: 3,
+          failed: 1,
+          partial: 1,
           pages: 3,
           rows: 4,
         },
@@ -312,7 +315,9 @@ describe("renderSettings", () => {
   it("says what the last sync pass refreshed", async () => {
     stubSettings({});
     const content = await renderSettled();
-    expect(content.textContent).toContain("3 requests · 4 scenes");
+    expect(content.textContent).toContain(
+      "2/3 groups · 3 requests · 4 scenes · 1 failed (1 partial)"
+    );
   });
 
   it("turns a zero recent range into the default", async () => {

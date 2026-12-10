@@ -742,7 +742,9 @@
   "sdl.settings.sync.forceSync.working": "実行中…",
   // The last run: when it happened and what it covered.
   "sdl.settings.sync.lastSync": "前回の同期",
-  "sdl.settings.sync.lastSync.summary": "{requests} リクエスト · {rows} 件",
+  "sdl.settings.sync.lastSync.failed": "{failed} 件失敗",
+  "sdl.settings.sync.lastSync.partial": "（{partial} 件が一部のみ）",
+  "sdl.settings.sync.lastSync.summary": "{succeeded}/{attempted} グループ · {requests} リクエスト · {rows} 件",
   // The lookback window the sync and the lists share.
   "sdl.settings.sync.window": "直近の範囲",
   "sdl.settings.sync.window.hint": "この日数以内に公開された作品だけを同期・表示します。",

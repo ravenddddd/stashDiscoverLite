@@ -742,7 +742,9 @@
   "sdl.settings.sync.forceSync.working": "執行中…",
   // The last run: when it happened and what it covered.
   "sdl.settings.sync.lastSync": "上次同步",
-  "sdl.settings.sync.lastSync.summary": "{requests} 次請求 · {rows} 筆記錄",
+  "sdl.settings.sync.lastSync.failed": "{failed} 組失敗",
+  "sdl.settings.sync.lastSync.partial": "（{partial} 組部分寫入）",
+  "sdl.settings.sync.lastSync.summary": "{succeeded}/{attempted} 組 · {requests} 次請求 · {rows} 筆記錄",
   // The lookback window the sync and the lists share.
   "sdl.settings.sync.window": "近期範圍",
   "sdl.settings.sync.window.hint": "只同步與顯示最近這麼多天內發布的內容。",

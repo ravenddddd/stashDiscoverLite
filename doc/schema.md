@@ -112,15 +112,19 @@ group is due; nothing else schedules crawl work.
 
 ```sql
 sync_summary(id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER,
-             groups_count INTEGER, pages_count INTEGER, rows_count INTEGER)
+             groups_count INTEGER, attempted_count INTEGER,
+             failed_count INTEGER, partial_count INTEGER,
+             pages_count INTEGER, rows_count INTEGER)
 ```
 
 One row, replaced by each `Sync` pass that refreshed at least one group — the
 same counts the task logs. v43 dropped `truncated_count`, which counted groups
 cut off by the retired request budget; a database from v30–v42 is rebuilt
-without it. A pass with nothing due leaves the row alone, like the `last`
-clock in `sync_state`; the page reads it beside that clock so "2 hours ago"
-can say what those two hours produced.
+without it. v57 added the group counters: `attempted_count` is the succeeded
+plus the failed groups, and `partial_count` is how many of the failed groups
+had already written pages or rows. A pass with nothing due leaves the row
+alone, like the `last` clock in `sync_state`; the page reads it beside that
+clock so "2 hours ago" can say what those two hours produced.
 
 ### request_results (v42) — one request task's answer
 

@@ -138,12 +138,12 @@ class TaskTest(unittest.TestCase):
         return db.connect(db.db_path(self.dir))
 
     def run_task(self, handler, subscriptions=None, pages=None, config=None,
-                 ctx=None, boxes=None, probe=None, fail=False):
+                 ctx=None, boxes=None, probe=None, fail=False, fail_at=None):
         pages = pages if pages is not None else []
 
         def fake_page(_box, query, timeout=None):
             self.calls.append(dict(query))
-            if fail:
+            if fail or (fail_at is not None and len(self.calls) == fail_at):
                 raise RuntimeError("source down")
             index = int(query.get("page") or 1) - 1
             if index < len(pages):
@@ -340,6 +340,10 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(result["groups"], 1)
         conn = self.connect()
         try:
+            from backend.store import sync_summary
+
+            summary = sync_summary.read(conn)
+            last = sync_state.get(conn, "last")
             walked = {
                 row[0]
                 for row in conn.execute("SELECT DISTINCT endpoint FROM scenes")
@@ -347,6 +351,12 @@ class TaskTest(unittest.TestCase):
         finally:
             conn.close()
         self.assertEqual(walked, {ENDPOINT})
+        # The age and the counts describe the same pass, even a one-source one.
+        self.assertGreater(last, 0)
+        self.assertEqual(summary["groups"], 1)
+        self.assertEqual(summary["attempted"], 1)
+        self.assertGreater(summary["pages"], 0)
+        self.assertGreater(summary["rows"], 0)
 
     def test_a_source_refresh_keeps_the_other_sources_clocks(self):
         conn = self.connect()
@@ -815,6 +825,67 @@ class TaskTest(unittest.TestCase):
         try:
             self.assertEqual(sync_state.get(conn, "last"), ran)
             self.assertEqual(sync_summary.read(conn), summary)
+        finally:
+            conn.close()
+
+    def test_a_failed_group_still_counts_its_written_pages(self):
+        from backend.store import sync_summary
+
+        full = page(*["s{:03d}".format(index) for index in range(100)])
+        short = page("tail")
+        subscriptions = [
+            {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"},
+            {"entity_type": "studio", "endpoint": ENDPOINT, "stash_id": "st1"},
+        ]
+        # The performer group writes page one, then fails on page two; the
+        # studio group succeeds. The pass counts both, and marks the failure.
+        self.run_task(
+            tasks.sync,
+            subscriptions=subscriptions,
+            pages=[full, short],
+            fail_at=2,
+        )
+        conn = self.connect()
+        try:
+            summary = sync_summary.read(conn)
+        finally:
+            conn.close()
+        self.assertEqual(summary["attempted"], 2)
+        self.assertEqual(summary["groups"], 1)
+        self.assertEqual(summary["failed"], 1)
+        self.assertEqual(summary["partial"], 1)
+        self.assertEqual(summary["pages"], 4)
+        self.assertEqual(summary["rows"], 201)
+
+    def test_an_all_failed_pass_keeps_the_previous_summary(self):
+        from backend.store import sync_summary
+
+        subscriptions = [
+            {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"}
+        ]
+        self.run_task(
+            tasks.sync, subscriptions=subscriptions, pages=[page("s1")]
+        )
+        conn = self.connect()
+        try:
+            before = sync_summary.read(conn)
+            last = sync_state.get(conn, "last")
+        finally:
+            conn.close()
+
+        self.run_task(
+            tasks.sync,
+            subscriptions=subscriptions,
+            pages=[],
+            fail=True,
+            ctx=FakeContext(
+                self.stash, {"scope": self.scope}, {"force": True}
+            ),
+        )
+        conn = self.connect()
+        try:
+            self.assertEqual(sync_summary.read(conn), before)
+            self.assertEqual(sync_state.get(conn, "last"), last)
         finally:
             conn.close()
 
