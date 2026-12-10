@@ -334,6 +334,10 @@
 
 .sdl-dialog-acts .btn { justify-content: center; }
 
+/* The wide row pushes the rest away from the refresh; in the grid every cell
+   is equal, and that auto margin would keep this one at content width. */
+.sdl-dialog-acts .sdl-refresh-btn { margin-right: 0; }
+
 .sdl-scene-dialog .modal-dialog { margin: 0; max-width: 100%; }
 }
 
