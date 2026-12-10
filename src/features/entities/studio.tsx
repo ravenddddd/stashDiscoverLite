@@ -28,14 +28,12 @@ import { ImportEntityButton } from "./import-entity";
 import {
   DiscoverExtra,
   DiscoverStatus,
+  entityTabOf,
   EntityWorksTabs,
   entitySourceSwitch,
-  stashIdsOn,
-  subscriptionSince,
   useEntityEndpoint,
+  useEntityPageReads,
   useEntityProfile,
-  useEntityDiscover,
-  useEntityWorks,
   usePanelFilters,
 } from "./panel";
 
@@ -151,59 +149,23 @@ export function StudioFilterView(): unknown {
 
   const entityState = useEntityState("studio", localId);
   const filters = usePanelFilters();
-  const activeTab =
-    pageState.studioTab === "recent"
-      ? "recent"
-      : pageState.studioTab === "discover"
-        ? "discover"
-        : "scenes";
+  const activeTab = entityTabOf(pageState.studioTab, [
+    "recent",
+    "scenes",
+    "discover",
+  ]);
   // The recent tab is the subscription window's read, not a slice of the
-  // works list: same entity, same filters, one `since` apart.
-  const since = subscriptionSince();
-  // A local studio may carry several source links (a merge in Stash); its
-  // list is their union, as on the injected tab.
-  const worksStashIds = stashIdsOn(profile?.stashIds, endpoint);
-  const worksState = useEntityWorks({
+  // works list: same entity, same filters, one `since` apart. A local studio
+  // may carry several source links (a merge in Stash); its list is their
+  // union, as on the injected tab.
+  const reads = useEntityPageReads({
+    kind: "studio",
     endpoint,
-    entity: "studio",
     target: wantedId ?? "",
-    stashIds: worksStashIds,
-    includeUpcoming: filters.includeUpcoming,
-    sceneState: filters.sceneState,
-    includeOwned: filters.includeOwned,
-    ready: filters.ready,
-    active: activeTab === "scenes",
+    links: profile?.stashIds,
+    tab: activeTab,
+    filters,
   });
-  const recentState = useEntityWorks({
-    endpoint,
-    entity: "studio",
-    target: wantedId ?? "",
-    stashIds: worksStashIds,
-    includeUpcoming: filters.includeUpcoming,
-    sceneState: filters.sceneState,
-    includeOwned: filters.includeOwned,
-    ready: filters.ready,
-    active: activeTab === "recent",
-    since: since,
-  });
-  // The discover tab: the same lists walked on the source, the way the
-  // injected tab reads them.
-  const discoverState = useEntityDiscover({
-    endpoint,
-    entity: "studio",
-    target: wantedId ?? "",
-    stashIds: worksStashIds,
-    includeUpcoming: filters.includeUpcoming,
-    sceneState: filters.sceneState,
-    includeOwned: filters.includeOwned,
-    ready: filters.ready,
-    active: activeTab === "discover",
-  });
-  const discoverTarget = {
-    endpoint,
-    entityType: "studio" as const,
-    stashIds: worksStashIds,
-  };
   // Neither the library nor the source has this studio: nothing to open.
   React.useEffect(() => {
     if (missing) pageActions().entityNotFound?.("studio");
@@ -257,13 +219,13 @@ export function StudioFilterView(): unknown {
             if (key) pageActions().switchStudioTab?.(key);
           }}
           recentLabel={t("sdl.entities.tab.recent")}
-          works={worksState}
-          recent={recentState}
-          discover={discoverState}
+          works={reads.works}
+          recent={reads.recent}
+          discover={reads.discover}
           discoverExtra={
-            <DiscoverExtra target={discoverTarget} read={discoverState} />
+            <DiscoverExtra target={reads.discoverTarget} read={reads.discover} />
           }
-          discoverStatus={<DiscoverStatus read={discoverState} />}
+          discoverStatus={<DiscoverStatus read={reads.discover} />}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch(

@@ -28,14 +28,12 @@ import { ImportEntityButton } from "./import-entity";
 import {
   DiscoverExtra,
   DiscoverStatus,
+  entityTabOf,
   EntityWorksTabs,
   entitySourceSwitch,
-  stashIdsOn,
-  subscriptionSince,
   useEntityEndpoint,
+  useEntityPageReads,
   useEntityProfile,
-  useEntityDiscover,
-  useEntityWorks,
   usePanelFilters,
 } from "./panel";
 
@@ -125,59 +123,23 @@ export function TagFilterView(): unknown {
 
   const entityState = useEntityState("tag", localId);
   const filters = usePanelFilters();
-  const activeTab =
-    pageState.tagTab === "recent"
-      ? "recent"
-      : pageState.tagTab === "discover"
-        ? "discover"
-        : "scenes";
+  const activeTab = entityTabOf(pageState.tagTab, [
+    "recent",
+    "scenes",
+    "discover",
+  ]);
   // The recent tab is the subscription window's read, not a slice of the
-  // works list: same entity, same filters, one `since` apart.
-  const since = subscriptionSince();
-  // A local tag may be linked to more than one source tag (a merge in
-  // Stash); its list is all of them, the same union the injected tab shows.
-  const worksStashIds = stashIdsOn(profile?.stashIds, endpoint);
-  const worksState = useEntityWorks({
+  // works list: same entity, same filters, one `since` apart. A local tag may
+  // be linked to more than one source tag (a merge in Stash); its list is all
+  // of them, the same union the injected tab shows.
+  const reads = useEntityPageReads({
+    kind: "tag",
     endpoint,
-    entity: "tag",
     target: wantedId ?? "",
-    stashIds: worksStashIds,
-    includeUpcoming: filters.includeUpcoming,
-    sceneState: filters.sceneState,
-    includeOwned: filters.includeOwned,
-    ready: filters.ready,
-    active: activeTab === "scenes",
+    links: profile?.stashIds,
+    tab: activeTab,
+    filters,
   });
-  const recentState = useEntityWorks({
-    endpoint,
-    entity: "tag",
-    target: wantedId ?? "",
-    stashIds: worksStashIds,
-    includeUpcoming: filters.includeUpcoming,
-    sceneState: filters.sceneState,
-    includeOwned: filters.includeOwned,
-    ready: filters.ready,
-    active: activeTab === "recent",
-    since: since,
-  });
-  // The discover tab: the same lists walked on the source, the way the
-  // injected tab reads them.
-  const discoverState = useEntityDiscover({
-    endpoint,
-    entity: "tag",
-    target: wantedId ?? "",
-    stashIds: worksStashIds,
-    includeUpcoming: filters.includeUpcoming,
-    sceneState: filters.sceneState,
-    includeOwned: filters.includeOwned,
-    ready: filters.ready,
-    active: activeTab === "discover",
-  });
-  const discoverTarget = {
-    endpoint,
-    entityType: "tag" as const,
-    stashIds: worksStashIds,
-  };
   // Neither the library nor the source has this tag: nothing to open.
   React.useEffect(() => {
     if (missing) pageActions().entityNotFound?.("tag");
@@ -231,13 +193,13 @@ export function TagFilterView(): unknown {
             if (key) pageActions().switchTagTab?.(key);
           }}
           recentLabel={t("sdl.entities.tab.recent")}
-          works={worksState}
-          recent={recentState}
-          discover={discoverState}
+          works={reads.works}
+          recent={reads.recent}
+          discover={reads.discover}
           discoverExtra={
-            <DiscoverExtra target={discoverTarget} read={discoverState} />
+            <DiscoverExtra target={reads.discoverTarget} read={reads.discover} />
           }
-          discoverStatus={<DiscoverStatus read={discoverState} />}
+          discoverStatus={<DiscoverStatus read={reads.discover} />}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch("tag", profile?.stashIds, endpoint)}

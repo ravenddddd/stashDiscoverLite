@@ -132,13 +132,15 @@ export function subscriptionSince(): string | null | undefined {
  * and the setting (config/list-preferences). The seed
  * runs here, once the settings are in, so the address carries them too.
  */
-export function usePanelFilters(): {
+export interface PanelFilters {
   includeUpcoming: boolean;
   /** Null means the list applies no state filter. */
   sceneState: SceneStateFilter | null;
   includeOwned: boolean;
   ready: boolean;
-} {
+}
+
+export function usePanelFilters(): PanelFilters {
   const [settings, setSettings] = React.useState<Record<
     string,
     unknown
@@ -186,7 +188,7 @@ export function usePanelFilters(): {
 }
 
 /** One page of an entity's works, read on the store and re-read per page. */
-interface EntityWorksRead {
+export interface EntityWorksRead {
   /** The page the read answered; null while the first one runs. */
   page: EntityWorksPage | null;
   /** Why the read failed, in words; null otherwise. */
@@ -221,12 +223,15 @@ function useCatalogRevision(): number {
   return revision;
 }
 
+/** One link between a local record and a source's id. */
+export interface StashIdLink {
+  endpoint?: string | null;
+  stash_id?: string | null;
+}
+
 /** The box ids one local record carries on this source, deduplicated. */
 export function stashIdsOn(
-  links:
-    | ReadonlyArray<{ endpoint?: string | null; stash_id?: string | null }>
-    | null
-    | undefined,
+  links: ReadonlyArray<StashIdLink> | null | undefined,
   endpoint: string
 ): string[] {
   const wanted = endpoint.trim().toLowerCase();
@@ -279,6 +284,11 @@ export function useEntityWorks(input: {
   since?: string | null;
   /** Walk the source (the discover tab) instead of reading the store. */
   stream?: boolean;
+  /**
+   * Whether this page has the read at all. A performer page keeps an idle
+   * co-star read so the page's hooks stay unconditional; it never fires.
+   */
+  enabled?: boolean;
 }): EntityWorksRead {
   const {
     endpoint,
@@ -300,6 +310,7 @@ export function useEntityWorks(input: {
   const coStarred = input.coStarred === true;
   const stream = input.stream === true;
   const active = input.active !== false;
+  const enabled = input.enabled !== false;
   const since = input.since ?? undefined;
   const revision = useCatalogRevision();
   const perPage = pageSize();
@@ -329,7 +340,7 @@ export function useEntityWorks(input: {
   ].join("|");
   // The read's inputs as they are now; the hook's host reads this ref at call
   // time, so the machine is created once per hook rather than per render.
-  const inputs = React.useRef({
+  const current = {
     endpoint,
     entity,
     target,
@@ -345,36 +356,21 @@ export function useEntityWorks(input: {
     includeUpcoming,
     sceneState,
     active,
-    ready,
-    stream,
-    key,
-  });
-  inputs.current = {
-    endpoint,
-    entity,
-    target,
-    stashKey,
-    coStarred,
-    since,
-    perPage,
-    sort,
-    direction,
-    seed,
-    query,
-    includeOwned,
-    includeUpcoming,
-    sceneState,
-    active,
+    enabled,
     ready,
     stream,
     key,
   };
+  const inputs = React.useRef(current);
+  inputs.current = current;
 
   const { page, error, loading, goTo, list, refreshing, refreshFailed } =
     useSceneWindow<EntityWorksPage>({
       ready: () => {
         const c = inputs.current;
-        return c.ready && Boolean(c.endpoint) && Boolean(c.target);
+        return (
+          c.ready && c.enabled && Boolean(c.endpoint) && Boolean(c.target)
+        );
       },
       signature: () => inputs.current.key,
       requestedPage: () =>
@@ -453,6 +449,102 @@ export function useEntityDiscover(
   input: Omit<Parameters<typeof useEntityWorks>[0], "stream">
 ): EntityWorksRead {
   return useEntityWorks({ ...input, stream: true });
+}
+
+/** The tabs an entity page can show. */
+export type EntityTab = "recent" | "scenes" | "discover" | "costars";
+
+/**
+ * The tab the address names, or the works tab.
+ *
+ * `tabs` is what the kind has: a performer's address may say `costars`, a
+ * studio's or a tag's may not.
+ */
+export function entityTabOf(
+  value: unknown,
+  tabs: readonly EntityTab[] = ["recent", "scenes", "discover", "costars"]
+): EntityTab {
+  const tab = String(value ?? "");
+  return (tabs as readonly string[]).includes(tab)
+    ? (tab as EntityTab)
+    : "scenes";
+}
+
+/** The reads one entity page's tabs share. */
+export interface EntityPageReads {
+  /** Every box id the entity is known by on this source. */
+  stashIds: string[];
+  works: EntityWorksRead;
+  recent: EntityWorksRead;
+  discover: EntityWorksRead;
+  /** Where the discover tab's scan menu acts. */
+  discoverTarget: ScanTarget;
+  /** The performer's co-starred tab; absent when the kind has no one. */
+  coStars?: EntityWorksRead;
+}
+
+/**
+ * The reads behind an entity page's tabs, built in one place.
+ *
+ * The three pages differ in their header and profile lookup; the reads below
+ * them ask the same questions of the same entity, so no page can forget the
+ * `since`, the id union or the discover tab's target. The co-star read is
+ * built on every page because hooks are unconditional; `enabled` keeps it
+ * idle where the kind has no such tab.
+ */
+export function useEntityPageReads(input: {
+  kind: EntityKind;
+  endpoint: string;
+  /** The entity's id on that source; empty when the address names none. */
+  target: string;
+  /** The local record's source links (the list is their union here). */
+  links?: ReadonlyArray<StashIdLink> | null;
+  /** The tab on screen; only it follows the pager. */
+  tab: EntityTab;
+  filters: PanelFilters;
+  /** The performer's co-stars tab. */
+  coStars?: boolean;
+}): EntityPageReads {
+  const since = subscriptionSince();
+  const stashIds = stashIdsOn(input.links, input.endpoint);
+  const base = {
+    endpoint: input.endpoint,
+    entity: input.kind,
+    target: input.target,
+    stashIds,
+    includeUpcoming: input.filters.includeUpcoming,
+    sceneState: input.filters.sceneState,
+    includeOwned: input.filters.includeOwned,
+    ready: input.filters.ready,
+  };
+  const works = useEntityWorks({ ...base, active: input.tab === "scenes" });
+  const recent = useEntityWorks({
+    ...base,
+    active: input.tab === "recent",
+    since,
+  });
+  const discover = useEntityDiscover({
+    ...base,
+    active: input.tab === "discover",
+  });
+  const coStars = useEntityWorks({
+    ...base,
+    active: input.tab === "costars",
+    coStarred: true,
+    enabled: input.coStars === true,
+  });
+  return {
+    stashIds,
+    works,
+    recent,
+    discover,
+    discoverTarget: {
+      endpoint: input.endpoint,
+      entityType: input.kind,
+      stashIds,
+    },
+    coStars: input.coStars === true ? coStars : undefined,
+  };
 }
 
 /** The discover tab's scan menu: new releases now, or the whole filmography. */

@@ -26,16 +26,14 @@ import { IgnoredNotice } from "@/features/entity/state/notice";
 import { EntityActions } from "@/features/entity/links";
 import { ImportEntityButton } from "./import-entity";
 import {
-  EntityWorksTabs,
-  entitySourceSwitch,
-  stashIdsOn,
-  subscriptionSince,
   DiscoverExtra,
   DiscoverStatus,
-  useEntityDiscover,
+  entityTabOf,
+  EntityWorksTabs,
+  entitySourceSwitch,
   useEntityEndpoint,
+  useEntityPageReads,
   useEntityProfile,
-  useEntityWorks,
   usePanelFilters,
 } from "./panel";
 import type { StashID } from "@/native/components/Shared/StashIdPill";
@@ -256,79 +254,24 @@ export function PerformerFilterView(): unknown {
     if (missing) pageActions().entityNotFound?.("performer");
   }, [missing]);
 
-  // The list is the performer's works as this plugin already knows them; see
-  // `useEntityWorks`.
+  // The performer's id on this source: the address's, or the card's.
   const stashId = performerStashId;
   // The state lives on the local record, so a source-only performer has none.
   const entityState = useEntityState("performer", localId ?? null);
   const filters = usePanelFilters();
-  const activeTab =
-    pageState.performerTab === "recent"
-      ? "recent"
-      : pageState.performerTab === "discover"
-        ? "discover"
-        : pageState.performerTab === "costars"
-          ? "costars"
-          : "scenes";
+  const activeTab = entityTabOf(pageState.performerTab);
   // The recent tab is the subscription window's read, not a slice of the
-  // works list: same performer, same filters, one `since` apart.
-  const since = subscriptionSince();
-  // A local performer may be linked to more than one source id; the list is
-  // their union, the way the injected tab already reads it.
-  const worksStashIds = stashIdsOn(detail?.stashIds, endpoint);
-  const worksState = useEntityWorks({
+  // works list: same performer, same filters, one `since` apart. A local
+  // performer may be linked to more than one source id; the lists are their
+  // union, the way the injected tab already reads it.
+  const reads = useEntityPageReads({
+    kind: "performer",
     endpoint,
-    entity: "performer",
     target: stashId,
-    stashIds: worksStashIds,
-    includeUpcoming: filters.includeUpcoming,
-    sceneState: filters.sceneState,
-    includeOwned: filters.includeOwned,
-    ready: filters.ready,
-    active: activeTab === "scenes",
-  });
-  const recentState = useEntityWorks({
-    endpoint,
-    entity: "performer",
-    target: stashId,
-    stashIds: worksStashIds,
-    includeUpcoming: filters.includeUpcoming,
-    sceneState: filters.sceneState,
-    includeOwned: filters.includeOwned,
-    ready: filters.ready,
-    active: activeTab === "recent",
-    since: since,
-  });
-  // The discover tab: the same lists walked on the source, so a scene the
-  // library lacks can be fetched rather than only read from the catalog.
-  const discoverState = useEntityDiscover({
-    endpoint,
-    entity: "performer",
-    target: stashId,
-    stashIds: worksStashIds,
-    includeUpcoming: filters.includeUpcoming,
-    sceneState: filters.sceneState,
-    includeOwned: filters.includeOwned,
-    ready: filters.ready,
-    active: activeTab === "discover",
-  });
-  const discoverTarget = {
-    endpoint,
-    entityType: "performer" as const,
-    stashIds: worksStashIds,
-  };
-  // The co-starred tab: this performer's missing scenes that a followed
-  // performer also appears in, the same set the co list counts.
-  const coStarsState = useEntityWorks({
-    endpoint,
-    entity: "performer",
-    target: stashId,
-    includeUpcoming: filters.includeUpcoming,
-    sceneState: filters.sceneState,
-    includeOwned: filters.includeOwned,
-    ready: filters.ready,
-    active: activeTab === "costars",
-    coStarred: true,
+    links: detail?.stashIds,
+    tab: activeTab,
+    filters,
+    coStars: true,
   });
   // An address with neither an id nor a group names no performer; the page
   // sends such an address to its root before this view renders.
@@ -427,14 +370,14 @@ export function PerformerFilterView(): unknown {
             if (key) pageActions().switchPerfTab?.(key);
           }}
           recentLabel={t("sdl.entities.tab.recent")}
-          works={worksState}
-          recent={recentState}
-          discover={discoverState}
+          works={reads.works}
+          recent={reads.recent}
+          discover={reads.discover}
           discoverExtra={
-            <DiscoverExtra target={discoverTarget} read={discoverState} />
+            <DiscoverExtra target={reads.discoverTarget} read={reads.discover} />
           }
-          discoverStatus={<DiscoverStatus read={discoverState} />}
-          coStars={coStarsState}
+          discoverStatus={<DiscoverStatus read={reads.discover} />}
+          coStars={reads.coStars}
           includeUpcoming={filters.includeUpcoming}
           sceneState={filters.sceneState}
           sourceSwitch={entitySourceSwitch(
