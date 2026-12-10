@@ -77,6 +77,12 @@ def _view_pages(kind, cfg):
     return streams.rows_to_pages(settings_service.int_setting(cfg, key))
 
 
+def _served_pages(state, cap_pages, quick):
+    """The stored pages a read serves: all of them for a quick paint."""
+    pages = int((state or {}).get("pages") or 0)
+    return pages if quick else min(pages, cap_pages)
+
+
 def _trim_over_cap(conn, endpoint, key, kind, cap_pages):
     """Shrink a view list whose stored pages exceed its row setting.
 
@@ -641,8 +647,12 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     decision_view = bool(states) and "normal" not in states
     covered = False
     # A lower ceiling has to reach pages already stored: reset the list (and
-    # its clock) so the read below re-walks from the head at the new depth.
-    _trim_over_cap(conn, endpoint, key, kind, cap_pages)
+    # its clock) so the source-backed read below re-walks from the head at the
+    # new depth. A quick or cache-only read never mutates the stream — it is
+    # the provisional paint (or a local-only answer) and its numbers are the
+    # stored rows, clamped to the ceiling it serves but not reset.
+    if not quick and not cached_only and not decision_view:
+        _trim_over_cap(conn, endpoint, key, kind, cap_pages)
     # A criterion is a local filter over stored rows: the source fills a page
     # without knowing about it, so asking for one asks for a cache-only read.
     # The window, the state and the cache scope are the list's own and do not.
@@ -901,11 +911,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
                 # ceiling is the row setting, so a stored page above it is
                 # never answered.
                 "newest_rows": (
-                    min(
-                        int((state or {}).get("pages") or 0),
-                        cap_pages,
-                    )
-                    * PAGE
+                    _served_pages(state, cap_pages, quick) * PAGE
                     if kind == "latest"
                     else None
                 ),
@@ -920,11 +926,11 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # count says nothing once new releases push the old pages down. The page
     # based test stays where it belongs, in the walk's own refill check.
     rows = None
-    # A view list never counts (or serves) pages past its ceiling, even when
-    # rows stored above it are still on disk from a larger setting.
-    pages_held = int(state.get("pages") or 0)
-    if not kind.startswith("entity:"):
-        pages_held = min(pages_held, cap_pages)
+    # The ceiling the list serves: a view list never answers pages past the
+    # row setting (a leftover page from a larger setting included). A quick
+    # paint serves what is stored — the corrected read that follows applies
+    # the setting and its numbers replace these.
+    pages_held = _served_pages(state, cap_pages, quick)
     total_known = int(state.get("total") or 0)
     complete = total_known > 0 and pages_held * PAGE >= total_known
     if kind.startswith("entity:"):

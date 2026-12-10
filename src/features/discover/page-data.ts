@@ -352,6 +352,7 @@ export function loadDataset(
 
 /** Move a list to another page; a click during a read is queued by the machine. */
 export function turnDataset(key: string, page: number): Promise<void> {
+  if (!datasetEnabled(key)) return Promise.resolve();
   return listFor(key)
     .turnTo(page)
     .then(() => undefined);
@@ -359,6 +360,7 @@ export function turnDataset(key: string, page: number): Promise<void> {
 
 /** The list changed: page 1, its address, and a fresh read. */
 export function restartDataset(key: string): Promise<void> {
+  if (!datasetEnabled(key)) return Promise.resolve();
   return listFor(key)
     .restart()
     .then(() => undefined);

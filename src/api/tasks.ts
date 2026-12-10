@@ -17,6 +17,8 @@ export interface SyncStatus {
   at: number;
   age_ms: number | null;
   keys: string[];
+  /** Groups that have failed at least once (their `failed:` clocks). */
+  failed_keys?: string[];
   /** The stored summary of the last pass. */
   summary?: {
     at?: number;

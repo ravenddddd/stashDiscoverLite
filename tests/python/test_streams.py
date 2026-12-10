@@ -530,6 +530,59 @@ class StreamTest(unittest.TestCase):
         conn.close()
         self.assertEqual(int(after["pages"]), 1)
 
+    def test_a_quick_read_leaves_a_raised_stored_list_alone(self):
+        # A quick paint uses the registry's default ceiling for its numbers;
+        # it must not read that as "the setting was lowered" and reset the
+        # list it is only supposed to paint.
+        source = FakeSource(total=950)
+        raised = ConfigStash({"latestRows": 500})
+        payload = {"endpoint": ENDPOINT, "stream": "latest", "limit": 100}
+        self.run_op(dict(payload), source, stash=raised)
+        self.run_op(dict(payload, offset=400), source, stash=raised)
+        from backend.store import streams
+
+        conn = db.connect(db.db_path(self.dir))
+        before = streams.get(conn, ENDPOINT, "latest")
+        conn.close()
+        self.assertEqual(int(before["pages"]), 5)
+
+        result = self.run_op(dict(payload, quick=True), source, stash=raised)
+
+        self.assertEqual(len(result["scenes"]), 100)
+        conn = db.connect(db.db_path(self.dir))
+        after = streams.get(conn, ENDPOINT, "latest")
+        conn.close()
+        self.assertEqual(int(after["pages"]), 5)
+        self.assertEqual(int(after["fetched_at"]), int(before["fetched_at"]))
+
+    def test_a_cache_only_read_after_lowering_serves_the_ceiling(self):
+        # A cache-only read cannot re-walk the source, so it must shrink the
+        # answer without resetting the stream: the next source read does that.
+        source = FakeSource(total=950)
+        raised = ConfigStash({"latestRows": 300})
+        payload = {"endpoint": ENDPOINT, "stream": "latest", "limit": 100}
+        self.run_op(dict(payload), source, stash=raised)
+        self.run_op(dict(payload, offset=200), source, stash=raised)
+        from backend.store import streams
+
+        result = self.run_op(
+            dict(
+                payload,
+                criteria={
+                    "cache": {"value": ["cached"], "modifier": "INCLUDES"}
+                },
+            ),
+            source,
+            stash=ConfigStash({"latestRows": 100}),
+        )
+
+        self.assertEqual(len(result["scenes"]), 100)
+        self.assertEqual(result["window"]["reach"], 100)
+        conn = db.connect(db.db_path(self.dir))
+        after = streams.get(conn, ENDPOINT, "latest")
+        conn.close()
+        self.assertEqual(int(after["pages"]), 3)
+
     def test_include_upcoming_returns_the_future_rows(self):
         dates = {index: "2999-01-01" for index in range(250)}
         source = FakeSource(dates=dates)

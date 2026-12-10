@@ -212,6 +212,14 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
             "SELECT key FROM sync_state WHERE key LIKE 'recent:%' ORDER BY key"
         )
     ]
+    # Groups that have only ever failed keep a `failed:` clock and no
+    # `recent:` one: the refresh menu must still see them as subscribed.
+    failed_keys = [
+        row[0]
+        for row in conn.execute(
+            "SELECT key FROM sync_state WHERE key LIKE 'failed:%' ORDER BY key"
+        )
+    ]
     now = db.now_ms()
     oldest = None
     due = False
@@ -245,6 +253,7 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
         "at": at,
         "age_ms": None if not at else now - at,
         "keys": keys,
+        "failed_keys": failed_keys,
         "summary": sync_summary.read(conn),
     }
 

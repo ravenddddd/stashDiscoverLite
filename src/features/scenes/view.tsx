@@ -240,18 +240,15 @@ function SceneFeedList(props: { view: string }): unknown {
   // head was read at the last pass, which the status op reports. Re-read on
   // every answer, so a manual refresh's new time lands with its rows.
   const [lastSyncAt, setLastSyncAt] = React.useState(0);
+  const readSyncClock = React.useCallback(() => {
+    syncStatus()
+      .then((status) => setLastSyncAt(Number(status?.at ?? 0)))
+      .catch(() => undefined);
+  }, []);
   React.useEffect(() => {
     if (props.view !== "subscribed") return;
-    let live = true;
-    syncStatus()
-      .then((status) => {
-        if (live) setLastSyncAt(Number(status?.at ?? 0));
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [props.view, data]);
+    readSyncClock();
+  }, [props.view, readSyncClock]);
   const noteSource =
     props.view === "subscribed" ? { confirmedAt: lastSyncAt } : (data ?? {});
   const streamNote =
@@ -308,7 +305,10 @@ function SceneFeedList(props: { view: string }): unknown {
             // without a source there is nothing to name.
             extra={
               props.view === "subscribed" && effectiveEndpoint ? (
-                <RefreshMenu endpoint={effectiveEndpoint} />
+                <RefreshMenu
+                  endpoint={effectiveEndpoint}
+                  onSynced={readSyncClock}
+                />
               ) : undefined
             }
           />

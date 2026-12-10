@@ -152,16 +152,20 @@ def sync(conn, ctx):
     config = ctx.stash.config() if ctx.stash is not None else {}
     scrapers.set_config(config)
     subscriptions = subscriptions_service.subscribed(ctx.stash)
-    groups = _groups(subscriptions)
-    # One source's pass ("refresh this source's subscriptions"): drop the
-    # other sources' groups before anything is counted or walked.
+    # Every group, and the ones this pass walks. A one-source pass ("refresh
+    # this source's subscriptions") must not treat the other sources as gone:
+    # their clocks are pruned last, and only against the full map.
+    all_groups = _groups(subscriptions)
     only = _endpoint_arg(ctx)
-    if only:
-        groups = {
+    groups = (
+        {
             (endpoint, kind): ids
-            for (endpoint, kind), ids in groups.items()
+            for (endpoint, kind), ids in all_groups.items()
             if endpoint == only
         }
+        if only
+        else all_groups
+    )
     if not subscriptions:
         log.info("Sync: nothing subscribed")
         progress.message("No subscribed performers, studios or tags")
@@ -186,9 +190,18 @@ def sync(conn, ctx):
         for (endpoint, kind), ids in groups.items()
         if endpoint in usable
     }
+    reachable_all = {
+        (endpoint, kind): ids
+        for (endpoint, kind), ids in all_groups.items()
+        if endpoint in usable
+    }
     if not reachable:
         log.info("Sync: no enabled source for the subscribed links")
         progress.message("No enabled source matches the subscribed links")
+        if only:
+            # One source asked and has nothing to walk: the other sources'
+            # clocks and the pass clock are not this call's to touch.
+            return {"pages": 0, "upserted": 0, "groups": 0, "failed": 0}
         sync_state.prune(conn, [])
         sync_state.mark(conn, LAST_PASS_KEY, db.now_ms())
         return {"pages": 0, "upserted": 0, "groups": 0, "failed": 0}
@@ -224,7 +237,7 @@ def sync(conn, ctx):
         conn,
         [
             "recent:{}:{}".format(endpoint, kind)
-            for (endpoint, kind) in reachable
+            for (endpoint, kind) in reachable_all
         ],
     )
     now = db.now_ms()
@@ -325,8 +338,11 @@ def sync(conn, ctx):
     # something, not the oldest group underneath it.
     if ran:
         sync_state.mark(conn, LAST_PASS_KEY, now)
-        # The same numbers this pass logs, kept for the settings page.
-        sync_summary.record(conn, ran, pages, upserted, now)
+        # The same numbers this pass logs, kept for the settings page. A
+        # one-source pass describes that source, not the library, so it does
+        # not replace the site-wide summary.
+        if not only:
+            sync_summary.record(conn, ran, pages, upserted, now)
     # The planner's statistics follow the bulk write. The per-page `optimize`
     # is sampled and leaves a table it considers small at its old row count —
     # a stale count is what sends the performers aggregation down a

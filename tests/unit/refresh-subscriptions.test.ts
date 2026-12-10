@@ -27,8 +27,15 @@ import { refreshSubscriptions } from "@/features/scenes/sync-source";
 
 const ENDPOINT = "https://a.test/graphql";
 
-function status(keys: string[]): unknown {
-  return { due: false, at: 0, age_ms: null, keys, summary: {} };
+function status(keys: string[], failedKeys: string[] = []): unknown {
+  return {
+    due: false,
+    at: 0,
+    age_ms: null,
+    keys,
+    failed_keys: failedKeys,
+    summary: {},
+  };
 }
 
 beforeEach(() => {
@@ -63,6 +70,36 @@ describe("refreshSubscriptions", () => {
     });
     expect(ran).toBe(true);
     expect(api.toast).toHaveBeenLastCalledWith("sdl.scenes.sync.done");
+  });
+
+  it("retries a source whose groups have only failed", async () => {
+    api.syncStatus.mockResolvedValue(
+      status([], [`failed:${ENDPOINT}:performer`])
+    );
+    api.runPluginTask.mockResolvedValue("job-4");
+    api.waitPluginTask.mockResolvedValue({ outcome: "finished", error: "" });
+
+    const ran = await refreshSubscriptions(ENDPOINT);
+
+    expect(ran).toBe(true);
+    expect(api.runPluginTask).toHaveBeenCalled();
+  });
+
+  it("says how many groups stayed failed", async () => {
+    api.syncStatus
+      .mockResolvedValueOnce(status([`recent:${ENDPOINT}:performer`]))
+      .mockResolvedValueOnce(
+        status(
+          [`recent:${ENDPOINT}:performer`],
+          [`failed:${ENDPOINT}:performer`]
+        )
+      );
+    api.runPluginTask.mockResolvedValue("job-5");
+    api.waitPluginTask.mockResolvedValue({ outcome: "finished", error: "" });
+
+    await refreshSubscriptions(ENDPOINT);
+
+    expect(api.toast).toHaveBeenLastCalledWith("sdl.scenes.sync.doneFailed");
   });
 
   it("omits the endpoint for every source", async () => {

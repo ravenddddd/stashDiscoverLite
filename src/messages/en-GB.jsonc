@@ -357,6 +357,7 @@
   "sdl.scenes.sync.all": "Sync every source",
   "sdl.scenes.sync.current": "Refresh {source} subscriptions",
   "sdl.scenes.sync.done": "Subscriptions refreshed",
+  "sdl.scenes.sync.doneFailed": "Refreshed, {n} group(s) failed",
   "sdl.scenes.sync.empty": "Nothing subscribed to refresh",
   "sdl.scenes.sync.failedReason": "The sync did not start",
   "sdl.scenes.sync.started": "Syncing subscriptions…",

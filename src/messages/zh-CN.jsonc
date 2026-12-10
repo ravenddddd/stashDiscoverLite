@@ -357,6 +357,7 @@
   "sdl.scenes.sync.all": "同步全部数据源",
   "sdl.scenes.sync.current": "刷新 {source} 的订阅",
   "sdl.scenes.sync.done": "订阅已刷新",
+  "sdl.scenes.sync.doneFailed": "已刷新，{n} 组失败",
   "sdl.scenes.sync.empty": "没有需要刷新的订阅",
   "sdl.scenes.sync.failedReason": "同步没有启动",
   "sdl.scenes.sync.started": "正在同步订阅…",

@@ -348,6 +348,83 @@ class TaskTest(unittest.TestCase):
             conn.close()
         self.assertEqual(walked, {ENDPOINT})
 
+    def test_a_source_refresh_keeps_the_other_sources_clocks(self):
+        conn = self.connect()
+        try:
+            schema.ensure_schema(conn)
+            sync_state.mark(
+                conn, "recent:{}:performer".format(OTHER), now=1
+            )
+        finally:
+            conn.close()
+        subs = [
+            {"entity_type": "performer", "endpoint": ENDPOINT, "stash_id": "p1"},
+            {"entity_type": "performer", "endpoint": OTHER, "stash_id": "p2"},
+        ]
+        boxes = [
+            {"endpoint": ENDPOINT, "api_key": "k"},
+            {"endpoint": OTHER, "api_key": "k"},
+        ]
+        self.run_task(
+            tasks.sync,
+            subscriptions=subs,
+            pages=[page("s1")],
+            ctx=FakeContext(
+                FakeStash(boxes=boxes),
+                {"scope": ""},
+                {"endpoint": ENDPOINT},
+            ),
+            boxes=boxes,
+        )
+
+        conn = self.connect()
+        try:
+            self.assertEqual(
+                sync_state.get(conn, "recent:{}:performer".format(OTHER)), 1
+            )
+        finally:
+            conn.close()
+
+    def test_a_source_refresh_with_no_reachable_group_keeps_every_clock(self):
+        conn = self.connect()
+        try:
+            schema.ensure_schema(conn)
+            sync_state.mark(
+                conn, "recent:{}:performer".format(ENDPOINT), now=1
+            )
+            sync_state.mark(conn, "recent:{}:performer".format(OTHER), now=1)
+        finally:
+            conn.close()
+        # The requested source is not configured any more: nothing to walk,
+        # but the other sources' clocks and the pass clock are not this
+        # call's to clear.
+        result = self.run_task(
+            tasks.sync,
+            subscriptions=[
+                {"entity_type": "performer", "endpoint": OTHER, "stash_id": "p2"}
+            ],
+            pages=[],
+            ctx=FakeContext(
+                FakeStash(boxes=[{"endpoint": ENDPOINT, "api_key": "k"}]),
+                {"scope": ""},
+                {"endpoint": OTHER},
+            ),
+            boxes=[{"endpoint": ENDPOINT, "api_key": "k"}],
+        )
+
+        self.assertEqual(result["groups"], 0)
+        conn = self.connect()
+        try:
+            self.assertEqual(
+                sync_state.get(conn, "recent:{}:performer".format(ENDPOINT)), 1
+            )
+            self.assertEqual(
+                sync_state.get(conn, "recent:{}:performer".format(OTHER)), 1
+            )
+            self.assertEqual(sync_state.get(conn, "last"), 0)
+        finally:
+            conn.close()
+
     def test_a_failed_group_is_counted_in_the_result(self):
         result = self.run_task(
             tasks.sync,

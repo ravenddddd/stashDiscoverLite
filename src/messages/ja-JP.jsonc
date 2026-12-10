@@ -357,6 +357,7 @@
   "sdl.scenes.sync.all": "すべてのソースを同期",
   "sdl.scenes.sync.current": "{source} の購読を更新",
   "sdl.scenes.sync.done": "購読を更新しました",
+  "sdl.scenes.sync.doneFailed": "更新しました（{n} グループ失敗）",
   "sdl.scenes.sync.empty": "更新する購読がありません",
   "sdl.scenes.sync.failedReason": "同期を開始できませんでした",
   "sdl.scenes.sync.started": "購読を同期しています…",

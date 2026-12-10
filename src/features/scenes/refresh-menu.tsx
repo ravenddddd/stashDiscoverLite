@@ -22,12 +22,18 @@ import { pageActions } from "@/features/core/context";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { refreshSubscriptions } from "./sync-source";
 
-export function RefreshMenu(props: { endpoint: string }): unknown {
+export function RefreshMenu(props: {
+  endpoint: string;
+  /** The pass finished: the feed re-reads its clock for the status note. */
+  onSynced?: () => void;
+}): unknown {
   const run = (endpoint: string | null) => {
     void refreshSubscriptions(endpoint).then((ran) => {
       // New rows land at the head: the list restarts at page 1, the way the
       // entity tab's "scan for new releases" does.
-      if (ran) pageActions().restartDataset?.("subscribed");
+      if (!ran) return;
+      pageActions().restartDataset?.("subscribed");
+      props.onSynced?.();
     });
   };
   return (

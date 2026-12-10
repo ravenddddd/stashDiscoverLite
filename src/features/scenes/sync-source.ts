@@ -17,10 +17,14 @@ export async function refreshSubscriptions(
   const subject = t("sdl.scenes.sync.title");
   try {
     const status = await syncStatus();
-    const prefix = endpoint
-      ? "recent:" + endpoint.trim().toLowerCase() + ":"
-      : "recent:";
-    if (!status.keys.some((key) => key.startsWith(prefix))) {
+    // The clocks are `recent:<endpoint>:<kind>` and `failed:<endpoint>:<kind>`;
+    // a group that has only ever failed keeps the second and no first, so
+    // both count as a subscription worth retrying.
+    const source = endpoint ? endpoint.trim().toLowerCase() + ":" : "";
+    const ours = (key: string): boolean =>
+      !source || key.replace(/^(recent|failed):/, "").startsWith(source);
+    const clocks = [...status.keys, ...(status.failed_keys ?? [])];
+    if (!clocks.some(ours)) {
       toast(t("sdl.scenes.sync.empty"));
       return false;
     }
@@ -50,7 +54,21 @@ export async function refreshSubscriptions(
       );
       return false;
     }
-    toast(t("sdl.scenes.sync.done"));
+    // The job queue does not hand back the task's result, so the failed
+    // groups are read from the clocks the pass just rewrote: a forced pass
+    // retries every backing-off group, so what remains failed is current.
+    let failed = 0;
+    try {
+      const after = await syncStatus();
+      failed = (after.failed_keys ?? []).filter(ours).length;
+    } catch {
+      // The pass itself finished; an unread clock is not a failed refresh.
+    }
+    if (failed) {
+      toast(t("sdl.scenes.sync.doneFailed", { n: failed }));
+    } else {
+      toast(t("sdl.scenes.sync.done"));
+    }
     return true;
   } catch (error) {
     toast(String((error as Error)?.message ?? error), { variant: "danger" });

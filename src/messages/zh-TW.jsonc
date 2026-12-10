@@ -357,6 +357,7 @@
   "sdl.scenes.sync.all": "同步全部資料來源",
   "sdl.scenes.sync.current": "重新整理 {source} 的訂閱",
   "sdl.scenes.sync.done": "訂閱已重新整理",
+  "sdl.scenes.sync.doneFailed": "已重新整理，{n} 組失敗",
   "sdl.scenes.sync.empty": "沒有需要重新整理的訂閱",
   "sdl.scenes.sync.failedReason": "同步沒有啟動",
   "sdl.scenes.sync.started": "正在同步訂閱…",
