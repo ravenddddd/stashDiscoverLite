@@ -66,6 +66,19 @@ export interface OwnedStatus {
 /** owned | ignored | wanted | none (doc/architecture.md §4). */
 export type SceneState = "owned" | "ignored" | "wanted" | "none";
 
+/**
+ * The scene's images as the card and dialog read them: the library's own
+ * screenshot first for an owned row, then the source stills.
+ */
+export function sceneImages(row: {
+  images?: string[];
+  local_cover?: string;
+}): Array<{ url: string }> {
+  const source = (row.images ?? []).map((url) => ({ url }));
+  const local = row.local_cover?.trim();
+  return local ? [{ url: local }, ...source] : source;
+}
+
 export interface CatalogListRow {
   /** The source this row came from. */
   endpoint: string;
@@ -89,6 +102,8 @@ export interface CatalogListRow {
   performers: CatalogListPerformer[];
   /** The cached cover file, written by `image.ensure`; empty until then. */
   cover_local?: string;
+  /** The library's own screenshot, for a row the library owns. */
+  local_cover?: string;
   /** Written by `shots.fetch`, read back so the dialog knows before opening. */
   shots_status?: string;
   /** Its place in the source's stored ranking, when the ranking holds it. */
@@ -124,6 +139,8 @@ export interface CatalogSceneRow {
   performers: CatalogPerformerRef[];
   /** The cached cover file, written by `image.ensure`; empty until then. */
   cover_local?: string;
+  /** The library's own screenshot, for a row the library owns. */
+  local_cover?: string;
   /** Written by `shots.fetch`, read back so the dialog knows before opening. */
   shots_status?: string;
 }

@@ -27,7 +27,7 @@ from ..adapters import stash_db
 from ..core import log
 from ..core.errors import PluginError
 from ..services.source import sources
-from ..store import db
+from ..store import db, fields
 from ..store.mirrors import owned as mirror
 
 # Stash's own tables. An entity's stash ids live in its own link table
@@ -87,23 +87,34 @@ def _database(stash):
 
 
 def _read_links(conn, path, endpoints):
-    """`<endpoint>:<stash id>` for the configured endpoints, from Stash's DB."""
+    """`(key, local scene id)` for the configured endpoints, from Stash's DB.
+
+    A box scene can be linked by more than one local scene (a duplicate
+    import). The cover must not flip between them from one refresh to the next,
+    so the rows are ordered and the lowest scene id wins; an unlinked row has no
+    scene to draw and is skipped.
+    """
     marks = ",".join("?" * len(endpoints))
     with stash_db.read_only(conn, path) as source:
         rows = conn.execute(
-            "SELECT DISTINCT lower(endpoint), lower(stash_id)"
+            "SELECT DISTINCT lower(endpoint), lower(stash_id), scene_id"
             " FROM {}.scene_stash_ids"
             " WHERE lower(endpoint) IN ({})"
-            " AND stash_id IS NOT NULL AND stash_id <> ''".format(
+            " AND stash_id IS NOT NULL AND stash_id <> ''"
+            " AND scene_id IS NOT NULL"
+            " ORDER BY lower(endpoint), lower(stash_id), scene_id".format(
                 source, marks
             ),
             endpoints,
         ).fetchall()
-    return sorted(
-        "{}:{}".format(endpoint, stash_id)
-        for endpoint, stash_id in rows
-        if endpoint and stash_id
-    )
+    links = {}
+    for endpoint, stash_id, scene_id in rows:
+        if not endpoint or not stash_id:
+            continue
+        links.setdefault(
+            fields.stash_key(endpoint, stash_id), str(scene_id or "")
+        )
+    return links
 
 
 def _entity_of(payload):
@@ -181,6 +192,7 @@ def refresh(conn, payload=None, _plugin_dir=None, stash=None):
         log.warn("ownership read failed: {}".format(error))
         return _outcome(at, detail=str(error))
     result = mirror.refresh_owned(conn, keys)
+    changed = bool(result.get("changed"))
     try:
         owned_count = _count_owned(conn, path, endpoints, kind, box_ids)
     except Exception as error:  # noqa: BLE001 - the mirror stands regardless
@@ -188,11 +200,11 @@ def refresh(conn, payload=None, _plugin_dir=None, stash=None):
         return {
             **_outcome(at, detail=str(error)),
             "count": int(result.get("count") or 0),
-            "changed": bool(result.get("added") or result.get("removed")),
+            "changed": changed,
         }
     return {
         "refreshed": True,
-        "changed": bool(result.get("added") or result.get("removed")),
+        "changed": changed,
         "count": int(result.get("count") or 0),
         "detail": "",
         "at": at,

@@ -112,6 +112,9 @@ v55 stores the window a source search answered (`search_windows` and its
 rows), so the search pane's filters, order and pages are applied by the same
 store reads as every other list instead of over a client-side copy.
 
+v56 records the local scene behind an owned key, so a read can draw the
+library's own cover for an owned row instead of the source's.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -121,7 +124,7 @@ import sqlite3
 
 from ..core.urls import redact_source
 
-SCHEMA_VERSION = 55
+SCHEMA_VERSION = 56
 
 _TABLES = (
     "scenes",
@@ -219,7 +222,8 @@ CREATE TABLE IF NOT EXISTS trend (
 CREATE INDEX IF NOT EXISTS trend_rank ON trend(endpoint, rank);
 
 CREATE TABLE IF NOT EXISTS owned_keys (
-  key TEXT PRIMARY KEY
+  key TEXT PRIMARY KEY,
+  local_id TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS decisions (
@@ -1227,6 +1231,22 @@ def _migrate_v55(conn):
     _create(conn)
 
 
+def _migrate_v56(conn):
+    """v56 records the local scene id an owned key resolves to.
+
+    The ownership refresh reads Stash's `scene_stash_ids` anyway; keeping the
+    local id lets a page ask Stash for its own cover in one batch. An old row
+    keeps an empty id until that read runs again.
+    """
+    _create(conn)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(owned_keys)")}
+    if "local_id" not in columns:
+        conn.execute(
+            "ALTER TABLE owned_keys"
+            " ADD COLUMN local_id TEXT NOT NULL DEFAULT ''"
+        )
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -1264,6 +1284,7 @@ MIGRATIONS = (
     (53, _migrate_v53),
     (54, _migrate_v54),
     (55, _migrate_v55),
+    (56, _migrate_v56),
 )
 
 

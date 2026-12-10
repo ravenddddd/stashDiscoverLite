@@ -69,7 +69,9 @@ listed them. A refresh of page one replaces the previous ordering.
 ### owned_keys — the library mirror
 
 ```sql
-owned_keys(key TEXT PRIMARY KEY)   -- "<endpoint>:<stash_id>", lower-cased
+owned_keys(key TEXT PRIMARY KEY, local_id TEXT NOT NULL DEFAULT '')
+                                     -- "<endpoint>:<stash_id>", lower-cased;
+                                     -- local_id is the Stash scene
 ```
 
 Derived from Stash's own `scene_stash_ids` table: every `missing_only` read

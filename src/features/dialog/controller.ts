@@ -14,6 +14,7 @@ import { refreshBoxScene, catalogScene } from "@/api/catalog";
 import { sceneShots } from "@/api/media";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { getStashBoxes } from "@/data/source-rows";
+import { sceneImages } from "@/data/catalog-rows";
 import { catalogDetailToScene } from "@/data/catalog-scene";
 import { dialogState, type DialogItem, type DialogScene } from "./dialog-state";
 import { canTurnListPage, turnListPage } from "@/ui/scene-list/pager";
@@ -256,8 +257,8 @@ export function openSceneDialog(
       const detail = row
         ? {
             scene: catalogDetailToScene(row),
-            images: (row.images ?? []).map((url) => ({
-              url,
+            images: sceneImages(row).map((image) => ({
+              url: image.url,
               type: "image",
             })),
           }
@@ -482,9 +483,9 @@ async function refreshCurrentScene(): Promise<void> {
       if (entry.icon) imageUrls.push(entry.icon);
     }
     if (row.studio?.image) imageUrls.push(row.studio.image);
-    const covers = (row.images ?? []).filter(
-      (url): url is string => typeof url === "string" && !!url
-    );
+    const covers = sceneImages(row)
+      .map((image) => image.url)
+      .filter((url) => !!url);
     // The conversion seeds the local-image map; prefetching after it keeps
     // files that are already on disk out of the queue.
     const updated = catalogDetailToScene(row) as unknown as DialogScene;

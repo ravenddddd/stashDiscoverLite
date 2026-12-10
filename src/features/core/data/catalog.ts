@@ -6,7 +6,7 @@
  * pipeline were written against. Keeping the mapping here means the panel and
  * the datasets cannot drift apart.
  */
-import type { CatalogListRow } from "@/data/catalog-rows";
+import { type CatalogListRow, sceneImages } from "@/data/catalog-rows";
 import { type BoxItem, shapeBoxItem } from "./box";
 import { noteImage, prefetchImages } from "@/lib/image-cache";
 
@@ -56,7 +56,7 @@ export function catalogRowToScene(
       },
     })),
     tags: (row.tags ?? []).map((tag) => ({ id: tag.id, name: tag.name })),
-    images: (row.images ?? []).map((url) => ({ url })),
+    images: sceneImages(row),
     urls: [],
   };
 }

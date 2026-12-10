@@ -20,13 +20,17 @@ def states(conn, scenes):
     """
     keys = [fields.stash_key(row["endpoint"], row["id"]) for row in scenes]
     states = {key: "none" for key in keys}
+    owned = {}
     for start in range(0, len(keys), BATCH):
         chunk = keys[start:start + BATCH]
         marks = ",".join("?" for _ in chunk)
-        for key in conn.execute(
-            "SELECT key FROM owned_keys WHERE key IN ({})".format(marks), chunk
+        for key, local_id in conn.execute(
+            "SELECT key, local_id FROM owned_keys"
+            " WHERE key IN ({})".format(marks),
+            chunk,
         ):
-            states[key[0]] = "owned"
+            states[key] = "owned"
+            owned[key] = local_id
         for key, kind in conn.execute(
             "SELECT key, kind FROM decisions WHERE key IN ({})"
             " ORDER BY created_at".format(marks),
@@ -38,6 +42,8 @@ def states(conn, scenes):
             states[key] = "ignored" if kind == "ignored" else "wanted"
     for row, key in zip(scenes, keys):
         row["state"] = states.get(key, "none")
+        # The owning list's attach step reads this; a source-only row has none.
+        row["local_scene_id"] = owned.get(key, "")
     return scenes
 
 
@@ -346,22 +352,24 @@ def scenes(conn, payload, plugin_dir=None):
 
 
 def scene(conn, payload, plugin_dir=None):
-    """One scene with everything the modal shows, for a catalog-only open."""
+    """One scene with everything the modal shows, for a catalog-only open.
+
+    The row carries its ownership state, the way a list row does: the dialog
+    re-reads this row on refresh and must not lose the library's cover.
+    """
     endpoint = fields.part(payload, "endpoint")
     scene_id = fields.text(payload, "scene_id").strip()
     row = conn.execute(
         projection._SELECT + " WHERE s.endpoint=? AND s.box_scene_id=?",
         (endpoint, scene_id),
     ).fetchone()
-    return {
-        "scene": (
-            projection._verify_images(
-                conn, plugin_dir, projection._scene_rows(conn, [row])
-            )[0]
-            if row
-            else None
-        )
-    }
+    if not row:
+        return {"scene": None}
+    detail = projection._verify_images(
+        conn, plugin_dir, projection._scene_rows(conn, [row])
+    )[0]
+    states(conn, [detail])
+    return {"scene": detail}
 
 
 def card(conn, endpoint, scene_id, plugin_dir=None):

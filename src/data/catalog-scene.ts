@@ -8,7 +8,11 @@
  */
 import type { BoxScene } from "@/api/box-types";
 import { noteImage } from "@/lib/image-cache";
-import type { CatalogListRow, CatalogSceneRow } from "@/data/catalog-rows";
+import {
+  type CatalogListRow,
+  type CatalogSceneRow,
+  sceneImages,
+} from "@/data/catalog-rows";
 
 /** One box performer as the card's nested shape; `detail` adds its page fields. */
 function performerToScene(
@@ -64,7 +68,7 @@ export function catalogRowToScene(row: CatalogListRow): BoxScene {
       performerToScene(performer, false)
     ),
     tags: (row.tags ?? []).map((tag) => ({ id: tag.id, name: tag.name })),
-    images: (row.images ?? []).map((url) => ({ url })),
+    images: sceneImages(row),
   };
 }
 

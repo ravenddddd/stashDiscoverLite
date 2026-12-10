@@ -928,4 +928,8 @@ def performer_scenes(conn, payload, plugin_dir=None, stash=None):
         "limit": payload.get("limit", 0),
         "offset": payload.get("offset", 0),
     }
-    return catalog.scenes(conn, scene, plugin_dir)
+    result = catalog.scenes(conn, scene, plugin_dir)
+    from . import local_covers
+
+    local_covers.attach(stash, result.get("scenes") or [])
+    return result

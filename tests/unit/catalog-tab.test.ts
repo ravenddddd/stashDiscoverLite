@@ -62,6 +62,16 @@ function row(overrides: Partial<CatalogSceneRow> = {}): CatalogSceneRow {
 beforeEach(() => mockStream.mockReset());
 
 describe("catalogRowToScene", () => {
+  it("puts the library's own cover first for an owned row", () => {
+    const scene = catalogRowToScene(
+      listRow({ local_cover: "/scene/9/screenshot?t=5" })
+    );
+    expect(scene.images).toEqual([
+      { url: "/scene/9/screenshot?t=5" },
+      { url: "https://img/1.jpg" },
+    ]);
+  });
+
   it("maps a card row to the shape the card uses", () => {
     expect(catalogRowToScene(listRow())).toEqual({
       id: "s1",

@@ -82,10 +82,31 @@ def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
     from ..store import catalog
 
     result = catalog.scenes(conn, payload, plugin_dir)
+    if not quick:
+        from . import local_covers
+
+        local_covers.attach(stash, result.get("scenes") or [])
     if owned_state is not None:
         # The page shows what this read actually knew: a failed refresh leaves
         # the old mirror answering, and the caller marks its numbers with it.
         result["owned"] = owned_state
+    return result
+
+
+def catalog_scene(conn, payload, plugin_dir=None, stash=None):
+    """`catalog.scene`, plus the library's own cover for an owned row.
+
+    The dialog reads this row when it opens and again on refresh. A refresh
+    replaces its slide list with this answer, so the local cover has to ride
+    along here exactly as it does on a list read.
+    """
+    from ..store.catalog import read as catalog_read
+
+    result = catalog_read.scene(conn, payload, plugin_dir)
+    if result.get("scene") is not None and stash is not None:
+        from . import local_covers
+
+        local_covers.attach(stash, [result["scene"]])
     return result
 
 
@@ -311,7 +332,7 @@ OPS = {
     "backup.cleanup": ("backend.ops.backup", "cleanup", frozenset()),
     "backup.target": ("backend.ops.backup", "target", {STASH}),
     "backup.export": ("backend.ops.backup", "export", {STASH}),
-    "catalog.scene": ("backend.store.catalog", "scene", frozenset()),
+    "catalog.scene": (None, "catalog_scene", {STASH}),
     "catalog.entities": (None, "catalog_entities", {STASH}),
     "performers.linked": ("backend.ops.performers", "linked", {STASH}),
     "performers.list": ("backend.ops.performers", "list_performers", {STASH}),

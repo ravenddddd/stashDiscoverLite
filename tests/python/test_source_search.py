@@ -261,7 +261,7 @@ class SearchOpTest(unittest.TestCase):
 
     def test_the_library_badge_is_attached(self):
         owned_store.refresh_owned(
-            self.conn, [fields.stash_key(ENDPOINT, "sc1")]
+            self.conn, {fields.stash_key(ENDPOINT, "sc1"): "12"}
         )
         with mock.patch.object(
             box_service, "search_scenes", return_value=PAGE

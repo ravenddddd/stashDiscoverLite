@@ -1031,6 +1031,10 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             else ceiling
         )
     )
+    if not quick:
+        from . import local_covers
+
+        local_covers.attach(stash, scenes)
     # The list's own ceiling: a view list follows its row setting, an entity
     # stream keeps the page budget.
     result = {

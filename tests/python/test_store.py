@@ -2267,6 +2267,64 @@ class StoreTest(unittest.TestCase):
         )
         self.assertEqual([row["id"] for row in missing["scenes"]], ["s2"])
 
+    def test_a_local_id_change_counts_as_a_changed_mirror(self):
+        self.upsert(scene("s1"))
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        write_stash_db(path, [(ENDPOINT, "s1")])
+        first = self.run_refresh_owned(
+            {"boxes": [{"endpoint": ENDPOINT}]}, FakeStash(path)
+        )
+        self.assertTrue(first["changed"])
+        # The same key now points at a different local scene: no key was added
+        # or removed, but the mirror moved (and so can its cover).
+        fixture = sqlite3.connect(path)
+        try:
+            fixture.execute("UPDATE scene_stash_ids SET scene_id=7")
+            fixture.commit()
+        finally:
+            fixture.close()
+        second = self.run_refresh_owned(
+            {"boxes": [{"endpoint": ENDPOINT}]}, FakeStash(path)
+        )
+        self.assertTrue(second["changed"])
+        self.assertEqual(second["count"], 1)
+
+    def test_a_duplicated_link_takes_the_lowest_scene_id(self):
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        write_stash_db(path, [(ENDPOINT, "s1"), (ENDPOINT, "s1")])
+        fixture = sqlite3.connect(path)
+        try:
+            # Reverse the ids so insertion order is no longer ascending; the
+            # chosen cover must not depend on it.
+            fixture.execute("UPDATE scene_stash_ids SET scene_id = 5 - scene_id")
+            fixture.commit()
+        finally:
+            fixture.close()
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            links = owned_ops._read_links(conn, path, [ENDPOINT])
+        finally:
+            conn.close()
+        self.assertEqual(links["{}:s1".format(ENDPOINT)], "4")
+
+    def test_an_unlinked_row_is_not_a_link(self):
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        write_stash_db(path, [(ENDPOINT, "s1"), (ENDPOINT, "s2")])
+        fixture = sqlite3.connect(path)
+        try:
+            fixture.execute(
+                "UPDATE scene_stash_ids SET scene_id=NULL WHERE stash_id='s2'"
+            )
+            fixture.commit()
+        finally:
+            fixture.close()
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            links = owned_ops._read_links(conn, path, [ENDPOINT])
+        finally:
+            conn.close()
+        self.assertEqual(sorted(links), ["{}:s1".format(ENDPOINT)])
+
     def test_a_quick_scenes_read_skips_the_mirrors(self):
         # The page's first paint answers from the mirror it already has:
         # Stash's database is not read at all.

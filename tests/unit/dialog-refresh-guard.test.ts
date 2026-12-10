@@ -355,6 +355,38 @@ describe("the refresh's covers", () => {
 
     expect(useCarousel.getState().images).toEqual(["new.jpg"]);
   });
+
+  it("keeps the library's own cover first when the row carries one", async () => {
+    // A refresh rebuilds the slides from `catalog.scene`; the library's
+    // screenshot must survive that rebuild, not only the first open.
+    const item = {
+      endpoint: ENDPOINT,
+      scene: { id: "a", title: "A" },
+      images: [{ url: "old.jpg" }],
+    } as unknown as DialogItem;
+    api.catalogScene.mockResolvedValue({
+      id: "a",
+      title: "A",
+      images: ["new.jpg"],
+      local_cover: "/scene/12/screenshot?t=5",
+      urls: [],
+    });
+    api.sceneShots.mockResolvedValue({ urls: [], status: "none" });
+    openSceneDialog(item);
+    await flush();
+
+    api.refreshBoxScene.mockResolvedValue({ id: "a", title: "A refreshed" });
+    const refresh = captured.handlers?.refresh as
+      | (() => Promise<void>)
+      | undefined;
+    await (refresh as () => Promise<void>)();
+    await flush();
+
+    expect(useCarousel.getState().images).toEqual([
+      "/scene/12/screenshot?t=5",
+      "new.jpg",
+    ]);
+  });
 });
 
 describe("a shot answer after the dialog closed", () => {

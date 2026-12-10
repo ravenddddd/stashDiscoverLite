@@ -120,6 +120,9 @@ def run(conn, payload, plugin_dir=None, stash=None):
         by_id = {str(card.get("id")): card for card in scenes}
         ordered = [by_id[scene_id] for scene_id in ids if scene_id in by_id]
         scenes = ordered[offset:offset + limit]
+    from . import local_covers
+
+    local_covers.attach(stash, scenes)
     return {
         "endpoint": endpoint,
         # Rows the filters leave, the source's own count, and the window size:
