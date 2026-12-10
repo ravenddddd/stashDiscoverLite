@@ -39,7 +39,7 @@ def _filter_clause(missing_only=False, q=None, criteria=None):
     `missing_only` leaves out the rows the library owns, by the same
     ownership key the catalog read uses (`owned_keys.key`, the lowercased
     `<endpoint>:<scene id>`). Everything else is the list's criteria: the
-    release window and the scene state (the entries `catalog._where` reads
+    release window and the scene state (the entries `store/catalog/filters._where` reads
     too), then the dialog's own row criteria through
     `criteria_filter.clauses`. The ranking's states use the same keys from
     the `decisions` table; a row with no date is not a release.

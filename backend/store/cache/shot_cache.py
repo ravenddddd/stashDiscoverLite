@@ -7,8 +7,8 @@ has its own ledger (`shot_files`), folder (`assets/cache/shots/`) and budget
 does not touch the image cache.
 """
 
-from ..services import images as image_service
-from ..services import scrapers
+from ...services import images as image_service
+from ...services import scrapers
 from .pool import Pool
 
 SHOT_BATCH = 20

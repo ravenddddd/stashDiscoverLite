@@ -18,7 +18,8 @@ re-sync and losing them is losing the reader's work.
 import os
 import shutil
 
-from ..store import db, images, schema, shot_cache, trailers
+from ..store import db, schema
+from ..store.cache import images, shot_cache, trailers
 
 # A catalog clear takes the rows a source's lists are built from. Profiles
 # (`box_performers` and friends) are kept: they cost a source request to fetch

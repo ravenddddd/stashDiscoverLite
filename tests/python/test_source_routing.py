@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
 
 from backend.services.source import client as box_service  # noqa: E402
 from backend.services.source import routing as source_routing  # noqa: E402
-from backend.store import db, request_results, schema  # noqa: E402
+from backend.store import db, schema, task_results  # noqa: E402
 
 ENDPOINT = "https://stashdb.org/graphql"
 
@@ -34,7 +34,7 @@ class FakeStash:
     def run_plugin_task(self, task, args, description=None):
         self.args = dict(args)
         self.description = description
-        request_results.save(
+        task_results.save(
             self.conn,
             args["request_id"],
             data=self.answer,
@@ -83,7 +83,7 @@ class SourceRoutingTest(unittest.TestCase):
         self.assertEqual(stash.args["variables"], '{"x": 1}')
         self.assertEqual(stash.args["op"], "test")
         self.assertIsNone(
-            request_results.get(self.conn, stash.args["request_id"])
+            task_results.get(self.conn, stash.args["request_id"])
         )
 
     def test_a_task_process_does_not_submit_another_task(self):

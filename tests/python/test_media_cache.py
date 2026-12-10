@@ -9,8 +9,9 @@ from unittest import mock
 
 from backend.services import images as image_service
 from backend.services import scrapers
-from backend.store import db, schema, shot_cache, trailers
-from backend.store import images as image_store
+from backend.store import db, schema
+from backend.store.cache import images as image_store
+from backend.store.cache import shot_cache, trailers
 
 
 class MediaCacheTest(unittest.TestCase):

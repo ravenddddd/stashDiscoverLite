@@ -390,7 +390,8 @@ def _local(conn, payload, plugin_dir, stash):
 def _co(conn, payload, plugin_dir, stash):
     """Co-stars of the subscribed performers across the cached scenes."""
     from ..services import subscriptions as subscriptions_service
-    from ..store import catalog, performer_links
+    from ..store import catalog
+    from ..store.mirrors import performer_links
     from . import entities
     from . import links as link_ops
 
@@ -514,7 +515,8 @@ def _co(conn, payload, plugin_dir, stash):
 
 def _hot(conn, payload, plugin_dir, stash):
     """The stored ranking's performers, by how much of it they carry."""
-    from ..store import performer_links, trend
+    from ..store import trend
+    from ..store.mirrors import performer_links
     from . import entities
     from . import links as link_ops
 
@@ -582,7 +584,8 @@ def _hot(conn, payload, plugin_dir, stash):
 
 def _cached(conn, payload, plugin_dir, stash):
     """The performers the cached scenes carry, by cached scene count."""
-    from ..store import catalog, performer_links
+    from ..store import catalog
+    from ..store.mirrors import performer_links
     from . import entities
     from . import links as link_ops
 
@@ -665,7 +668,7 @@ def _row(conn, payload, plugin_dir, stash):
     (never in a synced scene) answers nothing and the page falls back to its
     link lookup.
     """
-    from ..store import performer_links
+    from ..store.mirrors import performer_links
     from . import entities
     from . import links as link_ops
 
@@ -771,7 +774,7 @@ def list_performers(conn, payload, plugin_dir=None, stash=None):
     # construction; the ranking, the catalog and a deep link read the same
     # mirror the status criterion does. Every builder refreshes that mirror
     # before it aggregates, so this is one listing, not a Stash read.
-    from ..store import entity_states
+    from ..store.mirrors import entity_states
 
     states = {
         entry["box_id"]: entry["state"]

@@ -26,6 +26,7 @@ from backend.store import (  # noqa: E402
     search_windows,
     source_caps,
 )
+from backend.store.mirrors import owned as owned_store  # noqa: E402
 
 ENDPOINT = "https://box.test/graphql"
 BOXES = [{"endpoint": ENDPOINT, "api_key": "k"}]
@@ -259,7 +260,7 @@ class SearchOpTest(unittest.TestCase):
         entities_refresh.assert_called_once()
 
     def test_the_library_badge_is_attached(self):
-        catalog.refresh_owned(
+        owned_store.refresh_owned(
             self.conn, [fields.stash_key(ENDPOINT, "sc1")]
         )
         with mock.patch.object(

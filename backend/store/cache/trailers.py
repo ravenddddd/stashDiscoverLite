@@ -23,9 +23,9 @@ import os
 import urllib.error
 import urllib.request
 
-from .. import PLUGIN_ID
-from ..services import scrapers
-from . import db, fields
+from ... import PLUGIN_ID
+from ...services import scrapers
+from .. import db, fields
 from .pool import Pool, asset_path
 
 DEFAULT_CACHE_MB = 2048

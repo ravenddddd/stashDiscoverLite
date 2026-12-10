@@ -23,7 +23,7 @@ in Stash's edit panel is enough for a test instance.
 """
 
 from ..adapters import stash_db
-from ..store import entity_states
+from ..store.mirrors import entity_states
 from . import mirrors
 
 STATE_FIELD = "plugin.stashDiscoverLite.state"
@@ -86,7 +86,7 @@ def excluded(conn, payload=None, _plugin_dir=None, _stash=None):
     """How many of a performer's stored scenes the ignores take out of a list.
 
     The catalog read drops a row when any of its performers, its studio or one
-    of its tags is ignored (`store/catalog._where`). This counts that loss for
+    of its tags is ignored (`store/catalog/filters._where`). This counts that loss for
     one performer and splits it by the reason, so a reader can see what an
     ignored tag or studio hides on an entity's page.
     """

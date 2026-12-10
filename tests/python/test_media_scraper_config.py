@@ -18,7 +18,7 @@ if str(ROOT) not in sys.path:
 
 from backend.ops import store as store_ops  # noqa: E402
 from backend.services import scrapers  # noqa: E402
-from backend.store import images, shot_cache  # noqa: E402
+from backend.store.cache import images, shot_cache  # noqa: E402
 
 CHAIN = '{"order": ["kink", "r18"], "disabled": ["data18"]}'
 

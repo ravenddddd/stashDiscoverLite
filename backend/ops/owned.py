@@ -27,7 +27,8 @@ from ..adapters import stash_db
 from ..core import log
 from ..core.errors import PluginError
 from ..services.source import sources
-from ..store import catalog, db
+from ..store import db
+from ..store.mirrors import owned as mirror
 
 # Stash's own tables. An entity's stash ids live in its own link table
 # (`performer_stash_ids` since schema 14, `tag_stash_ids` since 74), not in a
@@ -179,7 +180,7 @@ def refresh(conn, payload=None, _plugin_dir=None, stash=None):
     except Exception as error:  # noqa: BLE001 - a read must not fail on this
         log.warn("ownership read failed: {}".format(error))
         return _outcome(at, detail=str(error))
-    result = catalog.refresh_owned(conn, keys)
+    result = mirror.refresh_owned(conn, keys)
     try:
         owned_count = _count_owned(conn, path, endpoints, kind, box_ids)
     except Exception as error:  # noqa: BLE001 - the mirror stands regardless

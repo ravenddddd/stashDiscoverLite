@@ -7,7 +7,7 @@ it never has to join Stash's database, parse its custom-field rows or map
 `stash_ids` itself — the same reason `owned_keys` exists.
 """
 
-from . import db
+from .. import db
 
 
 def replace(conn, rows):

@@ -23,7 +23,8 @@ from ..services import scrapers
 from ..services import subscriptions as subscriptions_service
 from ..services.source import capabilities, queries, sources
 from ..services.source import client as box_service
-from ..store import catalog, db, images, streams, sync_state, sync_summary
+from ..store import catalog, db, streams, sync_state, sync_summary
+from ..store.cache import images
 from . import entities, owned
 from . import streams as stream_ops
 
@@ -587,7 +588,7 @@ def trailer(conn, ctx):
     100 MB preview runs where Stash can show it in the task queue and cancel
     it, instead of blocking an operation for minutes.
     """
-    from ..store import trailers
+    from ..store.cache import trailers
 
     # A bare click in Stash's Tasks page has no scene and no URL. Returning
     # before the config read and the cache lookup keeps that click inert.
@@ -816,8 +817,8 @@ def request(conn, ctx):
     with every other job. The request log is labelled with the original
     caller, not with this task.
     """
-    from ..store import request_results
     from ..store import requests as request_log
+    from ..store import task_results
 
     request_id = str(ctx.arg("request_id") or "").strip()
     if not request_id:
@@ -846,7 +847,7 @@ def request(conn, ctx):
     try:
         boxes = sources.boxes_from({}, ctx.stash)
     except Exception as exc:  # noqa: BLE001 - the answer says why
-        request_results.save(
+        task_results.save(
             conn,
             request_id,
             error={"kind": "config", "message": str(exc)},
@@ -854,7 +855,7 @@ def request(conn, ctx):
         return {"status": "error"}
     box = boxes.get(endpoint)
     if box is None:
-        request_results.save(
+        task_results.save(
             conn,
             request_id,
             error={"kind": "config", "message": "source is not configured"},
@@ -873,21 +874,21 @@ def request(conn, ctx):
             per_page=_optional_int(ctx, "per_page"),
         )
     except box_service.BoxError as exc:
-        request_results.save(
+        task_results.save(
             conn,
             request_id,
             error={"kind": exc.kind, "message": exc.message},
         )
         return {"status": "error"}
     except Exception as exc:  # noqa: BLE001 - the caller reads the reason
-        request_results.save(
+        task_results.save(
             conn,
             request_id,
             error={"kind": "request", "message": str(exc)},
         )
         return {"status": "error"}
 
-    request_results.save(conn, request_id, data=data)
+    task_results.save(conn, request_id, data=data)
     return {"status": "ok"}
 
 

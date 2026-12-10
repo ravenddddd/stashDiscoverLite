@@ -16,7 +16,7 @@ import concurrent.futures
 import hashlib
 import os
 
-from . import db
+from .. import db
 
 DAY_MS = 24 * 60 * 60 * 1000
 # The fetch pool both media caches use: the sources answer too slowly to

@@ -7,7 +7,7 @@ table by `ops/links.py`, the same arrangement as `entity_states` and
 `owned_keys`.
 """
 
-from . import db
+from .. import db
 
 
 def replace(conn, rows):

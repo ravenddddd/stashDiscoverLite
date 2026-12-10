@@ -5,6 +5,9 @@ submits a `Request` task and waits. Stash's job result is not readable through
 GraphQL, so the task writes the data or the error here, keyed by the request id
 the caller generated. The caller reads and deletes the row; rows a caller never
 collects are pruned after an hour.
+
+The table keeps its name (`request_results`); the module is named for what the
+row holds, so it is not confused with `requests`, the HTTP log.
 """
 
 import json

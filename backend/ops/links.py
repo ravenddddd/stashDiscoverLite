@@ -11,7 +11,7 @@ stash-box id cannot match any row of any list.
 """
 
 from ..adapters import stash_db
-from ..store import performer_links
+from ..store.mirrors import performer_links
 from . import mirrors
 
 

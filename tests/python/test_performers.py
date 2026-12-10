@@ -20,6 +20,7 @@ if str(ROOT) not in sys.path:
 from backend.ops import performers as performer_ops  # noqa: E402
 from backend.services import subscriptions  # noqa: E402
 from backend.store import catalog, db, schema, trend  # noqa: E402
+from backend.store.mirrors import owned as owned_store  # noqa: E402
 
 ENDPOINT = "https://javstash.org/graphql"
 BOXES = [{"name": "JavStash", "endpoint": ENDPOINT, "api_key": "k"}]
@@ -317,7 +318,7 @@ class PerformerListTest(unittest.TestCase):
         )
         conn = db.connect(db.db_path(self.dir))
         try:
-            catalog.replace_owned(
+            owned_store.replace_owned(
                 conn, {"keys": ["{}:s2".format(ENDPOINT)]}
             )
         finally:
@@ -542,7 +543,7 @@ class PerformerListTest(unittest.TestCase):
         )
         conn = db.connect(db.db_path(self.dir))
         try:
-            catalog.replace_owned(conn, {"keys": ["{}:s4".format(ENDPOINT)]})
+            owned_store.replace_owned(conn, {"keys": ["{}:s4".format(ENDPOINT)]})
         finally:
             conn.close()
         # p2 is followed; p3 is not. s4 is shared but the library owns it.

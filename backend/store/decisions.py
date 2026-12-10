@@ -4,8 +4,8 @@ A decision belongs to one source's row (`<endpoint>:<box scene id>`, lower
 cased). There is no URL closure: the same release on another source is a
 different row, and v20 accepts that (doc/architecture.md §4).
 
-Reads filter with two correlated subqueries (`catalog._where`); this module
-only writes and lists.
+Reads filter with two correlated subqueries (`store/catalog/filters._where`); this
+module only writes and lists.
 """
 
 from . import db, fields

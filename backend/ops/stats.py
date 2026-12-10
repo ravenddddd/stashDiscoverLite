@@ -7,8 +7,9 @@ ops read them back as aggregates.
 
 import datetime
 
-from ..store import db, requests, shot_cache, trailers
-from ..store import images as image_store
+from ..store import db, requests
+from ..store.cache import images as image_store
+from ..store.cache import shot_cache, trailers
 
 HOUR_MS = 60 * 60 * 1000
 DAY_MS = 24 * HOUR_MS

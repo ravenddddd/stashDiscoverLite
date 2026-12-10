@@ -22,10 +22,10 @@ from backend.services.source import client as box_service  # noqa: E402
 from backend.store import (  # noqa: E402
     catalog,
     db,
-    request_results,  # noqa: E402
     schema,  # noqa: E402
     streams,
     sync_state,
+    task_results,
 )
 
 ENDPOINT = "https://stashdb.org/graphql"
@@ -1249,7 +1249,7 @@ class TaskTest(unittest.TestCase):
             result = tasks.request(conn, ctx)
 
         self.assertEqual(result, {"status": "ok"})
-        answer = request_results.get(conn, "r1")
+        answer = task_results.get(conn, "r1")
         self.assertEqual(answer["data"], {"x": 1})
         self.assertIsNone(answer["error"])
         self.assertEqual(query.call_args[0][1], "query{x}")
@@ -1268,7 +1268,7 @@ class TaskTest(unittest.TestCase):
             result = tasks.request(conn, ctx)
 
         self.assertEqual(result, {"status": "error"})
-        answer = request_results.get(conn, "r1")
+        answer = task_results.get(conn, "r1")
         self.assertEqual(
             answer["error"], {"kind": "network", "message": "down"}
         )
@@ -1282,7 +1282,7 @@ class TaskTest(unittest.TestCase):
         result = tasks.request(conn, ctx)
 
         self.assertEqual(result, {"status": "noop"})
-        self.assertIsNone(request_results.get(conn, "r1"))
+        self.assertIsNone(task_results.get(conn, "r1"))
 
 
 class GraphStash(FakeStash):
@@ -1343,7 +1343,7 @@ class BareTaskTest(unittest.TestCase):
 
     def test_a_bare_trailer_returns_before_the_cache(self):
         with mock.patch(
-            "backend.store.trailers.download"
+            "backend.store.cache.trailers.download"
         ) as download:
             result = tasks.trailer(self.conn, self.ctx)
 

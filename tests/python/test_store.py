@@ -257,9 +257,9 @@ class StoreTest(unittest.TestCase):
         from backend.store import catalog as catalog_store
 
         with mock.patch.object(
-            catalog_store,
+            catalog_store.write,
             "_upsert_box_performer",
-            wraps=catalog_store._upsert_box_performer,
+            wraps=catalog_store.write._upsert_box_performer,
         ) as write:
             result = self.upsert(scene("s1"), scene("s2"))
         self.assertEqual(result["upserted"], 2)
@@ -270,7 +270,7 @@ class StoreTest(unittest.TestCase):
 
         from backend.store import catalog as catalog_store
 
-        original = catalog_store._upsert_box_performer
+        original = catalog_store.write._upsert_box_performer
 
         def write(conn, endpoint, performer, now):
             if performer.get("id") == "p2":
@@ -284,7 +284,7 @@ class StoreTest(unittest.TestCase):
                 {"id": "p2", "name": "Other"},
             ],
         )
-        with mock.patch.object(catalog_store, "_upsert_box_performer", write):
+        with mock.patch.object(catalog_store.write, "_upsert_box_performer", write):
             result = self.upsert(scene("s1"), second)
         self.assertEqual(result["upserted"], 1)
         self.assertEqual(len(result["errors"]), 1)
@@ -841,7 +841,7 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(left, 0)
 
     def test_the_missing_sweep_includes_studio_logos(self):
-        from backend.store import images as image_store
+        from backend.store.cache import images as image_store
 
         self.upsert(
             scene(
@@ -1092,7 +1092,7 @@ class StoreTest(unittest.TestCase):
         from unittest import mock
 
         from backend.store import shots as shots_store
-        from backend.store import trailers as trailers_store
+        from backend.store.cache import trailers as trailers_store
 
         self.upsert(
             scene(
@@ -1565,7 +1565,7 @@ class StoreTest(unittest.TestCase):
     def test_the_trailer_op_answers_ready_before_the_task_runs(self):
         from unittest import mock
 
-        from backend.store import trailers
+        from backend.store.cache import trailers
 
         self.upsert(
             scene(
@@ -1605,7 +1605,7 @@ class StoreTest(unittest.TestCase):
     def test_the_trailer_task_fills_the_cache_and_the_lookup_answers(self):
         from unittest import mock
 
-        from backend.store import trailers
+        from backend.store.cache import trailers
 
         self.upsert(
             scene(
@@ -1666,7 +1666,7 @@ class StoreTest(unittest.TestCase):
     def test_the_trailer_download_uses_the_rules_policy(self):
         from unittest import mock
 
-        from backend.store import trailers
+        from backend.store.cache import trailers
 
         self.upsert(
             scene(
@@ -1716,7 +1716,7 @@ class StoreTest(unittest.TestCase):
     def test_the_trailer_op_finds_the_preview_when_the_caller_has_none(self):
         from unittest import mock
 
-        from backend.store import trailers
+        from backend.store.cache import trailers
 
         self.upsert(
             scene(
@@ -1750,7 +1750,7 @@ class StoreTest(unittest.TestCase):
         import urllib.request
         from unittest import mock
 
-        from backend.store import trailers
+        from backend.store.cache import trailers
 
         class Response:
             headers = {"Content-Type": "video/mp4"}

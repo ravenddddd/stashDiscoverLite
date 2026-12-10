@@ -9,9 +9,9 @@ the budget, the failure backoff and the reconcile sweep work from.
 
 import os
 
-from ..services import images as image_service
-from ..services import scrapers
-from . import db
+from ...services import images as image_service
+from ...services import scrapers
+from .. import db
 from .pool import Pool
 
 IMAGE_BATCH = 6

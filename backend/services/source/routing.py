@@ -14,7 +14,7 @@ import json
 import time
 import uuid
 
-from ...store import db, request_results
+from ...store import db, task_results
 from ...store import requests as request_log
 from . import client as box_service
 
@@ -96,9 +96,9 @@ def fetch(box, query_text, variables=None, timeout=None, op="graphql",
     missed = 0
     try:
         while True:
-            answer = request_results.get(conn, request_id)
+            answer = task_results.get(conn, request_id)
             if answer is not None:
-                request_results.delete(conn, request_id)
+                task_results.delete(conn, request_id)
                 error = answer.get("error")
                 if error:
                     raise box_service.BoxError(

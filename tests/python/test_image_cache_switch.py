@@ -14,7 +14,7 @@ if str(ROOT) not in sys.path:
 
 from backend.services import images as image_service  # noqa: E402
 from backend.store import db, schema  # noqa: E402
-from backend.store import images as images_store  # noqa: E402
+from backend.store.cache import images as images_store  # noqa: E402
 
 
 class ImageCacheSwitchTest(unittest.TestCase):

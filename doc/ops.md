@@ -65,10 +65,10 @@ in one of them, and when an op is missing from this file.
 | `entities.excluded` | `backend.ops.entities.excluded` | A performer's stored scenes the ignored performers, studio or tags take out of a list, split by reason. |
 | `entities.list` | `backend.ops.entities.list_states` | The states on record, refreshed first when Stash can be read. |
 | `entity.import` | `backend.services.importer.import_entity` | The quick import: find the source entity by link, name or alias; link a name match; or create it, with a studio's parent first. |
-| `image.ensure` | `backend.store.images.ensure` |  |
+| `image.ensure` | `backend.store.cache.images.ensure` |  |
 | `scrapers.check` | `backend.ops.scrapers.check_rules` | Reach each media host from the Stash host, one HEAD apiece. |
 | `scrapers.list` | `backend.ops.scrapers.list_rules` | The ordered rules with their media, policy, hosts and probe URL. |
-| `shots.cache` | `backend.store.shot_cache.ensure` | Localizes the URLs; the answer is `{files, errors, evicted}`. |
+| `shots.cache` | `backend.store.cache.shot_cache.ensure` | Localizes the URLs; the answer is `{files, errors, evicted}`. |
 | `shots.fetch` | `backend.store.shots.fetch` |  |
 | `stats.box` | `backend.ops.stats.box_stats` | One selected range's summary, breakdowns and bars; the bucket unit follows the span. |
 | `stats.images` | `backend.ops.stats.image_stats` | `stats.images` — the cache ledger as the settings page draws it. |
@@ -78,7 +78,7 @@ in one of them, and when an op is missing from this file.
 | `media.daemon` | `backend.ops.daemons.media_action` | The media worker: no setting gates it, so `ensure` always starts; status/start/stop are direct. |
 | `sync.daemon` | `backend.ops.daemons.action` | `ensure` starts only when the setting asks for it; start/stop are direct. |
 | `sync.status` | `backend/ops/store.py::sync_status` | The page-open due check: is the subscription feed due? Reads the interval from `recentRefreshHours`, the same clock as the daemon and `Sync`. |
-| `trailer.ensure` | `backend.store.trailers.ensure` | The cache lookup the carousel polls. |
+| `trailer.ensure` | `backend.store.cache.trailers.ensure` | The cache lookup the carousel polls. |
 
 ## Tasks
 

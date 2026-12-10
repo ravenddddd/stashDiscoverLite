@@ -3,7 +3,7 @@
 "ok" and "nosource" live for 30 days, "none"/errors for one day; a `force`
 request bypasses the cache. "nosource" means no rule matched a link on the
 scene, so there is nothing to retry until the URL list changes
-(`catalog._upsert_scene` clears it when a link appears).
+(`catalog.write._upsert_scene` clears it when a link appears).
 
 The sources are the rule files under `assets/scrapers` (r18.dev and data18.com
 today). A rule may provide shots, a trailer, or both; the ordered list decides
@@ -19,7 +19,8 @@ import json
 
 from .. import PLUGIN_ID
 from ..services import scrapers
-from . import db, fields, shot_cache, trailers
+from . import db, fields
+from .cache import shot_cache, trailers
 
 SHOTS_TTL_MS = 30 * 24 * 3600 * 1000
 SHOTS_MISS_TTL_MS = 24 * 3600 * 1000
