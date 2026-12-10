@@ -12,28 +12,16 @@
  * back/forward move the list.
  */
 import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
-import type { SceneStateFilter } from "@/config/scene-state";
-import {
-  sceneLibraryIncluded,
-  releasedOnlyOf,
-  sceneFilterValues,
-  sceneStateOf,
-} from "@/config/list-preferences";
-import { defaultSortDir, sortOptions, type SortKey } from "@/config/sort";
 import { React } from "@/ui/react";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { t } from "@/lib/i18n";
 import { pageActions } from "@/features/core/context";
-import { pageSize, pageState, setPageSize } from "@/features/core/state";
-import { FilteredToolbar } from "@/ui/scene-list/filtered-toolbar";
-import { setIncludeOwned } from "@/features/filter/criteria";
-import { criteriaSeeded } from "@/features/filter/scene-criteria";
 import {
-  ownedShape,
-  releasedShape,
-  sceneStateShape,
-  useQuickValue,
-} from "@/features/filter/quick";
+  pageListBinding,
+  useSceneQuickFilters,
+} from "@/features/core/list-binding";
+import { pageSize, pageState, setPageSize } from "@/features/core/state";
+import { ListToolbar } from "@/ui/scene-list/list-binding";
 import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
@@ -55,8 +43,6 @@ export function FilterScenes(props: {
   error?: string | null;
   /** The pager's window changed: write the page and read it. */
   onPage(next: number): void | Promise<void>;
-  onReleasedOnly(releasedOnly: boolean): void;
-  onSceneState(next: SceneStateFilter): void;
   /** The entity's source switch, drawn after the page size. */
   sourceSwitch?: unknown;
   /** A surface-specific control, e.g. the discover tab's scan menu. */
@@ -67,7 +53,6 @@ export function FilterScenes(props: {
   status?: unknown;
 }): unknown {
   const [perPage, setPerPageState] = React.useState(() => pageSize());
-  const choice = { key: pageState.sortKey, dir: pageState.sortDir };
   // One host adapter for the Discover page: the criteria live in `pageState`
   // and ride in the address; applying one writes both and re-reads.
   const filterModel = filterFromPage(
@@ -79,24 +64,7 @@ export function FilterScenes(props: {
   );
   // The settings answer the frozen controls' default; the page repaints on
   // its own reads, so a snapshot is enough here.
-  const settings = pluginSettingsSnapshot() ?? {};
-  const defaults = sceneFilterValues(settings);
-  const seeded = criteriaSeeded(pageState.criteria, window.location.search);
-  // The quick controls draw one value each; a criterion the dialog has in a
-  // shape they cannot draw freezes them until a press writes the shown value.
-  const stateDefault = sceneStateOf(defaults.states) ?? "normal";
-  const released = useQuickValue(
-    releasedShape(filterModel),
-    releasedOnlyOf(defaults.released)
-  );
-  const stateQuick = useQuickValue(
-    sceneStateShape(filterModel, stateDefault, seeded),
-    stateDefault
-  );
-  const owned = useQuickValue(
-    ownedShape(filterModel),
-    sceneLibraryIncluded(defaults.library)
-  );
+  const quick = useSceneQuickFilters(pluginSettingsSnapshot() ?? {});
   const filterKit = useSceneFilter({
     endpoint: pageState.sourceEndpoint ?? "",
     filter: filterModel,
@@ -153,49 +121,29 @@ export function FilterScenes(props: {
         sidebarOpen={filterKit.sidebarOpen}
         onToggleSidebar={() => filterKit.setSidebarOpen(!filterKit.sidebarOpen)}
         toolbar={
-          <FilteredToolbar
-            filterButton={filterKit.button}
-            search={pageState.search}
-            onSearch={(value) => pageActions().setSearch?.(value)}
-            sortBy={choice.key}
-            sortOptions={sortOptions(pageState.view)}
-            onSortBy={(key) => {
-              const next = key as SortKey;
-              pageActions().setSort?.(next, defaultSortDir(next));
+          <ListToolbar
+            binding={pageListBinding({
+              view: pageState.view,
+              perPage,
+              onPerPage: (size) => {
+                // The pager restarts at page 1; the next render reads it at
+                // the new size (the read is keyed by the page size).
+                setPageSize(size);
+                setPerPageState(size);
+                pageActions().setPage?.(1);
+              },
+              zoom: list.zoom,
+              onZoom: list.setZoom,
+              // The switch is a criterion either way; the discover tab reads
+              // it through the source, the cached tabs through the store.
+              quick,
+            })}
+            slots={{
+              filterButton: filterKit.button,
+              sourceSwitch: props.sourceSwitch,
+              extra: props.extra,
+              status: props.status,
             }}
-            onReshuffleSort={() =>
-              pageActions().setSort?.("random", choice.dir)
-            }
-            sortDirection={choice.dir}
-            onSortDirection={(direction) =>
-              pageActions().setSort?.(choice.key, direction)
-            }
-            perPage={perPage}
-            onPerPage={(size) => {
-              // The pager restarts at page 1; the next render reads it at the
-              // new size (the read is keyed by the page size).
-              setPageSize(size);
-              setPerPageState(size);
-              pageActions().setPage?.(1);
-            }}
-            zoom={list.zoom}
-            onZoom={list.setZoom}
-            // The switch is a criterion either way; the discover tab reads it
-            // through the source, the cached tabs through the store.
-            releasedOnly={released.value}
-            releasedFrozen={released.frozen}
-            onReleasedOnly={props.onReleasedOnly}
-            includeOwned={owned.value}
-            includeOwnedFrozen={owned.frozen}
-            onIncludeOwned={(on) =>
-              pageActions().setFilter?.(setIncludeOwned(filterModel, on))
-            }
-            sceneState={stateQuick.value ?? undefined}
-            sceneStateFrozen={stateQuick.frozen}
-            onSceneState={props.onSceneState}
-            sourceSwitch={props.sourceSwitch}
-            extra={props.extra}
-            status={props.status}
           />
         }
       >

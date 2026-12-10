@@ -13,18 +13,13 @@
  * missing?"), different window — so it now lives only on the studio page.
  */
 import { readPluginSettings } from "@/config/plugin-settings";
-import {
-  sceneLibraryIncluded,
-  releasedOnlyOf,
-  sceneFilterValues,
-  sceneStateOf,
-} from "@/config/list-preferences";
 import { listNoteText } from "@/ui/scene-list/list-note";
 import type { CatalogWindow } from "@/api/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { Button, faRotate, Icon } from "@/native/stash";
 import { pageActions } from "@/features/core/context";
+import { useSceneQuickFilters } from "@/features/core/list-binding";
 import {
   DiscoverSceneCard,
   sceneCardKey,
@@ -38,23 +33,7 @@ import {
 } from "@/features/core/state";
 import { errText } from "@/lib/failure-text";
 import { useSceneFilter } from "@/features/filter";
-import { filterFromPage } from "@/features/filter/host";
-import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
-import {
-  setIncludeOwned,
-  setReleasedValues,
-  setSceneStateValues,
-} from "@/features/filter/criteria";
-import {
-  ownedShape,
-  releasedShape,
-  sceneStateShape,
-  useQuickValue,
-} from "@/features/filter/quick";
-import {
-  criteriaSeeded,
-  seedSceneCriteria,
-} from "@/features/filter/scene-criteria";
+import { seedSceneCriteria } from "@/features/filter/scene-criteria";
 import { useSceneList } from "@/ui/scene-list/use-scene-list";
 import { SceneGrid, SceneListView } from "@/ui/scene-list/view";
 import { streamExtent } from "./data";
@@ -126,14 +105,6 @@ function SceneFeedList(props: { view: string }): unknown {
       live = false;
     };
   }, []);
-  // The saved answers a list that names no criteria opens with. The criteria
-  // are the list's truth; these only seed one (see `scene-criteria`).
-  const defaults = sceneFilterValues(settings);
-
-  // The window and the scene state are criteria on these lists; the session
-  // pick and the setting only seed a list that has none yet.
-  const seeded = criteriaSeeded(pageState.criteria, window.location.search);
-
   // The scene dialog's page edges: the shared list shell registers them, and
   // finds the cards through this ref (see `ui/scene-list`).
 
@@ -184,30 +155,9 @@ function SceneFeedList(props: { view: string }): unknown {
   // A read in flight: a page turn, the first load of a view, a refresh. The
   // grid gives way to Stash's loading panel, as it does on the entity tab.
   const busy = data ? pageState.loading[props.view] === true : true;
-  // One host adapter for the Discover page: the criteria live in `pageState`
-  // and ride in the address; applying one writes both and re-reads.
-  const filterModel = filterFromPage(
-    {
-      criteria: pageState.criteria,
-      search: pageState.search,
-    },
-    FilmListFilterOptions
-  );
-  // The quick controls draw one value each; a criterion the dialog has in a
-  // shape they cannot draw freezes them until a press writes the shown value.
-  const stateDefault = sceneStateOf(defaults.states) ?? "normal";
-  const released = useQuickValue(
-    releasedShape(filterModel),
-    releasedOnlyOf(defaults.released)
-  );
-  const stateQuick = useQuickValue(
-    sceneStateShape(filterModel, stateDefault, seeded),
-    stateDefault
-  );
-  const owned = useQuickValue(
-    ownedShape(filterModel),
-    sceneLibraryIncluded(defaults.library)
-  );
+  // The criteria and their quick values, the way every page-layer list reads
+  // them (features/core/list-binding).
+  const quick = useSceneQuickFilters(settings);
   // The saved preferences are the opening filter: seed a list whose address
   // names no criteria, once per mode. An address that names criteria (a back
   // step, an edited link) keeps its own, including the page it opens on; a
@@ -217,10 +167,10 @@ function SceneFeedList(props: { view: string }): unknown {
     if (seededView.current === props.view) return;
     if (!settings) return;
     seededView.current = props.view;
-    if (criteriaSeeded(pageState.criteria, window.location.search)) return;
+    if (quick.seeded) return;
     // The saved answers seed the criteria; the toolbar reads the result.
-    const next = seedSceneCriteria(filterModel, defaults);
-    if (next !== filterModel) pageActions().setFilter?.(next);
+    const next = seedSceneCriteria(quick.model, quick.defaults);
+    if (next !== quick.model) pageActions().setFilter?.(next);
   }, [settings, props.view]);
   // The source the list is actually reading: the page layer names one only
   // when the reader picked it, so the dataset's own answer is the fallback
@@ -238,7 +188,7 @@ function SceneFeedList(props: { view: string }): unknown {
   const effectiveEndpoint = resolvedEndpoint || endpointRef.current;
   const filterKit = useSceneFilter({
     endpoint: effectiveEndpoint,
-    filter: filterModel,
+    filter: quick.model,
     total: totalItems,
     apply: (next) => pageActions().setFilter?.(next),
     // A feed's pickers offer the entities of the rows in that feed: the
@@ -307,12 +257,6 @@ function SceneFeedList(props: { view: string }): unknown {
       </>
     ) : null;
 
-  // The quick buttons write criteria, the same values the dialog and the
-  // sidebar edit; the filter's applier rewrites the address and re-reads.
-  const applyFilter = (next: typeof filterModel): void => {
-    pageActions().setFilter?.(next);
-  };
-
   // The search mode draws its own body: the mode row, a submit-only search
   // box, and the one window the term answered. It shares this view's mode
   // switching, cards, dialog edges and address, not the list readings above;
@@ -339,20 +283,7 @@ function SceneFeedList(props: { view: string }): unknown {
             zoom={list.zoom}
             onZoom={list.setZoom}
             status={streamNote}
-            released={released}
-            owned={owned}
-            sceneState={stateQuick}
-            onReleasedOnly={(only) =>
-              applyFilter(
-                setReleasedValues(filterModel, only ? ["released"] : [])
-              )
-            }
-            onIncludeOwned={(on) =>
-              applyFilter(setIncludeOwned(filterModel, on))
-            }
-            onSceneState={(next) =>
-              applyFilter(setSceneStateValues(filterModel, [next]))
-            }
+            quick={quick}
           />
         }
         // A feed's index is its reach — the source's count capped at what

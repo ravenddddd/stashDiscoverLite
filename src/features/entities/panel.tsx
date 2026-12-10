@@ -367,9 +367,7 @@ export function useEntityWorks(input: {
     useSceneWindow<EntityWorksPage>({
       ready: () => {
         const c = inputs.current;
-        return (
-          c.ready && c.enabled && Boolean(c.endpoint) && Boolean(c.target)
-        );
+        return c.ready && c.enabled && Boolean(c.endpoint) && Boolean(c.target);
       },
       signature: () => inputs.current.key,
       requestedPage: () =>
@@ -908,11 +906,6 @@ function EntitySceneTabs(props: {
           : false
       }
       onPage={(next) => props.onPage(which, next)}
-      onReleasedOnly={(releasedOnly) => {
-        // The page layer: the address carries it, the shell re-reads with it.
-        pageActions().setIncludeUpcoming?.(!releasedOnly);
-      }}
-      onSceneState={(next) => pageActions().setSceneState?.(next)}
       sourceSwitch={props.sourceSwitch}
     />
   );

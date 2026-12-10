@@ -11,28 +11,13 @@
  * as every other list: the filter dialog, the sort and the pager range over
  * the window, and only a submitted term asks the source again.
  */
-import {
-  sceneLibraryIncluded,
-  releasedOnlyOf,
-  sceneFilterValues,
-  sceneStateOf,
-} from "@/config/list-preferences";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { t, tn } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { useSceneList } from "@/ui/scene-list/use-scene-list";
 import { SceneGrid, SceneListView } from "@/ui/scene-list/view";
 import { pageActions } from "@/features/core/context";
-import { setIncludeOwned } from "@/features/filter/criteria";
-import { filterFromPage } from "@/features/filter/host";
-import {
-  ownedShape,
-  releasedShape,
-  sceneStateShape,
-  useQuickValue,
-} from "@/features/filter/quick";
-import { criteriaSeeded } from "@/features/filter/scene-criteria";
-import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
+import { useSceneQuickFilters } from "@/features/core/list-binding";
 import type { SourceSearchResult } from "./data";
 import {
   DiscoverSceneCard,
@@ -71,26 +56,7 @@ export function SearchPane(props: {
   // edits the same criteria, so there is one filter with three ways into it.
   // The term belongs to the same model: applying a filter writes the model
   // back to the page, and a model without it would clear the search box.
-  const filterModel = filterFromPage(
-    { criteria: pageState.criteria, search: pageState.search },
-    FilmListFilterOptions
-  );
-  const settings = pluginSettingsSnapshot() ?? {};
-  const defaults = sceneFilterValues(settings);
-  const seeded = criteriaSeeded(pageState.criteria, window.location.search);
-  const stateDefault = sceneStateOf(defaults.states) ?? "normal";
-  const released = useQuickValue(
-    releasedShape(filterModel),
-    releasedOnlyOf(defaults.released)
-  );
-  const stateQuick = useQuickValue(
-    sceneStateShape(filterModel, stateDefault, seeded),
-    stateDefault
-  );
-  const owned = useQuickValue(
-    ownedShape(filterModel),
-    sceneLibraryIncluded(defaults.library)
-  );
+  const quick = useSceneQuickFilters(pluginSettingsSnapshot() ?? {});
 
   const perPage = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
   const rows = (data?.items ?? []) as unknown as SceneItem[];
@@ -119,7 +85,7 @@ export function SearchPane(props: {
   const endpoint = resolvedEndpoint || endpointRef.current;
   const filterKit = useSceneFilter({
     endpoint,
-    filter: filterModel,
+    filter: quick.model,
     total: count,
     apply: (next) => pageActions().setFilter?.(next),
     // The window is this list's own row set: the sections offer the studios,
@@ -163,14 +129,7 @@ export function SearchPane(props: {
       status={summary}
       manual
       onSubmit={(value) => pageActions().submitSearch?.(value)}
-      released={released}
-      owned={owned}
-      sceneState={stateQuick}
-      onReleasedOnly={(on) => pageActions().setIncludeUpcoming?.(!on)}
-      onIncludeOwned={(on) =>
-        pageActions().setFilter?.(setIncludeOwned(filterModel, on))
-      }
-      onSceneState={(next) => pageActions().setSceneState?.(next)}
+      quick={quick}
     />
   );
 

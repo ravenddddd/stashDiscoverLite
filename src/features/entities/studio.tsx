@@ -223,7 +223,10 @@ export function StudioFilterView(): unknown {
           recent={reads.recent}
           discover={reads.discover}
           discoverExtra={
-            <DiscoverExtra target={reads.discoverTarget} read={reads.discover} />
+            <DiscoverExtra
+              target={reads.discoverTarget}
+              read={reads.discover}
+            />
           }
           discoverStatus={<DiscoverStatus read={reads.discover} />}
           includeUpcoming={filters.includeUpcoming}

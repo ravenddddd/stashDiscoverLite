@@ -1,21 +1,23 @@
-import type { SceneStateFilter } from "@/config/scene-state";
-import { defaultSortDir, sortOptions, type SortKey } from "@/config/sort";
-import type { QuickValue } from "@/features/filter/quick";
+import {
+  pageListBinding,
+  type SceneQuickFilters,
+} from "@/features/core/list-binding";
 import { pageActions } from "@/features/core/context";
-import { pageState, setPageSize } from "@/features/core/state";
+import { setPageSize } from "@/features/core/state";
 import { SceneSourceSwitch } from "@/features/core/scene-source-switch";
-import { FilteredToolbar } from "@/ui/scene-list/filtered-toolbar";
+import { ListToolbar } from "@/ui/scene-list/list-binding";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
 /**
- * The toolbar every scene list draws.
+ * The toolbar every Discover scene list draws.
  *
- * The feeds and the search mode ask the same controls the same question; only
- * the search box differs (live typing vs one submitted term) and only the
- * search mode hides the filter button until it has a window. The caller owns
- * the quick values and the criteria appliers, because those are the parts the
- * two lists wire through different criteria shapes.
+ * The feeds and the search mode read the page layer, so one binding answers
+ * the controls the same way the entity pages' list does; only the search box
+ * differs (live typing vs one submitted term) and only the page size's own
+ * restart differs (a feed restarts its dataset, an entity page turns to page
+ * 1). The caller supplies the criteria's quick values, because the feed knows
+ * when its settings landed.
  */
 export function SceneToolbar(props: {
   /** The dataset key: names the sort keys and which list a page size restarts. */
@@ -30,52 +32,30 @@ export function SceneToolbar(props: {
   /** Submit on Enter instead of searching as the reader types (search mode). */
   manual?: boolean;
   onSubmit?(value: string): void;
-  released: QuickValue<boolean>;
-  owned: QuickValue<boolean>;
-  sceneState: QuickValue<SceneStateFilter | null>;
-  onReleasedOnly(only: boolean): void;
-  onIncludeOwned(on: boolean): void;
-  onSceneState(next: SceneStateFilter): void;
+  /** The criteria's quick values (see `useSceneQuickFilters`). */
+  quick: SceneQuickFilters;
 }): unknown {
-  const choice = { key: pageState.sortKey, dir: pageState.sortDir };
-  const setSort = (key: SortKey, dir: "asc" | "desc"): void => {
-    pageActions().setSort?.(key, dir);
-  };
   return (
-    <FilteredToolbar
-      filterButton={props.filterButton}
-      search={pageState.search}
-      onSearch={(value) => pageActions().setSearch?.(value)}
-      manual={props.manual}
-      onSubmit={props.onSubmit}
-      sortBy={choice.key}
-      sortOptions={sortOptions(props.view)}
-      onSortBy={(key) => {
-        const next = key as SortKey;
-        setSort(next, defaultSortDir(next));
+    <ListToolbar
+      binding={pageListBinding({
+        view: props.view,
+        perPage: props.perPage,
+        onPerPage: (size) => {
+          setPageSize(size);
+          pageActions().restartDataset?.(props.view);
+        },
+        zoom: props.zoom,
+        onZoom: props.onZoom,
+        quick: props.quick,
+        manual: props.manual,
+        onSubmit: props.onSubmit,
+      })}
+      slots={{
+        filterButton: props.filterButton,
+        status: props.status,
+        sourceSwitch: <SceneSourceSwitch />,
       }}
-      onReshuffleSort={() => setSort("random", choice.dir)}
-      sortDirection={choice.dir}
-      onSortDirection={(direction) => setSort(choice.key, direction)}
-      perPage={props.perPage}
-      onPerPage={(size) => {
-        setPageSize(size);
-        pageActions().restartDataset?.(props.view);
-      }}
-      zoom={props.zoom}
-      onZoom={props.onZoom}
       showReleased
-      releasedOnly={props.released.value}
-      releasedFrozen={props.released.frozen}
-      onReleasedOnly={props.onReleasedOnly}
-      includeOwned={props.owned.value}
-      includeOwnedFrozen={props.owned.frozen}
-      onIncludeOwned={props.onIncludeOwned}
-      sceneState={props.sceneState.value ?? undefined}
-      sceneStateFrozen={props.sceneState.frozen}
-      onSceneState={props.onSceneState}
-      status={props.status}
-      sourceSwitch={<SceneSourceSwitch />}
     />
   );
 }
