@@ -14,10 +14,12 @@
  * half of the same idea: text Stash already has is asked for by its native
  * message id instead.
  *
- * Locales: en-GB, zh-CN, zh-TW and ja-JP — Stash's own codes for its interface
- * language, so the reported tag is the lookup key. `en-GB` is the complete
- * catalog and the base the others read; `en-US` and every language without a
- * catalog fall back to it, the same role en-GB plays inside Stash itself.
+ * Locales: every `.jsonc` in `src/messages/` — Stash's own codes for its
+ * interface language, so the reported tag is the lookup key. The folder is
+ * the list: `tools/message-catalogs.mjs` generates the registry beside the
+ * catalogs, and `pnpm format` refreshes it. `en-GB` is the complete catalog
+ * and the base the others read; `en-US` and every language without a catalog
+ * fall back to it, the same role en-GB plays inside Stash itself.
  *
  * `main.ts` and the lazy discover bundle have not moved to keys yet; their
  * text is English until they do.
@@ -29,24 +31,11 @@
  * already has the language. A language changed later re-renders the bridge,
  * which then fires `sdl:locale-changed` for the parts that draw themselves.
  */
-import enGB from "../messages/en-GB.jsonc";
-import jaJP from "../messages/ja-JP.jsonc";
-import zhCN from "../messages/zh-CN.jsonc";
-import zhTW from "../messages/zh-TW.jsonc";
+import { CATALOGS, type Locale } from "../messages";
 
 export const LOCALE_CHANGED_EVENT = "sdl:locale-changed";
 
 type MessageParams = Record<string, string | number>;
-
-const CATALOGS = {
-  "en-GB": enGB as Record<string, string>,
-  "zh-CN": zhCN as Record<string, string>,
-  "zh-TW": zhTW as Record<string, string>,
-  "ja-JP": jaJP as Record<string, string>,
-};
-
-/** The catalog names are the type; adding a file adds a locale. */
-type Locale = keyof typeof CATALOGS;
 
 const LOCALE_CODES: ReadonlySet<string> = new Set(Object.keys(CATALOGS));
 

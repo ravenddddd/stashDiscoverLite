@@ -1,9 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { IntlMessageFormat } from "intl-messageformat";
-import enCatalog from "../../src/messages/en-GB.jsonc";
-import jaCatalog from "../../src/messages/ja-JP.jsonc";
-import zhCNCatalog from "../../src/messages/zh-CN.jsonc";
-import zhTWCatalog from "../../src/messages/zh-TW.jsonc";
+import { CATALOGS } from "../../src/messages";
 import {
   getLocale,
   type IntlLibraryLike,
@@ -107,13 +106,7 @@ describe("formatting", () => {
   it("parses every catalog message", () => {
     // Each catalog is ICU text; a stray quote or brace would only surface on
     // the screen that asked for that key.
-    const catalogs: Record<string, Record<string, string>> = {
-      "en-GB": enCatalog,
-      "zh-CN": zhCNCatalog,
-      "zh-TW": zhTWCatalog,
-      "ja-JP": jaCatalog,
-    };
-    for (const [locale, messages] of Object.entries(catalogs)) {
+    for (const [locale, messages] of Object.entries(CATALOGS)) {
       const errors: string[] = [];
       for (const [id, text] of Object.entries(messages)) {
         const names = [...text.matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map(
@@ -160,15 +153,19 @@ describe("t", () => {
 });
 
 describe("catalogs", () => {
-  const catalogs: Record<string, Record<string, string>> = {
-    "en-GB": enCatalog,
-    "zh-CN": zhCNCatalog,
-    "zh-TW": zhTWCatalog,
-    "ja-JP": jaCatalog,
-  };
+  it("lists every catalog file", () => {
+    // The registry is generated from the folder: a `.jsonc` that was not
+    // regenerated would silently never be read.
+    const files = fs
+      .readdirSync(path.join(process.cwd(), "src/messages"))
+      .filter((file) => file.endsWith(".jsonc"))
+      .map((file) => file.replace(/\.jsonc$/, ""))
+      .sort();
+    expect(Object.keys(CATALOGS).sort()).toEqual(files);
+  });
 
   it("has a non-empty string for every key", () => {
-    for (const [locale, catalog] of Object.entries(catalogs)) {
+    for (const [locale, catalog] of Object.entries(CATALOGS)) {
       for (const [key, value] of Object.entries(catalog)) {
         expect(typeof value, `${locale}:${key}`).toBe("string");
         expect(value.trim(), `${locale}:${key}`).not.toBe("");
@@ -178,8 +175,8 @@ describe("catalogs", () => {
 
   it("has every English key in every translation", () => {
     // The fallback chain is the safety net; a hole in the repo is a mistake.
-    const englishKeys = Object.keys(enCatalog);
-    for (const [locale, catalog] of Object.entries(catalogs)) {
+    const englishKeys = Object.keys(CATALOGS["en-GB"]);
+    for (const [locale, catalog] of Object.entries(CATALOGS)) {
       const missing = englishKeys.filter((key) => !(key in catalog));
       expect(missing, locale).toEqual([]);
     }
@@ -188,9 +185,9 @@ describe("catalogs", () => {
   it("has no key that English does not have", () => {
     // A missing translation may fall back; a key that only exists in one
     // translation is a typo, and would silently never be read.
-    const englishKeys = new Set(Object.keys(enCatalog));
-    for (const [locale, catalog] of Object.entries(catalogs)) {
-      if (locale === "en") continue;
+    const englishKeys = new Set(Object.keys(CATALOGS["en-GB"]));
+    for (const [locale, catalog] of Object.entries(CATALOGS)) {
+      if (locale === "en-GB") continue;
       const orphans = Object.keys(catalog).filter(
         (key) => !englishKeys.has(key)
       );
