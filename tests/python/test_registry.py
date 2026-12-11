@@ -22,6 +22,7 @@ from backend.ops import tasks as task_ops  # noqa: E402
 
 OP_LITERAL = re.compile(r'\bop:\s*"([a-z][a-z_.]+)"')
 MODE_LITERAL = re.compile(r'\bmode:\s*"([a-z][a-z_]+)"')
+TABLE_ROW = re.compile(r"^\| `([^`]+)` \| `([^`]+)` \| (.*?) \|\s*$", re.M)
 
 
 def literals(pattern):
@@ -30,6 +31,16 @@ def literals(pattern):
         text = path.read_text(encoding="utf-8", errors="replace")
         found.update(pattern.findall(text))
     return found
+
+
+def table_rows(doc, heading):
+    """The rows of the table under one heading in doc/ops.md."""
+    section = doc.split(heading, 1)[1].split("## ", 1)[0]
+    return TABLE_ROW.findall(section)
+
+
+def handler_path(module, attribute, default):
+    return "{}.{}".format(module or default, attribute)
 
 
 class RegistryTest(unittest.TestCase):
@@ -89,6 +100,43 @@ class RegistryTest(unittest.TestCase):
             + [f"task:{name}" for name in task_ops.TASKS if "`" + name + "`" not in doc]
         )
         self.assertEqual(missing, [])
+
+    def test_every_documented_handler_matches_the_registry(self):
+        # The name check above does not notice a handler that points at the
+        # wrong module. Compare the documented path with the registry's.
+        doc = (ROOT / "doc" / "ops.md").read_text(encoding="utf-8")
+        ops = {
+            name: handler
+            for name, handler, _ in table_rows(doc, "## Store operations")
+        }
+        for name, (module, attribute, _needs) in store_ops.OPS.items():
+            self.assertEqual(
+                ops.get(name),
+                handler_path(module, attribute, "backend.ops.store"),
+                name,
+            )
+        modes = {name: handler for name, handler, _ in table_rows(doc, "## Modes")}
+        for name, (module, attribute) in MODES.items():
+            self.assertEqual(
+                modes.get(name),
+                handler_path(module, attribute, "backend.entry.main"),
+                name,
+            )
+        tasks = {name: handler for name, handler, _ in table_rows(doc, "## Tasks")}
+        for name, handler in task_ops.TASKS.items():
+            self.assertEqual(
+                tasks.get(name), "backend.ops.tasks." + handler.__name__, name
+            )
+
+    def test_every_documented_row_has_a_description(self):
+        doc = (ROOT / "doc" / "ops.md").read_text(encoding="utf-8")
+        empty = [
+            "{}: {}".format(heading, name)
+            for heading in ("## Modes", "## Store operations", "## Tasks")
+            for name, _handler, description in table_rows(doc, heading)
+            if not description.strip()
+        ]
+        self.assertEqual(empty, [])
 
     def test_the_tasks_are_the_manifest_s(self):
         manifest = (ROOT / "stashDiscoverLite.yml").read_text(encoding="utf-8")

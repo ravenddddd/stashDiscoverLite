@@ -79,7 +79,7 @@ def stats(conn, payload, _plugin_dir=None):
 
 
 def maintenance(conn, payload, plugin_dir=None):
-    """`db.maintenance` — optimize, checkpoint or vacuum."""
+    """`db.maintenance` — compact the database file."""
     payload = payload if isinstance(payload, dict) else {}
     action = str(payload.get("action") or "").strip().lower()
     path = db.db_path(plugin_dir)
