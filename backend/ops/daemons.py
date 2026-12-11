@@ -253,8 +253,15 @@ def stop(conn, payload, plugin_dir, role=ROLE_SYNC):
     files = _files(role)
     current = status(conn, plugin_dir, None, role)
     control_path = _path(plugin_dir, files["control"])
+    stale_files = (
+        control_path,
+        _path(plugin_dir, files["pid"]),
+        # A SIGKILLed worker cannot remove its own runtime file, and that file
+        # may hold the API key; the process that notices the dead pid owns it.
+        _path(plugin_dir, files["runtime"]),
+    )
     if not current["running"]:
-        for stale in (control_path, _path(plugin_dir, files["pid"])):
+        for stale in stale_files:
             try:
                 os.unlink(stale)
             except OSError:
@@ -270,7 +277,7 @@ def stop(conn, payload, plugin_dir, role=ROLE_SYNC):
             break
     if _pid_alive(current["pid"]):
         return {**status(conn, plugin_dir, None, role), "message": "stopping"}
-    for stale in (control_path, _path(plugin_dir, files["pid"])):
+    for stale in stale_files:
         try:
             os.unlink(stale)
         except OSError:

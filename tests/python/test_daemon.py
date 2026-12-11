@@ -73,24 +73,46 @@ class DaemonRunTest(unittest.TestCase):
 
         self.assertEqual(slept[0], 1)
 
-    def test_an_unknown_role_removes_no_files(self):
-        from backend.core.daemon_files import NAMES
-
+    def worker_files(self, keys=("pid", "runtime", "control")):
+        """The data/ files a running sync worker would leave behind."""
         data = os.path.join(self.dir, "data")
         os.makedirs(data, exist_ok=True)
-        for name in NAMES["sync"].values():
-            open(os.path.join(data, name), "w").close()
+        paths = [
+            os.path.join(data, daemon.NAMES["sync"][key]) for key in keys
+        ]
+        for path in paths:
+            open(path, "w").close()
+        return paths
+
+    def test_an_unknown_role_removes_no_files(self):
+        paths = self.worker_files(keys=tuple(daemon.NAMES["sync"]))
 
         daemon._remove_worker_files(self.dir, "bogus")
 
-        for name in NAMES["sync"].values():
-            self.assertTrue(os.path.exists(os.path.join(data, name)))
+        for path in paths:
+            self.assertTrue(os.path.exists(path))
 
     def test_exits_when_the_plugin_version_changed(self):
         path = self.runtime(version="0.0.1")
+        paths = self.worker_files()
         with mock.patch.object(daemon, "tick_once") as tick:
             daemon.run(path, sleep=lambda _s: None)
         tick.assert_not_called()
+        # The runtime file may hold the API key: this exit must drop it.
+        self.assertFalse(os.path.exists(path))
+        for item in paths:
+            self.assertFalse(os.path.exists(item))
+
+    def test_a_control_stop_removes_the_worker_files(self):
+        path = self.runtime()
+        paths = self.worker_files()
+        open(os.path.join(self.dir, "stop.flag"), "w").close()
+        with mock.patch.object(daemon, "tick_once") as tick:
+            daemon.run(path, sleep=lambda _s: None)
+        tick.assert_not_called()
+        self.assertFalse(os.path.exists(path))
+        for item in paths:
+            self.assertFalse(os.path.exists(item))
 
     def test_exits_when_the_plugin_is_disabled(self):
         path = self.runtime(connection={"host": "test", "port": 1})
@@ -456,9 +478,16 @@ class DaemonOpsTest(unittest.TestCase):
         self.assertEqual(state["running"], False)
 
     def test_stopping_what_is_not_running_is_harmless(self):
+        # A SIGKILLed worker leaves its key-bearing runtime file behind; the
+        # stop that notices the dead pid sweeps it.
+        data = os.path.join(self.dir, "data")
+        os.makedirs(data, exist_ok=True)
+        stale = os.path.join(data, daemons._files("sync")["runtime"])
+        open(stale, "w").close()
         result = daemons.stop(self.conn, {}, self.dir)
         self.assertEqual(result["message"], "not running")
         self.assertEqual(result["running"], False)
+        self.assertFalse(os.path.exists(stale))
 
     def test_the_api_key_is_read_when_the_instance_has_one(self):
         class FakeStash:

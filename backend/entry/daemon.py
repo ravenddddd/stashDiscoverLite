@@ -331,13 +331,15 @@ def _still_wanted(runtime, plugin_dir):
     return "disabled"
 
 
-def _remove_worker_files(plugin_dir, role):
-    """Drop the pid and runtime files after a self-stop.
+def _remove_worker_files(plugin_dir, role, runtime_path=""):
+    """Drop the pid, runtime and control files on every exit path.
 
-    The runtime file may hold the API key, so it does not outlive the process.
-    The data directory is named by hand instead of through the launcher's
-    `_path`: that helper creates the directory, and an uninstalled plugin
-    directory must not be recreated just to delete files in it.
+    The runtime file may hold the API key, so it does not outlive the
+    process. `runtime_path` is the file this process actually read; it is
+    removed alongside the canonical one. The data directory is named by hand
+    instead of through the launcher's `_path`: that helper creates the
+    directory, and an uninstalled plugin directory must not be recreated just
+    to delete files in it.
     """
     files = NAMES.get(role)
     if files is None:
@@ -345,9 +347,16 @@ def _remove_worker_files(plugin_dir, role):
         # worse than leaving this one behind.
         return
     data_dir = os.path.join(plugin_dir, "data")
-    for key in ("pid", "runtime", "control"):
+    for path in (
+        os.path.join(data_dir, files["pid"]),
+        os.path.join(data_dir, files["runtime"]),
+        os.path.join(data_dir, files["control"]),
+        runtime_path,
+    ):
+        if not path:
+            continue
         try:
-            os.unlink(os.path.join(data_dir, files[key]))
+            os.unlink(path)
         except OSError:
             pass
 
@@ -390,64 +399,69 @@ def run(runtime_path, sleep=time.sleep):
     last_probe = None
     download_gap = DOWNLOAD_IDLE_SECONDS
     from backend.services.downloads_poll import take_wake
-    while not stopping["value"]:
-        if control and os.path.exists(control):
-            break
-        current = read_version(plugin_dir)
-        if current and runtime.get("version") and current != runtime["version"]:
-            # The plugin directory was replaced by an update; this process is
-            # running code that no longer exists on disk.
-            break
-        now = time.monotonic()
-        if last_probe is None or now - last_probe >= PROBE_SECONDS:
-            last_probe = now
-            verdict = _still_wanted(runtime, plugin_dir)
-            if verdict != "ok":
-                # Disabled or uninstalled: the process must not keep polling
-                # downloaders with the connection it was handed.
-                print(
-                    "daemon {}: {}; stopping".format(role, verdict),
-                    file=sys.stderr,
-                )
-                if role == ROLE_MEDIA:
-                    _drain_imports()
-                _remove_worker_files(plugin_dir, role)
-                return 0
-        if role == ROLE_MEDIA:
-            # No setting gates this worker: a pushed download's progress and a
-            # manual import both depend on it, and `autoScan` only decides
-            # whether a finished row is queued by itself. A push wakes the
-            # loop so its first progress does not wait for the idle gap.
-            woken = runtime.get("connection") and take_wake(plugin_dir)
-            if runtime.get("connection") and (
-                woken
-                or last_download is None
-                or now - last_download >= download_gap
-            ):
-                try:
-                    active = poll_downloads(runtime)
-                    download_gap = (
-                        DOWNLOAD_ACTIVE_SECONDS
-                        if active
-                        else DOWNLOAD_IDLE_SECONDS
-                    )
-                except Exception:  # a provider down is not a dead worker
-                    traceback.print_exc()
-                    download_gap = DOWNLOAD_ERROR_SECONDS
-                last_download = now
-        elif last_tick is None or now - last_tick >= interval:
-            try:
-                result = tick_once(runtime)
-            except Exception:  # a bad tick must not take the worker down
-                traceback.print_exc()
-                result = None
-            last_tick = now
-            # The switch answers the process itself: the reader may have
-            # turned sync off elsewhere, and the settings page's stop call is
-            # best effort.
-            if isinstance(result, dict) and result.get("enabled") is False:
+    try:
+        while not stopping["value"]:
+            if control and os.path.exists(control):
                 break
-        sleep(slice_seconds)
+            current = read_version(plugin_dir)
+            if current and runtime.get("version") and current != runtime["version"]:
+                # The plugin directory was replaced by an update; this process is
+                # running code that no longer exists on disk.
+                break
+            now = time.monotonic()
+            if last_probe is None or now - last_probe >= PROBE_SECONDS:
+                last_probe = now
+                verdict = _still_wanted(runtime, plugin_dir)
+                if verdict != "ok":
+                    # Disabled or uninstalled: the process must not keep polling
+                    # downloaders with the connection it was handed.
+                    print(
+                        "daemon {}: {}; stopping".format(role, verdict),
+                        file=sys.stderr,
+                    )
+                    if role == ROLE_MEDIA:
+                        _drain_imports()
+                    break
+            if role == ROLE_MEDIA:
+                # No setting gates this worker: a pushed download's progress and a
+                # manual import both depend on it, and `autoScan` only decides
+                # whether a finished row is queued by itself. A push wakes the
+                # loop so its first progress does not wait for the idle gap.
+                woken = runtime.get("connection") and take_wake(plugin_dir)
+                if runtime.get("connection") and (
+                    woken
+                    or last_download is None
+                    or now - last_download >= download_gap
+                ):
+                    try:
+                        active = poll_downloads(runtime)
+                        download_gap = (
+                            DOWNLOAD_ACTIVE_SECONDS
+                            if active
+                            else DOWNLOAD_IDLE_SECONDS
+                        )
+                    except Exception:  # a provider down is not a dead worker
+                        traceback.print_exc()
+                        download_gap = DOWNLOAD_ERROR_SECONDS
+                    last_download = now
+            elif last_tick is None or now - last_tick >= interval:
+                try:
+                    result = tick_once(runtime)
+                except Exception:  # a bad tick must not take the worker down
+                    traceback.print_exc()
+                    result = None
+                last_tick = now
+                # The switch answers the process itself: the reader may have
+                # turned sync off elsewhere, and the settings page's stop call is
+                # best effort.
+                if isinstance(result, dict) and result.get("enabled") is False:
+                    break
+            sleep(slice_seconds)
+    finally:
+        # The runtime file may hold the API key, so no exit path may
+        # leave it behind: a control stop, an upgrade, or sync turned
+        # off all come through here.
+        _remove_worker_files(plugin_dir, role, runtime_path)
     return 0
 
 
