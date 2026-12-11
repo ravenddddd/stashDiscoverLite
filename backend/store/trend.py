@@ -127,8 +127,8 @@ def _order(sort, direction):
 
     The ranking's own order is `hot` with `desc` — hottest first, which is
     `rank` ascending. Every other key orders the same rows by the catalog
-    column of that name, which needs the `scenes` join. Text keys keep empty
-    values last; decision time is the same join the catalog read uses.
+    column of that name, which needs the `scenes` join. Empty text and date
+    values stay last; decision time is the same join the catalog read uses.
     """
     key = str(sort or "hot").strip().lower()
     ascending = str(direction or "desc").strip().lower() == "asc"
@@ -146,7 +146,7 @@ def _order(sort, direction):
             + turn
             + ", t.rank"
         )
-    if key in ("duration", "studio", "code", "title"):
+    if key in ("duration", "studio", "code", "title", "date"):
         join = (
             " JOIN scenes s ON s.endpoint = t.endpoint"
             " AND s.box_scene_id = t.scene_id"
@@ -157,6 +157,7 @@ def _order(sort, direction):
             "studio": "s.studio_name",
             "code": "s.code",
             "title": "s.title",
+            "date": "s.release_date",
         }[key]
         return join, (
             " ORDER BY ({0} IS NULL OR {0} = '') ASC, {0} {1},"

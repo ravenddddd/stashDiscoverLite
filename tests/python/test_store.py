@@ -499,7 +499,9 @@ class StoreTest(unittest.TestCase):
         self.upsert(
             scene("s1", duration=600),
             scene("s2", duration=1800),
-            scene("s3", duration=3600),
+            # Out of rank order, so the date assertions below cannot pass by
+            # reversing the ranks.
+            scene("s3", duration=3600, release_date="2025-01-01"),
         )
         conn = self.connect()
         try:
@@ -537,6 +539,20 @@ class StoreTest(unittest.TestCase):
                     sort="title", direction="asc",
                 )
             ]
+            by_date_desc = [
+                row[0]
+                for row in trend.page(
+                    conn, ENDPOINT, 10, 0,
+                    sort="date", direction="desc",
+                )
+            ]
+            by_date_asc = [
+                row[0]
+                for row in trend.page(
+                    conn, ENDPOINT, 10, 0,
+                    sort="date", direction="asc",
+                )
+            ]
             shuffled = [
                 row[0]
                 for row in trend.page(
@@ -560,7 +576,39 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(by_duration, ["s1", "s2", "s3"])
         self.assertEqual(by_search, ["s2"])
         self.assertEqual(by_title, ["s1", "s2", "s3"])
+        # The date key orders the release date, not the hot rank.
+        self.assertEqual(by_date_desc, ["s2", "s1", "s3"])
+        self.assertEqual(by_date_asc, ["s3", "s1", "s2"])
         self.assertEqual(shuffled, shuffled_again)
+
+    def test_the_date_sort_keeps_empty_dates_last(self):
+        from backend.store import trend
+
+        self.upsert(
+            scene("s1", release_date=""),
+            scene("s2", release_date="2026-02-01"),
+        )
+        conn = self.connect()
+        try:
+            trend.replace(conn, ENDPOINT, [("s1", 1), ("s2", 2)])
+            asc = [
+                row[0]
+                for row in trend.page(
+                    conn, ENDPOINT, 10, 0,
+                    sort="date", direction="asc",
+                )
+            ]
+            desc = [
+                row[0]
+                for row in trend.page(
+                    conn, ENDPOINT, 10, 0,
+                    sort="date", direction="desc",
+                )
+            ]
+        finally:
+            conn.close()
+        self.assertEqual(asc, ["s2", "s1"])
+        self.assertEqual(desc, ["s2", "s1"])
 
     def test_a_card_carries_its_ranking_place(self):
         from backend.store import catalog, trend
