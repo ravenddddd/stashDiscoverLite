@@ -31,6 +31,21 @@ def get(conn, key):
     return int(row[0]) if row else 0
 
 
+def clocks(conn):
+    """Every group clock in one read: `recent:` and `failed:` keys, by key."""
+    return {
+        row[0]: int(row[1] or 0)
+        for row in conn.execute(
+            "SELECT key, at FROM sync_state"
+            " WHERE key LIKE 'recent:%' OR key LIKE 'failed:%'"
+        )
+    }
+
+
+def _backing_off(at, now, backoff_ms=FAILURE_BACKOFF_MS):
+    return at > 0 and now - at < backoff_ms
+
+
 def any_due(conn, interval_ms, now=None, stamp_key=LAST_PASS_KEY):
     """Whether the subscription feed is due, by the rule every reader uses.
 
@@ -41,28 +56,22 @@ def any_due(conn, interval_ms, now=None, stamp_key=LAST_PASS_KEY):
     `dispatch` for one the scheduler started.
     """
     now = db.now_ms() if now is None else now
-    clocks = {
-        row[0]: int(row[1] or 0)
-        for row in conn.execute(
-            "SELECT key, at FROM sync_state WHERE key LIKE 'recent:%'"
-        )
-    }
-    if not clocks:
+    # Both clocks are read: a group whose first walk failed has a `failed:`
+    # one and no `recent:` one, and the stamp fallback would otherwise hide
+    # it until some other group fell due.
+    groups = {}
+    for key, at in clocks(conn).items():
+        prefix, _, group = key.partition(":")
+        groups.setdefault(group, {})[prefix] = at
+    if not groups:
         at = get(conn, stamp_key)
         return at <= 0 or now - at >= interval_ms
-    # One read for the failure clocks too: the loop asks each group and a
-    # per-key query made a pass cost two round trips per group.
-    failures = {
-        row[0]: int(row[1] or 0)
-        for row in conn.execute(
-            "SELECT key, at FROM sync_state WHERE key LIKE 'failed:%'"
-        )
-    }
-    for key, at in clocks.items():
-        if at > 0 and now - at < interval_ms:
+    for group in groups.values():
+        recent = group.get("recent", 0)
+        failed_at = group.get("failed", 0)
+        if recent > 0 and now - recent < interval_ms:
             continue
-        failed_at = failures.get(key.replace("recent:", "failed:", 1), 0)
-        if failed_at > 0 and now - failed_at < FAILURE_BACKOFF_MS:
+        if _backing_off(failed_at, now):
             continue
         return True
     return False
@@ -109,8 +118,7 @@ def due(conn, key, interval_ms, now=None):
 def failed(conn, key, backoff_ms, now=None):
     """Whether a group failed recently enough to stay backed off."""
     now = db.now_ms() if now is None else now
-    at = get(conn, key)
-    return at > 0 and now - at < backoff_ms
+    return _backing_off(get(conn, key), now, backoff_ms)
 
 
 def mark_failed(conn, key, now=None):
@@ -136,13 +144,7 @@ def prune(conn, keep):
         for key in wanted
         if key.startswith("recent:")
     })
-    rows = [
-        row[0]
-        for row in conn.execute(
-            "SELECT key FROM sync_state"
-            " WHERE key LIKE 'recent:%' OR key LIKE 'failed:%'"
-        )
-    ]
+    rows = list(clocks(conn))
     removed = [key for key in rows if key not in wanted]
     for key in removed:
         conn.execute("DELETE FROM sync_state WHERE key=?", (key,))

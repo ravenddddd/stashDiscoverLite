@@ -227,20 +227,11 @@ def sync_status(conn, payload, _plugin_dir=None, stash=None):
             cfg = reader() if callable(reader) else {}
             hours = settings_service.int_setting(cfg, "recentRefreshHours")
         interval = hours * 60 * 60 * 1000
-    keys = [
-        row[0]
-        for row in conn.execute(
-            "SELECT key FROM sync_state WHERE key LIKE 'recent:%' ORDER BY key"
-        )
-    ]
+    clocks = sync_state.clocks(conn)
+    keys = sorted(key for key in clocks if key.startswith("recent:"))
     # Groups that have only ever failed keep a `failed:` clock and no
     # `recent:` one: the refresh menu must still see them as subscribed.
-    failed_keys = [
-        row[0]
-        for row in conn.execute(
-            "SELECT key FROM sync_state WHERE key LIKE 'failed:%' ORDER BY key"
-        )
-    ]
+    failed_keys = sorted(key for key in clocks if key.startswith("failed:"))
     now = db.now_ms()
     # "Last sync" is the last pass, not the oldest group's clock — one stale
     # group (or an unsubscribed one, before the prune) would otherwise say the

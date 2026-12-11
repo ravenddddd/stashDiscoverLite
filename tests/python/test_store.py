@@ -2624,6 +2624,51 @@ class StoreTest(unittest.TestCase):
             },
         )
 
+    def test_a_group_that_only_ever_failed_is_still_due(self):
+        from backend.store import sync_state
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            interval = 24 * 60 * 60 * 1000
+            now = db.now_ms()
+            failed_key = "failed:{}:performer".format(ENDPOINT)
+            # Its first walk failed, so it never got a `recent:` clock; the
+            # pass stamped itself moments ago.
+            sync_state.mark(conn, "last", now=now)
+            sync_state.mark_failed(
+                conn, failed_key, now=now - sync_state.FAILURE_BACKOFF_MS - 1
+            )
+            self.assertTrue(sync_state.any_due(conn, interval, now=now))
+
+            # During the backoff it waits.
+            sync_state.mark_failed(conn, failed_key, now=now)
+            self.assertFalse(sync_state.any_due(conn, interval, now=now))
+        finally:
+            conn.close()
+
+    def test_a_failed_only_group_is_due_beside_a_fresh_one(self):
+        from backend.store import sync_state
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            interval = 24 * 60 * 60 * 1000
+            now = db.now_ms()
+            # The only group with a `recent:` clock is fresh; the failed-only
+            # group must still make the pass due, not wait for this one.
+            sync_state.mark(
+                conn, "recent:{}:studio".format(ENDPOINT), now=now
+            )
+            sync_state.mark_failed(
+                conn,
+                "failed:{}:performer".format(ENDPOINT),
+                now=now - sync_state.FAILURE_BACKOFF_MS - 1,
+            )
+            self.assertTrue(sync_state.any_due(conn, interval, now=now))
+        finally:
+            conn.close()
+
     def test_sync_status_falls_back_to_the_oldest_group(self):
         from backend.store import sync_state
 
