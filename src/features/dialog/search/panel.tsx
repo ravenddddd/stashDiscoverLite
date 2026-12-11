@@ -7,6 +7,7 @@
  * "Search Resources" button only leaves a request in `search/state`, which is
  * also where the "a search is running" flag comes from.
  */
+import { indexerIdentity } from "@/config/indexer-identity";
 import { t } from "@/lib/i18n";
 import { Pagination } from "@/native/components/List/Pagination";
 import { Table } from "@/native/stash";
@@ -132,7 +133,12 @@ export function SearchPanel(): unknown {
     inputRef,
     barRef,
     runSearch,
-  } = useSearchRun(advanced, provider, defaultKind);
+  } = useSearchRun(
+    advanced,
+    provider,
+    defaultKind,
+    indexerIdentity(settings, provider)
+  );
   const showBar = Boolean(store.request);
   const { indexerOptions, categoryOptions, indexersLoading, capsLoading } =
     useSearchCatalog({

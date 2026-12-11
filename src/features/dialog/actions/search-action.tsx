@@ -1,17 +1,22 @@
 /**
  * The row's indexer search button, and the rule for when it exists.
  *
- * The button is only useful while Jackett is configured and the last attempt
- * did not prove it unreachable. The availability hook is called by the row on
- * every render — including owned scenes, where the button itself is not drawn —
- * so turning the provider back on clears the remembered failure.
+ * The button is only useful while the indexer is configured and the last
+ * attempt did not prove this provider-and-configuration pair unreachable.
+ * The failure is remembered by identity in the search store, so turning the
+ * provider back on (a new identity) clears it without a reset of its own.
  */
+import {
+  currentIndexerProvider,
+  indexerIdentity,
+} from "@/config/indexer-identity";
 import { providerStateOf } from "@/config/provider-state";
 import { t } from "@/lib/i18n";
 import { Button, faMagnifyingGlass, Icon } from "@/native/stash";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
-import { setIndexerDown, useDialogSearch } from "../search/state";
+import { indexerDownFor, useDialogSearch } from "../search/state";
 import { sceneActionHandlers } from "./handlers";
 
 export function useIndexerAvailability(): boolean {
@@ -21,15 +26,14 @@ export function useIndexerAvailability(): boolean {
   const jackettOn = Object.keys(settings).length
     ? providerStateOf(settings).indexer
     : true;
-  const indexerDown = useDialogSearch((state) => state.indexerDown);
-  // Turning the provider back on is the way out; merely opening another
-  // scene is not — the failure is remembered until something changes.
-  const wasOn = React.useRef(jackettOn);
-  React.useEffect(() => {
-    if (jackettOn && !wasOn.current) setIndexerDown(false);
-    wasOn.current = jackettOn;
-  }, [jackettOn]);
-  return jackettOn && !indexerDown;
+  // The failure belongs to the provider and configuration it was learned
+  // under; another identity (or turning the provider back on) starts clean.
+  const switched = useDialogSearch((state) => state.provider);
+  const health = useDialogSearch((state) => state.indexerHealth);
+  const provider = currentIndexerProvider(settings, switched);
+  return (
+    jackettOn && !indexerDownFor(health, indexerIdentity(settings, provider))
+  );
 }
 
 export function SearchAction(): unknown {

@@ -13,7 +13,7 @@
  * row's check on success.
  */
 import { indexerCheck } from "@/api/indexers";
-import { indexerSpec } from "@/config/indexers";
+import { indexerSpecOrJackett } from "@/config/indexers";
 import { t } from "@/lib/i18n";
 import { autoFingerprint, indexerFingerprintParts } from "./auto-check";
 import { ConnectionStatus, type ConnectionResult } from "./connection-status";
@@ -33,7 +33,7 @@ export function IndexerStatus(props: {
   /** The latest answer, so a dialog can open on the state the row shows. */
   onResult?(result: ConnectionResult): void;
 }): unknown {
-  const spec = indexerSpec(props.type) ?? indexerSpec("jackett")!;
+  const spec = indexerSpecOrJackett(props.type);
   const { armed, settle } = useAutoCheck(
     spec.id,
     autoFingerprint(

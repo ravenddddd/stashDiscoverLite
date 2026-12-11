@@ -956,7 +956,7 @@ describe("the search panel", () => {
     );
     // Nothing is drawn in the dialog for it.
     expect(document.querySelectorAll(".alert")).toHaveLength(0);
-    expect(getDialogSearchState().indexerDown).toBe(false);
+    expect(getDialogSearchState().indexerHealth).toBeNull();
   });
 
   it("marks the indexer down when the failure is its connection", async () => {
@@ -966,18 +966,19 @@ describe("the search panel", () => {
     await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
     expect(toast).toHaveBeenCalled();
-    // The action row hides its search button from this flag.
-    expect(getDialogSearchState().indexerDown).toBe(true);
+    // The action row hides its search button while this identity is down.
+    expect(getDialogSearchState().indexerHealth?.down).toBe(true);
   });
 
-  it("does not mark the indexer down from a closed panel's failure", async () => {
+  it("keeps a closed panel's indexer failure and ends its loading", async () => {
     pluginErrorCode.mockReturnValue("indexer.requestFailed");
     let reject!: (error: unknown) => void;
-    runPluginOp.mockImplementation(
-      () =>
-        new Promise((_resolve, fail) => {
-          reject = fail;
-        })
+    runPluginOp.mockImplementation((args: { mode?: string }) =>
+      args?.mode === "search"
+        ? new Promise((_resolve, fail) => {
+            reject = fail;
+          })
+        : Promise.resolve({ indexers: [], caps: {} })
     );
 
     await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
@@ -985,9 +986,34 @@ describe("the search panel", () => {
     reject(new Error("indexer down"));
     await settle();
 
-    // The panel that started it is gone; the flag belongs to the one on
-    // screen now, which never saw a failure of its own.
-    expect(getDialogSearchState().indexerDown).toBe(false);
+    // The failure is true of the indexer, whichever panel asked, so it is
+    // remembered; the closed session's loading flag does not stay on.
+    expect(getDialogSearchState().indexerHealth?.down).toBe(true);
+    expect(getDialogSearchState().loading).toBe(false);
+  });
+
+  it("a later success clears the failure for the same indexer", async () => {
+    pluginErrorCode.mockReturnValue("indexer.requestFailed");
+    runPluginOp.mockImplementation((args: { mode?: string }) =>
+      args?.mode === "search"
+        ? Promise.reject(new Error("indexer down"))
+        : Promise.resolve({ indexers: [], caps: {} })
+    );
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
+    expect(getDialogSearchState().indexerHealth?.down).toBe(true);
+
+    pluginErrorCode.mockReturnValue(null);
+    runPluginOp.mockImplementation((args: { mode?: string }) =>
+      args?.mode === "search"
+        ? Promise.resolve({ results: [], count: 0 })
+        : Promise.resolve({ indexers: [], caps: {} })
+    );
+    await act(async () => {
+      requestDialogSearch();
+    });
+    await settle();
+
+    expect(getDialogSearchState().indexerHealth?.down).toBe(false);
   });
 
   it("pages a long list", async () => {

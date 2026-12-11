@@ -8,17 +8,14 @@
  * so a configured setup does not flash an empty bar.
  */
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
-import {
-  settingEnum,
-  settingText,
-  settingValue,
-} from "@/config/settings-registry";
+import { settingText, settingValue } from "@/config/settings-registry";
 import { INDEXER_IDS, INDEXER_SPECS, indexerSpec } from "@/config/indexers";
 import {
   DOWNLOADER_IDS,
   DOWNLOADER_SPECS,
   downloaderSpec,
 } from "@/config/downloaders";
+import { currentIndexerProvider } from "@/config/indexer-identity";
 import { providerStateOf } from "@/config/provider-state";
 import { t } from "@/lib/i18n";
 import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
@@ -45,7 +42,7 @@ export function useProviders(): {
   // A provider switched in this session wins; the settings hold the default.
   const switchedProvider = useDialogSearch((state) => state.provider);
   const switchedDownloader = useDialogSearch((state) => state.downloader);
-  const provider = switchedProvider ?? settingEnum(settings, "indexerType");
+  const provider = currentIndexerProvider(settings, switchedProvider);
 
   // Until Stash answers, the switches read as on, so a configured setup does
   // not flash an empty bar. After that the snapshot is the truth: a settings

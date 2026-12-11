@@ -67,6 +67,7 @@ vi.mock("@/features/dialog/scene-dialog", () => ({
 }));
 
 vi.mock("@/features/dialog/search/state", () => ({
+  closeDialogSearch: vi.fn(),
   openDialogSearch: vi.fn(),
   requestDialogSearch: vi.fn(),
   updateDialogSearchScene: (...args: unknown[]) => api.updateSearch(...args),

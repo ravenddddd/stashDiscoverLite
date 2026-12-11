@@ -7,6 +7,7 @@
  */
 import { pluginErrorCode, pluginErrorMessage } from "@/api/plugin-op";
 import { indexerSearch } from "@/api/indexer-search";
+import type { IndexerIdentity } from "@/config/indexer-identity";
 import { t, tn } from "@/lib/i18n";
 import { toast } from "@/ui/toast";
 import { React } from "@/ui/react";
@@ -16,10 +17,20 @@ import { type SearchQuery, searchQueries } from "./query";
 import {
   type SearchPayload,
   type SearchResults,
-  setIndexerDown,
+  searchGeneration,
+  setIndexerHealth,
   setSearchLoading,
   useDialogSearch,
 } from "./state";
+
+// Which failures make the whole identity unreachable. A bad saved site or a
+// host this provider cannot speak (`unknownSite`, `unsupported`) is a request
+// problem the panel exists to fix; only these hide the route to it.
+const IDENTITY_FAILURES = new Set([
+  "indexer.requestFailed",
+  "indexer.disabled",
+  "indexer.notConfigured",
+]);
 
 /** The search section is the last one, so its status has to be scrolled to. */
 function scrollToBottom(): void {
@@ -49,7 +60,8 @@ function scrollToAnchor(anchor: HTMLElement | null): void {
 export function useSearchRun(
   advanced: SearchAdvanced,
   provider: string,
-  defaultKind: string
+  defaultKind: string,
+  identity: IndexerIdentity
 ) {
   const store = useDialogSearch();
   const [input, setInput] = React.useState("");
@@ -60,18 +72,6 @@ export function useSearchRun(
   const runRef = React.useRef(0);
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const barRef = React.useRef<HTMLDivElement | null>(null);
-
-  // A promise whose panel is gone must not write the shared store: the run
-  // guard would otherwise still match for this unmounted instance, and its
-  // failure would hide the search button of the dialog on screen now. The
-  // loading flag is this panel's own, so it ends with the panel.
-  React.useEffect(
-    () => () => {
-      runRef.current += 1;
-      setSearchLoading(false);
-    },
-    []
-  );
 
   // Another indexer answers a different search: the rows on screen belong to
   // the old one. The query stays in the bar for a second press.
@@ -93,11 +93,14 @@ export function useSearchRun(
       return;
     }
     const run = ++runRef.current;
+    // The answer belongs to the identity (and session) the search ran under:
+    // a later scene or a settings change cannot take it over.
+    const generation = searchGeneration();
     setInput(query);
     setResults(null);
     setPage(1);
     setSearching(true);
-    setSearchLoading(true);
+    setSearchLoading(true, generation);
     scrollToBottom();
 
     indexerSearch<SearchPayload>({
@@ -107,13 +110,13 @@ export function useSearchRun(
       provider,
     })
       .then((payload) => {
+        // A search that answers proves this identity is back, whichever
+        // panel asked: record it before the panel-local guard.
+        setIndexerHealth({ ...identity, down: false });
         if (run !== runRef.current) return;
         const data = payload ?? {};
         const effective = String(data.query || query);
         const raw = data.results ?? [];
-        // A search that answers proves the indexer is back (the settings may
-        // have been fixed while the dialog stayed open).
-        setIndexerDown(false);
         setResults({
           items: raw,
           count: typeof data.count === "number" ? data.count : 0,
@@ -126,12 +129,14 @@ export function useSearchRun(
         });
       })
       .catch((failure: unknown) => {
-        if (run !== runRef.current) return;
-        // A connection failure is not a row in the results: the toast says
-        // what went wrong, and the action row stops offering a search it
-        // cannot complete until the settings change.
+        // A connection failure is a fact about this identity, not about the
+        // scene: the action row stops offering a search it cannot complete.
         const code = pluginErrorCode(failure);
-        setIndexerDown(!!code?.startsWith("indexer."));
+        if (code && IDENTITY_FAILURES.has(code)) {
+          setIndexerHealth({ ...identity, down: true });
+        }
+        if (run !== runRef.current || generation !== searchGeneration()) return;
+        // The toast is the panel's event: a closed panel stays quiet.
         toast(
           t("sdl.general.failed", {
             subject: tn("actions.search"),
@@ -143,9 +148,11 @@ export function useSearchRun(
         );
       })
       .then(() => {
+        // The store ignores this when the scene or the dialog moved on; it
+        // is that session's flag, not this component's.
+        setSearchLoading(false, generation);
         if (run !== runRef.current) return;
         setSearching(false);
-        setSearchLoading(false);
       });
   };
 

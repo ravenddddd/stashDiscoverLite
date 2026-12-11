@@ -16,6 +16,7 @@
 
 /** Stash's `configurePlugin` replaces the whole map, so writes are serialized. */
 import { writePluginSetting } from "@/config/plugin-settings";
+import { fingerprint } from "@/lib/fingerprint";
 
 /** `qbAutoCheck`, `jackettAutoCheck`: one key per provider. */
 export function autoCheckKey(id: string): string {
@@ -29,19 +30,9 @@ export interface AutoCheckState {
   at: number;
 }
 
-/**
- * A change detector, not a secret: the values already live in the same
- * settings map, and a cryptographic digest would need a secure context (the
- * NAS is plain HTTP). FNV-1a over the joined parts is enough.
- */
+/** A change detector, not a secret: see `lib/fingerprint`. */
 export function autoFingerprint(parts: readonly string[]): string {
-  const text = parts.join("\n");
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(36);
+  return fingerprint(parts);
 }
 
 /** The values an indexer's check depends on, in the row's order. */

@@ -70,11 +70,16 @@ export function indexerSpec(id: unknown): IndexerSpec | undefined {
   return INDEXER_SPECS.find((spec) => spec.id === key);
 }
 
+/** The provider descriptor; an unknown id reads as Jackett. */
+export function indexerSpecOrJackett(id: unknown): IndexerSpec {
+  return indexerSpec(id) ?? JACKETT;
+}
+
 /** The `(url, key)` pair of one indexer; an unknown id reads as Jackett. */
 export function indexerKeys(type: string): {
   url: SettingKey;
   key: SettingKey;
 } {
-  const spec = indexerSpec(type) ?? JACKETT;
+  const spec = indexerSpecOrJackett(type);
   return { url: spec.urlKey, key: spec.keyKey };
 }

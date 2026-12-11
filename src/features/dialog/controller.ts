@@ -36,6 +36,7 @@ import {
   type NavEntry,
 } from "./nav";
 import {
+  closeDialogSearch,
   openDialogSearch,
   requestDialogSearch,
   updateDialogSearchScene,
@@ -309,6 +310,7 @@ export function closeSceneDialog(): void {
   // must not paint a closed gallery or toast over the next page.
   dialogSeq += 1;
   gallerySeq += 1;
+  closeDialogSearch();
   dismissSceneDialog();
   dialogState.item = null;
   dialogState.detail = null;

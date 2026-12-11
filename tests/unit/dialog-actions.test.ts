@@ -39,7 +39,8 @@ vi.mock("@/api/downloads", async (importOriginal) => ({
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, render } from "@testing-library/react";
-import { setIndexerDown } from "@/features/dialog/search/state";
+import { setIndexerHealth } from "@/features/dialog/search/state";
+import { indexerIdentity } from "@/config/indexer-identity";
 
 // The action row reads the plugin settings to decide whether the search
 // button belongs on it; a real read would go to the network.
@@ -98,7 +99,10 @@ beforeEach(() => {
     jackettUrl: "http://jackett:9117",
     jackettApiKey: "key",
   };
-  setIndexerDown(false);
+  setIndexerHealth({
+    ...indexerIdentity(settingsState.value, "jackett"),
+    down: false,
+  });
   document.body.innerHTML = "";
   act(() => {
     render(React.createElement(SceneActions));
@@ -133,7 +137,10 @@ describe("the scene action row", () => {
   it("hides the search action after a Jackett connection failure", () => {
     cleanup();
     act(() => {
-      setIndexerDown(true);
+      setIndexerHealth({
+        ...indexerIdentity(settingsState.value, "jackett"),
+        down: true,
+      });
     });
     act(() => {
       render(React.createElement(SceneActions));

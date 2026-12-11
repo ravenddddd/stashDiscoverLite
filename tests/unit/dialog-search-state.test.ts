@@ -3,6 +3,7 @@ import {
   getDialogSearchState,
   openDialogSearch,
   requestDialogSearch,
+  searchGeneration,
   setSearchLoading,
   subscribeDialogSearch,
   updateDialogSearchScene,
@@ -51,10 +52,20 @@ describe("the dialog search channel", () => {
 
   it("publishes loading changes once", () => {
     const unsubscribe = subscribeDialogSearch(listeners);
-    setSearchLoading(true);
-    setSearchLoading(true);
-    setSearchLoading(false);
+    const generation = searchGeneration();
+    setSearchLoading(true, generation);
+    setSearchLoading(true, generation);
+    setSearchLoading(false, generation);
     expect(listeners).toHaveBeenCalledTimes(2);
     unsubscribe();
+  });
+
+  it("ignores a loading change from an older session", () => {
+    const generation = searchGeneration();
+    openDialogSearch({ id: 2 }, { code: "SSIS-002" });
+    setSearchLoading(true, generation);
+    expect(getDialogSearchState().loading).toBe(false);
+    setSearchLoading(true, searchGeneration());
+    expect(getDialogSearchState().loading).toBe(true);
   });
 });
