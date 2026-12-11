@@ -830,6 +830,7 @@
   "server.main.unknownMode": "未知的插件模式：{mode}",
   // Handing a found scene to the downloader.
   "server.push.alreadyDownloading": "这部片已经有一个下载（{downloadStatus}），同一个短片一次只允许一个。",
+  "server.push.alreadyOwned": "该场景已在库中",
   "server.push.noSource": "没有拿到磁力链接或种子地址。",
   "server.push.unsupportedURL": "下载地址格式不支持。",
   // The qBittorrent probe and its actions on a download.

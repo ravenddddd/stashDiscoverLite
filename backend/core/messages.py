@@ -23,6 +23,7 @@ PARAMS = {
     "push.noSource": (),
     "push.unsupportedURL": (),
     "push.alreadyDownloading": ("downloadStatus",),
+    "push.alreadyOwned": (),
     "qbittorrent.loginFailed": ("status", "detail"),
     "qbittorrent.noCookie": (),
     "qbittorrent.addFailed": ("status", "detail"),

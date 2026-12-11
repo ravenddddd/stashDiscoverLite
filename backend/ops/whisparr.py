@@ -23,6 +23,7 @@ from ..core.messages import message
 from ..services import downloads_poll, importer
 from ..services.whisparr import client as whisparr_service
 from ..store import db, downloads, fields, schema
+from ..store.mirrors import owned as owned_mirror
 
 DEFAULT_TIMEOUT = 8
 
@@ -334,6 +335,13 @@ def push(ctx):
             raise PluginError(
                 "push.alreadyDownloading", downloadStatus=active["status"]
             )
+
+        # The dialog's "owned" flag is the row it opened with; a scene
+        # imported into Stash since then is in the mirror even if the dialog
+        # still shows it as missing. Handing it to Whisparr would download it
+        # again.
+        if owned_mirror.is_owned(conn, scene_key):
+            raise PluginError("push.alreadyOwned")
 
         root = saved["roots"][0]
         policy = _policy(saved)

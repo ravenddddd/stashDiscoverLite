@@ -830,6 +830,7 @@
   "server.main.unknownMode": "未知的外掛模式：{mode}",
   // Handing a found scene to the downloader.
   "server.push.alreadyDownloading": "這部片已經有一個下載（{downloadStatus}），同一個短片一次只允許一個。",
+  "server.push.alreadyOwned": "此場景已在收藏庫中",
   "server.push.noSource": "沒有取得磁力連結或種子網址。",
   "server.push.unsupportedURL": "下載網址格式不支援。",
   // The qBittorrent probe and its actions on a download.

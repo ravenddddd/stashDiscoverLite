@@ -20,7 +20,8 @@ from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import whisparr as whisparr_ops  # noqa: E402
 from backend.services import importer  # noqa: E402
 from backend.services.whisparr import client as whisparr_service  # noqa: E402
-from backend.store import db, downloads, schema  # noqa: E402
+from backend.store import db, downloads, fields, schema  # noqa: E402
+from backend.store.mirrors import owned as owned_store  # noqa: E402
 
 ENDPOINT = "http://whisparr.test:6969"
 
@@ -427,6 +428,16 @@ class PushTest(unittest.TestCase):
         with self.assertRaises(PluginError) as caught:
             self.run_push()
         self.assertEqual(caught.exception.code, "push.alreadyDownloading")
+
+    def test_a_scene_already_in_the_library_is_refused(self):
+        owned_store.refresh_owned(
+            self.conn,
+            {fields.stash_key("https://stashdb.org/graphql", "01a2"): "1"},
+        )
+        with self.assertRaises(PluginError) as caught:
+            self.run_push()
+        self.assertEqual(caught.exception.code, "push.alreadyOwned")
+        self.assertEqual(self.requests, [])
 
     def test_a_whisparr_row_answers_its_state_instead_of_pushing_again(self):
         downloads.record(

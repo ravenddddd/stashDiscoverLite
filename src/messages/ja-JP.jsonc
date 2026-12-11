@@ -830,6 +830,7 @@
   "server.main.unknownMode": "不明なプラグインモードです：{mode}",
   // Handing a found scene to the downloader.
   "server.push.alreadyDownloading": "このシーンはすでにダウンロード中です（{downloadStatus}）。1 シーンにつき 1 件のみです。",
+  "server.push.alreadyOwned": "このシーンはすでにライブラリにあります",
   "server.push.noSource": "マグネットリンクまたは torrent URL がありません。",
   "server.push.unsupportedURL": "未対応のダウンロード URL です。",
   // The qBittorrent probe and its actions on a download.

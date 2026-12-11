@@ -4,6 +4,16 @@ Rebuilt by the missing-only reads; the write is a diff, so an unchanged
 library does not journal.
 """
 
+def is_owned(conn, key):
+    """Whether the mirror has this scene key."""
+    return (
+        conn.execute(
+            "SELECT 1 FROM owned_keys WHERE key=?", (key,)
+        ).fetchone()
+        is not None
+    )
+
+
 def refresh_owned(conn, links):
     """Make the library mirror match `links` (a key → local id mapping).
 
@@ -45,8 +55,3 @@ def refresh_owned(conn, links):
         # that is still a moved mirror (a cover just became available).
         "changed": bool(removed or changed),
     }
-
-
-# The three entity kinds the filter dialog picks from: the link table (if
-# any), how it meets the scene, the table that carries the name, the id
-# column, and the alias column the search reads.

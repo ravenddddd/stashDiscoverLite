@@ -835,6 +835,7 @@
   "server.main.unknownMode": "Unknown plugin mode: {mode}",
   // Handing a found scene to the downloader.
   "server.push.alreadyDownloading": "This scene already has a download ({downloadStatus}). A scene is allowed one at a time.",
+  "server.push.alreadyOwned": "This scene is already in the library",
   "server.push.noSource": "No magnet link or torrent URL provided.",
   "server.push.unsupportedURL": "Unsupported download URL.",
   // The qBittorrent probe and its actions on a download.
