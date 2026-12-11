@@ -92,6 +92,8 @@ function PushButton(props: {
   magnet?: string | null;
   link?: string | null;
   title?: string | null;
+  /** The release's indexer, recorded on the ledger row. */
+  indexer: string;
   /** The downloader this panel is using, for this push only. */
   downloader: string;
   /** The panel's policy set, shared by every row. */
@@ -117,6 +119,7 @@ function PushButton(props: {
       sceneId: props.scene?.sceneId,
       title: props.title,
       code: props.scene?.code,
+      indexer: props.indexer,
       profileId,
       downloader: props.downloader,
     }).then(
@@ -278,7 +281,7 @@ export function ResultRow(props: {
   const res = props.res;
   const shows = (key: ColumnKey) => !props.hiddenColumns.includes(key);
   const title = res.title || "";
-  const source = res.indexer || res.tracker || "";
+  const source = res.indexer || "";
   const seeders =
     typeof res.seeders === "number" && res.seeders >= 0 ? res.seeders : "";
   const leechers =
@@ -362,6 +365,7 @@ export function ResultRow(props: {
             magnet={res.magnet}
             link={res.link}
             title={res.title}
+            indexer={source}
             downloader={props.downloader}
             profiles={props.profiles}
             initialProfileId={props.initialProfileId}

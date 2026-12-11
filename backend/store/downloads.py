@@ -2,8 +2,9 @@
 
 A row is the scene's identity, the provider that took the torrent, the
 torrent's own identity (hash or the provider's id), the folder it was given,
-and the last state seen. It is written by `push` and refreshed by the
-heartbeat; the downloads view and the automatic import read it.
+the release's quality and indexer, and the last state seen. It is written by
+`push` and refreshed by the heartbeat; the downloads view and the automatic
+import read it.
 
 One row per scene, not per torrent: a scene is allowed one download at a time
 (`active` is what the push path checks), so a retry overwrites the row. The
@@ -133,6 +134,7 @@ def record(
     policy=None,
     external_id="",
     track_upgrades=False,
+    indexer="",
 ):
     """Writes a fresh push: the new attempt's state, not the old row's.
 
@@ -169,6 +171,9 @@ def record(
         "import_enabled": 1 if policy.get("importEnabled", True) else 0,
         "external_id": str(external_id or ""),
         "track_upgrades": 1 if track_upgrades else 0,
+        # The release's indexer, when the push names one; the Whisparr poll
+        # writes its own from the queue later.
+        "indexer": str(indexer or "").strip(),
     }
     columns = list(values)
     updates = [
@@ -191,7 +196,6 @@ def record(
         "command_id = ''",
         "upgraded_at = 0",
         "quality = ''",
-        "indexer = ''",
         "external_path = ''",
         "external_size = 0",
         "import_file = ''",

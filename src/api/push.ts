@@ -15,6 +15,8 @@ export interface PushDownloadInput {
   sceneId?: string | null;
   title?: string | null;
   code?: string | null;
+  /** The search result's indexer, for the ledger row's chip. */
+  indexer?: string | null;
   /** The downloader profile to push with; empty is the saved default. */
   profileId?: string;
   downloader?: string;
@@ -38,6 +40,7 @@ export function pushDownload(
     scene_id: input.sceneId ?? "",
     title: input.title ?? "",
     code: input.code ?? "",
+    indexer: input.indexer ?? "",
     profile_id: input.profileId ?? "",
     downloader: input.downloader,
   });

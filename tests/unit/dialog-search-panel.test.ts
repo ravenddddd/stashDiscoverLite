@@ -954,6 +954,7 @@ describe("the push lock", () => {
   const result = {
     title: "SSIS-001 the real one",
     magnet: "magnet:?xt=urn:btih:abc",
+    indexer: "TorrentLeech",
     seeders: 3,
   };
 
@@ -1046,6 +1047,7 @@ describe("the push lock", () => {
       scene_id: "s1",
       title: "SSIS-001 the real one",
       code: "SSIS-001",
+      indexer: "TorrentLeech",
     });
   });
 });

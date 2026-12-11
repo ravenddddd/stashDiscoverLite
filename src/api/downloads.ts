@@ -65,8 +65,9 @@ export interface DownloadRow {
   /** Whisparr rows: whether upgrades are still tracked. */
   track_upgrades: number;
   upgraded_at: number;
-  /** The release's quality and indexer, once a queue entry names them. */
+  /** The release's quality: filled once a queue entry names it. */
   quality: string;
+  /** From the pushed search result, or the queue entry when there is one. */
   indexer: string;
   /** The catalog scene's title and code, used by the row and its search. */
   scene_title: string;

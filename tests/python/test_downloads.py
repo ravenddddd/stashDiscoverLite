@@ -66,6 +66,7 @@ class DownloadsStoreTest(unittest.TestCase):
             extra.get("torrent_hash", "abc"),
             extra.get("torrent_id", ""),
             status,
+            indexer=extra.get("indexer", ""),
         )
 
     def test_the_schema_has_the_ledger(self):
@@ -126,6 +127,15 @@ class DownloadsStoreTest(unittest.TestCase):
         self.assertEqual(row["status"], "downloading")
         self.assertEqual(row["progress"], 0)
         self.assertEqual(row["error"], "")
+
+    def test_a_push_records_its_indexer(self):
+        row = self.record(indexer="TorrentLeech")
+        self.assertEqual(row["indexer"], "TorrentLeech")
+
+    def test_a_retry_clears_the_previous_indexer(self):
+        self.record(indexer="TorrentLeech")
+        row = self.record(status="downloading")
+        self.assertEqual(row["indexer"], "")
 
     def test_clear_removes_the_row_and_lifts_the_lock(self):
         self.record()
@@ -194,6 +204,7 @@ class PushLedgerTest(unittest.TestCase):
             "title": "ABC-002 · Messy Massage",
             "code": "ABC-002",
             "magnet": MAGNET,
+            "indexer": "TorrentLeech",
             **extra,
         }
 
@@ -209,6 +220,8 @@ class PushLedgerTest(unittest.TestCase):
             "0123456789abcdef0123456789abcdef01234567",
         )
         self.assertEqual(row["title"], "ABC-002 · Messy Massage")
+        # The result's indexer is the row's provenance, chip included.
+        self.assertEqual(row["indexer"], "TorrentLeech")
 
     def test_the_ledger_keeps_the_source_without_the_indexer_key(self):
         link = (
@@ -224,6 +237,8 @@ class PushLedgerTest(unittest.TestCase):
         row = self.row()
         self.assertNotIn("SECRET", row["source"])
         self.assertIn("file=ABC-002.torrent", row["source"])
+        # A .torrent link carries the same indexer as a magnet.
+        self.assertEqual(row["indexer"], "TorrentLeech")
 
     def test_a_policy_is_resolved_written_onto_the_row_and_sent(self):
         import json
