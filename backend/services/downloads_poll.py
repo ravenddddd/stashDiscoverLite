@@ -147,9 +147,11 @@ def _qb_values(item):
 def _tr_values(item):
     error = int(_num(item.get("error")))
     status_code = int(_num(item.get("status")))
+    # Transmission's `error`: 0 is fine, 1 a tracker warning (still moving),
+    # 2 a tracker error and 3 a local error — only those two are failures.
     status = (
         "error"
-        if error
+        if error >= 2
         else "done"
         if status_code in TR_DONE or _clamp(item.get("percentDone")) >= 1
         else "downloading"

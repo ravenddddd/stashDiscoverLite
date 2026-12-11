@@ -578,6 +578,28 @@ class QbStateTest(unittest.TestCase):
         )
         self.assertEqual(values["status"], "error")
 
+    def test_a_tracker_warning_is_not_a_failure(self):
+        # Transmission's error 1 is a warning: the torrent is still moving and
+        # must keep its watched row (refreshes and auto-import keep working).
+        values = downloads_poll._tr_values(
+            {"error": 1, "status": 4, "percentDone": 0.4}
+        )
+        self.assertEqual(values["status"], "downloading")
+        values = downloads_poll._tr_values(
+            {"error": 1, "status": 6, "percentDone": 1.0}
+        )
+        self.assertEqual(values["status"], "done")
+
+    def test_a_tracker_error_is_a_failure(self):
+        values = downloads_poll._tr_values(
+            {"error": 2, "status": 4, "percentDone": 0.4}
+        )
+        self.assertEqual(values["status"], "error")
+        values = downloads_poll._tr_values(
+            {"error": 3, "status": 4, "percentDone": 0.4}
+        )
+        self.assertEqual(values["status"], "error")
+
     def test_a_progressing_torrent_is_still_downloading(self):
         values = downloads_poll._qb_values(
             {"state": "downloading", "progress": 0.3}
