@@ -26,6 +26,7 @@ import {
   Spinner,
 } from "@/native/stash";
 import { React } from "@/ui/react";
+import { PickFileDialog } from "@/ui/pick-file-dialog";
 import { Tip } from "@/ui/tip";
 import { toast } from "@/ui/toast";
 import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
@@ -282,12 +283,11 @@ export function FilesDialog(props: {
   onClose(): void;
   onDone(): void;
 }): unknown {
-  const [chosen, setChosen] = React.useState(0);
+  const [chosen, setChosen] = React.useState(props.files[0]?.path ?? "");
   const [busy, setBusy] = React.useState(false);
-  const id = React.useId();
 
   const run = (): void => {
-    const file = props.files[chosen];
+    const file = props.files.find((entry) => entry.path === chosen);
     if (!file) return;
     setBusy(true);
     pickFile(props.row.scene_key, file.path)
@@ -301,40 +301,22 @@ export function FilesDialog(props: {
   };
 
   return (
-    <Modal show onHide={props.onClose} centered size="lg" keyboard>
-      <ModalHeader closeButton closeLabel={tn("actions.close")}>
-        <ModalTitle>{t("sdl.downloads.action.import.title")}</ModalTitle>
-      </ModalHeader>
-      <ModalBody>
-        <p>{t("sdl.downloads.action.import.hint")}</p>
-        {props.files.map((file, index) => (
-          <FormCheck
-            key={file.path}
-            id={`${id}-${index}`}
-            type="radio"
-            name={`${id}-file`}
-            checked={chosen === index}
-            onChange={() => setChosen(index)}
-            label={
-              file.duration
-                ? `${file.path} · ${Math.round(file.size / (1024 * 1024))} MB · ${Math.floor(file.duration / 60)} min`
-                : `${file.path} · ${Math.round(file.size / (1024 * 1024))} MB`
-            }
-          />
-        ))}
-      </ModalBody>
-      <ModalFooter>
-        <Button variant="secondary" onClick={props.onClose}>
-          {tn("actions.cancel")}
-        </Button>
-        <Button variant="primary" disabled={busy} onClick={run}>
-          {busy ? (
-            <Spinner animation="border" size="sm" role="status" />
-          ) : (
-            tn("actions.apply")
-          )}
-        </Button>
-      </ModalFooter>
-    </Modal>
+    <PickFileDialog
+      title={t("sdl.downloads.action.import.title")}
+      hint={t("sdl.downloads.action.import.hint")}
+      rows={props.files.map((file) => ({
+        key: file.path,
+        label: file.path,
+        meta: file.duration
+          ? `${Math.round(file.size / (1024 * 1024))} MB · ${Math.floor(file.duration / 60)} min`
+          : `${Math.round(file.size / (1024 * 1024))} MB`,
+      }))}
+      chosen={chosen}
+      onChoose={setChosen}
+      onClose={props.onClose}
+      onConfirm={run}
+      busy={busy}
+      confirmDisabled={!props.files.length}
+    />
   );
 }

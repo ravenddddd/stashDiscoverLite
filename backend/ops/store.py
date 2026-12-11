@@ -331,6 +331,8 @@ OPS = {
     "backup.cleanup": ("backend.ops.backup", "cleanup", frozenset()),
     "backup.target": ("backend.ops.backup", "target", {STASH}),
     "backup.export": ("backend.ops.backup", "export", {STASH}),
+    "backup.list": ("backend.ops.backup", "list_snapshots", {STASH}),
+    "backup.restore": ("backend.ops.backup", "restore", {STASH}),
     "catalog.scene": (None, "catalog_scene", {STASH}),
     "catalog.entities": (None, "catalog_entities", {STASH}),
     "performers.linked": ("backend.ops.performers", "linked", {STASH}),

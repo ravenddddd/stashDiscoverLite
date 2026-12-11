@@ -94,6 +94,14 @@ PARAMS = {
     # The backup dialog's target.
     "backup.noConnection": (),
     "backup.noDirectory": (),
+    "backup.fileMissing": (),
+    "backup.fileInvalid": (),
+    "backup.notOurDatabase": (),
+    "backup.schemaTooNew": ("version", "supported"),
+    "backup.integrity": (),
+    "backup.taskRunning": ("task",),
+    "backup.workerRunning": ("worker",),
+    "backup.snapshotFailed": (),
     # Shared.
     "common.unreachable": ("host",),
     "common.httpStatus": ("status",),

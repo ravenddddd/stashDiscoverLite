@@ -28,6 +28,7 @@ import { ConfirmDialog } from "@/ui/controls/confirm-dialog";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { ClearFieldsSetting } from "./clear-fields";
 import { BackupDbSetting } from "./backup";
+import { ImportDbSetting } from "./import";
 import {
   countText,
   Metric,
@@ -249,6 +250,8 @@ export function DatabaseSection(): unknown {
 
       {/* A copy of the plugin's own database, for a reinstall. */}
       <BackupDbSetting />
+      {/* The same file, back: replacing the catalog, decisions and ledger. */}
+      <ImportDbSetting />
       {/* The plugin's own field on Stash's records, cleared by a task. */}
       <ClearFieldsSetting />
       <Setting

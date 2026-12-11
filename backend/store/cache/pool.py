@@ -282,6 +282,39 @@ class Pool:
                 found.add(url)
         return found
 
+    def sweep(self, conn, plugin_dir, rel_dir):
+        """Delete files in this pool's folder that no ledger row names.
+
+        A restore replaces the ledger with an older one, so files written
+        after that backup are named by nothing and would otherwise stay
+        forever — `trim` and `clear` only walk the ledger. Directories and
+        other non-files are left alone.
+        """
+        keep = {
+            os.path.basename(str(rel_path))
+            for (rel_path,) in conn.execute(
+                "SELECT rel_path FROM {table} WHERE rel_path != ''".format(
+                    table=self.table
+                )
+            )
+        }
+        directory = os.path.join(plugin_dir, "assets", rel_dir)
+        removed = 0
+        try:
+            entries = os.listdir(directory)
+        except OSError:
+            return 0
+        for entry in entries:
+            path = os.path.join(directory, entry)
+            if entry in keep or not os.path.isfile(path):
+                continue
+            try:
+                os.remove(path)
+                removed += 1
+            except OSError:
+                continue
+        return removed
+
     def stats(self, conn, budget_mb=None):
         """The pool as the settings page draws it."""
         try:

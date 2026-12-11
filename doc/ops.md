@@ -37,6 +37,8 @@ in one of them, and when an op is missing from this file.
 | `backup.cleanup` | `backend.ops.backup.cleanup` | Delete that snapshot once the browser has it. |
 | `backup.target` | `backend.ops.backup.target` | Stash's backup directory (configured, else beside its database), or why it cannot be resolved. |
 | `backup.export` | `backend.ops.backup.export` | Write the snapshot straight into that directory; no browser involved. |
+| `backup.list` | `backend.ops.backup.list_snapshots` | The snapshots in that directory, each with its schema version and whether this build can take it. |
+| `backup.restore` | `backend.ops.backup.restore` | Replace the database with one snapshot (workers stopped, online backup API, cache orphans swept). |
 | `downloader.categories` | `backend.ops.push.categories` | The provider’s categories (name + save path) and default path, for the download-policy editor. |
 | `catalog.latest` | `backend.ops.streams.latest` | Re-read one entity's head now: clears the stream's clock and takes the TTL refresh's walk (pages until one holds a known row). Answers `locked` while a full `Scan` holds the stream. |
 | `catalog.scene` | `backend.store.catalog.scene` | One scene with everything the dialog shows, for a catalog-only open. |
