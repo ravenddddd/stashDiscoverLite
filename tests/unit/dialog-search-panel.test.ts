@@ -970,6 +970,26 @@ describe("the search panel", () => {
     expect(getDialogSearchState().indexerDown).toBe(true);
   });
 
+  it("does not mark the indexer down from a closed panel's failure", async () => {
+    pluginErrorCode.mockReturnValue("indexer.requestFailed");
+    let reject!: (error: unknown) => void;
+    runPluginOp.mockImplementation(
+      () =>
+        new Promise((_resolve, fail) => {
+          reject = fail;
+        })
+    );
+
+    await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
+    cleanup();
+    reject(new Error("indexer down"));
+    await settle();
+
+    // The panel that started it is gone; the flag belongs to the one on
+    // screen now, which never saw a failure of its own.
+    expect(getDialogSearchState().indexerDown).toBe(false);
+  });
+
   it("pages a long list", async () => {
     const results = Array.from({ length: 25 }, (_, index) => ({
       title: `SSIS-001 result ${index}`,

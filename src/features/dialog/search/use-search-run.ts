@@ -61,6 +61,18 @@ export function useSearchRun(
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const barRef = React.useRef<HTMLDivElement | null>(null);
 
+  // A promise whose panel is gone must not write the shared store: the run
+  // guard would otherwise still match for this unmounted instance, and its
+  // failure would hide the search button of the dialog on screen now. The
+  // loading flag is this panel's own, so it ends with the panel.
+  React.useEffect(
+    () => () => {
+      runRef.current += 1;
+      setSearchLoading(false);
+    },
+    []
+  );
+
   // Another indexer answers a different search: the rows on screen belong to
   // the old one. The query stays in the bar for a second press.
   const previousProvider = React.useRef(provider);
