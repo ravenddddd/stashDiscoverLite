@@ -55,7 +55,7 @@ import { pushViewAddress, replaceAddress } from "./address/write";
 import {
   ensureData,
   enterDatasets,
-  loadDataset,
+  rewindowDataset,
   viewDataKeys,
 } from "./page-data";
 
@@ -123,7 +123,7 @@ export function reloadViewDataForFilter(): void {
   // only a submitted term asks the source again.
   if (ENTITY_VIEWS.has(pageState.view)) return;
   if (pageState.view === "search") {
-    if (pageState.search) void loadDataset("search");
+    if (pageState.search) void rewindowDataset("search");
     return;
   }
   reloadViewData();

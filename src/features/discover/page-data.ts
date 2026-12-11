@@ -292,10 +292,21 @@ async function background(key: string): Promise<void> {
 }
 
 /** Read in front of the reader: another question, or no rows yet. */
-async function foreground(key: string): Promise<void> {
+async function foreground(key: string, force = true): Promise<void> {
   pageState.err[key] = null;
   repaint();
-  await listFor(key).refresh({ force: true });
+  await listFor(key).refresh({ force });
+}
+
+/**
+ * Re-window a dataset's stored answer.
+ *
+ * A filter or a sort narrows what the source already answered, without
+ * asking it again. A key with nothing stored has nothing to narrow, so it
+ * reads fresh.
+ */
+export function rewindowDataset(key: string): Promise<void> {
+  return foreground(key, pageState.d[key] === undefined);
 }
 
 /** The first load: the store's rows, then the fresh read, in that order. */

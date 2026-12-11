@@ -24,6 +24,7 @@ import {
   enterDatasets,
   loadDataset,
   refreshDataset,
+  rewindowDataset,
 } from "@/features/discover/page-data";
 import { pageState } from "@/features/core/state";
 
@@ -253,6 +254,31 @@ describe("the background refresh", () => {
     pageState.sourceEndpoint = "https://other/graphql";
     await loadDataset("search");
     expect(datasets.getSourceSearch).toHaveBeenCalledTimes(4);
+  });
+
+  it("re-windows the search after a filter change without asking the source", async () => {
+    pageState.view = "search";
+    pageState.search = "SSIS";
+    pageState.d = { search: window(100) };
+    datasets.getSourceSearch.mockImplementation(() =>
+      Promise.resolve(window(100))
+    );
+
+    // A submitted term asks the source.
+    await loadDataset("search", true);
+    expect(datasets.getSourceSearch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ force: true })
+    );
+
+    // A filter narrows the stored window; the source is not asked again.
+    pageState.criteria = [
+      '{"type":"studios","modifier":"INCLUDES","value":["st1"]}',
+    ];
+    await rewindowDataset("search");
+    expect(datasets.getSourceSearch).toHaveBeenCalledTimes(2);
+    expect(datasets.getSourceSearch).toHaveBeenLastCalledWith(
+      expect.objectContaining({ force: false })
+    );
   });
 
   it("re-reads one key from the retry", () => {
