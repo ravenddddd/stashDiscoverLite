@@ -183,6 +183,30 @@ describe("the page past the store's end", () => {
     ]);
   });
 
+  it("re-reads the clamped page of a feed that reports no end", async () => {
+    setPageSize(40);
+    pageState.view = "subscribed";
+    pageState.d = { subscribed: { items: ["page-1"] } };
+    getDiscoverData.mockImplementation((options: { offset?: number }) =>
+      Promise.resolve(
+        (options.offset ?? 0) >= 40
+          ? pageOf([], { count: 40 })
+          : pageOf(["page-1"], { count: 40 })
+      )
+    );
+
+    pageState.page = 2;
+    await loadDataset("subscribed", true);
+    await new Promise((done) => setTimeout(done, 0));
+
+    // The read of page 2 proved only 40 rows; page 1 is read again.
+    expect(getDiscoverData).toHaveBeenCalledTimes(2);
+    expect(pageState.page).toBe(1);
+    expect((pageState.d.subscribed as { items: unknown[] }).items).toEqual([
+      "page-1",
+    ]);
+  });
+
   it("jumps straight to the last page for an unbounded ?p=", async () => {
     setPageSize(40);
     pageState.view = "newest";

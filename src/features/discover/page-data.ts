@@ -248,6 +248,11 @@ function listFor(key: string): PagedList<FeedPage> {
       if (writePage) writePage(page);
       else pageState.page = page;
     },
+    clamped: () => {
+      // A shrink clamped the page; this host only writes the address, so the
+      // clamped page still has to be read.
+      void listFor(key).refresh({ quiet: true });
+    },
     perPage: () => windowFor(key).limit ?? MAX_STREAM_PAGE_SIZE,
     read: (page, options) => {
       const load = DATASETS[key];

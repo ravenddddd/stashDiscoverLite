@@ -41,6 +41,7 @@ function fixture(perPage = 40) {
   const setPage = vi.fn((next: number) => {
     currentPage = next;
   });
+  const clamped = vi.fn();
   const loading = vi.fn();
   const error = vi.fn();
   let respond: (page: number) => Promise<PagedPage> = async () => page();
@@ -49,6 +50,7 @@ function fixture(perPage = 40) {
     signature: () => signature,
     page: () => currentPage,
     setPage,
+    clamped,
     perPage: () => perPage,
     read: async (readPage, options) => {
       reads.push({ page: readPage, quick: options.quick });
@@ -63,6 +65,7 @@ function fixture(perPage = 40) {
     reads,
     applies,
     setPage,
+    clamped,
     loading,
     error,
     page: () => currentPage,
@@ -85,6 +88,19 @@ describe("turning a page", () => {
     await f.list.turnTo(9);
 
     expect(f.reads.map((read) => read.page)).toEqual([1, 3]);
+  });
+
+  it("tells the host when a shrink clamped the visible page", async () => {
+    const f = fixture();
+    f.respond(async () => page({ window: { matched: 120, reach: 120 } }));
+    await f.list.restart();
+    await f.list.turnTo(3);
+
+    f.respond(async () => page({ window: { matched: 80, reach: 80 } }));
+    await f.list.refresh({ force: true });
+
+    expect(f.page()).toBe(2);
+    expect(f.clamped).toHaveBeenCalled();
   });
 
   it("does not re-read the page it is already on", async () => {
@@ -242,16 +258,18 @@ describe("what a read teaches the pager", () => {
 
   it("goes to the last rows when a page comes back empty at the end", async () => {
     const f = fixture();
-    f.respond(async (readPage) =>
-      readPage === 1
-        ? page({ window: { matched: 80, reach: 80 } })
-        : page({
-            items: [],
-            count: 0,
-            ended: true,
-            window: { matched: 0, reach: 40 },
-          })
-    );
+    let calls = 0;
+    f.respond(async (readPage) => {
+      calls += 1;
+      if (calls === 1) return page({ window: { matched: 80, reach: 80 } });
+      if (readPage === 1) return page({ window: { matched: 40, reach: 40 } });
+      return page({
+        items: [],
+        count: 0,
+        ended: true,
+        window: { matched: 0, reach: 40 },
+      });
+    });
     await f.list.restart();
 
     await f.list.turnTo(2);
@@ -259,6 +277,8 @@ describe("what a read teaches the pager", () => {
     // The read of page 2 proved the end; the pane lands on page 1 instead of
     // walking back one page per op.
     expect(f.reads.map((read) => read.page)).toEqual([1, 2, 1]);
+    // The correction read already painted the clamped page; no re-read.
+    expect(f.clamped).not.toHaveBeenCalled();
   });
 });
 
