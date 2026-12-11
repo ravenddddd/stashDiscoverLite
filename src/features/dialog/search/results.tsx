@@ -11,7 +11,7 @@ import { pluginErrorMessage } from "@/api/plugin-op";
 import { pushDownload } from "@/api/push";
 import { type DownloadRow } from "@/api/downloads";
 import { DISCOVER_PATH } from "@/constants";
-import { downloadStatusKey, isActiveDownload } from "@/config/download-status";
+import { downloadStatusKey, downloadMark } from "@/config/download-status";
 import { type DownloadProfile } from "@/config/download-profiles";
 import { sceneDownloadsPath } from "@/data/downloads-address";
 import { relativeAge } from "@/lib/dates";
@@ -25,6 +25,7 @@ import {
   faCheckCircle,
   faDownload,
   faLink,
+  faWarning,
 } from "@/native/stash";
 import copyTextToClipboard from "copy-text-to-clipboard";
 import { React } from "@/ui/react";
@@ -156,16 +157,12 @@ function PushButton(props: {
 
   // One download per scene: a live row locks the push, while search, copy and
   // the source link keep working. The status becomes a button to the downloads
-  // page; it spins while the download or import is actually running.
+  // page; it spins while the background still has work, checks once the
+  // resource is in hand, and warns when the wait ended without one.
   if (props.download && !RETRYABLE_DOWNLOAD.has(props.download.status)) {
     const row = props.download;
-    const status = row.status;
-    const locked = t(downloadStatusKey(status));
-    const busy = isActiveDownload(status);
-    // A download-only policy is final at `done`; an importing one finishes at
-    // `imported`. Either way the icon says the resource is in hand.
-    const completed =
-      status === "imported" || (status === "done" && !row.import_enabled);
+    const mark = downloadMark(row.group);
+    const locked = t(downloadStatusKey(row.status));
     return (
       <Tip label={locked}>
         <Button
@@ -186,12 +183,12 @@ function PushButton(props: {
             );
           }}
         >
-          {busy ? (
+          {mark === "pending" ? (
             <Spinner animation="border" size="sm" role="status" />
-          ) : completed ? (
+          ) : mark === "done" ? (
             <Icon icon={faCheckCircle} />
           ) : (
-            <Icon icon={faDownload} />
+            <Icon icon={faWarning} />
           )}
         </Button>
       </Tip>

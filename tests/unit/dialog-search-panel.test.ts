@@ -962,7 +962,11 @@ describe("the push lock", () => {
     mockOps({
       store: () => ({
         downloads: [
-          { scene_key: "https://box.test/graphql:s1", status: "downloading" },
+          {
+            scene_key: "https://box.test/graphql:s1",
+            status: "downloading",
+            group: "active",
+          },
         ],
       }),
       search: () => ({ results: [result], count: 1, query: "SSIS-001" }),
@@ -987,7 +991,11 @@ describe("the push lock", () => {
     mockOps({
       store: () => ({
         downloads: [
-          { scene_key: "https://box.test/graphql:s1", status: "imported" },
+          {
+            scene_key: "https://box.test/graphql:s1",
+            status: "imported",
+            group: "completed",
+          },
         ],
       }),
       search: () => ({ results: [result], count: 1, query: "SSIS-001" }),
@@ -1002,11 +1010,93 @@ describe("the push lock", () => {
     expect(locked?.querySelector(".spinner-border")).toBeNull();
   });
 
+  it.each([
+    { status: "untracked", label: "Pending tracking" },
+    { status: "waiting_release", label: "Waiting for release" },
+    { status: "done", label: "Done" },
+  ])("spins while a $status row still has background work", async ({
+    status,
+    label,
+  }) => {
+    mockOps({
+      store: () => ({
+        downloads: [
+          {
+            scene_key: "https://box.test/graphql:s1",
+            status,
+            group: "active",
+            import_enabled: 1,
+          },
+        ],
+      }),
+      search: () => ({ results: [result], count: 1, query: "SSIS-001" }),
+    });
+
+    await startSearch(sceneItem, { code: "SSIS-001", title: "A title" });
+    await settle();
+
+    const locked = document.querySelector(".sdl-push-locked");
+    expect(locked?.getAttribute("aria-label")).toBe(label);
+    expect(locked?.querySelector(".spinner-border")).not.toBeNull();
+  });
+
+  it("warns instead of spinning when the row needs a look", async () => {
+    // A finished-but-failed import is `done` with an error: the backend
+    // groups it as attention, and the lock warns rather than spinning.
+    mockOps({
+      store: () => ({
+        downloads: [
+          {
+            scene_key: "https://box.test/graphql:s1",
+            status: "done",
+            group: "attention",
+            error: "downloaded, needs a look",
+            import_enabled: 1,
+          },
+        ],
+      }),
+      search: () => ({ results: [result], count: 1, query: "SSIS-001" }),
+    });
+
+    await startSearch(sceneItem, { code: "SSIS-001", title: "A title" });
+    await settle();
+
+    const locked = document.querySelector(".sdl-push-locked");
+    expect(locked?.getAttribute("aria-label")).toBe("Done");
+    expect(locked?.querySelector(".spinner-border")).toBeNull();
+  });
+
+  it("warns when Whisparr blocked the import", async () => {
+    mockOps({
+      store: () => ({
+        downloads: [
+          {
+            scene_key: "https://box.test/graphql:s1",
+            status: "blocked",
+            group: "error",
+          },
+        ],
+      }),
+      search: () => ({ results: [result], count: 1, query: "SSIS-001" }),
+    });
+
+    await startSearch(sceneItem, { code: "SSIS-001", title: "A title" });
+    await settle();
+
+    const locked = document.querySelector(".sdl-push-locked");
+    expect(locked?.getAttribute("aria-label")).toBe("Import blocked");
+    expect(locked?.querySelector(".spinner-border")).toBeNull();
+  });
+
   it("still pushes from a failed download", async () => {
     mockOps({
       store: () => ({
         downloads: [
-          { scene_key: "https://box.test/graphql:s1", status: "error" },
+          {
+            scene_key: "https://box.test/graphql:s1",
+            status: "error",
+            group: "error",
+          },
         ],
       }),
       search: () => ({ results: [result], count: 1, query: "SSIS-001" }),
