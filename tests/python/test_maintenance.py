@@ -20,6 +20,7 @@ from backend.ops import maintenance  # noqa: E402
 from backend.store import (
     db,  # noqa: E402
     schema,  # noqa: E402
+    search_windows,  # noqa: E402
 )
 
 A = "https://a.test/graphql"
@@ -99,6 +100,10 @@ class MaintenanceTest(unittest.TestCase):
             (A,),
         )
         self.decision("{}:s1".format(A))
+        for endpoint, scene_id in ((A, "s1"), (B, "s2")):
+            search_windows.save(
+                self.conn, endpoint, "alpha", 1, [scene_id], now=1
+            )
         for key in (
             "recent:{}:performer".format(A),
             "recent:{}:performer".format(B),
@@ -117,6 +122,13 @@ class MaintenanceTest(unittest.TestCase):
         self.assertEqual(self.count("scenes"), 1)  # B's row survives
         self.assertEqual(self.count("trend"), 0)
         self.assertEqual(self.count("decisions"), 1)  # the reader's work stays
+        # The source's stored search windows go with its rows.
+        windows = {
+            row[0]
+            for row in self.conn.execute("SELECT endpoint FROM search_windows")
+        }
+        self.assertEqual(windows, {B})
+        self.assertEqual(self.count("search_window_rows"), 1)
         clocks = {
             row[0] for row in self.conn.execute("SELECT key FROM sync_state")
         }

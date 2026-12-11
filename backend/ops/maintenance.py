@@ -21,10 +21,20 @@ import shutil
 from ..store import db, schema
 from ..store.cache import images, shot_cache, trailers
 
-# A catalog clear takes the rows a source's lists are built from. Profiles
+# A catalog clear takes the rows a source's lists are built from, and the
+# stored answer to its searches: a window left behind would point at scene
+# rows that no longer exist and keep serving its old total. Profiles
 # (`box_performers` and friends) are kept: they cost a source request to fetch
 # and are not part of the catalog's row count.
-CATALOG_TABLES = ("scenes", "scene_performers", "scene_tags", "trend", "stream_state")
+CATALOG_TABLES = (
+    "scenes",
+    "scene_performers",
+    "scene_tags",
+    "trend",
+    "stream_state",
+    "search_windows",
+    "search_window_rows",
+)
 
 
 def _bytes(path):
