@@ -546,12 +546,13 @@ class LedgerListingTest(unittest.TestCase):
         self.seed("a", status="downloading", title="A")
         self.seed("b", status="imported", title="B")
         self.seed("c", status="done", error="no match", title="C")
+        self.seed("d", status="upgrading", title="D")
         result = downloads_ops.list_rows(self.conn, {}, self.dir)
         self.assertEqual(
             [row["group"] for row in result["downloads"]],
-            ["active", "completed", "attention"],
+            ["active", "completed", "attention", "active"],
         )
-        self.assertEqual(result["total"], 3)
+        self.assertEqual(result["total"], 4)
 
     def test_status_filter_keeps_only_matching_rows(self):
         self.seed("a", status="downloading", title="A")

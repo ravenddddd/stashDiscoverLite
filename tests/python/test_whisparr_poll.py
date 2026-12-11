@@ -176,9 +176,27 @@ class PollTest(TestBase):
         self.assertEqual(row["quality"], "HDTV-1080p")
         self.assertEqual(row["indexer"], "Prowlarr")
 
-    def test_a_queue_entry_leaves_an_imported_row_imported(self):
-        # An upgrade download must not overwrite the row's imported status or
-        # its import warnings, or the upgrade branch never sees it.
+    def test_an_upgrading_row_settles_when_the_queue_clears(self):
+        self.scene()
+        self.row(status="upgrading")
+        downloads.update(
+            self.conn,
+            KEY,
+            {"external_path": "/stash/archived/A scene.mkv"},
+        )
+        movies = [
+            {
+                "id": 42,
+                "hasFile": True,
+                "movieFile": {"path": "/stash/archived/A scene.mkv"},
+            }
+        ]
+        self.run_poll(movies=movies)
+        self.assertEqual(downloads.get(self.conn, KEY)["status"], "imported")
+
+    def test_a_queue_entry_marks_an_imported_row_upgrading(self):
+        # An upgrade download is its own state: the scene is still imported,
+        # and the import warnings stay untouched.
         self.scene()
         self.row(status="imported")
         warnings = '[{"title": "Group missing"}]'
@@ -197,7 +215,7 @@ class PollTest(TestBase):
         ]
         self.assertTrue(self.run_poll(queue=queue))
         row = downloads.get(self.conn, KEY)
-        self.assertEqual(row["status"], "imported")
+        self.assertEqual(row["status"], "upgrading")
         self.assertEqual(row["state"], "downloading")
         self.assertEqual(row["queue_id"], "5")
         self.assertAlmostEqual(row["progress"], 0.6)
@@ -479,6 +497,13 @@ class ActionTest(TestBase):
         self.assertIn("relinkMissing", str(raised.exception))
         self.assertEqual(downloads.get(self.conn, KEY)["status"], "error")
 
+    def test_cancelling_an_upgrade_keeps_the_scene_imported(self):
+        self.scene()
+        self.row(status="upgrading", queue_id="5")
+        result = self.run_action("cancel", movies=[{"id": 42}])
+        self.assertEqual(result["state"], "imported")
+        self.assertEqual(downloads.get(self.conn, KEY)["status"], "imported")
+
     def test_cancel_finds_the_queue_entry_when_the_row_has_none(self):
         self.scene()
         self.row(status="requested")
@@ -660,6 +685,15 @@ class UpgradeTest(TestBase):
         self.assertEqual(row["external_size"], 200)
         self.assertTrue(row["upgraded_at"] > 0)
         self.assertEqual(row["warnings"], "[]")
+
+    def test_an_upgrading_row_still_swaps_the_file(self):
+        self.imported_row()
+        downloads.update(self.conn, KEY, {"status": "upgrading"})
+        self.new_file()
+        self.run_upgrade()
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "imported")
+        self.assertEqual(row["external_path"], "/stash/archived/new.mkv")
 
     def test_an_old_file_still_on_disk_is_kept(self):
         self.imported_row()

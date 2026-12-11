@@ -162,6 +162,7 @@
   "sdl.downloads.note.active.awaitingImport": "Download finished. Waiting to be scanned.",
   "sdl.downloads.note.active.importing": "Scanning the files…",
   "sdl.downloads.note.active.untracked": "Matching this torrent; progress appears once it is matched.",
+  "sdl.downloads.note.active.upgrading": "Whisparr is downloading an upgrade. The scene keeps its current file until it lands.",
   "sdl.downloads.note.attention.scannedMany": "Scanned and in the library (skipped {n} entities during the import)",
   "sdl.downloads.note.attention.scannedOne": "Scanned and in the library ({detail})",
   "sdl.downloads.note.completed.downloadOnly": "Download finished; this policy downloads only, so it is not added to Stash.",
@@ -195,6 +196,7 @@
   "sdl.downloads.status.importing": "Importing",
   "sdl.downloads.status.unknown": "Unknown",
   "sdl.downloads.status.untracked": "Pending tracking",
+  "sdl.downloads.status.upgrading": "Upgrading",
   // The list toolbar.
   "sdl.downloads.toolbar.downloaderAll": "All downloaders",
   "sdl.downloads.toolbar.search": "Search {title} or {code}…",

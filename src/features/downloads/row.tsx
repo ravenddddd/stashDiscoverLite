@@ -16,6 +16,7 @@ import {
 } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrAct } from "@/api/whisparr";
+import { inLibrary, showsProgress } from "@/config/download-status";
 import { whisparrBaseUrl } from "@/config/whisparr";
 import { openSceneDialog } from "@/features/dialog/controller";
 import { ageText } from "@/lib/relative-time";
@@ -69,6 +70,7 @@ const CANCELLABLE = new Set([
   "import_pending",
   "blocked",
   "no_release",
+  "upgrading",
 ]);
 const RETRYABLE = new Set(["error", "cancelled"]);
 
@@ -120,8 +122,9 @@ export function Row(props: {
   const tracked = !!(row.torrent_hash || row.torrent_id);
   const whisparr = row.provider === "whisparr";
   const movieGone = String(row.error || "") === "movie gone";
-  const warnings =
-    row.status === "imported" ? importWarnings(row) : ([] as string[]);
+  const warnings = inLibrary(row.status)
+    ? importWarnings(row)
+    : ([] as string[]);
   const badge = badgeFor(row);
   const indexer = indexerLabel(row);
   const home = providerHomeUrl(row, settings);
@@ -261,13 +264,12 @@ export function Row(props: {
 
   const titleContent = rowTitle(row);
   const importedLink =
-    row.status === "imported" && String(row.local_id || "")
+    inLibrary(row.status) && String(row.local_id || "")
       ? appUrl(`/scenes/${encodeURIComponent(String(row.local_id))}`)
       : "";
 
   const stepsVisible =
-    row.status === "imported" &&
-    (row.metadata_at === 0 || row.generate_at === 0);
+    inLibrary(row.status) && (row.metadata_at === 0 || row.generate_at === 0);
 
   return (
     <div className="sdl-dl-row card" onClick={onCardClick}>
@@ -334,7 +336,7 @@ export function Row(props: {
         </div>
         <div className="sdl-dl-line">
           <Badge variant={badge.variant}>{badge.text}</Badge>
-          {row.status === "downloading" ? (
+          {showsProgress(row.status) ? (
             <>
               <ProgressBar
                 className="sdl-dl-bar"
@@ -365,6 +367,11 @@ export function Row(props: {
           {row.status === "importing" ? (
             <span className="sdl-dl-note">
               {t("sdl.downloads.note.active.importing")}
+            </span>
+          ) : null}
+          {row.status === "upgrading" ? (
+            <span className="sdl-dl-note">
+              {t("sdl.downloads.note.active.upgrading")}
             </span>
           ) : null}
           {row.status === "imported" ? (

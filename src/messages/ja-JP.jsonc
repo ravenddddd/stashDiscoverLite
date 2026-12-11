@@ -162,6 +162,7 @@
   "sdl.downloads.note.active.awaitingImport": "ダウンロード完了。スキャン待ちです。",
   "sdl.downloads.note.active.importing": "ファイルをスキャン中…",
   "sdl.downloads.note.active.untracked": "このトレントを照合しています。照合できると進捗が表示されます。",
+  "sdl.downloads.note.active.upgrading": "Whisparr がアップグレードをダウンロードしています。反映されるまでシーンは現在のファイルのままです。",
   "sdl.downloads.note.attention.scannedMany": "スキャン済みでライブラリにあります（取り込み時に {n} 件のエンティティをスキップ）",
   "sdl.downloads.note.attention.scannedOne": "スキャン済みでライブラリにあります（{detail}）",
   "sdl.downloads.note.completed.downloadOnly": "ダウンロード完了。このポリシーはダウンロードのみで、Stash には追加されません。",
@@ -195,6 +196,7 @@
   "sdl.downloads.status.importing": "取り込み中",
   "sdl.downloads.status.unknown": "不明",
   "sdl.downloads.status.untracked": "追跡待ち",
+  "sdl.downloads.status.upgrading": "アップグレード中",
   // The list toolbar.
   "sdl.downloads.toolbar.downloaderAll": "すべてのダウンローダー",
   "sdl.downloads.toolbar.search": "{title} または {code} を検索…",

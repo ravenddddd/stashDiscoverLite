@@ -12,6 +12,7 @@ const STATUS_KEYS: Record<string, string> = {
   done: "sdl.downloads.status.done",
   importing: "sdl.downloads.status.importing",
   imported: "sdl.downloads.status.imported",
+  upgrading: "sdl.downloads.status.upgrading",
   untracked: "sdl.downloads.status.untracked",
   unknown: "sdl.downloads.status.unknown",
   error: "sdl.downloads.status.error",
@@ -27,6 +28,16 @@ const STATUS_KEYS: Record<string, string> = {
 /** The catalog key for a stored status; an unknown one reads as unknown. */
 export function downloadStatusKey(status: string): string {
   return STATUS_KEYS[status] ?? "sdl.downloads.status.unknown";
+}
+
+/** Whether the scene behind a row is in the library (imported, or upgrading). */
+export function inLibrary(status: string): boolean {
+  return status === "imported" || status === "upgrading";
+}
+
+/** Whether the status draws transfer progress. */
+export function showsProgress(status: string): boolean {
+  return status === "downloading" || status === "upgrading";
 }
 
 /** How the scene dialog's locked push draws a row's state. */

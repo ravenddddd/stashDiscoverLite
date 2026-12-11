@@ -162,6 +162,7 @@
   "sdl.downloads.note.active.awaitingImport": "下载完成，等待扫描。",
   "sdl.downloads.note.active.importing": "正在扫描文件…",
   "sdl.downloads.note.active.untracked": "正在匹配这个种子；匹配后会显示进度。",
+  "sdl.downloads.note.active.upgrading": "Whisparr 正在下载升级，完成前短片仍使用当前文件。",
   "sdl.downloads.note.attention.scannedMany": "已扫描入库（导入时跳过了 {n} 个实体）",
   "sdl.downloads.note.attention.scannedOne": "已扫描入库（{detail}）",
   "sdl.downloads.note.completed.downloadOnly": "下载完成；按策略只下载，不入库。",
@@ -195,6 +196,7 @@
   "sdl.downloads.status.importing": "入库中",
   "sdl.downloads.status.unknown": "未知",
   "sdl.downloads.status.untracked": "待跟踪",
+  "sdl.downloads.status.upgrading": "升级中",
   // The list toolbar.
   "sdl.downloads.toolbar.downloaderAll": "全部下载器",
   "sdl.downloads.toolbar.search": "搜索{title}或{code}…",

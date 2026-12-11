@@ -18,6 +18,7 @@ type DownloadStatus =
   | "done"
   | "importing"
   | "imported"
+  | "upgrading"
   | "error"
   | "untracked"
   | "unknown"

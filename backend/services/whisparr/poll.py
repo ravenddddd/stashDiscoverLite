@@ -41,9 +41,14 @@ WATCHED = {
     "done",
     "no_release",
     "imported",
+    "upgrading",
 }
 
 _CLOCK = re.compile(r"^(?:(\d+)\.)?(\d+):(\d+):(\d+)$")
+
+# A row whose scene is in Stash; `upgrading` is the same scene with Whisparr
+# downloading a replacement file.
+IN_LIBRARY = ("imported", "upgrading")
 
 
 def _seconds(text):
@@ -234,6 +239,7 @@ def _upgrade(conn, stash, row, path, size, mapping, now, auto_scan):
             conn,
             key,
             {
+                "status": "imported",
                 "content_path": target,
                 "external_path": path,
                 "external_size": size,
@@ -300,6 +306,7 @@ def _upgrade(conn, stash, row, path, size, mapping, now, auto_scan):
         conn,
         key,
         {
+            "status": "imported",
             "content_path": target,
             "external_path": path,
             "external_size": size,
@@ -356,12 +363,15 @@ def refresh(conn, stash=None):
         movie = by_movie.get(movie_id)
         if movie is None:
             # The movie is gone from Whisparr: nothing is watching this row.
-            # An imported row keeps its success — the scene is in the library —
-            # and only stops the upgrade watch; every other row fails, because
-            # the request can never continue.
+            # A row whose scene is in the library keeps its success — an
+            # upgrade in flight settles back to imported — and only stops the
+            # upgrade watch; every other row fails, because the request can
+            # never continue.
             values = {"state": "movie-gone", "checked_at": now}
-            if row["status"] == "imported":
+            if row["status"] in IN_LIBRARY:
                 values["track_upgrades"] = 0
+                if row["status"] == "upgrading":
+                    values["status"] = "imported"
             else:
                 values.update(
                     {
@@ -375,12 +385,11 @@ def refresh(conn, stash=None):
         entry = queued.get(movie_id)
         if entry is not None:
             values = _queue_values(entry)
-            if row["status"] == "imported":
-                # Keep an imported row imported while its upgrade downloads:
-                # the queue entry is only progress. The file branch below
-                # swaps the new file when the entry clears; writing the
-                # queue's status would import the upgrade as a new scene.
-                values["status"] = "imported"
+            if row["status"] in IN_LIBRARY:
+                # The scene is in the library; this entry is its upgrade
+                # downloading. The file branch below swaps the new file when
+                # the entry clears.
+                values["status"] = "upgrading"
                 # `warnings` on an imported row is the import result; the
                 # queue's messages are not part of it.
                 values.pop("warnings", None)
@@ -392,7 +401,7 @@ def refresh(conn, stash=None):
         path = whisparr_service.movie_file(movie)
         size = _file_size(movie)
         if path:
-            if row["status"] == "imported":
+            if row["status"] in IN_LIBRARY:
                 baseline = str(row.get("external_path") or "")
                 changed = bool(
                     baseline
@@ -419,6 +428,10 @@ def refresh(conn, stash=None):
                     moving = True
                     continue
                 values = {"checked_at": now}
+                if row["status"] == "upgrading":
+                    # The upgrade entry is gone without a new file; settle on
+                    # the scene that is still imported.
+                    values["status"] = "imported"
                 if not baseline:
                     values.update(
                         {"external_path": path, "external_size": size}
@@ -450,6 +463,16 @@ def refresh(conn, stash=None):
                 },
             )
             moving = moving or status == "importing"
+            continue
+
+        if row["status"] == "upgrading":
+            # The upgrade's entry is gone and the movie has no file: it did
+            # not land; the scene stays the imported one.
+            downloads.update(
+                conn,
+                row["scene_key"],
+                {"status": "imported", "checked_at": now},
+            )
             continue
 
         release = _release_date(conn, row["scene_key"])

@@ -6,7 +6,7 @@
  * and a test can read one without mounting the card.
  */
 import type { DownloadRow } from "@/api/downloads";
-import { downloadStatusKey } from "@/config/download-status";
+import { downloadStatusKey, inLibrary } from "@/config/download-status";
 import { downloaderSpec } from "@/config/downloaders";
 import { indexerSpec } from "@/config/indexers";
 import { whisparrBaseUrl } from "@/config/whisparr";
@@ -236,11 +236,13 @@ export function badgeFor(row: DownloadRow): { variant: string; text: string } {
       return { variant: "info", text: t("sdl.downloads.status.awaiting") };
     return { variant: "success", text: t("sdl.downloads.status.imported") };
   }
-  if (row.status === "imported") {
+  if (inLibrary(row.status)) {
     const conflicts = importWarnings(row).length > 0;
-    return conflicts
-      ? { variant: "warning", text: t("sdl.downloads.status.conflict") }
-      : { variant: "success", text: t("sdl.downloads.status.imported") };
+    if (conflicts)
+      return { variant: "warning", text: t("sdl.downloads.status.conflict") };
+    return row.status === "imported"
+      ? { variant: "success", text: t("sdl.downloads.status.imported") }
+      : { variant: "info", text: t("sdl.downloads.status.upgrading") };
   }
   if (row.status === "importing")
     return { variant: "info", text: t("sdl.downloads.status.importing") };

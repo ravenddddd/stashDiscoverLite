@@ -13,7 +13,7 @@
 import { downloadsForScenes, sceneKeyOf } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrPush, type WhisparrPushOverrides } from "@/api/whisparr";
-import { downloadStatusKey } from "@/config/download-status";
+import { downloadStatusKey, showsProgress } from "@/config/download-status";
 import { isStashDbScene, whisparrReady } from "@/config/whisparr";
 import { sceneDownloadsPath } from "@/data/downloads-address";
 import { appUrl } from "@/lib/url";
@@ -121,7 +121,7 @@ export function WhisparrAction(props: { owned: boolean }): unknown {
 
   const percent = Math.round(Number(row?.progress ?? 0) * 100);
   const stateLabel =
-    status === "downloading" && percent > 0
+    showsProgress(status) && percent > 0
       ? `${t(downloadStatusKey(status))} ${percent}%`
       : t(downloadStatusKey(status));
   const label = ownedLock

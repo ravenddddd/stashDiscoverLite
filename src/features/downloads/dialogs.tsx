@@ -13,6 +13,7 @@ import {
 } from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrAct } from "@/api/whisparr";
+import { inLibrary } from "@/config/download-status";
 import { downloaderSpec } from "@/config/downloaders";
 import { formatBytes, formatDuration } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
@@ -53,7 +54,7 @@ export function DeleteDialog(props: {
   const canRemove = whisperr
     ? !!String(row.external_id || "")
     : hasKey && configured && spec !== undefined;
-  const canFiles = canRemove && remove && row.status !== "imported";
+  const canFiles = canRemove && remove && !inLibrary(row.status);
   const reason = canRemove
     ? ""
     : whisperr
@@ -75,7 +76,7 @@ export function DeleteDialog(props: {
             provider: providerName(row.provider),
           }),
         })
-      : row.status === "imported"
+      : inLibrary(row.status)
         ? t("sdl.downloads.action.remove.hint.importedFiles")
         : "";
 

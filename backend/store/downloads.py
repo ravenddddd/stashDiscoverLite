@@ -23,6 +23,7 @@ STATUSES = (
     "done",
     "importing",
     "imported",
+    "upgrading",
     "error",
     "untracked",
     "unknown",
@@ -45,6 +46,7 @@ RETRYABLE = ("error", "unknown", "cancelled")
 ACTIVE = (
     "downloading",
     "importing",
+    "upgrading",
     "untracked",
     "requested",
     "searching",

@@ -162,6 +162,7 @@
   "sdl.downloads.note.active.awaitingImport": "下載完成，等待掃描。",
   "sdl.downloads.note.active.importing": "正在掃描檔案…",
   "sdl.downloads.note.active.untracked": "正在比對這個種子；比對後會顯示進度。",
+  "sdl.downloads.note.active.upgrading": "Whisparr 正在下載升級，落地前場景仍使用目前檔案。",
   "sdl.downloads.note.attention.scannedMany": "已掃描入庫（匯入時跳過了 {n} 個實體）",
   "sdl.downloads.note.attention.scannedOne": "已掃描入庫（{detail}）",
   "sdl.downloads.note.completed.downloadOnly": "下載完成；依策略僅下載，不入庫。",
@@ -195,6 +196,7 @@
   "sdl.downloads.status.importing": "入庫中",
   "sdl.downloads.status.unknown": "未知",
   "sdl.downloads.status.untracked": "待追蹤",
+  "sdl.downloads.status.upgrading": "升級中",
   // The list toolbar.
   "sdl.downloads.toolbar.downloaderAll": "全部下載器",
   "sdl.downloads.toolbar.search": "搜尋{title}或{code}…",

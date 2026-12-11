@@ -447,6 +447,7 @@ _ACTIVE_ROW_STATUSES = frozenset({
     "requested",
     "searching",
     "waiting_release",
+    "upgrading",
 })
 
 
@@ -518,17 +519,22 @@ def action(ctx):
                 whisparr_service.set_monitored(
                     cfg, _profile_id(movie_id), False
                 )
+            # Cancelling an upgrade stops the transfer; the scene itself is
+            # still imported and keeps its row.
+            status = (
+                "imported" if row["status"] == "upgrading" else "cancelled"
+            )
             downloads.update(
                 conn,
                 scene_key,
                 {
-                    "status": "cancelled",
+                    "status": status,
                     "queue_id": "",
                     "error": "",
                     "checked_at": now,
                 },
             )
-            return {"mode": "whisparr_action", "state": "cancelled"}
+            return {"mode": "whisparr_action", "state": status}
         if what == "remove":
             if not movie_id:
                 raise PluginError("whisparr.movieMissing")
