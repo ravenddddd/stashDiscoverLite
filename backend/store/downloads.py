@@ -2,9 +2,9 @@
 
 A row is the scene's identity, the provider that took the torrent, the
 torrent's own identity (hash or the provider's id), the folder it was given,
-the release's quality and indexer, and the last state seen. It is written by
-`push` and refreshed by the heartbeat; the downloads view and the automatic
-import read it.
+the release's quality and indexer (and the manager that answered the search),
+and the last state seen. It is written by `push` and refreshed by the
+heartbeat; the downloads view and the automatic import read it.
 
 One row per scene, not per torrent: a scene is allowed one download at a time
 (`active` is what the push path checks), so a retry overwrites the row. The
@@ -46,8 +46,8 @@ _COLUMNS = (
     " added_at, checked_at, completed_at, imported_at, local_id, profile,"
     " path_from, path_to, group_id, tag_ids, claim_tag,"
     " import_enabled, external_id, queue_id, command_id, track_upgrades,"
-    " upgraded_at, quality, indexer, external_path, external_size,"
-    " import_file, metadata_at, generate_at, scan_job_id"
+    " upgraded_at, quality, indexer, indexer_type, external_path,"
+    " external_size, import_file, metadata_at, generate_at, scan_job_id"
 )
 
 
@@ -135,6 +135,7 @@ def record(
     external_id="",
     track_upgrades=False,
     indexer="",
+    indexer_type="",
 ):
     """Writes a fresh push: the new attempt's state, not the old row's.
 
@@ -172,8 +173,11 @@ def record(
         "external_id": str(external_id or ""),
         "track_upgrades": 1 if track_upgrades else 0,
         # The release's indexer, when the push names one; the Whisparr poll
-        # writes its own from the queue later.
+        # writes its own from the queue later. `indexer_type` is the manager
+        # that answered the search (jackett/prowlarr/torznab), which the
+        # downloads page shows beside the name.
         "indexer": str(indexer or "").strip(),
+        "indexer_type": str(indexer_type or "").strip().lower(),
     }
     columns = list(values)
     updates = [

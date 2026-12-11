@@ -33,6 +33,8 @@ export interface SearchPayload {
   count?: number;
   truncated?: boolean;
   query?: string;
+  /** The manager that answered (jackett/prowlarr/torznab). */
+  provider?: string;
 }
 
 /** The panel's view of one answer: rows, counts and the query that produced them. */
@@ -43,6 +45,8 @@ export interface SearchResults {
   shown: number;
   truncated: boolean;
   query: string;
+  /** The manager that answered this search, for a pushed row's provenance. */
+  provider: string;
 }
 
 export interface SearchRequest {

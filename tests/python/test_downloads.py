@@ -67,6 +67,7 @@ class DownloadsStoreTest(unittest.TestCase):
             extra.get("torrent_id", ""),
             status,
             indexer=extra.get("indexer", ""),
+            indexer_type=extra.get("indexer_type", ""),
         )
 
     def test_the_schema_has_the_ledger(self):
@@ -131,6 +132,10 @@ class DownloadsStoreTest(unittest.TestCase):
     def test_a_push_records_its_indexer(self):
         row = self.record(indexer="TorrentLeech")
         self.assertEqual(row["indexer"], "TorrentLeech")
+
+    def test_a_push_records_the_indexer_manager(self):
+        row = self.record(indexer="TorrentLeech", indexer_type="Prowlarr")
+        self.assertEqual(row["indexer_type"], "prowlarr")
 
     def test_a_retry_clears_the_previous_indexer(self):
         self.record(indexer="TorrentLeech")
@@ -205,6 +210,7 @@ class PushLedgerTest(unittest.TestCase):
             "code": "ABC-002",
             "magnet": MAGNET,
             "indexer": "TorrentLeech",
+            "indexer_type": "prowlarr",
             **extra,
         }
 
@@ -222,6 +228,7 @@ class PushLedgerTest(unittest.TestCase):
         self.assertEqual(row["title"], "ABC-002 · Messy Massage")
         # The result's indexer is the row's provenance, chip included.
         self.assertEqual(row["indexer"], "TorrentLeech")
+        self.assertEqual(row["indexer_type"], "prowlarr")
 
     def test_the_ledger_keeps_the_source_without_the_indexer_key(self):
         link = (

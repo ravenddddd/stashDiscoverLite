@@ -17,6 +17,8 @@ export interface PushDownloadInput {
   code?: string | null;
   /** The search result's indexer, for the ledger row's chip. */
   indexer?: string | null;
+  /** The manager that answered the search (jackett/prowlarr/torznab). */
+  indexerType?: string | null;
   /** The downloader profile to push with; empty is the saved default. */
   profileId?: string;
   downloader?: string;
@@ -41,6 +43,7 @@ export function pushDownload(
     title: input.title ?? "",
     code: input.code ?? "",
     indexer: input.indexer ?? "",
+    indexer_type: input.indexerType ?? "",
     profile_id: input.profileId ?? "",
     downloader: input.downloader,
   });

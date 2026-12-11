@@ -118,6 +118,10 @@ library's own cover for an owned row instead of the source's.
 v57 counts what a Sync pass attempted, failed and left partial, so the
 settings summary can show a mixed pass instead of only its successful groups.
 
+v58 records which indexer manager answered the search a direct push came
+from, so the downloads page can show the same "(Prowlarr)"-style name the
+Whisparr queue gives.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -127,7 +131,7 @@ import sqlite3
 
 from ..core.urls import redact_source
 
-SCHEMA_VERSION = 57
+SCHEMA_VERSION = 58
 
 _TABLES = (
     "scenes",
@@ -488,6 +492,7 @@ CREATE TABLE IF NOT EXISTS downloads (
   upgraded_at INTEGER NOT NULL DEFAULT 0,
   quality TEXT NOT NULL DEFAULT '',
   indexer TEXT NOT NULL DEFAULT '',
+  indexer_type TEXT NOT NULL DEFAULT '',
   external_path TEXT NOT NULL DEFAULT '',
   external_size INTEGER NOT NULL DEFAULT 0,
   import_file TEXT NOT NULL DEFAULT '',
@@ -1275,6 +1280,21 @@ def _migrate_v57(conn):
     )
 
 
+def _migrate_v58(conn):
+    """v58 records the indexer manager behind a direct push.
+
+    Rows written before this version keep an empty type; the downloads page
+    shows their indexer name as stored.
+    """
+    _create(conn)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(downloads)")}
+    if "indexer_type" not in columns:
+        conn.execute(
+            "ALTER TABLE downloads"
+            " ADD COLUMN indexer_type TEXT NOT NULL DEFAULT ''"
+        )
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -1314,6 +1334,7 @@ MIGRATIONS = (
     (55, _migrate_v55),
     (56, _migrate_v56),
     (57, _migrate_v57),
+    (58, _migrate_v58),
 )
 
 

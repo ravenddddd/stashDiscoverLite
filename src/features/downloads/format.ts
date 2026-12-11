@@ -8,6 +8,7 @@
 import type { DownloadRow } from "@/api/downloads";
 import { downloadStatusKey } from "@/config/download-status";
 import { downloaderSpec } from "@/config/downloaders";
+import { indexerSpec } from "@/config/indexers";
 import { whisparrBaseUrl } from "@/config/whisparr";
 import { localImage, noteImage } from "@/lib/image-cache";
 import { formatNumber, t, tn } from "@/lib/i18n";
@@ -114,6 +115,24 @@ export function providerName(provider: string): string {
   return (
     downloaderSpec(provider)?.name || t("sdl.downloads.general.unknownProvider")
   );
+}
+
+/**
+ * The indexer chip's text.
+ *
+ * A direct push records the manager that answered the search, so the chip
+ * reads like the Whisparr queue's own name ("The Pirate Bay (Prowlarr)"); a
+ * row without one — every Whisparr row, and pushes from older builds — keeps
+ * the name as stored.
+ */
+export function indexerLabel(row: {
+  indexer?: string;
+  indexer_type?: string;
+}): string {
+  const name = String(row.indexer ?? "").trim();
+  if (!name) return "";
+  const manager = indexerSpec(row.indexer_type)?.name ?? "";
+  return manager ? `${name} (${manager})` : name;
 }
 
 /** The scene's cover: the cached file when there is one, else the source. */

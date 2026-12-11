@@ -108,6 +108,9 @@ export function useSearchRun(
           shown: raw.length,
           truncated: Boolean(data.truncated),
           query: effective,
+          // The answer names the manager; a host that predates the echo keeps
+          // the provider this search was started with.
+          provider: String(data.provider || provider),
         });
       })
       .catch((failure: unknown) => {

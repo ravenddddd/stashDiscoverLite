@@ -50,6 +50,7 @@ import {
   etaText,
   fileErrorText,
   importWarnings,
+  indexerLabel,
   isPaused,
   keyParts,
   providerHomeUrl,
@@ -122,6 +123,7 @@ export function Row(props: {
   const warnings =
     row.status === "imported" ? importWarnings(row) : ([] as string[]);
   const badge = badgeFor(row);
+  const indexer = indexerLabel(row);
   const home = providerHomeUrl(row, settings);
 
   const openScene = (): void => {
@@ -327,9 +329,7 @@ export function Row(props: {
             ) : (
               <span className="sdl-dl-chip">{providerName(row.provider)}</span>
             )}
-            {row.indexer ? (
-              <span className="sdl-dl-chip">{row.indexer}</span>
-            ) : null}
+            {indexer ? <span className="sdl-dl-chip">{indexer}</span> : null}
           </div>
         </div>
         <div className="sdl-dl-line">

@@ -69,8 +69,9 @@ def run(ctx):
     title = ctx.arg("title", "").strip()
     code = ctx.arg("code", "").strip()
     # The search result's own indexer: the downloads page shows it beside the
-    # row.
+    # row, and the manager that answered tells the row where it came from.
     indexer = ctx.arg("indexer", "").strip()
+    indexer_type = ctx.arg("indexer_type", "")
     profile_id = ctx.arg("profile_id", "").strip()
     scene_key, scene_id = _scene_key(ctx)
     endpoint = ctx.arg("endpoint", "").strip().lower()
@@ -159,6 +160,7 @@ def run(ctx):
                 status,
                 download_profiles.row_policy(chosen, claim_tag),
                 indexer=indexer,
+                indexer_type=indexer_type,
             )
         return {
             "mode": "push_download",

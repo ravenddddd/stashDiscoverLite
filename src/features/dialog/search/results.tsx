@@ -94,6 +94,8 @@ function PushButton(props: {
   title?: string | null;
   /** The release's indexer, recorded on the ledger row. */
   indexer: string;
+  /** The manager that answered this search (jackett/prowlarr/torznab). */
+  indexerType: string;
   /** The downloader this panel is using, for this push only. */
   downloader: string;
   /** The panel's policy set, shared by every row. */
@@ -120,6 +122,7 @@ function PushButton(props: {
       title: props.title,
       code: props.scene?.code,
       indexer: props.indexer,
+      indexerType: props.indexerType,
       profileId,
       downloader: props.downloader,
     }).then(
@@ -274,6 +277,8 @@ export function ResultRow(props: {
   initialProfileId: string;
   /** The scene every result in this panel belongs to. */
   scene: { endpoint: string; sceneId: string; code: string } | null;
+  /** The manager that answered this search (jackett/prowlarr/torznab). */
+  indexerType: string;
   /** The scene's download, when it already has one. */
   download: DownloadRow | null;
   onPushed(): Promise<void> | void;
@@ -366,6 +371,7 @@ export function ResultRow(props: {
             link={res.link}
             title={res.title}
             indexer={source}
+            indexerType={props.indexerType}
             downloader={props.downloader}
             profiles={props.profiles}
             initialProfileId={props.initialProfileId}

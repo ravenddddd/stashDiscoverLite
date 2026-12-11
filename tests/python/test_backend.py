@@ -264,7 +264,11 @@ class ProviderSwitchTest(unittest.TestCase):
         with mock.patch.object(
             indexer, "search", return_value={"ok": True}
         ) as search:
-            self.assertEqual(search_ops.run(ctx), {"ok": True})
+            # The answer echoes the provider that answered, for a pushed row's
+            # provenance.
+            self.assertEqual(
+                search_ops.run(ctx), {"ok": True, "provider": "torznab"}
+            )
         self.assertEqual(search.call_args.args[0]["indexerType"], "torznab")
         self.assertNotIn("indexerType", ctx.config)
 

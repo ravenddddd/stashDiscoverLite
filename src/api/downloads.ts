@@ -69,6 +69,8 @@ export interface DownloadRow {
   quality: string;
   /** From the pushed search result, or the queue entry when there is one. */
   indexer: string;
+  /** The manager behind a direct push (jackett/prowlarr/torznab), or "". */
+  indexer_type: string;
   /** The catalog scene's title and code, used by the row and its search. */
   scene_title: string;
   scene_code: string;

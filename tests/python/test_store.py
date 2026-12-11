@@ -997,6 +997,29 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(version, schema.SCHEMA_VERSION)
         self.assertEqual(tuple(summary), (5, 2, 2, 0, 0, 3, 4))
 
+    def test_a_v57_download_row_gains_the_indexer_type(self):
+        # v58 records the manager behind a direct push. An older table gains
+        # the column empty, so its rows keep the indexer name as stored.
+        self.run_op("decisions.list")
+        conn = self.connect()
+        try:
+            conn.execute("ALTER TABLE downloads DROP COLUMN indexer_type")
+            conn.execute("PRAGMA user_version = 57")
+            conn.commit()
+        finally:
+            conn.close()
+        self.run_op("decisions.list")
+        conn = self.connect()
+        try:
+            columns = {
+                row[1] for row in conn.execute("PRAGMA table_info(downloads)")
+            }
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(version, schema.SCHEMA_VERSION)
+        self.assertIn("indexer_type", columns)
+
     def test_a_v27_mirror_gains_the_local_id_column(self):
         # v27 shipped its table without `local_id` for a few development
         # builds. Such a database claims to be current (the table is there),

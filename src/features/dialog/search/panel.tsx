@@ -316,6 +316,7 @@ export function SearchPanel(): unknown {
                       profiles={profiles}
                       initialProfileId={initialProfileId}
                       scene={scene}
+                      indexerType={results.provider}
                       download={download}
                       onPushed={reload}
                     />

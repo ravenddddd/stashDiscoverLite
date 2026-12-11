@@ -12,4 +12,9 @@ def run(ctx):
     # the default. Overriding the copy keeps every helper reading the same key.
     cfg = indexer.with_provider(ctx.config, ctx.arg("type", ""))
     indexer.require_enabled(cfg)
-    return indexer.search(cfg, query, ctx.arg("cat", ""), ctx.raw_arg("indexers", []))
+    result = indexer.search(cfg, query, ctx.arg("cat", ""), ctx.raw_arg("indexers", []))
+    result = result if isinstance(result, dict) else {}
+    # The panel records which manager answered on a pushed row; echoing it
+    # makes that value come from the answer, not the session's selection.
+    result["provider"] = indexer.name(cfg)
+    return result

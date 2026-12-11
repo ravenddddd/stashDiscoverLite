@@ -1025,7 +1025,13 @@ describe("the push lock", () => {
   it("names the scene when it pushes", async () => {
     mockOps({
       store: () => ({ downloads: [] }),
-      search: () => ({ results: [result], count: 1, query: "SSIS-001" }),
+      // The answer names the manager that answered; the push carries it.
+      search: () => ({
+        results: [result],
+        count: 1,
+        query: "SSIS-001",
+        provider: "prowlarr",
+      }),
     });
 
     await startSearch(sceneItem, { code: "SSIS-001", title: "A title" });
@@ -1048,6 +1054,7 @@ describe("the push lock", () => {
       title: "SSIS-001 the real one",
       code: "SSIS-001",
       indexer: "TorrentLeech",
+      indexer_type: "prowlarr",
     });
   });
 });
