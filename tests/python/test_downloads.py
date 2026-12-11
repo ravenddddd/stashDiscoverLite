@@ -160,6 +160,20 @@ class DownloadsStoreTest(unittest.TestCase):
         rows = downloads.listing(self.conn, ["e:s"])
         self.assertEqual([row["scene_key"] for row in rows], ["e:s"])
 
+    def test_the_retry_keeps_the_reason_the_importer_relaxes(self):
+        self.record(status="done")
+        downloads.update(self.conn, "e:s", {"error": "group missing"})
+
+        downloads_ops.import_now(
+            self.conn, {"scene_key": "e:s"}, self._tmp.name
+        )
+
+        row = downloads.get(self.conn, "e:s")
+        self.assertEqual(row["status"], "importing")
+        # The importer reads this marker to skip the deleted group instead of
+        # failing the same way again.
+        self.assertEqual(row["error"], "group missing")
+
     def test_a_download_only_row_cannot_be_imported_by_hand(self):
         downloads.record(
             self.conn,

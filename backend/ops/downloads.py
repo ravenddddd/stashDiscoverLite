@@ -204,10 +204,13 @@ def import_now(conn, payload, plugin_dir=None):
         raise PluginError("downloads.importDisabled")
     if row["status"] in ("downloading", "untracked"):
         raise PluginError("downloads.notDone")
+    # The row's last failure reason stays until this attempt answers: the
+    # importer reads a "group missing"/"tag missing" marker to relax the
+    # policy's actions instead of failing the same way again.
     downloads.update(
         conn,
         scene_key,
-        {"status": "importing", "error": "", "checked_at": db.now_ms()},
+        {"status": "importing", "checked_at": db.now_ms()},
     )
     downloads_poll.wake(plugin_dir or "")
     return {"queued": True, "status": "importing"}
