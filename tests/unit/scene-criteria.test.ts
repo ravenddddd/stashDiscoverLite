@@ -15,7 +15,7 @@ import {
 
 const defaults = {
   released: ["released"],
-  states: ["normal"],
+  scene_state: ["normal"],
   library: ["missing"],
 };
 
@@ -39,7 +39,7 @@ describe("seedSceneCriteria", () => {
   it("fills the window and the state", () => {
     const seeded = seedSceneCriteria(model(), {
       ...defaults,
-      states: ["wanted"],
+      scene_state: ["wanted"],
     });
     expect(criterionValuesOf(seeded, "released")).toEqual(["released"]);
     expect(criterionValuesOf(seeded, "scene_state")).toEqual(["wanted"]);
@@ -69,7 +69,7 @@ describe("seedSceneCriteria", () => {
   });
 
   it("leaves the state out when the defaults have none", () => {
-    const empty = { ...defaults, states: [] };
+    const empty = { ...defaults, scene_state: [] };
     const seeded = seedSceneCriteria(model(), empty);
     expect(criterionValuesOf(seeded, "scene_state")).toBeUndefined();
     expect(readSceneCriteria(seeded, empty, true).sceneState).toBeNull();

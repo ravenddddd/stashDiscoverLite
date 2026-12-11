@@ -523,7 +523,9 @@ export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
 export function setSceneState(sceneState: SceneStateFilter | null): void {
   const settings = pluginSettingsSnapshot();
   const picked =
-    sceneState ?? sceneStateOf(sceneFilterValues(settings).states) ?? "normal";
+    sceneState ??
+    sceneStateOf(sceneFilterValues(settings).scene_state) ??
+    "normal";
   let model = filterFromPage(
     { criteria: pageState.criteria },
     FilmListFilterOptions

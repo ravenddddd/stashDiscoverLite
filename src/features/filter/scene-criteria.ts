@@ -71,7 +71,7 @@ export function seedSceneCriteria(
     next = setReleasedValues(next, defaults.released);
   }
   if (criterionValuesOf(next, "scene_state") === undefined) {
-    next = setSceneStateValues(next, defaults.states);
+    next = setSceneStateValues(next, defaults.scene_state);
   }
   // The performer list carries its own "library" criterion (local/remote
   // performers), so that surface leaves this one alone.
@@ -106,7 +106,7 @@ export function readSceneCriteria(
     ? (states[0] as SceneStateFilter)
     : seeded
       ? null
-      : sceneStateOf(defaults.states);
+      : sceneStateOf(defaults.scene_state);
   const cache = cachedOnlyOf(model);
   const library = libraryValuesOf(model);
   // An absent library criterion is both halves once the list is its own; a

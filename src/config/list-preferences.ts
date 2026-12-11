@@ -24,7 +24,7 @@ export interface SceneFilterValues {
   /** The released criterion's values; empty means both ends. */
   released: string[];
   /** The scene_state criterion's values; empty means every state. */
-  states: string[];
+  scene_state: string[];
   /** The library criterion's values; empty means both halves. */
   library: string[];
 }
@@ -68,7 +68,7 @@ export function sceneFilterValues(
   };
   return {
     released: pick(saved?.released, "released", RELEASED_VALUES),
-    states: pick(saved?.scene_state, "scene_state", SCENE_STATE_VALUES),
+    scene_state: pick(saved?.scene_state, "scene_state", SCENE_STATE_VALUES),
     library: pick(saved?.library, "library", SCENE_LIBRARY_VALUES),
   };
 }

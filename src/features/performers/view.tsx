@@ -322,7 +322,7 @@ export function PerformersView(): unknown {
     lib: library.value,
   };
   const seeded = criteriaSeeded(pageState.criteria, window.location.search);
-  const stateDefault = sceneStateOf(sceneDefaults.states) ?? "normal";
+  const stateDefault = sceneStateOf(sceneDefaults.scene_state) ?? "normal";
   const released = useQuickValue(
     releasedShape(filterModel),
     releasedOnlyOf(sceneDefaults.released)

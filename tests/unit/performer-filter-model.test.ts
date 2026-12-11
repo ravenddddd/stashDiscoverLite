@@ -194,7 +194,7 @@ describe("the performer filter model", () => {
     const upcoming = defaultPerformerCriteria(saved("both", true, true), {
       sceneDefaults: {
         released: [],
-        states: ["wanted"],
+        scene_state: ["wanted"],
         library: ["missing"],
       },
     }).map((value) => JSON.parse(value));

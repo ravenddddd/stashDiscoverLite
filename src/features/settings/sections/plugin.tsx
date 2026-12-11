@@ -15,6 +15,7 @@ import {
   savedPerformerShape,
   sceneFilterValues,
   sceneStateOf,
+  type SceneFilterValues,
 } from "@/config/list-preferences";
 import { nextSceneState } from "@/config/scene-state";
 import { uiLocaleOf } from "@/config/ui-locale";
@@ -225,11 +226,16 @@ export function PluginSettingsSection(): unknown {
     includeUpcoming,
     "sdl.filter.scene.release.upcoming"
   );
-  const sceneDefault = sceneStateOf(sceneDefaults.states) ?? "normal";
+  const sceneDefault = sceneStateOf(sceneDefaults.scene_state) ?? "normal";
   const performerValues = performerFilterValues(settings);
   const performerFilter = savedPerformerShape(settings);
   const ownedDefault = sceneLibraryIncluded(sceneDefaults.library);
   const ownedLabel = sceneToggleLabel(ownedDefault, "sdl.filter.scene.owned");
+  /** Save one of the scene defaults; the other two keep their values. */
+  const saveSceneFilter = (patch: Partial<SceneFilterValues>): void => {
+    save("sceneFilter", JSON.stringify({ ...sceneDefaults, ...patch }));
+    reloadDatasets();
+  };
   const currentAfter = after ?? parseAfterDecision(settings.modalAfter);
 
   return (
@@ -327,16 +333,11 @@ export function PluginSettingsSection(): unknown {
                   variant={releasedOnly ? "primary" : "secondary"}
                   pressed={releasedOnly}
                   dataAttr="data-sdl-released-toggle"
-                  onClick={() => {
-                    save(
-                      "sceneFilter",
-                      JSON.stringify({
-                        ...sceneDefaults,
-                        released: releasedOnly ? [] : ["released"],
-                      })
-                    );
-                    reloadDatasets();
-                  }}
+                  onClick={() =>
+                    saveSceneFilter({
+                      released: releasedOnly ? [] : ["released"],
+                    })
+                  }
                 />
               </span>
               <span className="sdl-dp-setting-pair">
@@ -349,16 +350,11 @@ export function PluginSettingsSection(): unknown {
                   variant={STATE_LOOK[sceneDefault].variant}
                   dataAttr="data-sdl-state-toggle"
                   dataValue={sceneDefault}
-                  onClick={() => {
-                    save(
-                      "sceneFilter",
-                      JSON.stringify({
-                        ...sceneDefaults,
-                        scene_state: [nextSceneState(sceneDefault)],
-                      })
-                    );
-                    reloadDatasets();
-                  }}
+                  onClick={() =>
+                    saveSceneFilter({
+                      scene_state: [nextSceneState(sceneDefault)],
+                    })
+                  }
                 />
               </span>
               <span className="sdl-dp-setting-pair">
@@ -371,16 +367,11 @@ export function PluginSettingsSection(): unknown {
                   variant={ownedDefault ? "primary" : "secondary"}
                   pressed={ownedDefault}
                   dataAttr="data-sdl-owned-toggle"
-                  onClick={() => {
-                    save(
-                      "sceneFilter",
-                      JSON.stringify({
-                        ...sceneDefaults,
-                        library: ownedDefault ? ["missing"] : [],
-                      })
-                    );
-                    reloadDatasets();
-                  }}
+                  onClick={() =>
+                    saveSceneFilter({
+                      library: ownedDefault ? ["missing"] : [],
+                    })
+                  }
                 />
               </span>
             </span>

@@ -29,7 +29,7 @@ describe("an entity page's criteria", () => {
   it("seeds the window and the state into an empty address", () => {
     const values = seedEntityCriteriaValues([], {
       released: ["released"],
-      states: ["wanted"],
+      scene_state: ["wanted"],
       library: ["missing"],
     });
     expect(decode(values)).toMatchObject({
@@ -42,7 +42,7 @@ describe("an entity page's criteria", () => {
     // Absent is both ends; the scenes lists never write the two values.
     const values = seedEntityCriteriaValues([], {
       released: [],
-      states: ["normal"],
+      scene_state: ["normal"],
       library: ["missing"],
     });
     expect(decode(values)).not.toHaveProperty("released");
@@ -60,7 +60,7 @@ describe("an entity page's criteria", () => {
           modifier: "INCLUDES",
         }),
       ],
-      { released: ["released"], states: ["normal"], library: ["missing"] }
+      { released: ["released"], scene_state: ["normal"], library: ["missing"] }
     );
     expect(decode(seeded)).toMatchObject({
       released: { value: ["released"], modifier: "INCLUDES" },
@@ -77,7 +77,7 @@ describe("an entity page's criteria", () => {
           value: { value: 600, value2: 1200 },
         }),
       ],
-      { released: ["released"], states: ["normal"], library: ["missing"] }
+      { released: ["released"], scene_state: ["normal"], library: ["missing"] }
     );
     expect(decode(seeded)).toMatchObject({
       duration: { modifier: "BETWEEN", value: 600, value2: 1200 },
@@ -110,7 +110,7 @@ describe("an entity page's criteria", () => {
     expect(
       seedEntityCriteriaModel(model, {
         released: [],
-        states: ["ignored"],
+        scene_state: ["ignored"],
         library: [],
       }).criteriaQueryParams()
     ).toEqual(model.criteriaQueryParams());

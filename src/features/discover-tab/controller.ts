@@ -149,7 +149,7 @@ export async function loadMissingScenes(): Promise<void> {
     const owned = ownedShape(film);
     const state = sceneStateShape(
       film,
-      sceneStateOf(defaults.states) ?? "normal",
+      sceneStateOf(defaults.scene_state) ?? "normal",
       true
     );
     sessionState.releasedOnly = released.representable
@@ -162,7 +162,7 @@ export async function loadMissingScenes(): Promise<void> {
     sessionState.ownedFrozen = !owned.representable;
     sessionState.sceneState = state.representable
       ? state.value
-      : (sceneStateOf(defaults.states) ?? "normal");
+      : (sceneStateOf(defaults.scene_state) ?? "normal");
     sessionState.sceneStateFrozen = !state.representable;
     // The address carries the criteria once they are seeded; a reload or a
     // shared link then opens the same list.
@@ -445,7 +445,7 @@ export function seedSceneCriteriaFromSession(): void {
     filterFromPage({ criteria: sessionState.criteria }, FilmListFilterOptions),
     {
       released: sessionState.releasedOnly ? ["released"] : [],
-      states: sessionState.sceneState ? [sessionState.sceneState] : [],
+      scene_state: sessionState.sceneState ? [sessionState.sceneState] : [],
       library: sessionState.includeOwned ? [] : ["missing"],
     }
   );

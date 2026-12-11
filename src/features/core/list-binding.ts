@@ -71,7 +71,7 @@ export function useSceneQuickFilters(
   const seeded = criteriaSeeded(pageState.criteria, window.location.search);
   // The quick controls draw one value each; a criterion the dialog has in a
   // shape they cannot draw freezes them until a press writes the shown value.
-  const stateDefault = sceneStateOf(defaults.states) ?? "normal";
+  const stateDefault = sceneStateOf(defaults.scene_state) ?? "normal";
   const released = useQuickValue(
     releasedShape(model),
     releasedOnlyOf(defaults.released)

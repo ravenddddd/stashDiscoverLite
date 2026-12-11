@@ -384,7 +384,7 @@ function useEntityWorks(input: {
         if (!criteriaSeeded(pageState.criteria, window.location.search)) {
           model = seedEntityCriteriaModel(model, {
             released: c.includeUpcoming ? [] : ["released"],
-            states: c.sceneState ? [c.sceneState] : [],
+            scene_state: c.sceneState ? [c.sceneState] : [],
             library: c.includeOwned ? [] : ["missing"],
           });
         }

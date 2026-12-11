@@ -154,7 +154,7 @@ export function defaultPerformerCriteria(
   // The scene-set criteria are the scene filter's saved values, the same the
   // scene lists open with.
   model = setMultiValues(model, "released", sceneDefaults.released);
-  model = setMultiValues(model, "scene_state", sceneDefaults.states);
+  model = setMultiValues(model, "scene_state", sceneDefaults.scene_state);
   return filterToPage(model).criteria;
 }
 
