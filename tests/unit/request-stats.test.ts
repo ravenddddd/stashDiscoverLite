@@ -93,6 +93,20 @@ vi.mock("@/api/stats", () => {
           returned: 0,
           bytes: 0,
         },
+        {
+          caller: "downloads.refresh",
+          requests: 1,
+          errors: 0,
+          returned: 0,
+          bytes: 0,
+        },
+        {
+          caller: "entity.import",
+          requests: 1,
+          errors: 0,
+          returned: 0,
+          bytes: 0,
+        },
       ],
     };
   }
@@ -216,6 +230,12 @@ describe("RequestStatsSection", () => {
     expect(container.querySelector('[title="sources.list"]')?.textContent).toBe(
       "Source list"
     );
+    expect(
+      container.querySelector('[title="downloads.refresh"]')?.textContent
+    ).toBe("Download steps");
+    expect(
+      container.querySelector('[title="entity.import"]')?.textContent
+    ).toBe("Entity import");
   });
 
   it("names its target and toggles from the caret", async () => {

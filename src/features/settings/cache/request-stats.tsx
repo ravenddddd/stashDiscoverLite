@@ -60,6 +60,15 @@ const OP_LABEL_KEYS: Record<string, string> = {
   version: "sdl.settings.stats.op.version",
 };
 
+/**
+ * The caller column's labels.
+ *
+ * The backend records a caller per process (`backend/entry/main.py`): a store
+ * op's own name, `task <name>`, the daemon's `import`, or the mode. A caller
+ * that talks to a source should be translated here; one that does not (or
+ * that nobody has mapped) shows its raw id, so add an entry when an op starts
+ * making source requests.
+ */
 const CALLER_LABEL_KEYS: Record<string, string> = {
   "catalog.stream": "sdl.settings.stats.caller.stream",
   "catalog.latest": "sdl.settings.stats.caller.latest",
@@ -72,6 +81,8 @@ const CALLER_LABEL_KEYS: Record<string, string> = {
   "task sync": "sdl.settings.stats.caller.sync",
   "task scan": "sdl.settings.stats.caller.scan",
   import: "sdl.settings.stats.caller.import",
+  "downloads.refresh": "sdl.settings.stats.caller.downloadSteps",
+  "entity.import": "sdl.settings.stats.caller.entityImport",
 };
 
 /** The date-time field a bucket's peak is counted in. */

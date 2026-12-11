@@ -683,6 +683,8 @@
   // task calls, daemon.py for the download import). request-stats.tsx maps
   // the ids to these labels; an unknown id is shown as-is.
   "sdl.settings.stats.caller.catalogSearch": "目录搜索",
+  "sdl.settings.stats.caller.downloadSteps": "下载步骤",
+  "sdl.settings.stats.caller.entityImport": "实体导入",
   "sdl.settings.stats.caller.import": "下载导入",
   "sdl.settings.stats.caller.latest": "新作检查",
   "sdl.settings.stats.caller.profile": "演员详情页",
