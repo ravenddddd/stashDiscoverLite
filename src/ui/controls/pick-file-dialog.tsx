@@ -7,7 +7,6 @@
  */
 import { tn } from "@/lib/i18n";
 import {
-  Badge,
   Button,
   FormCheck,
   Modal,
@@ -26,8 +25,6 @@ export interface PickFileRow {
   title: string;
   /** The small second line: a full path, or the file name. */
   sub?: string;
-  /** A secondary badge after the title (a kind, a state). */
-  badge?: string;
   /** The bold right-hand figure (a size). */
   meta?: string;
   /** The right-hand note under it (a duration, a schema version). */
@@ -83,12 +80,7 @@ export function PickFileDialog(props: {
               label={
                 <>
                   <span className="sdl-file-name">
-                    <span className="sdl-file-title">
-                      <span className="sdl-file-title-text">{row.title}</span>
-                      {row.badge ? (
-                        <Badge variant="secondary">{row.badge}</Badge>
-                      ) : null}
-                    </span>
+                    <span className="sdl-file-title">{row.title}</span>
                     {row.sub ? (
                       <small className="text-muted">{row.sub}</small>
                     ) : null}

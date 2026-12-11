@@ -28,6 +28,7 @@ class FakeStash:
     def __init__(self, backup_dir):
         self.backup_dir = backup_dir
         self.jobs = []
+        self.queue_error = None
 
     def graphql(self, _query, _variables=None):
         return {
@@ -41,6 +42,8 @@ class FakeStash:
         }
 
     def job_queue(self):
+        if self.queue_error:
+            raise self.queue_error
         return self.jobs
 
 
@@ -109,7 +112,6 @@ class BackupImportTest(unittest.TestCase):
         self.assertTrue(listing["ok"])
         self.assertEqual(len(listing["files"]), 1)
         row = listing["files"][0]
-        self.assertEqual(row["kind"], "export")
         self.assertTrue(row["importable"])
         self.assertEqual(row["schema"], schema.SCHEMA_VERSION)
         self.assertGreater(row["bytes"], 0)
@@ -187,6 +189,25 @@ class BackupImportTest(unittest.TestCase):
         with self.assertRaises(PluginError) as caught:
             self.restore(name)
         self.assertEqual(caught.exception.code, "backup.schemaTooNew")
+
+    def test_an_unreadable_job_queue_blocks_the_restore(self):
+        name = self.export()["file"]
+        self.stash.queue_error = RuntimeError("timeout")
+        with self.assertRaises(PluginError) as caught:
+            self.restore(name)
+        self.assertEqual(caught.exception.code, "backup.queueUnreadable")
+
+    def test_a_worker_that_will_not_stop_restarts_the_one_already_stopped(self):
+        name = self.export()["file"]
+        with mock.patch.object(
+            backup_ops.daemons,
+            "stop",
+            side_effect=[{"running": False}, {"running": True}],
+        ):
+            with self.assertRaises(PluginError) as caught:
+                self.restore(name)
+        self.assertEqual(caught.exception.code, "backup.workerRunning")
+        backup_ops.daemons.action.assert_called_once()
 
     def test_a_name_outside_the_directory_is_refused(self):
         with self.assertRaises(PluginError) as caught:

@@ -12,6 +12,7 @@ import { type BackupList, listBackups, restoreBackup } from "@/api/backup";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { formatDate, t } from "@/lib/i18n";
 import { serverText } from "@/lib/plugin-error";
+import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { Alert, Button, FormSwitch } from "@/native/stash";
 import { React } from "@/ui/react";
 import {
@@ -79,16 +80,11 @@ function ImportDialog(props: { onClose(): void }): unknown {
       hour: "2-digit",
       minute: "2-digit",
     }),
-    badge: t(
-      file.kind === "preimport"
-        ? "sdl.settings.database.import.kind.preimport"
-        : "sdl.settings.database.import.kind.export"
-    ),
     sub: file.name,
     meta: sizeText(file.bytes),
     note:
       file.schema === null
-        ? undefined
+        ? t("sdl.settings.database.import.cannot")
         : t("sdl.settings.database.import.schema", {
             version: String(file.schema),
           }),
@@ -102,7 +98,8 @@ function ImportDialog(props: { onClose(): void }): unknown {
     restoreBackup(selected.name, backupFirst)
       .then((result) => {
         toast(t("sdl.settings.database.import.done", { file: result.file }));
-        window.location.reload();
+        // Let the toast paint before the reload tears the page down.
+        window.setTimeout(() => window.location.reload(), 600);
       })
       .catch((failure: unknown) => {
         const text = pluginErrorMessage(failure);
@@ -112,7 +109,8 @@ function ImportDialog(props: { onClose(): void }): unknown {
       });
   };
 
-  let hint: unknown = t("sdl.settings.database.import.loading");
+  const loading = !listing && !loadError;
+  let hint: unknown;
   if (loadError) {
     hint = loadError;
   } else if (listing) {
@@ -128,6 +126,7 @@ function ImportDialog(props: { onClose(): void }): unknown {
 
   const warnings = (
     <>
+      {loading ? <LoadingIndicator /> : null}
       {listing?.active_downloads ? (
         <p className="text-muted">
           {t("sdl.settings.database.import.active", {
@@ -147,14 +146,13 @@ function ImportDialog(props: { onClose(): void }): unknown {
 
   return (
     <PickFileDialog
-      title={t("sdl.settings.database.import.title")}
+      title={t("sdl.settings.database.import")}
       hint={hint}
       rows={rows}
       chosen={chosen}
       onChoose={setChosen}
       onClose={props.onClose}
       onConfirm={run}
-      confirmLabel={t("sdl.settings.database.import.confirm")}
       busy={busy}
       confirmDisabled={!selected}
     >

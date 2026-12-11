@@ -100,6 +100,8 @@ PARAMS = {
     "backup.schemaTooNew": ("version", "supported"),
     "backup.integrity": (),
     "backup.taskRunning": ("task",),
+    "backup.queueUnreadable": (),
+    "backup.migrationFailed": (),
     "backup.workerRunning": ("worker",),
     "backup.snapshotFailed": (),
     # Shared.

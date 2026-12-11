@@ -1352,6 +1352,11 @@ def _complete(conn):
     return set(_TABLES).issubset(names)
 
 
+def complete(conn):
+    """Whether the file has every table the current schema expects."""
+    return _complete(conn)
+
+
 def reset(conn):
     """Drop every table and recreate the current schema (`debug.reset`)."""
     conn.execute("BEGIN IMMEDIATE")

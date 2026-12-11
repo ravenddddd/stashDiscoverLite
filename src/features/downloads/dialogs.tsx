@@ -316,7 +316,9 @@ export function FilesDialog(props: {
         title: fileName(file.path),
         sub: file.path,
         meta: formatBytes(file.size),
-        note: file.duration ? formatDuration(file.duration) : undefined,
+        note: file.duration
+          ? formatDuration(Math.round(file.duration))
+          : undefined,
       }))}
       chosen={chosen}
       onChoose={setChosen}

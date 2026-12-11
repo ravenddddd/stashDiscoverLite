@@ -26,7 +26,6 @@ import { setLocale } from "@/lib/i18n";
 
 const EXPORTED = {
   name: "stashDiscoverLite-20261211-083000.sqlite",
-  kind: "export",
   at: Date.UTC(2026, 11, 11, 8, 30),
   bytes: 2048,
   schema: 58,
@@ -35,10 +34,17 @@ const EXPORTED = {
 
 const NEWER = {
   name: "stashDiscoverLite-20261212-090000.sqlite",
-  kind: "export",
   at: Date.UTC(2026, 11, 12, 9, 0),
   bytes: 4096,
   schema: 99,
+  importable: false,
+};
+
+const BROKEN = {
+  name: "stashDiscoverLite-20261213-090000.sqlite",
+  at: Date.UTC(2026, 11, 13, 9, 0),
+  bytes: 128,
+  schema: null,
   importable: false,
 };
 
@@ -98,6 +104,24 @@ describe("the database import dialog", () => {
     expect(toggle.checked).toBe(true);
     // Nothing chosen yet.
     expect(confirmButton(container).disabled).toBe(true);
+  });
+
+  it("shows the native loading panel while the list is read", async () => {
+    api.listBackups.mockReturnValue(new Promise(() => {}));
+    const container = await open();
+    expect(container.querySelector(".LoadingIndicator")).not.toBeNull();
+  });
+
+  it("explains a file it cannot read", async () => {
+    api.listBackups.mockResolvedValue({
+      ok: true,
+      dir: "/backups",
+      files: [BROKEN],
+      active_downloads: 0,
+    });
+    const container = await open();
+    expect(container.textContent).toContain("cannot be imported");
+    expect(checks(container)[0]?.disabled).toBe(true);
   });
 
   it("imports the chosen snapshot and shows a refused task", async () => {

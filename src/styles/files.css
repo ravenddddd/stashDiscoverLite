@@ -1,6 +1,6 @@
 /* The shared file picker's list: a two-line row with a right-hand figure.
-   Layout only — the row itself is Bootstrap's .form-check and the badge,
-   modal and button are the host's own. */
+   Layout only — the row itself is Bootstrap's .form-check and the modal and
+   button are the host's own. */
 .sdl-files {
   display: flex;
   flex-direction: column;
@@ -46,24 +46,13 @@
   min-width: 0;
 }
 
-/* The title and its badge share a line without relying on inline layout;
-   the title text is clipped rather than allowed to run under the badge. */
+/* The title is clipped rather than allowed to run under the right column. */
 .sdl-file-title {
-  align-items: center;
-  display: flex;
-  gap: 0.45em;
-  min-width: 0;
-}
-
-.sdl-file-title-text {
+  display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.sdl-file-title .badge {
-  flex: 0 0 auto;
 }
 
 .sdl-file-name small {

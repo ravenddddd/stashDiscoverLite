@@ -16,7 +16,9 @@ backup already covers.
 
 import os
 import re
+import shutil
 import sqlite3
+import tempfile
 import time
 
 from .. import PLUGIN_ID
@@ -30,10 +32,14 @@ from . import daemons
 # File ledgers, not data: their rows point at files outside the backup.
 CACHE_TABLES = ("image_files", "shot_files", "trailer_files")
 
+# Tables every plugin database has; Stash's own database has `scenes` too, so
+# the plugin's own vocabulary is what tells the two apart.
+REQUIRED_TABLES = ("scenes", "decisions", "downloads", "sync_state")
+
 SNAPSHOT_SUFFIX = ".sqlite"
 PREIMPORT_PREFIX = "{}-preimport-".format(PLUGIN_ID)
 _NAME = re.compile(
-    r"^{}-(preimport-)?(\d{{8}}-\d{{6}})\.sqlite$".format(re.escape(PLUGIN_ID))
+    r"^{}-(?:preimport-)?(\d{{8}}-\d{{6}})\.sqlite$".format(re.escape(PLUGIN_ID))
 )
 # Jobs that write this database. `Request` tasks write their answer row too,
 # but each is one short turn; blocking on them would make a search and an
@@ -50,15 +56,14 @@ def _snapshot_name(preimport=False):
 
 
 def _parse_name(name):
-    """`(kind, at_ms)` for an export or pre-import snapshot, else None."""
+    """The moment the name carries, milliseconds, or None."""
     match = _NAME.match(str(name or ""))
     if not match:
         return None
     try:
-        at = int(time.mktime(time.strptime(match.group(2), "%Y%m%d-%H%M%S")) * 1000)
-    except ValueError:
+        return int(time.mktime(time.strptime(match.group(1), "%Y%m%d-%H%M%S")) * 1000)
+    except (ValueError, OverflowError, OSError):
         return None
-    return ("preimport" if match.group(1) else "export"), at
 
 
 def _uri(path):
@@ -77,10 +82,18 @@ def _probe(path, integrity=False):
             version = int(conn.execute("PRAGMA user_version").fetchone()[0])
             if version > schema.SCHEMA_VERSION:
                 return version, "too-new"
-            if not conn.execute(
-                "SELECT 1 FROM sqlite_master"
-                " WHERE type='table' AND name='scenes'"
-            ).fetchone():
+            marks = ",".join("?" for _ in REQUIRED_TABLES)
+            found = {
+                str(row[0])
+                for row in conn.execute(
+                    "SELECT name FROM sqlite_master"
+                    " WHERE type='table' AND name IN ({})".format(marks),
+                    REQUIRED_TABLES,
+                )
+            }
+            if found != set(REQUIRED_TABLES):
+                return version, "not-our-db"
+            if version >= schema.SCHEMA_VERSION and not schema.complete(conn):
                 return version, "not-our-db"
             if integrity:
                 row = conn.execute("PRAGMA integrity_check").fetchone()
@@ -106,13 +119,17 @@ def _resolve(directory, name):
 
 
 def _blocking_task(stash):
-    """The running plugin task that writes the database, or ""."""
+    """The running plugin task that writes the database, or "".
+
+    An unreadable queue is not "no task": this check is the restore's only
+    guard against a writer, so it stops the import and lets the page retry.
+    """
     if stash is None:
         return ""
     try:
         jobs = stash.job_queue()
-    except Exception:  # noqa: BLE001 - an unreadable queue is not a reason to fail
-        return ""
+    except Exception as error:  # noqa: BLE001 - the queue is the guard
+        raise PluginError("backup.queueUnreadable") from error
     for job in jobs or []:
         if str(job.get("status") or "").upper() != "RUNNING":
             continue
@@ -258,8 +275,8 @@ def list_snapshots(conn, payload=None, plugin_dir=None, stash=None):
             "active_downloads": active,
         }
     for entry in entries:
-        parsed = _parse_name(entry.name)
-        if parsed is None:
+        at = _parse_name(entry.name)
+        if at is None:
             continue
         try:
             if not entry.is_file():
@@ -268,13 +285,11 @@ def list_snapshots(conn, payload=None, plugin_dir=None, stash=None):
         except OSError:
             continue
         version, reason = _probe(entry.path)
-        kind, at = parsed
         files.append(
             (
                 int(info.st_mtime * 1000),
                 {
                     "name": entry.name,
-                    "kind": kind,
                     "at": at,
                     "bytes": int(info.st_size),
                     "schema": version,
@@ -288,6 +303,30 @@ def list_snapshots(conn, payload=None, plugin_dir=None, stash=None):
         "files": [row for _modified, row in files],
         "active_downloads": active,
     }
+
+
+def _migrated_copy(path):
+    """A temporary, migrated copy of an older snapshot.
+
+    The migration runs on the copy, so a failure never leaves the live
+    database at a version this build cannot open.
+    """
+    handle, temp = tempfile.mkstemp(prefix="sdl-restore-", suffix=".sqlite")
+    os.close(handle)
+    try:
+        shutil.copyfile(path, temp)
+        copy = sqlite3.connect(temp)
+        try:
+            schema.ensure_schema(copy)
+        finally:
+            copy.close()
+    except Exception as error:  # noqa: BLE001 - the live database is untouched
+        try:
+            os.remove(temp)
+        except OSError:
+            pass
+        raise PluginError("backup.migrationFailed") from error
+    return temp
 
 
 def restore(conn, payload=None, plugin_dir=None, stash=None):
@@ -318,6 +357,10 @@ def restore(conn, payload=None, plugin_dir=None, stash=None):
     if task:
         raise PluginError("backup.taskRunning", task=task)
 
+    migrated = None
+    if version < schema.SCHEMA_VERSION:
+        migrated = _migrated_copy(path)
+
     # The copy is taken before the workers stop: VACUUM INTO is consistent on
     # a database other processes are writing, and it keeps the whole copy out
     # of the workers' downtime.
@@ -328,22 +371,22 @@ def restore(conn, payload=None, plugin_dir=None, stash=None):
         except Exception as error:  # noqa: BLE001 - nothing may be replaced
             raise PluginError("backup.snapshotFailed") from error
 
-    stopped = False
+    stopped = []
     try:
         for role, worker in ((ROLE_SYNC, "sync"), (ROLE_MEDIA, "media")):
             if daemons.stop(conn, {}, plugin_dir, role).get("running"):
                 raise PluginError("backup.workerRunning", worker=worker)
-        stopped = True
+            stopped.append(role)
 
         conn.commit()
-        source = sqlite3.connect(_uri(path), uri=True)
+        source = sqlite3.connect(_uri(migrated or path), uri=True)
         try:
             source.backup(conn)
         finally:
             source.close()
         schema.ensure_schema(conn)
-        # The restored ledgers are the truth; files they do not name were
-        # written after the backup and would otherwise never be reclaimed.
+        # The snapshot's cache ledgers were emptied, so the cache files they
+        # no longer name are reclaimed here; they are fetched again on demand.
         images.reconcile(conn, {}, plugin_dir)
         shot_cache.POOL.sweep(conn, plugin_dir, "cache/shots/")
         trailers.POOL.sweep(conn, plugin_dir, "cache/trailers/")
@@ -356,4 +399,9 @@ def restore(conn, payload=None, plugin_dir=None, stash=None):
                     conn, {"action": "ensure"}, plugin_dir, stash
                 )
             except Exception:  # noqa: BLE001 - the next page load retries
+                pass
+        if migrated:
+            try:
+                os.remove(migrated)
+            except OSError:
                 pass

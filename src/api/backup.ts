@@ -55,8 +55,6 @@ export function backupCleanup(token: string): Promise<void> {
 /** One snapshot in Stash's backup directory, as the list can describe it. */
 export interface BackupFile {
   name: string;
-  /** An exported snapshot, or the copy written before an import. */
-  kind: "export" | "preimport";
   /** The moment the name carries, milliseconds. */
   at: number;
   bytes: number;
