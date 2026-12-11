@@ -12,7 +12,6 @@ than its database); a fresh file is built from the DDL. The policy for later
 releases is in doc/schema.md.
 """
 
-
 from ..core.errors import PluginError
 
 SCHEMA_VERSION = 1
@@ -43,29 +42,6 @@ _TABLES = (
     "search_windows",
     "search_window_rows",
 )
-
-# Names earlier builds created. v20 deletes them and then creates the target
-# schema; a fresh database simply has none of them.
-_LEGACY_TABLES = (
-    "scene_urls",
-    "owned_urls",
-    "owned_meta",
-    "rank_snapshots",
-    "rank_rows",
-    "sync_targets",
-    "sync_runs",
-    "sync_jobs",
-    "sync_heartbeat",
-    "sync_schedule",
-    "prefs",
-    "app_state",
-    "ignore_scenes",
-    "ignore_performers",
-    "scene_details",
-    "subscriptions",
-    "followed",
-    "read_marks",
-) + _TABLES
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS scenes (
@@ -397,7 +373,7 @@ CREATE TABLE IF NOT EXISTS downloads (
 
 
 def _drop_tables(conn):
-    for table in _LEGACY_TABLES:
+    for table in _TABLES:
         conn.execute("DROP TABLE IF EXISTS {}".format(table))
 
 

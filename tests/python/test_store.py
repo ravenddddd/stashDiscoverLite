@@ -2,8 +2,7 @@
 
 Every row is a card (one source's scene); there is no URL identity, so these
 tests assert the rules that replaced it: `stash_key` ownership, the two
-decision filters, the subscription scope, and the fact that v20 drops the
-legacy tables.
+decision filters and the subscription scope.
 """
 
 import os
@@ -159,7 +158,7 @@ class StoreTest(unittest.TestCase):
             self.dir, owned_store.refresh_owned, {key: "" for key in keys}
         )
 
-    def test_a_fresh_database_is_v20(self):
+    def test_a_fresh_database_is_at_the_current_version(self):
         self.run_op("decisions.list")
         conn = self.connect()
         try:
@@ -169,21 +168,12 @@ class StoreTest(unittest.TestCase):
                 for row in conn.execute(
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 )
+                if not row[0].startswith("sqlite_")
             }
         finally:
             conn.close()
         self.assertEqual(version, schema.SCHEMA_VERSION)
-        for name in (
-            "scenes",
-            "trend",
-            "owned_keys",
-            "decisions",
-            "sync_state",
-            "stream_state",
-        ):
-            self.assertIn(name, tables)
-        for name in ("scene_urls", "sync_jobs", "rank_snapshots", "prefs"):
-            self.assertNotIn(name, tables)
+        self.assertEqual(tables, set(schema._TABLES))
 
     def test_a_partial_schema_at_the_current_version_is_repaired(self):
         # A racing upgrade (or a killed process) can leave user_version at the
