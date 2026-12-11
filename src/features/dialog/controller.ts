@@ -54,10 +54,10 @@ import { lightboxJustClosed } from "@/ui/lightbox/lightbox";
 export type { DialogItem, DialogScene } from "./dialog-state";
 
 export interface DialogActions {
-  /** The footer's "ignore" action. */
-  ignore(item: DialogItem): void;
-  /** The footer's "want" toggle. */
-  want(item: DialogItem): void;
+  /** The footer's "ignore" action; its promise settles with the write. */
+  ignore(item: DialogItem): Promise<void> | undefined;
+  /** The footer's "want" toggle; its promise settles with the write. */
+  want(item: DialogItem): Promise<void> | undefined;
   /**
    * The dialog closed. Whatever the reader decided while it was open is
    * applied to the list here, once — a card leaving on every click would make
@@ -574,11 +574,11 @@ export function installDialogController(next: DialogActions): void {
     search: () => requestDialogSearch(),
     ignore: () => {
       const item = currentItem();
-      if (item) actions?.ignore(item);
+      return item ? actions?.ignore(item) : undefined;
     },
     want: () => {
       const item = currentItem();
-      if (item) actions?.want(item);
+      return item ? actions?.want(item) : undefined;
     },
     wanted: () => currentDecisionKind() === "wanted",
     ignored: () => currentDecisionKind() === "ignored",

@@ -160,6 +160,43 @@ describe("the scene action row", () => {
     expect(wantButton.textContent).toContain("Wanted");
   });
 
+  it("disables both decision buttons until the write settles", async () => {
+    let finish: () => void = () => {};
+    want.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        })
+    );
+    const wantButton = button(".sdl-want-btn");
+    const ban = button(".sdl-ban-btn");
+
+    act(() => {
+      wantButton.click();
+    });
+    act(() => {
+      wantButton.click();
+    });
+    expect(want).toHaveBeenCalledTimes(1);
+    expect(wantButton.disabled).toBe(true);
+    expect(ban.disabled).toBe(true);
+    // The mark the reader asked for stays visible while it lands.
+    expect(wantButton.getAttribute("aria-pressed")).toBe("true");
+
+    // The other action is locked too: a press on it starts nothing.
+    act(() => {
+      ban.click();
+    });
+    expect(ignore).not.toHaveBeenCalled();
+
+    await act(async () => {
+      finish();
+      await Promise.resolve();
+    });
+    expect(wantButton.disabled).toBe(false);
+    expect(ban.disabled).toBe(false);
+  });
+
   it("refreshes the scene and stays disabled while it runs", async () => {
     let finish: () => void = () => {};
     refresh.mockImplementation(

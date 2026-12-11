@@ -9,7 +9,6 @@
  * button here: the same link in two places just duplicated the action.
  */
 import { isOwnedScene } from "@/data/scenes";
-// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { dialogSceneRef, dialogState } from "../dialog-state";
 import { useDownloadLock } from "../search/use-download-lock";
@@ -26,6 +25,10 @@ export function SceneActions(): unknown {
   // An owned scene is a library fact: the acquisition half of the row has
   // nothing to do, and the way out is Stash's own page.
   const owned = isOwnedScene(dialogState.item);
+  // One write at a time from this row: the pair shares the lock, and the
+  // dialog frame remounts the row per scene, so it never leaks into another
+  // scene or dialog.
+  const [deciding, setDeciding] = React.useState(false);
   // An owned scene keeps the search only while it still has a download row:
   // the resources pushed from here stay reachable after the import.
   const { download } = useDownloadLock(dialogSceneRef());
@@ -43,8 +46,8 @@ export function SceneActions(): unknown {
       {owned ? <OpenLocalScene scenes={scenes} /> : null}
       {owned ? null : (
         <>
-          <WantButton />
-          <IgnoreButton />
+          <WantButton pending={deciding} onPending={setDeciding} />
+          <IgnoreButton pending={deciding} onPending={setDeciding} />
         </>
       )}
     </div>

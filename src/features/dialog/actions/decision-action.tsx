@@ -6,6 +6,11 @@
  * controller's handlers and re-read on the decision event. Each is one two-press toggle wearing its own
  * words, glyph and colour.
  *
+ * A confirmed press writes a decision; while that write is in flight both
+ * buttons are disabled, so a second press cannot flip the mark again or
+ * start the other action. A failed write rolls the mark back and the pair
+ * becomes pressable again.
+ *
  * The handlers come from the controller through the shared channel in
  * `handlers.ts`.
  */
@@ -25,7 +30,11 @@ function ConfirmToggleButton(props: {
   confirmLabel: string;
   label: string;
   isActive(): boolean;
-  onToggle(): void;
+  /** The row's shared lock: true while either decision write is in flight. */
+  pending: boolean;
+  onPending(on: boolean): void;
+  /** Starts the write; the returned promise holds the row's lock. */
+  onToggle(): Promise<void> | undefined;
 }): unknown {
   const [active, setActive] = React.useState(() => props.isActive());
   const [armed, setArmed] = React.useState(false);
@@ -46,6 +55,13 @@ function ConfirmToggleButton(props: {
     return () => clearTimeout(timer);
   }, [armed]);
 
+  const toggle = (): void => {
+    const result = props.onToggle();
+    if (!result) return;
+    props.onPending(true);
+    void result.finally(() => props.onPending(false));
+  };
+
   const label = active
     ? props.activeLabel
     : armed
@@ -59,10 +75,11 @@ function ConfirmToggleButton(props: {
       data-armed={armed ? "1" : undefined}
       aria-pressed={active}
       aria-label={label}
+      disabled={props.pending}
       onClick={() => {
         if (active) {
           setActive(false);
-          props.onToggle();
+          toggle();
           return;
         }
         if (!armed) {
@@ -71,7 +88,7 @@ function ConfirmToggleButton(props: {
         }
         setArmed(false);
         setActive(true);
-        props.onToggle();
+        toggle();
       }}
     >
       <span className={props.iconClass}>
@@ -82,7 +99,10 @@ function ConfirmToggleButton(props: {
   );
 }
 
-export function WantButton(): unknown {
+export function WantButton(props: {
+  pending: boolean;
+  onPending(on: boolean): void;
+}): unknown {
   return (
     <ConfirmToggleButton
       className="sdl-want-btn"
@@ -92,13 +112,18 @@ export function WantButton(): unknown {
       activeLabel={t("sdl.decision.wanted")}
       confirmLabel={t("sdl.dialog.decision.want.confirm")}
       label={t("sdl.decision.want")}
+      pending={props.pending}
+      onPending={props.onPending}
       isActive={() => sceneActionHandlers()?.wanted() ?? false}
       onToggle={() => sceneActionHandlers()?.want()}
     />
   );
 }
 
-export function IgnoreButton(): unknown {
+export function IgnoreButton(props: {
+  pending: boolean;
+  onPending(on: boolean): void;
+}): unknown {
   return (
     <ConfirmToggleButton
       className="sdl-ban-btn"
@@ -108,6 +133,8 @@ export function IgnoreButton(): unknown {
       activeLabel={t("sdl.decision.ignored")}
       confirmLabel={t("sdl.dialog.decision.ignore.confirm")}
       label={t("sdl.decision.ignore")}
+      pending={props.pending}
+      onPending={props.onPending}
       isActive={() => sceneActionHandlers()?.ignored() ?? false}
       onToggle={() => sceneActionHandlers()?.ignore()}
     />

@@ -8,9 +8,16 @@
  */
 export interface SceneActionHandlers {
   search(): void;
-  ignore(): void;
-  /** Mark the scene as wanted, or take the mark off. */
-  want(): void;
+  /**
+   * Add the scene to the ignore list, or take it off. The promise settles
+   * when the write does; the buttons stay disabled until then.
+   */
+  ignore(): Promise<void> | undefined;
+  /**
+   * Mark the scene as wanted, or take the mark off. The promise settles when
+   * the write does; the buttons stay disabled until then.
+   */
+  want(): Promise<void> | undefined;
   /** Whether the scene carries the wanted mark now (the button's start). */
   wanted(): boolean;
   /** Whether the scene is on the ignore list now (the button's start). */

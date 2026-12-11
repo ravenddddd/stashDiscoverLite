@@ -134,11 +134,11 @@ type DecisionKind = "ignored" | "wanted";
  * first and one press means one direction. A failure leaves the scene as it
  * was (the store rolls its optimistic write back) and says so.
  */
-function toggleDecision(kind: DecisionKind, item: SceneLike): void {
+function toggleDecision(kind: DecisionKind, item: SceneLike): Promise<void> {
   const endpoint = endpointOf(item);
   const scene = sceneFields(item);
   const sceneId = scene.id;
-  if (!endpoint || !sceneId) return;
+  if (!endpoint || !sceneId) return Promise.resolve();
 
   // The surface and the dialog generation are read at the click, not when
   // the write lands: a slow write can outlive the dialog that asked for it.
@@ -148,7 +148,7 @@ function toggleDecision(kind: DecisionKind, item: SceneLike): void {
   const write = wasKind
     ? clearDecision(kind, endpoint, sceneId)
     : setDecision(kind, endpoint, sceneId);
-  void write.then((result) => {
+  return write.then((result) => {
     // The buttons re-read after a failure too: the store rolled the write
     // back, and they should show that rather than the click that failed.
     announceDecision();
@@ -180,8 +180,8 @@ function toggleDecision(kind: DecisionKind, item: SceneLike): void {
  * An ignored scene drops out of every Discover list, so the repaint waits for
  * the dialog to close (see `flushPendingDecisionRepaint`).
  */
-export function toggleIgnoreScene(item: SceneLike): void {
-  toggleDecision("ignored", item);
+export function toggleIgnoreScene(item: SceneLike): Promise<void> {
+  return toggleDecision("ignored", item);
 }
 
 /**
@@ -191,6 +191,6 @@ export function toggleIgnoreScene(item: SceneLike): void {
  * same setting for both marks — but a wanted row stays in the list, so the
  * repaint only refreshes its mark.
  */
-export function toggleWantScene(item: SceneLike): void {
-  toggleDecision("wanted", item);
+export function toggleWantScene(item: SceneLike): Promise<void> {
+  return toggleDecision("wanted", item);
 }

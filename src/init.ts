@@ -173,12 +173,8 @@ export function installPlugin(): void {
   });
 
   installDialogController({
-    ignore: (item) => {
-      toggleIgnoreScene(item);
-    },
-    want: (item) => {
-      toggleWantScene(item);
-    },
+    ignore: (item) => toggleIgnoreScene(item),
+    want: (item) => toggleWantScene(item),
     // One repaint for whatever was decided while the dialog was open.
     closed: () => {
       flushPendingDecisionRepaint();
