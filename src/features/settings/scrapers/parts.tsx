@@ -96,9 +96,9 @@ export function mediaLine(
           {t(`sdl.settings.scrapers.kind.${kind}`)}
         </span>
         <span className="sdl-scraper-cell">
-          <Badge variant="secondary">
+          <span className="sdl-scraper-policy text-muted">
             {t("sdl.settings.scrapers.mediaScope.off")}
-          </Badge>
+          </span>
         </span>
         {[0, 1, 2].map((cell) => (
           <span className="sdl-scraper-cell" key={cell}>
