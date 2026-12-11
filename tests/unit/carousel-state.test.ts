@@ -45,6 +45,17 @@ describe("the carousel store", () => {
     expect(state().index).toBe(0);
   });
 
+  it("carries the no-shots reason and clears it on a fresh scene", () => {
+    state().reset(["cover.jpg"]);
+    const reason = { reason: "nosource" as const, rule: "" };
+    state().setShots("none", reason);
+    expect(state().shots).toBe("none");
+    expect(state().noShots).toEqual(reason);
+
+    state().reset(["cover.jpg"]);
+    expect(state().noShots).toBeNull();
+  });
+
   it("notifies subscribers, and only on a real change", () => {
     const listener = vi.fn();
     const off = useCarousel.subscribe(listener);

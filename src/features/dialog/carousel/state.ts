@@ -15,6 +15,12 @@ import { create } from "zustand";
 /** Whether the backend found a shot gallery; `off` is the media master switch. */
 export type ShotsState = "unknown" | "none" | "found" | "off";
 
+/** The cause and rule behind an empty gallery, translated at render. */
+export interface CarouselNoShots {
+  reason: "empty" | "nosource" | "withheld";
+  rule: string;
+}
+
 /** The preview trailer: its source URL and the local file once downloaded. */
 export interface CarouselTrailer {
   external: string;
@@ -27,11 +33,13 @@ interface CarouselStore {
   images: string[];
   index: number;
   shots: ShotsState;
+  /** Why the corner says "no shots", for its tooltip; null when unknown. */
+  noShots: CarouselNoShots | null;
   trailer: CarouselTrailer | null;
   /** A fresh scene: one provisional image, no shot knowledge yet. */
   reset(images: string[]): void;
-  /** The backend answered: "none" drives the corner label. */
-  setShots(state: ShotsState): void;
+  /** The backend answered: "none" drives the corner label, `noShots` its tip. */
+  setShots(state: ShotsState, noShots?: CarouselNoShots | null): void;
   /** Replaces the list, keeping the viewed image when it still exists. */
   setImages(images: string[]): void;
   /** The backend found a trailer slide for this scene. */
@@ -46,14 +54,27 @@ export const useCarousel = create<CarouselStore>((set, get) => ({
   images: [],
   index: 0,
   shots: "unknown",
+  noShots: null,
   trailer: null,
 
   reset(images) {
-    set({ images, index: 0, shots: "unknown", trailer: null });
+    set({
+      images,
+      index: 0,
+      shots: "unknown",
+      noShots: null,
+      trailer: null,
+    });
   },
 
-  setShots(shots) {
-    if (get().shots !== shots) set({ shots });
+  setShots(shots, noShots = null) {
+    const current = get().noShots;
+    const next = noShots ?? null;
+    const changed =
+      get().shots !== shots ||
+      current?.reason !== next?.reason ||
+      current?.rule !== next?.rule;
+    if (changed) set({ shots, noShots: next });
   },
 
   setImages(images) {

@@ -228,10 +228,27 @@ def fetch(conn, payload, plugin_dir=None, stash=None):
                 and scrapers.shots_route() == "prefer-cache"
             ),
         )
+        # An empty answer can still name the rule behind it: the patterns are
+        # local, and the dialog explains "matched but empty" with the name.
+        reason = ""
+        rule = ""
+        if not localized:
+            if _closed_for_route(cache):
+                reason = "withheld"
+            elif status == "nosource":
+                reason = "nosource"
+            elif status == "none":
+                reason = "empty"
+            if reason in ("empty", "withheld"):
+                _rule_id, rule = scrapers.matching_rule(
+                    plugin_dir or "", links
+                )
         return {
             "json_url": "",
             "urls": localized,
             "status": status,
+            "reason": reason,
+            "rule": rule,
             "fetched_at": fetched_at,
             "cached": True,
             "cache": cache,
@@ -253,6 +270,8 @@ def fetch(conn, payload, plugin_dir=None, stash=None):
             "json_url": source,
             "urls": [],
             "status": "none",
+            "reason": "off",
+            "rule": "",
             "fetched_at": now,
             "cached": False,
             "cache": "",
@@ -278,6 +297,8 @@ def fetch(conn, payload, plugin_dir=None, stash=None):
             "json_url": source,
             "urls": [],
             "status": "none",
+            "reason": "withheld",
+            "rule": matched,
             "fetched_at": now,
             "cached": False,
             "cache": cache,
@@ -315,6 +336,10 @@ def fetch(conn, payload, plugin_dir=None, stash=None):
         "json_url": source,
         "urls": localized,
         "status": status,
+        "reason": (
+            "empty" if status == "none" else "nosource" if not matched else ""
+        ),
+        "rule": matched if status == "none" else "",
         "fetched_at": now,
         "cached": False,
         "cache": cache,

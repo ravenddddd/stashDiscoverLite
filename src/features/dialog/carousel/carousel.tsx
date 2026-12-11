@@ -19,6 +19,8 @@ import {
   refreshLightbox,
 } from "@/ui/lightbox/lightbox";
 import { React } from "@/ui/react";
+import { useLocale } from "@/ui/hooks/use-locale";
+import { Tip } from "@/ui/tip";
 import { isTrailerSlide } from "./media";
 import { type CarouselTrailer, useCarousel } from "./state";
 import { TrailerSlide } from "./trailer";
@@ -80,9 +82,13 @@ function SlideImage(props: { url: string; entries: LightboxEntry[] }): unknown {
 }
 
 export function SceneCarousel(): unknown {
+  // The badge label and its tip are translated at render; subscribing to the
+  // locale makes a language change repaint them together.
+  useLocale();
   const images = useCarousel((state) => state.images);
   const index = useCarousel((state) => state.index);
   const shots = useCarousel((state) => state.shots);
+  const noShots = useCarousel((state) => state.noShots);
   const trailer = useCarousel((state) => state.trailer);
   const select = useCarousel((state) => state.select);
   const total = images.length;
@@ -157,9 +163,21 @@ export function SceneCarousel(): unknown {
           {t("sdl.dialog.carousel.fetchingShots")}
         </Badge>
       ) : shots === "none" ? (
-        <Badge variant="secondary" className="sdl-carousel-noshots">
-          {t("sdl.dialog.carousel.noShots")}
-        </Badge>
+        noShots ? (
+          <Tip
+            label={t(`sdl.dialog.carousel.noShots.${noShots.reason}`, {
+              rule: noShots.rule,
+            })}
+          >
+            <Badge variant="secondary" className="sdl-carousel-noshots">
+              {t("sdl.dialog.carousel.noShots")}
+            </Badge>
+          </Tip>
+        ) : (
+          <Badge variant="secondary" className="sdl-carousel-noshots">
+            {t("sdl.dialog.carousel.noShots")}
+          </Badge>
+        )
       ) : null}
     </div>
   );

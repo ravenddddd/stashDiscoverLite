@@ -547,12 +547,17 @@ def _rule_context(rule, urls):
 
 
 def find(plugin_dir, urls):
-    """`(shots, trailer, shots_cache, source, matched)` from the ordered rules."""
+    """`(shots, trailer, shots_cache, source, matched_rule)` from the rules.
+
+    `matched_rule` is the display name of the first usable shots rule the
+    links matched, empty when none did; an empty answer can name it without
+    a second pass over the rules.
+    """
     shots = []
     trailer = ""
     shots_cache = ""
     source = ""
-    matched = False
+    matched_rule = ""
     for rule in load_rules(plugin_dir):
         ctx = _rule_context(rule, urls)
         if ctx is None:
@@ -563,8 +568,8 @@ def find(plugin_dir, urls):
         # offers a trailer (DMM) leaves the shots source as "nosource". A rule
         # whose media needs the cache is not a shot source in direct-only mode.
         usable_shots = bool(rule.get("shots")) and _shots_rule_usable(rule)
-        if usable_shots:
-            matched = True
+        if usable_shots and not matched_rule:
+            matched_rule = str(rule.get("name") or rule.get("id") or "")
         ctx["_shots"] = []
         if not shots and usable_shots:
             try:
@@ -594,14 +599,36 @@ def find(plugin_dir, urls):
                 source = source or str(rule.get("id") or "")
         if shots and trailer:
             break
-    return shots, trailer, shots_cache, source, matched
+    return shots, trailer, shots_cache, source, matched_rule
+
+
+def _first_matching_rule(plugin_dir, urls, accept=None):
+    """The first loaded rule whose patterns hit a link, or None."""
+    for rule in load_rules(plugin_dir):
+        if accept is not None and not accept(rule):
+            continue
+        if _rule_context(rule, urls) is not None:
+            return rule
+    return None
+
+
+def matching_rule(plugin_dir, urls):
+    """`(id, name)` for the first shots rule that matches a link, or ("", "").
+
+    A read that answered "none" from the store can still name the rule
+    behind it without a request: the `match` patterns are local.
+    """
+    rule = _first_matching_rule(
+        plugin_dir, urls, lambda item: bool(item.get("shots"))
+    )
+    if rule is None:
+        return "", ""
+    return str(rule.get("id") or ""), str(rule.get("name") or "")
 
 
 def matches(plugin_dir, urls):
     """Whether any configured rule matches one of the scene's links."""
-    return any(
-        _rule_context(rule, urls) is not None for rule in load_rules(plugin_dir)
-    )
+    return _first_matching_rule(plugin_dir, urls) is not None
 
 
 def _shots_rule_usable(rule):
@@ -618,14 +645,14 @@ def _shots_rule_usable(rule):
 
 def has_shots_source(plugin_dir, urls):
     """Whether a usable rule that provides shots matches a scene link."""
-    for rule in load_rules(plugin_dir):
-        if (
-            rule.get("shots")
-            and _shots_rule_usable(rule)
-            and _rule_context(rule, urls)
-        ):
-            return True
-    return False
+    return (
+        _first_matching_rule(
+            plugin_dir,
+            urls,
+            lambda rule: bool(rule.get("shots")) and _shots_rule_usable(rule),
+        )
+        is not None
+    )
 
 
 def host_matches(url, hosts):

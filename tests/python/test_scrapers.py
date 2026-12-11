@@ -563,6 +563,32 @@ class ScraperTest(unittest.TestCase):
         # Only a shots rule can turn a no-result into "none".
         self.assertFalse(matched)
 
+    def test_matching_rule_names_the_shots_rule_behind_a_link(self):
+        self.install(R18, DATA18)
+        self.assertEqual(
+            scrapers.matching_rule(
+                self.dir, [{"url": "https://r18.test/id=ipx00123/"}]
+            ),
+            ("r18", "r18.dev"),
+        )
+        self.assertEqual(
+            scrapers.matching_rule(
+                self.dir, [{"url": "https://unknown.test/x"}]
+            ),
+            ("", ""),
+        )
+        # `find` names the matched rule itself, so an empty answer needs no
+        # second pass over the rules.
+        body = json.dumps({"gallery": [], "sample_url": ""})
+        with mock.patch.object(
+            scrapers.net, "request", return_value=(200, body, {})
+        ):
+            shots, _trailer, _cache, _source, matched = scrapers.find(
+                self.dir, [{"url": "https://r18.test/id=ipx00123/"}]
+            )
+        self.assertEqual(shots, [])
+        self.assertEqual(matched, "r18.dev")
+
     def test_the_saved_order_overrides_the_rule_order(self):
         self.install(R18, DATA18)
         scrapers.set_chain({"order": ["data18", "r18"], "disabled": []})

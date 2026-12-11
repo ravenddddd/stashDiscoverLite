@@ -11,7 +11,10 @@ import { settingEnum, settingNumber } from "@/config/settings-registry";
 import { runPluginOp, storeOp } from "./plugin-op";
 import { runPluginTask } from "./tasks";
 
-interface SceneShots {
+/** Why an empty shots answer is empty; `off` hides the tooltip. */
+export type ShotsReason = "empty" | "nosource" | "withheld" | "off" | "";
+
+export interface SceneShots {
   /**
    * The source endpoint the scene's page URL was mapped to: r18.dev's JSON or
    * data18's photo-list URL.
@@ -19,6 +22,10 @@ interface SceneShots {
   json_url: string;
   urls: string[];
   status: "ok" | "none" | "nosource" | "error" | "missing" | "off";
+  /** The cause the backend decided, for the carousel's tooltip. */
+  reason?: ShotsReason;
+  /** The shots rule's display name, when one matched. */
+  rule?: string;
   fetched_at: number;
   cached: boolean;
   error?: string;

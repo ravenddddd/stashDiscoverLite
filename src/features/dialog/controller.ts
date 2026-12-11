@@ -11,7 +11,7 @@
  * by `installDialogController`.
  */
 import { refreshBoxScene, catalogScene } from "@/api/catalog";
-import { sceneShots } from "@/api/media";
+import { sceneShots, type SceneShots } from "@/api/media";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { getStashBoxes } from "@/data/source-rows";
 import { sceneImages } from "@/data/catalog-rows";
@@ -27,7 +27,7 @@ import {
 } from "@/lib/image-cache";
 import { ensureHostVerdict, hostnameOf } from "@/stores/scraper-network";
 import { isVideo } from "./carousel/media";
-import { useCarousel } from "./carousel/state";
+import { type CarouselNoShots, useCarousel } from "./carousel/state";
 import {
   collectNav,
   itemKind,
@@ -363,6 +363,18 @@ async function probeShots(
  * scene row. Nothing is derived from the code or enumerated here; covers are
  * already in `keep` and are served from the local image cache.
  */
+/**
+ * The backend's reason code as the store's data; the carousel words it at
+ * render, so a locale change re-translates the tip.
+ */
+function noShotsOf(result: SceneShots): CarouselNoShots | null {
+  const reason = result.reason;
+  if (reason !== "empty" && reason !== "nosource" && reason !== "withheld") {
+    return null;
+  }
+  return { reason, rule: result.rule ?? "" };
+}
+
 function probeGallery(item: DialogItem): void {
   if (galleryDone) return;
   galleryDone = true;
@@ -416,8 +428,9 @@ function probeGallery(item: DialogItem): void {
         useCarousel.getState().setShots("found");
       } else {
         // "none", "nosource", or a failed/missing answer: no gallery. Settle
-        // the corner instead of leaving the fetching label up forever.
-        useCarousel.getState().setShots("none");
+        // the corner instead of leaving the fetching label up forever; its
+        // tooltip carries the cause the backend decided.
+        useCarousel.getState().setShots("none", noShotsOf(result));
       }
       flush();
     })
@@ -530,10 +543,12 @@ async function refreshCurrentScene(): Promise<void> {
         if (shots?.status === "off") {
           useCarousel.getState().setTrailer(null);
         }
+        const reason = shots && !urls.length ? noShotsOf(shots) : null;
         useCarousel
           .getState()
           .setShots(
-            shots?.status === "off" ? "off" : urls.length ? "found" : "none"
+            shots?.status === "off" ? "off" : urls.length ? "found" : "none",
+            shots?.status === "off" ? null : reason
           );
         recomputeImages();
       }

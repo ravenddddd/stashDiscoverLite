@@ -187,11 +187,14 @@ describe("the dialog frame", () => {
     // own "no cover" branch.
     act(() => {
       useCarousel.getState().setImages(["https://img.example/a.jpg"]);
-      useCarousel.getState().setShots("none");
+      useCarousel.getState().setShots("none", { reason: "nosource", rule: "" });
     });
     expect(document.querySelector(".sdl-carousel-shots-loading")).toBeNull();
-    expect(document.querySelector(".sdl-carousel-noshots")?.textContent).toBe(
-      "No screenshots"
+    const badge = document.querySelector(".sdl-carousel-noshots");
+    expect(badge?.textContent).toBe("No screenshots");
+    // Test DOM has no matchMedia, so Tip falls back to the title attribute.
+    expect(badge?.getAttribute("title")).toBe(
+      "No screenshot rule matches this scene's links"
     );
   });
 
