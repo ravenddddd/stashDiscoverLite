@@ -85,25 +85,6 @@ class DownloadsStoreTest(unittest.TestCase):
         self.assertEqual(row["provider"], "qbittorrent")
         self.assertEqual(row["status"], "downloading")
 
-    def test_the_migration_scrubs_an_indexer_key_from_an_old_source(self):
-        # Rows written before the push redacted its ledger entry may still
-        # carry a Prowlarr/Jackett key; the upgrade cleans them once.
-        downloads.record(
-            self.conn,
-            "e:s",
-            "qbittorrent",
-            "http://prowlarr/1/download?apikey=SECRET&file=x.torrent",
-            "ABC-002",
-            "",
-            status="untracked",
-        )
-        schema._migrate_v46(self.conn)
-        self.conn.commit()
-        row = downloads.get(self.conn, "e:s")
-        self.assertEqual(
-            row["source"], "http://prowlarr/1/download?file=x.torrent"
-        )
-
     def test_a_live_row_locks_the_scene(self):
         self.record()
         self.assertIsNotNone(downloads.active(self.conn, "e:s"))

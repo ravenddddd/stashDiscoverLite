@@ -19,10 +19,23 @@ a card: one source's scene, with no URL identity and no cross-source merge.
 `foreign_keys=ON` and `synchronous=FULL`. Several plugin processes can run at
 once (an operation, a task, the heartbeat), so the busy timeout is not optional.
 
-## Schema versions 20 & 21
+## Schema version 1
 
-The project has never been released, so v20 **drops every earlier table and
-recreates the schema**. There is no data migration and no backfill.
+`SCHEMA_VERSION` is 1: the public baseline. `backend/store/schema.py` carries
+the whole DDL, and `ensure_schema` builds any fresh file from it; there is no
+migration chain.
+
+Policy after 1.0.0:
+
+- at most one schema bump per public release, folded in before the release;
+- rebuildable data (the catalog, stream state, the media ledgers) is not
+  promised compatibility;
+- user data — decisions, the custom fields in Stash, the settings — moves
+  forward and is never dropped.
+
+A development database is moved onto the baseline by the release's one-off
+reset script, which stamps `user_version = 1` without touching the data; a
+file at any other version has no supported shape and is rebuilt from the DDL.
 
 ### scenes — one row per (source, box scene)
 

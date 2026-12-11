@@ -49,51 +49,6 @@ class MediaCacheTest(unittest.TestCase):
 
         return fake
 
-    def test_v34_moves_shot_rows_and_files_out_of_the_image_pool(self):
-        self.write("cache/a.jpg")
-        self.write("cache/b.jpg")
-        with self.conn:
-            self.conn.execute(
-                "INSERT INTO scenes(endpoint, box_scene_id, shots_json)"
-                " VALUES('e', 's1', ?)",
-                ('["https://pics.test/a.jpg"]',),
-            )
-            for source, rel in (
-                ("https://pics.test/a.jpg", "cache/a.jpg"),
-                ("https://pics.test/b.jpg", "cache/b.jpg"),
-            ):
-                self.conn.execute(
-                    "INSERT INTO image_files(source_url, rel_path,"
-                    " content_type, bytes, status)"
-                    " VALUES(?, ?, 'image/jpeg', 1, 'ok')",
-                    (source, rel),
-                )
-
-        schema._migrate_v34(self.conn)
-
-        rows = self.conn.execute(
-            "SELECT source_url, rel_path FROM shot_files"
-        ).fetchall()
-        self.assertEqual(
-            [tuple(row) for row in rows],
-            [("https://pics.test/a.jpg", "cache/shots/a.jpg")],
-        )
-        self.assertTrue(os.path.exists(self.asset("cache/shots/a.jpg")))
-        self.assertFalse(os.path.exists(self.asset("cache/a.jpg")))
-        images = [
-            row[0]
-            for row in self.conn.execute(
-                "SELECT source_url FROM image_files"
-            ).fetchall()
-        ]
-        self.assertEqual(images, ["https://pics.test/b.jpg"])
-        # A rerun is harmless and idempotent.
-        schema._migrate_v34(self.conn)
-        self.assertEqual(
-            self.conn.execute("SELECT COUNT(*) FROM shot_files").fetchone()[0],
-            1,
-        )
-
     def test_the_shot_pool_downloads_once_then_serves_the_ledger(self):
         with mock.patch.object(
             image_service,
@@ -493,18 +448,6 @@ class MediaCacheTest(unittest.TestCase):
         self.assertEqual(seen, [(3, 3)])
         with open(part, "rb") as handle:
             self.assertEqual(handle.read(), b"abc")
-
-    def test_v35_adds_total_bytes(self):
-        with self.conn:
-            self.conn.execute(
-                "ALTER TABLE trailer_files DROP COLUMN total_bytes"
-            )
-        schema._migrate_v35(self.conn)
-        columns = {
-            row[1]
-            for row in self.conn.execute("PRAGMA table_info(trailer_files)")
-        }
-        self.assertIn("total_bytes", columns)
 
     def test_the_trailer_pool_budget_and_clear(self):
         self.write("cache/trailers/p.mp4")
