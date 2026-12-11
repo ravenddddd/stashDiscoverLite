@@ -176,7 +176,13 @@ function buildResult(
       endpoint: endpoint,
       host: hostWithPort(endpoint),
     };
-    return shapeBoxItem(box, scene);
+    // The decision state (an owned row reads as "open the local scene" in
+    // the dialog) and the decision key ride with the item, as they do in the
+    // other list conversions.
+    const item = shapeBoxItem(box, scene) as CatalogItem;
+    if (row.state) item.state = row.state;
+    if (row.key) item.key = row.key;
+    return item;
   });
   // The cards are about to be drawn: have the server cache their covers. The
   // conversion above seeded the local-image map, so covers that are already

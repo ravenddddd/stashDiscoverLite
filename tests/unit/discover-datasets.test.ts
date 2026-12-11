@@ -306,6 +306,17 @@ describe("getDiscoverData", () => {
     expect(result.items).toHaveLength(1);
   });
 
+  it("keeps the row's state for an owned scene", async () => {
+    catalogScenes.mockResolvedValue({
+      count: 1,
+      scenes: [{ ...sceneRow, state: "owned" }],
+    });
+
+    const result = await getDiscoverData({});
+
+    expect(result.items[0]).toMatchObject({ state: "owned" });
+  });
+
   it("propagates a store failure", async () => {
     catalogScenes.mockRejectedValue(new Error("plugin not installed"));
     await expect(getDiscoverData({})).rejects.toThrow("plugin not installed");
