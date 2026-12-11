@@ -317,7 +317,8 @@ OPS = {
     "catalog.stream": ("backend.ops.streams", "stream", {STASH, SCRAPERS}),
     "catalog.latest": ("backend.ops.streams", "latest", {STASH, SCRAPERS}),
     "downloader.categories": ("backend.ops.push", "categories", {STASH}),
-    "catalog.search": ("backend.ops.source_search", "run", {STASH}),
+    # The search upserts rows whose `shots_status` reads the scraper chain.
+    "catalog.search": ("backend.ops.source_search", "run", {STASH, SCRAPERS}),
     "backup.create": ("backend.ops.backup", "create", frozenset()),
     "backup.cleanup": ("backend.ops.backup", "cleanup", frozenset()),
     "backup.target": ("backend.ops.backup", "target", {STASH}),

@@ -1,9 +1,10 @@
-"""The cached-media ops apply the reader's scraper chain.
+"""The scraper-reading ops apply the reader's scraper chain.
 
 `image.ensure` and `shots.cache` look up a media URL's rule through the
-scraper service, whose chain and media scope live in module state. These tests
-replace the handlers with one that records what the service sees, so a missing
-`SCRAPERS` need fails here rather than silently using the default order.
+scraper service, and `catalog.search` writes rows whose `shots_status` reads
+it; its chain and media scope live in module state. These tests replace the
+handlers with one that records what the service sees, so a missing `SCRAPERS`
+need fails here rather than silently using the default order.
 """
 
 import pathlib
@@ -16,6 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.ops import source_search  # noqa: E402
 from backend.ops import store as store_ops  # noqa: E402
 from backend.services import scrapers  # noqa: E402
 from backend.store.cache import images, shot_cache  # noqa: E402
@@ -39,7 +41,7 @@ class MediaScraperConfigTest(unittest.TestCase):
         self.addCleanup(scrapers.set_config, {})
         self.seen = {}
 
-        def record(_conn, _payload, _plugin_dir):
+        def record(_conn, _payload, _plugin_dir, stash=None):
             self.seen = {
                 "chain": scrapers.current_chain(),
                 "shots": scrapers.shots_enabled(),
@@ -69,6 +71,14 @@ class MediaScraperConfigTest(unittest.TestCase):
         with mock.patch.object(shot_cache, "ensure", self.record):
             result = store_ops.run(
                 "shots.cache", {}, self._tmp.name, FakeStash()
+            )
+        self.assertEqual(result, {"ok": True})
+        self.assert_config_applied()
+
+    def test_catalog_search_reads_the_chain(self):
+        with mock.patch.object(source_search, "run", self.record):
+            result = store_ops.run(
+                "catalog.search", {}, self._tmp.name, FakeStash()
             )
         self.assertEqual(result, {"ok": True})
         self.assert_config_applied()
