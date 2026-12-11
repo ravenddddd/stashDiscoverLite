@@ -15,7 +15,6 @@ import {
   faMagnifyingGlass,
   faThumbtack,
 } from "@/native/stash";
-// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 import {
@@ -41,6 +40,7 @@ export function SearchBar(props: {
   onToggleAdvanced(): void;
   onSetDefaultKind(kind: SearchKind): void;
 }): unknown {
+  const [composing, setComposing] = React.useState(false);
   const currentKind = searchKindOf(props.candidates, props.value.trim());
   const label = currentKind ? searchKindLabel(currentKind) : tn("custom");
   return (
@@ -56,8 +56,16 @@ export function SearchBar(props: {
           onInput={(event: { target: { value: string } }) =>
             props.onChange(event.target.value)
           }
-          onKeyDown={(event: { key: string; preventDefault(): void }) => {
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={() => setComposing(false)}
+          onKeyDown={(event: {
+            key: string;
+            nativeEvent?: { isComposing?: boolean };
+            preventDefault(): void;
+          }) => {
             if (event.key !== "Enter") return;
+            // Enter that commits an IME candidate is not a submit.
+            if (composing || event.nativeEvent?.isComposing) return;
             event.preventDefault();
             props.onSubmit();
           }}

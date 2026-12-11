@@ -424,6 +424,48 @@ describe("the search panel", () => {
     });
   });
 
+  it("does not submit an IME commit as a search", async () => {
+    mockOps({});
+    await startSearch({}, { code: "SSIS-001", title: "A title" });
+    const input = document.querySelector(
+      "[data-sdl-search-input]"
+    ) as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value"
+    )?.set;
+    act(() => {
+      setter?.call(input, "SSIS");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const searches = () =>
+      runPluginOp.mock.calls
+        .map(([args]) => args as { mode?: string; query?: string })
+        .filter((args) => args.mode === "search");
+    runPluginOp.mockClear();
+
+    const composing = new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+    });
+    // jsdom's KeyboardEventInit drops isComposing; put it on the event.
+    Object.defineProperty(composing, "isComposing", { value: true });
+    act(() => {
+      input.dispatchEvent(composing);
+    });
+    await settle();
+    expect(searches()).toHaveLength(0);
+
+    act(() => {
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+      );
+    });
+    await settle();
+    expect(searches()).toHaveLength(1);
+    expect(searches()[0]?.query).toBe("SSIS");
+  });
+
   it("starts the next search on the pinned kind", async () => {
     mockOps({ search: () => ({ results: [], count: 0 }) });
     await startSearch({}, { code: "SSIS-001", title: "A title" });
