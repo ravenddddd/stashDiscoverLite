@@ -191,6 +191,26 @@ class PollTest(unittest.TestCase):
         self.assertEqual(row["status"], "error")
         self.assertEqual(row["error"], "claim_timeout")
 
+    def test_an_old_untracked_row_survives_a_provider_outage(self):
+        self.seed(status="untracked", hash="")
+        self.age(seconds=11 * 60)
+        self.poll(BrokenProvider())
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "untracked")
+        self.assertEqual(row["error"], "")
+
+    def test_a_recovered_poll_times_the_row_out(self):
+        self.seed(status="untracked", hash="")
+        self.age(seconds=11 * 60)
+        self.poll(BrokenProvider())
+        self.assertEqual(
+            downloads.get(self.conn, KEY)["status"], "untracked"
+        )
+        self.poll(FakeProvider([]))
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "error")
+        self.assertEqual(row["error"], "claim_timeout")
+
     def test_an_untracked_row_is_claimed_by_its_save_folder(self):
         self.seed(status="untracked", hash="")
         self.poll(

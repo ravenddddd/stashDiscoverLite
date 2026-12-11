@@ -418,6 +418,7 @@ def refresh(conn, cfg, stash=None, running=None):
     if not rows:
         return False
     auto_scan = settings_service.auto_scan(cfg) and stash is not None
+    unpolled = set()
     for provider in sorted({row["provider"] for row in rows}):
         group = [row for row in rows if row["provider"] == provider]
         module = downloader.provider_module(provider)
@@ -452,6 +453,9 @@ def refresh(conn, cfg, stash=None, running=None):
             )
         except Exception as exc:  # a provider down is not a ledger change
             log.warn("downloads: {} poll failed: {}".format(provider, exc))
+            # Its rows are unknown this pass: an untracked one must not be
+            # timed out for a failure to ask the provider.
+            unpolled.add(provider)
             continue
         by_hash = {}
         for item in tracked:
@@ -485,9 +489,10 @@ def refresh(conn, cfg, stash=None, running=None):
         row for row in downloads.listing(conn) if row["status"] in WATCHED
     ]
     # Claiming is attempted every pass; the timeout only fires after a pass
-    # that did not claim the row, so a fresh match is never timed out.
+    # that did not claim the row and in which its provider answered, so a
+    # fresh match is never timed out and an outage never is.
     for row in remaining:
-        if row["status"] != "untracked":
+        if row["status"] != "untracked" or row["provider"] in unpolled:
             continue
         if now - (row["added_at"] or 0) < UNTRACKED_TIMEOUT_MS:
             continue
