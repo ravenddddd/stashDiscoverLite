@@ -8,7 +8,8 @@
  * random-sort branch is enabled by the plugin's own callback; a `disabled`
  * state with the reason in `title` (the plugin locks sorting while only one
  * page of a list is stored); an option may carry a plugin `label` instead of
- * a host message id.
+ * a host message id, and a plugin-only key draws the Discover glyph after its
+ * label.
  */
 import { ClearableInput } from "../Shared/ClearableInput";
 import {
@@ -27,6 +28,7 @@ import {
   faCaretDown,
   faCaretUp,
   faRandom,
+  faSatelliteDish,
   useFocus,
   useIntl,
 } from "../../stash";
@@ -40,6 +42,11 @@ interface SortOption {
    * to format; the markup stays the native one.
    */
   label?: string;
+  /**
+   * The plugin's own key rather than one of Stash's. Its row in the menu
+   * carries the glyph the filter dialog and sidebar use for the same purpose.
+   */
+  plugin?: boolean;
 }
 
 const isTouch = () => window.matchMedia("(hover: none)").matches;
@@ -72,10 +79,7 @@ export const SortBySelect = PatchComponent(
 
     const sortedOptions = React.useMemo(() => {
       return props.options
-        .map((option) => ({
-          message: option.label ?? intl.formatMessage({ id: option.messageID }),
-          value: option.value,
-        }))
+        .map((option) => ({ ...option, message: labelOf(option) }))
         .sort((a, b) => a.message.localeCompare(b.message));
     }, [intl, props.options]);
 
@@ -96,6 +100,9 @@ export const SortBySelect = PatchComponent(
           data-value={option.value}
         >
           {option.message}
+          {option.plugin ? (
+            <Icon className="sdl-plugin-mark" icon={faSatelliteDish} />
+          ) : null}
         </DropdownItem>
       ));
     }, [filteredOptions, props.onChangeSortBy]);

@@ -113,7 +113,7 @@ Legend: **Parity** – 1:1 / adapted / diverged / infra (not a copy);
 | `List/PageSizeSelector.tsx` | `List/ListFilter.tsx` | 1:1 | yes | Partial copy; `PatchComponent` shim. |
 | `List/Pagination.tsx` | `List/Pagination.tsx` | adapted | partly | `PaginationIndex` gains plugin `totalIsApproximate`/`approximateTitle`/`rowCount`. |
 | `List/SearchTermInput.tsx` | `List/ListFilter.tsx` | adapted | partly | No longer resets the page itself (host compensates); header cites a stale path. |
-| `List/SortBySelect.tsx` | `List/SortBySelect.tsx` | adapted | partly | Plugin `label` override unmentioned. |
+| `List/SortBySelect.tsx` | `List/SortBySelect.tsx` | adapted | yes | Plugin `label` override and the Discover glyph on plugin-only keys are documented in the header; upstream's pinned-options branch is gone. |
 | `List/ZoomSlider.tsx` | `List/ZoomSlider.tsx` | 1:1 | yes | — |
 | `List/Filters/BooleanFilter.tsx` | `Filters/BooleanFilter.tsx` | adapted | partly | Plugin title/sectionID fallbacks unmentioned. |
 | `List/Filters/DateFilter.tsx` | `Filters/DateFilter.tsx` | adapted | partly | `Form.Group` wrappers dropped. |

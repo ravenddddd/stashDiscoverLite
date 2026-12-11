@@ -291,11 +291,11 @@ let card: MountedCard | null = null;
  */
 function markCardHeader(cardElement: Element): void {
   const holder = cardElement.querySelector(".filter-item-header .mr-auto");
-  if (!holder || holder.querySelector(".sdl-card-mark")) return;
+  if (!holder || holder.querySelector(".sdl-plugin-mark")) return;
 
   const icon = iconSvg("faSatelliteDish");
   if (!icon) return;
-  icon.classList.add("sdl-card-mark");
+  icon.classList.add("sdl-plugin-mark");
   holder.appendChild(icon);
 }
 

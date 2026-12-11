@@ -13,6 +13,7 @@ import type {
   PerformerSortKey,
   PerformerSource,
 } from "@/config/performer-list";
+import type { SortOptionView } from "@/config/sort";
 import { t, tn } from "@/lib/i18n";
 import { withParam } from "@/lib/url";
 
@@ -74,10 +75,7 @@ const SORT_MESSAGE_IDS: Record<Exclude<PerformerSortKey, "">, string> = {
   career_end: "career_end",
 };
 
-export function performerSortOptions(): Array<{
-  value: string;
-  label: string;
-}> {
+export function performerSortOptions(): SortOptionView[] {
   return PERFORMER_SORTS.map((key) => ({
     value: key,
     label: key === "" ? t("sdl.general.default") : tn(SORT_MESSAGE_IDS[key]),

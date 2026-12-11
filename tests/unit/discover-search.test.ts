@@ -92,6 +92,16 @@ describe("the search mode's shape", () => {
     ).toBe(false);
   });
 
+  it("marks the plugin's own sort keys for the menu", () => {
+    const options = sortOptions("latest");
+    expect(options.find((option) => option.value === "marked")?.plugin).toBe(
+      true
+    );
+    expect(options.find((option) => option.value === "date")?.plugin).toBe(
+      undefined
+    );
+  });
+
   it("routes a relevance sort to the order the rows arrived in", () => {
     const rows = [item(3), item(1), item(2)];
     const sorted = sortItems(rows, { key: "relevance", dir: "desc" });

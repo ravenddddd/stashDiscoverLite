@@ -85,7 +85,7 @@ export function useFilterKit(options: FilterKitOptions): FilterKit {
         hiddenTypes={options.hiddenTypes}
         renderOptionMark={(option) =>
           options.pluginCriteria.has(option.type) ? (
-            <Icon className="sdl-card-mark" icon={faSatelliteDish} />
+            <Icon className="sdl-plugin-mark" icon={faSatelliteDish} />
           ) : undefined
         }
         onApply={(next) => {

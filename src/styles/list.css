@@ -238,10 +238,12 @@ button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
   vertical-align: -0.125em;
 }
 
-/* The plugin's mark beside the dialog card's title, matching the sidebar's
-   section mark: `iconSvg` builds an unsized <svg>, so the size and fill are
-   the class's job. */
-.sdl-card-mark {
+/* The plugin's mark beside a plugin-owned option: the dialog card's title, a
+   sort key in the toolbar's menu, the entity filter dialog's card. The
+   sidebar's section mark has its own class for the collapse-button context;
+   some of these glyphs are hand-built SVGs with no size or fill, so this class
+   carries both. */
+.sdl-plugin-mark {
   width: 0.85em;
   height: 0.85em;
   fill: currentColor;

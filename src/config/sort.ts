@@ -142,11 +142,22 @@ export function sortNeedsCache(view: string, choice: SortChoice): boolean {
   return false;
 }
 
-/** One entry of the sort control: a native message id, or a plugin label. */
-interface SortOptionView {
-  value: SortKey;
+/**
+ * One entry of a sort control.
+ *
+ * Shared by the toolbar prop, the list binding and the performer list's own
+ * options, which is why `value` is a plain string: the scene lists build
+ * theirs from `SortKey`, the performer list has keys of its own.
+ */
+export interface SortOptionView {
+  value: string;
   messageID?: string;
   label?: string;
+  /**
+   * Whether the key is the plugin's, not one of Stash's. The menu draws the
+   * Discover glyph beside it so the two vocabularies are told apart.
+   */
+  plugin?: boolean;
 }
 
 /** The keys every scene list offers; the ranking and the search prepend one. */
@@ -166,7 +177,8 @@ const BASE_SORT_KEYS: readonly SortKey[] = [
  * The keys a view's sort control offers.
  *
  * The keys Stash itself knows describe themselves with the host's message id;
- * `marked` and `hot` are the plugin's, and only they need a label of ours.
+ * `marked`, `hot` and `relevance` are the plugin's, and only they need a label
+ * of ours.
  */
 export function sortOptions(view: string): SortOptionView[] {
   const keys: SortKey[] =
@@ -180,11 +192,18 @@ export function sortOptions(view: string): SortOptionView[] {
             ...BASE_SORT_KEYS,
           ]
         : [...BASE_SORT_KEYS];
-  return keys.map((key) =>
-    key === "marked" || key === "hot" || key === "relevance"
-      ? { value: key, label: t(`sdl.filter.sort.${key}`) }
-      : // Stash words most keys with the id of the same name; its scene list
-        // calls the studio code `scene_code`.
-        { value: key, messageID: key === "code" ? "scene_code" : key }
-  );
+  return keys.map((key) => {
+    if (key === "marked") {
+      // The one plugin key a list of Stash's own keys carries: the glyph says
+      // whose order this is. `hot` and `relevance` stay plain — the views they
+      // lead are already the plugin's own.
+      return { value: key, label: t("sdl.filter.sort.marked"), plugin: true };
+    }
+    if (key === "hot" || key === "relevance") {
+      return { value: key, label: t(`sdl.filter.sort.${key}`) };
+    }
+    // Stash words most keys with the id of the same name; its scene list
+    // calls the studio code `scene_code`.
+    return { value: key, messageID: key === "code" ? "scene_code" : key };
+  });
 }

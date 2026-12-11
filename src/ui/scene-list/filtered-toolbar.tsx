@@ -9,6 +9,7 @@
  */
 import { sceneToggleLabel } from "@/config/filter-labels";
 import type { SceneStateFilter } from "@/config/scene-state";
+import type { SortOptionView } from "@/config/sort";
 import { tn } from "@/lib/i18n";
 import { ButtonToolbar, faBox, faCalendarCheck } from "@/native/stash";
 import { IconToggle } from "@/ui/filters/icon-toggle";
@@ -46,7 +47,7 @@ export function FilteredToolbar(props: {
   /** The sort key in use (config/sort). */
   sortBy?: string;
   /** The keys the control offers: Stash's own message ids, or plugin labels. */
-  sortOptions?: Array<{ value: string; messageID?: string; label?: string }>;
+  sortOptions?: SortOptionView[];
   onSortBy?(value: string): void;
   /**
    * Draws Stash's reshuffle button beside the direction arrow while the sort
@@ -156,9 +157,8 @@ export function FilteredToolbar(props: {
           options={
             props.sortOptions?.length
               ? props.sortOptions.map((option) => ({
-                  value: option.value,
+                  ...option,
                   messageID: option.messageID ?? "",
-                  label: option.label,
                 }))
               : [{ value: "date", messageID: "date" }]
           }

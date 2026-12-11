@@ -9,6 +9,7 @@
  * `FilteredToolbar`, so no surface assembles the props row itself.
  */
 import type { SceneStateFilter } from "@/config/scene-state";
+import type { SortOptionView } from "@/config/sort";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { FilteredToolbar } from "./filtered-toolbar";
@@ -27,7 +28,7 @@ export interface ListBinding {
   /** The sort key in use (config/sort). */
   sortBy: string;
   /** The keys the control offers: Stash's own message ids, or plugin labels. */
-  sortOptions?: Array<{ value: string; messageID?: string; label?: string }>;
+  sortOptions?: SortOptionView[];
   onSortBy(key: string): void;
   /** Draws Stash's reshuffle button beside the arrow while sorting randomly. */
   onReshuffleSort?(): void;

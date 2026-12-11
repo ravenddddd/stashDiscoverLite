@@ -406,3 +406,38 @@ export function installNativeStubs(): void {
   };
   target.PluginApi = api;
 }
+
+/**
+ * The Font Awesome namespaces a rendering test asserts on.
+ *
+ * `Icon` reads the glyph from `FontAwesomeSolid` and draws it with
+ * `ReactFontAwesome.FontAwesomeIcon`; the stub turns the latter into an
+ * `<svg data-icon="…">` carrying the caller's class. A test names only the
+ * glyphs its tree draws.
+ */
+export function installFontAwesome(
+  definitions: Record<string, unknown> = {}
+): void {
+  if (typeof window === "undefined") return;
+  const target = window as StubWindow;
+  const api = target.PluginApi ?? {};
+  const libraries = api.libraries ?? {};
+  api.libraries = {
+    ...libraries,
+    FontAwesomeSolid: {
+      ...(libraries.FontAwesomeSolid as Record<string, unknown> | undefined),
+      ...definitions,
+    },
+    ReactFontAwesome: {
+      FontAwesomeIcon: (props: {
+        icon?: { iconName?: string };
+        className?: string;
+      }) =>
+        React.createElement("svg", {
+          className: props.className,
+          "data-icon": String(props.icon?.iconName ?? ""),
+        }),
+    },
+  };
+  target.PluginApi = api;
+}
