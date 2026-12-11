@@ -14,6 +14,7 @@ import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import { PartnersPopoverButton } from "@/ui/cards/partners-popover";
 import { installOverlayStubs } from "./helpers/overlay-stubs";
+import { installFontAwesome } from "../helpers/native-stubs";
 
 beforeEach(() => {
   installReactDom();
@@ -23,22 +24,9 @@ beforeEach(() => {
   document.body.innerHTML = "";
   // The hover popover's content lives in Stash's Overlay; the stub renders it
   // inline so the rows are readable without a hover.
+  installFontAwesome({ faRss: { iconName: "rss" } });
   const target = window as unknown as {
     PluginApi: { libraries: Record<string, unknown> };
-  };
-  target.PluginApi.libraries = {
-    ...(target.PluginApi.libraries as Record<string, unknown>),
-    FontAwesomeSolid: {
-      ...((target.PluginApi.libraries as Record<string, unknown>)
-        .FontAwesomeSolid as Record<string, unknown> | undefined),
-      faRss: { iconName: "rss" },
-    },
-    ReactFontAwesome: {
-      FontAwesomeIcon: (props: { icon?: { iconName?: string } }) =>
-        React.createElement("svg", {
-          "data-icon": String(props.icon?.iconName ?? ""),
-        }),
-    },
   };
   const bootstrap = target.PluginApi.libraries.Bootstrap as Record<
     string,

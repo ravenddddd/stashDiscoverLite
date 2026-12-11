@@ -17,6 +17,7 @@ import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import { SceneCard } from "@/ui/cards/scene-card";
 import { buildSceneCardView } from "@/ui/cards/scene-card-view";
+import { installFontAwesome } from "../helpers/native-stubs";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -26,25 +27,12 @@ beforeEach(() => {
   // The glyphs: Stash's namespaces are absent in jsdom, so the two decisions
   // get a stub that reports which definition it was handed. That is the only
   // way a test can tell a star from an eye — the icon is an SVG, not text.
-  const target = window as unknown as {
-    PluginApi: Record<string, unknown>;
-  };
-  // Merge, never replace: `installNativeStubs` puts Stash's Bootstrap
-  // components in the same namespace, and dropping them unmounts the card.
-  target.PluginApi.libraries = {
-    ...(target.PluginApi.libraries as Record<string, unknown> | undefined),
-    FontAwesomeSolid: {
-      faStar: { iconName: "star" },
-      faEyeSlash: { iconName: "eye-slash" },
-      faFire: { iconName: "fire" },
-    },
-    ReactFontAwesome: {
-      FontAwesomeIcon: (props: { icon?: { iconName?: string } }) =>
-        React.createElement("svg", {
-          "data-icon": String(props.icon?.iconName ?? ""),
-        }),
-    },
-  };
+  // The helper merges, so `installNativeStubs`' Bootstrap components survive.
+  installFontAwesome({
+    faStar: { iconName: "star" },
+    faEyeSlash: { iconName: "eye-slash" },
+    faFire: { iconName: "fire" },
+  });
 });
 
 afterEach(cleanup);

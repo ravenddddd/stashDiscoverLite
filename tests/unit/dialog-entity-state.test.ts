@@ -13,23 +13,14 @@ import { cleanup, render } from "@testing-library/react";
 import * as React from "react";
 import { StudioCard } from "@/native/components/Studios/StudioCard";
 import { entityStateIn } from "@/features/dialog/details/state";
+import { installFontAwesome } from "../helpers/native-stubs";
 
 beforeEach(() => {
-  const target = window as unknown as { PluginApi: Record<string, unknown> };
-  target.PluginApi.libraries = {
-    ...(target.PluginApi.libraries as Record<string, unknown> | undefined),
-    FontAwesomeSolid: {
-      faCloud: { iconName: "cloud" },
-      faRss: { iconName: "rss" },
-      faEyeSlash: { iconName: "eye-slash" },
-    },
-    ReactFontAwesome: {
-      FontAwesomeIcon: (props: { icon?: { iconName?: string } }) =>
-        React.createElement("svg", {
-          "data-icon": String(props.icon?.iconName ?? ""),
-        }),
-    },
-  };
+  installFontAwesome({
+    faCloud: { iconName: "cloud" },
+    faRss: { iconName: "rss" },
+    faEyeSlash: { iconName: "eye-slash" },
+  });
 });
 
 afterEach(cleanup);

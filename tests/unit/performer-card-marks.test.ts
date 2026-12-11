@@ -15,25 +15,16 @@ import { cleanup, render } from "@testing-library/react";
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { PerformerCard } from "@/native/components/Performers/PerformerCard";
+import { installFontAwesome } from "../helpers/native-stubs";
 
 beforeEach(() => {
-  // The glyphs: jsdom has none of Stash's Font Awesome, so the two decisions
-  // get a stub that reports which definition it was handed.
-  const target = window as unknown as { PluginApi: Record<string, unknown> };
-  target.PluginApi.libraries = {
-    ...(target.PluginApi.libraries as Record<string, unknown> | undefined),
-    FontAwesomeSolid: {
-      faCloud: { iconName: "cloud" },
-      faRss: { iconName: "rss" },
-      faEyeSlash: { iconName: "eye-slash" },
-    },
-    ReactFontAwesome: {
-      FontAwesomeIcon: (props: { icon?: { iconName?: string } }) =>
-        React.createElement("svg", {
-          "data-icon": String(props.icon?.iconName ?? ""),
-        }),
-    },
-  };
+  // jsdom has none of Stash's Font Awesome; the stub reports which glyph each
+  // mark was handed.
+  installFontAwesome({
+    faCloud: { iconName: "cloud" },
+    faRss: { iconName: "rss" },
+    faEyeSlash: { iconName: "eye-slash" },
+  });
 });
 
 afterEach(cleanup);
