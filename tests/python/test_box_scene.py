@@ -89,9 +89,11 @@ class RefreshSceneTest(unittest.TestCase):
         ) as detail:
             result = self.run_op()
 
-        detail.assert_called_once_with(
-            {"endpoint": ENDPOINT, "api_key": "k"}, "sc1"
-        )
+        box, scene_id = detail.call_args.args
+        self.assertEqual(scene_id, "sc1")
+        self.assertEqual(box["endpoint"], ENDPOINT.lower())
+        self.assertEqual(box["url"], ENDPOINT)
+        self.assertEqual(box["api_key"], "k")
         scene = result["scene"]
         self.assertEqual(scene["id"], "sc1")
         self.assertEqual(scene["title"], "A scene")
@@ -141,9 +143,10 @@ class RefreshSceneTest(unittest.TestCase):
                 {"endpoint": ENDPOINT, "scene_id": "sc1"},
                 stash=FakeStash(),
             )
-        detail.assert_called_once_with(
-            {"endpoint": ENDPOINT, "api_key": "server-key"}, "sc1"
-        )
+        box, scene_id = detail.call_args.args
+        self.assertEqual(scene_id, "sc1")
+        self.assertEqual(box["url"], ENDPOINT)
+        self.assertEqual(box["api_key"], "server-key")
 
     def test_a_missing_scene_is_an_error(self):
         with mock.patch.object(box_service, "scene_detail", return_value=None):

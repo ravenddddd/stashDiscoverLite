@@ -22,13 +22,12 @@ def refresh_scene(conn, payload, plugin_dir=None, stash=None):
     scene_id = str(payload.get("scene_id") or "").strip()
     if not scene_id:
         raise ValueError("box.refresh_scene needs a scene id")
-    api_key = ""
+    configured = None
     if stash is not None:
-        # The page sends no key; the server resolves the source's own.
+        # The page sends no key; the server resolves the source's own, and
+        # the configured URL keeps the case the reader typed.
         configured = sources.boxes_from({}, stash).get(endpoint.lower())
-        if configured:
-            api_key = str(configured.get("api_key") or "").strip()
-    box = {"endpoint": endpoint.lower(), "api_key": api_key}
+    box = dict(configured or {"endpoint": endpoint.lower(), "url": endpoint})
 
     cap = capabilities.ensure(conn, endpoint, box)
     if not cap or cap["status"] != capabilities.SUPPORTED:
@@ -37,9 +36,7 @@ def refresh_scene(conn, payload, plugin_dir=None, stash=None):
             detail=capabilities.unavailable_detail(cap),
         )
 
-    detail = box_service.scene_detail(
-        {"endpoint": endpoint, "api_key": api_key}, scene_id
-    )
+    detail = box_service.scene_detail(box, scene_id)
     if not detail:
         raise PluginError("box.sceneNotFound")
 

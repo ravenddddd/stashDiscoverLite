@@ -218,6 +218,9 @@ def query(
     endpoint = str(box.get("endpoint") or "").strip()
     if not endpoint:
         raise BoxError("config", "source has no endpoint")
+    # The request goes to the reader's URL as written: the endpoint key is
+    # lowercased for identity, but a proxy path may be case-sensitive.
+    url = box.get("url") or endpoint
     payload = json.dumps(
         {"query": query_text, "variables": variables or {}}
     ).encode("utf-8")
@@ -237,7 +240,7 @@ def query(
         wait_ms = _wait_for_slot(box)
         started = time.monotonic()
         request = urllib.request.Request(
-            endpoint, data=payload, headers=headers, method="POST"
+            url, data=payload, headers=headers, method="POST"
         )
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:

@@ -113,6 +113,16 @@ class BoxLimitTest(unittest.TestCase):
             out["https://c.test/graphql"]["max_requests_per_minute"], 0
         )
 
+    def test_the_request_url_keeps_the_readers_case(self):
+        out = sources.boxes_from(
+            {"boxes": [{"endpoint": "https://Box.Test/StashProxy/graphql"}]},
+            None,
+        )
+        self.assertEqual(
+            out["https://box.test/stashproxy/graphql"]["url"],
+            "https://Box.Test/StashProxy/graphql",
+        )
+
     def test_an_old_host_falls_back_to_the_plain_query(self):
         host = StashHost(
             [{"name": "A", "endpoint": "https://a.test/graphql", "api_key": "k"}],

@@ -93,7 +93,8 @@ def boxes_from(payload, stash):
     for entry in boxes:
         if not isinstance(entry, dict):
             continue
-        endpoint = str(entry.get("endpoint") or "").strip().lower()
+        url = str(entry.get("endpoint") or "").strip()
+        endpoint = url.lower()
         if not endpoint:
             continue
         try:
@@ -101,7 +102,11 @@ def boxes_from(payload, stash):
         except (TypeError, ValueError):
             limit = 0
         out[endpoint] = {
+            # The lowercase endpoint is the identity the store keys by; the
+            # URL keeps the reader's case for the request itself (a proxy
+            # path like /StashProxy/graphql can be case-sensitive).
             "endpoint": endpoint,
+            "url": url,
             "name": str(entry.get("name") or "").strip(),
             "api_key": str(entry.get("api_key") or "").strip(),
             # 0 is Stash's "use the default" (240); box.py reads it as such.

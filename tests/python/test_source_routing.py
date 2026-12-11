@@ -103,6 +103,28 @@ class SourceRoutingTest(unittest.TestCase):
         self.assertEqual(reserve.call_args.args[1], "https://stashdb.org")
         self.assertEqual(reserve.call_args.args[2], 60)
 
+    def test_a_direct_request_keeps_the_url_case(self):
+        response = mock.MagicMock()
+        response.read.return_value = b'{"data": {"ok": true}}'
+        response.status = 200
+        response.__enter__.return_value = response
+        with mock.patch.object(
+            box_service.urllib.request, "urlopen", return_value=response
+        ) as open_:
+            data = box_service.query(
+                {
+                    "endpoint": "https://box.test/stashproxy/graphql",
+                    "url": "https://Box.Test/StashProxy/graphql",
+                    "api_key": "k",
+                },
+                "query{ok}",
+            )
+        self.assertEqual(data, {"ok": True})
+        request = open_.call_args.args[0]
+        self.assertEqual(
+            request.full_url, "https://Box.Test/StashProxy/graphql"
+        )
+
     def test_a_task_process_does_not_submit_another_task(self):
         stash = FakeStash(self.conn, answer={})
         source_routing.configure(stash, self.dir, in_task=True)
