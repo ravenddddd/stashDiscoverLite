@@ -197,7 +197,6 @@ describe("the page past the store's end", () => {
 
     pageState.page = 2;
     await loadDataset("subscribed", true);
-    await new Promise((done) => setTimeout(done, 0));
 
     // The read of page 2 proved only 40 rows; page 1 is read again.
     expect(getDiscoverData).toHaveBeenCalledTimes(2);

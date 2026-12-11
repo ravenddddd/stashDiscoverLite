@@ -41,7 +41,6 @@ function fixture(perPage = 40) {
   const setPage = vi.fn((next: number) => {
     currentPage = next;
   });
-  const clamped = vi.fn();
   const loading = vi.fn();
   const error = vi.fn();
   let respond: (page: number) => Promise<PagedPage> = async () => page();
@@ -50,7 +49,6 @@ function fixture(perPage = 40) {
     signature: () => signature,
     page: () => currentPage,
     setPage,
-    clamped,
     perPage: () => perPage,
     read: async (readPage, options) => {
       reads.push({ page: readPage, quick: options.quick });
@@ -65,7 +63,6 @@ function fixture(perPage = 40) {
     reads,
     applies,
     setPage,
-    clamped,
     loading,
     error,
     page: () => currentPage,
@@ -90,17 +87,25 @@ describe("turning a page", () => {
     expect(f.reads.map((read) => read.page)).toEqual([1, 3]);
   });
 
-  it("tells the host when a shrink clamped the visible page", async () => {
+  it("goes to the reach of a whole list when the page is past it", async () => {
     const f = fixture();
-    f.respond(async () => page({ window: { matched: 120, reach: 120 } }));
+    f.respond(async () =>
+      page({ window: { matched: 120, reach: 120, whole: true } })
+    );
     await f.list.restart();
+    f.respond(async (readPage) =>
+      readPage === 3
+        ? page({
+            items: [],
+            window: { matched: 80, reach: 80, whole: true },
+          })
+        : page({ window: { matched: 80, reach: 80, whole: true } })
+    );
     await f.list.turnTo(3);
 
-    f.respond(async () => page({ window: { matched: 80, reach: 80 } }));
-    await f.list.refresh({ force: true });
-
+    // The empty page was past the whole list's reach; page 2 is read.
+    expect(f.reads.map((read) => read.page)).toEqual([1, 3, 2]);
     expect(f.page()).toBe(2);
-    expect(f.clamped).toHaveBeenCalled();
   });
 
   it("does not re-read the page it is already on", async () => {
@@ -277,8 +282,6 @@ describe("what a read teaches the pager", () => {
     // The read of page 2 proved the end; the pane lands on page 1 instead of
     // walking back one page per op.
     expect(f.reads.map((read) => read.page)).toEqual([1, 2, 1]);
-    // The correction read already painted the clamped page; no re-read.
-    expect(f.clamped).not.toHaveBeenCalled();
   });
 });
 

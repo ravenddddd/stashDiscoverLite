@@ -152,7 +152,7 @@ function paintedRows(result: DatasetResult): unknown[] {
   return [];
 }
 
-/** The page machine reads; results without a window get an exact one. */
+/** The page machine reads; a result without a window is not exact. */
 function feedPage(result: DatasetResult): FeedPage {
   const items = paintedRows(result);
   const count = toNum(
@@ -163,7 +163,7 @@ function feedPage(result: DatasetResult): FeedPage {
   const window = (result as { window?: PagedPage["window"] }).window ?? {
     matched: count,
     reach: count,
-    whole: true,
+    whole: false,
     ended: false,
   };
   return {
@@ -247,11 +247,6 @@ function listFor(key: string): PagedList<FeedPage> {
       if (pageState.view !== key) return;
       if (writePage) writePage(page);
       else pageState.page = page;
-    },
-    clamped: () => {
-      // A shrink clamped the page; this host only writes the address, so the
-      // clamped page still has to be read.
-      void listFor(key).refresh({ quiet: true });
     },
     perPage: () => windowFor(key).limit ?? MAX_STREAM_PAGE_SIZE,
     read: (page, options) => {

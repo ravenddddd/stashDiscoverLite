@@ -64,12 +64,6 @@ export interface PagedListHost<Page extends PagedPage> {
   page(): number;
   /** Write a page number where the host keeps it (an address, a store). */
   setPage(page: number): void;
-  /**
-   * The read shrank the list and the visible page was clamped to `page`.
-   * Surfaces that re-read on `setPage` themselves do not need this; a surface
-   * whose `setPage` only writes state can open the clamped page here.
-   */
-  clamped?(): void;
   /** The page size to read with. */
   perPage(): number;
   /**
@@ -338,24 +332,29 @@ export class PagedList<Page extends PagedPage = PagedPage> {
     }
     this.learn(data, key, { quick, storedTurn });
     this.host.apply(data, this.state(key, { quick, storedTurn }));
-    // A page past the rows: the source says the list ends here, so go to where
-    // the last rows are instead of walking back one page at a time.
-    if (!quick && page > 1 && data.items.length === 0 && data.ended) {
-      const last = Math.max(
-        1,
-        Math.ceil((data.window?.reach ?? data.count) / this.host.perPage())
-      );
-      if (last < page) {
-        const jumps = options.jumps ?? 0;
-        if (jumps < MAX_ENDED_JUMPS) {
-          return this.run(last, {
-            force: true,
-            quick,
-            quiet: options.quiet,
-            error: options.error,
-            jumps: jumps + 1,
-          });
-        }
+    // A page past the rows: the source says the list ends here, or the read
+    // is past the reach of a whole list (an exact count cannot have rows
+    // beyond it), so go to where the last rows are instead of walking back
+    // one page at a time.
+    const last = pagerFromWindow(
+      data.window ?? { matched: data.count, reach: data.count },
+      this.host.perPage()
+    ).pages;
+    if (
+      !quick &&
+      data.items.length === 0 &&
+      last < page &&
+      (data.ended || data.window?.ended === true || data.window?.whole === true)
+    ) {
+      const jumps = options.jumps ?? 0;
+      if (jumps < MAX_ENDED_JUMPS) {
+        return this.run(last, {
+          force: true,
+          quick,
+          quiet: options.quiet,
+          error: options.error,
+          jumps: jumps + 1,
+        });
       }
     }
     await this.settle(page);
@@ -364,21 +363,16 @@ export class PagedList<Page extends PagedPage = PagedPage> {
 
   /** Clamp the visible page to what the read answered, then run what was clicked. */
   private async settle(page: number): Promise<void> {
+    const pages = this.totalPages();
+    if (this.host.page() > pages) this.host.setPage(pages);
     const next = this.queued;
     this.queued = null;
-    const pages = this.totalPages();
-    const clamped = this.host.page() > pages ? pages : null;
-    if (clamped !== null) this.host.setPage(clamped);
-    if (next !== null && next !== page && next <= this.totalPages()) {
+    if (next !== null && next !== page && next <= pages) {
       // A correction (the refreshed head) may have moved the visible number;
       // the click's own page is what it asked for. Its run settles it.
       this.host.setPage(next);
       await this.turn(next);
-      return;
     }
-    // A correction read that already painted the clamped page needs no
-    // re-read; only a clamp away from the page this run read does.
-    if (clamped !== null && clamped !== page) this.host.clamped?.();
   }
 
   private finishRead(quiet = false): void {

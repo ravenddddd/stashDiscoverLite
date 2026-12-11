@@ -64,6 +64,13 @@ export interface PerformersListData {
   total: number;
   offset: number;
   limit: number;
+  /** A store read: the count is exact, so the pager can trust the reach. */
+  window: {
+    matched: number;
+    reach: number;
+    whole: boolean;
+    ended: boolean;
+  };
 }
 
 /** The library default for a module that has no criteria of its own. */
@@ -114,6 +121,12 @@ function performersResult(
     total: toInt(result.total),
     offset: toInt(result.offset),
     limit: toInt(result.limit),
+    window: {
+      matched: toInt(result.total),
+      reach: toInt(result.total),
+      whole: true,
+      ended: false,
+    },
   };
 }
 
