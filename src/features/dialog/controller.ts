@@ -81,6 +81,10 @@ let nav: { list: NavEntry[]; idx: number } = {
 /** A page turn is in flight: further steps would land on the old page. */
 let turning = false;
 let dialogSeq = 0;
+// The detail read's own generation: bumped by every open, close and refresh,
+// so an older answer never paints over a newer one. Kept apart from
+// `dialogSeq` because a pending page turn belongs to the dialog session.
+let detailSeq = 0;
 /**
  * The kind each card had when this dialog first saw it. Reset for a fresh
  * dialog, kept across the scene changes made while it stays open.
@@ -202,7 +206,8 @@ export function openSceneDialog(
     seenKinds = null;
     openedFromPage = options.fromPage === true;
   }
-  const seq = ++dialogSeq;
+  dialogSeq += 1;
+  const read = ++detailSeq;
   dialogState.item = item;
   dialogState.detail = null;
   if (!seenKinds) seenKinds = new Map();
@@ -271,8 +276,9 @@ export function openSceneDialog(
 
   loadDetail
     .then((row) => {
-      // A late detail from the previous scene must not paint the new one.
-      if (seq !== dialogSeq) return;
+      // A late detail from the previous scene — or from before a refresh —
+      // must not paint over what is on screen now.
+      if (read !== detailSeq) return;
       // The link groups draw the site icons; queue them with the covers so
       // the next open of this scene is local. The detail row is the only
       // read that carries them (the list projection leaves the URLs out).
@@ -294,7 +300,7 @@ export function openSceneDialog(
       probeGallery(item);
     })
     .catch((error: unknown) => {
-      if (seq !== dialogSeq) return;
+      if (read !== detailSeq) return;
       console.warn(
         "[SDL] catalog scene read failed:",
         (error as Error | null)?.message ?? error
@@ -310,6 +316,7 @@ export function closeSceneDialog(): void {
   // must not paint a closed gallery or toast over the next page.
   dialogSeq += 1;
   gallerySeq += 1;
+  detailSeq += 1;
   closeDialogSearch();
   dismissSceneDialog();
   dialogState.item = null;
@@ -485,10 +492,14 @@ async function refreshCurrentScene(): Promise<void> {
   const target = sceneTarget();
   if (!target) return;
   const { item, endpoint, sceneId, stillCurrent } = target;
+  // This answer supersedes the detail read the open path started, and a
+  // newer refresh supersedes this one.
+  const read = ++detailSeq;
+  const stale = (): boolean => read !== detailSeq || !stillCurrent();
 
   try {
     const boxes = await getStashBoxes();
-    if (!stillCurrent()) return;
+    if (stale()) return;
     const box = boxes.find(
       (entry) => String(entry.endpoint).toLowerCase() === endpoint.toLowerCase()
     );
@@ -498,11 +509,11 @@ async function refreshCurrentScene(): Promise<void> {
       endpoint: box.endpoint,
       sceneId: String(sceneId),
     });
-    if (!stillCurrent()) return;
+    if (stale()) return;
     if (!card) throw new Error("scene not found on the source");
 
     const row = await catalogScene(box.endpoint, String(sceneId));
-    if (!stillCurrent()) return;
+    if (stale()) return;
     if (!row) throw new Error("catalog row is missing");
 
     const imageUrls: string[] = [];
@@ -546,20 +557,20 @@ async function refreshCurrentScene(): Promise<void> {
     const shotSeq = ++gallerySeq;
     try {
       const shots = await sceneShots(box.endpoint, String(sceneId), true);
-      if (shotSeq !== gallerySeq || !stillCurrent()) return;
+      if (shotSeq !== gallerySeq || stale()) return;
       await probeShots(shots?.route, shots?.urls ?? []);
-      if (shotSeq !== gallerySeq || !stillCurrent()) return;
+      if (shotSeq !== gallerySeq || stale()) return;
       settleAlbum(item, String(sceneId), shots);
     } catch (error) {
       console.warn(
         "[SDL] refresh shots failed:",
         (error as Error | null)?.message ?? error
       );
-      if (stillCurrent()) toastShotsFailed(pluginErrorMessage(error));
+      if (!stale()) toastShotsFailed(pluginErrorMessage(error));
     }
-    if (stillCurrent()) actions?.toast(t("sdl.dialog.action.refreshed"));
+    if (!stale()) actions?.toast(t("sdl.dialog.action.refreshed"));
   } catch (error) {
-    if (!stillCurrent()) return;
+    if (stale()) return;
     actions?.toast(
       t("sdl.general.failed", {
         subject: t("sdl.dialog.action.refresh"),

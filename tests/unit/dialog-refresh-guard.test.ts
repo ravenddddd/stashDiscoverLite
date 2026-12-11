@@ -170,6 +170,40 @@ describe("the refresh's stale guard", () => {
     expect(api.catalogScene).toHaveBeenCalledTimes(2);
     expect(api.toast).not.toHaveBeenCalled();
   });
+
+  it("keeps the refreshed detail when the open-time read lands later", async () => {
+    const openRead = deferred<Record<string, unknown> | null>();
+    api.catalogScene
+      .mockReturnValueOnce(openRead.promise)
+      .mockResolvedValueOnce({
+        id: "s",
+        title: "Refreshed",
+        images: [],
+        urls: [],
+      });
+    api.refreshBoxScene.mockResolvedValue({ id: "s" });
+    api.sceneShots.mockResolvedValue({ urls: [], status: "none" });
+
+    const item: DialogItem = {
+      endpoint: ENDPOINT,
+      scene: { id: "s", title: "Opened" },
+    };
+    openSceneDialog(item);
+    await flush();
+
+    // The refresh finishes first; the open-time read is still in flight.
+    const refresh = captured.handlers?.refresh as () => Promise<void>;
+    await refresh();
+    await flush();
+
+    openRead.resolve({ id: "s", title: "Stale", images: [], urls: [] });
+    await flush();
+
+    expect(
+      (dialogState.detail as { scene?: { title?: string } })?.scene?.title
+    ).toBe("Refreshed");
+    expect(api.setTitle).not.toHaveBeenCalledWith("Stale");
+  });
 });
 
 describe("the end of the list", () => {
