@@ -147,6 +147,11 @@ class DownloadsStoreTest(unittest.TestCase):
         self.assertEqual(downloads.clear(self.conn, "e:s"), 1)
         self.assertIsNone(downloads.active(self.conn, "e:s"))
 
+    def test_listing_an_empty_scene_key_list_matches_nothing(self):
+        self.record()
+        self.assertEqual(len(downloads.listing(self.conn)), 1)
+        self.assertEqual(downloads.listing(self.conn, []), [])
+
     def test_listing_narrows_to_the_requested_scenes(self):
         self.record()
         downloads.record(
@@ -637,6 +642,13 @@ class LedgerListingTest(unittest.TestCase):
             [row["title"] for row in by_title["downloads"]],
             ["Middle", "New", "Old"],
         )
+
+    def test_an_empty_scene_key_read_returns_no_rows(self):
+        self.seed("a", title="A")
+        result = downloads_ops.list_rows(
+            self.conn, {"scene_keys": []}, self.dir
+        )
+        self.assertEqual(result["downloads"], [])
 
     def test_the_scene_key_read_returns_the_whole_row(self):
         key = self.seed("a", title="A")

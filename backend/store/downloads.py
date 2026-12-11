@@ -262,10 +262,14 @@ def clear(conn, scene_key):
 
 
 def listing(conn, scene_keys=None):
-    """Rows newest first; `scene_keys` narrows the read."""
+    """Rows newest first; `scene_keys` narrows the read.
+
+    `None` is the whole ledger; a list names exactly its rows, and an
+    empty list matches nothing.
+    """
     sql = "SELECT {} FROM downloads".format(_COLUMNS)
     params = []
-    if scene_keys:
+    if scene_keys is not None:
         keys = [str(key) for key in scene_keys if str(key)]
         if not keys:
             return []
