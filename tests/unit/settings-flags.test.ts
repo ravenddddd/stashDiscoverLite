@@ -8,7 +8,11 @@
  */
 import { describe, expect, it } from "vitest";
 import { settingFlag } from "@/config/plugin-settings";
-import { settingNumberClamped } from "@/config/settings-registry";
+import {
+  settingEnum,
+  settingEnumStrict,
+  settingNumberClamped,
+} from "@/config/settings-registry";
 import { providerStateOf } from "@/config/provider-state";
 
 describe("settingFlag", () => {
@@ -115,5 +119,21 @@ describe("providerStateOf", () => {
       indexer: false,
       downloader: false,
     });
+  });
+});
+
+describe("settingEnumStrict", () => {
+  it("reads an unset value as the default and an unknown one as an error", () => {
+    expect(settingEnumStrict({}, "indexerType")).toBe("jackett");
+    expect(
+      settingEnumStrict({ indexerType: " Prowlarr " }, "indexerType")
+    ).toBe("prowlarr");
+    // The lenient reader keeps the settings page usable on a corrupt save.
+    expect(settingEnum({ indexerType: "nzbget" }, "indexerType")).toBe(
+      "jackett"
+    );
+    expect(() =>
+      settingEnumStrict({ indexerType: "nzbget" }, "indexerType")
+    ).toThrow(/unknown indexerType/);
   });
 });

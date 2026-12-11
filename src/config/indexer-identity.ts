@@ -7,9 +7,9 @@
  * provider id and a fingerprint of the configured URL/key (with the
  * provider switch) name that identity.
  */
-import { indexerSpecOrJackett } from "@/config/indexers";
+import { indexerSpecStrict } from "@/config/indexers";
 import { settingFlag } from "@/config/plugin-settings";
-import { settingEnum, settingText } from "@/config/settings-registry";
+import { settingEnumStrict, settingText } from "@/config/settings-registry";
 import { fingerprint } from "@/lib/fingerprint";
 
 export interface IndexerIdentity {
@@ -22,14 +22,14 @@ export function currentIndexerProvider(
   settings: Record<string, unknown>,
   switched: string | null
 ): string {
-  return switched ?? settingEnum(settings, "indexerType");
+  return switched ?? settingEnumStrict(settings, "indexerType");
 }
 
 export function indexerIdentity(
   settings: Record<string, unknown>,
   provider: string
 ): IndexerIdentity {
-  const spec = indexerSpecOrJackett(provider);
+  const spec = indexerSpecStrict(provider);
   const url = settingText(settings, spec.urlKey).trim();
   const enabled = settingFlag(
     settings?.indexerEnabled,

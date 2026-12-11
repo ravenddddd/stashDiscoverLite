@@ -7,7 +7,7 @@
  * disagree about what "on" means.
  *
  * The indexer is whichever provider the settings name; each provider's own
- * keys come from `config/indexers` (an unknown id reads as Jackett).
+ * keys come from `config/indexers`.
  */
 import { downloaderSpec } from "@/config/downloaders";
 import { indexerSpec } from "@/config/indexers";

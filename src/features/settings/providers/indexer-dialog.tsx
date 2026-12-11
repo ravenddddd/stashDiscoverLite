@@ -6,7 +6,7 @@
  * row's automatic check and what unlocks Save.
  */
 import { indexerCheck } from "@/api/indexers";
-import { indexerKeys, indexerSpecOrJackett } from "@/config/indexers";
+import { indexerKeys, indexerSpecStrict } from "@/config/indexers";
 import { settingText } from "@/config/settings-registry";
 import { t, tn } from "@/lib/i18n";
 import {
@@ -37,7 +37,7 @@ export function IndexerDialog(props: {
   onClose(): void;
   onSave(patch: Record<string, unknown>): void;
 }): unknown {
-  const spec = indexerSpecOrJackett(props.kind);
+  const spec = indexerSpecStrict(props.kind);
   const keys = indexerKeys(props.kind);
   const [url, setUrl] = React.useState(() =>
     settingText(props.settings, keys.url)

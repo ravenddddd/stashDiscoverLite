@@ -101,16 +101,40 @@ export function settingNumberClamped(key: SettingKey, value: unknown): number {
 }
 
 /** One of the registry's values; anything else reads as the default. */
-export function settingEnum(
+function readEnum(
   settings: Record<string, unknown> | null | undefined,
-  key: SettingKey
+  key: SettingKey,
+  strict: boolean
 ): string {
   const spec = SETTINGS[key];
   const raw = String(settings?.[key] ?? "")
     .trim()
     .toLowerCase();
   if (spec.values?.includes(raw)) return raw;
+  if (strict && raw) throw new Error(`unknown ${key}: ${raw}`);
   return String(spec.default ?? raw);
+}
+
+/** One of the registry's values; anything else reads as the default. */
+export function settingEnum(
+  settings: Record<string, unknown> | null | undefined,
+  key: SettingKey
+): string {
+  return readEnum(settings, key, false);
+}
+
+/**
+ * One of the registry's values; a present but unknown value is an error.
+ *
+ * The setting UI stays usable on a corrupt save (the lenient `settingEnum`
+ * still answers the default), but a request must not silently speak another
+ * provider's protocol.
+ */
+export function settingEnumStrict(
+  settings: Record<string, unknown> | null | undefined,
+  key: SettingKey
+): string {
+  return readEnum(settings, key, true);
 }
 
 /** A stored JSON value (a JSON string, or the object itself), or the default. */

@@ -63,23 +63,37 @@ export const INDEXER_IDS: readonly string[] = INDEXER_SPECS.map(
   (spec) => spec.id
 );
 
-export function indexerSpec(id: unknown): IndexerSpec | undefined {
-  const key = String(id ?? "")
+function indexerKey(id: unknown): string {
+  return String(id ?? "")
     .trim()
     .toLowerCase();
+}
+
+export function indexerSpec(id: unknown): IndexerSpec | undefined {
+  const key = indexerKey(id);
   return INDEXER_SPECS.find((spec) => spec.id === key);
 }
 
-/** The provider descriptor; an unknown id reads as Jackett. */
-export function indexerSpecOrJackett(id: unknown): IndexerSpec {
-  return indexerSpec(id) ?? JACKETT;
+/**
+ * The provider descriptor; an absent id is the pre-Prowlarr default.
+ *
+ * A present but unknown id is an error, as it is on the backend
+ * (`indexer.specs.spec`): reading another provider's keys would speak the
+ * wrong protocol and hide the cause.
+ */
+export function indexerSpecStrict(id: unknown): IndexerSpec {
+  const spec = indexerSpec(id);
+  if (spec) return spec;
+  const key = indexerKey(id);
+  if (!key) return JACKETT;
+  throw new Error(`unknown indexer: ${key}`);
 }
 
-/** The `(url, key)` pair of one indexer; an unknown id reads as Jackett. */
+/** The `(url, key)` pair of one indexer; absent is Jackett, unknown errors. */
 export function indexerKeys(type: string): {
   url: SettingKey;
   key: SettingKey;
 } {
-  const spec = indexerSpecOrJackett(type);
+  const spec = indexerSpecStrict(type);
   return { url: spec.urlKey, key: spec.keyKey };
 }

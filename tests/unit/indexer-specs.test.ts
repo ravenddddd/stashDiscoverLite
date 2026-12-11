@@ -4,6 +4,7 @@ import {
   INDEXER_SPECS,
   indexerKeys,
   indexerSpec,
+  indexerSpecStrict,
 } from "@/config/indexers";
 
 describe("the indexer descriptor table", () => {
@@ -39,12 +40,15 @@ describe("the indexer descriptor table", () => {
     expect(indexerSpec("torznab")?.hasSites).toBe(false);
   });
 
-  it("reads an unknown id as unknown and the name keeps the id", () => {
-    expect(indexerSpec("nzbget")).toBeUndefined();
-    // An unknown id falls back to Jackett only where a pair is unavoidable.
-    expect(indexerKeys("nzbget")).toEqual({
+  it("reads an absent id as Jackett and rejects an unknown one", () => {
+    // An unset type is the pre-Prowlarr default, as on the backend.
+    expect(indexerSpecStrict("").id).toBe("jackett");
+    expect(indexerKeys("")).toEqual({
       url: "jackettUrl",
       key: "jackettApiKey",
     });
+    // A present but unknown id is an error, not a silent Jackett.
+    expect(indexerSpec("nzbget")).toBeUndefined();
+    expect(() => indexerSpecStrict("nzbget")).toThrow(/unknown indexer/);
   });
 });
