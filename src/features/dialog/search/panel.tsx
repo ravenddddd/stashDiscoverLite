@@ -17,6 +17,7 @@ import {
   downloadProfiles,
   resolveDownloadProfile,
 } from "@/config/download-profiles";
+import { isOwnedScene } from "@/data/scenes";
 import {
   type SortDirection,
   type SortKey,
@@ -143,6 +144,9 @@ export function SearchPanel(): unknown {
       updateAdvanced,
     });
   const { download, reload } = useDownloadLock(scene);
+  // The dialog's scene is already in the library: its results are worth
+  // reading, but there is nothing to push (the panel disables the buttons).
+  const owned = isOwnedScene(store.target?.item);
   const [advancedOpen, setAdvancedOpen] = React.useState(false);
 
   // A persisted sort on a column that is now hidden has no header to show it.
@@ -317,6 +321,7 @@ export function SearchPanel(): unknown {
                       initialProfileId={initialProfileId}
                       scene={scene}
                       indexerType={results.provider}
+                      owned={owned}
                       download={download}
                       onPushed={reload}
                     />

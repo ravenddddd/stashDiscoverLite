@@ -1112,6 +1112,31 @@ describe("the push lock", () => {
     expect(push).not.toBeUndefined();
   });
 
+  it("disables the push for a scene already in the library", async () => {
+    mockOps({
+      store: () => ({ downloads: [] }),
+      search: () => ({ results: [result], count: 1, query: "SSIS-001" }),
+    });
+
+    await startSearch(
+      { ...sceneItem, state: "owned" },
+      { code: "SSIS-001", title: "A title" }
+    );
+    await settle();
+
+    const owned = document.querySelector(".sdl-push-owned");
+    expect(owned).not.toBeNull();
+    expect(
+      owned?.querySelector(".sdl-push-main")?.hasAttribute("disabled")
+    ).toBe(true);
+    expect(
+      owned?.querySelector(".sdl-push-caret")?.hasAttribute("disabled")
+    ).toBe(true);
+    expect(
+      owned?.querySelector(".sdl-push-main")?.getAttribute("aria-label")
+    ).toBe("In library");
+  });
+
   it("names the scene when it pushes", async () => {
     mockOps({
       store: () => ({ downloads: [] }),

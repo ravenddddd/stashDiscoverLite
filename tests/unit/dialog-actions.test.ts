@@ -279,36 +279,18 @@ describe("the scene action row", () => {
     expect(document.querySelector(".sdl-open-stash-btn")).not.toBeNull();
   });
 
-  it("keeps the search button on an owned scene that has a download row", async () => {
+  it("draws the search button on an owned scene", () => {
     cleanup();
     dialogState.item = {
       state: "owned",
       endpoint: "https://javstash.org/graphql",
       scene: { id: "s1" },
     };
-    downloadsForScenes.mockResolvedValue([
-      { provider: "qbittorrent", status: "imported" },
-    ]);
-    await act(async () => {
+    act(() => {
       render(React.createElement(SceneActions));
-      await Promise.resolve();
     });
-    // The resources pushed from here stay reachable after the import.
+    // The results are still worth reading; the panel refuses the push.
     expect(document.querySelector(".sdl-dp-bico")).not.toBeNull();
-  });
-
-  it("hides the search button on an owned scene without a row", async () => {
-    cleanup();
-    dialogState.item = {
-      state: "owned",
-      endpoint: "https://javstash.org/graphql",
-      scene: { id: "s1" },
-    };
-    await act(async () => {
-      render(React.createElement(SceneActions));
-      await Promise.resolve();
-    });
-    expect(document.querySelector(".sdl-dp-bico")).toBeNull();
   });
 
   it("disarms without confirming after four seconds", () => {

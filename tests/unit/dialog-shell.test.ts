@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useCarousel } from "@/features/dialog/carousel/state";
 import { setSceneActionHandlers } from "@/features/dialog/actions/row";
+import { dialogState } from "@/features/dialog/dialog-state";
 import {
   SceneDialog,
   dismissSceneDialog,
@@ -138,6 +139,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  dialogState.item = null;
   cleanup();
   vi.useRealTimers();
 });
@@ -159,6 +161,20 @@ describe("the dialog frame", () => {
       document.querySelector(".modal-body .sdl-search-panel")
     ).not.toBeNull();
     expect(document.querySelector(".sdl-dialog-body-host")).toBeNull();
+  });
+
+  it("mounts the search panel for an owned scene too", () => {
+    // The action row offers the search on owned scenes; the body must keep
+    // the panel mounted or the request never finds its consumer.
+    dialogState.item = {
+      state: "owned",
+      endpoint: "https://box.test/graphql",
+      scene: { id: "s1" },
+    };
+    open({ index: 0, count: 1, title: "An Owned Scene" });
+    expect(
+      document.querySelector(".modal-body .sdl-search-panel")
+    ).not.toBeNull();
   });
 
   it("shows the fetching-shots label until the gallery answers", () => {

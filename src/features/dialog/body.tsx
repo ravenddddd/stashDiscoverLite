@@ -8,20 +8,11 @@
  */
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
-import { isOwnedScene } from "@/data/scenes";
-import { dialogSceneRef, dialogState } from "./dialog-state";
 import { SceneCarousel } from "./carousel/carousel";
 import { DialogDetails } from "./details/block";
 import { SearchPanel } from "./search/panel";
-import { useDownloadLock } from "./search/use-download-lock";
 
 export function SceneDialogBody(): unknown {
-  // An owned scene has nothing left to acquire, so its search panel stays
-  // out — unless a download row exists, which is what keeps the resources
-  // that were pushed from here visible after the import.
-  const { download } = useDownloadLock(dialogSceneRef());
-  const owned = isOwnedScene(dialogState.item);
-  const acquirable = !owned || !!download;
   return (
     <>
       <div className="sdl-dialog-section" style={{ padding: "0" }}>
@@ -30,11 +21,13 @@ export function SceneDialogBody(): unknown {
       <div className="sdl-dialog-section">
         <DialogDetails />
       </div>
-      {acquirable ? (
-        <div className="sdl-dialog-section" data-sdl-search="">
-          <SearchPanel />
-        </div>
-      ) : null}
+      {/* Always mounted: the action row offers the search on every scene,
+        including one the library owns (its results are readable, the push is
+        not). Gating this on ownership left the request pending with no panel
+        to answer it. */}
+      <div className="sdl-dialog-section" data-sdl-search="">
+        <SearchPanel />
+      </div>
     </>
   );
 }

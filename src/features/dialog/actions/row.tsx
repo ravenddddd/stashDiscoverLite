@@ -10,8 +10,7 @@
  */
 import { isOwnedScene } from "@/data/scenes";
 import { React } from "@/ui/react";
-import { dialogSceneRef, dialogState } from "../dialog-state";
-import { useDownloadLock } from "../search/use-download-lock";
+import { dialogState } from "../dialog-state";
 import { IgnoreButton, WantButton } from "./decision-action";
 import { useLocalScenes } from "./local-scenes";
 import { OpenLocalScene } from "./local-scene-action";
@@ -29,19 +28,17 @@ export function SceneActions(): unknown {
   // dialog frame remounts the row per scene, so it never leaks into another
   // scene or dialog.
   const [deciding, setDeciding] = React.useState(false);
-  // An owned scene keeps the search only while it still has a download row:
-  // the resources pushed from here stay reachable after the import.
-  const { download } = useDownloadLock(dialogSceneRef());
-  const acquirable = !owned || !!download;
   const { scenes } = useLocalScenes(owned ? dialogState.item : null);
   // Called even for owned scenes: the provider switch clears `indexerDown`
-  // from here, whether or not the button ends up drawn.
+  // from here. An owned scene still offers the search — another release may
+  // be worth looking at — but its results cannot be pushed (the panel knows
+  // the scene is already in the library).
   const searchable = useIndexerAvailability();
 
   return (
     <div className="sdl-dialog-acts">
       <RefreshAction />
-      {acquirable && searchable ? <SearchAction /> : null}
+      {searchable ? <SearchAction /> : null}
       <WhisparrAction />
       {owned ? <OpenLocalScene scenes={scenes} /> : null}
       {owned ? null : (

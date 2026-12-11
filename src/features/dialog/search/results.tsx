@@ -105,6 +105,8 @@ function PushButton(props: {
   initialProfileId: string;
   /** The scene the push is for; a push without one is not tracked. */
   scene: { endpoint: string; sceneId: string; code: string } | null;
+  /** The scene is already in the library: read the results, but no push. */
+  owned: boolean;
   /** The scene's ledger row, when it already has a download. */
   download: DownloadRow | null;
   /** The push landed: the panel re-reads the row. */
@@ -195,25 +197,41 @@ function PushButton(props: {
     );
   }
 
+  // An owned scene has nowhere to push to: the release is already in the
+  // library, and a second download would duplicate it. The buttons stay in
+  // place so every row's actions read the same; the tip says why. A scene
+  // that still has a ledger row keeps the lock above instead.
+  const ownedLock = !props.download && props.owned;
   const pushing = state.kind === "pushing";
-  const label = pushing
-    ? t("sdl.dialog.search.push.pushing")
+  const disabled = pushing || ownedLock;
+  const label = ownedLock
+    ? t("sdl.filter.library.owned")
+    : pushing
+      ? t("sdl.dialog.search.push.pushing")
+      : state.kind === "err"
+        ? state.label
+        : t("sdl.dialog.search.push.action");
+  const variant = ownedLock
+    ? "secondary"
     : state.kind === "err"
-      ? state.label
-      : t("sdl.dialog.search.push.action");
-  const variant = state.kind === "err" ? "danger" : "primary";
+      ? "danger"
+      : "primary";
 
   return (
     <>
-      <span className="sdl-push-split">
+      <span
+        className={
+          ownedLock ? "sdl-push-split sdl-push-owned" : "sdl-push-split"
+        }
+      >
         <Tip label={label}>
           <Button
             size="sm"
             variant={variant}
-            disabled={pushing}
+            disabled={disabled}
             aria-label={label}
             className="sdl-push-main"
-            onClick={onClick}
+            onClick={ownedLock ? undefined : onClick}
           >
             {pushing ? (
               <Spinner animation="border" size="sm" role="status" />
@@ -226,14 +244,14 @@ function PushButton(props: {
           size="sm"
           variant={variant}
           className="sdl-push-caret"
-          disabled={pushing}
-          aria-label={t("sdl.dialog.download")}
-          onClick={() => setChoosing(true)}
+          disabled={disabled}
+          aria-label={ownedLock ? label : t("sdl.dialog.download")}
+          onClick={ownedLock ? undefined : () => setChoosing(true)}
         >
           ▾
         </Button>
       </span>
-      {choosing ? (
+      {choosing && !ownedLock ? (
         <DownloadChoiceDialog
           profiles={props.profiles}
           initialId={props.initialProfileId}
@@ -274,6 +292,8 @@ export function ResultRow(props: {
   initialProfileId: string;
   /** The scene every result in this panel belongs to. */
   scene: { endpoint: string; sceneId: string; code: string } | null;
+  /** The scene is already in the library: read the results, but no push. */
+  owned: boolean;
   /** The manager that answered this search (jackett/prowlarr/torznab). */
   indexerType: string;
   /** The scene's download, when it already has one. */
@@ -373,6 +393,7 @@ export function ResultRow(props: {
             profiles={props.profiles}
             initialProfileId={props.initialProfileId}
             scene={props.scene}
+            owned={props.owned}
             download={props.download}
             onPushed={props.onPushed}
           />
