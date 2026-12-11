@@ -251,6 +251,13 @@ if (fs.existsSync(readme)) {
   fs.copyFileSync(readme, path.join(DIST, "README.md"));
 }
 
+// The package is what a reader receives, so the licences travel with it: the
+// README points at them, and the AGPL/MIT terms apply to the copy in hand.
+for (const name of ["LICENSE", "LICENSE-MIT", "NOTICE"]) {
+  const file = path.join(ROOT, name);
+  if (fs.existsSync(file)) fs.copyFileSync(file, path.join(DIST, name));
+}
+
 console.log(
   `built dist/: ${BUNDLE} (esbuild${MINIFY ? ", minified" : ""}) + ${STYLES} + ${MANIFEST} + ${ENTRY} + ${BACKEND_DIR}/`
 );

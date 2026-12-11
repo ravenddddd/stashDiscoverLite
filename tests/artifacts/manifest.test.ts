@@ -100,6 +100,14 @@ describe("the manifest", () => {
     );
   });
 
+  it("ships the licences and notice the README points at", () => {
+    // The package is what a reader receives: the AGPL and MIT terms apply to
+    // that copy, and the README names these files.
+    for (const file of ["LICENSE", "LICENSE-MIT", "NOTICE"]) {
+      expect(fs.existsSync(path.join(DIST, file)), file).toBe(true);
+    }
+  });
+
   it("declares no CSP origins", () => {
     // Stash merges a plugin's `csp` into the CSP of every page it serves, so a
     // grant is not scoped to the plugin page. Nothing in the browser talks to
