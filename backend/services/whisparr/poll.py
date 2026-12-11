@@ -375,6 +375,15 @@ def refresh(conn, stash=None):
         entry = queued.get(movie_id)
         if entry is not None:
             values = _queue_values(entry)
+            if row["status"] == "imported":
+                # Keep an imported row imported while its upgrade downloads:
+                # the queue entry is only progress. The file branch below
+                # swaps the new file when the entry clears; writing the
+                # queue's status would import the upgrade as a new scene.
+                values["status"] = "imported"
+                # `warnings` on an imported row is the import result; the
+                # queue's messages are not part of it.
+                values.pop("warnings", None)
             values["checked_at"] = now
             downloads.update(conn, row["scene_key"], values)
             moving = True

@@ -176,6 +176,33 @@ class PollTest(TestBase):
         self.assertEqual(row["quality"], "HDTV-1080p")
         self.assertEqual(row["indexer"], "Prowlarr")
 
+    def test_a_queue_entry_leaves_an_imported_row_imported(self):
+        # An upgrade download must not overwrite the row's imported status or
+        # its import warnings, or the upgrade branch never sees it.
+        self.scene()
+        self.row(status="imported")
+        warnings = '[{"title": "Group missing"}]'
+        downloads.update(self.conn, KEY, {"warnings": warnings})
+        queue = [
+            {
+                "id": 5,
+                "movieId": 42,
+                "trackedDownloadState": "downloading",
+                "size": 1000,
+                "sizeleft": 400,
+                "statusMessages": [
+                    {"title": "Import failed", "messages": ["No video files"]}
+                ],
+            }
+        ]
+        self.assertTrue(self.run_poll(queue=queue))
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "imported")
+        self.assertEqual(row["state"], "downloading")
+        self.assertEqual(row["queue_id"], "5")
+        self.assertAlmostEqual(row["progress"], 0.6)
+        self.assertEqual(row["warnings"], warnings)
+
     def test_a_blocked_import_carries_the_reason(self):
         self.scene()
         self.row()
