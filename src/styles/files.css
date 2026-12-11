@@ -16,8 +16,7 @@
   border-radius: 0.25rem;
 }
 
-/* A row this build cannot take: the reason is its schema version, and the
-   whole row is out of reach. */
+/* A row the caller disabled: dimmed and out of reach. */
 .sdl-files .form-check.is-disabled {
   opacity: 0.55;
 }

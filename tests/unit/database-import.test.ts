@@ -29,10 +29,8 @@ const EXPORTED = {
   kind: "export",
   at: Date.UTC(2026, 11, 11, 8, 30),
   bytes: 2048,
-  modified: Date.UTC(2026, 11, 11, 8, 30),
   schema: 58,
   importable: true,
-  reason: "",
 };
 
 const NEWER = {
@@ -40,10 +38,8 @@ const NEWER = {
   kind: "export",
   at: Date.UTC(2026, 11, 12, 9, 0),
   bytes: 4096,
-  modified: Date.UTC(2026, 11, 12, 9, 0),
   schema: 99,
   importable: false,
-  reason: "too-new",
 };
 
 beforeEach(() => {
@@ -60,11 +56,15 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+async function flush(): Promise<void> {
+  for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
+}
+
 async function open(): Promise<HTMLElement> {
   const container = render(React.createElement(ImportDbSetting)).container;
   await act(async () => {
     fireEvent.click(container.querySelector(".sdl-import-open") as Element);
-    for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
+    await flush();
   });
   return container;
 }
@@ -118,7 +118,7 @@ describe("the database import dialog", () => {
 
     await act(async () => {
       fireEvent.click(confirmButton(container));
-      for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
+      await flush();
     });
     expect(api.restoreBackup).toHaveBeenCalledWith(EXPORTED.name, true);
     expect(container.textContent).toContain("A Sync task is running");

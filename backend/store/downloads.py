@@ -40,6 +40,18 @@ STATUSES = (
 # torrent disappeared, and the reader is allowed to try again.
 RETRYABLE = ("error", "unknown", "cancelled")
 
+# The statuses whose background half is still moving: the page's "active"
+# badge group, and the rows an import would forget.
+ACTIVE = (
+    "downloading",
+    "importing",
+    "untracked",
+    "requested",
+    "searching",
+    "import_pending",
+    "waiting_release",
+)
+
 _COLUMNS = (
     "scene_key, provider, source, title, save_path, torrent_hash, torrent_id,"
     " status, state, progress, dlspeed, eta, content_path, error, warnings,"

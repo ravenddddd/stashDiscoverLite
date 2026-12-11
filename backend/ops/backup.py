@@ -18,12 +18,12 @@ import os
 import re
 import sqlite3
 import time
-from pathlib import Path
 
 from .. import PLUGIN_ID
+from ..adapters.stash_db import attach_uri
 from ..core.daemon_files import ROLE_MEDIA, ROLE_SYNC
 from ..core.errors import PluginError
-from ..store import backups, db, schema
+from ..store import backups, db, downloads, schema
 from ..store.cache import images, shot_cache, trailers
 from . import daemons
 
@@ -35,25 +35,17 @@ PREIMPORT_PREFIX = "{}-preimport-".format(PLUGIN_ID)
 _NAME = re.compile(
     r"^{}-(preimport-)?(\d{{8}}-\d{{6}})\.sqlite$".format(re.escape(PLUGIN_ID))
 )
-# Jobs that write this database. `Request` tasks only ask a source, and the
-# page can be mid-search while the reader imports.
+# Jobs that write this database. `Request` tasks write their answer row too,
+# but each is one short turn; blocking on them would make a search and an
+# import mutually exclusive.
 BLOCKING_TASKS = ("Sync", "Scan", "Trailer")
 TASK_DESCRIPTION = "Running plugin task: "
-# A download the ledger is still moving; a restore forgets it.
-ACTIVE_STATUSES = (
-    "downloading",
-    "importing",
-    "untracked",
-    "requested",
-    "searching",
-    "import_pending",
-    "waiting_release",
-)
 
 
-def _snapshot_name():
-    return "{}-{}{}".format(
-        PLUGIN_ID, time.strftime("%Y%m%d-%H%M%S"), SNAPSHOT_SUFFIX
+def _snapshot_name(preimport=False):
+    prefix = PREIMPORT_PREFIX if preimport else "{}-".format(PLUGIN_ID)
+    return "{}{}{}".format(
+        prefix, time.strftime("%Y%m%d-%H%M%S"), SNAPSHOT_SUFFIX
     )
 
 
@@ -71,47 +63,39 @@ def _parse_name(name):
 
 def _uri(path):
     """A read-only, immutable SQLite URI: no locks, no `-wal`/`-shm`."""
-
-    return Path(path).resolve().as_uri() + "?mode=ro&immutable=1"
+    return attach_uri(path) + "&immutable=1"
 
 
 def _probe(path, integrity=False):
-    """`(schema version, reason)`; reason is None when the file can describe
-    itself as one of our databases and is not newer than this build."""
+    """`(schema version, reason)`; reason is None when this build can take it."""
     try:
         with open(path, "rb") as handle:
             if handle.read(16) != b"SQLite format 3\0":
-                return None, "not-sqlite"
-    except OSError:
-        return None, "unreadable"
-    try:
+                return None, "invalid"
         conn = sqlite3.connect(_uri(path), uri=True)
-    except sqlite3.Error:
-        return None, "unreadable"
-    try:
-        version = int(conn.execute("PRAGMA user_version").fetchone()[0])
-        if version > schema.SCHEMA_VERSION:
-            return version, "too-new"
-        if not conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='scenes'"
-        ).fetchone():
-            return version, "not-our-db"
-        if integrity:
-            row = conn.execute("PRAGMA integrity_check").fetchone()
-            if not row or str(row[0]).strip().lower() != "ok":
-                return version, "integrity"
-        return version, None
-    except sqlite3.Error:
-        return None, "unreadable"
-    finally:
-        conn.close()
+        try:
+            version = int(conn.execute("PRAGMA user_version").fetchone()[0])
+            if version > schema.SCHEMA_VERSION:
+                return version, "too-new"
+            if not conn.execute(
+                "SELECT 1 FROM sqlite_master"
+                " WHERE type='table' AND name='scenes'"
+            ).fetchone():
+                return version, "not-our-db"
+            if integrity:
+                row = conn.execute("PRAGMA integrity_check").fetchone()
+                if not row or str(row[0]).strip().lower() != "ok":
+                    return version, "integrity"
+            return version, None
+        finally:
+            conn.close()
+    except (OSError, sqlite3.Error):
+        return None, "invalid"
 
 
 def _resolve(directory, name):
-    """The snapshot file inside `directory`, or the reason there is none."""
+    """The snapshot file inside `directory`; anything else is refused."""
     wanted = str(name or "").strip()
-    if not wanted or os.path.basename(wanted) != wanted:
-        raise PluginError("backup.fileInvalid")
     root = os.path.realpath(directory)
     path = os.path.realpath(os.path.join(directory, wanted))
     if os.path.dirname(path) != root:
@@ -142,10 +126,10 @@ def _blocking_task(stash):
 
 
 def _active_downloads(conn):
-    marks = ",".join("?" for _ in ACTIVE_STATUSES)
+    marks = ",".join("?" for _ in downloads.ACTIVE)
     row = conn.execute(
         "SELECT COUNT(*) FROM downloads WHERE status IN ({})".format(marks),
-        ACTIVE_STATUSES,
+        downloads.ACTIVE,
     ).fetchone()
     return int(row[0] or 0)
 
@@ -257,30 +241,22 @@ def list_snapshots(conn, payload=None, plugin_dir=None, stash=None):
     can take it. `integrity_check` waits for the restore.
     """
     active = _active_downloads(conn)
-    try:
-        directory = _target_dir(stash)
-    except PluginError as error:
-        return {
-            "ok": False,
-            "code": error.code,
-            "dir": "",
-            "files": [],
-            "active_downloads": active,
-        }
-    except Exception as error:  # noqa: BLE001 - the dialog shows the reason
-        return {
-            "ok": False,
-            "detail": str(error),
-            "dir": "",
-            "files": [],
-            "active_downloads": active,
-        }
+    where = target(conn, {}, plugin_dir, stash)
+    if not where.get("ok"):
+        return {**where, "files": [], "active_downloads": active}
+    directory = where["dir"]
 
     files = []
     try:
         entries = list(os.scandir(directory))
-    except OSError:
-        entries = []
+    except OSError as error:
+        return {
+            **where,
+            "ok": False,
+            "detail": str(error),
+            "files": [],
+            "active_downloads": active,
+        }
     for entry in entries:
         parsed = _parse_name(entry.name)
         if parsed is None:
@@ -294,22 +270,22 @@ def list_snapshots(conn, payload=None, plugin_dir=None, stash=None):
         version, reason = _probe(entry.path)
         kind, at = parsed
         files.append(
-            {
-                "name": entry.name,
-                "kind": kind,
-                "at": at,
-                "bytes": int(info.st_size),
-                "modified": int(info.st_mtime * 1000),
-                "schema": version,
-                "importable": reason is None,
-                "reason": reason or "",
-            }
+            (
+                int(info.st_mtime * 1000),
+                {
+                    "name": entry.name,
+                    "kind": kind,
+                    "at": at,
+                    "bytes": int(info.st_size),
+                    "schema": version,
+                    "importable": reason is None,
+                },
+            )
         )
-    files.sort(key=lambda row: row["modified"], reverse=True)
+    files.sort(key=lambda pair: pair[0], reverse=True)
     return {
-        "ok": True,
-        "dir": directory,
-        "files": files,
+        **where,
+        "files": [row for _modified, row in files],
         "active_downloads": active,
     }
 
@@ -326,7 +302,7 @@ def restore(conn, payload=None, plugin_dir=None, stash=None):
     directory = _target_dir(stash)
     path = _resolve(directory, payload.get("name"))
     version, reason = _probe(path, integrity=True)
-    if reason in ("not-sqlite", "unreadable"):
+    if reason == "invalid":
         raise PluginError("backup.fileInvalid")
     if reason == "not-our-db":
         raise PluginError("backup.notOurDatabase")
@@ -342,24 +318,22 @@ def restore(conn, payload=None, plugin_dir=None, stash=None):
     if task:
         raise PluginError("backup.taskRunning", task=task)
 
+    # The copy is taken before the workers stop: VACUUM INTO is consistent on
+    # a database other processes are writing, and it keeps the whole copy out
+    # of the workers' downtime.
+    if payload.get("backup_first") is True:
+        preimport = os.path.join(directory, _snapshot_name(preimport=True))
+        try:
+            _snapshot(conn, preimport)
+        except Exception as error:  # noqa: BLE001 - nothing may be replaced
+            raise PluginError("backup.snapshotFailed") from error
+
     stopped = False
     try:
         for role, worker in ((ROLE_SYNC, "sync"), (ROLE_MEDIA, "media")):
             if daemons.stop(conn, {}, plugin_dir, role).get("running"):
                 raise PluginError("backup.workerRunning", worker=worker)
         stopped = True
-
-        if payload.get("backup_first") is True:
-            preimport = os.path.join(
-                directory,
-                "{}-preimport-{}{}".format(
-                    PLUGIN_ID, time.strftime("%Y%m%d-%H%M%S"), SNAPSHOT_SUFFIX
-                ),
-            )
-            try:
-                _snapshot(conn, preimport)
-            except Exception as error:  # noqa: BLE001 - nothing may be replaced
-                raise PluginError("backup.snapshotFailed") from error
 
         conn.commit()
         source = sqlite3.connect(_uri(path), uri=True)
@@ -373,12 +347,7 @@ def restore(conn, payload=None, plugin_dir=None, stash=None):
         images.reconcile(conn, {}, plugin_dir)
         shot_cache.POOL.sweep(conn, plugin_dir, "cache/shots/")
         trailers.POOL.sweep(conn, plugin_dir, "cache/trailers/")
-        return {
-            "file": os.path.basename(path),
-            "schema": version,
-            "host_schema": schema.SCHEMA_VERSION,
-            "bytes": int(os.path.getsize(path)),
-        }
+        return {"file": os.path.basename(path)}
     finally:
         if stopped:
             try:

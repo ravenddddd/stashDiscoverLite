@@ -32,7 +32,7 @@ export interface PickFileRow {
   meta?: string;
   /** The right-hand note under it (a duration, a schema version). */
   note?: string;
-  /** The row cannot be chosen; `note` should say why. */
+  /** The row cannot be chosen. */
   disabled?: boolean;
 }
 
@@ -53,7 +53,15 @@ export function PickFileDialog(props: {
 }): unknown {
   const id = React.useId();
   return (
-    <Modal show onHide={props.onClose} centered size="lg" keyboard>
+    <Modal
+      show
+      onHide={() => {
+        if (!props.busy) props.onClose();
+      }}
+      centered
+      size="lg"
+      keyboard
+    >
       <ModalHeader closeButton closeLabel={tn("actions.close")}>
         <ModalTitle>{props.title}</ModalTitle>
       </ModalHeader>
@@ -101,7 +109,11 @@ export function PickFileDialog(props: {
         {props.children}
       </ModalBody>
       <ModalFooter>
-        <Button variant="secondary" onClick={props.onClose}>
+        <Button
+          variant="secondary"
+          disabled={props.busy}
+          onClick={props.onClose}
+        >
           {tn("actions.cancel")}
         </Button>
         <Button

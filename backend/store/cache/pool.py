@@ -301,15 +301,14 @@ class Pool:
         directory = os.path.join(plugin_dir, "assets", rel_dir)
         removed = 0
         try:
-            entries = os.listdir(directory)
+            entries = list(os.scandir(directory))
         except OSError:
             return 0
         for entry in entries:
-            path = os.path.join(directory, entry)
-            if entry in keep or not os.path.isfile(path):
+            if entry.name in keep or not entry.is_file():
                 continue
             try:
-                os.remove(path)
+                os.remove(entry.path)
                 removed += 1
             except OSError:
                 continue

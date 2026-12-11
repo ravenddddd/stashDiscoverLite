@@ -44,15 +44,7 @@ def _group(row):
     agree.
     """
     status = str(row.get("status") or "")
-    if status in (
-        "downloading",
-        "importing",
-        "waiting_release",
-        "requested",
-        "searching",
-        "import_pending",
-        "untracked",
-    ):
+    if status in downloads.ACTIVE:
         return "active"
     if status == "done":
         if row.get("error"):

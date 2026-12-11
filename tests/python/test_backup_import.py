@@ -92,11 +92,12 @@ class BackupImportTest(unittest.TestCase):
             self.conn, {"name": name, **payload}, self.plugin_dir, self.stash
         )
 
-    def write_db(self, name, setup):
+    def write_db(self, name, *statements):
         path = os.path.join(self.backup_dir, name)
         copy = sqlite3.connect(path)
         try:
-            setup(copy)
+            for statement in statements:
+                copy.execute(statement)
             copy.commit()
         finally:
             copy.close()
@@ -116,16 +117,11 @@ class BackupImportTest(unittest.TestCase):
     def test_the_list_marks_a_newer_database_as_not_importable(self):
         name = self.write_db(
             NAME,
-            lambda copy: (
-                copy.execute("CREATE TABLE scenes(id TEXT)"),
-                copy.execute(
-                    "PRAGMA user_version = {}".format(schema.SCHEMA_VERSION + 1)
-                ),
-            ),
+            "CREATE TABLE scenes(id TEXT)",
+            "PRAGMA user_version = {}".format(schema.SCHEMA_VERSION + 1),
         )
         row = self.listed(name)
         self.assertFalse(row["importable"])
-        self.assertEqual(row["reason"], "too-new")
         self.assertEqual(row["schema"], schema.SCHEMA_VERSION + 1)
 
     def test_the_list_marks_a_non_database_and_a_foreign_database(self):
@@ -134,10 +130,10 @@ class BackupImportTest(unittest.TestCase):
             handle.write("not a database")
         foreign = self.write_db(
             "stashDiscoverLite-20200101-000001.sqlite",
-            lambda copy: copy.execute("CREATE TABLE other(id TEXT)"),
+            "CREATE TABLE other(id TEXT)",
         )
-        self.assertEqual(self.listed(NAME)["reason"], "not-sqlite")
-        self.assertEqual(self.listed(foreign)["reason"], "not-our-db")
+        self.assertFalse(self.listed(NAME)["importable"])
+        self.assertFalse(self.listed(foreign)["importable"])
 
     def test_a_restore_replaces_the_contents_and_keeps_a_copy_first(self):
         self.decision("e:a", at=1)
@@ -145,7 +141,7 @@ class BackupImportTest(unittest.TestCase):
         self.decision("e:b", at=2)
         name = self.listing()["files"][0]["name"]
         result = self.restore(name, backup_first=True)
-        self.assertEqual(result["schema"], schema.SCHEMA_VERSION)
+        self.assertEqual(result["file"], name)
         keys = [row[0] for row in self.conn.execute("SELECT key FROM decisions")]
         self.assertEqual(keys, ["e:a"])
         self.assertEqual(
@@ -185,12 +181,8 @@ class BackupImportTest(unittest.TestCase):
     def test_a_newer_snapshot_is_refused(self):
         name = self.write_db(
             NAME,
-            lambda copy: (
-                copy.execute("CREATE TABLE scenes(id TEXT)"),
-                copy.execute(
-                    "PRAGMA user_version = {}".format(schema.SCHEMA_VERSION + 1)
-                ),
-            ),
+            "CREATE TABLE scenes(id TEXT)",
+            "PRAGMA user_version = {}".format(schema.SCHEMA_VERSION + 1),
         )
         with self.assertRaises(PluginError) as caught:
             self.restore(name)

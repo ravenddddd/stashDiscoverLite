@@ -10,14 +10,17 @@
  */
 import { type BackupList, listBackups, restoreBackup } from "@/api/backup";
 import { pluginErrorMessage } from "@/api/plugin-op";
-import { formatBytes } from "@/lib/format";
 import { formatDate, t } from "@/lib/i18n";
 import { serverText } from "@/lib/plugin-error";
 import { Alert, Button, FormSwitch } from "@/native/stash";
 import { React } from "@/ui/react";
-import { PickFileDialog, type PickFileRow } from "@/ui/pick-file-dialog";
+import {
+  PickFileDialog,
+  type PickFileRow,
+} from "@/ui/controls/pick-file-dialog";
 import { toast } from "@/ui/toast";
 import { Setting } from "../fields/setting-section";
+import { sizeText } from "../fields/stat-tile";
 
 export function ImportDbSetting(): unknown {
   const [open, setOpen] = React.useState(false);
@@ -82,7 +85,7 @@ function ImportDialog(props: { onClose(): void }): unknown {
         : "sdl.settings.database.import.kind.export"
     ),
     sub: file.name,
-    meta: formatBytes(file.bytes),
+    meta: sizeText(file.bytes),
     note:
       file.schema === null
         ? undefined

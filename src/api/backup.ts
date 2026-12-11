@@ -60,12 +60,9 @@ export interface BackupFile {
   /** The moment the name carries, milliseconds. */
   at: number;
   bytes: number;
-  modified: number;
   /** The file's schema version, when it could be read. */
   schema: number | null;
   importable: boolean;
-  /** Why not: a backend token the dialog words. */
-  reason: string;
 }
 
 export interface BackupList {
@@ -81,10 +78,6 @@ export interface BackupList {
 
 export interface BackupRestore {
   file: string;
-  /** The snapshot's version before this build migrated it. */
-  schema: number;
-  host_schema: number;
-  bytes: number;
 }
 
 /** The snapshots in Stash's backup directory. */

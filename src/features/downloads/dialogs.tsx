@@ -27,7 +27,7 @@ import {
   Spinner,
 } from "@/native/stash";
 import { React } from "@/ui/react";
-import { PickFileDialog } from "@/ui/pick-file-dialog";
+import { PickFileDialog } from "@/ui/controls/pick-file-dialog";
 import { Tip } from "@/ui/tip";
 import { toast } from "@/ui/toast";
 import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
