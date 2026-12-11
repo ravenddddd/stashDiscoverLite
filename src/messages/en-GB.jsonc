@@ -462,10 +462,6 @@
   "sdl.settings.database.import.kind.preimport": "pre-import copy",
   "sdl.settings.database.import.loading": "Reading Stash's backup directory…",
   "sdl.settings.database.import.open": "Import…",
-  "sdl.settings.database.import.reason.notOurDatabase": "not this plugin's database",
-  "sdl.settings.database.import.reason.notSqlite": "not a SQLite database",
-  "sdl.settings.database.import.reason.tooNew": "newer than this plugin (v{version}; supports up to v{supported})",
-  "sdl.settings.database.import.reason.unreadable": "cannot be read",
   "sdl.settings.database.import.schema": "schema v{version}",
   "sdl.settings.database.import.title": "Import a database",
   // The database card's metric tiles: file, WAL, pages, integrity and schema.

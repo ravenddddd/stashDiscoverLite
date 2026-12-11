@@ -1,0 +1,90 @@
+/* The shared file picker's list: a two-line row with a right-hand figure.
+   Layout only — the row itself is Bootstrap's .form-check and the badge,
+   modal and button are the host's own. */
+.sdl-files {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.sdl-files .form-check {
+  align-items: center;
+  display: flex;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.25rem;
+}
+
+/* A row this build cannot take: the reason is its schema version, and the
+   whole row is out of reach. */
+.sdl-files .form-check.is-disabled {
+  opacity: 0.55;
+}
+
+.sdl-files .form-check-input {
+  flex: 0 0 auto;
+  margin: 0;
+  /* Bootstrap's own `.form-check-input` is absolutely positioned and pulled
+     back with a negative margin; in this flex row it must be an ordinary
+     item, or it draws on top of the label. */
+  position: static;
+}
+
+.sdl-files .form-check-label {
+  align-items: center;
+  display: flex;
+  flex: 1 1 auto;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.sdl-file-name {
+  display: block;
+  flex: 1 1 auto;
+  font-size: 1rem;
+  font-weight: 600;
+  min-width: 0;
+}
+
+/* The title and its badge share a line without relying on inline layout;
+   the title text is clipped rather than allowed to run under the badge. */
+.sdl-file-title {
+  align-items: center;
+  display: flex;
+  gap: 0.45em;
+  min-width: 0;
+}
+
+.sdl-file-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sdl-file-title .badge {
+  flex: 0 0 auto;
+}
+
+.sdl-file-name small {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.sdl-file-meta {
+  flex: 0 0 auto;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  margin-left: auto;
+  text-align: right;
+}
+
+.sdl-file-meta b {
+  display: block;
+  font-size: 1rem;
+  font-weight: 600;
+}

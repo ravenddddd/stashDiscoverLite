@@ -14,6 +14,7 @@ import {
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrAct } from "@/api/whisparr";
 import { downloaderSpec } from "@/config/downloaders";
+import { formatBytes, formatDuration } from "@/lib/format";
 import { t, tn } from "@/lib/i18n";
 import {
   Button,
@@ -277,6 +278,12 @@ export function StepsDialog(props: {
   );
 }
 
+/** The file's own name, for the picker's bold first line. */
+function fileName(path: string): string {
+  const parts = path.split(/[\\/]/);
+  return parts[parts.length - 1] || path;
+}
+
 export function FilesDialog(props: {
   row: DownloadRow;
   files: DownloadFile[];
@@ -306,10 +313,10 @@ export function FilesDialog(props: {
       hint={t("sdl.downloads.action.import.hint")}
       rows={props.files.map((file) => ({
         key: file.path,
-        label: file.path,
-        meta: file.duration
-          ? `${Math.round(file.size / (1024 * 1024))} MB · ${Math.floor(file.duration / 60)} min`
-          : `${Math.round(file.size / (1024 * 1024))} MB`,
+        title: fileName(file.path),
+        sub: file.path,
+        meta: formatBytes(file.size),
+        note: file.duration ? formatDuration(file.duration) : undefined,
       }))}
       chosen={chosen}
       onChoose={setChosen}

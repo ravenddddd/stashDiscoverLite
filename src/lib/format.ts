@@ -16,6 +16,16 @@ export function formatDuration(seconds: number): string {
   return `${minutes}:${pad(rest)}`;
 }
 
+/** A byte count as a short figure: `4.7 GB`, `480 MB`, `12 KB`, `8 B`. */
+export function formatBytes(value: number): string {
+  if (value >= 1024 * 1024 * 1024) {
+    return `${(value / 1024 / 1024 / 1024).toFixed(1)} GB`;
+  }
+  if (value >= 1024 * 1024) return `${(value / 1024 / 1024).toFixed(1)} MB`;
+  if (value >= 1024) return `${(value / 1024).toFixed(0)} KB`;
+  return `${value} B`;
+}
+
 /** Exact-string dedupe, order preserved; empty entries dropped. */
 export function dedupeUrls(urls: string[]): string[] {
   return [...new Set(urls.filter(Boolean))];

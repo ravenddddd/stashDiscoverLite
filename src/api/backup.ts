@@ -77,8 +77,6 @@ export interface BackupList {
   files: BackupFile[];
   /** Downloads the ledger is still moving; a restore forgets them. */
   active_downloads: number;
-  /** The schema version this build writes; a file above it cannot be taken. */
-  host_schema: number;
 }
 
 export interface BackupRestore {

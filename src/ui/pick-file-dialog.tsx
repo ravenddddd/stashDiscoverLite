@@ -7,6 +7,7 @@
  */
 import { tn } from "@/lib/i18n";
 import {
+  Badge,
   Button,
   FormCheck,
   Modal,
@@ -21,10 +22,17 @@ import { React } from "@/ui/react";
 export interface PickFileRow {
   /** Stable identity, also the radio's value. */
   key: string;
-  label: string;
-  /** A second fact (size, duration, reason), joined with a dot. */
+  /** The bold first line. */
+  title: string;
+  /** The small second line: a full path, or the file name. */
+  sub?: string;
+  /** A secondary badge after the title (a kind, a state). */
+  badge?: string;
+  /** The bold right-hand figure (a size). */
   meta?: string;
-  /** The row cannot be chosen; `meta` should say why. */
+  /** The right-hand note under it (a duration, a schema version). */
+  note?: string;
+  /** The row cannot be chosen; `note` should say why. */
   disabled?: boolean;
 }
 
@@ -50,21 +58,46 @@ export function PickFileDialog(props: {
         <ModalTitle>{props.title}</ModalTitle>
       </ModalHeader>
       <ModalBody>
-        {props.hint ? <p>{props.hint}</p> : null}
-        {props.rows.map((row, index) => (
-          <FormCheck
-            key={row.key}
-            id={`${id}-${index}`}
-            type="radio"
-            name={`${id}-file`}
-            checked={props.chosen === row.key}
-            disabled={row.disabled}
-            onChange={() => {
-              if (!row.disabled) props.onChoose(row.key);
-            }}
-            label={row.meta ? `${row.label} · ${row.meta}` : row.label}
-          />
-        ))}
+        {props.hint ? <p className="text-muted">{props.hint}</p> : null}
+        <div className="sdl-files">
+          {props.rows.map((row, index) => (
+            <FormCheck
+              key={row.key}
+              id={`${id}-${index}`}
+              type="radio"
+              name={`${id}-file`}
+              className={row.disabled ? "is-disabled" : undefined}
+              checked={row.key === props.chosen}
+              disabled={row.disabled}
+              onChange={() => {
+                if (!row.disabled) props.onChoose(row.key);
+              }}
+              label={
+                <>
+                  <span className="sdl-file-name">
+                    <span className="sdl-file-title">
+                      <span className="sdl-file-title-text">{row.title}</span>
+                      {row.badge ? (
+                        <Badge variant="secondary">{row.badge}</Badge>
+                      ) : null}
+                    </span>
+                    {row.sub ? (
+                      <small className="text-muted">{row.sub}</small>
+                    ) : null}
+                  </span>
+                  {row.meta || row.note ? (
+                    <span className="sdl-file-meta">
+                      {row.meta ? <b>{row.meta}</b> : null}
+                      {row.note ? (
+                        <span className="text-muted">{row.note}</span>
+                      ) : null}
+                    </span>
+                  ) : null}
+                </>
+              }
+            />
+          ))}
+        </div>
         {props.children}
       </ModalBody>
       <ModalFooter>

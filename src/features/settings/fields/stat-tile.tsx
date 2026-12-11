@@ -7,6 +7,7 @@ import { Button, faRotate, Icon } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
+import { formatBytes } from "@/lib/format";
 import { formatDate, formatNumber } from "@/lib/i18n";
 
 export function countText(value: number): string {
@@ -14,12 +15,7 @@ export function countText(value: number): string {
 }
 
 export function sizeText(value: number): string {
-  if (value >= 1024 * 1024 * 1024) {
-    return `${(value / 1024 / 1024 / 1024).toFixed(1)} GB`;
-  }
-  if (value >= 1024 * 1024) return `${(value / 1024 / 1024).toFixed(1)} MB`;
-  if (value >= 1024) return `${(value / 1024).toFixed(0)} KB`;
-  return `${value} B`;
+  return formatBytes(value);
 }
 
 export function durationText(value: number | null | undefined): string {

@@ -55,7 +55,6 @@ beforeEach(() => {
     dir: "/backups",
     files: [NEWER, EXPORTED],
     active_downloads: 2,
-    host_schema: 58,
   });
 });
 
@@ -87,8 +86,11 @@ describe("the database import dialog", () => {
   it("lists the snapshots, marks the newer one and warns about downloads", async () => {
     const container = await open();
     expect(checks(container)).toHaveLength(2);
-    expect(container.textContent).toContain("newer than this plugin");
+    expect(container.textContent).toContain("schema v99");
     expect(container.textContent).toContain("2 downloads are still running");
+    // The newer row cannot be chosen; the older one can.
+    expect(checks(container)[0]?.disabled).toBe(true);
+    expect(checks(container)[1]?.disabled).toBe(false);
     // The backup-first switch starts on.
     const toggle = container.querySelector(
       "input[type=checkbox]"

@@ -8,13 +8,9 @@
  * downloads the ledger will forget. Restored ledgers are the truth: cache
  * files they do not name are swept by the backend.
  */
-import {
-  type BackupFile,
-  type BackupList,
-  listBackups,
-  restoreBackup,
-} from "@/api/backup";
+import { type BackupList, listBackups, restoreBackup } from "@/api/backup";
 import { pluginErrorMessage } from "@/api/plugin-op";
+import { formatBytes } from "@/lib/format";
 import { formatDate, t } from "@/lib/i18n";
 import { serverText } from "@/lib/plugin-error";
 import { Alert, Button, FormSwitch } from "@/native/stash";
@@ -22,27 +18,6 @@ import { React } from "@/ui/react";
 import { PickFileDialog, type PickFileRow } from "@/ui/pick-file-dialog";
 import { toast } from "@/ui/toast";
 import { Setting } from "../fields/setting-section";
-import { sizeText } from "../fields/stat-tile";
-
-const REASON_KEYS: Record<string, string> = {
-  "not-sqlite": "sdl.settings.database.import.reason.notSqlite",
-  unreadable: "sdl.settings.database.import.reason.unreadable",
-  "too-new": "sdl.settings.database.import.reason.tooNew",
-  "not-our-db": "sdl.settings.database.import.reason.notOurDatabase",
-};
-
-function reasonText(file: BackupFile, supported: number): string {
-  const key =
-    REASON_KEYS[file.reason] ??
-    "sdl.settings.database.import.reason.unreadable";
-  if (file.reason === "too-new") {
-    return t(key, {
-      version: String(file.schema ?? "?"),
-      supported: String(supported),
-    });
-  }
-  return t(key);
-}
 
 export function ImportDbSetting(): unknown {
   const [open, setOpen] = React.useState(false);
@@ -94,25 +69,26 @@ function ImportDialog(props: { onClose(): void }): unknown {
   );
   const rows: PickFileRow[] = files.map((file) => ({
     key: file.name,
-    label: `${formatDate(file.at, {
+    title: formatDate(file.at, {
       year: "numeric",
       month: "short",
       day: "numeric",
       hour: "2-digit",
       minute: "2-digit",
-    })} · ${t(
+    }),
+    badge: t(
       file.kind === "preimport"
         ? "sdl.settings.database.import.kind.preimport"
         : "sdl.settings.database.import.kind.export"
-    )}`,
-    meta: file.importable
-      ? `${sizeText(file.bytes)} · ${t("sdl.settings.database.import.schema", {
-          version: String(file.schema ?? "?"),
-        })}`
-      : `${sizeText(file.bytes)} · ${reasonText(
-          file,
-          listing?.host_schema ?? 0
-        )}`,
+    ),
+    sub: file.name,
+    meta: formatBytes(file.bytes),
+    note:
+      file.schema === null
+        ? undefined
+        : t("sdl.settings.database.import.schema", {
+            version: String(file.schema),
+          }),
     disabled: !file.importable,
   }));
 
@@ -150,7 +126,7 @@ function ImportDialog(props: { onClose(): void }): unknown {
   const warnings = (
     <>
       {listing?.active_downloads ? (
-        <p className="text-warning">
+        <p className="text-muted">
           {t("sdl.settings.database.import.active", {
             count: listing.active_downloads,
           })}

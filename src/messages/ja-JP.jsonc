@@ -457,10 +457,6 @@
   "sdl.settings.database.import.kind.preimport": "インポート前のコピー",
   "sdl.settings.database.import.loading": "Stash のバックアップ先を読み込んでいます…",
   "sdl.settings.database.import.open": "インポート…",
-  "sdl.settings.database.import.reason.notOurDatabase": "このプラグインのデータベースではありません",
-  "sdl.settings.database.import.reason.notSqlite": "SQLite データベースではありません",
-  "sdl.settings.database.import.reason.tooNew": "このプラグインより新しい（v{version}、本バージョンは v{supported} まで対応）",
-  "sdl.settings.database.import.reason.unreadable": "読み取れません",
   "sdl.settings.database.import.schema": "schema v{version}",
   "sdl.settings.database.import.title": "データベースをインポート",
   // The database card's metric tiles: file, WAL, pages, integrity and schema.

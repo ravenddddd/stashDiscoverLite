@@ -457,10 +457,6 @@
   "sdl.settings.database.import.kind.preimport": "导入前备份",
   "sdl.settings.database.import.loading": "正在读取 Stash 的备份目录…",
   "sdl.settings.database.import.open": "导入…",
-  "sdl.settings.database.import.reason.notOurDatabase": "不是本插件的数据库",
-  "sdl.settings.database.import.reason.notSqlite": "不是 SQLite 数据库",
-  "sdl.settings.database.import.reason.tooNew": "比当前插件新（v{version}，本版本最高支持 v{supported}）",
-  "sdl.settings.database.import.reason.unreadable": "无法读取",
   "sdl.settings.database.import.schema": "schema v{version}",
   "sdl.settings.database.import.title": "导入数据库",
   // The database card's metric tiles: file, WAL, pages, integrity and schema.

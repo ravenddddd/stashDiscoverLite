@@ -311,7 +311,6 @@ def list_snapshots(conn, payload=None, plugin_dir=None, stash=None):
         "dir": directory,
         "files": files,
         "active_downloads": active,
-        "host_schema": schema.SCHEMA_VERSION,
     }
 
 
