@@ -38,6 +38,7 @@ vi.mock("@/ui/toast", async (importOriginal) => ({
 
 import { WhisparrAction } from "@/features/dialog/actions/whisparr-action";
 import { dialogState } from "@/features/dialog/dialog-state";
+import { isOwnedScene } from "@/data/scenes";
 
 const READY = {
   whisparrUrl: "http://whisparr.test:6969",
@@ -71,7 +72,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function mount(): HTMLElement {
-  return render(React.createElement(WhisparrAction)).container;
+  return render(
+    React.createElement(WhisparrAction, {
+      owned: isOwnedScene(dialogState.item),
+    })
+  ).container;
 }
 
 function button(container: HTMLElement): HTMLButtonElement | null {
@@ -157,12 +162,18 @@ describe("the Whisparr action", () => {
     expect(container.querySelector(".spinner-border")).toBeNull();
   });
 
-  it("draws nothing on an owned scene without a row", async () => {
+  it("disables the push on an owned scene without a row", async () => {
     dialogState.item = { ...SCENE, state: "owned" };
     api.downloadsForScenes.mockResolvedValue([]);
     const container = mount();
-    await waitFor(() => expect(api.downloadsForScenes).toHaveBeenCalled());
-    expect(button(container)).toBeNull();
+    await waitFor(() => expect(button(container)).toBeTruthy());
+    const action = button(container) as HTMLButtonElement;
+    // The movie is already in the library; the entry says so and does nothing.
+    expect(action.disabled).toBe(true);
+    expect(action.textContent).toContain("In library");
+    // The same marker the search push uses for this state.
+    expect(action.classList.contains("sdl-push-owned")).toBe(true);
+    expect(container.querySelector(".sdl-push-caret")).toBeNull();
   });
 
   it("links a done row instead of importing it here", async () => {

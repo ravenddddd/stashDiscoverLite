@@ -15,7 +15,6 @@ import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrPush, type WhisparrPushOverrides } from "@/api/whisparr";
 import { downloadStatusKey } from "@/config/download-status";
 import { isStashDbScene, whisparrReady } from "@/config/whisparr";
-import { isOwnedScene } from "@/data/scenes";
 import { sceneDownloadsPath } from "@/data/downloads-address";
 import { appUrl } from "@/lib/url";
 import { t } from "@/lib/i18n";
@@ -49,7 +48,7 @@ function currentScene(): {
   };
 }
 
-export function WhisparrAction(): unknown {
+export function WhisparrAction(props: { owned: boolean }): unknown {
   const settings = usePluginSettings();
   const scene = currentScene();
   const ready = Object.keys(settings).length ? whisparrReady(settings) : false;
@@ -62,8 +61,10 @@ export function WhisparrAction(): unknown {
   const [loaded, setLoaded] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [choosing, setChoosing] = React.useState(false);
-  // An owned scene has no acquisition half; only its ledger row is drawn.
-  const owned = isOwnedScene(dialogState.item);
+  // An owned scene has no acquisition half: with a ledger row it draws that
+  // row's state, and without one it offers a disabled entry instead of a
+  // push — the movie is already in the library.
+  const owned = props.owned;
 
   const load = React.useCallback((): void => {
     if (!sceneKey) return;
@@ -89,7 +90,7 @@ export function WhisparrAction(): unknown {
   // button first would flash it out for a scene a direct download owns.
   if (!loaded) return null;
   if (row && row.provider !== "whisparr") return null;
-  if (owned && !row) return null;
+  const ownedLock = owned && !row;
 
   const status = String(row?.status ?? "");
   /** Runs one ledger-backed action; the reloaded row is its own report. */
@@ -119,24 +120,34 @@ export function WhisparrAction(): unknown {
   );
 
   const percent = Math.round(Number(row?.progress ?? 0) * 100);
-  const label = !row
-    ? t("sdl.provider.whisparr.push")
-    : status === "downloading" && percent > 0
+  const stateLabel =
+    status === "downloading" && percent > 0
       ? `${t(downloadStatusKey(status))} ${percent}%`
       : t(downloadStatusKey(status));
+  const label = ownedLock
+    ? t("sdl.filter.library.owned")
+    : row
+      ? stateLabel
+      : t("sdl.provider.whisparr.push");
   // A state that has not finished yet leads with a spinner: the button is a
   // link to the row, not an action, so the spinner is the only sign it moves.
   const working = !!row && status !== "imported";
   // Before a row exists the button pushes; afterwards it is only the way to
   // that row, where the downloads page owns every action on it.
-  const buttonProps = row
-    ? { href: downloadsUrl }
-    : { disabled: busy, onClick: () => push() };
+  const buttonProps = ownedLock
+    ? { disabled: true }
+    : row
+      ? { href: downloadsUrl }
+      : { disabled: busy, onClick: () => push() };
 
   const mainButton = (
     <Button
-      variant={row ? "secondary" : "primary"}
-      className="sdl-whisparr-btn sdl-push-main"
+      variant={ownedLock || row ? "secondary" : "primary"}
+      className={
+        ownedLock
+          ? "sdl-whisparr-btn sdl-push-main sdl-push-owned"
+          : "sdl-whisparr-btn sdl-push-main"
+      }
       aria-label={label}
       {...buttonProps}
     >

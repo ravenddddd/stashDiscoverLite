@@ -39,7 +39,7 @@ export function SceneActions(): unknown {
     <div className="sdl-dialog-acts">
       <RefreshAction />
       {searchable ? <SearchAction /> : null}
-      <WhisparrAction />
+      <WhisparrAction owned={owned} />
       {owned ? <OpenLocalScene scenes={scenes} /> : null}
       {owned ? null : (
         <>
