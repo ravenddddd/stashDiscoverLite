@@ -33,14 +33,16 @@ Policy after 1.0.0:
 - user data — decisions, the custom fields in Stash, the settings — moves
   forward and is never dropped.
 
-A development database is moved onto the baseline by the release's one-off
-reset script, which stamps `user_version = 1` without touching the data. A
-fresh file is built from the DDL. A file at a **newer** version is refused
-(`common.schemaTooNew`, telling the reader to update the plugin) rather than
-rebuilt: rebuilding would drop decisions when an older plugin opens a newer
-database. That mirrors Stash's own `MismatchedSchemaVersionError`.
+A fresh file is built from the DDL. A file whose version this build does not
+know is refused (`common.schemaTooNew`, telling the reader to update the
+plugin) rather than rebuilt: rebuilding would drop decisions when an older
+plugin opens a newer database. That mirrors Stash's own
+`MismatchedSchemaVersionError`.
 
 ### scenes — one row per (source, box scene)
+
+A row is a card: it belongs to one source, and there is no URL identity or
+cross-source merge, so the same release on two sources is two rows.
 
 | column | notes |
 |---|---|
@@ -50,10 +52,10 @@ database. That mirrors Stash's own `MismatchedSchemaVersionError`.
 | `images_json`, `urls_json`, `tags_json`, `cover_url` | as the card and dialog draw them |
 | `stash_key` | `lower(endpoint || ':' || box_scene_id)`, indexed; the ownership key |
 | `shots_json`, `shots_at`, `shots_status` | screenshots from the scraper rules, fetched by the backend |
-| `trailer_url` (v32) | the preview mp4 the last shot fetch discovered |
-| `shots_cache` (v33) | the rule's cache policy (`auto` / `always`), so a cached read knows whether the URLs are browser-loadable |
+| `trailer_url` | the preview mp4 the last shot fetch discovered |
+| `shots_cache` | the rule's cache policy (`auto` / `always`), so a cached read knows whether the URLs are browser-loadable |
 
-Indexes: `(endpoint, release_date DESC)`, `(stash_key)`, and since v45
+Indexes: `(endpoint, release_date DESC)`, `(stash_key)`, and
 `(endpoint, box_scene_id, release_date, studio_id)` (`scenes_list_cover`).
 The last one is not for filtering: the performers page aggregates every stored
 scene through its links and needs only `release_date` and `studio_id`
@@ -62,10 +64,9 @@ whole row — details, the JSON lists — once per link, and whether the planner
 chooses that path depends on statistics that the sampled `PRAGMA optimize`
 can leave years out of date. Covering those columns keeps the join on index
 pages and gives the planner a scenes-side path regardless of the row counts;
-v45 therefore also runs one full `ANALYZE`, and `Sync`/`Scan` refresh the
-statistics after a pass that wrote rows.
+`Sync`/`Scan` refresh the statistics after a pass that wrote rows.
 
-There is no `feed` column since v22: "new releases of the people I follow" is
+There is no `feed` column: "new releases of the people I follow" is
 a read (a date window plus the subscribed entities' box ids), not a mark on
 the row.
 
@@ -92,7 +93,7 @@ owned_keys(key TEXT PRIMARY KEY, local_id TEXT NOT NULL DEFAULT '')
 
 Derived from Stash's own `scene_stash_ids` table: every `missing_only` read
 refreshes it through a read-only `ATTACH` of Stash's database (see
-`ops/owned.py`), and `Sync` refreshes it too. v20 keeps one key form: this
+`ops/owned.py`), and `Sync` refreshes it too. The store keeps one key form: this
 source's link is in the library. Codes and URLs do not participate.
 
 ### decisions — ignored / wanted
@@ -124,7 +125,7 @@ Keys: `recent:<endpoint>:<kind>` for a subscription group, `heartbeat` /
 `dispatch` for the resident process. `Sync` reads these to decide whether a
 group is due; nothing else schedules crawl work.
 
-### sync_summary (v29) — what the last pass refreshed
+### sync_summary — what the last pass refreshed
 
 ```sql
 sync_summary(id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER,
@@ -134,15 +135,13 @@ sync_summary(id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER,
 ```
 
 One row, replaced by each `Sync` pass that refreshed at least one group — the
-same counts the task logs. v43 dropped `truncated_count`, which counted groups
-cut off by the retired request budget; a database from v30–v42 is rebuilt
-without it. v57 added the group counters: `attempted_count` is the succeeded
-plus the failed groups, and `partial_count` is how many of the failed groups
-had already written pages or rows. A pass with nothing due leaves the row
+same counts the task logs. `attempted_count` is the succeeded plus the failed
+groups, and `partial_count` is how many of the failed groups had already
+written pages or rows. A pass with nothing due leaves the row
 alone, like the `last` clock in `sync_state`; the page reads it beside that
 clock so "2 hours ago" can say what those two hours produced.
 
-### request_results (v42) — one request task's answer
+### request_results — one request task's answer
 
 ```sql
 request_results(request_id TEXT PRIMARY KEY, created_at INTEGER,
@@ -155,7 +154,7 @@ GraphQL, so the task writes its answer here under the caller's request id; the
 caller polls this row and the job status, reads and deletes it. `data` and
 `error` are JSON. A row no caller collects is pruned after an hour.
 
-### request_pacer (v59) — each source's next allowed request
+### request_pacer — each source's next allowed request
 
 ```sql
 request_pacer(endpoint TEXT PRIMARY KEY, next_at INTEGER)
@@ -181,18 +180,18 @@ out (`recentRefreshHours` for `trend`/`latest`, `entityRefreshHours` for an
 entity); `lock_at` is a soft lock renewed by `Scan` so a reader does not crawl
 the same pages beside it.
 
-`head_id` (v41) is the first row of the last head walk over an entity stream.
+`head_id` is the first row of the last head walk over an entity stream.
 A TTL refresh reads page one downwards until it meets that row, rather than
 stopping at the first row the catalog already holds: another stream (trend,
 search, another entity) may have written a row first, and that must not hide
-the new rows below it. An empty `head_id` — a stream from before v41, or one
-whose list was empty — falls back to stopping only when a whole page is
-already stored. `Scan` and any refresh that reads page one update the marker;
-a deeper append does not.
+the new rows below it. An empty `head_id` — a stream that has not been
+head-walked, or one whose list was empty — falls back to stopping only when a
+whole page is already stored. `Scan` and any refresh that reads page one
+update the marker; a deeper append does not.
 
 ### scene_performers / box_performers / box_studios
 
-### box_performers.profile_json (v21)
+### box_performers.profile_json
 
 The card fields and the performer page's extra fields (ethnicity, colours,
 height, band/cup/waist/hip, breast type, career years, death date, tattoos,
@@ -217,16 +216,15 @@ foreign key to `scenes` and an index on `(endpoint, box_performer_id)`.
 `box_performers` and `box_studios` cache the profile fields the cards and the
 dialog read (name, image, gender, birth date, country, aliases).
 
-### scene_tags (v23)
+### scene_tags
 
 `scene_tags(endpoint, box_scene_id, box_tag_id)` mirrors `scene_performers`,
 same cascading foreign key, indexed on `(endpoint, box_tag_id)`. A tag can be
 subscribed and opened as a tab like a performer or a studio, so its scenes have
 to be answers to "give me this entity's rows" rather than a scan of the
 `tags_json` on every card. The JSON stays: the card shows the tags, and the
-link table is only the index. The v23 migration fills the table from
-`tags_json` where SQLite has JSON1; where it does not, the table starts empty
-and a scene's next crawl writes its links.
+link table is only the index. A scene's crawl writes its links from
+`tags_json`.
 
 ### image_files — the image cache ledger
 
@@ -237,19 +235,17 @@ box CDN. `image_files` records the file per source URL; the LRU trim runs after
 every ensure, against the `imageCacheMb` budget (512 MB by default). The
 settings page's image-cache card reads this table through `stats.images`
 (files and bytes against the budget, the last 24 hours' fetches and accesses,
-the missing backlog). Scene shots moved to `shot_files` in v34.
+the missing backlog). Scene shots are in `shot_files`.
 
-### shot_files (v34) — the shot pool
+### shot_files — the shot pool
 
 Scene galleries that need the backend (`data18`'s Referer-protected CDN, or a
 browser that cannot reach DMM) are downloaded by `shot_cache.ensure` into
 `assets/cache/shots/` and served through the same asset route. The pool has its
 own ledger, its own `shotsCacheMb` budget (512 MB by default) and its own
-`stats.media` / `media.clear` surfaces. v34 moved the rows and files that were
-in `image_files` here; the migration matches a still's source URL against the
-catalog's `shots_json`.
+`stats.media` / `media.clear` surfaces.
 
-### trailer_files (v31) — the preview-trailer ledger
+### trailer_files — the preview-trailer ledger
 
 The preview mp4s from data18 and DMM are downloaded on demand by
 `trailer.ensure` into `assets/cache/trailers/` and served through the same
@@ -259,7 +255,7 @@ failed download is recorded with `status='error'` and its message, and is not
 retried for an hour; `status='ok'` rows whose file has disappeared are dropped
 on the next lookup.
 
-### box_requests (v26)
+### box_requests
 
 One row per HTTP attempt to a source, written by
 `services/source/client.py` (the only caller that talks to a stash-box) and
@@ -281,7 +277,7 @@ the request.
 
 | table | why it is gone |
 |---|---|
-| `scene_urls`, `owned_urls`, `owned_meta` | URL identity: v20 rows are cards |
+| `scene_urls`, `owned_urls`, `owned_meta` | URL identity; a row is a card now |
 | `rank_snapshots`, `rank_rows` | replaced by `trend` |
 | `sync_targets`, `sync_runs`, `sync_jobs`, `sync_heartbeat`, `sync_schedule` | replaced by Stash jobs and `sync_state` |
 | `ignore_scenes`, `ignore_performers` | `decisions` |
@@ -301,7 +297,7 @@ recreates the schema, and (with `images: true`) removes the cached files too.
   identity (hub pages, transitive closures, eighty sources collapsing into one
   card). The cost — the same release twice, decisions not crossing sources — is
   accepted and documented in `doc/architecture.md` §4.
-- **No `feed` column** (v22): one card table still serves every view, and the
+- **No `feed` column**: one card table still serves every view, and the
   subscription scope is a filter in the read. The alternative — marking rows a
   subscription crawl wrote — made a scan of a followed entity mark its whole
   filmography, and the date window was the only thing hiding the old rows.

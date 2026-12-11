@@ -1,15 +1,9 @@
 """The database schema.
 
-A row is a card: one (source, box scene) pair, with no URL identity and no
-cross-source merge. `stash_key` is the ownership key, computed at write time so
-the filter is an index lookup.
-
-`SCHEMA_VERSION` is 1 as of the public release: the target DDL below is the
-whole schema, not a history of it. A development database is moved onto this
-baseline by a one-off reset script that stamps `user_version = 1` without
-touching its data. A file at a newer version is refused (the plugin is older
-than its database); a fresh file is built from the DDL. The policy for later
-releases is in doc/schema.md.
+`_SCHEMA` is the schema as it is, not a history of it, so `ensure_schema`
+builds a fresh file from it, repairs one left half-created at the current
+version, and refuses a file whose version this build does not know. The
+tables and the data model are described in doc/schema.md.
 """
 
 from ..core.errors import PluginError
@@ -75,7 +69,7 @@ CREATE INDEX IF NOT EXISTS scenes_stash_key ON scenes(stash_key);
 -- The list aggregations (the performers page, the co-stars list) reach a scene
 -- by its id and read `release_date` and `studio_id` only. Covering those
 -- columns keeps the join on small index pages instead of taking the whole row
--- (details, JSON lists) per link (v45).
+-- (details, JSON lists) per link.
 CREATE INDEX IF NOT EXISTS scenes_list_cover
   ON scenes(endpoint, box_scene_id, release_date, studio_id);
 
@@ -198,7 +192,7 @@ CREATE TABLE IF NOT EXISTS box_performers (
   country TEXT,
   aliases_json TEXT,
   updated_at INTEGER,
-  -- The performer page's extra fields, as the source returned them (v21).
+  -- The performer page's extra fields, as the source returned them.
   profile_json TEXT NOT NULL DEFAULT '',
   profile_at INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (endpoint, box_performer_id)
@@ -209,7 +203,7 @@ CREATE TABLE IF NOT EXISTS box_studios (
   box_studio_id TEXT NOT NULL,
   name TEXT,
   image TEXT,
-  -- The studio page's extra fields, as the source returned them (v24).
+  -- The studio page's extra fields, as the source returned them.
   profile_json TEXT NOT NULL DEFAULT '',
   profile_at INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (endpoint, box_studio_id)
@@ -219,7 +213,7 @@ CREATE TABLE IF NOT EXISTS box_tags (
   endpoint TEXT NOT NULL,
   box_tag_id TEXT NOT NULL,
   name TEXT,
-  -- The tag page's extra fields, as the source returned them (v25).
+  -- The tag page's extra fields, as the source returned them.
   profile_json TEXT NOT NULL DEFAULT '',
   profile_at INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (endpoint, box_tag_id)

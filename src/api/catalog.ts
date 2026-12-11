@@ -18,7 +18,7 @@ interface CatalogScenesQuery {
   performer?: string;
   /** A box studio id. */
   studio?: string;
-  /** A box tag id (v23: tags can be subscribed and opened like the others). */
+  /** A box tag id (tags can be subscribed and opened like the others). */
   tag?: string;
   /** Box ids whose rows are unioned: one local entity linked to several. */
   performer_ids?: string[];

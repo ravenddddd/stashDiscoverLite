@@ -39,7 +39,7 @@ async function loadLocalStudio(studioId: string): Promise<LocalEntity | null> {
   return data.findStudio ?? null;
 }
 
-/** The tag tab: a tag carries stash ids the same way (v23). */
+/** The tag tab: a tag carries stash ids the same way. */
 async function loadLocalTag(tagId: string): Promise<LocalEntity | null> {
   const data = await callGQL<{ findTag?: LocalEntity | null }>(
     `query($id:ID!){findTag(id:$id){${ENTITY_FIELDS}}}`,

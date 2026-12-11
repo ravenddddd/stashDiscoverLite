@@ -66,7 +66,7 @@ export function studioIdFrom(source: PathSource): string | null {
   return matchPath(source, STUDIO_PATH);
 }
 
-/** True on `/tag(s)/<id>`, hash routes included (v23: tags have a tab too). */
+/** True on `/tag(s)/<id>`, hash routes included (tags have a tab too). */
 export function isTagPath(source: PathSource): boolean {
   return TAG_PATH.test(source.pathname) || TAG_PATH.test(hashPath(source));
 }

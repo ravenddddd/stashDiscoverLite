@@ -203,8 +203,8 @@ def fetch(conn, payload, plugin_dir=None, stash=None):
             if isinstance(url, str) and url.startswith("https://")
         ]
         urls = cached_urls if scrapers.shots_enabled() else []
-        # Rows written before v33 have no policy; the rule that owns the URL's
-        # host still says whether the old code localized it.
+        # A row with no stored policy: the rule that owns the URL's host still
+        # says whether the media can only come from the cache.
         cache = stored_cache or scrapers.shots_cache_for(
             plugin_dir or "", cached_urls
         )

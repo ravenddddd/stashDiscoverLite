@@ -1,4 +1,4 @@
-"""Tests for the v20 store: the catalog, decisions and the ownership mirror.
+"""Tests for the store: the catalog, decisions and the ownership mirror.
 
 Every row is a card (one source's scene); there is no URL identity, so these
 tests assert the rules that replaced it: `stash_key` ownership, the two

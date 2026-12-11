@@ -1,8 +1,8 @@
 /**
  * One performer's page.
  *
- * Cards used to open a floating panel; v20 opens the full page instead, so a
- * performer can be linked, reloaded and gone back to like any other view. The
+ * Cards open the full page rather than a floating panel, so a performer can be
+ * linked, reloaded and gone back to like any other view. The
  * header and the profile lookup are the performer's own; the tabs below are
  * the shared entity page (`entity-panel`).
  */

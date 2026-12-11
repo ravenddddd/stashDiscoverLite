@@ -1,6 +1,6 @@
 """The catalog: one row per (source, box scene). A row is a card.
 
-There is no URL identity and no cross-source merge (v20): the same release on
+There is no URL identity and no cross-source merge: the same release on
 two sources is two rows, and a decision made on one does not answer for the
 other. `stash_key` is the ownership key, computed at write time so
 "missing only" is an index lookup.

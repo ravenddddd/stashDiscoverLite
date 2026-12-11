@@ -18,7 +18,7 @@ def refresh_owned(conn, links):
     """Make the library mirror match `links` (a key → local id mapping).
 
     A key is `<endpoint>:<box scene id>`; the library's own codes do not
-    participate (v20: owned means "this source's link is in the library").
+    participate (owned means "this source's link is in the library").
     The write is a diff, not a rewrite: the mirror is rebuilt on every missing
     read, and deleting/reinserting tens of thousands of unchanged rows each
     time would be both slow and needlessly journaled. The local id rides along

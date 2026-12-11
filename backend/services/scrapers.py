@@ -709,10 +709,10 @@ def image_headers(plugin_dir, url):
 
 
 def shots_cache_for(plugin_dir, urls):
-    """The cache policy for a row written before the column existed.
+    """The cache policy for a row with no stored one.
 
-    A rule with `shots.cache: always` still owns the hosts it declares, so a
-    stored URL on one of them was localized by the old code too.
+    A rule with `shots.cache: always` owns the hosts it declares, so a stored
+    URL on one of them still says the media can only come from the cache.
     """
     for url in urls or []:
         policy = shots_policy(plugin_dir or "", url)

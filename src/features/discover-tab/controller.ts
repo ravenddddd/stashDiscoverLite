@@ -349,7 +349,7 @@ function selectQueryBoxes(
   );
   sessionState.sourceEndpoint = chosen?.endpoint ?? "";
 
-  // One source per tab (v20: a row belongs to one source).
+  // One source per tab: a row belongs to one source.
   sessionState.queryBoxes = chosen
     ? boxes.filter((box) => box.endpoint === chosen.endpoint).slice(0, 1)
     : [];

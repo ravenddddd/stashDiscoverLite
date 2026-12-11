@@ -77,15 +77,15 @@ Execution has one place: Stash's JobManager.
 runPluginTask(plugin_id, task_name: "Sync" | "Scan", args_map)
 ```
 
-- `Sync` reads the subscriptions (a custom field on performers, studios and —
-  since v23 — tags) and refreshes each due `(endpoint, kind)` group's recent
+- `Sync` reads the subscriptions (a custom field on performers, studios and
+  tags) and refreshes each due `(endpoint, kind)` group's recent
   window: the source is asked for scenes dated after the cutoff (`recentDays`)
   in one date-filtered walk, which also returns upcoming pre-orders because
   their dates are in the future. There is no page budget: the walk stops at
   the window's short page. A group that fails is logged and retried next pass.
   It refreshes the ownership mirror first. No walk of individual entities, no
   cursor: every run starts at page 1. The rows are ordinary catalogue rows; the
-  subscription scope is a read-time filter, not a mark (v22). All the subscribed
+  subscription scope is a read-time filter, not a mark. All the subscribed
   tags on one source are a single group, so the source query asks for their ids
   together. Each scene row also carries its performers' full profile (the
   scene query selects the performer page's fields inline), so a crawl stores
@@ -133,7 +133,7 @@ A group's walk has no request cap: the `recentDays` window is its bound, and
 - `catalog.stream` reads a source list on demand. A view asks for a slice; the
   operation stores the source pages that slice needs (`stream_state.pages`),
   then answers from SQLite. `trend` and `latest` share this path, as does one
-  entity's filmography — a performer, a studio or, since v23, a tag. Both
+  entity's filmography — a performer, a studio or a tag. Both
   paths re-read page one when the stream's clock runs out: `trend`/`latest`
   use `recentRefreshHours`, the same clock that schedules the subscription
   sync, while an entity's list uses its own `entityRefreshHours`. The box
@@ -216,7 +216,7 @@ A group's walk has no request cap: the `recentDays` window is its bound, and
 - "Subscribed recent" covers the subscription window only (30 days by
   default); older scenes need the tab or a manual `Scan`.
 - The "newest" view is the source's own newest list (`catalog.stream:
-  latest`), not the subscriptions; the two are separate views since v22.
+  latest`), not the subscriptions; the two are separate views.
 - The Discover tab's missing count is approximate until a full scan:
   `source total − library count`, with a "N ignored" note for hidden rows.
 - Subscriptions exist only on entities that carry a stash id for a configured

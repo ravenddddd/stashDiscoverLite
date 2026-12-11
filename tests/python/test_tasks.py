@@ -1286,7 +1286,7 @@ class TaskTest(unittest.TestCase):
         self.assertEqual(rows, 1)
 
     def test_scan_writes_the_entity_rows(self):
-        # v22 has no feed mark: a scan is just rows; the subscription scope is
+        # No feed mark: a scan is just rows; the subscription scope is
         # a read-time filter.
         self.scope = "entity:{}|performer|p9".format(ENDPOINT)
         self.run_task(tasks.scan, pages=[page("s9")])
