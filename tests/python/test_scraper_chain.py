@@ -132,6 +132,38 @@ class ScraperChainTest(unittest.TestCase):
             )
         )
 
+    def test_a_declared_probe_url_replaces_an_unreliable_root(self):
+        # A fresh install has no stored file to probe; a rule's browser probe
+        # URL is a real endpoint on its host, while the bare root may not be.
+        install_rules(
+            self.dir,
+            [
+                {
+                    "id": "declared",
+                    "order": 90,
+                    "probe": {
+                        "frontend": {"url": "https://img.declared.test/a.jpg"}
+                    },
+                    "shots": {"cache": "auto", "hosts": ["declared.test"]},
+                }
+            ],
+        )
+
+        def answer(url, **_kwargs):
+            return (200 if "img.declared.test" in url else 0), "", {}
+
+        with mock.patch.object(
+            op.net, "request", side_effect=answer
+        ) as request:
+            result = op.check_rules(
+                self.conn, {"hosts": ["declared.test"]}, self.dir
+            )["hosts"]
+
+        self.assertEqual(result["declared.test"], {"ok": True, "status": 200})
+        self.assertEqual(
+            request.call_args.args[0], "https://img.declared.test/a.jpg"
+        )
+
     def test_a_failed_connection_reports_why(self):
         # net.request keeps the exception text in the body when the connection
         # never happened; the settings page shows it as the badge's tooltip.

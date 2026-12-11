@@ -134,12 +134,20 @@ def _rule_hosts(rule):
                 yield value
 
 
-def _probe_url(host, samples):
-    """A stored file on the host, or the host root when none is stored."""
+def _probe_url(host, samples, declared=None):
+    """A stored file on the host, the rule's declared probe URL, or its root.
+
+    A bare root is not always an endpoint (an apex may refuse TLS while its
+    media subdomains answer), so a rule's `probe.frontend.url` is preferred
+    once nothing downloaded yet matches the host.
+    """
     for media in ("shots", "trailer"):
         for url in samples[media].values():
             if scrapers.host_matches(url, [host]):
                 return url
+    url = (declared or {}).get(host)
+    if url:
+        return url
     return "https://" + host + "/"
 
 
@@ -171,10 +179,15 @@ def check_rules(conn, payload, plugin_dir=None, stash=None):
     """
     samples = _samples(conn)
     hosts = []
+    declared = {}
     for rule in scrapers.load_rules(plugin_dir or "", include_disabled=True):
-        for host in _rule_hosts(rule):
+        rule_hosts = list(_rule_hosts(rule))
+        probe = _frontend_probe(rule, rule_hosts)
+        for host in rule_hosts:
             if host not in hosts:
                 hosts.append(host)
+            if probe and host not in declared:
+                declared[host] = probe
     if not hosts:
         return {"hosts": {}}
     wanted = payload.get("hosts")
@@ -185,7 +198,7 @@ def check_rules(conn, payload, plugin_dir=None, stash=None):
         hosts = [host for host in hosts if host in requested]
     if not hosts:
         return {"hosts": {}}
-    targets = [(host, _probe_url(host, samples)) for host in hosts]
+    targets = [(host, _probe_url(host, samples, declared)) for host in hosts]
     # A blocked host costs the timeout; four at a time keeps the page waiting
     # for one round instead of one per host.
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
