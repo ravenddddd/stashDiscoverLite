@@ -384,6 +384,11 @@
   // they mirror: sdl.filter.scene.* and sdl.filter.performer.*.
   "sdl.settings.browsing.defaults.performer": "Performer defaults",
   "sdl.settings.browsing.defaults.scene": "Scene defaults",
+  // The plugin's own interface language. The language names come from
+  // Intl.DisplayNames, so this catalog carries only the row and the automatic
+  // choice.
+  "sdl.settings.browsing.language": "Interface language",
+  "sdl.settings.browsing.language.auto": "Automatic",
   // The overview module layout editor. The module names it lists come from
   // the scene and performer views' own labels (their tabs and nav); the kind
   // marks use Stash's own scene and performer labels.

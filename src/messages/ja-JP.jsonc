@@ -384,6 +384,8 @@
   // they mirror: sdl.filter.scene.* and sdl.filter.performer.*.
   "sdl.settings.browsing.defaults.performer": "出演者の既定",
   "sdl.settings.browsing.defaults.scene": "シーンの既定",
+  "sdl.settings.browsing.language": "表示言語",
+  "sdl.settings.browsing.language.auto": "自動",
   // The overview module layout editor. The module names it lists come from
   // the scene and performer views' own labels (their tabs and nav); the kind
   // marks use Stash's own scene and performer labels.

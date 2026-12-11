@@ -30,6 +30,7 @@ import {
   subscribePage,
 } from "@/features/core/state";
 import { SourcePicker } from "./source-picker";
+import { useLocale } from "@/ui/hooks/use-locale";
 import { errText } from "@/lib/failure-text";
 import { StatePanel } from "@/ui/scene-list/state-panel";
 import { Tabs } from "@/ui/controls/tabs";
@@ -359,6 +360,10 @@ interface PageRouteProps {
 
 export function Page(props: PageRouteProps = {}): unknown {
   usePageVersion();
+  // The shell draws the plugin's own text; a language chosen for the plugin
+  // alone does not re-render Stash's tree, so the shell follows the locale
+  // revision too.
+  useLocale();
   // The address the page opened on is applied once, before the first paint;
   // a later location is the follower's job (`useAddressSync`).
   const started = React.useRef(false);

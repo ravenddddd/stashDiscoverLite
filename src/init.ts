@@ -17,6 +17,7 @@ import { syncStickyEnv } from "./features/discover/sticky";
 import { reloadDecisions } from "./stores/decisions";
 import { getBackendHealth, setBackendHealth } from "./stores/backend-health";
 import { readPluginSettings } from "@/config/plugin-settings";
+import { installUiLocale } from "@/config/ui-locale";
 import { installNativePages } from "./features/entity/native-pages";
 import { installNativeStateFilters } from "./features/entity/filter/patches";
 import { installBulkStateRow } from "./features/entity/state/bulk";
@@ -82,6 +83,13 @@ function ensureMediaWorker(): void {
 export function installPlugin(): void {
   // The i18n bridge goes first: the early UI re-renders on the locale event.
   installIntlBridge();
+  // The settings store announces a language change; this subscriber must be
+  // registered before any React surface mounts so it applies first.
+  installUiLocale();
+  // The interface language and the dialog's reading preferences are UI
+  // preferences with no backend dependency: read them now, so a language
+  // chosen for the plugin applies even on a host without Python.
+  void readPluginSettings().catch(() => undefined);
   // Stash's toast hook, reached through a patched bridge inside ToastProvider.
   installToastBridge();
 
@@ -126,9 +134,6 @@ export function installPlugin(): void {
   function installBackendUi(): void {
     // Decisions live on the host (doc/schema.md).
     void reloadDecisions();
-    // The plugin settings feed a few reading behaviours the dialog asks for
-    // synchronously (the after-decision choice).
-    void readPluginSettings().catch(() => undefined);
     // The subscription switch on Stash's own performer and studio pages.
     installNativePages();
     // The state section in those pages' lists, through Stash's patch containers.

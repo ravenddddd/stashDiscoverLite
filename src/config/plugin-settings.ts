@@ -38,6 +38,17 @@ export function pluginSettingsSnapshot(): PluginSettings | null {
 let cache: PluginSettings | null = null;
 let pending: Promise<PluginSettings> | null = null;
 
+/**
+ * Store a map and announce it to the subscribers.
+ *
+ * The cache is set before the announce, so a subscriber that applies a
+ * reading preference from the map (`config/ui-locale`) sees the new value.
+ */
+function publish(next: PluginSettings): void {
+  cache = next;
+  announce();
+}
+
 interface PluginsResponse {
   configuration?: { plugins?: Record<string, PluginSettings> };
 }
@@ -49,9 +60,9 @@ export async function readPluginSettings(
   if (pending && !force) return pending;
   pending = callGQL<PluginsResponse>("query{configuration{plugins}}")
     .then((data) => {
-      cache = data?.configuration?.plugins?.[PLUGIN_ID] ?? {};
-      announce();
-      return cache;
+      const next = data?.configuration?.plugins?.[PLUGIN_ID] ?? {};
+      publish(next);
+      return next;
     })
     .finally(() => {
       pending = null;
@@ -133,8 +144,7 @@ async function performWrite(
     "mutation($id:ID!,$input:Map!){configurePlugin(plugin_id:$id,input:$input)}",
     { id: PLUGIN_ID, input: next }
   );
-  cache = next;
-  announce();
+  publish(next);
 }
 
 /** Tests and a settings reload after an external change. */

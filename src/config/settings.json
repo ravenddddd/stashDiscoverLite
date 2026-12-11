@@ -40,6 +40,7 @@
         "library": ["missing"]
       }
     },
+    "uiLocale": { "type": "string", "default": "" },
     "imageCacheEnabled": { "type": "bool", "default": true },
     "searchAdvanced": { "type": "json", "default": {} },
     "searchPrefs": { "type": "json", "default": {} },

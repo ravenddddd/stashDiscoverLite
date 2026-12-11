@@ -17,6 +17,7 @@ import {
   sceneStateOf,
 } from "@/config/list-preferences";
 import { nextSceneState } from "@/config/scene-state";
+import { uiLocaleOf } from "@/config/ui-locale";
 import { IconToggle } from "@/ui/filters/icon-toggle";
 import { STATE_LOOK } from "@/ui/filters/state-filter-button";
 import {
@@ -29,7 +30,7 @@ import {
   PerformerLibraryButton,
   PerformerTransButton,
 } from "@/ui/filters/performer-filter-buttons";
-import { t } from "@/lib/i18n";
+import { formatDisplayName, LOCALES, t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import {
   Button,
@@ -68,6 +69,17 @@ import { useSettingsForm } from "./form";
 import { reloadDatasets } from "./shared";
 import { OverviewLayoutSetting } from "../overview/layout-dialog";
 import { CardRibbonSetting } from "../cards/ribbon-dialog";
+
+/** Each catalog's name in its own language, as Stash's own picker shows it. */
+const LANGUAGE_NAMES: Array<[string, string]> = LOCALES.map((code) => [
+  code,
+  formatDisplayName("language", code, code),
+]);
+
+/** The language row's choices: automatic first, then one per catalog. */
+function languageOptions(): Array<[string, string]> {
+  return [["", t("sdl.settings.browsing.language.auto")], ...LANGUAGE_NAMES];
+}
 
 export function PluginSettingsSection(): unknown {
   const { settings, loaded, save } = useSettingsForm();
@@ -290,6 +302,16 @@ export function PluginSettingsSection(): unknown {
       {/* How the plugin reads: the lists' opening filters, what a mark does,
           and the two layouts the pages draw from. */}
       <SettingSection heading={t("sdl.settings.section.browsing")}>
+        {/* The plugin's own text only: Stash's interface, and the `tn()`
+          words taken from it, stay in Stash's language. Automatic follows the
+          bridge; a catalog code fixes one language for the plugin. */}
+        <Setting heading={t("sdl.settings.browsing.language")}>
+          <Select
+            value={uiLocaleOf(settings) ?? ""}
+            options={languageOptions()}
+            onChange={(value) => save("uiLocale", value)}
+          />
+        </Setting>
         <Setting heading={t("sdl.settings.browsing.defaults.scene")}>
           {/* One row of scene defaults: the unreleased toggle, the read source
             and the scene filter's default state. */}

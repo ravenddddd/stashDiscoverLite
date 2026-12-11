@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
@@ -12,6 +20,8 @@ import {
 import { act } from "react";
 import { installReactDom } from "./helpers/react-dom";
 import { resetPluginSettingsCache } from "@/config/plugin-settings";
+import { installUiLocale } from "@/config/ui-locale";
+import { setLocaleOverride } from "@/lib/i18n";
 import { setPageActions } from "@/features/core/context";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
 import { pageState } from "@/features/core/state";
@@ -32,6 +42,8 @@ vi.mock("@/api/plugin-op", async (importOriginal) => {
       ),
   };
 });
+
+beforeAll(() => installUiLocale());
 
 beforeEach(() => {
   localStorage.clear();
@@ -87,6 +99,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setLocaleOverride(null);
   vi.unstubAllGlobals();
   cleanup();
 });
@@ -291,6 +304,45 @@ describe("renderSettings", () => {
     );
     // The ignored counts are on the source rows now, not a row of their own.
     expect(headings).not.toContain("Ignored entities");
+  });
+
+  it("offers the plugin's own interface language", async () => {
+    stubSettings({ uiLocale: "zh-CN" });
+    const content = await renderLoaded();
+    // The stored choice is applied while the card loads, so the row is drawn
+    // in the chosen language.
+    const row = settingRow(content, "界面语言");
+    const select = row?.querySelector("select") as HTMLSelectElement;
+    expect([...select.options].map((option) => option.value)).toEqual([
+      "",
+      "en-GB",
+      "ja-JP",
+      "zh-CN",
+      "zh-TW",
+    ]);
+    expect(select.value).toBe("zh-CN");
+    // Each language is named in its own language, as Stash's picker does —
+    // not in the language the interface is currently in.
+    const labels = [...select.options].map(
+      (option) => option.textContent ?? ""
+    );
+    expect(labels.some((label) => label.includes("日本語"))).toBe(true);
+    expect(labels.some((label) => label.includes("日语"))).toBe(false);
+
+    await act(async () => {
+      fireEvent.change(select, { target: { value: "" } });
+      for (let i = 0; i < 6; i += 1) await Promise.resolve();
+    });
+    expect(fetchBodies().some((body) => body.includes('"uiLocale":""'))).toBe(
+      true
+    );
+  });
+
+  it("treats a language it has no catalog for as automatic", async () => {
+    stubSettings({ uiLocale: "de-DE" });
+    const content = await renderLoaded();
+    const row = settingRow(content, "Interface language");
+    expect((row?.querySelector("select") as HTMLSelectElement).value).toBe("");
   });
 
   it("offers the downloader's type in its own row, off included", async () => {

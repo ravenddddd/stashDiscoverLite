@@ -8,7 +8,7 @@
  * `Intl.DisplayNames` also names region codes that are not countries
  * (EU, UN, QO, AC, TA, ...), and those must stay out of the picker.
  */
-import { getLocale } from "@/lib/i18n";
+import { formatDisplayName, getLocale } from "@/lib/i18n";
 
 interface CountryOption {
   label: string;
@@ -17,15 +17,9 @@ interface CountryOption {
 
 /** The country's name in the reader's language, or the code itself. */
 export function countryName(iso: string): string {
-  try {
-    const locale = getLocale() || undefined;
-    return (
-      new Intl.DisplayNames(locale, { type: "region" }).of(iso.toUpperCase()) ??
-      iso
-    );
-  } catch {
-    return iso;
-  }
+  const code = iso.toUpperCase();
+  const name = formatDisplayName("region", code);
+  return name === code ? iso : name;
 }
 
 /** The country codes Stash's picker offers, in code order. */

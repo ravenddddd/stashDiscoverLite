@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { IntlMessageFormat } from "intl-messageformat";
 import { CATALOGS } from "../../src/messages";
 import {
+  canonicalLocale,
   getLocale,
   type IntlLibraryLike,
   resolveLocale,
   setIntlLibrary,
   setLocale,
+  setLocaleOverride,
   setNativeFormatter,
   t,
   tn,
@@ -48,6 +50,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setLocale("");
+  setLocaleOverride(null);
   setNativeFormatter(null);
   setIntlLibrary(null);
 });
@@ -56,6 +59,34 @@ describe("locale selection", () => {
   it("starts in English, before Stash has reported anything", () => {
     expect(getLocale()).toBe("");
     expect(t("sdl.general.close")).toBe("Close");
+  });
+
+  it("lets the plugin's own choice override Stash's language", () => {
+    setLocale("ja-JP");
+    setLocaleOverride("zh-CN");
+    expect(getLocale()).toBe("zh-CN");
+    expect(t("sdl.general.close")).toBe("关闭");
+  });
+
+  it("follows Stash again when cleared", () => {
+    setLocale("ja-JP");
+    setLocaleOverride("zh-CN");
+    setLocaleOverride(null);
+    expect(getLocale()).toBe("ja-JP");
+    expect(t("sdl.general.close")).toBe("閉じる");
+  });
+});
+
+describe("canonicalLocale", () => {
+  it("matches a catalog code regardless of case or spacing", () => {
+    expect(canonicalLocale("zh-cn")).toBe("zh-CN");
+    expect(canonicalLocale("  ja-JP ")).toBe("ja-JP");
+  });
+
+  it("reads anything else as no choice at all", () => {
+    expect(canonicalLocale("de-DE")).toBeNull();
+    expect(canonicalLocale("")).toBeNull();
+    expect(canonicalLocale(null)).toBeNull();
   });
 });
 

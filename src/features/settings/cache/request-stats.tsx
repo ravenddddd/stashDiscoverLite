@@ -16,7 +16,7 @@ import DatePicker from "react-datepicker";
 import { readRequestStats, type RequestStats } from "@/api/stats";
 import { getStashBoxes } from "@/data/source-rows";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { formatDate, getLocale, resolveLocale, t } from "@/lib/i18n";
+import { formatDate, formatDisplayName, t } from "@/lib/i18n";
 import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import {
   Button,
@@ -93,18 +93,11 @@ const UNIT_FIELD: Record<string, "hour" | "day" | "weekOfYear" | "month"> = {
   month: "month",
 };
 
-/** The bucket's unit name in the interface language, from Intl itself. */
+/** The bucket's unit name in the interface language, from CLDR. */
 function unitName(bucket: string): string {
   const field = UNIT_FIELD[bucket] ?? "hour";
-  try {
-    return (
-      new Intl.DisplayNames([resolveLocale(getLocale())], {
-        type: "dateTimeField",
-      }).of(field) ?? bucket
-    );
-  } catch {
-    return bucket || "hour";
-  }
+  const name = formatDisplayName("dateTimeField", field);
+  return name === field ? bucket || "hour" : name;
 }
 
 /** The bar strip's own heading for each unit. */
