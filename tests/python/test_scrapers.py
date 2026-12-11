@@ -197,6 +197,41 @@ KINK = {
 }
 
 
+ONEPONDO = {
+    "id": "1pondo",
+    "name": "1Pondo",
+    "order": 40,
+    "match": [r"1pondo\.test/movies/(?P<id>\d{6}_\d{3})"],
+    "requests": {
+        "json": {
+            "url": "https://en.1pondo.test/detail/{id}.json",
+            "transport": "http",
+        }
+    },
+    "probe": {"backend": {"request": "json"}},
+    "shots": {
+        "from": "json",
+        "extract": {"json": "ThumbHigh"},
+        "hosts": ["1pondo.test"],
+        "cache": "auto",
+    },
+    "trailer": {
+        "steps": [
+            {
+                "from": "json",
+                "extract": {
+                    "html_regex": (
+                        r"(?s).*(https://smovie\.1pondo\.test/sample/movies/"
+                        r"[0-9_]+/(?:1080p|720p)\.mp4)"
+                    )
+                },
+            }
+        ],
+        "hosts": ["1pondo.test"],
+    },
+}
+
+
 class ScraperTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -264,6 +299,56 @@ class ScraperTest(unittest.TestCase):
             ],
         )
         self.assertEqual(cache, "always")
+
+    def test_one_pondo_reads_the_still_and_the_720p_sample(self):
+        self.install(ONEPONDO)
+        body = json.dumps(
+            {
+                "ThumbHigh": (
+                    "https://www.1pondo.test/moviepages/111426_001/"
+                    "images/str.jpg"
+                ),
+                "SampleFiles": [
+                    {
+                        "FileName": "240p.mp4",
+                        "URL": "https://smovie.1pondo.test/sample/movies/"
+                        "111426_001/240p.mp4",
+                    },
+                    {
+                        "FileName": "720p.mp4",
+                        "URL": "https://smovie.1pondo.test/sample/movies/"
+                        "111426_001/720p.mp4",
+                    },
+                    {
+                        "FileName": "1080p.mp4",
+                        "URL": "https://smovie.1pondo.test/sample/movies/"
+                        "111426_001/1080p.mp4",
+                    },
+                ],
+            }
+        )
+        with mock.patch.object(
+            scrapers.net, "request", return_value=(200, body, {})
+        ) as request:
+            shots, trailer, cache, source, matched = scrapers.find(
+                self.dir, [{"url": "https://www.1pondo.test/movies/111426_001/"}]
+            )
+
+        self.assertEqual(
+            shots,
+            [
+                "https://www.1pondo.test/moviepages/111426_001/images/str.jpg"
+            ],
+        )
+        self.assertEqual(
+            trailer,
+            "https://smovie.1pondo.test/sample/movies/111426_001/1080p.mp4",
+        )
+        self.assertEqual(cache, "auto")
+        self.assertEqual(source, "1pondo")
+        self.assertTrue(matched)
+        # The probe and both media reads share one request.
+        self.assertEqual(request.call_count, 1)
 
     def test_the_data18_fallback_rebuilds_the_mp4(self):
         ctx = {

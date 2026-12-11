@@ -1,0 +1,58 @@
+# 1pondo.tv: one JSON request answers the high still and the sample videos.
+#
+# The movie URL shape and the detail JSON's field names (ThumbHigh,
+# SampleFiles) follow Stash's CommunityScrapers rule (AGPL-3.0):
+# https://github.com/stashapp/CommunityScrapers/blob/master/scrapers/1pondo.yml
+# This rule is media-only and was written for this engine; it does not copy
+# that scraper's metadata extractors.
+id: 1pondo
+name: 1Pondo
+order: 40
+
+match:
+  - '1pondo\.tv/movies/(?P<id>\d{6}_\d{3})'
+
+probe:
+  # The same request the media uses; fetched once per run.
+  backend:
+    request: json
+  # Only the shots can be checked from the page: Stash allows images from any
+  # host, while the trailer always comes through the backend cache. The URL is
+  # a public still, declared here so the check works before anything is
+  # scraped.
+  frontend:
+    media:
+      - shots
+    url: 'https://www.1pondo.tv/moviepages/111426_001/images/str.jpg'
+
+requests:
+  json:
+    url: 'https://en.1pondo.tv/dyn/phpauto/movie_details/movie_id/{id}.json'
+    headers:
+      User-Agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36'
+    transport: http
+
+shots:
+  from: json
+  extract:
+    json: 'ThumbHigh'
+  # The stills load straight from 1pondo.tv; the page checks that host once
+  # and asks the backend to cache the gallery only when it cannot.
+  hosts:
+    - 1pondo.tv
+  cache: auto
+
+trailer:
+  steps:
+    - from: json
+      extract:
+        # The detail JSON lists the sample in every size. The greedy match
+        # takes the last eligible one, so 1080p wins and 720p is the fallback
+        # for a scene that has no 1080p file.
+        html_regex: '(?s).*(https://smovie\.1pondo\.tv/sample/movies/[0-9_]+/(?:1080p|720p)\.mp4)'
+  # Stash's page CSP keeps media to 'blob:'/'self', so the backend always
+  # downloads the preview; the host list and header are the download policy.
+  hosts:
+    - 1pondo.tv
+  headers:
+    User-Agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36'
