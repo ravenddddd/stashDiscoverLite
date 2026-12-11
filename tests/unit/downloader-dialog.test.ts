@@ -148,6 +148,37 @@ describe("the downloader dialog", () => {
     );
   });
 
+  it("binds the answer to the values it tested", async () => {
+    let finish!: (value: unknown) => void;
+    check.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+    );
+    const container = mount(QB, "qbittorrent");
+    fireEvent.click(button(container, "Connection test"));
+    expect(check).toHaveBeenCalled();
+
+    // The reader edits the address while the test is running.
+    fireEvent.change(container.querySelector("#sdl-dl-url") as Element, {
+      target: { value: "http://other:8080" },
+    });
+    finish({ state: "ok", version: "v5.2.0" });
+    await waitFor(() =>
+      expect(button(container, "Connection test").disabled).toBe(false)
+    );
+
+    // The answer belongs to the old address: the new one is untested.
+    expect(button(container, "Save").disabled).toBe(true);
+    expect(container.querySelector(".badge")?.textContent).toBe("Not tested");
+    expect(settingsApi.setAutoArmed).toHaveBeenCalledWith(
+      "qbittorrentAutoCheck",
+      true,
+      "17byjnq"
+    );
+  });
+
   it("has no authentication choice for Transmission", async () => {
     check.mockResolvedValue({ state: "ok" });
     const container = mount(TRANSMISSION, "transmission");

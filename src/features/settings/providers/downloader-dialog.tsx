@@ -8,20 +8,17 @@
  * its answer also carries qBittorrent's version — that is what decides
  * whether the token option exists on this build.
  */
-import { downloaderCheck, type DownloaderCheck } from "@/api/downloader";
-import { pluginErrorMessage, serverText } from "@/api/plugin-op";
+import { downloaderCheck } from "@/api/downloader";
 import { downloaderKeys, downloaderSpec } from "@/config/downloaders";
 import { settingText } from "@/config/settings-registry";
 import { versionAtLeast } from "@/lib/versions";
 import { t, tn } from "@/lib/i18n";
 import {
-  autoCheckKey,
   autoFingerprint,
   downloaderFingerprintParts,
-  setAutoArmed,
 } from "../sources/auto-check";
 import type { ConnectionResult } from "../sources/connection-status";
-import { toastCheckFailure } from "../sources/check-toast";
+import { useManualCheck } from "../sources/use-manual-check";
 import {
   Badge,
   Button,
@@ -70,114 +67,39 @@ export function DownloaderDialog(props: {
     authMode: isQb ? authMode : "",
     token: isQb ? token : "",
   };
-  const draftKey = JSON.stringify(draft);
-  const [check, setCheck] = React.useState<DownloaderCheck | null>(
-    props.known ?? null
+  // One identity for "the values this answer belongs to", shared by the
+  // dialog's tested state and the row's armed fingerprint.
+  const fingerprint = autoFingerprint(
+    downloaderFingerprintParts(
+      draft.kind,
+      draft.url,
+      draft.username,
+      draft.password,
+      draft.authMode,
+      draft.token
+    )
   );
-  const [checking, setChecking] = React.useState(false);
-  const [checkedKey, setCheckedKey] = React.useState(
-    props.known ? draftKey : ""
-  );
-  const inputRef = React.useRef(draft);
-  inputRef.current = draft;
-  const keyRef = React.useRef(draftKey);
-  keyRef.current = draftKey;
-
-  /**
-   * The dialog is the row's only manual test now, so its answer is what arms
-   * or disarms the automatic check for the values it tested.
-   */
-  const arm = (ok: boolean): void => {
-    const current = inputRef.current;
-    const fingerprint = autoFingerprint(
-      downloaderFingerprintParts(
-        current.kind,
-        current.url,
-        current.username,
-        current.password,
-        current.authMode || undefined,
-        current.token || undefined
-      )
-    );
-    void setAutoArmed(autoCheckKey(current.kind), ok, fingerprint).catch(
-      () => undefined
-    );
-  };
-
-  const run = React.useCallback((): Promise<DownloaderCheck> => {
-    const current = inputRef.current;
-    setChecking(true);
-    return downloaderCheck({
-      type: current.kind,
-      url: current.url,
-      username: current.username,
-      password: current.password,
-      authMode: current.authMode,
-      token: current.token,
-    })
-      .then((result) => {
-        setCheck(result);
-        setCheckedKey(keyRef.current);
-        arm(result.state === "ok");
-        if (result.state !== "ok") {
-          toastCheckFailure(
-            spec?.name ?? props.kind,
-            result.detail,
-            result.hint
-          );
-        }
-        return result;
-      })
-      .catch((error: unknown) => {
-        const failure: DownloaderCheck = {
-          state: "fail",
-          detail: pluginErrorMessage(error),
-        };
-        setCheck(failure);
-        setCheckedKey(keyRef.current);
-        arm(false);
-        toastCheckFailure(spec?.name ?? props.kind, failure.detail);
-        return failure;
-      })
-      .finally(() => setChecking(false));
-  }, []);
-
-  const tested = !!check && checkedKey === draftKey && !checking;
-  const canSave = tested && check?.state === "ok";
-  const version = tested ? String(check?.version ?? "") : "";
+  const { answer, tested, canSave, failure, badge, checking, run } =
+    useManualCheck({
+      id: draft.kind,
+      fingerprint,
+      known: props.known,
+      name: spec?.name ?? props.kind,
+      // `check` closes over the draft of the render that made the call.
+      check: () =>
+        downloaderCheck({
+          type: draft.kind,
+          url: draft.url,
+          username: draft.username,
+          password: draft.password,
+          authMode: draft.authMode,
+          token: draft.token,
+        }),
+    });
+  const version = tested ? (answer?.version ?? "") : "";
   const showAuth =
     isQb && (version === "" || versionAtLeast(version, [5, 2, 0]));
   const useToken = showAuth && authMode === "token";
-  const failure =
-    tested && check?.state !== "ok"
-      ? [serverText(check?.detail), serverText(check?.hint)]
-          .filter(Boolean)
-          .join(" · ")
-      : "";
-  const badge = checking
-    ? {
-        variant: "info",
-        text: t("sdl.settings.general.checking"),
-      }
-    : !check
-      ? {
-          variant: "secondary",
-          text: t("sdl.settings.providers.general.statusUntested"),
-        }
-      : !tested
-        ? {
-            variant: "warning",
-            text: t("sdl.settings.providers.general.statusUntested"),
-          }
-        : check.state === "ok"
-          ? {
-              variant: "success",
-              text: t("sdl.settings.providers.general.check.ok"),
-            }
-          : {
-              variant: "danger",
-              text: t("sdl.settings.providers.general.check.fail"),
-            };
 
   return (
     <Modal show onHide={props.onClose} centered>
@@ -280,7 +202,7 @@ export function DownloaderDialog(props: {
           <Button
             variant="secondary"
             disabled={checking}
-            onClick={() => void run()}
+            onClick={() => void run(true)}
           >
             {checking ? (
               <Spinner animation="border" size="sm" />

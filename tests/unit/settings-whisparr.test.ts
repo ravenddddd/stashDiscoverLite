@@ -172,6 +172,35 @@ describe("the Whisparr card", () => {
     await waitFor(() => expect(button(container, "Save").disabled).toBe(false));
   });
 
+  it("binds the answer to the values it tested", async () => {
+    store.settings = { ...CONFIGURED };
+    check.mockResolvedValueOnce(OK);
+    const container = mount();
+    fireEvent.click(button(container, "Settings…"));
+    await waitFor(() => expect(button(container, "Save").disabled).toBe(false));
+
+    let finish!: (value: unknown) => void;
+    check.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+    );
+    fireEvent.click(button(container, "Connection test"));
+    // The reader edits the endpoint while the test is running.
+    fireEvent.change(container.querySelector("#sdl-wr-url") as Element, {
+      target: { value: "http://other.test:6969" },
+    });
+    finish(OK);
+    await waitFor(() =>
+      expect(button(container, "Connection test").disabled).toBe(false)
+    );
+
+    // The answer belongs to the old endpoint: the new one is untested.
+    expect(button(container, "Save").disabled).toBe(true);
+    expect(container.textContent).toContain("Not tested");
+  });
+
   it("toasts the reason a manual test failed", async () => {
     store.settings = { ...CONFIGURED };
     check.mockResolvedValue({

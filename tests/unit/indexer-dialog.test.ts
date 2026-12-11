@@ -118,6 +118,38 @@ describe("the indexer dialog", () => {
     expect(button(container, "Save").disabled).toBe(true);
   });
 
+  it("binds the answer to the values it tested", async () => {
+    let finish!: (value: unknown) => void;
+    check.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+    );
+    const container = mount(JACKETT, "jackett");
+    fireEvent.click(button(container, "Connection test"));
+    expect(check).toHaveBeenCalled();
+
+    // The reader edits the address while the test is running.
+    fireEvent.change(container.querySelector("#sdl-idx-url") as Element, {
+      target: { value: "http://other:9117" },
+    });
+    finish({ state: "ok" });
+    await waitFor(() =>
+      expect(button(container, "Connection test").disabled).toBe(false)
+    );
+
+    // The answer belongs to the old address: the new one is untested.
+    expect(button(container, "Save").disabled).toBe(true);
+    expect(container.querySelector(".badge")?.textContent).toBe("Not tested");
+    // The fingerprint of the address that was tested, not the edited one.
+    expect(settingsApi.setAutoArmed).toHaveBeenCalledWith(
+      "jackettAutoCheck",
+      true,
+      "1vxq05c"
+    );
+  });
+
   it("keeps Save disabled when the test fails", async () => {
     check.mockResolvedValue({
       state: "fail",

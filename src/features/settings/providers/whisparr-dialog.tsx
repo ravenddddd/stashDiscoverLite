@@ -9,8 +9,7 @@
  * Whisparr until an import runs.
  */
 import Sortable from "sortablejs";
-import { pluginErrorMessage } from "@/api/plugin-op";
-import { whisparrCheck, type WhisparrCheck } from "@/api/whisparr";
+import { whisparrCheck } from "@/api/whisparr";
 import {
   whisparrCheckTip,
   whisparrMovieTagIds,
@@ -36,6 +35,7 @@ import { React } from "@/ui/react";
 import { MultiSelect, type MultiOption } from "@/ui/controls/multi-select";
 import { Tip } from "@/ui/tip";
 import { PathPicker } from "../sources/path-picker";
+import { useManualCheck } from "../sources/use-manual-check";
 import { Select } from "../sections/controls";
 import { toastWhisparrFailure } from "./whisparr-toast";
 
@@ -91,9 +91,6 @@ export function WhisparrDialog(props: {
   const [stashTags, setStashTags] = React.useState<string[]>(() =>
     whisparrStashTagIds(props.settings)
   );
-  const [check, setCheck] = React.useState<WhisparrCheck | null>(null);
-  const [testing, setTesting] = React.useState(false);
-  const [checkedKey, setCheckedKey] = React.useState("");
   const { groups, groupOptions, tagOptions } = useImportOptions();
   const [picking, setPicking] = React.useState<number | null>(null);
   const [menuHost, setMenuHost] = React.useState<HTMLDivElement | null>(null);
@@ -102,64 +99,45 @@ export function WhisparrDialog(props: {
   rootsRef.current = roots;
 
   const plainRoots = roots.map(({ root, stashPath }) => ({ root, stashPath }));
-  const draftKey = JSON.stringify({
+  // The checked fields: a change here marks the answer stale, while the tag
+  // and import rows below do not reach Whisparr until an import runs.
+  const fingerprint = JSON.stringify({
     url: url.trim(),
     apiKey: apiKey.trim(),
     profileId,
     roots: plainRoots,
   });
-  const inputRef = React.useRef({
-    url: url.trim(),
-    apiKey: apiKey.trim(),
-    profileId,
-    roots: plainRoots,
+  const {
+    answer: check,
+    tested,
+    canSave: passed,
+    badge,
+    checking: testing,
+    run,
+  } = useManualCheck({
+    fingerprint,
+    check: () =>
+      whisparrCheck({
+        url: url.trim(),
+        apiKey: apiKey.trim(),
+        qualityProfileId: profileId,
+        roots: plainRoots,
+      }),
+    onFailure: (result, key, manual) =>
+      toastWhisparrFailure(result, key, manual),
   });
-  inputRef.current = {
-    url: url.trim(),
-    apiKey: apiKey.trim(),
-    profileId,
-    roots: plainRoots,
-  };
-  const keyRef = React.useRef(draftKey);
-  keyRef.current = draftKey;
-
-  const run = React.useCallback((manual = false): Promise<WhisparrCheck> => {
-    const current = inputRef.current;
-    const key = keyRef.current;
-    setTesting(true);
-    return whisparrCheck({
-      url: current.url,
-      apiKey: current.apiKey,
-      qualityProfileId: current.profileId,
-      roots: current.roots,
-    })
-      .then((result) => {
-        setCheck(result);
-        setCheckedKey(key);
-        toastWhisparrFailure(result, key, manual);
-        return result;
-      })
-      .catch((error: unknown) => {
-        const failure: WhisparrCheck = {
-          state: "fail",
-          detail: pluginErrorMessage(error),
-        };
-        setCheck(failure);
-        setCheckedKey(key);
-        toastWhisparrFailure(failure, key, manual);
-        return failure;
-      })
-      .finally(() => setTesting(false));
-  }, []);
 
   // One automatic check when the dialog opens, for the select options and the
   // badge. Edits after that are marked stale; only the button re-runs it. An
   // empty endpoint is not a failed test — there is simply nothing to ask yet.
+  const [opened] = React.useState(() => ({
+    url: url.trim(),
+    apiKey: apiKey.trim(),
+  }));
   React.useEffect(() => {
-    const current = inputRef.current;
-    if (!current.url || !current.apiKey) return;
+    if (!opened.url || !opened.apiKey) return;
     void run();
-  }, [run]);
+  }, [run, opened]);
 
   const profiles = Array.isArray(check?.quality_profiles)
     ? check.quality_profiles
@@ -168,38 +146,12 @@ export function WhisparrDialog(props: {
     ? check.root_folders
     : [];
   const whisparrTags = Array.isArray(check?.tags) ? check.tags : [];
-  const stale = checkedKey !== draftKey;
   const complete =
     !!profileId &&
     roots.length > 0 &&
     roots.every((entry) => entry.root && entry.stashPath.trim());
-  const canSave = !testing && !stale && check?.state === "ok" && complete;
-  const tip = testing ? "" : whisparrCheckTip(check, stale);
-
-  const badge = testing
-    ? {
-        variant: "info",
-        text: t("sdl.settings.general.checking"),
-      }
-    : !check
-      ? {
-          variant: "secondary",
-          text: t("sdl.settings.providers.general.statusUntested"),
-        }
-      : stale
-        ? {
-            variant: "warning",
-            text: t("sdl.settings.providers.general.statusUntested"),
-          }
-        : check.state === "ok"
-          ? {
-              variant: "success",
-              text: t("sdl.settings.providers.general.check.ok"),
-            }
-          : {
-              variant: "danger",
-              text: t("sdl.settings.providers.general.check.fail"),
-            };
+  const canSave = passed && complete;
+  const tip = whisparrCheckTip(check, !tested);
 
   const profileOptions = withPlaceholder(
     profiles.map((entry) => [String(entry.id), entry.name || String(entry.id)]),
