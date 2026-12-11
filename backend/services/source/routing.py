@@ -14,7 +14,7 @@ import json
 import time
 import uuid
 
-from ...store import db, task_results
+from ...store import db, pacer, task_results
 from ...store import requests as request_log
 from . import client as box_service
 
@@ -57,6 +57,22 @@ def should_route():
     return hasattr(stash, "run_plugin_task") and hasattr(stash, "find_job")
 
 
+def _pace(box, conn):
+    """Reserve this request's slot in the store and wait for it.
+
+    The Request task that performs the call is a fresh process, so its own
+    in-process clock starts empty; the reservation is what keeps a page read
+    and an import thread at the source's cap together.
+    """
+    wait_ms = pacer.reserve(
+        conn,
+        box_service.source_key(box.get("endpoint")),
+        box_service.requests_per_minute(box),
+    )
+    if wait_ms > 0:
+        time.sleep(wait_ms / 1000.0)
+
+
 def fetch(box, query_text, variables=None, timeout=None, op="graphql",
           page=None, per_page=None):
     """Ask a Request task for one response and wait for it.
@@ -66,35 +82,42 @@ def fetch(box, query_text, variables=None, timeout=None, op="graphql",
     source under one connection.
     """
     router = _router
-    endpoint = str(box.get("endpoint") or "").strip()
-    request_id = uuid.uuid4().hex
-    args = {
-        "mode": "task",
-        "task": TASK_NAME,
-        "request_id": request_id,
-        "endpoint": endpoint,
-        "query": query_text,
-        "variables": json.dumps(variables or {}, ensure_ascii=False),
-        "timeout": int(timeout or box_service.DEFAULT_TIMEOUT),
-        "op": str(op or "graphql"),
-        "caller": request_log.caller(),
-    }
-    if isinstance(page, int):
-        args["page"] = page
-    if isinstance(per_page, int):
-        args["per_page"] = per_page
-
-    job_id = router["stash"].run_plugin_task(
-        TASK_NAME,
-        args,
-        description="stash-box request: {} {}".format(
-            str(op or "graphql"),
-            box_service.host_of(endpoint) or endpoint,
-        ),
-    )
-    conn = db.connect(db.db_path(router["plugin_dir"]))
-    missed = 0
+    conn = db.connect(db.db_path(str(router["plugin_dir"])))
     try:
+        # The pacer row is not user data: losing a reservation to a power cut
+        # only means one request fires early. NORMAL keeps its commit off the
+        # fsync path, and the short busy timeout keeps a page read from
+        # waiting behind a long catalog write.
+        conn.execute("PRAGMA synchronous=NORMAL")
+        conn.execute("PRAGMA busy_timeout=2000")
+        _pace(box, conn)
+        endpoint = str(box.get("endpoint") or "").strip()
+        request_id = uuid.uuid4().hex
+        args = {
+            "mode": "task",
+            "task": TASK_NAME,
+            "request_id": request_id,
+            "endpoint": endpoint,
+            "query": query_text,
+            "variables": json.dumps(variables or {}, ensure_ascii=False),
+            "timeout": int(timeout or box_service.DEFAULT_TIMEOUT),
+            "op": str(op or "graphql"),
+            "caller": request_log.caller(),
+        }
+        if isinstance(page, int):
+            args["page"] = page
+        if isinstance(per_page, int):
+            args["per_page"] = per_page
+
+        job_id = router["stash"].run_plugin_task(
+            TASK_NAME,
+            args,
+            description="stash-box request: {} {}".format(
+                str(op or "graphql"),
+                box_service.host_of(endpoint) or endpoint,
+            ),
+        )
+        missed = 0
         while True:
             answer = task_results.get(conn, request_id)
             if answer is not None:

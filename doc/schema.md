@@ -139,6 +139,18 @@ GraphQL, so the task writes its answer here under the caller's request id; the
 caller polls this row and the job status, reads and deletes it. `data` and
 `error` are JSON. A row no caller collects is pruned after an hour.
 
+### request_pacer (v59) — each source's next allowed request
+
+```sql
+request_pacer(endpoint TEXT PRIMARY KEY, next_at INTEGER)
+```
+
+A routed source request is executed by a fresh task process, whose in-process
+pacer starts empty. The caller reserves the request's slot here before
+submitting the task: `BEGIN IMMEDIATE`, read the endpoint's `next_at`, write
+the moment after this request, commit, sleep. Keyed by the source's base URL
+(see `client.source_key`), so `/graphql` and `/api/graphql` share one cap.
+
 ### stream_state — how much of a source list is stored
 
 ```sql

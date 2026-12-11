@@ -122,6 +122,9 @@ v58 records which indexer manager answered the search a direct push came
 from, so the downloads page can show the same "(Prowlarr)"-style name the
 Whisparr queue gives.
 
+v59 adds `request_pacer`, each source's next allowed request moment, so the
+spacing survives the process boundary a routed request crosses.
+
 The reasoning is in doc/schema.md and doc/architecture.md.
 """
 
@@ -131,7 +134,7 @@ import sqlite3
 
 from ..core.urls import redact_source
 
-SCHEMA_VERSION = 58
+SCHEMA_VERSION = 59
 
 _TABLES = (
     "scenes",
@@ -155,6 +158,7 @@ _TABLES = (
     "performer_links",
     "downloads",
     "request_results",
+    "request_pacer",
     "search_windows",
     "search_window_rows",
 )
@@ -436,6 +440,14 @@ CREATE TABLE IF NOT EXISTS request_results (
 ) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS request_results_at ON request_results(created_at);
+
+-- The next moment a request may go to a source. A routed request is executed
+-- by a fresh task process, so the in-process clock cannot space it. The
+-- caller reserves its slot here first.
+CREATE TABLE IF NOT EXISTS request_pacer (
+  endpoint TEXT PRIMARY KEY,
+  next_at INTEGER NOT NULL DEFAULT 0
+) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS search_windows (
   endpoint TEXT NOT NULL,
@@ -1295,6 +1307,11 @@ def _migrate_v58(conn):
         )
 
 
+def _migrate_v59(conn):
+    """v59 adds the cross-process request pacer."""
+    _create(conn)
+
+
 MIGRATIONS = (
     (20, _migrate_v20),
     (21, _migrate_v21),
@@ -1335,6 +1352,7 @@ MIGRATIONS = (
     (56, _migrate_v56),
     (57, _migrate_v57),
     (58, _migrate_v58),
+    (59, _migrate_v59),
 )
 
 

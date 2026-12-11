@@ -42,19 +42,19 @@ class BoxLimitTest(unittest.TestCase):
 
     def test_zero_and_junk_read_as_the_default(self):
         self.assertEqual(
-            box_service._requests_per_minute({}),
+            box_service.requests_per_minute({}),
             box_service.DEFAULT_MAX_REQUESTS_PER_MINUTE,
         )
         self.assertEqual(
-            box_service._requests_per_minute({"max_requests_per_minute": 0}),
+            box_service.requests_per_minute({"max_requests_per_minute": 0}),
             240,
         )
         self.assertEqual(
-            box_service._requests_per_minute({"max_requests_per_minute": "x"}),
+            box_service.requests_per_minute({"max_requests_per_minute": "x"}),
             240,
         )
         self.assertEqual(
-            box_service._requests_per_minute({"max_requests_per_minute": 120}),
+            box_service.requests_per_minute({"max_requests_per_minute": 120}),
             120,
         )
 

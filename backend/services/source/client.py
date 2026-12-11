@@ -17,6 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from ...store import pacer
 from ...store import requests as request_log
 
 # The performer page's full profile, shared by the page's own single-record
@@ -84,13 +85,18 @@ def host_of(endpoint):
         return ""
 
 
-def _requests_per_minute(box):
+def requests_per_minute(box):
     """The source's request cap: its own value, else Stash's default."""
     try:
         limit = int(box.get("max_requests_per_minute") or 0)
     except (TypeError, ValueError):
         limit = 0
     return limit if limit > 0 else DEFAULT_MAX_REQUESTS_PER_MINUTE
+
+
+def source_key(endpoint):
+    """The identity both pacing clocks share: the source's base URL."""
+    return _base(str(endpoint or "")).lower()
 
 
 def _wait_for_slot(box):
@@ -100,9 +106,8 @@ def _wait_for_slot(box):
     request at a time), so the slot is keyed by the endpoint and the interval
     is that source's minute divided down.
     """
-    endpoint = str(box.get("endpoint") or "").strip()
-    key = endpoint.lower() or endpoint
-    interval = 60.0 / _requests_per_minute(box)
+    key = source_key(box)
+    interval = pacer.gap_ms(requests_per_minute(box)) / 1000.0
     last = _last_request.get(key, 0.0)
     wait = interval - (time.monotonic() - last)
     if wait > 0:

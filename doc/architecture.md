@@ -16,8 +16,9 @@ Four participants, and each has exactly one job:
 | **Browser** | Reads the store and asks for work. **It never talks to a source.** |
 
 Source requests live in `backend/services/source/client.py`, so API keys never
-reach the page, rate limiting is one place, and a 429 is retried once for
-everyone.
+reach the page and a 429 is retried once for everyone. Rate limiting has one
+module's math and two clocks: the in-process one for task reads, and the
+store's `request_pacer` for reads routed through a task.
 
 ## 2. One operation, end to end
 
@@ -188,7 +189,9 @@ A group's walk has no request cap: the `recentDays` window is its bound, and
 6. Execution has one place: a Stash job. There is no second queue.
 7. Success writes no log line; failure and warnings do, with a readable reason.
 8. Every source request is rate limited and 429-retried in one module
-   (`backend/services/source/client.py`).
+   (`backend/services/source/client.py`); routed reads reserve their slot in
+   the store first (`request_pacer`), so the spacing survives the process
+   boundary.
 
 ## 9. Known limits
 

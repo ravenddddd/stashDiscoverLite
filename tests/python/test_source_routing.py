@@ -9,6 +9,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -85,6 +86,22 @@ class SourceRoutingTest(unittest.TestCase):
         self.assertIsNone(
             task_results.get(self.conn, stash.args["request_id"])
         )
+
+    def test_a_routed_request_reserves_its_slot_first(self):
+        stash = FakeStash(self.conn, answer={})
+        source_routing.configure(stash, self.dir, in_task=False)
+
+        with mock.patch.object(
+            source_routing.pacer, "reserve", return_value=0
+        ) as reserve:
+            box_service.query(
+                {"endpoint": ENDPOINT, "max_requests_per_minute": 60},
+                "query{x}",
+            )
+
+        reserve.assert_called_once()
+        self.assertEqual(reserve.call_args.args[1], "https://stashdb.org")
+        self.assertEqual(reserve.call_args.args[2], 60)
 
     def test_a_task_process_does_not_submit_another_task(self):
         stash = FakeStash(self.conn, answer={})
