@@ -83,6 +83,38 @@ describe("the window a paged dataset is read with", () => {
     );
   });
 
+  it("reads an overview module in its view's own order", async () => {
+    pageState.view = "overview";
+    // A list's toolbar left another order behind; the overview has no sort
+    // control of its own, so each module opens in its view's order.
+    pageState.sortKey = "title";
+    pageState.sortDir = "asc";
+
+    await loadDataset("trending", true);
+    expect(getTrendingData).toHaveBeenCalledWith(
+      expect.objectContaining({ sort: "hot", direction: "desc" })
+    );
+
+    await loadDataset("newest", true);
+    expect(getLatestData).toHaveBeenCalledWith(
+      expect.objectContaining({ sort: "date", direction: "desc" })
+    );
+  });
+
+  it("keys an overview module by the order it actually reads", async () => {
+    pageState.view = "overview";
+    await loadDataset("trending", true);
+    const reads = getTrendingData.mock.calls.length;
+
+    // A list's sort does not describe an overview read, so it is not a new
+    // question: nothing is read again.
+    pageState.sortKey = "title";
+    pageState.sortDir = "asc";
+    await loadDataset("trending");
+
+    expect(getTrendingData.mock.calls.length).toBe(reads);
+  });
+
   it("reads page 1 with no offset when the size is unset", async () => {
     await loadDataset("trending", true);
 

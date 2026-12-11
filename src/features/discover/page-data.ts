@@ -38,6 +38,7 @@ import {
 } from "@/features/core/state";
 import type { DatasetOptions } from "@/features/core/data/base";
 import { invalidateLocalMemos } from "@/features/core/data/source";
+import { defaultSortFor, type SortChoice } from "@/config/sort";
 import { overviewDataKeys } from "@/config/overview-layout";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
 import { OVERVIEW_LIMIT } from "@/config/overview-layout";
@@ -130,16 +131,34 @@ function windowFor(key: string): {
 function signatureOf(key: string): string {
   if (!PAGED_DATASETS.has(key)) return "";
   const window = windowFor(key);
+  const sort = effectiveSort(key);
   return JSON.stringify([
     window.offset,
     window.limit,
     pageState.sourceEndpoint,
     pageState.criteria,
     pageState.search,
-    pageState.sortKey,
-    pageState.sortDir,
-    pageState.sortSeed,
+    sort?.key,
+    sort?.dir,
+    sort?.seed,
   ]);
+}
+
+/**
+ * The order a read of `key` uses, and the one its answer is keyed by.
+ *
+ * An overview module is a fixed window with no sort control: it reads in the
+ * order its view opens with, not the one a list's toolbar left behind. The
+ * read and its signature must agree, so both come through here.
+ */
+function effectiveSort(key: string): SortChoice | undefined {
+  if (!PAGED_DATASETS.has(key)) return undefined;
+  if (pageState.view === "overview") return defaultSortFor(key);
+  return {
+    key: pageState.sortKey,
+    dir: pageState.sortDir,
+    seed: pageState.sortSeed,
+  };
 }
 
 /** Datasets whose stored rows can be the first paint. */
@@ -184,6 +203,7 @@ function readOptions(
 ): DatasetOptions {
   const window = windowFor(key);
   const limit = window.limit;
+  const sort = effectiveSort(key);
   return {
     force: options.force === true,
     quick: options.quick === true,
@@ -193,9 +213,9 @@ function readOptions(
     offset: limit === undefined ? undefined : Math.max(0, (page - 1) * limit),
     limit,
     // Every paged list is ordered by the store, in the page's sort.
-    sort: PAGED_DATASETS.has(key) ? pageState.sortKey : undefined,
-    direction: PAGED_DATASETS.has(key) ? pageState.sortDir : undefined,
-    seed: PAGED_DATASETS.has(key) ? pageState.sortSeed : undefined,
+    sort: sort?.key,
+    direction: sort?.dir,
+    seed: sort?.seed,
     q: pageState.search || undefined,
   };
 }
