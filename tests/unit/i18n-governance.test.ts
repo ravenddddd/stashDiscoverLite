@@ -6,7 +6,9 @@ import enCatalog from "../../src/messages/en-GB.jsonc";
 /**
  * The rule the catalogs exist for: moved modules ask for keys, they never
  * carry text. `src/main.ts` is the last file that still carries its own
- * English, and is excluded from the missing-key check until it moves.
+ * English, and is excluded from the missing-key check until it moves. The
+ * scan covers components (`.tsx`) as well as modules: a key a component
+ * asks for and no catalog carries would otherwise render as the bare key.
  */
 
 const SRC = path.join(process.cwd(), "src");
@@ -17,7 +19,12 @@ function sourceFiles(dir: string): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) out.push(...sourceFiles(full));
-    else if (entry.name.endsWith(".ts") && !EXCLUDED.has(full)) out.push(full);
+    else if (
+      (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) &&
+      !EXCLUDED.has(full)
+    ) {
+      out.push(full);
+    }
   }
   return out;
 }
