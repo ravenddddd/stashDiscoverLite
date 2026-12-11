@@ -118,6 +118,7 @@ PARAMS = {
     "common.errorResponse": ("product", "description"),
     # A missing setting: a bare URL, or a named service's URL.
     "common.missingConfig": ("product",),
+    "common.schemaTooNew": ("version", "supported"),
     "common.titled": ("host", "title"),
     "common.reachable": ("host",),
 }

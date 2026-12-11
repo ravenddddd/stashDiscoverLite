@@ -800,6 +800,7 @@
   "server.common.missingConfig": "缺少 {product} 的 URL 或凭证",
   "server.common.reachable": "{host} 连接成功",
   "server.common.ready": "{product} {version}（{host}）",
+  "server.common.schemaTooNew": "插件数据库来自更新版本的插件（v{version}），本版本最高支持 v{supported}，请更新插件",
   "server.common.titled": "{title}（{host}）",
   "server.common.unreachable": "无法连接到 {host}",
   // The downloader setting as a whole: off, not configured, unknown type.

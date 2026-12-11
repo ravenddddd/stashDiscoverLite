@@ -800,6 +800,7 @@
   "server.common.missingConfig": "缺少 {product} 的 URL 或憑證",
   "server.common.reachable": "{host} 連線成功",
   "server.common.ready": "{product} {version}（{host}）",
+  "server.common.schemaTooNew": "外掛資料庫來自更新版本的外掛（v{version}），本版本最高支援 v{supported}，請更新外掛",
   "server.common.titled": "{title}（{host}）",
   "server.common.unreachable": "無法連線到 {host}",
   // The downloader setting as a whole: off, not configured, unknown type.

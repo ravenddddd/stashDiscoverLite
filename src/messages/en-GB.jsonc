@@ -805,6 +805,7 @@
   "server.common.missingConfig": "{product} URL or credentials are missing",
   "server.common.reachable": "{host} reachable",
   "server.common.ready": "{product} {version} ({host})",
+  "server.common.schemaTooNew": "The plugin database is from a newer plugin (v{version}); this build supports up to v{supported}. Update the plugin",
   "server.common.titled": "{title} ({host})",
   "server.common.unreachable": "Cannot reach {host}",
   // The downloader setting as a whole: off, not configured, unknown type.

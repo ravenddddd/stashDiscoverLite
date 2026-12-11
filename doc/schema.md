@@ -34,8 +34,11 @@ Policy after 1.0.0:
   forward and is never dropped.
 
 A development database is moved onto the baseline by the release's one-off
-reset script, which stamps `user_version = 1` without touching the data; a
-file at any other version has no supported shape and is rebuilt from the DDL.
+reset script, which stamps `user_version = 1` without touching the data. A
+fresh file is built from the DDL. A file at a **newer** version is refused
+(`common.schemaTooNew`, telling the reader to update the plugin) rather than
+rebuilt: rebuilding would drop decisions when an older plugin opens a newer
+database. That mirrors Stash's own `MismatchedSchemaVersionError`.
 
 ### scenes — one row per (source, box scene)
 

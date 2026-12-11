@@ -185,29 +185,6 @@ class StoreTest(unittest.TestCase):
         for name in ("scene_urls", "sync_jobs", "rank_snapshots", "prefs"):
             self.assertNotIn(name, tables)
 
-    def test_a_legacy_database_loses_its_old_tables(self):
-        path = db.db_path(self.dir)
-        conn = sqlite3.connect(path)
-        conn.execute("CREATE TABLE sync_jobs(id INTEGER PRIMARY KEY)")
-        conn.execute("CREATE TABLE scene_urls(url_key TEXT)")
-        conn.execute("PRAGMA user_version = 19")
-        conn.commit()
-        conn.close()
-        self.run_op("decisions.list")
-        conn = self.connect()
-        try:
-            tables = {
-                row[0]
-                for row in conn.execute(
-                    "SELECT name FROM sqlite_master WHERE type='table'"
-                )
-            }
-        finally:
-            conn.close()
-        self.assertNotIn("sync_jobs", tables)
-        self.assertNotIn("scene_urls", tables)
-        self.assertIn("scenes", tables)
-
     def test_a_partial_schema_at_the_current_version_is_repaired(self):
         # A racing upgrade (or a killed process) can leave user_version at the
         # current version with tables missing; every read would then fail

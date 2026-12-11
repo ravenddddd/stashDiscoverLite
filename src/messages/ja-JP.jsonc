@@ -800,6 +800,7 @@
   "server.common.missingConfig": "{product} の URL または認証情報がありません",
   "server.common.reachable": "{host} に接続できました",
   "server.common.ready": "{product} {version}（{host}）",
+  "server.common.schemaTooNew": "プラグインのデータベースは新しいバージョンのプラグインのものです（v{version}）。本バージョンは v{supported} まで対応します。プラグインを更新してください",
   "server.common.titled": "{title}（{host}）",
   "server.common.unreachable": "{host} に接続できません",
   // The downloader setting as a whole: off, not configured, unknown type.

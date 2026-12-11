@@ -7,15 +7,13 @@ the filter is an index lookup.
 `SCHEMA_VERSION` is 1 as of the public release: the target DDL below is the
 whole schema, not a history of it. A development database is moved onto this
 baseline by a one-off reset script that stamps `user_version = 1` without
-touching its data; a file at any other version has no supported shape and is
-rebuilt from the DDL. The policy for later releases is in doc/schema.md.
+touching its data. A file at a newer version is refused (the plugin is older
+than its database); a fresh file is built from the DDL. The policy for later
+releases is in doc/schema.md.
 """
 
-import json
-import os
-import sqlite3
 
-from ..core.urls import redact_source
+from ..core.errors import PluginError
 
 SCHEMA_VERSION = 1
 
@@ -468,6 +466,16 @@ def ensure_schema(conn):
         if version == SCHEMA_VERSION and _complete(conn):
             conn.commit()
             return version
+        if version not in (0, SCHEMA_VERSION):
+            # A file this build does not know is not ours to rebuild: a
+            # downgrade after a future schema bump would silently drop the
+            # reader's decisions. Stash's own database refuses the same way.
+            raise PluginError(
+                "common.schemaTooNew",
+                version=version,
+                supported=SCHEMA_VERSION,
+            )
+        # A fresh file, or one left half-created at the current version.
         _drop_tables(conn)
         _create(conn)
         conn.execute("PRAGMA user_version = {}".format(SCHEMA_VERSION))
