@@ -127,6 +127,7 @@ beforeEach(() => {
   setSceneActionHandlers({
     search: vi.fn(),
     refresh: vi.fn(),
+    refetchShots: vi.fn(),
     ignore,
     want,
     wanted: () => false,
@@ -190,10 +191,12 @@ describe("the dialog frame", () => {
       useCarousel.getState().setShots("none", { reason: "nosource", rule: "" });
     });
     expect(document.querySelector(".sdl-carousel-shots-loading")).toBeNull();
-    const badge = document.querySelector(".sdl-carousel-noshots");
-    expect(badge?.textContent).toBe("No screenshots");
+    const button = document.querySelector(".sdl-carousel-noshots-action");
+    expect(button?.querySelector(".sdl-carousel-noshots")?.textContent).toBe(
+      "No screenshots"
+    );
     // Test DOM has no matchMedia, so Tip falls back to the title attribute.
-    expect(badge?.getAttribute("title")).toBe(
+    expect(button?.getAttribute("title")).toBe(
       "No screenshot rule matches this scene's links"
     );
   });

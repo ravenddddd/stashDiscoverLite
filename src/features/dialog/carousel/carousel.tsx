@@ -21,6 +21,7 @@ import {
 import { React } from "@/ui/react";
 import { useLocale } from "@/ui/hooks/use-locale";
 import { Tip } from "@/ui/tip";
+import { sceneActionHandlers } from "../actions/handlers";
 import { isTrailerSlide } from "./media";
 import { type CarouselTrailer, useCarousel } from "./state";
 import { TrailerSlide } from "./trailer";
@@ -89,6 +90,25 @@ export function SceneCarousel(): unknown {
   const index = useCarousel((state) => state.index);
   const shots = useCarousel((state) => state.shots);
   const noShots = useCarousel((state) => state.noShots);
+  // The corner badge re-fetches on click; its tip only says why it is empty.
+  const tip = noShots
+    ? t(`sdl.dialog.carousel.noShots.${noShots.reason}`, {
+        rule: noShots.rule,
+      })
+    : "";
+  const noShotsButton = (
+    <button
+      type="button"
+      className="sdl-carousel-noshots-action"
+      onClick={() => {
+        void sceneActionHandlers()?.refetchShots();
+      }}
+    >
+      <Badge variant="secondary" className="sdl-carousel-noshots">
+        {t("sdl.dialog.carousel.noShots")}
+      </Badge>
+    </button>
+  );
   const trailer = useCarousel((state) => state.trailer);
   const select = useCarousel((state) => state.select);
   const total = images.length;
@@ -163,21 +183,7 @@ export function SceneCarousel(): unknown {
           {t("sdl.dialog.carousel.fetchingShots")}
         </Badge>
       ) : shots === "none" ? (
-        noShots ? (
-          <Tip
-            label={t(`sdl.dialog.carousel.noShots.${noShots.reason}`, {
-              rule: noShots.rule,
-            })}
-          >
-            <Badge variant="secondary" className="sdl-carousel-noshots">
-              {t("sdl.dialog.carousel.noShots")}
-            </Badge>
-          </Tip>
-        ) : (
-          <Badge variant="secondary" className="sdl-carousel-noshots">
-            {t("sdl.dialog.carousel.noShots")}
-          </Badge>
-        )
+        <Tip label={tip}>{noShotsButton}</Tip>
       ) : null}
     </div>
   );

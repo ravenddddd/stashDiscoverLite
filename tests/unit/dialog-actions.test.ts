@@ -91,6 +91,7 @@ beforeEach(() => {
     wanted,
     ignored: isIgnored,
     refresh,
+    refetchShots: vi.fn(),
   });
   settingsState.value = {
     indexerEnabled: true,

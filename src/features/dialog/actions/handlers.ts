@@ -24,6 +24,8 @@ export interface SceneActionHandlers {
   ignored(): boolean;
   /** Re-reads the scene from the box and updates the catalog and the dialog. */
   refresh(): Promise<void> | void;
+  /** Re-fetches the album only, bypassing its TTL (the corner badge). */
+  refetchShots(): Promise<void> | void;
 }
 
 let handlers: SceneActionHandlers | null = null;

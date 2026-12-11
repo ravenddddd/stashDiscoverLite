@@ -161,18 +161,43 @@
   height: 20px;
 }
 
-/* Corner annotation when the backend found no r18 gallery; a native badge,
-   above the indicator strip (z-index 15). */
-.sdl-carousel .sdl-carousel-noshots {
+/* The corner annotation and its button share one geometry; the loading label
+   and the refetch button sit in the same place above the indicator strip. */
+.sdl-carousel .sdl-carousel-noshots,
+.sdl-carousel .sdl-carousel-noshots-action {
   position: absolute;
   right: 12px;
   bottom: 12px;
   z-index: 16;
   opacity: 0.9;
-  /* The badge itself carries the Tip; the image around it still drags. */
-  pointer-events: auto;
-  font-size: 1.2rem;
   line-height: 1.2;
+}
+
+.sdl-carousel .sdl-carousel-noshots {
+  pointer-events: none;
+  font-size: 1.2rem;
+}
+
+/* The empty-gallery label doubles as a button: a click re-fetches the album.
+   The button owns the corner; the badge inside it is the label. */
+.sdl-carousel .sdl-carousel-noshots-action {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+.sdl-carousel .sdl-carousel-noshots-action .sdl-carousel-noshots {
+  position: static;
+  pointer-events: auto;
+}
+
+.sdl-carousel .sdl-carousel-noshots-action:hover .badge {
+  filter: brightness(1.15);
+}
+
+.sdl-carousel .sdl-carousel-noshots-action:focus-visible {
+  outline: 2px solid var(--sdl-muted);
+  outline-offset: 2px;
 }
 
 /* The same corner while the shots URL is being fetched: a spinner and the

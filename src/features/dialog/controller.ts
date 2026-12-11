@@ -108,6 +108,30 @@ function currentItem(): DialogItem | null {
   return (dialogState.item as DialogItem | null) ?? null;
 }
 
+/** The dialog's current scene and the guard its async work paints behind. */
+interface SceneTarget {
+  item: DialogItem;
+  endpoint: string;
+  sceneId: string;
+  stillCurrent(): boolean;
+}
+
+function sceneTarget(): SceneTarget | null {
+  const item = currentItem();
+  const endpoint = String(item?.endpoint ?? "");
+  const sceneId = item?.scene?.id;
+  if (!item || !endpoint || sceneId === undefined || sceneId === null) {
+    return null;
+  }
+  const mySeq = dialogSeq;
+  return {
+    item,
+    endpoint,
+    sceneId: String(sceneId),
+    stillCurrent: () => mySeq === dialogSeq && dialogState.item === item,
+  };
+}
+
 /** The decision kind the dialog's scene carries now, or null. */
 function currentDecisionKind(): DecisionKind | null {
   const item = currentItem();
@@ -375,6 +399,40 @@ function noShotsOf(result: SceneShots): CarouselNoShots | null {
   return { reason, rule: result.rule ?? "" };
 }
 
+/**
+ * Applies one shots answer: the trailer slide, the album and the corner.
+ * The caller has already checked its generation; this repaints the album.
+ */
+function settleAlbum(
+  item: DialogItem,
+  sceneId: string,
+  shots: SceneShots | null | undefined
+): void {
+  if (shots?.status) item.shotsStatus = shots.status;
+  const urls = shots?.urls ?? [];
+  const trailer = shots?.trailer_local || shots?.trailer || "";
+  if (trailer) {
+    // The trailer is a slide between the cover and the shots; its file is
+    // fetched only when the reader presses play.
+    useCarousel.getState().setTrailer({
+      external: String(shots?.trailer ?? ""),
+      local: String(shots?.trailer_local ?? ""),
+      endpoint: String(item.endpoint ?? ""),
+      sceneId,
+    });
+  }
+  extra = dedupeUrls((trailer ? [trailer] : []).concat(urls));
+  if (shots?.status === "off") useCarousel.getState().setTrailer(null);
+  const reason = shots && !urls.length ? noShotsOf(shots) : null;
+  useCarousel
+    .getState()
+    .setShots(
+      shots?.status === "off" ? "off" : urls.length ? "found" : "none",
+      shots?.status === "off" ? null : reason
+    );
+  recomputeImages();
+}
+
 function probeGallery(item: DialogItem): void {
   if (galleryDone) return;
   galleryDone = true;
@@ -396,43 +454,12 @@ function probeGallery(item: DialogItem): void {
   sceneShots(String(item.endpoint), String(sceneId))
     .then(async (result) => {
       if (mySeq !== gallerySeq) return;
-      // Remember the verdict on the item: the next open of the same scene
-      // starts with the right badge instead of waiting again.
-      if (result?.status) item.shotsStatus = result.status;
       if (result?.status === "error") {
         toastShotsFailed(result.error);
       }
-      if (result?.status === "off") {
-        // The master switch: no slides, no trailer, no badge.
-        useCarousel.getState().setShots("off");
-        flush();
-        return;
-      }
-      const urls = result?.urls ?? [];
-      await probeShots(result?.route, urls);
+      await probeShots(result?.route, result?.urls ?? []);
       if (mySeq !== gallerySeq) return;
-      const trailer = result?.trailer_local || result?.trailer || "";
-      if (trailer) {
-        // The trailer is a slide between the cover and the shots; its file is
-        // fetched only when the reader presses play.
-        useCarousel.getState().setTrailer({
-          external: String(result?.trailer ?? ""),
-          local: String(result?.trailer_local ?? ""),
-          endpoint: String(item.endpoint ?? ""),
-          sceneId: String(sceneId),
-        });
-      }
-      const slides = (trailer ? [trailer] : []).concat(urls);
-      if (slides.length) {
-        extra = dedupeUrls(extra.concat(slides));
-        useCarousel.getState().setShots("found");
-      } else {
-        // "none", "nosource", or a failed/missing answer: no gallery. Settle
-        // the corner instead of leaving the fetching label up forever; its
-        // tooltip carries the cause the backend decided.
-        useCarousel.getState().setShots("none", noShotsOf(result));
-      }
-      flush();
+      settleAlbum(item, String(sceneId), result);
     })
     .catch((error: unknown) => {
       if (mySeq !== gallerySeq) return;
@@ -453,18 +480,11 @@ function probeGallery(item: DialogItem): void {
  * first open uses, so this is the open path without the frame work.
  */
 async function refreshCurrentScene(): Promise<void> {
-  const item = currentItem();
-  const endpoint = String(item?.endpoint ?? "");
-  const sceneId = item?.scene?.id;
-  // Nothing to re-read: an item that names no source or scene id has no box
-  // to ask. The button stays harmless rather than explaining a corner case.
-  if (!item || !endpoint || sceneId === undefined || sceneId === null) return;
-  // The refresh is several round trips. If the reader steps to another scene
-  // (or closes the dialog) while it runs, the answer describes a scene that is
-  // no longer on screen and must not paint it.
-  const mySeq = dialogSeq;
-  const stillCurrent = (): boolean =>
-    mySeq === dialogSeq && dialogState.item === item;
+  // A scene with no source or scene id has no box to ask; the button stays
+  // harmless rather than explaining a corner case.
+  const target = sceneTarget();
+  if (!target) return;
+  const { item, endpoint, sceneId, stillCurrent } = target;
 
   try {
     const boxes = await getStashBoxes();
@@ -526,32 +546,10 @@ async function refreshCurrentScene(): Promise<void> {
     const shotSeq = ++gallerySeq;
     try {
       const shots = await sceneShots(box.endpoint, String(sceneId), true);
-      const urls = shots?.urls ?? [];
-      await probeShots(shots?.route, urls);
-      if (shotSeq === gallerySeq && stillCurrent()) {
-        if (shots?.status) item.shotsStatus = shots.status;
-        const trailer = shots?.trailer_local || shots?.trailer || "";
-        if (trailer) {
-          useCarousel.getState().setTrailer({
-            external: String(shots?.trailer ?? ""),
-            local: String(shots?.trailer_local ?? ""),
-            endpoint: String(item.endpoint ?? ""),
-            sceneId: String(sceneId),
-          });
-        }
-        extra = dedupeUrls((trailer ? [trailer] : []).concat(urls));
-        if (shots?.status === "off") {
-          useCarousel.getState().setTrailer(null);
-        }
-        const reason = shots && !urls.length ? noShotsOf(shots) : null;
-        useCarousel
-          .getState()
-          .setShots(
-            shots?.status === "off" ? "off" : urls.length ? "found" : "none",
-            shots?.status === "off" ? null : reason
-          );
-        recomputeImages();
-      }
+      if (shotSeq !== gallerySeq || !stillCurrent()) return;
+      await probeShots(shots?.route, shots?.urls ?? []);
+      if (shotSeq !== gallerySeq || !stillCurrent()) return;
+      settleAlbum(item, String(sceneId), shots);
     } catch (error) {
       console.warn(
         "[SDL] refresh shots failed:",
@@ -569,6 +567,39 @@ async function refreshCurrentScene(): Promise<void> {
       }),
       { variant: "danger" }
     );
+  }
+}
+
+/**
+ * Re-fetches only the album, bypassing the shots TTL: the no-shots badge's
+ * click. The scene itself is not re-read; a found gallery replaces the empty
+ * slide list, and a still-empty one keeps its reason.
+ */
+async function refetchShots(): Promise<void> {
+  const target = sceneTarget();
+  if (!target) return;
+  // The reader is asking now: the open-time probe must not start later or
+  // repaint a cached verdict under this request.
+  galleryDone = true;
+  const shotSeq = ++gallerySeq;
+  const keep = useCarousel.getState().noShots;
+  // The corner shows its fetching label while the request runs.
+  useCarousel.getState().setShots("unknown");
+  try {
+    const shots = await sceneShots(target.endpoint, target.sceneId, true);
+    if (shotSeq !== gallerySeq || !target.stillCurrent()) return;
+    await probeShots(shots?.route, shots?.urls ?? []);
+    if (shotSeq !== gallerySeq || !target.stillCurrent()) return;
+    settleAlbum(target.item, target.sceneId, shots);
+  } catch (error) {
+    if (shotSeq !== gallerySeq || !target.stillCurrent()) return;
+    console.warn(
+      "[SDL] refetch shots failed:",
+      (error as Error | null)?.message ?? error
+    );
+    toastShotsFailed(pluginErrorMessage(error));
+    // The failure is not a new verdict: put the corner back as it was.
+    useCarousel.getState().setShots("none", keep);
   }
 }
 
@@ -598,5 +629,6 @@ export function installDialogController(next: DialogActions): void {
     wanted: () => currentDecisionKind() === "wanted",
     ignored: () => currentDecisionKind() === "ignored",
     refresh: refreshCurrentScene,
+    refetchShots,
   });
 }
