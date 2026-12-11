@@ -1,0 +1,85 @@
+# mgstage.com: the product page carries the stills and the sample player id.
+#
+# The URL shape and the `adc` age cookie follow Stash's CommunityScrapers
+# rule (AGPL-3.0):
+# https://github.com/stashapp/CommunityScrapers/blob/master/scrapers/mgstage.yml
+# This rule is media-only and was written for this engine; it does not copy
+# that scraper's metadata extractors.
+id: mgstage
+name: MGStage
+order: 50
+
+match:
+  - 'mgstage\.com/product/(?:product_detail/)?(?P<code>[A-Za-z0-9][A-Za-z0-9-]*)'
+
+session:
+  headers:
+    User-Agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36'
+  cookies:
+    # The age gate: the product page answers without it only with a warning.
+    - url: 'https://www.mgstage.com/'
+      domain: '.mgstage.com'
+      path: '/'
+      name: 'adc'
+      value: '1'
+
+probe:
+  # The same page request the media uses; fetched once per run.
+  backend:
+    request: page
+  frontend:
+    media:
+      - shots
+    # A public still from the product page's pattern, declared so the check
+    # works before anything has been scraped.
+    url: 'https://image.mgstage.com/images/kurofune/326fct/232/cap_e_0_326fct-232.jpg'
+
+requests:
+  page:
+    url: '{url}'
+    session: true
+
+shots:
+  from: page
+  extract:
+    # `cap_e_<n>_<code>.jpg`, ten of them; the enlarge link (`pb_e_`) is the
+    # same first still at a larger size and adds nothing.
+    html_regex: 'https://image\.mgstage\.com/images/[^" <>]+/cap_e_\d+_[^" <>]+\.jpg'
+  post:
+    unique: true
+    limit: 30
+  hosts:
+    - mgstage.com
+  cache: auto
+
+trailer:
+  steps:
+    # The product page's own sample player id (the share link names it).
+    - request: page
+      extract:
+        html_regex: 'pid=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})&type=ppv&sample=true'
+      as: pid
+    # The player asks this endpoint for the stream; its `url` is an .ism
+    # request that the player rewrites to the mp4 beside it.
+    - request:
+        url: 'https://www.mgstage.com/sampleplayer/sampleRespons.php?pid={pid}'
+        headers:
+          Referer: 'https://www.mgstage.com/sampleplayer/sampleplayer.php?pid={pid}'
+        ajax: true
+        session: true
+      extract:
+        json: 'url'
+      post:
+        replace:
+          # The player's own two rewrites.
+          - regex: '^http://dl'
+            with: 'http://chdl'
+          - regex: '\.ism/request.*$'
+            with: '.mp4'
+  # Stash's page CSP keeps media to 'blob:'/'self', so the backend always
+  # downloads the preview.
+  hosts:
+    - mgstage.com
+  headers:
+    User-Agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36'
+    Referer: 'https://www.mgstage.com/'

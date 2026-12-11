@@ -232,6 +232,69 @@ ONEPONDO = {
 }
 
 
+MGSTAGE = {
+    "id": "mgstage",
+    "name": "MGStage",
+    "order": 50,
+    "match": [
+        r"mgstage\.test/product/(?:product_detail/)?"
+        r"(?P<code>[A-Za-z0-9][A-Za-z0-9-]*)"
+    ],
+    "requests": {"page": {"url": "{url}", "session": True}},
+    "probe": {"backend": {"request": "page"}},
+    "shots": {
+        "from": "page",
+        "extract": {
+            "html_regex": (
+                r'https://image\.mgstage\.test/images/[^" <>]+/'
+                r"cap_e_\d+_[^\" <>]+\.jpg"
+            )
+        },
+        "post": {"unique": True, "limit": 30},
+        "hosts": ["mgstage.test"],
+        "cache": "auto",
+    },
+    "trailer": {
+        "steps": [
+            {
+                "request": "page",
+                "extract": {
+                    "html_regex": (
+                        r"pid=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}"
+                        r"-[0-9a-f]{4}-[0-9a-f]{12})&type=ppv&sample=true"
+                    )
+                },
+                "as": "pid",
+            },
+            {
+                "request": {
+                    "url": (
+                        "https://www.mgstage.test/sampleRespons.php"
+                        "?pid={pid}"
+                    ),
+                    "headers": {
+                        "Referer": (
+                            "https://www.mgstage.test/sampleplayer.php"
+                            "?pid={pid}"
+                        )
+                    },
+                    "ajax": True,
+                    "session": True,
+                },
+                "extract": {"json": "url"},
+                "post": {
+                    "replace": [
+                        {"regex": r"^http://dl", "with": "http://chdl"},
+                        {"regex": r"\.ism/request.*$", "with": ".mp4"},
+                    ]
+                },
+            },
+        ],
+        "hosts": ["mgstage.test"],
+    },
+}
+
+
 class ScraperTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -349,6 +412,66 @@ class ScraperTest(unittest.TestCase):
         self.assertTrue(matched)
         # The probe and both media reads share one request.
         self.assertEqual(request.call_count, 1)
+
+    def test_mgstage_reads_the_gallery_and_rewrites_the_sample(self):
+        self.install(MGSTAGE)
+        page = (
+            '<img src="https://image.mgstage.test/images/kurofune/326fct/'
+            '232/cap_e_0_326fct-232.jpg">'
+            '<img src="https://image.mgstage.test/images/kurofune/326fct/'
+            '232/cap_e_1_326fct-232.jpg">'
+            '<a href="/affiliate_exp/x.php?sku=326FCT-232&pid='
+            "71eb78d3-5434-4103-a657-9a9e2a01bf0d&type=ppv&sample=true\">"
+            "share</a>"
+        )
+        sample = json.dumps(
+            {
+                "url": (
+                    "https://sample.mgstage.test/sample/kurofune/326fct/232/"
+                    "326fct-232_1.ism/request?uid=1&amp;pid=71eb78d3"
+                )
+            }
+        )
+
+        def router(url, **_kwargs):
+            if "sampleRespons.php" in url:
+                return 200, sample, {}
+            return 200, page, {}
+
+        with mock.patch.object(
+            scrapers.net, "request", side_effect=router
+        ) as request:
+            shots, trailer, cache, source, matched = scrapers.find(
+                self.dir,
+                [
+                    {
+                        "url": (
+                            "https://www.mgstage.test/product/"
+                            "product_detail/326FCT-232/"
+                        )
+                    }
+                ],
+            )
+
+        self.assertEqual(
+            shots,
+            [
+                "https://image.mgstage.test/images/kurofune/326fct/"
+                "232/cap_e_0_326fct-232.jpg",
+                "https://image.mgstage.test/images/kurofune/326fct/"
+                "232/cap_e_1_326fct-232.jpg",
+            ],
+        )
+        self.assertEqual(
+            trailer,
+            "https://sample.mgstage.test/sample/kurofune/326fct/232/"
+            "326fct-232_1.mp4",
+        )
+        self.assertEqual(cache, "auto")
+        self.assertEqual(source, "mgstage")
+        self.assertTrue(matched)
+        # The probe, the shots and the first trailer step share the page.
+        self.assertEqual(request.call_count, 2)
 
     def test_the_data18_fallback_rebuilds_the_mp4(self):
         ctx = {
