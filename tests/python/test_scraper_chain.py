@@ -16,7 +16,6 @@ RULES = [
         "order": 10,
         "probe": {
             "frontend": {
-                "media": ["shots"],
                 "url": "https://pics.dmm.co.jp/digital/video/x/xjp-1.jpg",
             }
         },

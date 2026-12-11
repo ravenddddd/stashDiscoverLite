@@ -16,20 +16,13 @@ session:
     Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
     Accept-Language: 'en-US,en;q=0.9'
   cookies:
-    - url: 'https://www.data18.com'
-      domain: '.data18.com'
-      path: '/'
+    - domain: '.data18.com'
       name: 'data_user_captcha'
       value: '1'
 
 probe:
   backend:
     request: photos
-  # `shots.cache: always` localizes the gallery anyway — the image CDN wants a
-  # Referer the browser cannot send — so there is no browser check here.
-  frontend:
-    media:
-      - shots
 
 requests:
   photos:
@@ -66,22 +59,21 @@ shots:
   cache: always
 
 trailer:
-  steps:
-    # The player the page opens on a trailer click. The media frame the page
-    # loads first does not always carry the preload URL (some readers get a
-    # variant without it), while this endpoint answers the same mp4 for every
-    # scene: one request, and its sentence is the URL.
-    - request:
-        url: >-
-          https://www.data18.com/sys/user.php?player=1&trailer=1&id={scene}&s={site}&big=1&screen=1280
-        headers:
-          Referer: '{url}'
-        ajax: true
-        session: true
-      extract:
-        # The player's own `<source>`: up to the `.mp4` so a start-time
-        # fragment (`#t=3.0`) is not part of the URL.
-        html_regex: '<source src="([^"]+\.mp4)'
+  # The player the page opens on a trailer click. The media frame the page
+  # loads first does not always carry the preload URL (some readers get a
+  # variant without it), while this endpoint answers the same mp4 for every
+  # scene: one request, and its sentence is the URL.
+  request:
+    url: >-
+      https://www.data18.com/sys/user.php?player=1&trailer=1&id={scene}&s={site}&big=1&screen=1280
+    headers:
+      Referer: '{url}'
+    ajax: true
+    session: true
+  extract:
+    # The player's own `<source>`: up to the `.mp4` so a start-time fragment
+    # (`#t=3.0`) is not part of the URL.
+    html_regex: '<source src="([^"]+\.mp4)'
   # A scene whose page no longer offers a player: the gallery link and the
   # stills carry the shard, so the mp4 path is deterministic; a HEAD confirms
   # it.
@@ -101,7 +93,6 @@ trailer:
     headers:
       User-Agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36'
       Referer: 'https://www.data18.com/'
-    method: HEAD
   # The backend always downloads the preview: Stash's page cannot play an
   # external video, and this CDN wants a Referer a <video> cannot send.
   hosts:

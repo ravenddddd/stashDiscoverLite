@@ -17,9 +17,7 @@ session:
     User-Agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36'
   cookies:
     # The age gate: the product page answers without it only with a warning.
-    - url: 'https://www.mgstage.com/'
-      domain: '.mgstage.com'
-      path: '/'
+    - domain: '.mgstage.com'
       name: 'adc'
       value: '1'
 
@@ -28,8 +26,6 @@ probe:
   backend:
     request: page
   frontend:
-    media:
-      - shots
     # A public still from the product page's pattern, declared so the check
     # works before anything has been scraped.
     url: 'https://image.mgstage.com/images/kurofune/326fct/232/cap_e_0_326fct-232.jpg'
@@ -50,12 +46,11 @@ shots:
     limit: 30
   hosts:
     - mgstage.com
-  cache: auto
 
 trailer:
   steps:
     # The product page's own sample player id (the share link names it).
-    - request: page
+    - from: page
       extract:
         html_regex: 'pid=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})&type=ppv&sample=true'
       as: pid

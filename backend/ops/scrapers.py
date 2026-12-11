@@ -10,9 +10,9 @@ has hosts only, because the backend always downloads it.
 
 import concurrent.futures
 import json
-import urllib.parse
 
 from ..adapters import net
+from ..core import urls
 from ..services import scrapers
 
 CHECK_TIMEOUT_S = 6
@@ -27,14 +27,7 @@ CHECK_UA = (
 )
 
 
-def _host(url):
-    try:
-        return (urllib.parse.urlsplit(str(url or "")).hostname or "").lower()
-    except ValueError:
-        return ""
-
-
-def _samples(conn, limit=2000):
+def _samples(conn, limit=2000, wanted=None):
     """One stored media URL per host, shots first.
 
     A bare host root is not always an endpoint (`pics.dmm.co.jp/` and
@@ -45,15 +38,34 @@ def _samples(conn, limit=2000):
     The pools hold the upstream URL of every file the plugin downloaded, and
     they outlive a scene row (a rebuilt catalog drops one without touching a
     stored file), so they answer first; the scene rows are the fallback.
+
+    `wanted` narrows the scan to the hosts about to be probed, and stops it
+    once each has a URL — a single-host re-test reads no further.
     """
     seen = {"shots": {}, "trailer": {}}
+    missing = {str(host or "").strip().lower() for host in wanted or ()}
+
+    def covers(host):
+        """Whether this host answers for a wanted suffix (or none is wanted)."""
+        if not missing:
+            return True
+        return any(
+            host == item or host.endswith("." + item) for item in missing
+        )
 
     def add(media, url):
         if not isinstance(url, str) or not url.startswith("http"):
             return
-        host = _host(url)
-        if host and host not in seen[media]:
-            seen[media][host] = url
+        host = urls.host_of(url)
+        if not host or not covers(host):
+            return
+        if host in seen[media]:
+            return
+        seen[media][host] = url
+        if missing:
+            for item in list(missing):
+                if host == item or host.endswith("." + item):
+                    missing.discard(item)
 
     for media, table in (("shots", "shot_files"), ("trailer", "trailer_files")):
         for (url,) in conn.execute(
@@ -63,6 +75,10 @@ def _samples(conn, limit=2000):
             (limit,),
         ).fetchall():
             add(media, url)
+            if wanted and not missing:
+                break
+        if wanted and not missing:
+            break
 
     rows = conn.execute(
         "SELECT shots_json, trailer_url FROM scenes"
@@ -70,6 +86,8 @@ def _samples(conn, limit=2000):
         (limit,),
     ).fetchall()
     for shots_json, trailer_url in rows:
+        if wanted and not missing:
+            break
         try:
             shots = json.loads(shots_json or "[]")
         except ValueError:
@@ -177,7 +195,6 @@ def check_rules(conn, payload, plugin_dir=None, stash=None):
     for; a caller that omits it (the settings button) checks every declared
     host.
     """
-    samples = _samples(conn)
     hosts = []
     declared = {}
     for rule in scrapers.load_rules(plugin_dir or "", include_disabled=True):
@@ -198,6 +215,8 @@ def check_rules(conn, payload, plugin_dir=None, stash=None):
         hosts = [host for host in hosts if host in requested]
     if not hosts:
         return {"hosts": {}}
+    # The samples are only needed for the hosts actually probed.
+    samples = _samples(conn, wanted=hosts)
     targets = [(host, _probe_url(host, samples, declared)) for host in hosts]
     # A blocked host costs the timeout; four at a time keeps the page waiting
     # for one round instead of one per host.

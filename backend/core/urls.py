@@ -14,6 +14,14 @@ import urllib.parse
 _SECRET_PARAMS = frozenset({"apikey", "jackett_apikey", "api_key"})
 
 
+def host_of(value):
+    """The lower-cased hostname of a URL, or "" when it cannot be read."""
+    try:
+        return (urllib.parse.urlsplit(str(value or "")).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
 def asset_path(value):
     """A Stash asset URL as the path the page loads it from.
 

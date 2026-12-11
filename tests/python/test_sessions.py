@@ -65,7 +65,8 @@ class SessionRequestTest(unittest.TestCase):
         self.assertEqual(
             headers["Referer"], "https://www.data18.com/scenes/1"
         )
-        self.assertEqual(headers["X-Requested-With"], "XMLHttpRequest")
+        # `_http` adds the AJAX header; the session request passes the flag on.
+        self.assertTrue(http.call_args[1]["ajax"])
         self.assertIn("data_user_captcha=1", headers["Cookie"])
         self.assertIn("last_media=scene-0", headers["Cookie"])
 

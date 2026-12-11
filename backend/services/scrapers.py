@@ -7,11 +7,12 @@ them, and reports what it can provide. The ordered list is global; the first
 non-empty result per media wins.
 
 The rule's `probe.backend` request runs first and a failure skips the rule.
-`probe.frontend` names the media the page may check before falling back to the
-cache; the shots `cache: auto` turns the browser-side probe on, and
-`shots.fetch` answers with the policy so the page can run it. Only shots have
-a cache policy: Stash's CSP allows images from any host but keeps media to
-`blob:`/`self`, so a trailer is always downloaded by the backend.
+`probe.frontend.url` is a public still the settings page can load to decide
+whether this browser reaches the host; the shots `cache: auto` turns the
+browser-side probe on, and `shots.fetch` answers with the policy so the page
+can run it. Only shots have a cache policy: Stash's CSP allows images from any
+host but keeps media to `blob:`/`self`, so a trailer is always downloaded by
+the backend.
 
 The only dependency at import time is the stdlib. A future `html.xpath`
 extractor may lazily import lxml; nothing else here needs a third-party
@@ -33,6 +34,8 @@ _PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
 # One parse per process, plugin dir and chain override: a sync pass asks per
 # row, and a process never changes its settings.
 _RULES: dict = {}
+# The `match` patterns, compiled once per process.
+_MATCHES: dict = {}
 # The reader's order and disabled rules, from the `scraperChain` setting.
 # Every plugin call is its own process, so one value per process is enough;
 # the entry points set it before any rule is read (`set_chain`).
@@ -187,12 +190,7 @@ def _url_of(item):
 
 def match_rule(rule, urls):
     """`(link, groups)` for the first link a rule's patterns match, or None."""
-    compiled = []
-    for pattern in rule.get("match") or []:
-        try:
-            compiled.append(re.compile(str(pattern)))
-        except re.error:
-            continue
+    compiled = _patterns(rule)
     for item in urls or []:
         url = _url_of(item)
         for pattern in compiled:
@@ -202,14 +200,25 @@ def match_rule(rule, urls):
     return None
 
 
-def _fill(template, ctx):
-    def repl(match):
-        key = match.group(1)
-        if key == "url":
-            return str(ctx.get("url") or "")
-        return str(ctx.get(key, ""))
+def _patterns(rule):
+    """The rule's `match` patterns, compiled once per process."""
+    key = tuple(str(pattern) for pattern in rule.get("match") or [])
+    compiled = _MATCHES.get(key)
+    if compiled is None:
+        compiled = []
+        for pattern in key:
+            try:
+                compiled.append(re.compile(pattern))
+            except re.error:
+                continue
+        _MATCHES[key] = compiled
+    return compiled
 
-    return _PLACEHOLDER_RE.sub(repl, str(template or ""))
+
+def _fill(template, ctx):
+    return _PLACEHOLDER_RE.sub(
+        lambda match: str(ctx.get(match.group(1), "")), str(template or "")
+    )
 
 
 def _http(url, headers=None, ajax=False):
@@ -220,9 +229,6 @@ def _http(url, headers=None, ajax=False):
     if status != 200:
         raise ValueError(f"HTTP {status}: {body[:120]}")
     return body
-
-
-TRANSPORTS = {"http": _http}
 
 
 def _cookie_applies(spec, url):
@@ -258,8 +264,6 @@ def _session_request(rule, url, headers, ajax, cookies):
         for name, value in (session.get("headers") or {}).items()
     }
     merged.update(headers or {})
-    if ajax:
-        merged.setdefault("X-Requested-With", "XMLHttpRequest")
     pairs = {}
     for spec in session.get("cookies") or []:
         if not isinstance(spec, dict):
@@ -274,7 +278,7 @@ def _session_request(rule, url, headers, ajax, cookies):
         merged["Cookie"] = "; ".join(
             f"{name}={value}" for name, value in pairs.items()
         )
-    return _http(url, headers=merged)
+    return _http(url, headers=merged, ajax=ajax)
 
 
 def _fetch(rule, spec, ctx):
@@ -304,9 +308,7 @@ def _fetch(rule, spec, ctx):
             request.get("cookies") or {},
         )
     else:
-        transport = str(request.get("transport") or "http").lower()
-        fetch = TRANSPORTS.get(transport) or _http
-        body = fetch(
+        body = _http(
             url,
             headers=headers,
             ajax=request.get("ajax") is True,
@@ -358,23 +360,27 @@ def _extract(spec, body):
 
 def _post(values, spec):
     post = spec.get("post") or {}
+    # Rules write `$1`; Python's re.sub wants `\1`. The template and the
+    # compiled patterns do not change per value, so both are prepared once.
+    steps = []
+    for step in post.get("replace") or []:
+        regex = str(step.get("regex") or "")
+        if not regex:
+            continue
+        with_ = re.sub(
+            r"\$(\d+)",
+            lambda match: "\\" + match.group(1),
+            str(step.get("with") or ""),
+        )
+        try:
+            steps.append((re.compile(regex), with_))
+        except re.error:
+            continue
     out = []
     for value in values:
         text = value
-        for step in post.get("replace") or []:
-            regex = str(step.get("regex") or "")
-            if not regex:
-                continue
-            # Rules write `$1`; Python's re.sub wants `\1`.
-            with_ = re.sub(
-                r"\$(\d+)",
-                lambda match: "\\" + match.group(1),
-                str(step.get("with") or ""),
-            )
-            try:
-                text = re.sub(regex, with_, text)
-            except re.error:
-                pass
+        for pattern, with_ in steps:
+            text = pattern.sub(with_, text)
         if text:
             out.append(text)
     if post.get("unique"):
@@ -419,17 +425,12 @@ def _run_media(rule, spec, ctx):
 
 def _probe(rule, ctx):
     """The rule's backend reachability check; a failure skips the rule."""
-    probe = (rule.get("probe") or {}).get("backend")
-    if not probe:
+    probe = (rule.get("probe") or {}).get("backend") or {}
+    name = probe.get("request") if isinstance(probe, dict) else ""
+    if not name:
         return True
-    # `probe.backend` is either `{request: <name>}` or an inline request.
-    spec = (
-        probe["request"]
-        if isinstance(probe, dict) and "request" in probe
-        else probe
-    )
     try:
-        _fetch(rule, spec, ctx)
+        _fetch(rule, str(name), ctx)
         return True
     except Exception:
         return False

@@ -13,8 +13,6 @@ probe:
   # Only the shots can be checked from the page: Stash allows images from any
   # host (`img-src data: *`) but keeps media to `blob:` and 'self'.
   frontend:
-    media:
-      - shots
     # A real still on the gallery host. The settings page loads it to decide
     # whether this browser can see pics.dmm.co.jp at all; the URL is declared
     # here rather than read from the catalog, so the check works before
@@ -26,7 +24,6 @@ requests:
     url: 'https://r18.dev/videos/vod/movies/detail/-/combined={id}/json'
     headers:
       User-Agent: stashDiscoverLite
-    transport: http
 
 shots:
   from: json
@@ -39,7 +36,6 @@ shots:
   # once and asks the backend to cache the gallery only when it cannot.
   hosts:
     - pics.dmm.co.jp
-  cache: auto
 
 trailer:
   from: json

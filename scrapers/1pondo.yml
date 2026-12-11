@@ -21,8 +21,6 @@ probe:
   # a public still, declared here so the check works before anything is
   # scraped.
   frontend:
-    media:
-      - shots
     url: 'https://www.1pondo.tv/moviepages/111426_001/images/str.jpg'
 
 requests:
@@ -30,7 +28,6 @@ requests:
     url: 'https://en.1pondo.tv/dyn/phpauto/movie_details/movie_id/{id}.json'
     headers:
       User-Agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36'
-    transport: http
 
 shots:
   from: json
@@ -40,16 +37,14 @@ shots:
   # and asks the backend to cache the gallery only when it cannot.
   hosts:
     - 1pondo.tv
-  cache: auto
 
 trailer:
-  steps:
-    - from: json
-      extract:
-        # The detail JSON lists the sample in every size. The greedy match
-        # takes the last eligible one, so 1080p wins and 720p is the fallback
-        # for a scene that has no 1080p file.
-        html_regex: '(?s).*(https://smovie\.1pondo\.tv/sample/movies/[0-9_]+/(?:1080p|720p)\.mp4)'
+  from: json
+  extract:
+    # The detail JSON lists the sample in every size. The greedy match takes
+    # the last eligible one, so 1080p wins and 720p is the fallback for a
+    # scene that has no 1080p file.
+    html_regex: '(?s).*(https://smovie\.1pondo\.tv/sample/movies/[0-9_]+/(?:1080p|720p)\.mp4)'
   # Stash's page CSP keeps media to 'blob:'/'self', so the backend always
   # downloads the preview; the host list and header are the download policy.
   hosts:
