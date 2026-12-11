@@ -72,6 +72,8 @@ interface StatusKind {
   ok: Record<string, unknown>;
   fail: Record<string, unknown>;
   emptyProps: Props;
+  /** The tooltip when the values are missing, from the shared message. */
+  missingTitle: string;
   changedProps: Props;
   assertConnected: (view: ReturnType<typeof render>) => void;
   alternate: { props: Props; expected: Record<string, unknown> };
@@ -115,6 +117,7 @@ const downloaderKind: StatusKind = {
     detail: { code: "common.unreachable", params: { host: "qb:8080" } },
   },
   emptyProps: { url: "" },
+  missingTitle: "qBittorrent URL or credentials are missing",
   changedProps: { password: "different" },
   assertConnected: (view) => {
     expect(view.container.querySelector(".badge")?.getAttribute("title")).toBe(
@@ -169,6 +172,7 @@ const indexerKind: StatusKind = {
     detail: { code: "common.unreachable", params: { host: "jackett:9117" } },
   },
   emptyProps: { url: "", apiKey: "" },
+  missingTitle: "Jackett URL or credentials are missing",
   changedProps: { apiKey: "other" },
   assertConnected: (view) => {
     expect(view.container.querySelector(".badge-success")).not.toBeNull();
@@ -366,6 +370,9 @@ describe.each(kinds)("the $name switch row's check", (kind) => {
 
     expect(kind.check).not.toHaveBeenCalled();
     expect(badge(view)).toBe("No connection");
+    expect(view.container.querySelector(".badge")?.getAttribute("title")).toBe(
+      kind.missingTitle
+    );
   });
 
   it("reuses a fresh answer instead of asking again", async () => {

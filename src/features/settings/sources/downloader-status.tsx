@@ -53,15 +53,16 @@ export function DownloaderStatus(props: {
     spec?.id ?? props.type,
     autoFingerprint(values)
   );
-  const missingCode =
-    spec?.id === "transmission" ? "transmission.missing" : "downloader.missing";
 
   return (
     <ConnectionStatus
       name={spec?.name ?? props.type}
       enabled={props.on}
       ready={!!spec && !!props.url.trim()}
-      missingDetail={{ code: missingCode }}
+      missingDetail={{
+        code: "common.missingConfig",
+        params: { product: spec?.name ?? props.type },
+      }}
       cacheKey={values.join("\n")}
       check={() =>
         downloaderCheck({

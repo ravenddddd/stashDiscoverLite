@@ -40,19 +40,16 @@ export function IndexerStatus(props: {
       indexerFingerprintParts(props.type, props.url, props.apiKey)
     )
   );
-  const missingCode =
-    spec.id === "torznab"
-      ? "torznab.missing"
-      : spec.id === "prowlarr"
-        ? "prowlarr.missing"
-        : "jackett.missing";
 
   return (
     <ConnectionStatus
       name={spec.name}
       enabled={props.on}
       ready={!!props.url.trim() && (!spec.keyRequired || !!props.apiKey.trim())}
-      missingDetail={{ code: missingCode }}
+      missingDetail={{
+        code: "common.missingConfig",
+        params: { product: spec.name },
+      }}
       cacheKey={`${props.type}\n${props.url}\n${props.apiKey}`}
       check={() =>
         indexerCheck({
