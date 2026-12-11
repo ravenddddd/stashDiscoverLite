@@ -24,8 +24,6 @@ interface SettingSpec {
   /** `number` only. */
   min?: number;
   max?: number;
-  /** A credential: excluded from any settings export unless asked for. */
-  secret?: boolean;
   /** Unset means "on when it was configured" rather than the `default`. */
   configured?: boolean;
 }
