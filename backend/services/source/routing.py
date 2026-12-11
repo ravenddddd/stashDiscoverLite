@@ -16,7 +16,6 @@ import uuid
 
 from ...store import db, pacer, task_results
 from ...store import requests as request_log
-from . import client as box_service
 
 TASK_NAME = "Request"
 POLL_SECONDS = 1.0
@@ -57,7 +56,7 @@ def should_route():
     return hasattr(stash, "run_plugin_task") and hasattr(stash, "find_job")
 
 
-def _pace(box, conn):
+def _pace(box, conn, box_service):
     """Reserve this request's slot in the store and wait for it.
 
     The Request task that performs the call is a fresh process, so its own
@@ -81,6 +80,11 @@ def fetch(box, query_text, variables=None, timeout=None, op="graphql",
     a result. Waiting behind a long `Sync` is intended: that is what keeps the
     source under one connection.
     """
+    # Imported here, not at module load: `main` imports this module for every
+    # op, and the client drags in urllib.request — a cost a local-only read
+    # should not pay on every cold start.
+    from . import client as box_service
+
     router = _router
     conn = db.connect(db.db_path(str(router["plugin_dir"])))
     try:
@@ -90,7 +94,7 @@ def fetch(box, query_text, variables=None, timeout=None, op="graphql",
         # waiting behind a long catalog write.
         conn.execute("PRAGMA synchronous=NORMAL")
         conn.execute("PRAGMA busy_timeout=2000")
-        _pace(box, conn)
+        _pace(box, conn, box_service)
         endpoint = str(box.get("endpoint") or "").strip()
         request_id = uuid.uuid4().hex
         args = {
