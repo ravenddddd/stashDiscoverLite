@@ -18,9 +18,14 @@ function decisionKey(endpoint: string, sceneId: string): string {
   return `${String(endpoint || "").toLowerCase()}:${String(sceneId || "").toLowerCase()}`;
 }
 
-let kinds = new Map<string, DecisionKind>();
-/** When each decision was made — the lists' "marked" order. */
-let marks = new Map<string, number>();
+/** One decision, as the server stores it: the kind and when it was made. */
+interface DecisionRecord {
+  kind: DecisionKind;
+  /** The lists' "marked" order; 0 when the store answered none. */
+  at: number;
+}
+
+let decisions = new Map<string, DecisionRecord>();
 let loading: Promise<void> | null = null;
 
 /** Load (or reload) the decisions. Safe to call more than once. */
@@ -28,16 +33,16 @@ export function reloadDecisions(): Promise<void> {
   if (loading) return loading;
   loading = decisionsList()
     .then((rows) => {
-      const next = new Map<string, DecisionKind>();
-      const times = new Map<string, number>();
+      const next = new Map<string, DecisionRecord>();
       for (const row of rows) {
         if (!row?.key) continue;
         const key = String(row.key).toLowerCase();
-        next.set(key, row.kind);
-        times.set(key, Number(row.created_at) || 0);
+        next.set(key, {
+          kind: row.kind,
+          at: Number(row.created_at) || 0,
+        });
       }
-      kinds = next;
-      marks = times;
+      decisions = next;
     })
     .catch(() => {
       // The store is unavailable (no Python): every answer is "none" and the
@@ -53,12 +58,12 @@ export function decisionKindOf(
   endpoint: string,
   sceneId: string
 ): DecisionKind | null {
-  return kinds.get(decisionKey(endpoint, sceneId)) ?? null;
+  return decisions.get(decisionKey(endpoint, sceneId))?.kind ?? null;
 }
 
 /** The decision's timestamp, or 0 when the scene carries none. */
 export function markedAt(endpoint: string, sceneId: string): number {
-  return marks.get(decisionKey(endpoint, sceneId)) ?? 0;
+  return decisions.get(decisionKey(endpoint, sceneId))?.at ?? 0;
 }
 
 export function isIgnored(endpoint: string, sceneId: string): boolean {
@@ -75,16 +80,15 @@ export async function setDecision(
   sceneId: string
 ): Promise<{ ok: boolean; key: string; error?: unknown }> {
   const key = decisionKey(endpoint, sceneId);
-  const previous = kinds.get(key);
-  kinds.set(key, kind);
-  marks.set(key, Date.now());
+  const previous = decisions.get(key);
+  decisions.set(key, { kind, at: Date.now() });
   try {
     await decisionSet(kind, endpoint, sceneId);
     return { ok: true, key };
   } catch (error) {
-    if (previous) kinds.set(key, previous);
-    else kinds.delete(key);
-    marks.delete(key);
+    // A failed write puts back the row it replaced, timestamp included.
+    if (previous) decisions.set(key, previous);
+    else decisions.delete(key);
     return { ok: false, key, error };
   }
 }
@@ -96,18 +100,14 @@ export async function clearDecision(
   sceneId: string
 ): Promise<{ ok: boolean; key: string; error?: unknown }> {
   const key = decisionKey(endpoint, sceneId);
-  const previous = kinds.get(key);
-  const previousMark = marks.get(key);
-  if (previous === kind) kinds.delete(key);
-  marks.delete(key);
+  const previous = decisions.get(key);
+  // Only this kind's decision is removed; another kind's row is untouched.
+  if (previous?.kind === kind) decisions.delete(key);
   try {
     await decisionClear(kind, endpoint, sceneId);
     return { ok: true, key };
   } catch (error) {
-    if (previous) {
-      kinds.set(key, previous);
-      if (previousMark !== undefined) marks.set(key, previousMark);
-    }
+    if (previous) decisions.set(key, previous);
     return { ok: false, key, error };
   }
 }
