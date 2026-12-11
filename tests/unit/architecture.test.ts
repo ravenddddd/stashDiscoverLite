@@ -146,7 +146,7 @@ describe("the front end's layers", () => {
     expect(sorted(violations)).toEqual([
       // The image cache asks the media API for the batches and the store for
       // its own ledger read; nineteen modules import the cache, so moving it
-      // is its own change (doc/architecture.md's non-goals).
+      // is its own change.
       "lib/image-cache.ts -> @/api/media",
       // The cache's switch: its default now comes from the registry instead of
       // the call site; the store read (`plugin-settings`) stays beside it.

@@ -1,342 +1,169 @@
-# How stashDiscoverLite works
+# Architecture
 
-This is the core of the plugin: where data comes from, how a card is
-identified, what is stored, and what is allowed to run when. Everything else
-in `doc/` is a detail of one of these decisions.
+This document covers the plugin's core design: its participants, the channels
+between them, and the browser and Python halves of the plugin. The remaining
+pages in `doc/` elaborate on individual decisions.
 
-## 1. The shape of the thing
+## 1. Basic architecture
 
-Four participants, and each has exactly one job:
+The participants and their jobs:
 
 | Participant | Job |
 |---|---|
 | **Stash** | Owns the library, the source configuration, the JobManager (queue, progress, cancel) and the process that runs a plugin operation. |
-| **Plugin process (Python)** | Started by Stash for one operation or one task, prints one JSON line, exits. Anything that must outlive a call lives in the store. |
-| **SQLite store** (`data/sdl.sqlite3`) | The catalog, decisions, ownership mirror, crawl timestamps and stream state. |
-| **Browser** | Reads the store and asks for work. **It never talks to a source.** |
+| **Stash Database** | Stash's own SQLite file. The plugin process reads it directly, read-only, to mirror the library's state into its store for performance. Other writes go through Stash's GraphQL. |
+| **Plugin Process (Python)** | Started by Stash for one operation or one task. Anything that must outlive a call lives in the store. |
+| **Daemons (Python)** | Two detached processes that outlive calls: the sync daemon asks Stash to refresh the subscribed entities' recent releases; the media daemon polls the downloader and runs imports. |
+| **SQLite Store** | The plugin's own database: the catalog and the state between calls. |
+| **Plugin UI** | A JavaScript bundle built from TypeScript and React, injected into Stash's own pages. It shows the catalog data the plugin process returns and asks for work. |
+| **stash-box** | The metadata source: the scene, performer, studio and tag records the catalog is built from. |
+| **External Services** | Everything else a call may reach: indexers (Jackett, Prowlarr), downloaders (qBittorrent, Transmission), Whisparr, and the media hosts whose images, shots and trailers are scraped and cached. |
 
-Source requests live in `backend/services/source/client.py`, so API keys never
-reach the page and a 429 is retried once for everyone. Rate limiting has one
-module's math and two clocks: the in-process one for task reads, and the
-store's `request_pacer` for reads routed through a task.
+Allowed channels:
 
-## 2. One operation, end to end
-
-```
-browser  fetch POST /graphql
-         mutation { runPluginOperation(plugin_id, args:{mode:"store", op, payload}) }
-Stash    spawn python {pluginDir}/stashDiscoverLite.py {fragment}
-python   protocol.read_fragment()        -> args.mode / op / payload
-         Ctx(fragment).stash             -> Stash GraphQL client (session cookie)
-         ops.store.run(op, payload, dir, stash)
-stdout   one line: {"output": ...} or {"error": ...}
-```
-
-A task (mode `task`) is the same process shape, but Stash spawns it from its
-own JobManager (`runPluginTask`) and parses progress markers from stderr.
-
-## 3. Identity: a card is a row
-
-A row is one `(endpoint, box_scene_id)` pair. It is not merged with the same
-release on another source, and it does not carry URL identity.
-
-- `stash_key = lower(endpoint || ':' || box_scene_id)` is the ownership and
-  decision key, stored on the row and indexed;
-- owned means "this source's link is in the library" (`owned_keys`);
-- there is no hub detection, no transitive closure and no `dedupe_key`.
-
-The cost is explicit: the same release is two cards on two sources, and a
-decision on one does not answer for the other.
-
-## 4. The four states
-
-| State | Meaning | Test |
-|---|---|---|
-| **owned** | the library has it | `owned_keys` has the row's `stash_key` |
-| **ignored** | the reader hid it | `decisions('ignored')` has the key |
-| **wanted** | the reader saved it | `decisions('wanted')` has the key |
-| **none** | no opinion | neither |
-
-Priority: owned > ignored > wanted > none. The lists name the states they
-want as the `scene_state` criterion: no value means the default (ignored
-hidden, wanted kept), and a wanted or ignored set narrows to it. The two
-decision lookups are index hits.
-
-## 5. What is stored
-
-`backend/store/schema.py` carries the authoritative DDL. In one line:
-`scenes` (the cards), `trend` (a ranking's order), `owned_keys`, `decisions`,
-`sync_state` (when a group was last refreshed), `stream_state` (how many pages
-of a source list are stored), and the performer/studio/image caches.
-
-## 6. Sync and Scan are Stash tasks
-
-Execution has one place: Stash's JobManager.
-
-```
-runPluginTask(plugin_id, task_name: "Sync" | "Scan", args_map)
+```mermaid
+flowchart LR
+    UI[Plugin UI] -->|"GraphQL"| S[Stash]
+    S -->|"exec + JSON"| P["Plugin Process (with its Daemons)"]
+    P -->|"GraphQL"| S
+    SB@{ shape: cloud, label: "stash-box" }
+    P -->|"GraphQL"| SB
+    P <-->|"SQLite"| DB[(SQLite Store)]
+    P -->|"SQLite (read-only)"| SDB[(Stash Database)]
+    S -.->|"owns"| SDB
+    P -->|"HTTP"| EXT[External Services]
 ```
 
-- `Sync` reads the subscriptions (a custom field on performers, studios and
-  tags) and refreshes each due `(endpoint, kind)` group's recent
-  window: the source is asked for scenes dated after the cutoff (`recentDays`)
-  in one date-filtered walk, which also returns upcoming pre-orders because
-  their dates are in the future. There is no page budget: the walk stops at
-  the window's short page. A group that fails is logged and retried next pass.
-  It refreshes the ownership mirror first. No walk of individual entities, no
-  cursor: every run starts at page 1. The rows are ordinary catalogue rows; the
-  subscription scope is a read-time filter, not a mark. All the subscribed
-  tags on one source are a single group, so the source query asks for their ids
-  together. Each scene row also carries its performers' full profile (the
-  scene query selects the performer page's fields inline), so a crawl stores
-  everything the performer page shows and that page is a local read. The
-  lower-bandwidth batch query (`findPerformers(ids:)`) is dormant in
-  `services/performer_profiles.py` until a source release ships it.
-- `Scan` walks one entity's whole filmography (`scope: entity:<endpoint>|<kind>|<id>`,
-  kind `performer`, `studio` or `tag`)
-  or every subscribed entity (`scope: subscribed`) with no page budget. With no
-  scope it does nothing but log — clicking it in Stash's Tasks page must not
-  crawl the world.
-- Progress is sent on stderr as `\x01p\x02<0..1>` per page; messages as
-  `\x01i\x02<text>`; cancel is `stopJob`, which kills the process.
+The diagram groups the plugin-side processes into one node: the daemons use a
+subset of the same channels. The Plugin UI has one route to them — a GraphQL
+call to Stash, which either runs a process immediately (`runPluginOperation`)
+or queues a task in the JobManager (`runPluginTask`), then passes the fragment
+and returns the process's one JSON line. The plugin processes call Stash's
+GraphQL themselves, and the one-shot process also reads Stash's database
+read-only to keep the store's mirrors fresh.
 
-Two resident processes do the work between plugin calls; each has its own
-runtime file, pid file, control file and log under `data/`.
+## 2. Plugin architecture
 
-The `sync` worker is a scheduler, not a crawler: every few minutes it checks
-whether a subscription group is due and calls `runPluginTask("Sync")`. One
-setting governs it: `syncEnabled` (on by default) is both the permission to
-dispatch and the reason `ensure` starts the process at all — turning it off
-stops the process at the next click, and the process also exits by itself when
-a tick reads the switch as off. Opening the Discover page performs the same due
-check in the browser and dispatches the task when something is due; other
-Stash pages still make the call as a backend-health probe, but do not start a
-crawl from a library browse.
+### Plugin process
 
-The `media` worker polls the downloader and runs the imports (the import itself
-must not be a Stash task: the job queue is serial, so a task waiting for its own
-scan would deadlock). No setting gates it — a pushed download's progress and a
-manual scan both need it — so `ensure` always starts it; `autoScan` only decides
-whether a finished row is queued by itself. Its liveness and the sync worker's
-are separate rows (`heartbeat:sync`, `heartbeat:media`), which is what the
-settings page reports.
+One call is one short-lived process; the two daemons from §5 are the
+exception.
 
-A group's walk has no request cap: the `recentDays` window is its bound, and
-`Scan` is what fills a gap deeper than it. A `Sync` run can be forced
-(`force: true`), which ignores a group's clock but still respects the range.
+Inside it, the chain is the same for every call:
 
-## 7. Reading
+- `stashDiscoverLite.py` is the entry the manifest names; it pins stdin and
+  stdout to UTF-8 and hands over to `backend/entry/main.py`.
+- `main` dispatches on `mode`. `MODES` and `OPS` name a module and an
+  attribute, so a call imports only its own handler: the process lives for
+  that call, and importing everything would make every read pay for the
+  downloader's and the indexer's HTTP stacks.
+- `Ctx` wraps the fragment: the input arguments, a Stash client built from the
+  session cookie, and the plugin directory. Handlers take it instead of the
+  raw arguments.
+- A handler returns a value or raises `PluginError`. `main` is the only module
+  that writes the stdout line, `{"output": ...}`, and the error channel,
+  `{"error": "<code and params as JSON>"}`; the page resolves the code
+  through its catalogs, so the plugin process carries no human text.
+- Store-backed ops go through `store.run`, which opens the database, ensures
+  the schema and prepares the services the op's `needs` name (the Stash client,
+  the scraper rules).
 
-- `catalog.scenes` is the local read every view shares: filters by endpoint,
-  performer, studio, tag, subscribed entities (the backend resolves Stash's
-  custom field into box ids), date window, ownership and decision state.
-- `catalog.stream` reads a source list on demand. A view asks for a slice; the
-  operation stores the source pages that slice needs (`stream_state.pages`),
-  then answers from SQLite. `trend` and `latest` share this path, as does one
-  entity's filmography — a performer, a studio or a tag. Both
-  paths re-read page one when the stream's clock runs out: `trend`/`latest`
-  use `recentRefreshHours`, the same clock that schedules the subscription
-  sync, while an entity's list uses its own `entityRefreshHours`. The box
-  query for a tag is `tags: {value, modifier: INCLUDES}`, the same criterion
-  shape the other two use. The ranking honours `missing_only` as well: owned
-  rows are filtered before the LIMIT, so they do not take a slot and the order
-  is unchanged. The tri-state scene filter — normal, wanted or ignored — and
-  the release window are criteria on every list, the injected entity tab and
-  the Discover entity pages included, and every read reads them from the same
-  criteria dict.
-- The "released only" toggle is a filter, not a second stream: when the first
-  pages are pre-orders, the operation keeps fetching until the filtered slice
-  is full or the list's page cap is reached (two for the view lists, twenty
-  for an entity).
-- A decision view (the `scene_state` criterion names wanted or ignored) is a
-  view over the rows already stored — it never walks the source to fill its slice. Walking a
-  large filmography for the few marked rows is a request storm that made the
-  tab look stuck; the page simply shows what the store has.
-- The performer/studio/tag tab counts two things — the source's total (cached
-  in `stream_state.total`) and the library's own count (a Stash query, the tag
-  criterion for a tag) — and pages the difference. Search stays disabled until
-  `pages * 100 >= total`; the sort works in both modes. A stored-rows order
-  (anything but the stream's own date-descending order, or the newest list's
-  or ranking's source order on the Discover page) reads the cache instead of a
-  source page, and the cache switch shows that as its lock reason.
-- Every `missing_only` read reconciles the ownership mirror first. The mirror
-  is read from Stash's own SQLite file (`scene_stash_ids`), not from GraphQL:
-  the path comes from `configuration.general.databasePath` and the file is
-  opened with a read-only `ATTACH` (`mode=ro`). Only the configured sources'
-  rows are copied, and the write is a diff.
-  - A page that shows an entity's "already in the library" count asks for it
-    on the same read (`owned_entity` in the payload): the number comes from the
-    same attach that refreshes the mirror, so it and the "missing" rows cannot
-    come from different moments. The response carries the attempt's outcome
-    (`owned.refreshed`, `detail`), which is what the tab's `?` mark is drawn
-    from. The browser no longer counts owned scenes itself.
-  - This is an *unsupported* interface by Stash's own docs (plugins are
-    documented to use `server_connection`/GraphQL). If the read fails — no
-    path, permissions, WAL, a renamed table after an upgrade — the failure is
-    logged and the previous mirror is kept; the read still answers, and `Sync`
-    retries. There is deliberately no second read path.
+A task is the same process with a different driver: Stash starts it from the
+JobManager (`runPluginTask`), `mode: "task"` dispatches through `TASKS`, and
+progress is written to stderr as `\x01p\x02…` markers that Stash parses;
+cancellation is `stopJob`, which kills the process.
 
-## 8. Invariants
+### Plugin UI Architecture
 
-1. The browser never sends a request to a source; API keys stay in Python.
-2. Page and backend speak only `runPluginOperation` / `runPluginTask`, one JSON
-   line each way.
-3. One row is one card: no cross-source merge and no URL identity.
-4. Owned is derived from the library, per source, never inferred across
-   sources.
-5. The background only refreshes the subscription window; rankings, newest and
-   tabs are read when someone looks.
-6. Execution has one place: a Stash job. There is no second queue.
-7. Success writes no log line; failure and warnings do, with a readable reason.
-8. Every source request is rate limited and 429-retried in one module
-   (`backend/services/source/client.py`); routed reads reserve their slot in
-   the store first (`request_pacer`), so the spacing survives the process
-   boundary.
-
-## 9. Known limits
-
-- The same release is one card per source; decisions do not cross sources.
-- Owned means owned *on this source*; a library scraped from A shows B's copy
-  of the same scene as missing.
-- There is no per-performer ignore; a future version would extend
-  `decisions.kind` without adding a table.
-- A ranking or the newest list keeps what its row setting says
-  (`latestRows` / `trendRows`, 200 by default, rounded up to whole 100-row
-  source pages) and can be switched off; an entity's filmography may keep
-  twenty pages, and the deeper reaches need `Scan`.
-- The search is a page-layer query (`?q=`) over the stored card fields and the
-  entities they carry: title, code, details, director, studio, performer and
-  tag names with their aliases (`backend/store/search.py`). A searched
-  source-backed list reads the cache, because a source has no search.
-- A cache-only "newest" read is the stored pages' window, not the whole
-  catalog: `catalog.stream` passes their row count as `newest_rows`, the read
-  caps its first N (filtered) rows there, and the pager stops at the same
-  number. When the stored pages have taken everything a view will hold, the
-  cache switch is drawn locked (a statement, not a read mode).
-- "Subscribed recent" covers the subscription window only (30 days by
-  default); older scenes need the tab or a manual `Scan`.
-- The "newest" view is the source's own newest list (`catalog.stream:
-  latest`), not the subscriptions; the two are separate views.
-- The Discover tab's missing count is approximate until a full scan:
-  `source total − library count`, with a "N ignored" note for hidden rows.
-- Subscriptions exist only on entities that carry a stash id for a configured
-  source.
-- Only the current Stash version is supported, and the host needs Python 3.
-
-
-## 10. How the code is laid out
-
-The sections above describe what the program does. This one describes where it
-lives, because the tree is the part that rots: three lineages of front-end code
-(upstream copies, hand-written components, feature surfaces) and a back end
-whose entry points, adapters and domain services sit in one flat directory.
-
-### Contracts that survive any move
-
-None of these may change as part of a refactor; each is a wire value, a file
-Stash reads, or state in a database someone already has.
-
-| Contract | Where |
+| Directory | Contents |
 |---|---|
-| The plugin id | the manifest's file name (`stashDiscoverLite.yml`) |
-| The bundle names | `build.mjs`: `stashDiscoverLite.js`, `.css`, `.py` |
-| Operation names and payload keys | `mode`/`op` strings, `backend/entry/main.py` `MODES`, `backend/ops/store.py` `OPS` |
-| The schema and its version | `backend/store/schema.py`, `data/sdl.sqlite3` |
-| Plugin setting keys | the values under `configuration.plugins[<id>]` and every reader of them (`src/config/`, `backend/core/settings.py`) |
-| The copies' provenance | `src/native/**` keeps its upstream header, revision and licence |
+| `src/lib/` | Small, dependency-free helpers |
+| `src/api/` | Wrappers for the plugin's operations and tasks, sent to the plugin process through Stash's GraphQL |
+| `src/data/` | Data shaping for lists, links and paging |
+| `src/config/` | Preference definitions and shared constants |
+| `src/stores/` | Client-side stores for shared UI state |
+| `src/native/` | Copies of Stash components preserving upstream structure and behaviour, apart from documented adaptations |
+| `src/ui/` | Components and runtime shims written by the plugin, shared across surfaces |
+| `src/features/` | The plugin's functional units: the surfaces it adds to Stash |
+| `src/messages/` | Message catalogs for i18n |
+| `src/styles/` | Stylesheets |
+| `src/types/` | Ambient type declarations |
 
-### The front end, bottom up
+### Features
 
-| Layer | What it is | May import |
-|---|---|---|
-| `src/lib/` | Leaves: i18n, dates, urls, errors, formatting | nothing outside `lib/` |
-| `src/api/`, `src/data/`, `src/config/`, `src/stores/` | Stash's GraphQL, the plugin's ops, page-layer preferences, client-side stores | `lib/` |
-| `src/native/` | **Copies** of Stash components: only import lines and a documented adaptation differ from upstream | `lib/` and `native/` |
-| `src/ui/` | The plugin's own components, shared across surfaces: `scene-list` (the list shell), the React shim | `lib/`, `native/`, `ui/` |
-| `src/features/` | One surface each: `discover` (the standalone page's shell, which composes the others), `core` (the page runtime those surfaces share), `discover-tab`, `entity`, `entities`, `dialog`, `settings`, `scenes`, `performers`, `overview`, `downloads`, and `filter` (the filter stack the lists share: the chrome kit, the scenes and performers filters, their sidebars, the criteria helpers, the address codec) | anything below |
-| `src/messages/`, `src/styles/`, `src/types/` | Data, not code | — |
+| Feature | Surface |
+|---|---|
+| `discover` | The standalone Discover page: the shell, the address and the view switching |
+| `discover-tab` | The Discover tab injected into Stash's performer, studio and tag pages |
+| `scenes`, `performers`, `overview`, `downloads` | The page's views: scene list, performer list, the configurable overview and the download ledger |
+| `entities` | The plugin's entity pages: a performer, studio or tag with its works |
+| `entity` | The plugin's additions to Stash's own entity pages |
+| `dialog` | The scene dialog |
+| `settings` | The plugin's settings page |
+| `core`, `filter` | The runtime every view reads and the filter stack every list uses |
 
-Two rules make the rest follow. **`native/` never imports a feature**: a copy
-that reaches into the plugin's logic stops being a copy. **A feature never
-imports another feature**, apart from the ledger in
-`tests/unit/architecture.test.ts`: what two surfaces share belongs in `ui/`.
-`features/filter` is one shared feature — its performer side draws the entity
-feature's criterion editors, which `ui/` may not import, so every list that
-filters imports it instead of keeping a copy. The other is `features/core`:
-the Discover page's state, actions, dataset base and source switch, which every
-Discover surface reads so that none of them has to read the page shell. The
-Scenes tab owns its own mode table (`features/scenes/modes.ts`), which the
-page's address reads for `?mode=`; the Performers tab owns its address codec
-(`features/performers/route.ts`), with the mode/sort vocabulary and defaults
-in `config/performer-list.ts` so the store can type its own fields without
-reading a feature. The tab row itself is `src/ui/controls/tabs.tsx`, since it is only
-Stash's Nav plus clicks. Pure `import type` statements are not
-edges — they are erased before run time — so the ledger describes what may
-run, not what the compiler sees.
+### Requests
 
-`src/features/discover/` is the page's shell: `page.tsx` renders and follows
-the address, `actions.ts` holds every state move a surface asks for (switching
-a view, a filter, a sort, a page), `page-data.ts` owns the datasets,
-`address/` reads, applies and builds the page's URL — one record that the host
-router and the window poll both follow — and `nav.tsx` registers the entry and
-the route. `features/core/` is what every surface
-below it reads; it never imports the shell. The injected tab
-(`features/discover-tab/`) keeps the same shell split apart from the address,
-which only the page has.
+`src/api/` is the page's client for the plugin. `runPluginOperation` sends one
+operation and returns the plugin process's answer; `runPluginTask` queues a job
+in Stash's JobManager and returns its id, and `findJob` polls the job's status.
+Progress and cancellation remain Stash's. Each call is a POST to Stash's
+`/graphql` with the page's own session. A failed request becomes an exception; a
+plugin error carries a code and parameters, which the page resolves into a
+message through its catalogs.
 
-### The back end, bottom up
+### Settings
 
-| Layer | What it is | May import |
-|---|---|---|
-| `backend/core/` | `errors`, `log`, `messages`, `progress`, `settings` — the vocabulary everything else speaks | nothing above it |
-| `backend/adapters/` | `stash` (Stash's GraphQL and database), `net` (outbound HTTP) | `core/` |
-| `backend/store/` | Schema, SQLite reads and writes, migrations | `core/` |
-| `backend/services/` | Domain work: sources, indexers, downloaders, import, scrapers | `core/`, `adapters/`, `store/` |
-| `backend/entry/` | `protocol` (the JSON envelope), `context` (one invocation), `main` (dispatch), `daemon` (the background heartbeat) | everything below |
-| `backend/ops/` | One use case per module, registered in `ops/store.py` | everything below |
+Plugin settings are stored by Stash in `configuration.plugins[<id>]`, a flat
+map, not by the plugin in its SQLite store. The keys, types and defaults live
+in `src/config/settings.json`; the build copies it beside `backend/` so that
+the page and the plugin process read the same registry.
 
-The root used to hold `errors`, `log`, `messages`, `progress`, `settings`,
-`protocol`, `context`, `main`, `daemon`, `stash` and `net` at the same level as
-the three packages. They live in `core/`, `entry/` and `adapters/` now, and
-`ops/`, `services/` and `store/` did not move: the six packages are the six
-layers above, in name and in import direction.
+The page keeps one cached copy that panels subscribe to. A write uses
+`configurePlugin`, which replaces the whole map; it therefore sends every key,
+and writes from the page are serialized. The plugin process reads the same map through its
+Stash client, and an unset key falls back to the registry default.
 
-### Tests follow the source
+The map holds indexer, downloader and Whisparr credentials in plaintext, and
+Stash has no separate secret store for plugin settings. For that reason, and to
+keep the map to the registry's keys and types, the plugin has no settings
+import or export; settings change only through its own UI.
 
-The target is `tests/unit/` mirroring `src/` (one file per module or module
-group) and `tests/python` mirroring `backend/`. Today `tests/unit` is flat — 125
-files in one directory — so this is a move to make, not a description of the
-tree as it stands. `tests/e2e` stays flat: it drives a page, not a module.
+### Internationalization
 
-Two boundary tests are the point of this document, and both exist:
+The plugin's text lives in the message catalogs under `src/messages/`, keyed by
+dotted paths; the plugin's own code refers to a key rather than carrying the
+text. Each locale file in the folder adds a supported language, with `en-GB` as
+the complete catalog and the fallback for the others.
 
-- `tests/unit/architecture.test.ts` — reads the import graph under `src/` and
-  asserts the table above.
-- `tests/python/test_layering.py` — parses the imports under `backend/` and
-  asserts its table.
+By default the plugin follows Stash's interface language: messages are ICU text
+formatted by Stash's own react-intl. The plugin's language setting can override
+that language for the plugin's text and formatting; `tn`, which asks Stash for
+its own vocabulary, returns Stash's wording.
 
-Without them the tables are advice; with them a change that re-mixes the layers
-fails the build, which is cheaper than noticing it a year later.
+### Native copies
 
-### How the layering was reached
+The plugin's UI is meant to look and behave like Stash's own pages; where it
+reuses a Stash component, the repository copies the source into `src/native/`
+instead of re-drawing it. Each copied file records its provenance in its
+header; the only differences from upstream are documented adaptations. A copy
+never imports a feature; reaching into the plugin's logic would stop it being a
+copy.
 
-The order this was done in, so a later change can tell what has already been
-paid for:
+Stash exposes libraries and some components, but the components assume Stash's
+providers (such as the router, Apollo and the filter contexts), which not every
+plugin surface provides. The copies therefore use the host's router where
+present and plain anchors otherwise, keep Stash's class names so the host's
+stylesheets style them, and are fed catalog data.
 
-1. **The two boundary tests and this document.** The rules are enforced against
-   the tree, with the remaining exceptions listed by file.
-2. **`backend/` split into `core/`, `adapters/`, `entry/`.** `ops/`, `services/`
-   and `store/` did not move.
-3. **The front end's cycles removed.** The three that existed (tab↔dialog,
-   discover↔dialog, discover↔settings) are gone. The Discover page's shared
-   runtime later moved out of the page shell into `features/core`, which
-   removed the shell↔surface cycles too; the feature graph is acyclic and the
-   test's ledger is a plain allow-list.
-4. **The oversized files split** — the settings page by section.
-5. **Still open:** `tests/unit` is flat rather than mirroring `src/`, and
-   `doc/settings.md` does not exist yet; `tests/python/test_registry.py` keeps
-   `doc/ops.md` honest.
+The copies are built from Stash's exposed libraries (such as Bootstrap,
+FontAwesome, Intl, react-select, slick and Mousetrap) through the plugin's
+seam, and use the host's React and ReactDOM rather than a second bundled
+instance. A library the host does not expose (such as react-datepicker) is
+bundled with the plugin, together with its stylesheet.
 
-Every phase ends with `pnpm test` green and one commit. Moving beats rewriting:
-a file that works is moved, not re-typed, and `src/native/**` is never rewritten
-at all — its provenance is the reason it can be trusted.
+## Unfinished
+
+This document is not finished. It covers the basic architecture and the
+plugin's own architecture so far.
+

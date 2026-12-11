@@ -63,7 +63,7 @@ export interface OwnedStatus {
   ownedCount: number;
 }
 
-/** owned | ignored | wanted | none (doc/architecture.md §4). */
+/** owned | ignored | wanted | none. */
 export type SceneState = "owned" | "ignored" | "wanted" | "none";
 
 /**

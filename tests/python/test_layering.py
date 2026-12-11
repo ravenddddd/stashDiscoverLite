@@ -1,9 +1,8 @@
 """The back end's layer rules, as a check that fails on a wrong import.
 
-doc/architecture.md orders the back end core -> adapters -> store -> services ->
-entry -> ops. The modules still sit flat in `backend/`, but the direction of
-their imports already follows that order — and this pins it, so a later move
-into directories cannot quietly invert it.
+The back end is ordered core -> adapters -> store -> services -> entry -> ops.
+The packages follow that direction, and this pins it, so a later move inside
+the tree cannot quietly invert it.
 
 Imports are read from the syntax tree, not the text, so a `from ... import`
 inside a function counts: those are exactly the ones that hide from a grep.

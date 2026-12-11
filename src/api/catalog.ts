@@ -1,8 +1,8 @@
 /**
  * The catalog's reads: the stored scenes every list draws.
  *
- * Everything that talks to a source happens in Python (doc/architecture.md,
- * invariant 1), so there is no "fetch a page, then upsert it" half here. A row
+ * Everything that talks to a source happens in Python, so there is no "fetch a
+ * page, then upsert it" half here. A row
  * is a card: `catalog.scenes` answers from the local catalog, `catalog.stream`
  * makes sure a source list is stored long enough to answer, and the background
  * tasks (`Sync`, `Scan`) are Stash jobs, not calls from this module. The
@@ -176,7 +176,7 @@ interface CatalogOwned {
  * One slice of a source list, stored on demand.
  *
  * Server-side paging is deliberate: SQLite is already the cache, and a page
- * that stores its own would need a second expiry rule (doc/architecture.md §8).
+ * that stores its own would need a second expiry rule.
  */
 export async function catalogStream(
   query: CatalogStreamQuery
