@@ -64,8 +64,8 @@ decision lookups are index hits.
 
 ## 5. What is stored
 
-`doc/schema.md` is the authoritative list. In one line: `scenes` (the cards),
-`trend` (a ranking's order), `owned_keys`, `decisions`,
+`backend/store/schema.py` carries the authoritative DDL. In one line:
+`scenes` (the cards), `trend` (a ranking's order), `owned_keys`, `decisions`,
 `sync_state` (when a group was last refreshed), `stream_state` (how many pages
 of a source list are stored), and the performer/studio/image caches.
 

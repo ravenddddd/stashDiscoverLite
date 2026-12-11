@@ -38,7 +38,7 @@ def _regexp(pattern, value):
 
 
 def connect(path):
-    """Open a connection configured the way doc/schema.md specifies.
+    """Open a connection configured for the plugin's concurrent processes.
 
     `synchronous=FULL` is deliberate: losing the last ignore click to a power
     cut would defeat the point of moving it off the browser.

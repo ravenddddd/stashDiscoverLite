@@ -2,8 +2,17 @@
 
 `_SCHEMA` is the schema as it is, not a history of it, so `ensure_schema`
 builds a fresh file from it, repairs one left half-created at the current
-version, and refuses a file whose version this build does not know. The
-tables and the data model are described in doc/schema.md.
+version, and refuses a file whose version this build does not know.
+
+After 1.0.0 the schema changes at most once per public release, folded in
+before it. Rebuildable data (the catalog, stream state, the media ledgers) is
+not promised compatibility; user data — decisions, the custom fields in Stash,
+the settings — moves forward and is never dropped.
+
+Only the two link tables carry foreign keys. Every other table either outlives
+the catalog row it names (decisions, downloads, the media ledgers) or is
+written before that row exists (the entity caches, a search window), so a
+cascade would delete data that must survive a catalog clear.
 """
 
 from ..core.errors import PluginError

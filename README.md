@@ -60,8 +60,8 @@ window or a cleared browser. Persisting them is what the Python entry point
 buys: without a Python interpreter they fall back to browser `localStorage`,
 which keeps the plugin usable but loses them in a private window. That fallback
 is a compatibility path and is scheduled for removal. The database is not
-Stash's own and Stash never reads it; the layout is documented in
-[doc/schema.md](doc/schema.md).
+Stash's own and Stash never reads it; its layout is the DDL in
+`backend/store/schema.py`.
 
 ## Development
 

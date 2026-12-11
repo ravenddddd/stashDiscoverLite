@@ -132,7 +132,7 @@ export function installPlugin(): void {
 
   /** The surfaces that need the backend, installed once it answers. */
   function installBackendUi(): void {
-    // Decisions live on the host (doc/schema.md).
+    // Decisions live in the plugin's database on the host.
     void reloadDecisions();
     // The subscription switch on Stash's own performer and studio pages.
     installNativePages();
