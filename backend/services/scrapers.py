@@ -550,14 +550,15 @@ def find(plugin_dir, urls):
     """`(shots, trailer, shots_cache, source, matched_rule)` from the rules.
 
     `matched_rule` is the display name of the first usable shots rule the
-    links matched, empty when none did; an empty answer can name it without
-    a second pass over the rules.
+    links matched, or of the first one the route closes (its shots are
+    withheld, and `shots_cache` carries the policy); empty when none did.
     """
     shots = []
     trailer = ""
     shots_cache = ""
     source = ""
     matched_rule = ""
+    closed_rule = ""
     for rule in load_rules(plugin_dir):
         ctx = _rule_context(rule, urls)
         if ctx is None:
@@ -570,6 +571,15 @@ def find(plugin_dir, urls):
         usable_shots = bool(rule.get("shots")) and _shots_rule_usable(rule)
         if usable_shots and not matched_rule:
             matched_rule = str(rule.get("name") or rule.get("id") or "")
+        # A rule the route closes is still the rule behind the answer: name
+        # it (and its policy) so the fetch says "withheld", not "no rule".
+        if (
+            rule.get("shots")
+            and shots_enabled()
+            and _route_closed(rule)
+            and not closed_rule
+        ):
+            closed_rule = str(rule.get("name") or rule.get("id") or "")
         ctx["_shots"] = []
         if not shots and usable_shots:
             try:
@@ -599,6 +609,10 @@ def find(plugin_dir, urls):
                 source = source or str(rule.get("id") or "")
         if shots and trailer:
             break
+    if not matched_rule and closed_rule:
+        matched_rule = closed_rule
+        # `_route_closed` only holds for `cache: always`.
+        shots_cache = "always"
     return shots, trailer, shots_cache, source, matched_rule
 
 
@@ -631,16 +645,23 @@ def matches(plugin_dir, urls):
     return _first_matching_rule(plugin_dir, urls) is not None
 
 
+def route_closed(policy):
+    """Whether only the cache can serve this policy, and direct is set."""
+    return str(policy or "auto") == "always" and _SHOTS_ROUTE == "direct"
+
+
+def _route_closed(rule):
+    """Whether the route closes this rule's shots."""
+    return route_closed((rule.get("shots") or {}).get("cache"))
+
+
 def _shots_rule_usable(rule):
     """Whether the route can deliver this rule's shots.
 
     A rule whose stills need the server cache (`cache: always`) cannot answer
     in direct-only mode; an `auto` rule can follow either route.
     """
-    if not shots_enabled():
-        return False
-    policy = str((rule.get("shots") or {}).get("cache") or "auto")
-    return not (policy == "always" and _SHOTS_ROUTE == "direct")
+    return shots_enabled() and not _route_closed(rule)
 
 
 def has_shots_source(plugin_dir, urls):

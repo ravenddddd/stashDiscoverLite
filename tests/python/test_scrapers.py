@@ -708,11 +708,14 @@ class ScraperTest(unittest.TestCase):
             )
         )
         with mock.patch.object(scrapers.net, "request") as request:
-            shots, trailer, _cache, _source, matched = scrapers.find(
+            shots, trailer, cache, _source, matched = scrapers.find(
                 self.dir, [{"url": "https://always.test/scene/abc"}]
             )
         self.assertEqual((shots, trailer), ([], ""))
-        self.assertFalse(matched)
+        # The rule still answers the question: the fetch reports it as
+        # withheld rather than claiming no rule matched.
+        self.assertEqual(matched, "always")
+        self.assertEqual(cache, "always")
         request.assert_not_called()
 
     def test_the_media_switch_stops_the_source_lookup(self):

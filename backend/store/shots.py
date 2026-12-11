@@ -71,7 +71,7 @@ def _closed_for_route(policy):
     route set to direct-only there is no route left for it, so its shots are
     withheld rather than quietly coming from the cache the reader refused.
     """
-    return policy == "always" and scrapers.shots_route() == "direct"
+    return scrapers.route_closed(policy)
 
 
 def _route_for(policy, urls):

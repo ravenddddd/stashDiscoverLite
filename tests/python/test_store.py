@@ -1380,14 +1380,9 @@ class StoreTest(unittest.TestCase):
                 urls=[{"url": "https://data18.com/scenes/1398922-x"}],
             )
         )
-        shots = ["https://imb.dt18.com/338/3018/398922/t01.jpg"]
         box = mock.Mock()
         box.config.return_value = {"shotsRoute": "direct"}
         with mock.patch.object(
-            shots_store.scrapers,
-            "find",
-            return_value=(shots, "", "always", "data18", True),
-        ), mock.patch.object(
             shots_store, "_write", side_effect=AssertionError("must not store")
         ):
             result = self.run_op(
@@ -1395,10 +1390,12 @@ class StoreTest(unittest.TestCase):
                 {"endpoint": ENDPOINT, "scene_id": "s1", "force": True},
                 stash=box,
             )
-        # The gallery can only be served from the cache, and the reader chose
-        # direct-only: nothing is offered, and nothing is stored.
+        # The rule matched; its gallery can only be served from the cache,
+        # and the reader chose direct-only: it is withheld, not "no source".
         self.assertEqual(result["urls"], [])
         self.assertEqual(result["status"], "none")
+        self.assertEqual(result["reason"], "withheld")
+        self.assertEqual(result["rule"], "data18")
 
     def test_the_direct_route_withholds_a_stored_cache_only_gallery(self):
         from unittest import mock
