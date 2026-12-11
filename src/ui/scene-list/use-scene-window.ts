@@ -109,13 +109,17 @@ export function useSceneWindow<Page extends PagedPage>(
       return;
     }
     // The tab's cold paint: the stored rows now, the source behind them.
+    // A list that changed under this chain opens its own round; the old chain
+    // must not read the same window again or end the new one's spinner.
+    let live = true;
     setRefreshing(true);
     setRefreshFailed(false);
     void list
       .firstPaint()
       .catch(() => undefined)
-      .then(() =>
-        list.refresh({
+      .then(() => {
+        if (!live) return;
+        return list.refresh({
           quiet: true,
           force: true,
           error: (failure) => {
@@ -128,9 +132,14 @@ export function useSceneWindow<Page extends PagedPage>(
             setPage(null);
             setError(hostNow.errorText(failure));
           },
-        })
-      )
-      .finally(() => setRefreshing(false));
+        });
+      })
+      .finally(() => {
+        if (live) setRefreshing(false);
+      });
+    return () => {
+      live = false;
+    };
   }, [list, key, wanted, ready]);
 
   const goTo = React.useCallback(

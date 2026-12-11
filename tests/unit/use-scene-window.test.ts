@@ -143,6 +143,47 @@ describe("useSceneWindow", () => {
     expect(refreshError).toHaveBeenCalledTimes(1);
   });
 
+  it("drops a cold-start chain when the list changes under it", async () => {
+    let resolveFirst!: (value: Page) => void;
+    const first = new Promise<Page>((settle) => {
+      resolveFirst = settle;
+    });
+    const reads: Array<{ quick: boolean; force: boolean }> = [];
+    const src: SceneWindowSource<Page> = {
+      read: (_wanted, options) => {
+        reads.push({
+          quick: options?.quick === true,
+          force: options?.force === true,
+        });
+        return reads.length === 1 ? first : Promise.resolve(page("b"));
+      },
+    };
+    const props = (signature: string) => ({
+      ready: () => true,
+      signature: () => signature,
+      requestedPage: () => 1,
+      setPage: () => undefined,
+      perPage: () => 10,
+      source: () => src,
+      errorText: (failure: unknown) => String(failure),
+      quickPaint: true,
+    });
+    const { result, rerender } = renderHook(
+      (next: ReturnType<typeof props>) => useSceneWindow<Page>(next),
+      { initialProps: props("a") }
+    );
+
+    // The first cold paint is in flight; the list changes before it lands.
+    rerender(props("b"));
+    resolveFirst(page("a"));
+    await waitFor(() => expect(result.current.page?.label).toBe("b"));
+    await waitFor(() => expect(result.current.refreshing).toBe(false));
+
+    // The stale chain did not force a second read of the new window; only
+    // the new round did, and its spinner ended with it.
+    expect(reads.filter((read) => read.force)).toHaveLength(1);
+  });
+
   it("waits for the surface's readiness before the first read", async () => {
     const read = vi.fn((wanted: number) => Promise.resolve(page(`p${wanted}`)));
     let ready = false;
