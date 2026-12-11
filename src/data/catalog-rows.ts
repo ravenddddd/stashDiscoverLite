@@ -69,13 +69,19 @@ export type SceneState = "owned" | "ignored" | "wanted" | "none";
 /**
  * The scene's images as the card and dialog read them: the library's own
  * screenshot first for an owned row, then the source stills.
+ *
+ * The source's first image is its cover — the same slot the library
+ * screenshot (`local_cover`) fills — so an owned row would show two covers
+ * back to back.
  */
 export function sceneImages(row: {
   images?: string[];
   local_cover?: string;
 }): Array<{ url: string }> {
-  const source = (row.images ?? []).map((url) => ({ url }));
   const local = row.local_cover?.trim();
+  const source = (row.images ?? [])
+    .slice(local ? 1 : 0)
+    .map((url) => ({ url }));
   return local ? [{ url: local }, ...source] : source;
 }
 

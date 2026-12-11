@@ -90,7 +90,9 @@ export function catalogSceneItem(
   if (row.key) item.key = row.key;
   if (typeof row.trend_rank === "number") item.trendRank = row.trend_rank;
   if (typeof row.trend_total === "number") item.trendTotal = row.trend_total;
-  // First sighting of a card: have the server download its cover.
-  prefetchImages([row.images?.[0]]);
+  // First sighting of a card: have the server download its cover — the
+  // library's own screenshot when it answers, in which case there is nothing
+  // remote to fetch.
+  prefetchImages([sceneImages(row)[0]?.url]);
   return item;
 }

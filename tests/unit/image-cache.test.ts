@@ -59,6 +59,13 @@ describe("the local image cache", () => {
     expect(runPluginOp).not.toHaveBeenCalled();
   });
 
+  it("does not queue a plugin asset as a source image", async () => {
+    const cache = await load();
+    cache.prefetchImages(["/scene/9/screenshot?t=5"]);
+    await Promise.resolve();
+    expect(runPluginOp).not.toHaveBeenCalled();
+  });
+
   it("prefetches in batches and records the local paths", async () => {
     runPluginOp.mockResolvedValue({
       files: {

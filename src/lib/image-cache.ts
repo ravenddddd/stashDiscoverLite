@@ -124,6 +124,8 @@ export function prefetchImages(
   for (const raw of urls) {
     const url = raw?.trim();
     if (!url || locals.has(url) || prefetchSeen.has(url)) continue;
+    // A plugin asset (the library's own screenshot) is not a source image.
+    if (!/^https?:\/\//i.test(url)) continue;
     prefetchSeen.add(url);
     prefetchQueue.push(url);
   }

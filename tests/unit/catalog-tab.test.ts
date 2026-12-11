@@ -61,14 +61,30 @@ function row(overrides: Partial<CatalogSceneRow> = {}): CatalogSceneRow {
 
 beforeEach(() => mockStream.mockReset());
 
+/** A source image list: its cover first, then a still. */
+const SOURCE_IMAGES = ["https://img/cover.jpg", "https://img/still.jpg"];
+
 describe("catalogRowToScene", () => {
-  it("puts the library's own cover first for an owned row", () => {
+  it("draws the library's cover once and keeps the source stills", () => {
     const scene = catalogRowToScene(
-      listRow({ local_cover: "/scene/9/screenshot?t=5" })
+      listRow({
+        local_cover: "/scene/9/screenshot?t=5",
+        // The source's first image is its cover: the library screenshot
+        // replaces it rather than joining it.
+        images: SOURCE_IMAGES,
+      })
     );
     expect(scene.images).toEqual([
       { url: "/scene/9/screenshot?t=5" },
-      { url: "https://img/1.jpg" },
+      { url: "https://img/still.jpg" },
+    ]);
+  });
+
+  it("keeps every source image for a row the library does not own", () => {
+    const scene = catalogRowToScene(listRow({ images: SOURCE_IMAGES }));
+    expect(scene.images).toEqual([
+      { url: "https://img/cover.jpg" },
+      { url: "https://img/still.jpg" },
     ]);
   });
 

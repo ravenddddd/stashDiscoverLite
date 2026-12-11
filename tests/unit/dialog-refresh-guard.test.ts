@@ -356,9 +356,10 @@ describe("the refresh's covers", () => {
     expect(useCarousel.getState().images).toEqual(["new.jpg"]);
   });
 
-  it("keeps the library's own cover first when the row carries one", async () => {
+  it("keeps the library's own cover and drops the source cover", async () => {
     // A refresh rebuilds the slides from `catalog.scene`; the library's
-    // screenshot must survive that rebuild, not only the first open.
+    // screenshot must survive that rebuild, and the source cover behind it
+    // must not come back as a second cover.
     const item = {
       endpoint: ENDPOINT,
       scene: { id: "a", title: "A" },
@@ -367,7 +368,7 @@ describe("the refresh's covers", () => {
     api.catalogScene.mockResolvedValue({
       id: "a",
       title: "A",
-      images: ["new.jpg"],
+      images: ["new.jpg", "still.jpg"],
       local_cover: "/scene/12/screenshot?t=5",
       urls: [],
     });
@@ -384,7 +385,7 @@ describe("the refresh's covers", () => {
 
     expect(useCarousel.getState().images).toEqual([
       "/scene/12/screenshot?t=5",
-      "new.jpg",
+      "still.jpg",
     ]);
   });
 });

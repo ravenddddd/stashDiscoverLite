@@ -15,6 +15,7 @@ import {
 import { hostWithPort } from "@/lib/box-url";
 import { prefetchImages } from "@/lib/image-cache";
 import { pagerFromWindow } from "@/data/window-pager";
+import { sceneImages } from "@/data/catalog-rows";
 import type { CatalogItem } from "@/features/core/data/catalog";
 import {
   catalogRowToScene,
@@ -179,8 +180,9 @@ function buildResult(
   });
   // The cards are about to be drawn: have the server cache their covers. The
   // conversion above seeded the local-image map, so covers that are already
-  // on disk are not queued for an op that would only confirm them.
-  prefetchImages(rows.map((row) => row.images?.[0]));
+  // on disk are not queued for an op that would only confirm them, and an
+  // owned row's library screenshot is local and not queued at all.
+  prefetchImages(rows.map((row) => sceneImages(row)[0]?.url));
   return {
     source: base.source,
     boxes: base.boxes,

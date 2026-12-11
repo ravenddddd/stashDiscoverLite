@@ -473,8 +473,10 @@ async function refreshCurrentScene(): Promise<void> {
     if (!row) throw new Error("catalog row is missing");
 
     const imageUrls: string[] = [];
-    for (const url of row.images ?? []) {
-      if (url) imageUrls.push(url);
+    // The displayed images, so an owned row's library screenshot stands in
+    // for the source cover instead of both being fetched.
+    for (const image of sceneImages(row)) {
+      if (image.url) imageUrls.push(image.url);
     }
     for (const entry of row.performers ?? []) {
       if (entry.image) imageUrls.push(entry.image);
