@@ -14,7 +14,8 @@
  * cloud and its "not in library" sentence are the plugin's addition: the
  * catalog knows which rows are in the library, upstream has no such marker.
  *
- * The valued rows at the bottom are the same markup without the library
+ * The exclude label is Stash's own message (`actions.exclude_lowercase`),
+ * as upstream renders it. The valued rows at the bottom are the same markup without the library
  * cloud, the exclude button or the modifier flag: the plugin's state filter
  * is include-only and an entity state has no library presence. A `leading`
  * glyph is drawn after the include icon, which Stash's rows do not have (the
@@ -36,7 +37,7 @@ import {
 import { ClearableInput } from "../../Shared/ClearableInput";
 import type { ObjectsCriterion } from "../../../models/list-filter/criteria/criterion";
 import type { ILabeledId } from "../../../models/list-filter/types";
-import { t } from "@/lib/i18n";
+import { t, tn } from "@/lib/i18n";
 import { faCloud } from "../../../stash";
 import { CriterionModifier } from "../../../models/list-filter/types";
 import { keyboardClickHandler } from "../../../utils/keyboard";
@@ -160,7 +161,9 @@ function UnselectedItem(props: {
               }
               className="minimal exclude-button"
             >
-              <span className="exclude-button-text">exclude</span>
+              <span className="exclude-button-text">
+                {tn("actions.exclude_lowercase")}
+              </span>
               <Icon className="fa-fw exclude-icon" icon={faMinus} />
             </Button>
           ) : null}
