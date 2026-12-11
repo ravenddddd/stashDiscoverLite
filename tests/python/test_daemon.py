@@ -5,6 +5,7 @@ import os
 import pathlib
 import sys
 import tempfile
+import threading
 import unittest
 from unittest import mock
 
@@ -488,6 +489,86 @@ class DaemonOpsTest(unittest.TestCase):
         self.assertEqual(result["message"], "not running")
         self.assertEqual(result["running"], False)
         self.assertFalse(os.path.exists(stale))
+
+    def test_two_starters_launch_one_worker(self):
+        # Two plugin processes (two tabs) both call ensure: the store's write
+        # lock must serialize the check and the launch.
+        entered = threading.Event()
+        release = threading.Event()
+        second_done = threading.Event()
+        calls = []
+        messages = []
+
+        def fake_launch(*_args):
+            calls.append(1)
+            entered.set()
+            release.wait(5)
+            return os.getpid()
+
+        real_status = daemons.status
+
+        def fake_status(conn, plugin_dir, payload=None, role="sync"):
+            state = real_status(conn, plugin_dir, payload, role)
+            if state["running"]:
+                # Pretend the fake worker already sent its first beat.
+                state = {**state, "heartbeat_age_ms": 0}
+            return state
+
+        def starter(done=None):
+            conn = db.connect(db.db_path(self.dir))
+            try:
+                result = daemons.start(conn, {}, self.dir, None)
+                messages.append(result["message"])
+            finally:
+                conn.close()
+                if done is not None:
+                    done.set()
+
+        with mock.patch.object(
+            daemons, "_launch", side_effect=fake_launch
+        ), mock.patch.object(
+            daemons, "status", side_effect=fake_status
+        ):
+            first = threading.Thread(target=starter)
+            first.start()
+            self.assertTrue(entered.wait(5))
+            second = threading.Thread(target=starter, args=(second_done,))
+            second.start()
+            # The second starter cannot take the lock; it answers right away.
+            self.assertTrue(second_done.wait(5))
+            release.set()
+            first.join(10)
+            second.join(10)
+
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(sorted(messages), ["started", "starting"])
+        lock = daemons._files("sync")["lock"]
+        self.assertFalse(
+            os.path.exists(os.path.join(self.dir, "data", lock))
+        )
+
+    def test_a_stale_start_lock_is_replaced(self):
+        data = os.path.join(self.dir, "data")
+        os.makedirs(data, exist_ok=True)
+        lock = os.path.join(data, daemons._files("sync")["lock"])
+        with open(lock, "w", encoding="ascii") as handle:
+            handle.write("999999")
+
+        real_status = daemons.status
+
+        def fake_status(conn, plugin_dir, payload=None, role="sync"):
+            state = real_status(conn, plugin_dir, payload, role)
+            if state["running"]:
+                state = {**state, "heartbeat_age_ms": 0}
+            return state
+
+        with mock.patch.object(
+            daemons, "_launch", return_value=os.getpid()
+        ), mock.patch.object(daemons, "status", side_effect=fake_status):
+            result = daemons.start(self.conn, {}, self.dir, None)
+
+        self.assertEqual(result["message"], "started")
+        self.assertFalse(os.path.exists(lock))
 
     def test_the_api_key_is_read_when_the_instance_has_one(self):
         class FakeStash:

@@ -196,12 +196,63 @@ def _launch(plugin_dir, runtime_path, log_path):
     return process.pid
 
 
+def _read_lock_pid(path):
+    try:
+        with open(path, "r", encoding="ascii") as handle:
+            return int(handle.read().strip() or 0)
+    except (OSError, ValueError):
+        return 0
+
+
+def _acquire_start_lock(plugin_dir, files):
+    """One starter per role: an exclusive file, with a stale-pid retry.
+
+    `O_EXCL` is atomic on both targets. The file holds the starter's pid, so
+    a process killed mid-start leaves a lock the next starter recognizes as
+    stale and replaces.
+    """
+    path = _path(plugin_dir, files["lock"])
+    for _ in range(2):
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            pid = _read_lock_pid(path)
+            if pid and _pid_alive(pid):
+                return None
+            try:
+                os.unlink(path)
+            except OSError:
+                return None
+            continue
+        try:
+            os.write(fd, str(os.getpid()).encode("ascii"))
+        except OSError:
+            os.close(fd)
+            return None
+        return (path, fd)
+    return None
+
+
+def _release_start_lock(lock):
+    path, fd = lock
+    try:
+        os.close(fd)
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+
+
 def start(conn, payload, plugin_dir, stash=None, role=ROLE_SYNC):
     files = _files(role)
+    # `ensure` runs on every page load and the common answer is "already
+    # running": that path must not pay for the key request or the lock.
     current = status(conn, plugin_dir, None, role)
     if current["running"]:
         return {**current, "message": "already running"}
-
+    # The key is read before the lock: a GraphQL read, not state another
+    # starter could change.
     api_key = _api_key(stash)
     version = _version(plugin_dir)
     interval = payload.get("interval_seconds")
@@ -209,11 +260,7 @@ def start(conn, payload, plugin_dir, stash=None, role=ROLE_SYNC):
         interval = DEFAULT_INTERVAL
     runtime_path = _path(plugin_dir, files["runtime"])
     control_path = _path(plugin_dir, files["control"])
-    for stale in (control_path, _path(plugin_dir, files["pid"])):
-        try:
-            os.unlink(stale)
-        except OSError:
-            pass
+    pid_path = _path(plugin_dir, files["pid"])
     runtime = {
         "role": role,
         "plugin_dir": plugin_dir,
@@ -222,22 +269,50 @@ def start(conn, payload, plugin_dir, stash=None, role=ROLE_SYNC):
         "control": control_path,
         "connection": _connection(stash, api_key),
     }
-    with open(runtime_path, "w", encoding="utf-8") as handle:
-        json.dump(runtime, handle)
+    # One starter per role across plugin processes: two tabs both call ensure,
+    # and a check-then-launch without a lock spawns two workers (the second
+    # pid overwrites the first, orphaning it). The per-role lock is held only
+    # for the check and the launch, not the heartbeat wait below.
+    lock = _acquire_start_lock(plugin_dir, files)
+    if lock is None:
+        state = status(conn, plugin_dir, None, role)
+        return {
+            **state,
+            "message": "already running" if state["running"] else "starting",
+        }
     try:
-        os.chmod(runtime_path, 0o600)  # the file may hold an API key
-    except OSError:
-        pass
+        current = status(conn, plugin_dir, None, role)
+        if current["running"]:
+            return {**current, "message": "already running"}
+        for stale in (control_path, pid_path):
+            try:
+                os.unlink(stale)
+            except OSError:
+                pass
+        with open(runtime_path, "w", encoding="utf-8") as handle:
+            json.dump(runtime, handle)
+        try:
+            os.chmod(runtime_path, 0o600)  # the file may hold an API key
+        except OSError:
+            pass
 
-    pid = _launch(plugin_dir, runtime_path, _path(plugin_dir, files["log"]))
-    record = {"pid": pid, "version": version, "started_at": db.now_ms(),
-              "api_key": bool(api_key)}
-    with open(_path(plugin_dir, files["pid"]), "w", encoding="utf-8") as handle:
-        json.dump(record, handle)
-    try:
-        os.chmod(_path(plugin_dir, files["pid"]), 0o600)
-    except OSError:
-        pass
+        pid = _launch(
+            plugin_dir, runtime_path, _path(plugin_dir, files["log"])
+        )
+        record = {
+            "pid": pid,
+            "version": version,
+            "started_at": db.now_ms(),
+            "api_key": bool(api_key),
+        }
+        with open(pid_path, "w", encoding="utf-8") as handle:
+            json.dump(record, handle)
+        try:
+            os.chmod(pid_path, 0o600)
+        except OSError:
+            pass
+    finally:
+        _release_start_lock(lock)
     # Give the child a moment to show up in the heartbeats.
     for _ in range(20):
         time.sleep(0.1)
@@ -251,38 +326,54 @@ def start(conn, payload, plugin_dir, stash=None, role=ROLE_SYNC):
 
 def stop(conn, payload, plugin_dir, role=ROLE_SYNC):
     files = _files(role)
-    current = status(conn, plugin_dir, None, role)
-    control_path = _path(plugin_dir, files["control"])
-    stale_files = (
-        control_path,
-        _path(plugin_dir, files["pid"]),
-        # A SIGKILLed worker cannot remove its own runtime file, and that file
-        # may hold the API key; the process that notices the dead pid owns it.
-        _path(plugin_dir, files["runtime"]),
-    )
-    if not current["running"]:
+    # The same claim start() takes: a stop must not remove the files a
+    # concurrent start is about to write. It waits outside the lock it cannot
+    # get and reports the state it saw.
+    lock = _acquire_start_lock(plugin_dir, files)
+    if lock is None:
+        return {**status(conn, plugin_dir, None, role), "message": "starting"}
+    try:
+        current = status(conn, plugin_dir, None, role)
+        control_path = _path(plugin_dir, files["control"])
+        stale_files = (
+            control_path,
+            _path(plugin_dir, files["pid"]),
+            # A SIGKILLed worker cannot remove its own runtime file, and that
+            # file may hold the API key; the process that notices the dead pid
+            # owns it.
+            _path(plugin_dir, files["runtime"]),
+        )
+        if not current["running"]:
+            for stale in stale_files:
+                try:
+                    os.unlink(stale)
+                except OSError:
+                    pass
+            return {
+                **status(conn, plugin_dir, None, role),
+                "message": "not running",
+            }
+        with open(control_path, "w", encoding="utf-8") as handle:
+            handle.write("stop\n")
+        # The worker checks the control file every few seconds; give it time,
+        # and keep the file until it is really gone.
+        for _ in range(300):
+            time.sleep(0.1)
+            if not _pid_alive(current["pid"]):
+                break
+        if _pid_alive(current["pid"]):
+            return {
+                **status(conn, plugin_dir, None, role),
+                "message": "stopping",
+            }
         for stale in stale_files:
             try:
                 os.unlink(stale)
             except OSError:
                 pass
-        return {**status(conn, plugin_dir, None, role), "message": "not running"}
-    with open(control_path, "w", encoding="utf-8") as handle:
-        handle.write("stop\n")
-    # The worker checks the control file every few seconds; give it time, and
-    # keep the file until it is really gone.
-    for _ in range(300):
-        time.sleep(0.1)
-        if not _pid_alive(current["pid"]):
-            break
-    if _pid_alive(current["pid"]):
-        return {**status(conn, plugin_dir, None, role), "message": "stopping"}
-    for stale in stale_files:
-        try:
-            os.unlink(stale)
-        except OSError:
-            pass
-    return {**status(conn, plugin_dir, None, role), "message": "stopped"}
+        return {**status(conn, plugin_dir, None, role), "message": "stopped"}
+    finally:
+        _release_start_lock(lock)
 
 
 def _sync_wanted(stash):

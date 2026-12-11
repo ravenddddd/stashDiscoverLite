@@ -18,11 +18,13 @@ NAMES = {
         "control": "daemon-sync.stop",
         "runtime": "daemon-sync.runtime.json",
         "log": "daemon-sync.log",
+        "lock": "daemon-sync.lock",
     },
     ROLE_MEDIA: {
         "pid": "daemon-media.json",
         "control": "daemon-media.stop",
         "runtime": "daemon-media.runtime.json",
         "log": "daemon-media.log",
+        "lock": "daemon-media.lock",
     },
 }
