@@ -253,8 +253,6 @@ export function openSceneDialog(
 
   mountSceneDialog();
   presentSceneDialog({
-    index: nav.idx,
-    count: nav.list.length,
     title: (item.scene.title || item.scene.code) ?? "",
     // "More cards this way" counts only the ones the list still shows: a
     // card decided while the dialog was open is out of the view, and the

@@ -26,13 +26,11 @@ import { SceneDialogBody } from "./body";
 import { startsInHorizontalScroller } from "./scroll";
 
 export interface SceneDialogNav {
-  index: number;
-  count: number;
   /** In the header, so it can update when the detail arrives. */
   title: string;
   /**
-   * Whether a neighbouring page exists beyond the edge of this one. The
-   * caller answers; the dialog only knows the cards it collected.
+   * Whether a neighbouring page exists beyond the edge of this page. The
+   * caller owns this fact; the dialog only draws the arrows.
    */
   canPrev?: boolean;
   canNext?: boolean;
@@ -52,7 +50,7 @@ export interface SceneDialogHandlers {
   onNext(): boolean;
 }
 
-const EMPTY_NAV: SceneDialogNav = { index: -1, count: 0, title: "" };
+const EMPTY_NAV: SceneDialogNav = { title: "" };
 
 let state: SceneDialogState = {
   open: false,
@@ -370,12 +368,11 @@ export function SceneDialog(): unknown {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  const showNav =
-    snapshot.open && snapshot.nav.index >= 0 && snapshot.nav.count > 1;
-  const canPrev = snapshot.nav.index > 0 || snapshot.nav.canPrev === true;
-  const canNext =
-    (snapshot.nav.index >= 0 && snapshot.nav.index < snapshot.nav.count - 1) ||
-    snapshot.nav.canNext === true;
+  const canPrev = snapshot.nav.canPrev === true;
+  const canNext = snapshot.nav.canNext === true;
+  // A one-card page can still have a neighbouring page behind it; the caller
+  // answers that with canPrev/canNext.
+  const showNav = snapshot.open && (canPrev || canNext);
 
   return (
     <>

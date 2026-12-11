@@ -78,12 +78,16 @@ const ModalBootstrap = Object.assign(modalStub, {
   Title: withChildren("h4", "modal-title"),
 });
 
-function open(nav: { index: number; count: number; title?: string }): void {
+function open(nav: {
+  title?: string;
+  canPrev?: boolean;
+  canNext?: boolean;
+}): void {
   act(() => {
     presentSceneDialog({
-      index: nav.index,
-      count: nav.count,
       title: nav.title ?? "",
+      canPrev: nav.canPrev,
+      canNext: nav.canNext,
     });
   });
 }
@@ -149,7 +153,7 @@ describe("the dialog frame", () => {
   it("renders nothing until opened, then the native modal and body", () => {
     expect(document.querySelector(".sdl-scene-dialog")).toBeNull();
 
-    open({ index: -1, count: 0, title: "A Scene" });
+    open({ title: "A Scene" });
 
     expect(document.querySelector(".sdl-scene-dialog")).not.toBeNull();
     expect(document.querySelector(".modal-title")?.textContent).toBe("A Scene");
@@ -172,14 +176,14 @@ describe("the dialog frame", () => {
       endpoint: "https://box.test/graphql",
       scene: { id: "s1" },
     };
-    open({ index: 0, count: 1, title: "An Owned Scene" });
+    open({ title: "An Owned Scene" });
     expect(
       document.querySelector(".modal-body .sdl-search-panel")
     ).not.toBeNull();
   });
 
   it("shows the fetching-shots label until the gallery answers", () => {
-    open({ index: 0, count: 1, title: "A Scene" });
+    open({ title: "A Scene" });
     expect(
       document.querySelector(".sdl-carousel-shots-loading")
     ).not.toBeNull();
@@ -202,17 +206,17 @@ describe("the dialog frame", () => {
   });
 
   it("remounts the body for every open", () => {
-    open({ index: 0, count: 1 });
+    open({});
     const panel = document.querySelector(".sdl-search-panel");
     panel?.setAttribute("data-test", "old");
-    open({ index: 1, count: 2 });
+    open({ canPrev: true });
     expect(
       document.querySelector(".sdl-search-panel")?.getAttribute("data-test")
     ).toBeNull();
   });
 
   it("leaves no scrollbar bookkeeping on the body after it closes", () => {
-    open({ index: 0, count: 1 });
+    open({});
     expect(document.body.classList.contains("sdl-dialog-metrics")).toBe(true);
 
     act(() => {
@@ -225,7 +229,7 @@ describe("the dialog frame", () => {
   });
 
   it("keeps the gutter until the host drops modal-open", async () => {
-    open({ index: 0, count: 1 });
+    open({});
     document.body.classList.add("modal-open");
 
     act(() => {
@@ -244,7 +248,7 @@ describe("the dialog frame", () => {
   });
 
   it("closes from the header's close button", () => {
-    open({ index: -1, count: 0 });
+    open({});
     act(() => {
       (document.querySelector(".modal-header .close") as HTMLElement).click();
     });
@@ -252,7 +256,7 @@ describe("the dialog frame", () => {
   });
 
   it("shows scene arrows only with several scenes and disables them at the ends", () => {
-    open({ index: 0, count: 3 });
+    open({ canNext: true });
     const prev = document.querySelector(
       ".sdl-dialog-nav-prev"
     ) as HTMLButtonElement;
@@ -270,12 +274,24 @@ describe("the dialog frame", () => {
     act(() => {
       dismissSceneDialog();
     });
-    open({ index: -1, count: 0 });
+    open({});
     expect(document.querySelector(".sdl-dialog-nav")).toBeNull();
   });
 
+  it("shows the arrows on a one-card page with a neighbour", () => {
+    open({ canNext: true });
+    const prev = document.querySelector(
+      ".sdl-dialog-nav-prev"
+    ) as HTMLButtonElement;
+    const next = document.querySelector(
+      ".sdl-dialog-nav-next"
+    ) as HTMLButtonElement;
+    expect(prev.disabled).toBe(true);
+    expect(next.disabled).toBe(false);
+  });
+
   it("closes on Escape", () => {
-    open({ index: 1, count: 3 });
+    open({ canPrev: true, canNext: true });
     act(() => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
@@ -283,7 +299,7 @@ describe("the dialog frame", () => {
   });
 
   it("turns the scene on a horizontal body swipe", () => {
-    open({ index: 1, count: 3 });
+    open({ canPrev: true, canNext: true });
     act(() => swipe(200, 100));
     expect(onNext).toHaveBeenCalledTimes(1);
     act(() => swipe(100, 200));
@@ -293,7 +309,7 @@ describe("the dialog frame", () => {
   it("leaves a sideways swipe to the element that scrolls it", () => {
     // The search results table and the performer row scroll horizontally on a
     // phone; the gesture belongs to them, or the last column is unreachable.
-    open({ index: 1, count: 3 });
+    open({ canPrev: true, canNext: true });
     const row = document.createElement("div");
     row.style.overflowX = "auto";
     Object.defineProperty(row, "scrollWidth", { value: 640 });
@@ -307,7 +323,7 @@ describe("the dialog frame", () => {
   });
 
   it("leaves the keys to a dialog stacked over it", () => {
-    open({ index: 1, count: 3 });
+    open({ canPrev: true, canNext: true });
     const stacked = document.createElement("div");
     stacked.className = "sdl-stacked-dialog";
     document.body.appendChild(stacked);
