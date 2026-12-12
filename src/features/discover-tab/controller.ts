@@ -48,7 +48,7 @@ import {
   readPluginSettings,
 } from "@/config/plugin-settings";
 import { entitySources, pickEntitySource } from "@/config/source-order";
-import { sessionSource } from "@/stores/session-source";
+import { sourcePick } from "@/stores/source-pick";
 import { t, tn } from "@/lib/i18n";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { pluginErrorMessage } from "@/api/plugin-op";
@@ -125,11 +125,11 @@ export async function loadMissingScenes(): Promise<void> {
     // The list's criteria are its whole page layer: the dialog's, the release
     // window, the scene state and the cache scope. A deep link arrives through
     // the injected tab's captured intent (Stash's redirect drops the query);
-    // an address that names none is seeded from the session pick and the
+    // an address that names none is seeded from the browser's pick and the
     // setting, the way the Discover scenes lists open.
     const search = String(window.location.search || "");
     sessionState.criteria = criteriaFromSearch(search);
-    // The session pick and the setting seed only the entries the address does
+    // The browser's pick and the setting seed only the entries the address does
     // not name; a shared link keeps its own (see `scene-criteria`). The bare
     // `c=` marker is the reader clearing the list: nothing is seeded then,
     // and the marker stays in the address so a reload stays cleared too.
@@ -335,7 +335,7 @@ function selectQueryBoxes(
   stashIdMap: Record<string, string[]>
 ): void {
   // The sources that carry this entity, in the settings' order. The address's
-  // own choice wins, then this browser tab's pick, then the first enabled one
+  // own choice wins, then this browser's pick, then the first enabled one
   // — the same three layers the Discover page uses.
   const links = Object.entries(stashIdMap).flatMap(([endpoint, ids]) =>
     ids.map((stash_id) => ({ endpoint, stash_id }))
@@ -345,7 +345,7 @@ function selectQueryBoxes(
   const chosen = pickEntitySource(
     candidates,
     sessionState.pageEndpoint,
-    sessionSource()
+    sourcePick()
   );
   sessionState.sourceEndpoint = chosen?.endpoint ?? "";
 
@@ -439,7 +439,7 @@ export async function changePerPage(newPerPage: number): Promise<void> {
  */
 export function seedSceneCriteriaFromSession(): void {
   // A list the reader cleared keeps its empty criteria: seeding here would
-  // put the session pick and the saved answers back over the bare `c=`.
+  // put the browser's pick and the saved answers back over the bare `c=`.
   if (criteriaCleared(sessionState.criteria)) return;
   const model = seedSceneCriteria(
     filterFromPage({ criteria: sessionState.criteria }, FilmListFilterOptions),
@@ -634,8 +634,8 @@ export async function setSceneState(next: SceneStateFilter): Promise<void> {
   if (!sessionState.sceneStateFrozen && sessionState.sceneState === next)
     return;
   sessionState.sceneStateFrozen = false;
-  // An explicit page value, even when it happens to equal the session pick or
-  // the default: the address is the layer the click belongs to.
+  // An explicit page value, even when it happens to equal the browser's pick
+  // or the default: the address is the layer the click belongs to.
   sessionState.sceneState = next;
   writeSceneCriteria((model) => setSceneStateValues(model, [next]));
   await reloadFirstPage();

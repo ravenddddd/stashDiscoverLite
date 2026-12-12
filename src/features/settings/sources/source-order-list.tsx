@@ -18,7 +18,7 @@ import {
   type SourceBox,
   type SourceEntry,
 } from "@/config/source-order";
-import { clearSessionSource, sessionSource } from "@/stores/session-source";
+import { setSourcePick, sourcePick } from "@/stores/source-pick";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { type EntityKind } from "@/features/entity/state/api";
 import { entityStateListUrl } from "@/features/entity/links";
@@ -239,7 +239,7 @@ export function SourceOrderList(props: {
         const from = event.oldIndex;
         const to = event.newIndex;
         if (from === undefined || to === undefined || from === to) return;
-        // The same commit the switch rows use: a drag that puts the session
+        // The same commit the switch rows use: a drag that puts the browser's
         // pick first must drop it, or the next reorder lifts it again.
         commit(moveSource(latest.current, from, to));
       },
@@ -247,11 +247,11 @@ export function SourceOrderList(props: {
     return () => sorter.destroy();
   }, []);
 
-  // Which source the page uses without a session pick, and which one this tab
-  // has picked instead. Both are shown beside the name.
+  // Which source the page uses without a browser pick, and which one this
+  // browser has picked instead. Both are shown beside the name.
   const firstEnabled = firstUsableEndpoint(list, boxesRef.current);
   const anyBusy = (props.busy?.size ?? 0) > 0;
-  const picked = sessionSource();
+  const picked = sourcePick();
 
   function commit(next: SourceEntry[]): void {
     setList(next);
@@ -260,7 +260,7 @@ export function SourceOrderList(props: {
     // puts the picked source there, there is nothing left to override — and
     // keeping it would bring the source back on the next reorder.
     const first = firstUsableEndpoint(next, boxesRef.current);
-    if (first && sessionSource() === first) clearSessionSource();
+    if (first && sourcePick() === first) setSourcePick("");
   }
 
   if (!list.length) {
@@ -335,7 +335,7 @@ export function SourceOrderList(props: {
                 entry.endpoint === picked &&
                 entry.endpoint !== firstEnabled ? (
                   <Badge pill variant="info" className="sdl-source-badge">
-                    {t("sdl.settings.plugin.source.badge.session")}
+                    {t("sdl.settings.plugin.source.badge.browser")}
                   </Badge>
                 ) : null}
               </span>

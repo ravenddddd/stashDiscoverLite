@@ -79,7 +79,7 @@ export interface PageState {
   tagTab: string | null;
   /**
    * The page layer of the source choice for the list views: the address's
-   * `endpoint` parameter, or null when the session pick (or the settings'
+   * `endpoint` parameter, or null when the browser's pick (or the settings'
    * order) answers. Never saved.
    */
   sourceEndpoint: string | null;

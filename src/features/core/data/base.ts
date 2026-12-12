@@ -1,7 +1,7 @@
 /**
  * The source and the window every Discover dataset is read with.
  *
- * `resolveBase` turns the settings, the address's page layer and this tab's
+ * `resolveBase` turns the settings, the address's page layer and the browser's
  * pick into the source, the release window, the scene state, the cache scope
  * and the filter dialog's criteria. The dataset entry points — the film lists
  * in `scenes.ts` and the performer lists in `performers.ts` — all build on
@@ -20,7 +20,7 @@ import {
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
-import { sessionSource } from "@/stores/session-source";
+import { sourcePick } from "@/stores/source-pick";
 import { MAX_STREAM_PAGE_SIZE, pageState } from "../state";
 import type { StashBox } from "@/data/source-rows";
 import { type LinkedPerformer, resolveSource, type Source } from "./source";
@@ -118,12 +118,12 @@ export function resolveBase(): Promise<DiscoverBase> {
   ]).then((r) => {
     const boxes = (r[0] || []).filter((b) => b?.endpoint);
     const yml = r[1] || {};
-    // The list views' own source first (the address), then this tab's pick,
+    // The list views' own source first (the address), then the browser's pick,
     // then the settings' order.
     const src = resolveSource(
       boxes,
       yml,
-      pageState.sourceEndpoint || sessionSource()
+      pageState.sourceEndpoint || sourcePick()
     );
     if (!src) throw { sdlKind: "no-box", message: "no stash-box configured" };
     // One window for both jobs: `Sync` crawls it, and the feed shows it. The
@@ -132,7 +132,7 @@ export function resolveBase(): Promise<DiscoverBase> {
     const recentDays = parseDays(yml.recentDays, 30);
     const since = requireDeps().recentCutoffDate(recentDays);
     // The window, the scene state and the cache scope are criteria on these
-    // lists. An address that names none is a fresh list: the session pick and
+    // lists. An address that names none is a fresh list: the browser's pick and
     // the settings answer this read, so it is not a slice of the wrong one.
     // A list that names them — including one the reader cleared — keeps its
     // own answers (see `scene-criteria`).

@@ -3,15 +3,15 @@
  *
  * The page layer of the source choice, and the toolbar's own button: the
  * pick rides in the address (`endpoint=…`) with the released and scene
- * filters, is forgotten with the page, and never touches this tab's session
- * pick — the head's `SourcePicker` keeps naming that one, so the two controls
- * say different things on purpose.
+ * filters, is forgotten with the page, and never touches the browser's pick —
+ * the head's `SourcePicker` keeps naming that one, so the two controls say
+ * different things on purpose.
  *
  * The component reads the boxes and the settings itself, like the head's
  * picker: the toolbar is drawn before a dataset has answered.
  */
 import { firstEnabledSource, orderedSources } from "@/config/source-order";
-import { sessionSource } from "@/stores/session-source";
+import { sourcePick } from "@/stores/source-pick";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { SourceSwitch } from "@/ui/source/source-switch";
 import { useSourceBoxes } from "@/ui/hooks/use-source-boxes";
@@ -34,7 +34,7 @@ export function SceneSourceSwitch(): unknown {
   const current = firstEnabledSource(
     boxes,
     settings,
-    pageState.sourceEndpoint || sessionSource()
+    pageState.sourceEndpoint || sourcePick()
   );
   if (!current) return null;
 

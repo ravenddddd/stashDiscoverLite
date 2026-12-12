@@ -163,8 +163,8 @@
 .sdl-source-name { font-weight: 600; }
 
 /* The marker is Stash's own Badge (Bootstrap 4): "Default" is the source the
-   order puts first, "This tab" the session's pick. Only the vertical rhythm
-   is ours — the badge sits on the name's line. */
+   order puts first, "This browser" the browser's pick. Only the vertical
+   rhythm is ours — the badge sits on the name's line. */
 .sdl-source-badge { white-space: nowrap; }
 
 .sdl-source-endpoint {

@@ -76,7 +76,7 @@ export interface PageActions {
   setSceneState?(sceneState: SceneStateFilter | null): void;
   /**
    * Name the source the list views read in the address (`endpoint=…`), or
-   * drop it (null) so the session pick and the settings' order answer.
+   * drop it (null) so the browser's pick and the settings' order answer.
    */
   setSourceEndpoint?(endpoint: string | null): void;
   /**

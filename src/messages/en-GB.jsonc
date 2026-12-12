@@ -523,9 +523,9 @@
   "sdl.settings.plugin.sceneDialog.hint": "What the dialog does after a scene is marked wanted or ignored.",
   "sdl.settings.plugin.sceneDialog.next": "Go to the next scene",
   "sdl.settings.plugin.sceneDialog.stay": "Stay on the scene",
-  // The badges a row can wear: the default source and this tab's pick.
+  "sdl.settings.plugin.source.badge.browser": "This browser",
+  // The badges a row can wear: the default source and this browser's pick.
   "sdl.settings.plugin.source.badge.default": "Default",
-  "sdl.settings.plugin.source.badge.session": "This tab",
   // The list's own strings: the empty state, the section sub-heading and the
   // per-row re-check label.
   "sdl.settings.plugin.source.empty": "No stash-box is configured in Stash yet.",

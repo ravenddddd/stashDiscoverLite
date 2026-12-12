@@ -106,7 +106,8 @@ export function savedSources(
 /**
  * The settings' order with one source moved to the front.
  *
- * That is what the session pick means: "for this tab, this source comes first".
+ * That is what the browser's pick means: "for this browser, this source comes
+ * first".
  * A pick that is not configured, or is switched off, changes nothing.
  */
 export function orderedSources(
@@ -117,7 +118,7 @@ export function orderedSources(
   const order = savedSources(settings, boxes);
   const wanted = String(preferred ?? "").trim();
   // A pick that names the source the order already puts first is not an
-  // override: the session follows the order.
+  // override: the browser follows the order.
   const firstEnabled = order.find((entry) => entry.enabled)?.endpoint ?? "";
   if (!wanted || wanted === firstEnabled) return order;
   const at = order.findIndex(
@@ -192,12 +193,12 @@ export function entitySources(
 
 /**
  * Which of those sources an entity page uses: the address's own choice, then
- * this browser tab's pick, then the settings' first enabled one.
+ * this browser's pick, then the settings' first enabled one.
  */
 export function pickEntitySource(
   candidates: readonly EntitySource[],
   pageEndpoint?: string | null,
-  session?: string | null
+  preferred?: string | null
 ): EntitySource | null {
   const find = (wanted: string): EntitySource | undefined => {
     const lower = wanted.toLowerCase();
@@ -210,7 +211,7 @@ export function pickEntitySource(
     const found = find(page);
     if (found) return found;
   }
-  const pick = String(session ?? "").trim();
+  const pick = String(preferred ?? "").trim();
   if (pick) {
     const found = find(pick);
     if (found) return found;

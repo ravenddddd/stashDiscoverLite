@@ -518,9 +518,9 @@
   "sdl.settings.plugin.sceneDialog.hint": "標記想看或忽略之後的行為。",
   "sdl.settings.plugin.sceneDialog.next": "跳到下一個短片",
   "sdl.settings.plugin.sceneDialog.stay": "留在目前短片",
-  // The badges a row can wear: the default source and this tab's pick.
+  "sdl.settings.plugin.source.badge.browser": "此瀏覽器",
+  // The badges a row can wear: the default source and this browser's pick.
   "sdl.settings.plugin.source.badge.default": "預設",
-  "sdl.settings.plugin.source.badge.session": "本次",
   // The list's own strings: the empty state, the section sub-heading and the
   // per-row re-check label.
   "sdl.settings.plugin.source.empty": "Stash 裡還沒設定任何 stash-box。",

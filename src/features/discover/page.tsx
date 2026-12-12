@@ -106,7 +106,7 @@ function PageHead(): unknown {
   // start the datasets again.
   const reloadForSource = reloadForSourceChange;
 
-  // The head's picker is the session's; an address that names a source is a
+  // The head's picker is the browser's; an address that names a source is a
   // page layer above it, so a pick here has to drop the address's value
   // first or it would be shadowed by it.
   const pickSource = () => {

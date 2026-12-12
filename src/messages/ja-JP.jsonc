@@ -518,9 +518,9 @@
   "sdl.settings.plugin.sceneDialog.hint": "ウォッチまたは無視を付けた後の動作。",
   "sdl.settings.plugin.sceneDialog.next": "次のシーンへ進む",
   "sdl.settings.plugin.sceneDialog.stay": "そのまま",
-  // The badges a row can wear: the default source and this tab's pick.
+  "sdl.settings.plugin.source.badge.browser": "このブラウザ",
+  // The badges a row can wear: the default source and this browser's pick.
   "sdl.settings.plugin.source.badge.default": "既定",
-  "sdl.settings.plugin.source.badge.session": "このタブ",
   // The list's own strings: the empty state, the section sub-heading and the
   // per-row re-check label.
   "sdl.settings.plugin.source.empty": "Stash に stash-box がまだ設定されていません。",

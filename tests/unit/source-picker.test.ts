@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The head's source picker names this tab's session pick.
+ * The head's source picker names this browser's pick.
  *
  * The address's own source belongs to the list's switch in the toolbar; the
  * two controls are layers, not copies, so changing the page's source must
@@ -29,6 +29,7 @@ vi.mock("@/ui/hooks/use-plugin-settings", () => ({
 
 import { pageState } from "@/features/core/state";
 import { SourcePicker } from "@/features/discover/source-picker";
+import { setSourcePick } from "@/stores/source-pick";
 
 const STASHDB = "https://stashdb.org/graphql";
 const JAVSTASH = "https://javstash.org/graphql";
@@ -56,7 +57,7 @@ function toggleText(container: HTMLElement): string {
 
 beforeEach(() => {
   installReactDom();
-  sessionStorage.clear();
+  localStorage.clear();
   boxesApi.boxes = BOXES;
   settingsApi.settings = {
     sources: JSON.stringify([
@@ -73,13 +74,13 @@ afterEach(() => {
 });
 
 describe("the head's source picker", () => {
-  it("names the tab's session pick", async () => {
-    sessionStorage.setItem("SDL:sourcePick", JAVSTASH);
+  it("names the browser's pick", async () => {
+    setSourcePick(JAVSTASH);
     expect(toggleText(await mount())).toBe("JavStash");
   });
 
   it("keeps naming it when the page's own source differs", async () => {
-    sessionStorage.setItem("SDL:sourcePick", JAVSTASH);
+    setSourcePick(JAVSTASH);
     pageState.sourceEndpoint = STASHDB;
     expect(toggleText(await mount())).toBe("JavStash");
   });

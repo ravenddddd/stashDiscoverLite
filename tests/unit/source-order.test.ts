@@ -132,7 +132,7 @@ describe("orderedSources", () => {
     { endpoint: "https://stashdb.org/graphql", enabled: true },
   ]);
 
-  it("moves the session pick to the front", () => {
+  it("moves the browser's pick to the front", () => {
     expect(
       orderedSources({ sources: stored }, BOXES, "https://stashdb.org/graphql")
     ).toEqual([
@@ -163,8 +163,8 @@ describe("orderedSources", () => {
   });
 
   it("treats a pick that names the default as no pick", () => {
-    // The session follows the order; a stored pick for the same source does
-    // not survive a reorder that puts another source first.
+    // A pick that names the source the order already puts first is not an
+    // override: the browser follows the order.
     expect(
       orderedSources(
         { sources: stored },
@@ -275,7 +275,7 @@ describe("pickEntitySource", () => {
     ).toBe("https://stashdb.org/graphql");
   });
 
-  it("falls back to the session pick", () => {
+  it("falls back to the browser's pick", () => {
     expect(
       pickEntitySource(candidates, null, "https://stashdb.org/graphql")
         ?.endpoint

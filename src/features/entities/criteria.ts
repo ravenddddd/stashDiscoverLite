@@ -4,7 +4,7 @@
  * A performer, studio or tag page reads one entity's works; like every other
  * list, its window and state are criteria, so the toolbar buttons, the dialog
  * and the sidebar edit the same entries. An address that names neither seeds
- * them from the session pick and the setting, the way the scenes lists open;
+ * them from the browser's pick and the setting, the way the scenes lists open;
  * a link that names one keeps it and only the missing entry is filled.
  *
  * The release window's absent criterion is both ends — the list drops the

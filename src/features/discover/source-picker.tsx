@@ -1,20 +1,21 @@
 /**
- * Which source this tab reads from, when it is not the first one in the
+ * Which source this browser reads from, when it is not the first one in the
  * settings' order.
  *
- * The pick is a session fact (`stores/session-source.ts`): it holds for this
- * tab across reloads and leaves the settings — and other tabs — alone. The
- * button names that pick; the address's own source is the list's page layer,
- * named by the switch in each view's toolbar, and changing it leaves this
- * button alone. The menu lists the enabled ones, and choosing the one the
- * settings already put first clears the pick again.
+ * The pick lives in `localStorage` (`stores/source-pick.ts`): it holds for
+ * every tab of this browser and across reloads, and it leaves the settings
+ * alone — another browser or device keeps the settings' order. The button
+ * names that pick; the address's own source is the list's page layer, named
+ * by the switch in each view's toolbar, and changing it leaves this button
+ * alone. The menu lists the enabled ones, and choosing the one the settings
+ * already put first clears the pick again.
  *
  * The component reads the boxes and the settings itself rather than being
  * handed the page's dataset answer: the head is drawn on views that load no
  * data (the settings view), and the source it names must not blink out there.
  */
 import { firstEnabledSource, orderedSources } from "@/config/source-order";
-import { sessionSource, setSessionSource } from "@/stores/session-source";
+import { setSourcePick, sourcePick } from "@/stores/source-pick";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
 import { Tip } from "@/ui/tip";
@@ -31,7 +32,7 @@ export function SourcePicker(props: {
   /** Re-read the page after the pick changed. */
   onChanged(): void;
 }): unknown {
-  // Bumped after a pick, so the button re-reads the session it just wrote.
+  // Bumped after a pick, so the button re-reads the pick it just wrote.
   const [, bump] = React.useReducer(
     (value: number, _action: undefined) => value + 1,
     0
@@ -42,12 +43,12 @@ export function SourcePicker(props: {
 
   if (!boxes) return null;
 
-  // The head names this browser tab's session pick. The address's own source
+  // The head names this browser's pick. The address's own source
   // belongs to the list's switch in the toolbar; naming it here too would
   // make the two controls change together, and the pick this button writes
   // would only be a third thing nobody sees.
-  const pick = firstEnabledSource(boxes, settings, sessionSource());
-  // The menu is the settings' order, never the session's: picking a source
+  const pick = firstEnabledSource(boxes, settings, sourcePick());
+  // The menu is the settings' order, never the pick's: picking a source
   // must not reshuffle the list under the pointer.
   const enabled = orderedSources(settings, boxes).filter(
     (entry) => entry.enabled
@@ -66,7 +67,7 @@ export function SourcePicker(props: {
       boxes.find((box) => box.endpoint === endpoint)?.name
     );
   const choose = (endpoint: string): void => {
-    setSessionSource(endpoint === settingsFirst ? "" : endpoint);
+    setSourcePick(endpoint === settingsFirst ? "" : endpoint);
     bump(undefined);
     props.onChanged();
   };

@@ -187,7 +187,7 @@ function SceneFeedList(props: { view: string }): unknown {
   }, [settings, props.view]);
   // The source the list is actually reading: the page layer names one only
   // when the reader picked it, so the dataset's own answer is the fallback
-  // (the settings' first enabled box, or this tab's session pick).
+  // (the settings' first enabled box, or the browser's pick).
   // A re-read blanks `data` while it runs, and the endpoint would fall back
   // to the page layer (empty for a feed) — the pickers then queried every
   // source for a frame and swapped lists. The last resolved source is kept.

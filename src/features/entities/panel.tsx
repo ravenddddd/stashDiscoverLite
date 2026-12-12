@@ -67,7 +67,7 @@ export type EntityKind = "performer" | "studio" | "tag";
  *
  * A card's address names it up front; a hand-typed address that does not
  * resolves the rule every dataset applies (`resolveBase`): the list's page
- * layer, this tab's pick, then the settings' order. `ready` is false until
+ * layer, the browser's pick, then the settings' order. `ready` is false until
  * one of them answers, so a caller holds the page rather than looking the
  * entity up on an empty endpoint.
  */
@@ -128,7 +128,7 @@ function subscriptionSince(): string | null | undefined {
 /**
  * The two filters the pages read, and whether the settings that answer for
  * them have landed. Both are criteria: an address that names them answers
- * directly, and only an address without them falls back to the session pick
+ * directly, and only an address without them falls back to the browser's pick
  * and the setting (config/list-preferences). The seed
  * runs here, once the settings are in, so the address carries them too.
  */
@@ -168,7 +168,7 @@ export function usePanelFilters(): PanelFilters {
   }, []);
 
   // The criteria answer once the page has seeded them. An absent window is
-  // both ends once criteria exist; before that the session pick and the
+  // both ends once criteria exist; before that the browser's pick and the
   // setting answer, the way the scenes lists open.
   const model = filterFromPage(
     { criteria: pageState.criteria },

@@ -4,7 +4,7 @@ import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { moveSource } from "@/config/source-order";
-import { sessionSource, setSessionSource } from "@/stores/session-source";
+import { setSourcePick, sourcePick } from "@/stores/source-pick";
 import { SourceOrderList } from "@/features/settings/sources/source-order-list";
 import { t, tn } from "@/lib/i18n";
 import { installOverlayStubs } from "./helpers/overlay-stubs";
@@ -27,7 +27,7 @@ vi.mock("sortablejs", () => ({
 
 afterEach(() => {
   cleanup();
-  sessionStorage.clear();
+  localStorage.clear();
 });
 
 const BOXES = [
@@ -67,8 +67,8 @@ describe("SourceOrderList", () => {
     changed = vi.fn();
   });
 
-  it("drops the session pick when a drag puts it first", () => {
-    setSessionSource("https://stashdb.org/graphql");
+  it("drops the browser's pick when a drag puts it first", () => {
+    setSourcePick("https://stashdb.org/graphql");
     render(
       React.createElement(SourceOrderList, {
         boxes: BOXES,
@@ -80,7 +80,7 @@ describe("SourceOrderList", () => {
     drag.onEnd?.({ oldIndex: 1, newIndex: 0 });
 
     expect(changed).toHaveBeenCalled();
-    expect(sessionSource()).toBe("");
+    expect(sourcePick()).toBe("");
   });
 
   it("draws one row per configured box, in the stored order", () => {
@@ -309,8 +309,8 @@ describe("SourceOrderList", () => {
     ).not.toBeNull();
   });
 
-  it("marks the source this tab picked", () => {
-    sessionStorage.setItem("SDL:sourcePick", "https://stashdb.org/graphql");
+  it("marks the source this browser picked", () => {
+    setSourcePick("https://stashdb.org/graphql");
     const { container } = render(
       React.createElement(SourceOrderList, {
         boxes: BOXES,
@@ -321,17 +321,17 @@ describe("SourceOrderList", () => {
     const badges = [...container.querySelectorAll(".sdl-source-badge")];
     expect(badges.map((badge) => badge.textContent)).toEqual([
       "Default",
-      "This tab",
+      "This browser",
     ]);
     expect(
       container
         .querySelectorAll(".sdl-source-row")[1]
         ?.querySelector(".sdl-source-badge")?.textContent
-    ).toBe("This tab");
+    ).toBe("This browser");
   });
 
   it("drops the pick once its source becomes the first one", () => {
-    sessionStorage.setItem("SDL:sourcePick", "https://javstash.org/graphql");
+    setSourcePick("https://javstash.org/graphql");
     const { container } = render(
       React.createElement(SourceOrderList, {
         boxes: BOXES,
@@ -343,7 +343,7 @@ describe("SourceOrderList", () => {
     // re-checks that and drops the pick.
     const inputs = container.querySelectorAll(".sdl-source-row input");
     (inputs[1] as HTMLInputElement).click();
-    expect(sessionStorage.getItem("SDL:sourcePick")).toBeNull();
+    expect(localStorage.getItem("SDL:sourcePick")).toBeNull();
   });
 
   it("turns a source off and emits the whole list", () => {

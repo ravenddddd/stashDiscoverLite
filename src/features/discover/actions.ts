@@ -274,7 +274,7 @@ export function switchView(view: string): void {
  * Names the source the list views read, in the address (`endpoint=…`).
  *
  * The page layer of the source choice: it belongs to this address, above the
- * session pick and the settings' order, and a view switch drops it with the
+ * browser's pick and the settings' order, and a view switch drops it with the
  * other page layers. `null` returns to the lower layers.
  */
 export function setSourceEndpoint(endpoint: string | null): void {
