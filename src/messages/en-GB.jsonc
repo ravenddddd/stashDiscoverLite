@@ -509,7 +509,7 @@
   "sdl.settings.plugin.favorites.confirm": "Subscribe {n}",
   "sdl.settings.plugin.favorites.done": "Subscribed {parts}",
   "sdl.settings.plugin.favorites.done.item": "{n} {name}",
-  "sdl.settings.plugin.favorites.hint": "Subscribe every performer, studio or tag you have favourited in Stash, in one go.",
+  "sdl.settings.plugin.favorites.hint": "Subscribe every performer, studio or tag you have favourited in Stash, in one go. To subscribe or ignore one entity, use the icons beside its name on its page.",
   "sdl.settings.plugin.favorites.intro": "Sets subscribed on the favourites of the selected kinds. Ignored entities are skipped.",
   "sdl.settings.plugin.favorites.subject": "Favourites",
   "sdl.settings.plugin.favorites.summary": "{n} favourited",

@@ -504,7 +504,7 @@
   "sdl.settings.plugin.favorites.confirm": "{n} 件を購読",
   "sdl.settings.plugin.favorites.done": "{parts}を購読しました",
   "sdl.settings.plugin.favorites.done.item": "{name} {n} 件",
-  "sdl.settings.plugin.favorites.hint": "Stash でお気に入りにした出演者・スタジオ・タグをまとめて購読にします。",
+  "sdl.settings.plugin.favorites.hint": "Stash でお気に入りにした出演者・スタジオ・タグをまとめて購読にします。1 件だけ購読・無視するには、名前の横のアイコンを使います。",
   "sdl.settings.plugin.favorites.intro": "選択した種類のお気に入りを「購読」に設定します。無視済みのものはスキップします。",
   "sdl.settings.plugin.favorites.subject": "お気に入り",
   "sdl.settings.plugin.favorites.summary": "{n} 件お気に入り",

@@ -504,7 +504,7 @@
   "sdl.settings.plugin.favorites.confirm": "订阅 {n} 个",
   "sdl.settings.plugin.favorites.done": "已订阅{parts}",
   "sdl.settings.plugin.favorites.done.item": "{name} {n} 个",
-  "sdl.settings.plugin.favorites.hint": "把在 Stash 中收藏的演员、工作室或标签一键设为订阅。",
+  "sdl.settings.plugin.favorites.hint": "把在 Stash 中收藏的演员、工作室或标签一键设为订阅。要单独订阅或忽略某个实体，用名字旁的图标。",
   "sdl.settings.plugin.favorites.intro": "把所勾选类别中已收藏的实体设为订阅，已被忽略的实体会被跳过。",
   "sdl.settings.plugin.favorites.subject": "收藏",
   "sdl.settings.plugin.favorites.summary": "{n} 个已收藏",
