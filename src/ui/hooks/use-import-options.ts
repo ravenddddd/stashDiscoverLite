@@ -7,6 +7,7 @@
  */
 import { callGQL } from "@/api/stash";
 import { React } from "@/ui/react";
+import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import type { MultiOption } from "@/ui/controls/multi-select";
 
 export interface ImportGroupRow {
@@ -36,22 +37,19 @@ export interface ImportOptions {
 export function useImportOptions(): ImportOptions {
   const [groups, setGroups] = React.useState<ImportGroupRow[]>([]);
   const [tags, setTags] = React.useState<ImportTagRow[]>([]);
+  const mounted = useMountedRef();
 
   React.useEffect(() => {
-    let live = true;
     callGQL<{ findGroups?: { groups?: ImportGroupRow[] } }>(GROUPS_QUERY)
       .then((data) => {
-        if (live) setGroups(data?.findGroups?.groups ?? []);
+        if (mounted.current) setGroups(data?.findGroups?.groups ?? []);
       })
       .catch(() => undefined);
     callGQL<{ findTags?: { tags?: ImportTagRow[] } }>(TAGS_QUERY)
       .then((data) => {
-        if (live) setTags(data?.findTags?.tags ?? []);
+        if (mounted.current) setTags(data?.findTags?.tags ?? []);
       })
       .catch(() => undefined);
-    return () => {
-      live = false;
-    };
   }, []);
 
   return {

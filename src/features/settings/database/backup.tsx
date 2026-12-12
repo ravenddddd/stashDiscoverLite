@@ -25,6 +25,7 @@ import {
 } from "@/api/backup";
 import { t, tn } from "@/lib/i18n";
 import { React } from "@/ui/react";
+import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import { toast } from "@/ui/toast";
 import {
   Button,
@@ -68,18 +69,17 @@ function BackupDialog(props: { onClose(): void }): unknown {
   // this keeps a second delete (on close) from firing at a file already gone.
   const cleaned = React.useRef(false);
 
+  const mounted = useMountedRef();
   React.useEffect(() => {
-    let live = true;
     backupTarget()
       .then((value) => {
-        if (live) setTarget(value ?? { ok: false, dir: "", detail: "" });
+        if (mounted.current) {
+          setTarget(value ?? { ok: false, dir: "", detail: "" });
+        }
       })
       .catch(() => {
-        if (live) setTarget({ ok: false, dir: "", detail: "" });
+        if (mounted.current) setTarget({ ok: false, dir: "", detail: "" });
       });
-    return () => {
-      live = false;
-    };
   }, []);
 
   const clean = (token: string): void => {

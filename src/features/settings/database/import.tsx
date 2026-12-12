@@ -15,6 +15,7 @@ import { serverText } from "@/lib/plugin-error";
 import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { Alert, Button, FormSwitch } from "@/native/stash";
 import { React } from "@/ui/react";
+import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import {
   PickFileDialog,
   type PickFileRow,
@@ -53,18 +54,15 @@ function ImportDialog(props: { onClose(): void }): unknown {
   const [error, setError] = React.useState("");
   const id = React.useId();
 
+  const mounted = useMountedRef();
   React.useEffect(() => {
-    let live = true;
     listBackups()
       .then((value) => {
-        if (live) setListing(value);
+        if (mounted.current) setListing(value);
       })
       .catch((failure: unknown) => {
-        if (live) setLoadError(pluginErrorMessage(failure));
+        if (mounted.current) setLoadError(pluginErrorMessage(failure));
       });
-    return () => {
-      live = false;
-    };
   }, []);
 
   const files = listing?.files ?? [];

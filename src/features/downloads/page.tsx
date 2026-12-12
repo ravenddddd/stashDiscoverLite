@@ -26,6 +26,7 @@ import {
   PaginationIndex,
 } from "@/native/components/List/Pagination";
 import { React } from "@/ui/react";
+import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 import {
   readDownloadParams,
@@ -98,16 +99,13 @@ export function DownloadsView(): unknown {
     };
   }, [load]);
 
+  const mounted = useMountedRef();
   React.useEffect(() => {
-    let live = true;
     getStashBoxes()
       .then((next) => {
-        if (live) setBoxes(next as SourceBox[]);
+        if (mounted.current) setBoxes(next as SourceBox[]);
       })
       .catch(() => undefined);
-    return () => {
-      live = false;
-    };
   }, []);
 
   const update = React.useCallback(

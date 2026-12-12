@@ -12,27 +12,25 @@ import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
 import { React } from "@/ui/react";
+import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import { StatePanel } from "@/ui/scene-list/state-panel";
 
 export function BackendMissing(): unknown {
   const [pythonPath, setPythonPath] = React.useState<string | null>(null);
 
+  const mounted = useMountedRef();
   React.useEffect(() => {
-    let alive = true;
     void callGQL<{
       configuration?: { general?: { pythonPath?: string | null } };
     }>("query { configuration { general { pythonPath } } }")
       .then((data) => {
-        if (alive) {
+        if (mounted.current) {
           setPythonPath(data?.configuration?.general?.pythonPath ?? "");
         }
       })
       .catch(() => {
-        if (alive) setPythonPath("");
+        if (mounted.current) setPythonPath("");
       });
-    return () => {
-      alive = false;
-    };
   }, []);
 
   const pathText =

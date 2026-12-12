@@ -21,6 +21,7 @@ import { pluginErrorMessage } from "@/api/plugin-op";
 import { STATE_FIELD } from "@/data/state-field";
 import { t, tn } from "@/lib/i18n";
 import { React } from "@/ui/react";
+import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import {
   Button,
   Card,
@@ -100,18 +101,15 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
 
+  const mounted = useMountedRef();
   React.useEffect(() => {
-    let live = true;
     readCounts()
       .then((value) => {
-        if (live) setCounts(value);
+        if (mounted.current) setCounts(value);
       })
       .catch((cause: unknown) => {
-        if (live) setCountError(pluginErrorMessage(cause));
+        if (mounted.current) setCountError(pluginErrorMessage(cause));
       });
-    return () => {
-      live = false;
-    };
   }, []);
 
   const start = (): void => {

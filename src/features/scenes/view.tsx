@@ -52,6 +52,7 @@ import { sortNeedsCache } from "@/config/sort";
 import { searchNeedsCache } from "@/config/search";
 import { filterNeedsCache } from "@/features/filter/host";
 import { Tabs } from "@/ui/controls/tabs";
+import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import { SearchPane } from "./search";
 
 interface SceneFeedData {
@@ -107,16 +108,13 @@ function SceneFeedList(props: { view: string }): unknown {
     string,
     unknown
   > | null>(null);
+  const mounted = useMountedRef();
   React.useEffect(() => {
-    let live = true;
     readPluginSettings()
       .then((value) => {
-        if (live) setSettings(value);
+        if (mounted.current) setSettings(value);
       })
       .catch(() => undefined);
-    return () => {
-      live = false;
-    };
   }, []);
   // The scene dialog's page edges: the shared list shell registers them, and
   // finds the cards through this ref (see `ui/scene-list`).

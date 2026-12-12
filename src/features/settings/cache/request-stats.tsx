@@ -31,6 +31,7 @@ import {
   Tooltip,
 } from "@/native/stash";
 import { React } from "@/ui/react";
+import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import { SettingSection } from "../fields/setting-section";
 import {
   Bars,
@@ -198,11 +199,11 @@ export function RequestStatsSection(): unknown {
     };
   }, [window, custom, tick]);
 
+  const mounted = useMountedRef();
   React.useEffect(() => {
-    let live = true;
     getStashBoxes()
       .then((boxes) => {
-        if (!live) return;
+        if (!mounted.current) return;
         const map: Record<string, string> = {};
         for (const box of boxes) {
           if (box?.endpoint) {
@@ -212,9 +213,6 @@ export function RequestStatsSection(): unknown {
         setNames(map);
       })
       .catch(() => undefined);
-    return () => {
-      live = false;
-    };
   }, []);
 
   const refresh = (): void => setTick((value) => value + 1);

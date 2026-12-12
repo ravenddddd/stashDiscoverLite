@@ -31,6 +31,7 @@ import {
 } from "@/native/stash";
 import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { React } from "@/ui/react";
+import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import { stateOf, STATE_FIELD } from "@/data/state-field";
 import {
   type EntityKind,
@@ -280,11 +281,11 @@ export function ImportFavoritesDialog(props: {
     tag: true,
   });
 
+  const mounted = useMountedRef();
   React.useEffect(() => {
-    let live = true;
     Promise.all(KINDS.map((kind) => fetchFavorites(kind)))
       .then(([performers, studios, tags]) => {
-        if (!live) return;
+        if (!mounted.current) return;
         setRows({
           performer: performers as FavoriteRow[],
           studio: studios as FavoriteRow[],
@@ -292,11 +293,8 @@ export function ImportFavoritesDialog(props: {
         });
       })
       .catch((cause: unknown) => {
-        if (live) setLoadError(pluginErrorMessage(cause));
+        if (mounted.current) setLoadError(pluginErrorMessage(cause));
       });
-    return () => {
-      live = false;
-    };
   }, []);
 
   const plans: Record<EntityKind, FavoritePlan> | null = rows

@@ -33,6 +33,7 @@ import {
 } from "@/ui/filters/performer-filter-buttons";
 import { formatDisplayName, LOCALES, t } from "@/lib/i18n";
 import { React } from "@/ui/react";
+import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import {
   Button,
   faBox,
@@ -165,16 +166,13 @@ export function PluginSettingsSection(): unknown {
     string,
     SourceCounts
   > | null>(null);
+  const mounted = useMountedRef();
   React.useEffect(() => {
-    let live = true;
     readSubscriptionCounts()
       .then((value) => {
-        if (live) setSourceCounts(value);
+        if (mounted.current) setSourceCounts(value);
       })
       .catch(() => undefined);
-    return () => {
-      live = false;
-    };
   }, []);
 
   // The ignored half of the same count pairs. The mirror behind this op is
@@ -185,7 +183,6 @@ export function PluginSettingsSection(): unknown {
     SourceCounts
   > | null>(null);
   React.useEffect(() => {
-    let live = true;
     const field = {
       performer: "performers",
       studio: "studios",
@@ -193,7 +190,7 @@ export function PluginSettingsSection(): unknown {
     } as const;
     entityStates()
       .then((rows) => {
-        if (!live) return;
+        if (!mounted.current) return;
         const out: Record<string, SourceCounts> = {};
         for (const row of rows) {
           if (row.state !== "ignored") continue;
@@ -211,9 +208,6 @@ export function PluginSettingsSection(): unknown {
         setIgnoredCounts(out);
       })
       .catch(() => undefined);
-    return () => {
-      live = false;
-    };
   }, []);
 
   // The unreleased default: the word before its toggle names the current

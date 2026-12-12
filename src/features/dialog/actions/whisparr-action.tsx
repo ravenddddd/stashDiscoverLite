@@ -21,6 +21,7 @@ import { t } from "@/lib/i18n";
 import { Button, Spinner } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
+import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 import { dialogState } from "../dialog-state";
 import { WhisparrPushChoice } from "./whisparr-choice";
@@ -65,15 +66,8 @@ export function WhisparrAction(props: { owned: boolean }): unknown {
   // row's state, and without one it offers a disabled entry instead of a
   // push — the movie is already in the library.
   const owned = props.owned;
-  // The ledger read can outlive the dialog: closing it while the request is
-  // in flight must not set state on a tree that is gone.
-  const live = React.useRef(true);
-  React.useEffect(() => {
-    live.current = true;
-    return () => {
-      live.current = false;
-    };
-  }, []);
+  // The ledger read can outlive the dialog.
+  const mounted = useMountedRef();
 
   const load = React.useCallback((): void => {
     if (!sceneKey) return;
@@ -81,7 +75,7 @@ export function WhisparrAction(props: { owned: boolean }): unknown {
       .then((rows) => rows[0] ?? null)
       .catch(() => null)
       .then((row) => {
-        if (!live.current) return;
+        if (!mounted.current) return;
         setRow(row);
         setLoaded(true);
       });
@@ -109,15 +103,15 @@ export function WhisparrAction(props: { owned: boolean }): unknown {
     setBusy(true);
     request()
       .then(() => {
-        if (live.current) load();
+        if (mounted.current) load();
       })
       .catch((error: unknown) => {
-        if (live.current) {
+        if (mounted.current) {
           toast(pluginErrorMessage(error), { variant: "danger" });
         }
       })
       .finally(() => {
-        if (live.current) setBusy(false);
+        if (mounted.current) setBusy(false);
       });
   };
   const push = (overrides?: WhisparrPushOverrides): void => {

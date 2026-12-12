@@ -9,6 +9,7 @@
 import { getStashBoxes } from "@/data/source-rows";
 import type { SourceBox } from "@/config/source-order";
 import { React } from "@/ui/react";
+import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 
 export interface SourceBoxes {
@@ -20,18 +21,15 @@ export interface SourceBoxes {
 export function useSourceBoxes(): SourceBoxes {
   const settings = usePluginSettings();
   const [boxes, setBoxes] = React.useState<SourceBox[] | null>(null);
+  const mounted = useMountedRef();
   React.useEffect(() => {
-    let live = true;
     getStashBoxes()
       .then((found) => {
-        if (live) setBoxes(found as SourceBox[]);
+        if (mounted.current) setBoxes(found as SourceBox[]);
       })
       .catch(() => {
-        if (live) setBoxes([]);
+        if (mounted.current) setBoxes([]);
       });
-    return () => {
-      live = false;
-    };
   }, []);
   return { settings, boxes };
 }

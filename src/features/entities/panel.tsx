@@ -55,6 +55,7 @@ import {
 import type { StashID } from "@/native/components/Shared/StashIdPill";
 import { React } from "@/ui/react";
 import { pageActions } from "@/features/core/context";
+import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import { resolveBase } from "@/features/core/data/base";
 import { pageSize, pageState } from "@/features/core/state";
 import { EntitySourceSwitch } from "./source-switch";
@@ -147,24 +148,21 @@ export function usePanelFilters(): PanelFilters {
   > | null>(null);
   const [ready, setReady] = React.useState(false);
 
+  const mounted = useMountedRef();
   React.useEffect(() => {
-    let live = true;
     readPluginSettings()
       .then((value) => {
-        if (live) setSettings(value);
+        if (mounted.current) setSettings(value);
       })
       .catch(() => undefined)
       .finally(() => {
-        if (!live) return;
+        if (!mounted.current) return;
         // The window and the state are criteria on this page; seed an address
         // that names none before the first works read, so the list and its
         // address agree from the start.
         pageActions().seedSceneCriteria?.();
         setReady(true);
       });
-    return () => {
-      live = false;
-    };
   }, []);
 
   // The criteria answer once the page has seeded them. An absent window is
