@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   forgetPerformerLink: vi.fn(),
   forgetStudioLink: vi.fn(),
   forgetTagLink: vi.fn(),
+  invalidateLocalMemos: vi.fn(),
 }));
 
 vi.mock("@/api/entity-import", () => ({
@@ -31,6 +32,10 @@ vi.mock("@/data/studio-links", () => ({
 vi.mock("@/data/tag-links", () => ({
   forgetTagLink: (...args: unknown[]) => api.forgetTagLink(...args),
 }));
+vi.mock("@/features/core/data/source", () => ({
+  invalidateLocalMemos: (...args: unknown[]) =>
+    api.invalidateLocalMemos(...args),
+}));
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
@@ -46,6 +51,7 @@ beforeEach(() => {
   api.forgetPerformerLink.mockReset();
   api.forgetStudioLink.mockReset();
   api.forgetTagLink.mockReset();
+  api.invalidateLocalMemos.mockReset();
 });
 
 afterEach(() => {
@@ -88,6 +94,8 @@ describe("ImportEntityButton", () => {
       "https://box.test/graphql",
       "box-1"
     );
+    // The linked-performer memo belongs to the performer resolution path.
+    expect(api.invalidateLocalMemos).not.toHaveBeenCalled();
     expect(api.toast).toHaveBeenCalledWith("Imported into Stash");
   });
 
@@ -114,6 +122,7 @@ describe("ImportEntityButton", () => {
     const { onImported } = mount("performer");
 
     await waitFor(() => expect(onImported).toHaveBeenCalledWith("9"));
+    expect(api.invalidateLocalMemos).toHaveBeenCalledTimes(1);
     expect(api.toast).toHaveBeenCalledWith("Imported into Stash");
   });
 
@@ -139,6 +148,7 @@ describe("ImportEntityButton", () => {
     expect(options).toEqual({ variant: "warning" });
     expect(onImported).not.toHaveBeenCalled();
     expect(api.forgetPerformerLink).not.toHaveBeenCalled();
+    expect(api.invalidateLocalMemos).not.toHaveBeenCalled();
   });
 
   it("shows a thrown error", async () => {

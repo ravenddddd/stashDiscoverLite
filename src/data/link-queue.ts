@@ -19,6 +19,8 @@ interface Pending<T> {
   endpoint: string;
   boxId: string;
   key: string;
+  /** The key's generation at enqueue. */
+  generation: number;
   resolvers: Array<(value: T | null) => void>;
 }
 
@@ -41,7 +43,18 @@ export function createLinkLookup<T>(
 ): LinkLookup<T> {
   const cache = new Map<string, T | null>();
   const pending = new Map<string, Pending<T>>();
+  // A forget bumps its key's generation, so a request already in flight
+  // cannot cache the answer it was asked for before the import.
+  const generations = new Map<string, number>();
   let timer: ReturnType<typeof setTimeout> | null = null;
+
+  function generationOf(key: string): number {
+    return generations.get(key) ?? 0;
+  }
+
+  function settle(entry: Pending<T>, value: T | null): void {
+    for (const resolve of entry.resolvers) resolve(value);
+  }
 
   async function flush(): Promise<void> {
     timer = null;
@@ -62,16 +75,19 @@ export function createLinkLookup<T>(
             part.map((entry) => entry.boxId)
           );
           for (const entry of part) {
+            if (generationOf(entry.key) !== entry.generation) {
+              // Forgotten while in flight: this answer predates the import.
+              settle(entry, null);
+              continue;
+            }
             const local = found.get(entry.boxId) ?? null;
             cache.set(entry.key, local);
-            for (const resolve of entry.resolvers) resolve(local);
+            settle(entry, local);
           }
         } catch {
           // Leave the ids uncached: a later card can try again, and the
           // caller still gets its (empty) answer now.
-          for (const entry of part) {
-            for (const resolve of entry.resolvers) resolve(null);
-          }
+          for (const entry of part) settle(entry, null);
         }
       }
     }
@@ -98,6 +114,7 @@ export function createLinkLookup<T>(
         endpoint,
         boxId,
         key,
+        generation: generationOf(key),
         resolvers: [resolve],
       });
       schedule();
@@ -133,11 +150,21 @@ export function createLinkLookup<T>(
   }
 
   function forget(endpoint: string, boxId: string): void {
-    cache.delete(keyOf(endpoint, boxId));
+    const key = keyOf(endpoint, boxId);
+    cache.delete(key);
+    generations.set(key, generationOf(key) + 1);
+    // Answer a still-queued lookup now, so the next call asks again instead
+    // of joining a query that was sent before the import.
+    const waiting = pending.get(key);
+    if (waiting) {
+      pending.delete(key);
+      settle(waiting, null);
+    }
   }
 
   function reset(): void {
     cache.clear();
+    generations.clear();
     pending.clear();
     if (timer !== null) {
       clearTimeout(timer);

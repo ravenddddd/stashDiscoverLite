@@ -16,6 +16,7 @@ import { forgetPerformerLink } from "@/data/performer-links";
 import { forgetStudioLink } from "@/data/studio-links";
 import { forgetTagLink } from "@/data/tag-links";
 import type { EntityKind } from "@/data/entity-kind";
+import { invalidateLocalMemos } from "@/features/core/data/source";
 import { t, tn } from "@/lib/i18n";
 import { Button } from "@/native/stash";
 import { React } from "@/ui/react";
@@ -48,8 +49,12 @@ function warningText(warning: ImportWarning): string {
 }
 
 function forget(kind: EntityKind, endpoint: string, stashId: string): void {
-  if (kind === "performer") forgetPerformerLink(endpoint, stashId);
-  else if (kind === "studio") forgetStudioLink(endpoint, stashId);
+  if (kind === "performer") {
+    forgetPerformerLink(endpoint, stashId);
+    // The entity page resolves a link through this page-session memo too,
+    // and the import makes its earlier "not linked" answer wrong.
+    invalidateLocalMemos();
+  } else if (kind === "studio") forgetStudioLink(endpoint, stashId);
   else forgetTagLink(endpoint, stashId);
 }
 
