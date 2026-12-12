@@ -125,6 +125,9 @@ export function WhisparrSettings(): unknown {
             <Tip label={status.tip} tooltipClassName="sdl-whisparr-tip">
               <Badge variant={status.variant}>{status.text}</Badge>
             </Tip>
+            {/* Kept while the row is off: unlike the indexer and downloader
+                rows, its switch only turns on after a successful check, so
+                this dialog is the way to configure a connection first. */}
             <Button variant="secondary" onClick={() => setOpen(true)}>
               {t("sdl.settings.general.settings")}
             </Button>

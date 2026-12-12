@@ -102,13 +102,15 @@ export function ProviderSettingsSection(): unknown {
                 }))
               }
             />
-            <Button
-              variant="secondary"
-              disabled={!indexerSpec(indexerType)}
-              onClick={() => setIndexerOpen(true)}
-            >
-              {t("sdl.settings.general.settings")}
-            </Button>
+            {indexerOn() ? (
+              <Button
+                variant="secondary"
+                disabled={!indexerSpec(indexerType)}
+                onClick={() => setIndexerOpen(true)}
+              >
+                {t("sdl.settings.general.settings")}
+              </Button>
+            ) : null}
             {/* One control for the whole row: which provider, or off.
                 The stored provider survives an "off", so turning it back on
                 restores the pair it was using — hence the switch's key and the
@@ -172,13 +174,14 @@ export function ProviderSettingsSection(): unknown {
               on={downloaderOn()}
               manual={false}
             />
-            <Button
-              variant="secondary"
-              disabled={!downloaderSpecFound}
-              onClick={() => setDownloaderOpen(true)}
-            >
-              {t("sdl.settings.general.settings")}
-            </Button>
+            {downloaderOn() ? (
+              <Button
+                variant="secondary"
+                onClick={() => setDownloaderOpen(true)}
+              >
+                {t("sdl.settings.general.settings")}
+              </Button>
+            ) : null}
             {/* Same shape as the indexer's: the provider is the switch, and
                 off keeps the stored pair for the next time it is on. */}
             <Select
