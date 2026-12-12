@@ -15,4 +15,4 @@ export const PLUGIN_ID = "stashDiscoverLite";
  */
 export const DISCOVER_PATH = "/plugins/stashDiscoverLite";
 
-export const PLUGIN_VERSION = "3.31.1181";
+export const PLUGIN_VERSION = "1.0.0";
