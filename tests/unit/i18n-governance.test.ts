@@ -4,25 +4,20 @@ import { describe, expect, it } from "vitest";
 import enCatalog from "../../src/messages/en-GB.jsonc";
 
 /**
- * The rule the catalogs exist for: moved modules ask for keys, they never
- * carry text. `src/main.ts` is the last file that still carries its own
- * English, and is excluded from the missing-key check until it moves. The
- * scan covers components (`.tsx`) as well as modules: a key a component
- * asks for and no catalog carries would otherwise render as the bare key.
+ * The rule the catalogs exist for: modules ask for keys, they never carry
+ * text. The scan covers components (`.tsx`) as well as modules: a key a
+ * component asks for and no catalog carries would otherwise render as the
+ * bare key.
  */
 
 const SRC = path.join(process.cwd(), "src");
-const EXCLUDED = new Set([path.join(SRC, "main.ts")]);
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) out.push(...sourceFiles(full));
-    else if (
-      (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) &&
-      !EXCLUDED.has(full)
-    ) {
+    else if (entry.name.endsWith(".ts") || entry.name.endsWith(".tsx")) {
       out.push(full);
     }
   }
@@ -37,7 +32,7 @@ const files = sourceFiles(SRC).map(
     ] as const
 );
 
-/** Every source file, components and the legacy entry included. */
+/** Every source file, components included. */
 function allSourceFiles(dir: string): [string, string][] {
   const out: [string, string][] = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

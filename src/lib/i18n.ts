@@ -21,9 +21,6 @@
  * and the base the others read; `en-US` and every language without a catalog
  * fall back to it, the same role en-GB plays inside Stash itself.
  *
- * `main.ts` and the lazy discover bundle have not moved to keys yet; their
- * text is English until they do.
- *
  * The interface language is Stash's unless the reader picks one for the
  * plugin's own text in the browsing settings (`config/ui-locale` applies the
  * stored choice here). That override changes `t()` and the formatters only;
