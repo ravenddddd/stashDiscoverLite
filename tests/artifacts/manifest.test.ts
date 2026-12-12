@@ -103,7 +103,12 @@ describe("the manifest", () => {
   it("ships the licences and notice the README points at", () => {
     // The package is what a reader receives: the AGPL and MIT terms apply to
     // that copy, and the README names these files.
-    for (const file of ["LICENSE", "LICENSE-MIT", "NOTICE"]) {
+    for (const file of [
+      "LICENSE",
+      "NOTICE",
+      "LICENSES/MIT.txt",
+      "LICENSES/AGPL-3.0-only.txt",
+    ]) {
       expect(fs.existsSync(path.join(DIST, file)), file).toBe(true);
     }
   });
