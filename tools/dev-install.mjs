@@ -11,10 +11,10 @@
  * What it does:
  *
  *   1. runs the build command (unless --no-build);
- *   2. reads the version from the built manifest and derives a dev version that
- *      sorts *above* the base one (`3.0.0` → `3.0.1-dev.20261105190000`), so the
- *      package manager sees an update — a plain `-dev` suffix would sort below
- *      the installed stable version and be skipped;
+ *   2. reads the version from the built manifest and derives a dev version
+ *      `x.y.z-dev.<stamp>` (`3.0.0` → `3.0.0-dev.20261105190000`): the release
+ *      part stays, `-dev` marks it as a prerelease, and the UTC stamp keeps
+ *      each build distinct;
  *   3. zips dist/ flat into <siteDir>/<id>.zip, patching the manifest's version
  *      inside the zip only — the source tree keeps its stable version;
  *   4. writes <siteDir>/index.yml with the zip's sha256;
@@ -81,9 +81,12 @@ function loadDotEnv() {
 }
 
 /**
- * A version that sorts above the base one. `-dev` alone is a *pre-release* of
- * the base and sorts below it, so the package manager would treat it as older
- * and skip the update; bumping the patch keeps it above.
+ * A dev version: `x.y.z-dev.<stamp>`.
+ *
+ * The first three components are the manifest's release version and stay put;
+ * `-dev` makes the build a prerelease of that version, and the UTC timestamp
+ * keeps builds distinct. Stash decides whether a package is newer by the index
+ * date, not by this string, so the stamp has no ordering duty either.
  */
 function devVersion(base) {
   const core = String(base ?? "").split("-")[0];
@@ -92,7 +95,7 @@ function devVersion(base) {
     .toISOString()
     .replace(/[-:TZ.]/g, "")
     .slice(0, 14);
-  return `${major}.${minor}.${patch + 1}-dev.${stamp}`;
+  return `${major}.${minor}.${patch}-dev.${stamp}`;
 }
 
 /** Every file under dir, relative and slash-separated. */
