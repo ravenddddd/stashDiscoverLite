@@ -85,6 +85,18 @@ function streamResult(rows: unknown[]) {
   };
 }
 
+/** A `performers.list` answer with no rows; tests that need rows build their own. */
+function emptyPerformerResult(mode: string, limit = 60) {
+  return {
+    endpoint: box.endpoint,
+    mode,
+    performers: [],
+    total: 0,
+    offset: 0,
+    limit,
+  };
+}
+
 function configure(overrides: Record<string, unknown> = {}) {
   configureDatasets({
     getStashBoxes: () => Promise.resolve([box]),
@@ -606,14 +618,7 @@ describe("getPerformersData", () => {
     pageState.criteria = [
       JSON.stringify({ type: "name", modifier: "INCLUDES", value: "ali" }),
     ];
-    performerList.mockResolvedValue({
-      endpoint: box.endpoint,
-      mode: "local",
-      performers: [],
-      total: 0,
-      offset: 0,
-      limit: 40,
-    });
+    performerList.mockResolvedValue(emptyPerformerResult("local", 40));
 
     await getPerformersData({});
 
@@ -627,14 +632,7 @@ describe("getPerformersData", () => {
   it("sends the random sort's seed to the store", async () => {
     pageState.performerSort = "random";
     pageState.performerSeed = 42;
-    performerList.mockResolvedValue({
-      endpoint: box.endpoint,
-      mode: "local",
-      performers: [],
-      total: 0,
-      offset: 0,
-      limit: 40,
-    });
+    performerList.mockResolvedValue(emptyPerformerResult("local", 40));
 
     await getPerformersData({});
 
@@ -653,14 +651,7 @@ describe("getPerformersData", () => {
         value: "missing",
       }),
     ];
-    performerList.mockResolvedValue({
-      endpoint: box.endpoint,
-      mode: "local",
-      performers: [],
-      total: 0,
-      offset: 0,
-      limit: 40,
-    });
+    performerList.mockResolvedValue(emptyPerformerResult("local", 40));
 
     await getPerformersData({});
 
@@ -717,14 +708,7 @@ describe("getPerformersData", () => {
 
   it("asks the store for the ranking window with the library switch", async () => {
     pageState.performerSource = "hot";
-    performerList.mockResolvedValue({
-      endpoint: box.endpoint,
-      mode: "hot",
-      performers: [],
-      total: 0,
-      offset: 0,
-      limit: 40,
-    });
+    performerList.mockResolvedValue(emptyPerformerResult("hot", 40));
 
     await getPerformersData({ limit: 40 });
 
@@ -740,14 +724,7 @@ describe("getPerformersData", () => {
 
 describe("getLocalStarsData", () => {
   it("asks for the subscription window without the library criterion", async () => {
-    performerList.mockResolvedValue({
-      endpoint: box.endpoint,
-      mode: "local",
-      performers: [],
-      total: 0,
-      offset: 0,
-      limit: 60,
-    });
+    performerList.mockResolvedValue(emptyPerformerResult("local"));
 
     await getLocalStarsData({});
 
@@ -763,23 +740,12 @@ describe("getLocalStarsData", () => {
 });
 
 describe("the overview's performer modules", () => {
-  function hotResult() {
-    return {
-      endpoint: box.endpoint,
-      mode: "hot",
-      performers: [],
-      total: 0,
-      offset: 0,
-      limit: 60,
-    };
-  }
-
   it("sends the saved gender bucket as a criterion", async () => {
     configure({
       readPluginSettings: () =>
         Promise.resolve({ performerFilter: { gender: ["Female"] } }),
     });
-    performerList.mockResolvedValue(hotResult());
+    performerList.mockResolvedValue(emptyPerformerResult("hot"));
 
     await getHotStarsData({});
 
@@ -794,7 +760,7 @@ describe("the overview's performer modules", () => {
   });
 
   it("sends no gender criterion when the setting keeps every gender", async () => {
-    performerList.mockResolvedValue(hotResult());
+    performerList.mockResolvedValue(emptyPerformerResult("hot"));
 
     await getHotStarsData({});
 
