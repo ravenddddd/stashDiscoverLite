@@ -1,14 +1,14 @@
 # stashDiscoverLite — a fork of stashDiscover (k6cc/stash-jav-tools).
 #
 # The plugin ID comes from this file's name, not from a config field. Everything
-# under ui.* is loaded relative to this file; `exec` is the server-side task the
-# plugin runs through Stash's Python runner.
+# under ui.* is loaded relative to this file; `exec` is the process Stash spawns
+# for every operation and task the plugin runs.
 #
 # Kept deliberately separate from the upstream plugin: a different ID means a
-# different configuration namespace, a different localStorage prefix and a
-# different route, so both can be installed without sharing any state.
+# different configuration namespace, its own storage keys and a different
+# route, so both can be installed without sharing any state.
 name: stashDiscoverLite
-description: Finds scenes on your stash-box instances that your library doesn't own yet — a Discover tab on performer and studio pages, plus a Discover page for new releases from the performers and studios you follow. Browse, save, and look for download sources.
+description: Finds scenes on your stash-box instances that your library doesn't own yet — a Discover tab on performer, studio and tag pages, plus a Discover page for new releases from the performers, studios and tags you follow. Browse, save, and look for download sources. A fork of k6cc's stashDiscover.
 version: 1.0.0
 url: https://github.com/ravenddddd/stashDiscoverLite
 errLog: info
@@ -62,6 +62,6 @@ ui:
   # Only the directories named here are served at /plugin/stashDiscoverLite/assets/.
   # The old upstream manifest mapped the whole plugin directory, which published the
   # Python sources and every file beside them anonymously; this mapping stays narrow
-  # and serves only the card's placeholder images.
+  # and serves the card's placeholder images and the compiled scraper rules.
   assets:
     /: assets
