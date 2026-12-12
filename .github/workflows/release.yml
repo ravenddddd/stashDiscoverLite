@@ -1,0 +1,99 @@
+name: Release
+
+# A pushed version tag is the release: the checks run, the minified plugin is
+# built and the flat zip is attached to the GitHub Release. GitHub adds Source
+# code archives to every release as well; those are not installable, because
+# they do not contain the built bundle.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version from the tag
+        id: version
+        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Check the version in all three places
+        run: |
+          VERSION="${{ steps.version.outputs.value }}"
+          MANIFEST=$(awk '/^version:[[:space:]]*/{print $2; exit}' stashDiscoverLite.yml | tr -d '"')
+          PACKAGE=$(node -p "require('./package.json').version")
+          CONSTANT=$(grep -oE 'PLUGIN_VERSION = "[^"]+"' src/constants.ts | sed -E 's/.*"([^"]+)".*/\1/')
+          printf 'tag:       %s\nmanifest:  %s\npackage:   %s\nconstants: %s\n' \
+            "$VERSION" "$MANIFEST" "$PACKAGE" "$CONSTANT"
+          [ "$VERSION" = "$MANIFEST" ] && [ "$VERSION" = "$PACKAGE" ] && [ "$VERSION" = "$CONSTANT" ]
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install
+        run: |
+          pnpm install --frozen-lockfile
+          python -m pip install -q -r requirements-dev.txt
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build the zip
+        id: package
+        run: |
+          VERSION="${{ steps.version.outputs.value }}"
+          ZIP="stashDiscoverLite-$VERSION.zip"
+          pnpm build:release
+          (cd dist && zip -r -q "../$ZIP" .)
+          # Stash unpacks the archive as the plugin directory: the manifest and
+          # the entry points have to be at its root.
+          unzip -Z1 "$ZIP" | grep -qxE '(\./)?stashDiscoverLite.yml'
+          unzip -Z1 "$ZIP" | grep -qxE '(\./)?stashDiscoverLite.js'
+          unzip -Z1 "$ZIP" | grep -qxE '(\./)?stashDiscoverLite.py'
+          echo "path=$ZIP" >> "$GITHUB_OUTPUT"
+
+      - name: Extract the release notes
+        run: |
+          VERSION="${{ steps.version.outputs.value }}"
+          python - "$VERSION" <<'PY'
+          import pathlib, re, sys
+          version = sys.argv[1]
+          text = pathlib.Path("CHANGELOG.md").read_text(encoding="utf-8")
+          match = re.search(rf"^## \[{re.escape(version)}\].*$", text, re.M)
+          if not match:
+              raise SystemExit(f"CHANGELOG.md has no section for {version}")
+          rest = text[match.end():]
+          following = re.search(r"^## \[", rest, re.M)
+          end = match.end() + (following.start() if following else len(rest))
+          pathlib.Path("release-notes.md").write_text(
+              text[match.start():end].strip() + "\n", encoding="utf-8"
+          )
+          PY
+          test -s release-notes.md
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.version.outputs.value }}"
+          gh release create "$GITHUB_REF_NAME" "${{ steps.package.outputs.path }}" \
+            --title "stashDiscoverLite $VERSION" \
+            --notes-file release-notes.md \
+            --latest
