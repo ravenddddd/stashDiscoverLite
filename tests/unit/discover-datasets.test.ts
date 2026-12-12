@@ -23,6 +23,7 @@ import {
   streamExtent,
 } from "@/features/scenes/data";
 import {
+  getHotStarsData,
   getLocalStarsData,
   getPerformersData,
 } from "@/features/performers/data";
@@ -755,11 +756,51 @@ describe("getLocalStarsData", () => {
     );
     // The local module's rows are all library records; the library criterion
     // is never sent there.
-    const calls = performerList.mock.calls;
-    const call = calls[calls.length - 1]?.[0] as {
-      criteria?: Record<string, unknown>;
+    expect(performerList.mock.lastCall?.[0].criteria).not.toHaveProperty(
+      "library"
+    );
+  });
+});
+
+describe("the overview's performer modules", () => {
+  function hotResult() {
+    return {
+      endpoint: box.endpoint,
+      mode: "hot",
+      performers: [],
+      total: 0,
+      offset: 0,
+      limit: 60,
     };
-    expect(call.criteria?.library).toBeUndefined();
+  }
+
+  it("sends the saved gender bucket as a criterion", async () => {
+    configure({
+      readPluginSettings: () =>
+        Promise.resolve({ performerFilter: { gender: ["Female"] } }),
+    });
+    performerList.mockResolvedValue(hotResult());
+
+    await getHotStarsData({});
+
+    expect(performerList).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: "hot",
+        criteria: expect.objectContaining({
+          gender: { value: ["Female"], modifier: "INCLUDES" },
+        }),
+      })
+    );
+  });
+
+  it("sends no gender criterion when the setting keeps every gender", async () => {
+    performerList.mockResolvedValue(hotResult());
+
+    await getHotStarsData({});
+
+    expect(performerList.mock.lastCall?.[0].criteria).not.toHaveProperty(
+      "gender"
+    );
   });
 });
 

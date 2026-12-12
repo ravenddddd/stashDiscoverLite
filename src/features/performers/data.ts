@@ -10,9 +10,10 @@ import {
   type PerformerListMode,
   type PerformerListResult,
 } from "@/api/performers";
-import { performerFilterValues } from "@/config/list-preferences";
-import { performerLibraryIncluded } from "@/config/performer-filter";
-import { performerFilterInput } from "@/features/filter/performers/model";
+import {
+  defaultPerformerCriteria,
+  performerFilterInput,
+} from "@/features/filter/performers/model";
 import { pageState } from "@/features/core/state";
 import {
   resolveBase,
@@ -71,11 +72,6 @@ export interface PerformersListData {
     whole: boolean;
     ended: boolean;
   };
-}
-
-/** The library default for a module that has no criteria of its own. */
-function includeLibraryOf(base: DiscoverBase): boolean {
-  return performerLibraryIncluded(performerFilterValues(base.yml).library);
 }
 
 function performersResult(
@@ -173,30 +169,22 @@ const LOCAL_STARS_MODE: PerformerListMode = "local";
 const CO_STARS_MODE: PerformerListMode = "co";
 const HOT_STARS_MODE: PerformerListMode = "hot";
 
-/** An overview module's scene-set criteria, from the page's resolved base. */
-function performerSceneCriteria(base: DiscoverBase): Record<string, unknown> {
-  const criteria: Record<string, unknown> = {
-    // An absent library criterion is both local and remote.
-    // An absent release criterion is both ends of the window; the scene
-    // state is always a choice (normal is selected, not implied).
-    scene_state: {
-      value: [base.sceneState],
-      modifier: "INCLUDES",
+/** An overview module's criteria: the saved performer filter and the page's scene window. */
+function performerSceneCriteria(
+  base: DiscoverBase,
+  libraryLocked = false
+): Record<string, unknown> {
+  // The saved filter is the one the performers view seeds from; the window is
+  // the page's resolved one, not the sceneFilter setting's.
+  const criteria = defaultPerformerCriteria(base.yml, {
+    libraryLocked,
+    sceneDefaults: {
+      released: base.includeUpcoming ? [] : ["released"],
+      scene_state: [base.sceneState],
+      library: [],
     },
-  };
-  if (!includeLibraryOf(base)) {
-    criteria.library = {
-      value: ["remote"],
-      modifier: "INCLUDES",
-    };
-  }
-  if (!base.includeUpcoming) {
-    criteria.released = {
-      value: ["released"],
-      modifier: "INCLUDES",
-    };
-  }
-  return criteria;
+  });
+  return performerFilterInput(criteria) ?? {};
 }
 
 /** One overview module's window: a capped list of stars, no page offset. */
@@ -241,11 +229,9 @@ export function getCoStarsData(
 export function getLocalStarsData(
   opts: DatasetOptions = {}
 ): Promise<PerformersListData> {
-  return starsWindow(LOCAL_STARS_MODE, opts, (base) => {
-    const criteria = performerSceneCriteria(base);
-    // The local list's rows are all library records; a remote-only criterion
-    // would empty it.
-    delete criteria.library;
-    return criteria;
-  });
+  // The local list's rows are all library records; the library criterion
+  // would empty it.
+  return starsWindow(LOCAL_STARS_MODE, opts, (base) =>
+    performerSceneCriteria(base, true)
+  );
 }
