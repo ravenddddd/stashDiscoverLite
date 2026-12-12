@@ -23,7 +23,7 @@ import { StatePanel } from "@/ui/scene-list/state-panel";
 import { EntityStateButtons } from "@/features/entity/state/buttons";
 import { useEntityState } from "@/features/entity/state/hooks";
 import { IgnoredNotice } from "@/features/entity/state/notice";
-import { EntityActions } from "@/features/entity/links";
+import { EntityActionRow } from "@/features/entity/links";
 import { ImportEntityButton } from "./import-entity";
 import {
   DiscoverExtra,
@@ -171,7 +171,12 @@ export function TagFilterView(): unknown {
       }
       detailsActions={
         localId ? (
-          <EntityActions kind="tag" id={localId} />
+          <EntityActionRow
+            kind="tag"
+            id={localId}
+            state={entityState.state}
+            onSet={entityState.set}
+          />
         ) : sourceOnly && profile && wantedId ? (
           <ImportEntityButton
             kind="tag"

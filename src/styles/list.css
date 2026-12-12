@@ -175,6 +175,14 @@
    the heart. */
 button.sdl-state-btn.is-off { color: rgba(191, 204, 214, 0.5); }
 
+/* The labelled variant on an entity page's action row: a normal secondary
+   button, its icon and word apart. */
+.sdl-state-btn-labelled {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 /*
  * The state section in Stash's list sidebars (features/entity/state-filter-*).
  *

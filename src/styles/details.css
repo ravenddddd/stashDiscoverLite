@@ -361,6 +361,10 @@
 /* The action row under the entity pages' details: Stash's own `details-edit`
    row, spaced off the last field. */
 .sdl-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
   margin-top: 0.75rem;
 }
 

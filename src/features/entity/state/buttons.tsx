@@ -15,16 +15,23 @@ import { Button, faEyeSlash, faRss, Icon } from "@/native/stash";
 import { React } from "@/ui/react";
 import type { EntityState } from "./api";
 
+/** How the pair is drawn: icon-only in a title row, or with labels in an action row. */
+export type EntityStateVariant = "icons" | "labelled";
+
 function button(
   icon: unknown,
   active: boolean,
   label: string,
-  onClick: () => void
+  onClick: () => void,
+  variant: EntityStateVariant
 ): unknown {
+  const labelled = variant === "labelled";
   return React.createElement(
     Button,
     {
-      className: `minimal sdl-state-btn${active ? " is-on" : " is-off"}`,
+      className: labelled
+        ? "sdl-state-btn-labelled"
+        : `minimal sdl-state-btn${active ? " is-on" : " is-off"}`,
       variant: "secondary",
       title: label,
       "aria-label": label,
@@ -39,14 +46,18 @@ function button(
         onClick();
       },
     },
-    React.createElement(Icon, { icon })
+    React.createElement(Icon, { icon }),
+    labelled ? label : null
   );
 }
 
 export function EntityStateButtons(props: {
   state: EntityState | null;
   onSet(next: EntityState | null): void;
+  /** `icons` for a title row, `labelled` for an action row. */
+  variant?: EntityStateVariant;
 }): unknown {
+  const variant = props.variant ?? "icons";
   const subscribed = props.state === "subscribed";
   const ignored = props.state === "ignored";
   return React.createElement(
@@ -60,7 +71,8 @@ export function EntityStateButtons(props: {
           subscribed
             ? t("sdl.subscription.subscribed")
             : t("sdl.subscription.subscribe"),
-          () => props.onSet(subscribed ? null : "subscribed")
+          () => props.onSet(subscribed ? null : "subscribed"),
+          variant
         ),
     subscribed
       ? null
@@ -70,7 +82,8 @@ export function EntityStateButtons(props: {
           ignored
             ? t("sdl.subscription.ignored")
             : t("sdl.subscription.ignore"),
-          () => props.onSet(ignored ? null : "ignored")
+          () => props.onSet(ignored ? null : "ignored"),
+          variant
         )
   );
 }

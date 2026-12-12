@@ -18,6 +18,7 @@ import { RouterLink } from "@/native/stash";
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
 import type { EntityKind, EntityState } from "./state/api";
+import { EntityStateButtons } from "./state/buttons";
 
 /** The plural Stash's own URLs use for each kind. */
 const LIST_PATH: Record<EntityKind, string> = {
@@ -62,5 +63,28 @@ export function EntityActions(props: {
         {t("sdl.entities.link.openNative")}
       </RouterLink>
     </Tip>
+  );
+}
+
+/**
+ * The whole action row on a Discover entity page: the labelled subscribe and
+ * ignore pair, then the link to Stash's own page. One home for the order, so
+ * the three kinds cannot drift apart.
+ */
+export function EntityActionRow(props: {
+  kind: EntityKind;
+  id: string;
+  state: EntityState | null;
+  onSet(next: EntityState | null): void;
+}): unknown {
+  return (
+    <>
+      <EntityStateButtons
+        state={props.state}
+        onSet={props.onSet}
+        variant="labelled"
+      />
+      <EntityActions kind={props.kind} id={props.id} />
+    </>
   );
 }

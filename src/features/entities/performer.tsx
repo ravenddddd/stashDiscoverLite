@@ -23,7 +23,7 @@ import { PerformerPage } from "@/native/components/Performers/PerformerPage";
 import { EntityStateButtons } from "@/features/entity/state/buttons";
 import { useEntityState } from "@/features/entity/state/hooks";
 import { IgnoredNotice } from "@/features/entity/state/notice";
-import { EntityActions } from "@/features/entity/links";
+import { EntityActionRow } from "@/features/entity/links";
 import { ImportEntityButton } from "./import-entity";
 import {
   DiscoverExtra,
@@ -314,7 +314,12 @@ export function PerformerFilterView(): unknown {
       }
       detailsActions={
         localId ? (
-          <EntityActions kind="performer" id={localId} />
+          <EntityActionRow
+            kind="performer"
+            id={localId}
+            state={entityState.state}
+            onSet={entityState.set}
+          />
         ) : detail && stashId ? (
           <ImportEntityButton
             kind="performer"
