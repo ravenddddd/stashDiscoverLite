@@ -4,28 +4,28 @@ All notable changes to this project are documented here. The format is based
 on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.0] - 2026-12-12
+## [1.0.0] - 2026-12-13
 
 ### Added
 
-- The initial public release. A **Discover tab** on performer, studio and tag
-  pages, and a **Discover page** with Overview, Scenes, Performers and
-  Downloads views.
-- Follow performers, studios and tags, and want or ignore individual scenes.
-- A scene dialog with want/ignore, open-in-Stash, indexer search and hand-off
-  to a downloader or Whisparr.
-- Import a performer, studio or tag into Stash from its Discover page.
-- A download ledger with manual import, re-import and removal, and optional
-  automatic scanning of imported files.
-- A settings page for sources, providers, the sync schedule and cache
-  budgets.
-- Database tools to back up, restore or clear the plugin's data, including
-  its custom fields.
-- Four interface languages: English, Simplified Chinese, Traditional Chinese
-  and Japanese.
-- Decisions, the catalog and the crawler's state persist across browsers and
-  private windows.
-- Media caches for covers, shots and preview trailers, each with its own
-  budget.
-- Automatic Sync and Scan tasks, with per-source capability checks and rate
-  limiting.
+- The first public release. A fork of k6cc's stashDiscover, installed as its
+  own plugin with a UI matched to Stash's own pages.
+- **Discover.** Subscribe to performers, studios and tags to follow their
+  recent releases. Browse the source's newest and trending scenes, search for
+  a specific one, or open the Discover tab on an entity page to walk its full
+  filmography. The Discover page holds the Overview, Scenes, Performers and
+  Downloads views, and every list uses Stash's own filtering and sorting.
+- **Scene dialog.** The full box record for a missing scene, with performers,
+  studios and tags linking to their own pages. Mark it as wanted or ignored,
+  browse its shots and trailer through a configurable scraper chain, search a
+  chosen indexer and download through the chosen downloader, or send a StashDB
+  scene to Whisparr.
+- **Downloads.** A ledger of every pushed release, from download to import. A
+  finished file can be scanned into Stash automatically, with optional
+  generation, and missing metadata filled from the stash-box.
+- **Settings.** Manage stash-box sources, the indexer, downloader and
+  Whisparr connections, the sync schedule, cache limits and the scraper chain.
+  Database tools back up, restore or clear the plugin's data, and clear its
+  custom fields from Stash.
+- **Languages.** English, Simplified Chinese, Traditional Chinese and
+  Japanese, following Stash's interface language.
