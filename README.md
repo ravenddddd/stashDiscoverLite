@@ -126,10 +126,12 @@ and Python suites. Read more in:
   `/plugin/stashDiscoverLite/assets/`; the upstream manifest mapped the whole
   plugin directory, which published its Python sources.
 
-Licensed under the **GNU Affero General Public License v3**: the UI under
-`src/native/` is derived from Stash, which is AGPL-3.0. The original
-stashDiscover MIT licence and copyright notice are kept in `LICENSE-MIT`; see
-`NOTICE` for the provenance.
+The combined work is distributed under the **GNU Affero General Public License
+v3** (`LICENSE`); it includes this fork's original code and the UI under
+`src/native/`, which is derived from Stash. The portions derived from
+stashDiscover remain under MIT, retained in `LICENSES/MIT.txt`; that licence is
+not an alternative licence for the combined work. See `NOTICE` for the
+provenance.
 
 ## Credits
 

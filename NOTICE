@@ -1,23 +1,24 @@
 stashDiscoverLite
-Copyright (C) 2026 ravenddddd — this fork
-Copyright (C) 2026 k6cc — original stashDiscover (MIT, see LICENSE-MIT)
+Copyright (C) 2026 ravenddddd (stashDiscoverLite)
+Copyright (C) 2026 k6cc (original stashDiscover)
 
-This program is free software: you can redistribute it and/or modify it under
-the terms of the GNU Affero General Public License as published by the Free
-Software Foundation, version 3.
+License: AGPL-3.0-only (see LICENSE and LICENSES/AGPL-3.0-only.txt)
 
-The user-interface code under src/native/ is derived from Stash
-(https://github.com/stashapp/stash), revision
-9e9ad972643320e737c711884f10e4285f0f3a88 (2026-10-26), which is licensed under
-the GNU Affero General Public License, version 3. Those files keep a header
-naming their origin; changes are limited to import paths and small shims for
-the plugin runtime.
+The combined work is distributed under the GNU Affero General Public License,
+version 3. It includes this fork's original code and the copies under
+src/native/. Portions derived from stashDiscover remain under the MIT licence,
+whose text and copyright notice are retained in LICENSES/MIT.txt; that licence
+is not an alternative licence for the combined work.
 
-The original MIT licence and copyright notice of stashDiscover are retained in
-LICENSE-MIT.
+Third-party components:
 
-The performer placeholder at assets/performer.svg is copied from Stash's
-internal/static/performer_sfw/performer.svg (same revision), so a source
-performer without a picture gets the same placeholder a library page would.
-It is Font Awesome's user icon (CC BY 4.0); the licence comment is kept
-inside the file.
+- Stash (https://github.com/stashapp/stash), revision
+  9e9ad972643320e737c711884f10e4285f0f3a88 (2026-10-26): the user-interface
+  code under src/native/ is derived from it, under AGPL-3.0. Each file keeps a
+  header naming its origin; changes are limited to import paths and small
+  shims for the plugin runtime.
+- Font Awesome Free icon "user" by Fonticons, Inc.
+  (https://fontawesome.com), licensed under CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/): assets/performer.svg, copied
+  from Stash's internal/static/performer_sfw/performer.svg so a source
+  performer without a picture gets the same placeholder a library page would.

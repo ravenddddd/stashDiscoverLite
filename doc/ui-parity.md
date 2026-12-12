@@ -18,7 +18,7 @@ Decided 2026-11-06.
 **Copy the native source into `src/native/` and feed it our data.**
 
 Decided 2026-11-06: the repository is now AGPL-3.0 (see `LICENSE`,
-`LICENSE-MIT`, `NOTICE`), so Stash's component code can be copied verbatim.
+`LICENSES/MIT.txt`, `NOTICE`), so Stash's component code can be copied verbatim.
 Files keep their upstream path/revision header; changes are limited to import
 paths and small shims. The pieces use Stash's *exposed* libraries:
 

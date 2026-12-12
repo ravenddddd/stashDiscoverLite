@@ -253,9 +253,13 @@ if (fs.existsSync(readme)) {
 
 // The package is what a reader receives, so the licences travel with it: the
 // README points at them, and the AGPL/MIT terms apply to the copy in hand.
-for (const name of ["LICENSE", "LICENSE-MIT", "NOTICE"]) {
+for (const name of ["LICENSE", "NOTICE"]) {
   const file = path.join(ROOT, name);
   if (fs.existsSync(file)) fs.copyFileSync(file, path.join(DIST, name));
+}
+const licenses = path.join(ROOT, "LICENSES");
+if (fs.existsSync(licenses)) {
+  fs.cpSync(licenses, path.join(DIST, "LICENSES"), { recursive: true });
 }
 
 console.log(
