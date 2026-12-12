@@ -97,6 +97,12 @@ describe("the Whisparr action", () => {
     expect(button(mount())).toBeNull();
   });
 
+  it("does not read the ledger before the settings land", () => {
+    store.settings = {};
+    expect(button(mount())).toBeNull();
+    expect(api.downloadsForScenes).not.toHaveBeenCalled();
+  });
+
   it("pushes an eligible scene and reads its row back", async () => {
     push.mockResolvedValue({ state: "requested", movie_id: "42" });
     api.downloadsForScenes

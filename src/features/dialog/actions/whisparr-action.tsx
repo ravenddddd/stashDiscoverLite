@@ -65,16 +65,24 @@ export function WhisparrAction(props: { owned: boolean }): unknown {
   // row's state, and without one it offers a disabled entry instead of a
   // push — the movie is already in the library.
   const owned = props.owned;
+  // The ledger read can outlive the dialog: closing it while the request is
+  // in flight must not set state on a tree that is gone.
+  const live = React.useRef(true);
+  React.useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
 
   const load = React.useCallback((): void => {
     if (!sceneKey) return;
     downloadsForScenes([sceneKey])
-      .then((rows) => {
-        setRow(rows[0] ?? null);
-        setLoaded(true);
-      })
-      .catch(() => {
-        setRow(null);
+      .then((rows) => rows[0] ?? null)
+      .catch(() => null)
+      .then((row) => {
+        if (!live.current) return;
+        setRow(row);
         setLoaded(true);
       });
   }, [sceneKey]);
@@ -82,8 +90,10 @@ export function WhisparrAction(props: { owned: boolean }): unknown {
   React.useEffect(() => {
     setRow(null);
     setLoaded(false);
-    load();
-  }, [load]);
+    // Only a ready provider draws this action at all; reading before the
+    // settings land would be a request whose answer cannot be shown.
+    if (ready) load();
+  }, [load, ready]);
 
   if (!ready || !scene || !isStashDbScene(scene.endpoint)) return null;
   // The ledger read decides whether the action exists at all: drawing the push
@@ -98,11 +108,17 @@ export function WhisparrAction(props: { owned: boolean }): unknown {
     if (busy) return;
     setBusy(true);
     request()
-      .then(() => load())
-      .catch((error: unknown) =>
-        toast(pluginErrorMessage(error), { variant: "danger" })
-      )
-      .finally(() => setBusy(false));
+      .then(() => {
+        if (live.current) load();
+      })
+      .catch((error: unknown) => {
+        if (live.current) {
+          toast(pluginErrorMessage(error), { variant: "danger" });
+        }
+      })
+      .finally(() => {
+        if (live.current) setBusy(false);
+      });
   };
   const push = (overrides?: WhisparrPushOverrides): void => {
     const input = {
