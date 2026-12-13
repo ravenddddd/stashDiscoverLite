@@ -91,7 +91,7 @@ describe("injecting the tab", () => {
     ensureTabInjected();
 
     const link = document.querySelector(".sdl-nav-link");
-    expect(link?.textContent).toBe("Discover");
+    expect(link?.textContent).toBe("DiscoverLite");
     expect(link?.getAttribute("href")).toBe("/performers/1?tab=discover");
     expect(document.querySelector(".sdl-tab-pane")).not.toBeNull();
     expect(sessionState.performerId).toBe("1");

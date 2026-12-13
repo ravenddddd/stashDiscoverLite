@@ -136,6 +136,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The database uses a 64 MB page cache and WAL `synchronous=NORMAL`. A crash
   of the plugin process cannot corrupt the file; a crash of the host can lose
   the writes made since the last checkpoint.
+- The Discover tab, navigation entry and page title, and the references to
+  the page in the entity link and ignored-scene hint, are labelled
+  DiscoverLite, so they are not mistaken for stashDiscover's entry when both
+  plugins are installed.
 
 ## [1.0.0] - 2026-12-13
 

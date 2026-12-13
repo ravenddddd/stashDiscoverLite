@@ -208,7 +208,7 @@
   "sdl.entities.error.notFound": "未找到{entity}",
   // The ignored notice: why the entity's scenes are hidden, and the restore
   // button. Drawn by entities/panel.tsx.
-  "sdl.entities.ignored.hint": "這個實體的短片不會出現在發現頁的任何列表裡。恢復後重新出現。",
+  "sdl.entities.ignored.hint": "這個實體的短片不會出現在發現Lite頁的任何列表裡。恢復後重新出現。",
   "sdl.entities.ignored.restore": "恢復",
   "sdl.entities.ignored.title": "已忽略",
   // The import action and its two outcomes, imported and already there.
@@ -217,7 +217,7 @@
   "sdl.entities.import.exists": "已在 Stash 中",
   // The two ways out of a source entity: its Discover page and Stash's own
   // page. Drawn by entities/panel.tsx.
-  "sdl.entities.link.openDiscover": "在發現中開啟",
+  "sdl.entities.link.openDiscover": "在發現Lite頁開啟",
   "sdl.entities.link.openNative": "在 Stash 中開啟",
   // The entity pages' own tab labels: the cached works, the recent
   // window and the co-stars.
@@ -277,7 +277,7 @@
   // library", and the provider names.
   "sdl.general.close": "關閉",
   "sdl.general.default": "預設",
-  "sdl.general.discover": "發現",
+  "sdl.general.discover": "發現Lite",
   "sdl.general.downloader": "下載器",
   // The one failure sentence: a subject noun and the reason.
   "sdl.general.failed": "{subject}失敗：{message}",
