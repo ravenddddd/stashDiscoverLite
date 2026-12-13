@@ -34,10 +34,12 @@ export function SettingSection(props: {
 export function Setting(props: {
   heading?: string;
   sub?: string;
+  /** Keep Stash's own row layout instead of the shared two-column rule. */
+  plain?: boolean;
   children?: unknown;
 }): unknown {
   return (
-    <div className="setting">
+    <div className={`setting${props.plain ? "" : " sdl-setting-row"}`}>
       <div>
         {props.heading ? <h3>{props.heading}</h3> : null}
         {props.sub ? <div className="sub-heading">{props.sub}</div> : null}

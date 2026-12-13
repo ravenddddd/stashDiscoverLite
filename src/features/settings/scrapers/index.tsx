@@ -340,7 +340,10 @@ export function ScraperChainSection(): unknown {
       {/* The test row is also the chain's accordion header: clicking it folds
           the table away, the button checks it, and the caret after the button
           names the folded state. */}
-      <div className="setting sdl-scraper-fold-row" onClick={toggleChain}>
+      <div
+        className="setting sdl-setting-row sdl-scraper-fold-row"
+        onClick={toggleChain}
+      >
         <div>
           <h3>{t("sdl.settings.general.connectionTest")}</h3>
           <div className="sub-heading">

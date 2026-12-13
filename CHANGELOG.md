@@ -141,6 +141,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   DiscoverLite, so they are not mistaken for stashDiscover's entry when both
   plugins are installed.
 
+### Fixed
+
+- Settings rows keep their text readable in English: the label keeps at
+  least half the row's width, a wider control wraps onto its own line, the
+  shot-loading select sizes to its widest option, and the connection-test
+  caret is drawn at full contrast.
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

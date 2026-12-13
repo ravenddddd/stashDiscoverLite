@@ -312,7 +312,7 @@ export function PluginSettingsSection(): unknown {
             onChange={(value) => save("uiLocale", value)}
           />
         </Setting>
-        <Setting heading={t("sdl.settings.browsing.defaults.scene")}>
+        <Setting heading={t("sdl.settings.browsing.defaults.scene")} plain>
           {/* One row of scene defaults: the unreleased toggle, the read source
             and the scene filter's default state. */}
           {loaded ? (
@@ -371,7 +371,7 @@ export function PluginSettingsSection(): unknown {
             </span>
           ) : null}
         </Setting>
-        <Setting heading={t("sdl.settings.browsing.defaults.performer")}>
+        <Setting heading={t("sdl.settings.browsing.defaults.performer")} plain>
           {/* The performers page's two filters, one row: the gender bucket
             and the other-genders switch, then the library switch. */}
           {loaded ? (
