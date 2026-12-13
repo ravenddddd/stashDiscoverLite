@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format is based
 on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-14
+
+### Fixed
+
+- A full scan could silently drop rows while another plugin process wrote
+  beside it: a row's deferred transaction lost its write upgrade with
+  "database is locked" and was rolled back. A source page is now one
+  `BEGIN IMMEDIATE` transaction, and a page that cannot land fails as a whole
+  instead of shrinking.
+- A never-profiled performer's backfill clock stopped moving; `updated_at`
+  now advances for the rows backfill still has to warm.
+
+### Changed
+
+- A re-read no longer rewrites rows whose values did not change: scenes,
+  studios, performer profiles and the performer/tag links are compared with
+  what the store holds and only the difference is written. A repeated scan of
+  an unchanged page writes nothing.
+- A complete schema is checked without the database write lock, so a read
+  does not queue behind a catalog write for its whole duration.
+- The database uses a 64 MB page cache and WAL `synchronous=NORMAL`. A crash
+  of the plugin process cannot corrupt the file; a crash of the host can lose
+  the writes made since the last checkpoint.
+
 ## [1.0.0] - 2026-12-13
 
 ### Added
