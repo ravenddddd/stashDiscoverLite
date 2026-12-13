@@ -122,7 +122,8 @@ interface CatalogStreamQuery {
   /**
    * The entity whose "already in the library" count rides on this read. One
    * attach of Stash's database answers both, so the count and the "missing"
-   * rows cannot come from different moments.
+   * rows cannot come from different moments. A ranking read (the entity
+   * page's hot tab) narrows the stored ranking to the same entity.
    */
   ownedEntity?: { kind: "performer" | "studio" | "tag"; boxIds: string[] };
   criteria?: Record<string, unknown>;

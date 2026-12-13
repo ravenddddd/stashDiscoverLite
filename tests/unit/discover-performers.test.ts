@@ -8,6 +8,7 @@ import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import { setPageActions } from "@/features/core/context";
+import type { PerformerSource } from "@/config/performer-list";
 import { pageState } from "@/features/core/state";
 import { PerformersView } from "@/features/performers/view";
 
@@ -234,12 +235,15 @@ describe("renderPerformers", () => {
     expect(content.querySelector(".performer-card")).not.toBeNull();
   });
 
-  it("opens the page from a co-star card", () => {
-    pageState.performerSource = "co";
+  it.each([
+    ["co", { id: "co1", name: "C1", coWith: [] }, "costars"],
+    ["hot", { id: "h1", name: "H1", rank: 3 }, "hot"],
+  ])("opens the page from a %s card on its tab", (mode, row, tab) => {
+    pageState.performerSource = mode as PerformerSource;
     pageState.d = {
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
-        performers: [localRow({ id: "co1", name: "C1", coWith: [] })],
+        performers: [localRow(row)],
         total: 1,
         offset: 0,
         limit: 40,
@@ -249,8 +253,8 @@ describe("renderPerformers", () => {
     const card = content.querySelector(".performer-card") as HTMLElement;
     (card.querySelector("a") as HTMLElement).click();
     expect(openPerfModal).toHaveBeenCalledWith(
-      expect.objectContaining({ stashId: "co1" }),
-      "costars"
+      expect.objectContaining({ stashId: row.id }),
+      tab
     );
   });
 

@@ -117,13 +117,14 @@ function idFilter(
   return { performer_ids: ids };
 }
 
-/** The tab's read: the source's filmography, walked and stored on demand. */
-export async function loadStreamWorksPage(
-  input: EntityWorksInput
+/** One page of a source list, the request both entity reads share. */
+function loadStreamPage(
+  input: EntityWorksInput,
+  stream: string
 ): Promise<EntityWorksPage> {
-  const result = await catalogStream({
+  return catalogStream({
     endpoint: input.box.endpoint,
-    stream: entityStream(input.entityType, input.stashIds),
+    stream,
     offset: input.offset,
     limit: input.limit,
     ...libraryFlags(input.includeOwned === true),
@@ -134,8 +135,21 @@ export async function loadStreamWorksPage(
     criteria: input.criteria,
     quick: input.quick === true,
     ownedEntity: { kind: input.entityType, boxIds: input.stashIds },
-  });
-  return pageFromStream(result, input.box);
+  }).then((result) => pageFromStream(result, input.box));
+}
+
+/** The tab's read: the source's filmography, walked and stored on demand. */
+export function loadStreamWorksPage(
+  input: EntityWorksInput
+): Promise<EntityWorksPage> {
+  return loadStreamPage(input, entityStream(input.entityType, input.stashIds));
+}
+
+/** The ranking tab: the stored trending rank, narrowed to this entity. */
+export function loadTrendWorksPage(
+  input: EntityWorksInput
+): Promise<EntityWorksPage> {
+  return loadStreamPage(input, "trend");
 }
 
 function pageFromStream(

@@ -81,6 +81,7 @@ export const PERFORMER_TABS = [
   "scenes",
   "discover",
   "costars",
+  "hot",
 ] as const;
 export const STUDIO_TABS = ["recent", "scenes", "discover"] as const;
 export const TAG_TABS = ["recent", "scenes", "discover"] as const;

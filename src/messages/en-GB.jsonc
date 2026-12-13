@@ -223,6 +223,7 @@
   // window and the co-stars.
   "sdl.entities.tab.cached": "Cached",
   "sdl.entities.tab.costars": "Co-starred",
+  "sdl.entities.tab.hot": "Hot",
   "sdl.entities.tab.recent": "Recent",
   // The failures the page classifies itself; backend codes live under server.*.
   // lib/failure-text.ts spells the no-box sentence, plugin-error.ts the HTTP wrapper.

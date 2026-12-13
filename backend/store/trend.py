@@ -43,6 +43,42 @@ def clear(conn, endpoint):
     conn.commit()
 
 
+_SCOPE_COLUMNS = {
+    "performer": ("scene_performers", "box_performer_id"),
+    "studio": ("scenes", "studio_id"),
+    "tag": ("scene_tags", "box_tag_id"),
+}
+
+
+def _scope_clause(scope):
+    """The WHERE continuation that leaves one entity's rows.
+
+    An entity page's ranking tab is the same stored ranking, narrowed to the
+    entity's credits: a performer's pair rows, a studio's scenes, a tag's tag
+    rows. `scope` is the read's `owned_entity` (`{"kind": ..., "box_ids": [...]}`);
+    anything else adds nothing.
+    """
+    if not isinstance(scope, dict):
+        return "", []
+    spec = _SCOPE_COLUMNS.get(str(scope.get("kind") or "").strip().lower())
+    ids = [
+        str(item)
+        for item in scope.get("box_ids") or []
+        if str(item).strip()
+    ]
+    if not spec or not ids:
+        return "", []
+    table, column = spec
+    marks = ",".join("?" for _ in ids)
+    return (
+        " AND EXISTS (SELECT 1 FROM " + table + " x"
+        " WHERE x.endpoint = t.endpoint"
+        " AND x.box_scene_id = t.scene_id"
+        " AND x." + column + " IN (" + marks + "))",
+        list(ids),
+    )
+
+
 def _filter_clause(missing_only=False, q=None, criteria=None):
     """The WHERE continuation `page` and `filtered_count` share.
 
@@ -189,13 +225,17 @@ def _order(sort, direction):
 
 
 def page(conn, endpoint, limit, offset, missing_only=False, sort=None,
-         direction=None, seed=None, q=None, criteria=None):
+         direction=None, seed=None, q=None, criteria=None, scope=None):
     """`(scene_id, rank)` in the requested order, under the shared filters.
 
     Both clauses run before LIMIT/OFFSET, so the page is a slice of the
-    filtered ranking and its order is stable across page turns.
+    filtered ranking and its order is stable across page turns. `scope` keeps
+    one entity's rows (an entity page's ranking tab).
     """
     clause, params = _filter_clause(missing_only, q, criteria)
+    scoped, scoped_params = _scope_clause(scope)
+    clause += scoped
+    params += scoped_params
     if str(sort or "").strip().lower() == "random":
         # Ranked here: SQLite has no seedable hash (see `shuffle`).
         pairs = [
@@ -229,14 +269,17 @@ def page(conn, endpoint, limit, offset, missing_only=False, sort=None,
 
 
 def filtered_count(conn, endpoint, missing_only=False, q=None,
-                   criteria=None):
-    """How many stored ranking rows the same filters leave.
+                   criteria=None, scope=None):
+    """How many stored ranking rows the same filters and scope leave.
 
     The page's `count` is its own length; this is the list's size, which the
     pager needs — "wanted" on a 200-row ranking may hold four rows, and the
-    index must say four, not two hundred.
+    index must say four, not two hundred. `scope` is the entity page's entity.
     """
     clause, params = _filter_clause(missing_only, q, criteria)
+    scoped, scoped_params = _scope_clause(scope)
+    clause += scoped
+    params += scoped_params
     return int(
         conn.execute(
             "SELECT COUNT(*) FROM trend t WHERE t.endpoint=?" + clause,

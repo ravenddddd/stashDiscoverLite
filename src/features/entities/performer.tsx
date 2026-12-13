@@ -266,7 +266,13 @@ export function PerformerFilterView(): unknown {
   // The state lives on the local record, so a source-only performer has none.
   const entityState = useEntityState("performer", localId ?? null);
   const filters = usePanelFilters();
-  const activeTab = entityTabOf(pageState.performerTab);
+  const activeTab = entityTabOf(pageState.performerTab, [
+    "recent",
+    "scenes",
+    "discover",
+    "costars",
+    "hot",
+  ]);
   // The recent tab is the subscription window's read, not a slice of the
   // works list: same performer, same filters, one `since` apart. A local
   // performer may be linked to more than one source id; the lists are their
@@ -279,6 +285,7 @@ export function PerformerFilterView(): unknown {
     tab: activeTab,
     filters,
     coStars: true,
+    hot: true,
   });
   // An address with neither an id nor a group names no performer; the page
   // sends such an address to its root before this view renders.
@@ -393,6 +400,7 @@ export function PerformerFilterView(): unknown {
           }
           discoverStatus={<DiscoverStatus read={reads.discover} />}
           coStars={reads.coStars}
+          hot={reads.hot}
           sourceSwitch={entitySourceSwitch(
             "performer",
             resolvedLinks,

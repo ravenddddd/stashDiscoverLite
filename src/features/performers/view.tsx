@@ -11,6 +11,7 @@
 import { t } from "@/lib/i18n";
 import { noteImage } from "@/lib/image-cache";
 import { appUrl, discoverPerformerPath } from "@/lib/url";
+import type { EntityTab } from "@/features/entities/panel";
 import { React } from "@/ui/react";
 import {
   defaultPerformerSortDir,
@@ -156,13 +157,10 @@ function PerformerToolbar(props: {
 }
 
 /** The entity-page tab a mode's cards open (the hot tab lands with its read). */
-const MODE_TAB: Record<
-  PerformerSource,
-  "recent" | "costars" | "scenes" | null
-> = {
+const MODE_TAB: Record<PerformerSource, EntityTab | null> = {
   local: "recent",
   co: "costars",
-  hot: null,
+  hot: "hot",
   cached: "scenes",
 };
 
@@ -271,12 +269,15 @@ function cardFor(
       n: row.sceneCount,
     }),
     onOpen: () => {
-      pageActions().openPerformer({
-        endpoint,
-        stashId: row.id,
-        name: row.name,
-        image,
-      });
+      pageActions().openPerformer(
+        {
+          endpoint,
+          stashId: row.id,
+          name: row.name,
+          image,
+        },
+        tab
+      );
     },
   };
 }

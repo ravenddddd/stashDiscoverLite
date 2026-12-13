@@ -739,6 +739,32 @@ class StreamTest(unittest.TestCase):
             [row["rank"] for row in deeper["scenes"]], list(range(91, 131))
         )
 
+    def test_a_ranking_tab_narrows_the_ranking_to_one_entity(self):
+        # An entity page's ranked tab is the stored ranking narrowed to the
+        # entity's credits: same ranks, same order, its own total.
+        source = FakeSource(
+            total=6,
+            performers=lambda index: ["p1"] if index % 2 == 0 else ["p2"],
+        )
+        payload = {"endpoint": ENDPOINT, "stream": "trend", "limit": 40}
+        self.run_op(dict(payload), source)
+
+        scoped = self.run_op(
+            dict(
+                payload,
+                owned_entity={"kind": "performer", "box_ids": ["p1"]},
+            ),
+            source,
+        )
+        self.assertEqual(
+            [row["id"] for row in scoped["scenes"]],
+            ["s0000", "s0002", "s0004"],
+        )
+        self.assertEqual(
+            [row["rank"] for row in scoped["scenes"]], [1, 3, 5]
+        )
+        self.assertEqual(scoped["window"]["matched"], 3)
+
     def test_a_trend_refresh_leaves_one_stored_page(self):
         # The refresh clears the ranking and rewrites page 1, so `stored` has
         # to drop with it: a stale page count would offer pages the ranking

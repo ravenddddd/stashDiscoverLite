@@ -14,6 +14,7 @@ import type {
   PerformerSource,
 } from "@/config/performer-list";
 import type { PerformerTarget } from "@/features/entities/performer";
+import type { EntityTab } from "@/features/entities/panel";
 import type { PerformerGender } from "@/config/performer-filter";
 
 export interface PageActions {
@@ -50,15 +51,9 @@ export interface PageActions {
    */
   refreshDataset?(key: string): void;
   /** Open the performer-filter view for a group of new releases. */
-  openPerformerFilter(
-    group: unknown,
-    tab?: "recent" | "scenes" | "costars" | "hot" | null
-  ): void;
+  openPerformerFilter(group: unknown, tab?: EntityTab | null): void;
   /** Open the performer page (the filter view) for a co-star or trending card. */
-  openPerformer(
-    payload: PerformerTarget,
-    tab?: "recent" | "scenes" | "costars" | "hot" | null
-  ): void;
+  openPerformer(payload: PerformerTarget, tab?: EntityTab | null): void;
   /** Switch the performer page's tab, naming it in the address. */
   switchPerfTab?(tab: string): void;
   /** Switch the studio page's tab, naming it in the address. */

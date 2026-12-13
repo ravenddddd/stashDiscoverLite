@@ -223,6 +223,7 @@
   // window and the co-stars.
   "sdl.entities.tab.cached": "已快取",
   "sdl.entities.tab.costars": "共同出演",
+  "sdl.entities.tab.hot": "熱門",
   "sdl.entities.tab.recent": "最近",
   // The failures the page classifies itself; backend codes live under server.*.
   // lib/failure-text.ts spells the no-box sentence, plugin-error.ts the HTTP wrapper.

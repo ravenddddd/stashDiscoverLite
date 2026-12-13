@@ -10,6 +10,7 @@ import {
   loadCoStarsPage,
   loadStreamWorksPage,
   loadStoredWorksPage,
+  loadTrendWorksPage,
   type EntityWorksPage,
 } from "./entity-works";
 import type { StashBox } from "./source-rows";
@@ -31,6 +32,8 @@ interface SceneWindowInput {
   coStarred?: boolean;
   /** Stored source only: the subscription window's cutoff. */
   since?: string | null;
+  /** The entity page's ranking tab: the stored trending rank, scoped. */
+  trended?: boolean;
 }
 
 /** Per-call flags a source may honour; the stored source ignores them. */
@@ -93,10 +96,13 @@ export function storedSceneWindow(host: SceneWindowInput): SceneWindowSource {
 export function streamSceneWindow(host: SceneWindowInput): SceneWindowSource {
   return {
     read(page: number, options?: SceneWindowOptions): Promise<EntityWorksPage> {
-      return loadStreamWorksPage({
+      const input = {
         ...pageInput(host, page),
         quick: options?.quick === true,
-      });
+      };
+      return host.trended
+        ? loadTrendWorksPage(input)
+        : loadStreamWorksPage(input);
     },
   };
 }

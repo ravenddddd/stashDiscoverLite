@@ -323,6 +323,9 @@ function RecentPerformers(): unknown {
   );
 }
 
+/** The tab a co-star card opens. */
+const CO_STARS_TAB = "costars" as const;
+
 /** Performers who co-star with the followed ones across the cached scenes. */
 function CoStarPerformers(): unknown {
   const data = pageState.d.coStars as PerformersListData | undefined;
@@ -334,7 +337,9 @@ function CoStarPerformers(): unknown {
       ...performerCardBase(
         row,
         data.source.endpoint,
-        appUrl(discoverPerformerPath(row.id, data.source.endpoint, "costars"))
+        appUrl(
+          discoverPerformerPath(row.id, data.source.endpoint, CO_STARS_TAB)
+        )
       ),
       partners: row.coWith.map((entry) => ({
         name: entry.name,
@@ -356,7 +361,7 @@ function CoStarPerformers(): unknown {
             image: (row.libraryImage || row.image) ?? undefined,
             items: [],
           },
-          "costars"
+          CO_STARS_TAB
         );
       },
     }));
@@ -383,6 +388,9 @@ function CoStarPerformers(): unknown {
   );
 }
 
+/** The tab a trending card opens. */
+const TRENDING_TAB = "hot" as const;
+
 /** The source's own trending performers, as the store ranked them. */
 function TrendingPerformers(): unknown {
   const data = pageState.d.hotStars as PerformersListData | undefined;
@@ -392,7 +400,9 @@ function TrendingPerformers(): unknown {
       ...performerCardBase(
         row,
         data.source.endpoint,
-        appUrl(discoverPerformerPath(row.id, data.source.endpoint))
+        appUrl(
+          discoverPerformerPath(row.id, data.source.endpoint, TRENDING_TAB)
+        )
       ),
       badge: row.rank
         ? t("sdl.performers.card.ribbon.rank", { rank: row.rank })
@@ -403,12 +413,15 @@ function TrendingPerformers(): unknown {
         n: row.sceneCount,
       }),
       onOpen: () => {
-        pageActions().openPerformer({
-          endpoint: data.source.endpoint,
-          stashId: row.id,
-          name: row.name,
-          image: (row.libraryImage || row.image) ?? undefined,
-        });
+        pageActions().openPerformer(
+          {
+            endpoint: data.source.endpoint,
+            stashId: row.id,
+            name: row.name,
+            image: (row.libraryImage || row.image) ?? undefined,
+          },
+          TRENDING_TAB
+        );
       },
     }));
   }, [data]);

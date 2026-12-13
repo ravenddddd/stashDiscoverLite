@@ -276,6 +276,8 @@ function useEntityWorks(input: {
   since?: string | null;
   /** Walk the source (the discover tab) instead of reading the store. */
   stream?: boolean;
+  /** Read the stored trending rank narrowed to the entity (the hot tab). */
+  trended?: boolean;
   /**
    * Whether this page has the read at all. A performer page keeps an idle
    * co-star read so the page's hooks stay unconditional; it never fires.
@@ -301,6 +303,7 @@ function useEntityWorks(input: {
   const stashKey = stashIds.join(",");
   const coStarred = input.coStarred === true;
   const stream = input.stream === true;
+  const trended = input.trended === true;
   const active = input.active !== false;
   const enabled = input.enabled !== false;
   const since = input.since ?? undefined;
@@ -320,7 +323,7 @@ function useEntityWorks(input: {
     stashKey,
     since ?? "",
     coStarred ? "co" : "all",
-    stream ? "stream" : "stored",
+    stream ? "stream" : trended ? "trended" : "stored",
     includeOwned ? "owned" : "missing",
     criteriaKey,
     sort,
@@ -351,6 +354,7 @@ function useEntityWorks(input: {
     enabled,
     ready,
     stream,
+    trended,
     key,
   };
   const inputs = React.useRef(current);
@@ -409,8 +413,8 @@ function useEntityWorks(input: {
           criteria: model.makeFilter(),
           includeOwned: c.includeOwned,
         };
-        return c.stream
-          ? streamSceneWindow(windowInput)
+        return c.stream || c.trended
+          ? streamSceneWindow({ ...windowInput, trended: c.trended })
           : storedSceneWindow(windowInput);
       },
       errorText: errText,
@@ -469,6 +473,8 @@ export interface EntityPageReads {
   discoverTarget: ScanTarget;
   /** The performer's co-starred tab; absent when the kind has no one. */
   coStars?: EntityWorksRead;
+  /** The performer's ranked tab; the other kinds have no ranking. */
+  hot: EntityWorksRead;
 }
 
 /**
@@ -492,6 +498,8 @@ export function useEntityPageReads(input: {
   filters: PanelFilters;
   /** The performer's co-stars tab. */
   coStars?: boolean;
+  /** The performer's ranked tab. */
+  hot?: boolean;
 }): EntityPageReads {
   const since = subscriptionSince();
   const stashIds = stashIdsOn(input.links, input.endpoint);
@@ -521,10 +529,17 @@ export function useEntityPageReads(input: {
     coStarred: true,
     enabled: input.coStars === true,
   });
+  const hot = useEntityWorks({
+    ...base,
+    active: input.tab === "hot",
+    trended: true,
+    enabled: input.hot === true,
+  });
   return {
     works,
     recent,
     discover,
+    hot,
     // The scan menu acts on the same ids the read walks; before the local
     // record's links land, the address's id is the whole list (the read's own
     // fallback), so the menu must not scan an empty one.
@@ -771,6 +786,8 @@ export function EntityWorksTabs(props: {
   discoverStatus?: unknown;
   /** The performer's co-starred tab; the other pages have no such tab. */
   coStars?: EntityWorksRead;
+  /** The performer's ranked tab; the other pages have no such tab. */
+  hot?: EntityWorksRead;
   sourceSwitch: unknown;
 }): unknown {
   const pageTo = (which: EntityTab, next: number): Promise<void> => {
@@ -779,9 +796,11 @@ export function EntityWorksTabs(props: {
         ? props.recent
         : which === "costars"
           ? props.coStars
-          : which === "discover"
-            ? props.discover
-            : props.works;
+          : which === "hot"
+            ? props.hot
+            : which === "discover"
+              ? props.discover
+              : props.works;
     return read ? read.goTo(next) : Promise.resolve();
   };
   return (
@@ -796,14 +815,17 @@ export function EntityWorksTabs(props: {
       discoverExtra={props.discoverExtra}
       discoverStatus={props.discoverStatus}
       coStars={props.coStars?.page}
+      hot={props.hot?.page}
       recentLoading={props.recent.loading}
       worksLoading={props.works.loading}
       discoverLoading={props.discover?.loading}
       coStarsLoading={props.coStars?.loading}
+      hotLoading={props.hot?.loading}
       recentError={props.recent.error}
       worksError={props.works.error}
       discoverError={props.discover?.error}
       coStarsError={props.coStars?.error}
+      hotError={props.hot?.error}
       onPage={pageTo}
       sourceSwitch={props.sourceSwitch}
     />
@@ -839,15 +861,16 @@ function EntitySceneTabs(props: {
    */
   coStars?: EntityWorksPage | null;
   coStarsLoading?: boolean;
+  /** The performer's ranked tab; omitted on the other kinds. */
+  hot?: EntityWorksPage | null;
+  hotLoading?: boolean;
   recentError?: string | null;
   worksError?: string | null;
   discoverError?: string | null;
   coStarsError?: string | null;
+  hotError?: string | null;
   /** The pager moved: write the page and read that tab's window. */
-  onPage(
-    which: "recent" | "scenes" | "discover" | "costars",
-    next: number
-  ): void | Promise<void>;
+  onPage(which: EntityTab, next: number): void | Promise<void>;
   sourceSwitch: unknown;
 }): unknown {
   const tabTitle = (label: unknown, page: EntityWorksPage | null): unknown => (
@@ -870,7 +893,7 @@ function EntitySceneTabs(props: {
   // read's state goes to the shared shell, which keeps the toolbar in place
   // and draws the loading or error panel in the list area.
   const list = (
-    which: "recent" | "scenes" | "discover" | "costars",
+    which: EntityTab,
     page: EntityWorksPage | null,
     error: string | null,
     loading = false,
@@ -921,6 +944,19 @@ function EntitySceneTabs(props: {
             props.coStars,
             props.coStarsError ?? null,
             props.coStarsLoading === true
+          )}
+        </Tab>
+      ) : null}
+      {props.hot !== undefined ? (
+        <Tab
+          eventKey="hot"
+          title={tabTitle(t("sdl.entities.tab.hot"), props.hot)}
+        >
+          {list(
+            "hot",
+            props.hot,
+            props.hotError ?? null,
+            props.hotLoading === true
           )}
         </Tab>
       ) : null}
