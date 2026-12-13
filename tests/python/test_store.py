@@ -10,6 +10,8 @@ import pathlib
 import sqlite3
 import sys
 import tempfile
+import threading
+import time
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -257,6 +259,78 @@ class StoreTest(unittest.TestCase):
             result = self.upsert(scene("s1"), second)
         self.assertEqual(result["upserted"], 1)
         self.assertEqual(len(result["errors"]), 1)
+        data = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
+        self.assertEqual([card["id"] for card in data["scenes"]], ["s1"])
+
+    def test_a_concurrent_writer_does_not_drop_the_page(self):
+        # A deferred transaction reads first and writes second; a writer that
+        # commits in between turns the write into an upgrade of a stale
+        # snapshot, which SQLite refuses with "database is locked" instead of
+        # waiting. The page takes the write lock before it reads, so the
+        # commit cannot land in that gap.
+        second = self.connect()
+        self.addCleanup(second.close)
+        schema.ensure_schema(second)
+        outcome = {}
+        connected = threading.Event()
+        go = threading.Event()
+
+        def write():
+            # The connection is made in this thread, not handed over:
+            # sqlite3 refuses a connection shared across threads.
+            conn = db.connect(db.db_path(self.dir))
+            try:
+                connected.set()
+                go.wait(5)
+                outcome.update(
+                    catalog.upsert(
+                        conn,
+                        {"endpoint": ENDPOINT, "scenes": [scene("s1")]},
+                    )
+                )
+            finally:
+                conn.close()
+
+        worker = threading.Thread(target=write)
+        worker.start()
+        self.assertTrue(connected.wait(5))
+        second.execute("BEGIN IMMEDIATE")
+        second.execute(
+            "INSERT INTO request_pacer(endpoint, next_at) VALUES('probe', 1)"
+        )
+        go.set()
+        time.sleep(0.3)
+        second.commit()
+        worker.join(10)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(outcome.get("errors"), [])
+        self.assertEqual(outcome.get("upserted"), 1)
+        data = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
+        self.assertEqual([card["id"] for card in data["scenes"]], ["s1"])
+
+    def test_an_open_transaction_does_not_stop_the_page(self):
+        # Python opens an implicit transaction at the first DML. A caller
+        # that leaves one open is committed by the page; otherwise the
+        # BEGIN IMMEDIATE entry would refuse to nest and drop the page.
+        conn = self.connect()
+        self.addCleanup(conn.close)
+        schema.ensure_schema(conn)
+        conn.execute(
+            "INSERT INTO request_pacer(endpoint, next_at) VALUES('probe', 1)"
+        )
+        self.assertTrue(conn.in_transaction)
+
+        result = catalog.upsert(
+            conn, {"endpoint": ENDPOINT, "scenes": [scene("s1")]}
+        )
+
+        self.assertEqual(result["errors"], [])
+        self.assertFalse(conn.in_transaction)
+        fresh = self.connect()
+        self.addCleanup(fresh.close)
+        self.assertEqual(
+            fresh.execute("SELECT COUNT(*) FROM request_pacer").fetchone()[0], 1
+        )
         data = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
         self.assertEqual([card["id"] for card in data["scenes"]], ["s1"])
 

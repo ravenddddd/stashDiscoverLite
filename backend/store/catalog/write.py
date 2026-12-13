@@ -289,7 +289,23 @@ def upsert(conn, payload, _plugin_dir=None, stash=None):
     known = 0
     errors = []
     performer_seen = set()
-    with conn:
+    # One write transaction per page, opened immediately. The write lock is
+    # taken before the first row's existence SELECT, so no row can read on a
+    # snapshot another process invalidates before its INSERT. A deferred
+    # transaction fails that read-to-write upgrade with SQLITE_BUSY_SNAPSHOT
+    # ("database is locked") without calling the busy handler, and the row
+    # was dropped while a read or a sync ran beside the scan. One commit per
+    # page also replaces one fsync per row; the per-row savepoints still keep
+    # a bad row from taking the page down.
+    # The page owns its transaction boundary: one immediate transaction is
+    # what keeps a concurrent writer from invalidating the snapshot between a
+    # row's read and its write. A connection that arrives with an implicit
+    # transaction open (a store helper that wrote without committing) is
+    # committed here; otherwise the BEGIN would raise and drop the page.
+    if conn.in_transaction:
+        conn.commit()
+    conn.execute("BEGIN IMMEDIATE")
+    try:
         for index, scene in enumerate(scenes[:MAX_PAGE_SCENES]):
             # One bad row must not lose the page, and must not leave half of
             # itself behind either: a scene row written before its performers
@@ -312,6 +328,10 @@ def upsert(conn, payload, _plugin_dir=None, stash=None):
                 errors.append("scene {}: {}".format(index, exc))
             else:
                 conn.execute("RELEASE scene_upsert")
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
     if len(scenes) > MAX_PAGE_SCENES:
         errors.append("page truncated to {} scenes".format(MAX_PAGE_SCENES))
     # Query-planner statistics follow the writes instead of a settings button:
