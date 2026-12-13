@@ -237,6 +237,20 @@ describe("the Discover page's address", () => {
     expect(pageState.performerTab).toBe("scenes");
   });
 
+  it("sorts the hot tab by the ranking and restores the previous sort", () => {
+    pageState.performerGroup = { performer: { stashId: "abc" }, items: [] };
+    pageState.performerEndpoint = null;
+    pageState.performerTab = null;
+    pageState.sortKey = "title";
+    pageState.sortDir = "asc";
+    switchPerfTab("hot");
+    expect(pageState.sortKey).toBe("hot");
+    expect(pageState.sortDir).toBe("desc");
+    switchPerfTab("scenes");
+    expect(pageState.sortKey).toBe("title");
+    expect(pageState.sortDir).toBe("asc");
+  });
+
   it("routes one studio to a page of its own", () => {
     // The earlier tab test left the document at a performer path; a real app
     // has <base href="/">, jsdom keeps the last replaceState.

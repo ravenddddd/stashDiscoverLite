@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format is based
 on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-13
+
+### Added
+
+- The performer page has a Hot tab, after Co-starred: the stored trending
+  ranking narrowed to the performer, in rank order. The tab's sort menu
+  offers that order ("Ranking"), and the page gives the previous sort back
+  when another tab is selected.
+
+### Changed
+
+- A performer card opens the entity tab its count came from: the subscription
+  list opens Recent, a co-starred card opens Co-starred, and the cached list
+  opens Cached.
+
 ## [1.0.1] - 2026-12-15
 
 ### Changed

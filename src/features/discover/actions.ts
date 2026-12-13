@@ -176,11 +176,44 @@ export function ensureViewData(view: string): void {
 function switchEntityTab(kind: EntityKind, tab: string): void {
   const route = ENTITY_ROUTES[kind];
   if (!route.tabs.includes(tab)) return;
-  if (pageState[route.tab] === tab) return;
+  const previous = pageState[route.tab];
+  if (previous === tab) return;
+  // The hot tab gives back the sort the page had before it; read it before
+  // the tab's own resets below.
+  const previousSort =
+    kind === "performer"
+      ? {
+          key: pageState.sortKey,
+          dir: pageState.sortDir,
+          seed: pageState.sortSeed,
+        }
+      : null;
   pageState[route.tab] = tab;
   // Another tab is another list: its pages and filters are not this one's.
   pageState.page = 1;
   dropPageFilters();
+  // The hot tab is a ranking: it opens on the ranking's own order and gives
+  // the sort the page had before it back when another tab takes over. The
+  // field can outlive the tab (a view switch clears it, but a stale one is
+  // harmless): the restore only reads it when the hot tab is being left.
+  if (kind === "performer" && previousSort) {
+    if (tab === "hot") {
+      pageState.hotReturnSort = previousSort;
+      pageState.sortKey = "hot";
+      pageState.sortDir = "desc";
+      pageState.sortSeed = 0;
+    } else if (previous === "hot") {
+      const back = pageState.hotReturnSort;
+      pageState.hotReturnSort = null;
+      if (back) {
+        pageState.sortKey = back.key;
+        pageState.sortDir = back.dir;
+        pageState.sortSeed = back.seed;
+      }
+    } else {
+      pageState.hotReturnSort = null;
+    }
+  }
   replaceAddress(pathForView(route.view));
   notifyPage();
 }
@@ -213,6 +246,7 @@ export function entityNotFound(kind: EntityKind): void {
   if (kind === "performer") pageState.performerGroup = null;
   pageState.view = "overview";
   pageState.page = 1;
+  pageState.hotReturnSort = null;
   dropPageFilters();
   replaceAddress(DISCOVER_PATH);
   ensureViewData("overview");
@@ -251,6 +285,7 @@ export function switchView(view: string): void {
     pageState.sortSeed = 0;
     pageState.search = "";
     pageState.performerSort = "";
+    pageState.hotReturnSort = null;
     pageState.performerSortDir = "asc";
   }
   // The toolbars' filters belong to the list they were pressed in. Carrying

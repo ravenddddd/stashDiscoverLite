@@ -906,6 +906,7 @@ function EntitySceneTabs(props: {
       extra={slots.extra}
       status={slots.status}
       // The tab's `?`: a reach that may not be the list's last row.
+      hot={which === "hot"}
       approximate={
         which === "discover" && page
           ? page.window?.whole !== true ||

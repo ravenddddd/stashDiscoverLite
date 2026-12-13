@@ -144,7 +144,7 @@ export function buildAddress(state: AddressState, view: string): string {
       withSearchParam(base, state.search),
       state.criteria
     );
-    if (sortAllowed(view, state.sortKey)) {
+    if (sortAllowed(view, state.sortKey, state.performerTab)) {
       base = withSortParams(
         base,
         { key: state.sortKey, dir: state.sortDir, seed: state.sortSeed },

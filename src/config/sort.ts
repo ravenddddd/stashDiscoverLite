@@ -49,7 +49,7 @@ export interface SortChoice {
 
 export const DATE_DESC: SortChoice = { key: "date", dir: "desc" };
 /** The ranking's own order — the source list `trending` reads. */
-const HOT_DESC: SortChoice = { key: "hot", dir: "desc" };
+export const HOT_DESC: SortChoice = { key: "hot", dir: "desc" };
 
 export function isSortKey(value: unknown): value is SortKey {
   return (SORT_KEYS as readonly unknown[]).includes(value);
@@ -70,9 +70,17 @@ export function defaultSortFor(view: string): SortChoice {
 }
 
 /** Whether a view offers this key (`hot` and `relevance` name one view each). */
-export function sortAllowed(view: string, key: SortKey): boolean {
+export function sortAllowed(
+  view: string,
+  key: SortKey,
+  tab?: string | null
+): boolean {
   if (key === "relevance") return view === "search";
-  return key !== "hot" || view === "trending";
+  // The ranking's own order: the trending view, and the performer page's hot
+  // tab (not the page's other tabs, which do not offer it).
+  if (key === "hot")
+    return view === "trending" || (view === "performerFilter" && tab === "hot");
+  return true;
 }
 
 /** A new shuffle seed (never 0, which a fresh choice leaves unset). */

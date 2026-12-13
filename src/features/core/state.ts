@@ -67,6 +67,8 @@ export interface PageState {
   performerEndpoint: string | null;
   /** The performer page's tab, as the address names it (`scenes`, `recent`). */
   performerTab: string | null;
+  /** The sort to give back when the hot tab is left; set on the way in. */
+  hotReturnSort: { key: SortKey; dir: SortDir; seed: number } | null;
   /** Studio-filter view: the studio the address names, and its source. */
   studioId: string | null;
   studioEndpoint: string | null;
@@ -117,6 +119,7 @@ export const pageState: PageState = {
   performerId: null,
   performerEndpoint: null,
   performerTab: null,
+  hotReturnSort: null,
   studioId: null,
   studioEndpoint: null,
   studioTab: null,

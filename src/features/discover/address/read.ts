@@ -91,8 +91,13 @@ export function parseAddress(pathname: string, search: string): Address {
   const view = viewFromPath(pathname, search);
   const endpoint = endpointFromSearch(search);
   const picked = sortFromSearch(search);
+  const tab = performerTabFromPath(pathname);
   const chosen =
-    picked && sortAllowed(view, picked.key) ? picked : defaultSortFor(view);
+    picked && sortAllowed(view, picked.key, tab)
+      ? picked
+      : view === "performerFilter" && tab === "hot"
+        ? defaultSortFor("trending")
+        : defaultSortFor(view);
   return {
     view,
     mode: (MODE_VIEWS as readonly string[]).includes(view)

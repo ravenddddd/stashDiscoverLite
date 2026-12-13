@@ -72,6 +72,14 @@ describe("parseAddress", () => {
     });
   });
 
+  it("opens the hot tab on the ranking's own order", () => {
+    const address = parseAddress(
+      "/plugins/stashDiscoverLite/performer/abc/hot",
+      "?endpoint=https%3A%2F%2Fbox.test%2Fgraphql"
+    );
+    expect(address.sort).toEqual({ key: "hot", dir: "desc", seed: 0 });
+  });
+
   it("reads the performers list's own mode, sort and seed", () => {
     const named = parseAddress(
       "/plugins/stashDiscoverLite/performers",

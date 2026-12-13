@@ -51,6 +51,8 @@ export function FilterScenes(props: {
   approximate?: boolean;
   /** The quiet note at the right: how many rows, when the head was read. */
   status?: unknown;
+  /** The ranking tab: the sort menu offers the ranking's own order. */
+  hot?: boolean;
 }): unknown {
   const [perPage, setPerPageState] = React.useState(() => pageSize());
   // One host adapter for the Discover page: the criteria live in `pageState`
@@ -109,6 +111,24 @@ export function FilterScenes(props: {
     repaint: () => pageActions().render(),
   });
 
+  const binding = pageListBinding({
+    // The ranking tab offers the same menu the trending view does; nothing
+    // else in the binding depends on the view.
+    view: props.hot ? "trending" : pageState.view,
+    perPage,
+    onPerPage: (size) => {
+      // The pager restarts at page 1; the next render reads it at the new
+      // size (the read is keyed by the page size).
+      setPageSize(size);
+      setPerPageState(size);
+      pageActions().setPage?.(1);
+    },
+    zoom: list.zoom,
+    onZoom: list.setZoom,
+    // The switch is a criterion either way; the discover tab reads it
+    // through the source, the cached tabs through the store.
+    quick,
+  });
   return (
     <>
       <SceneListView
@@ -122,22 +142,7 @@ export function FilterScenes(props: {
         onToggleSidebar={() => filterKit.setSidebarOpen(!filterKit.sidebarOpen)}
         toolbar={
           <ListToolbar
-            binding={pageListBinding({
-              view: pageState.view,
-              perPage,
-              onPerPage: (size) => {
-                // The pager restarts at page 1; the next render reads it at
-                // the new size (the read is keyed by the page size).
-                setPageSize(size);
-                setPerPageState(size);
-                pageActions().setPage?.(1);
-              },
-              zoom: list.zoom,
-              onZoom: list.setZoom,
-              // The switch is a criterion either way; the discover tab reads
-              // it through the source, the cached tabs through the store.
-              quick,
-            })}
+            binding={binding}
             slots={{
               filterButton: filterKit.button,
               sourceSwitch: props.sourceSwitch,
