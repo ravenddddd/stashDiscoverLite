@@ -40,8 +40,13 @@ def _regexp(pattern, value):
 def connect(path):
     """Open a connection configured for the plugin's concurrent processes.
 
-    `synchronous=FULL` is deliberate: losing the last ignore click to a power
-    cut would defeat the point of moving it off the browser.
+    `synchronous=NORMAL` is WAL's own setting: a commit survives this plugin's
+    process dying, while the commits since the last checkpoint may be lost if
+    the host itself dies. `FULL` fsyncs every commit, and the store writes
+    several commits per source page; measured on the NAS, one such fsync costs
+    more than the page's own statements. The reader accepted the host-crash
+    window: a decision is the only row that cannot be re-read from the source.
+    `OFF` stays unset, so a process crash cannot corrupt the file.
 
     `uri=True` is for the read-only ATTACH of Stash's own database (see
     `ops/owned.py`): `file:...?mode=ro` is only treated as a URI when the
@@ -55,6 +60,6 @@ def connect(path):
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=30000")
     conn.execute("PRAGMA foreign_keys=ON")
-    conn.execute("PRAGMA synchronous=FULL")
+    conn.execute("PRAGMA synchronous=NORMAL")
     conn.create_function("regexp", 2, _regexp, deterministic=True)
     return conn
