@@ -249,7 +249,8 @@ describe("renderPerformers", () => {
     const card = content.querySelector(".performer-card") as HTMLElement;
     (card.querySelector("a") as HTMLElement).click();
     expect(openPerfModal).toHaveBeenCalledWith(
-      expect.objectContaining({ stashId: "co1" })
+      expect.objectContaining({ stashId: "co1" }),
+      "costars"
     );
   });
 

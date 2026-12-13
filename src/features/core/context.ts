@@ -50,9 +50,15 @@ export interface PageActions {
    */
   refreshDataset?(key: string): void;
   /** Open the performer-filter view for a group of new releases. */
-  openPerformerFilter(group: unknown, tab?: "recent" | "scenes" | null): void;
+  openPerformerFilter(
+    group: unknown,
+    tab?: "recent" | "scenes" | "costars" | "hot" | null
+  ): void;
   /** Open the performer page (the filter view) for a co-star or trending card. */
-  openPerformer(payload: PerformerTarget): void;
+  openPerformer(
+    payload: PerformerTarget,
+    tab?: "recent" | "scenes" | "costars" | "hot" | null
+  ): void;
   /** Switch the performer page's tab, naming it in the address. */
   switchPerfTab?(tab: string): void;
   /** Switch the studio page's tab, naming it in the address. */

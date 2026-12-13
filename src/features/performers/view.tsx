@@ -155,6 +155,17 @@ function PerformerToolbar(props: {
   );
 }
 
+/** The entity-page tab a mode's cards open (the hot tab lands with its read). */
+const MODE_TAB: Record<
+  PerformerSource,
+  "recent" | "costars" | "scenes" | null
+> = {
+  local: "recent",
+  co: "costars",
+  hot: null,
+  cached: "scenes",
+};
+
 /** The card for one performer row, in the mode's own words. */
 function cardFor(
   mode: PerformerSource,
@@ -163,7 +174,8 @@ function cardFor(
 ): PerformerCardOptions {
   noteImage(row.image, row.imageLocal);
   const image = row.libraryImage || row.image || undefined;
-  const href = appUrl(discoverPerformerPath(row.id, endpoint, "recent"));
+  const tab = MODE_TAB[mode];
+  const href = appUrl(discoverPerformerPath(row.id, endpoint, tab));
   const base: PerformerCardOptions = {
     name: row.name,
     image,
@@ -216,13 +228,16 @@ function cardFor(
       badge: t("sdl.performers.card.ribbon.coStar"),
       badgeTone: "co",
       onOpen: () => {
-        pageActions().openPerformer({
-          endpoint,
-          stashId: row.id,
-          name: row.name,
-          image,
-          items: [],
-        });
+        pageActions().openPerformer(
+          {
+            endpoint,
+            stashId: row.id,
+            name: row.name,
+            image,
+            items: [],
+          },
+          tab
+        );
       },
     };
   }
@@ -237,18 +252,21 @@ function cardFor(
         n: row.sceneCount,
       }),
       onOpen: () => {
-        pageActions().openPerformer({
-          endpoint,
-          stashId: row.id,
-          name: row.name,
-          image,
-        });
+        pageActions().openPerformer(
+          {
+            endpoint,
+            stashId: row.id,
+            name: row.name,
+            image,
+          },
+          tab
+        );
       },
     };
   }
   return {
     ...base,
-    sceneCountUrl: discoverPerformerPath(row.id, endpoint, "recent"),
+    sceneCountUrl: discoverPerformerPath(row.id, endpoint, tab),
     sceneCountTitle: t("sdl.performers.card.popover.cachedScenes", {
       n: row.sceneCount,
     }),

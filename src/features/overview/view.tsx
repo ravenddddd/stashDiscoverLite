@@ -334,7 +334,7 @@ function CoStarPerformers(): unknown {
       ...performerCardBase(
         row,
         data.source.endpoint,
-        appUrl(discoverPerformerPath(row.id, data.source.endpoint))
+        appUrl(discoverPerformerPath(row.id, data.source.endpoint, "costars"))
       ),
       partners: row.coWith.map((entry) => ({
         name: entry.name,
@@ -348,13 +348,16 @@ function CoStarPerformers(): unknown {
         n: row.sceneCount,
       }),
       onOpen: () => {
-        pageActions().openPerformer({
-          endpoint: data.source.endpoint,
-          stashId: row.id,
-          name: row.name,
-          image: (row.libraryImage || row.image) ?? undefined,
-          items: [],
-        });
+        pageActions().openPerformer(
+          {
+            endpoint: data.source.endpoint,
+            stashId: row.id,
+            name: row.name,
+            image: (row.libraryImage || row.image) ?? undefined,
+            items: [],
+          },
+          "costars"
+        );
       },
     }));
   }, [data]);

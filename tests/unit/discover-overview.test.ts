@@ -201,7 +201,8 @@ describe("co-stars", () => {
     ) as HTMLElement;
     link.click();
     expect(openPerformer).toHaveBeenCalledWith(
-      expect.objectContaining({ image: "/performer/7/image?t=5" })
+      expect.objectContaining({ image: "/performer/7/image?t=5" }),
+      "costars"
     );
   });
 });

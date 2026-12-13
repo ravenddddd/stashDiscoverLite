@@ -442,7 +442,7 @@ function useEntityDiscover(
 }
 
 /** The tabs an entity page can show. */
-export type EntityTab = "recent" | "scenes" | "discover" | "costars";
+export type EntityTab = "recent" | "scenes" | "discover" | "costars" | "hot";
 
 /**
  * The tab the address names, or the works tab.
@@ -759,7 +759,7 @@ export function entitySourceSwitch(
  */
 export function EntityWorksTabs(props: {
   id: string;
-  activeTab: "recent" | "scenes" | "discover" | "costars";
+  activeTab: EntityTab;
   onSelect(tab: string | null): void;
   recentLabel: string;
   works: EntityWorksRead;
@@ -773,10 +773,7 @@ export function EntityWorksTabs(props: {
   coStars?: EntityWorksRead;
   sourceSwitch: unknown;
 }): unknown {
-  const pageTo = (
-    which: "recent" | "scenes" | "discover" | "costars",
-    next: number
-  ): Promise<void> => {
+  const pageTo = (which: EntityTab, next: number): Promise<void> => {
     const read =
       which === "recent"
         ? props.recent
@@ -824,7 +821,7 @@ export function EntityWorksTabs(props: {
 function EntitySceneTabs(props: {
   /** Stash's `Tabs` wants a unique id per page. */
   id: string;
-  activeTab: "recent" | "scenes" | "discover" | "costars";
+  activeTab: EntityTab;
   onSelect(tab: string | null): void;
   /** The recent tab's label, e.g. `dp.studio.recent`. */
   recentLabel: string;

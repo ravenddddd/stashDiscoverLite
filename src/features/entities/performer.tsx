@@ -28,6 +28,7 @@ import { ImportEntityButton } from "./import-entity";
 import {
   DiscoverExtra,
   DiscoverStatus,
+  type EntityTab,
   entityTabOf,
   EntityWorksTabs,
   entitySourceSwitch,
@@ -68,13 +69,17 @@ interface PerformerGroup {
 }
 
 /** Open one performer's page (the filter view) from a card. */
-export function openPerformer(payload: PerformerTarget): void {
+export function openPerformer(
+  payload: PerformerTarget,
+  tab?: EntityTab | null
+): void {
   // A card from another source still opens its own source's page.
   pageState.performerEndpoint = payload.endpoint
     ? String(payload.endpoint)
     : null;
-  // Co-star and trending cards say nothing about new releases: the page
-  // opens on the full list and the reader can pick the recent tab.
+  // The card names the tab it counted: a co-star card opens the co-starred
+  // tab, a cached one the store, a trending one the ranking. Without a tab
+  // the page opens on the whole list.
   openPerformerFilterGroup(
     {
       performer: {
@@ -90,14 +95,14 @@ export function openPerformer(payload: PerformerTarget): void {
       items: payload.items || [],
       newest: "",
     },
-    null
+    tab ?? null
   );
 }
 
 /** Opens the performer filter view, remembering where the reader came from. */
 export function openPerformerFilter(
   group: unknown,
-  tab?: "recent" | "scenes" | null
+  tab?: EntityTab | null
 ): void {
   // A card that counted new releases lands on those: the recent tab. A card
   // whose group carries no scenes (the overview's backend rows) names it.
