@@ -429,9 +429,13 @@ def reset(conn):
 def ensure_schema(conn):
     """Bring the database to SCHEMA_VERSION and return the version.
 
-    The check-and-build runs under one `BEGIN IMMEDIATE`: several plugin
-    processes (an operation, a task, the heartbeat) start at once, and without
-    the write lock one of them can drop the tables another just created.
+    A file already at the current version with every table present is answered
+    by a lock-free read. Every store op opens through this check, and taking
+    the database's single write lock just to look puts a reader behind any
+    catalog write for that write's whole duration. Only a file that is
+    missing tables or carrying another version takes `BEGIN IMMEDIATE`; the
+    check is repeated under that lock, so two processes racing a fresh file
+    build it once.
 
     `SCHEMA_VERSION` is the public baseline and `_SCHEMA` is the whole schema,
     so a fresh file — or one carrying any other version — is built from it.
@@ -439,6 +443,9 @@ def ensure_schema(conn):
     baseline by stamping `user_version = 1`, which is what lets it keep the
     reader's decisions and catalog rows.
     """
+    version = conn.execute("PRAGMA user_version").fetchone()[0] or 0
+    if version == SCHEMA_VERSION and _complete(conn):
+        return version
     conn.execute("BEGIN IMMEDIATE")
     try:
         version = conn.execute("PRAGMA user_version").fetchone()[0] or 0
