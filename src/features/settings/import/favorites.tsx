@@ -39,6 +39,7 @@ import {
   writeState,
 } from "@/features/entity/state/api";
 import { refreshEntityStates } from "@/features/entity/state/store";
+import { Setting } from "../fields/setting-section";
 
 /** One favourite, as Stash answers for the list. */
 export interface FavoriteRow {
@@ -424,28 +425,21 @@ export function ImportFavoritesSection(props: {
 }): unknown {
   const [open, setOpen] = React.useState(false);
   return (
-    <div className="setting sdl-setting-block">
-      <div>
-        <h3>{t("sdl.settings.plugin.favorites")}</h3>
-        <div className="sub-heading">
-          {t("sdl.settings.plugin.favorites.hint")}
-        </div>
-      </div>
-      <div>
-        <Button
-          variant="secondary"
-          className="sdl-favorites-open"
-          onClick={() => setOpen(true)}
-        >
+    <>
+      <Setting
+        heading={t("sdl.settings.plugin.favorites")}
+        sub={t("sdl.settings.plugin.favorites.hint")}
+      >
+        <Button variant="secondary" onClick={() => setOpen(true)}>
           <Icon icon={faRss} /> {tn("actions.import")}
         </Button>
-      </div>
+      </Setting>
       {open ? (
         <ImportFavoritesDialog
           onClose={() => setOpen(false)}
           onDone={props.onDone}
         />
       ) : null}
-    </div>
+    </>
   );
 }

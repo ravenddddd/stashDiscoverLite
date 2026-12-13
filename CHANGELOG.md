@@ -147,6 +147,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   least half the row's width, a wider control wraps onto its own line, the
   shot-loading select sizes to its widest option, and the connection-test
   caret is drawn at full contrast.
+- The favourites import button keeps its place inside the card, centred like
+  the other settings buttons; it was pushed past the card's edge once the
+  row grew narrow.
 
 ## [1.0.0] - 2026-12-13
 

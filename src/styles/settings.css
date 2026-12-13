@@ -85,8 +85,10 @@
   text-align: left;
 }
 
+/* Content-sized, not `min-width: 0`: a control cell that may shrink below
+   its buttons lets them run past the card's edge instead. */
 .setting-section .setting.sdl-setting-block > div:last-child {
-  min-width: 0;
+  flex: 0 0 auto;
   text-align: right;
 }
 
