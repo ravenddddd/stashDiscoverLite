@@ -480,7 +480,8 @@ export interface EntityPageReads {
  * them ask the same questions of the same entity, so no page can forget the
  * `since`, the id union or the discover tab's target. The co-star read is
  * built on every page because hooks are unconditional; `enabled` keeps it
- * idle where the kind has no such tab.
+ * idle where the kind has no such tab. The hot read also waits for its tab:
+ * it can walk the source, unlike the stored reads every tab prefetches.
  */
 export function useEntityPageReads(input: {
   kind: EntityKind;
@@ -529,7 +530,9 @@ export function useEntityPageReads(input: {
     ...base,
     active: input.tab === "hot",
     trended: true,
-    enabled: input.hot === true,
+    // The ranking read walks the source when the store's copy is stale; it
+    // waits until its tab is shown, or a page nobody opened asks for it.
+    enabled: input.hot === true && input.tab === "hot",
   });
   return {
     works,
