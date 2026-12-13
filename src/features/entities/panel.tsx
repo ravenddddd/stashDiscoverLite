@@ -815,6 +815,9 @@ export function EntityWorksTabs(props: {
       discoverStatus={props.discoverStatus}
       coStars={props.coStars?.page}
       hot={props.hot?.page}
+      hasDiscover={props.discover !== undefined}
+      hasCoStars={props.coStars !== undefined}
+      hasHot={props.hot !== undefined}
       recentLoading={props.recent.loading}
       worksLoading={props.works.loading}
       discoverLoading={props.discover?.loading}
@@ -851,6 +854,14 @@ function EntitySceneTabs(props: {
   discover?: EntityWorksPage | null;
   discoverExtra?: unknown;
   discoverStatus?: unknown;
+  /**
+   * Whether the page wired each optional read. The tab exists because the
+   * read does, not because a page arrived: a failed read leaves the tab (and
+   * its error) on screen instead of taking the tab away.
+   */
+  hasDiscover?: boolean;
+  hasCoStars?: boolean;
+  hasHot?: boolean;
   recentLoading?: boolean;
   worksLoading?: boolean;
   discoverLoading?: boolean;
@@ -934,27 +945,27 @@ function EntitySceneTabs(props: {
           props.recentLoading === true
         )}
       </Tab>
-      {props.coStars !== undefined ? (
+      {props.hasCoStars ? (
         <Tab
           eventKey="costars"
-          title={tabTitle(t("sdl.entities.tab.costars"), props.coStars)}
+          title={tabTitle(t("sdl.entities.tab.costars"), props.coStars ?? null)}
         >
           {list(
             "costars",
-            props.coStars,
+            props.coStars ?? null,
             props.coStarsError ?? null,
             props.coStarsLoading === true
           )}
         </Tab>
       ) : null}
-      {props.hot !== undefined ? (
+      {props.hasHot ? (
         <Tab
           eventKey="hot"
-          title={tabTitle(t("sdl.entities.tab.hot"), props.hot)}
+          title={tabTitle(t("sdl.entities.tab.hot"), props.hot ?? null)}
         >
           {list(
             "hot",
-            props.hot,
+            props.hot ?? null,
             props.hotError ?? null,
             props.hotLoading === true
           )}
@@ -971,7 +982,7 @@ function EntitySceneTabs(props: {
           props.worksLoading === true
         )}
       </Tab>
-      {props.discover !== undefined ? (
+      {props.hasDiscover ? (
         <Tab
           eventKey="discover"
           title={tabTitle(
@@ -979,12 +990,12 @@ function EntitySceneTabs(props: {
               <Icon className="mr-1" icon={faSatelliteDish} />
               {t("sdl.general.discover")}
             </>,
-            props.discover
+            props.discover ?? null
           )}
         >
           {list(
             "discover",
-            props.discover,
+            props.discover ?? null,
             props.discoverError ?? null,
             props.discoverLoading === true,
             { status: props.discoverStatus, extra: props.discoverExtra }
