@@ -150,6 +150,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The favourites import button keeps its place inside the card, centred like
   the other settings buttons; it was pushed past the card's edge once the
   row grew narrow.
+- The source list's Re-check and Add buttons are vertically centred when the
+  hint wraps, instead of sitting at the row's top.
 
 ## [1.0.0] - 2026-12-13
 

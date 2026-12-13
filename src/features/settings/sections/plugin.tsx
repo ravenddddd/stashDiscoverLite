@@ -239,14 +239,11 @@ export function PluginSettingsSection(): unknown {
           switches together decide what every read uses. The add button opens
           Stash's own metadata-providers tab; the stash-box section carries
           `id="stash-boxes"`, which the browser's fragment scrolling honours. */}
-        <div className="setting sdl-setting-block">
-          <div>
-            <h3>{t("sdl.settings.general.source")}</h3>
-            <div className="sub-heading">
-              {t("sdl.settings.plugin.source.hint")}
-            </div>
-          </div>
-          <div className="sdl-source-actions">
+        <Setting
+          heading={t("sdl.settings.general.source")}
+          sub={t("sdl.settings.plugin.source.hint")}
+        >
+          <span className="sdl-dp-setting-controls">
             <Button
               variant="secondary"
               className="sdl-source-refresh"
@@ -269,8 +266,8 @@ export function PluginSettingsSection(): unknown {
             >
               <FormattedMessage id="actions.add" />
             </RouterLink>
-          </div>
-        </div>
+          </span>
+        </Setting>
         {boxesReady ? (
           <SourceOrderList
             boxes={

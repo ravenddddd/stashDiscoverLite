@@ -32,7 +32,7 @@ import {
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
-import { SettingSection } from "../fields/setting-section";
+import { Setting, SettingSection } from "../fields/setting-section";
 import {
   Bars,
   countText,
@@ -379,15 +379,9 @@ export function RequestStatsSection(): unknown {
         </Metrics>
       </div>
 
-      <div className="setting">
-        <div>
-          <h3>{barsHeading}</h3>
-          <div className="sub-heading">{rateHeading}</div>
-        </div>
-        <div>
-          <Bars counts={counts} labels={barLabels} from={from} to={to} />
-        </div>
-      </div>
+      <Setting heading={barsHeading} sub={rateHeading}>
+        <Bars counts={counts} labels={barLabels} from={from} to={to} />
+      </Setting>
 
       <div
         className="setting sdl-stats-details"

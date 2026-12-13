@@ -237,16 +237,13 @@ export function ImageCacheBody(props: {
         </Metrics>
       </div>
 
-      <div className="setting">
-        <div>
-          <h3>{t("sdl.settings.cache.usage")}</h3>
-          <div className="sub-heading">
-            {t("sdl.settings.cache.usage.used", {
-              used: sizeText(stats.bytes),
-              limit: sizeText(stats.budget_bytes),
-            })}
-          </div>
-        </div>
+      <Setting
+        heading={t("sdl.settings.cache.usage")}
+        sub={t("sdl.settings.cache.usage.used", {
+          used: sizeText(stats.bytes),
+          limit: sizeText(stats.budget_bytes),
+        })}
+      >
         <div className="sdl-cache-usage">
           <ProgressBar now={percent} />
           <div className="sdl-cache-remaining text-muted">
@@ -256,7 +253,7 @@ export function ImageCacheBody(props: {
             })}
           </div>
         </div>
-      </div>
+      </Setting>
 
       {budgetRow}
 

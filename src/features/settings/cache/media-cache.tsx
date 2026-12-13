@@ -199,16 +199,13 @@ export function MediaCachePool(props: {
         </Metrics>
       </div>
 
-      <div className="setting">
-        <div>
-          <h3>{t("sdl.settings.cache.usage")}</h3>
-          <div className="sub-heading">
-            {t("sdl.settings.cache.usage.used", {
-              used: sizeText(data.bytes),
-              limit: sizeText(data.budget_bytes),
-            })}
-          </div>
-        </div>
+      <Setting
+        heading={t("sdl.settings.cache.usage")}
+        sub={t("sdl.settings.cache.usage.used", {
+          used: sizeText(data.bytes),
+          limit: sizeText(data.budget_bytes),
+        })}
+      >
         <div className="sdl-cache-usage">
           <ProgressBar now={percent} />
           <div className="sdl-cache-remaining text-muted">
@@ -218,7 +215,7 @@ export function MediaCachePool(props: {
             })}
           </div>
         </div>
-      </div>
+      </Setting>
 
       {budgetRow}
 
