@@ -60,6 +60,10 @@ def connect(path):
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=30000")
     conn.execute("PRAGMA foreign_keys=ON")
+    # The database is hundreds of megabytes; SQLite's 2 MB default cache
+    # thrashes on the random pages a page write touches (each scene's row, its
+    # link rows and their indexes). 64 MB keeps that working set in memory.
+    conn.execute("PRAGMA cache_size=-65536")
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.create_function("regexp", 2, _regexp, deterministic=True)
     return conn

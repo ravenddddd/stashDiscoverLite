@@ -3,14 +3,15 @@
 One row per (source, box scene): the card fields, the performer and tag links
 the filters read, and the studio row. A page is written scene by scene, each
 inside its own savepoint, so a malformed row is dropped without losing the
-rest.
+rest. Link rows are written as a diff against the page's existing links: a
+re-read that changes nothing touches neither link table.
 """
 
 import json
 
 from ...services import scrapers
-from .. import db, fields, profiles
-from .constants import MAX_URLS
+from .. import criteria, db, fields, profiles
+from .constants import BATCH, MAX_URLS
 
 DETAIL_CLIP_CHARS = 4000
 
@@ -24,6 +25,18 @@ MAX_IMAGES = 1
 
 
 MAX_TAGS = 40
+
+
+def _changed(stored, merged):
+    """Whether the row a merge would write differs from what is stored."""
+    return stored is None or any(
+        stored[key] != value for key, value in merged.items()
+    )
+
+
+def _link_table(kind):
+    """The `(table, column)` one link kind is stored in, or None."""
+    return criteria.LINK_FIELDS.get("{}s".format(kind))
 
 
 def _upsert_box_performer(conn, endpoint, performer, now):
@@ -44,6 +57,48 @@ def _upsert_box_performer(conn, endpoint, performer, now):
     extra = profiles.extras_of(performer) if seen else {}
     profile_json = json.dumps(extra, ensure_ascii=False) if extra else ""
     profile_at = now if seen else 0
+    # An unchanged profile is not rewritten: the merge below would leave every
+    # value where it was and only dirty the row. The cache clock still has to
+    # move on, or a quiet catalog would push the performer page back to the
+    # source once the profile's week runs out.
+    stored = conn.execute(
+        "SELECT name, image, gender, birth_date, country, aliases_json,"
+        " profile_json, profile_at FROM box_performers"
+        " WHERE endpoint=? AND box_performer_id=?",
+        (endpoint, performer_id),
+    ).fetchone()
+    if stored is not None:
+        merged = {
+            "name": name or stored["name"],
+            "image": image or stored["image"],
+            "gender": gender or stored["gender"],
+            "birth_date": birth_date or stored["birth_date"],
+            "country": country or stored["country"],
+            "aliases_json": (
+                aliases_json
+                if aliases_json != "[]"
+                else stored["aliases_json"]
+            ),
+            "profile_json": profile_json if seen else stored["profile_json"],
+        }
+        if not _changed(stored, merged):
+            if seen and now - int(stored["profile_at"] or 0) >= profiles.TTL_MS:
+                conn.execute(
+                    "UPDATE box_performers SET profile_at=?, updated_at=?"
+                    " WHERE endpoint=? AND box_performer_id=?",
+                    (now, now, endpoint, performer_id),
+                )
+            elif not int(stored["profile_at"] or 0):
+                # Backfill warms the never-profiled rows in `updated_at`
+                # order. Those rows are the only ones whose clock has to keep
+                # moving; a profiled row is not a backfill candidate, so its
+                # unchanged fast path stays a no-op.
+                conn.execute(
+                    "UPDATE box_performers SET updated_at=?"
+                    " WHERE endpoint=? AND box_performer_id=?",
+                    (now, endpoint, performer_id),
+                )
+            return
     conn.execute(
         "INSERT INTO box_performers"
         "(endpoint, box_performer_id, name, image, gender, birth_date,"
@@ -86,7 +141,7 @@ def _upsert_box_performer(conn, endpoint, performer, now):
 
 
 def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
-                  performer_seen=None):
+                  performer_seen=None, *, old_performers, old_tags):
     if not isinstance(scene, dict):
         raise ValueError("scene must be an object")
     scene_id = fields.id_text(scene.get("id"), "scene id")
@@ -108,74 +163,113 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
     performers = performers if isinstance(performers, list) else []
 
     row = conn.execute(
-        "SELECT box_scene_id FROM scenes WHERE endpoint=? AND box_scene_id=?",
+        "SELECT stash_key, code, title, release_date, duration, studio_id,"
+        " studio_name, details, production_date, director, images_json,"
+        " urls_json, tags_json, cover_url, updated_at, shots_status"
+        " FROM scenes WHERE endpoint=? AND box_scene_id=?",
         (endpoint, scene_id),
     ).fetchone()
     existed = row is not None
 
-    conn.execute(
-        "INSERT INTO scenes"
-        "(endpoint, box_scene_id, code, stash_key, title, release_date,"
-        " duration, studio_id, studio_name, details, production_date,"
-        " director, images_json, urls_json, tags_json, cover_url, updated_at)"
-        " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        " ON CONFLICT(endpoint, box_scene_id) DO UPDATE SET"
-        " code=excluded.code, stash_key=excluded.stash_key,"
-        " title=excluded.title, release_date=excluded.release_date,"
-        " duration=excluded.duration,"
-        " studio_id=excluded.studio_id, studio_name=excluded.studio_name,"
-        " details=excluded.details,"
-        " production_date=excluded.production_date,"
-        " director=excluded.director,"
-        " images_json=excluded.images_json,"
-        " urls_json=excluded.urls_json, tags_json=excluded.tags_json,"
-        " cover_url=excluded.cover_url,"
-        " updated_at=CASE WHEN excluded.updated_at != ''"
-        " THEN excluded.updated_at ELSE scenes.updated_at END",
-        (
-            endpoint,
-            scene_id,
-            code,
-            fields.stash_key(endpoint, scene_id),
-            fields.optional_text(scene.get("title"), 500),
-            fields.optional_text(scene.get("release_date"), 20),
-            int(duration),
-            studio_id,
-            studio_name,
-            details,
-            production_date,
-            director,
-            json.dumps(images, ensure_ascii=False),
-            json.dumps(urls, ensure_ascii=False),
-            json.dumps(tags, ensure_ascii=False),
-            images[0] if images else "",
-            fields.optional_text(scene.get("updated"), 40),
-        ),
-    )
-
-    # No shots rule matches means no gallery, ever: record that on the row so
-    # the UI knows before asking. A scene that gains a matching link goes back
-    # to "unknown".
-    has_source = scrapers.has_shots_source(plugin_dir or "", urls)
-    if has_source:
+    title = fields.optional_text(scene.get("title"), 500)
+    release_date = fields.optional_text(scene.get("release_date"), 20)
+    updated_at = fields.optional_text(scene.get("updated"), 40)
+    stash_key = fields.stash_key(endpoint, scene_id)
+    images_json = json.dumps(images, ensure_ascii=False)
+    urls_json = json.dumps(urls, ensure_ascii=False)
+    tags_json = json.dumps(tags, ensure_ascii=False)
+    cover_url = images[0] if images else ""
+    # A row whose values did not move is not rewritten: the UPDATE would
+    # dirty the same pages and grow the WAL for nothing, and a re-scan of an
+    # unchanged page has no reason to touch the file at all.
+    incoming = {
+        "stash_key": stash_key,
+        "code": code,
+        "title": title,
+        "release_date": release_date,
+        "duration": int(duration),
+        "studio_id": studio_id,
+        "studio_name": studio_name,
+        "details": details,
+        "production_date": production_date,
+        "director": director,
+        "images_json": images_json,
+        "urls_json": urls_json,
+        "tags_json": tags_json,
+        "cover_url": cover_url,
+        "updated_at": updated_at
+        or (row["updated_at"] if row is not None else ""),
+    }
+    if _changed(row, incoming):
         conn.execute(
-            "UPDATE scenes SET shots_status = ''"
-            " WHERE endpoint = ? AND box_scene_id = ?"
-            " AND shots_status = 'nosource'",
-            (endpoint, scene_id),
-        )
-    else:
-        conn.execute(
-            "UPDATE scenes SET shots_status = 'nosource'"
-            " WHERE endpoint = ? AND box_scene_id = ?"
-            " AND shots_status = ''",
-            (endpoint, scene_id),
+            "INSERT INTO scenes"
+            "(endpoint, box_scene_id, code, stash_key, title, release_date,"
+            " duration, studio_id, studio_name, details, production_date,"
+            " director, images_json, urls_json, tags_json, cover_url,"
+            " updated_at)"
+            " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(endpoint, box_scene_id) DO UPDATE SET"
+            " code=excluded.code, stash_key=excluded.stash_key,"
+            " title=excluded.title, release_date=excluded.release_date,"
+            " duration=excluded.duration,"
+            " studio_id=excluded.studio_id, studio_name=excluded.studio_name,"
+            " details=excluded.details,"
+            " production_date=excluded.production_date,"
+            " director=excluded.director,"
+            " images_json=excluded.images_json,"
+            " urls_json=excluded.urls_json, tags_json=excluded.tags_json,"
+            " cover_url=excluded.cover_url,"
+            " updated_at=CASE WHEN excluded.updated_at != ''"
+            " THEN excluded.updated_at ELSE scenes.updated_at END",
+            (
+                endpoint,
+                scene_id,
+                code,
+                stash_key,
+                title,
+                release_date,
+                int(duration),
+                studio_id,
+                studio_name,
+                details,
+                production_date,
+                director,
+                images_json,
+                urls_json,
+                tags_json,
+                cover_url,
+                updated_at,
+            ),
         )
 
-    conn.execute(
-        "DELETE FROM scene_performers WHERE endpoint=? AND box_scene_id=?",
-        (endpoint, scene_id),
-    )
+    # Only two transitions matter: a rule that now matches clears
+    # 'nosource', and a row with no verdict yet gets 'nosource'. A row
+    # already marked 'ok' or 'none' needs neither the rule walk nor the
+    # UPDATE, so an unchanged page skips both.
+    status = row["shots_status"] if row is not None else ""
+    if status in ("", "nosource"):
+        has_source = scrapers.has_shots_source(plugin_dir or "", urls)
+        if has_source:
+            conn.execute(
+                "UPDATE scenes SET shots_status = ''"
+                " WHERE endpoint = ? AND box_scene_id = ?"
+                " AND shots_status = 'nosource'",
+                (endpoint, scene_id),
+            )
+        else:
+            conn.execute(
+                "UPDATE scenes SET shots_status = 'nosource'"
+                " WHERE endpoint = ? AND box_scene_id = ?"
+                " AND shots_status = ''",
+                (endpoint, scene_id),
+            )
+
+    # The links are rebuilt like the source's: a performer it dropped must
+    # stop answering the filter, and one it added must answer it. Only the
+    # difference is written; a re-read with the same cast would otherwise
+    # delete and re-insert every link row (and its indexes) on every crawl.
+    wanted_performers = []
+    performers_by_id = {}
     for performer in performers:
         if not isinstance(performer, dict):
             continue
@@ -183,49 +277,68 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
             performer_id = fields.id_text(performer.get("id"), "performer id")
         except ValueError:
             continue
-        conn.execute(
-            "INSERT OR IGNORE INTO scene_performers"
-            "(endpoint, box_scene_id, box_performer_id) VALUES(?, ?, ?)",
-            (endpoint, scene_id, performer_id),
-        )
+        if performer_id in performers_by_id:
+            continue
+        performers_by_id[performer_id] = performer
+        wanted_performers.append(performer_id)
+    _diff_links(
+        conn, "performer", endpoint, scene_id, wanted_performers,
+        old_performers,
+    )
+    for performer_id in wanted_performers:
         # The same performer rides on many scenes in one page with the same
         # profile. Writing the wide profile row once per page is enough; the
         # link above is what differs per scene.
         if performer_seen is None or performer_id not in performer_seen:
-            _upsert_box_performer(conn, endpoint, performer, now)
+            _upsert_box_performer(
+                conn, endpoint, performers_by_id[performer_id], now
+            )
             if performer_seen is not None:
                 performer_seen.add(performer_id)
 
     # Tags keep their JSON on the row (the card shows them) and an indexed
-    # link here, so a subscribed tag can be read like a performer. The links
-    # are rebuilt like the performers': a tag the source has dropped must stop
-    # answering the tag filter, the tag counts and the tag pages.
-    conn.execute(
-        "DELETE FROM scene_tags WHERE endpoint=? AND box_scene_id=?",
-        (endpoint, scene_id),
-    )
+    # link here, so a subscribed tag can be read like a performer. They are
+    # diffed for the same reason as the performers'.
+    wanted_tags = []
+    seen_tags = set()
     for tag in tags:
         tag_id = str(tag.get("id") or "").strip()
-        if not tag_id:
-            continue
-        conn.execute(
-            "INSERT OR IGNORE INTO scene_tags"
-            "(endpoint, box_scene_id, box_tag_id) VALUES(?, ?, ?)",
-            (endpoint, scene_id, tag_id),
-        )
+        if tag_id and tag_id not in seen_tags:
+            seen_tags.add(tag_id)
+            wanted_tags.append(tag_id)
+    _diff_links(conn, "tag", endpoint, scene_id, wanted_tags, old_tags)
 
     if studio_id:
-        conn.execute(
-            "INSERT INTO box_studios(endpoint, box_studio_id, name, image)"
-            " VALUES(?, ?, ?, ?)"
-            " ON CONFLICT(endpoint, box_studio_id) DO UPDATE SET"
-            " name=CASE WHEN excluded.name!='' THEN excluded.name"
-            "      ELSE box_studios.name END,"
-            " image=CASE WHEN excluded.image!='' THEN excluded.image"
-            "      ELSE box_studios.image END",
-            (endpoint, studio_id, studio_name, studio_image),
-        )
+        stored_studio = conn.execute(
+            "SELECT name, image FROM box_studios"
+            " WHERE endpoint=? AND box_studio_id=?",
+            (endpoint, studio_id),
+        ).fetchone()
+        merged = {
+            "name": studio_name
+            or (stored_studio["name"] if stored_studio else ""),
+            "image": studio_image
+            or (stored_studio["image"] if stored_studio else ""),
+        }
+        if _changed(stored_studio, merged):
+            conn.execute(
+                "INSERT INTO box_studios(endpoint, box_studio_id, name, image)"
+                " VALUES(?, ?, ?, ?)"
+                " ON CONFLICT(endpoint, box_studio_id) DO UPDATE SET"
+                " name=CASE WHEN excluded.name!='' THEN excluded.name"
+                "      ELSE box_studios.name END,"
+                " image=CASE WHEN excluded.image!='' THEN excluded.image"
+                "      ELSE box_studios.image END",
+                (endpoint, studio_id, studio_name, studio_image),
+            )
 
+    # Only a row that wrote every part updates the page's baseline; a
+    # duplicate scene row later in the page diffs against what this row wrote,
+    # while a row that failed stays diffed against the page's first read.
+    old_performers.clear()
+    old_performers.update(wanted_performers)
+    old_tags.clear()
+    old_tags.update(wanted_tags)
     return existed
 
 
@@ -240,13 +353,13 @@ def prune_links(conn, endpoint, kind, target_ids, keep_ids):
     Studios have no link table: the relationship is `scenes.studio_id`, which
     the walk's upsert already replaced, so there is nothing to prune.
     """
-    table = {"performer": "scene_performers", "tag": "scene_tags"}.get(kind)
-    column = {"performer": "box_performer_id", "tag": "box_tag_id"}.get(kind)
+    pair = _link_table(kind)
     ids = sorted({
         str(item).strip() for item in target_ids or [] if str(item).strip()
     })
-    if table is None or column is None or not ids:
+    if pair is None or not ids:
         return 0
+    table, column = pair
     keep = [str(item).strip() for item in keep_ids or [] if str(item).strip()]
     conn.execute(
         "CREATE TEMP TABLE IF NOT EXISTS prune_keep"
@@ -261,8 +374,8 @@ def prune_links(conn, endpoint, kind, target_ids, keep_ids):
         )
         # The id list rides in the SQL, so it is chunked; the keep set stays a
         # temp table, because "not in this chunk" is not "not in the list".
-        for start in range(0, len(ids), 400):
-            chunk = ids[start:start + 400]
+        for start in range(0, len(ids), BATCH):
+            chunk = ids[start:start + BATCH]
             marks = ",".join("?" for _ in chunk)
             cursor = conn.execute(
                 "DELETE FROM {}"
@@ -277,6 +390,52 @@ def prune_links(conn, endpoint, kind, target_ids, keep_ids):
         conn.execute("DROP TABLE IF EXISTS temp.prune_keep")
     conn.commit()
     return removed
+
+
+def _link_sets(conn, kind, endpoint, scene_ids):
+    """The links one page's scenes already have, keyed by scene id.
+
+    Read inside the page's write transaction: the sets it returns are the
+    baseline each scene's diff writes against.
+    """
+    table, column = _link_table(kind)
+    found = {}
+    ids = [str(item) for item in scene_ids if str(item or "").strip()]
+    for start in range(0, len(ids), BATCH):
+        chunk = ids[start:start + BATCH]
+        marks = ",".join("?" for _ in chunk)
+        rows = conn.execute(
+            "SELECT box_scene_id, {column} FROM {table}"
+            " WHERE endpoint=? AND box_scene_id IN ({marks})".format(
+                column=column, table=table, marks=marks
+            ),
+            [endpoint, *chunk],
+        ).fetchall()
+        for scene_id, link_id in rows:
+            found.setdefault(str(scene_id), set()).add(str(link_id))
+    return found
+
+
+def _diff_links(conn, kind, endpoint, scene_id, wanted, old):
+    """Write the links a row gained or lost; unchanged links are untouched."""
+    table, column = _link_table(kind)
+    for link_id in old - set(wanted):
+        conn.execute(
+            "DELETE FROM {table}"
+            " WHERE endpoint=? AND box_scene_id=? AND {column}=?".format(
+                table=table, column=column
+            ),
+            (endpoint, scene_id, link_id),
+        )
+    for link_id in wanted:
+        if link_id not in old:
+            conn.execute(
+                "INSERT OR IGNORE INTO {table}"
+                "(endpoint, box_scene_id, {column}) VALUES(?, ?, ?)".format(
+                    table=table, column=column
+                ),
+                (endpoint, scene_id, link_id),
+            )
 
 
 def upsert(conn, payload, _plugin_dir=None, stash=None):
@@ -306,7 +465,17 @@ def upsert(conn, payload, _plugin_dir=None, stash=None):
         conn.commit()
     conn.execute("BEGIN IMMEDIATE")
     try:
-        for index, scene in enumerate(scenes[:MAX_PAGE_SCENES]):
+        page = scenes[:MAX_PAGE_SCENES]
+        scene_ids = [
+            str(scene.get("id"))
+            if isinstance(scene, dict) and scene.get("id") is not None
+            else ""
+            for scene in page
+        ]
+        existing_performers = _link_sets(conn, "performer", endpoint, scene_ids)
+        existing_tags = _link_sets(conn, "tag", endpoint, scene_ids)
+        for index, scene in enumerate(page):
+            scene_id = scene_ids[index]
             # One bad row must not lose the page, and must not leave half of
             # itself behind either: a scene row written before its performers
             # failed would be a card with a missing cast until its next walk.
@@ -319,13 +488,17 @@ def upsert(conn, payload, _plugin_dir=None, stash=None):
                     now,
                     _plugin_dir or "",
                     performer_seen,
+                    old_performers=existing_performers.setdefault(
+                        scene_id, set()
+                    ),
+                    old_tags=existing_tags.setdefault(scene_id, set()),
                 ):
                     known += 1
                 upserted += 1
             except Exception as exc:  # one bad row must not lose the page
                 conn.execute("ROLLBACK TO scene_upsert")
                 conn.execute("RELEASE scene_upsert")
-                errors.append("scene {}: {}".format(index, exc))
+                errors.append("scene {}: {}".format(scene_id or index, exc))
             else:
                 conn.execute("RELEASE scene_upsert")
         conn.commit()

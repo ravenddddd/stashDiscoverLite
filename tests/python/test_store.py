@@ -120,6 +120,21 @@ def scene(scene_id, **overrides):
     return row
 
 
+def install_write_counter(conn, table_ops):
+    """Log one `table:OP` entry per write trigger installed."""
+    conn.execute("CREATE TEMP TABLE write_log(entry TEXT)")
+    for table, ops in table_ops:
+        for op in ops:
+            conn.execute(
+                "CREATE TEMP TRIGGER {name} AFTER {op} ON {table}"
+                " BEGIN INSERT INTO write_log VALUES('{table}:{op}'); END".format(
+                    name="{}_{}_writes".format(table, op.lower()),
+                    op=op,
+                    table=table,
+                )
+            )
+
+
 class StoreTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -1801,6 +1816,139 @@ class StoreTest(unittest.TestCase):
             "catalog.scenes", {"endpoint": ENDPOINT, "tag": "t1"}
         )
         self.assertEqual([row["id"] for row in kept["scenes"]], ["s1"])
+
+    def test_a_reupsert_rebuilds_the_performer_links(self):
+        self.upsert(
+            scene(
+                "s1",
+                performers=[
+                    {"id": "p1", "name": "One"},
+                    {"id": "p2", "name": "Two"},
+                ],
+            )
+        )
+        self.upsert(scene("s1", performers=[{"id": "p1", "name": "One"}]))
+        gone = self.run_op(
+            "catalog.scenes", {"endpoint": ENDPOINT, "performer_ids": ["p2"]}
+        )
+        self.assertEqual(gone["count"], 0)
+        kept = self.run_op(
+            "catalog.scenes", {"endpoint": ENDPOINT, "performer_ids": ["p1"]}
+        )
+        self.assertEqual([row["id"] for row in kept["scenes"]], ["s1"])
+
+    def test_an_unchanged_page_does_not_rewrite_the_links(self):
+        conn = self.connect()
+        self.addCleanup(conn.close)
+        schema.ensure_schema(conn)
+        install_write_counter(
+            conn,
+            (
+                ("scene_tags", ("INSERT", "DELETE")),
+                ("scene_performers", ("INSERT", "DELETE")),
+            ),
+        )
+        rows = [
+            scene(
+                "s1",
+                tags=[{"id": "t1", "name": "A"}],
+                performers=[{"id": "p1", "name": "P"}],
+            )
+        ]
+        catalog.upsert(conn, {"endpoint": ENDPOINT, "scenes": rows})
+        self.assertGreater(
+            conn.execute("SELECT COUNT(*) FROM write_log").fetchone()[0], 0
+        )
+        conn.execute("DELETE FROM write_log")
+
+        catalog.upsert(conn, {"endpoint": ENDPOINT, "scenes": rows})
+        self.assertEqual(
+            conn.execute("SELECT COUNT(*) FROM write_log").fetchone()[0], 0
+        )
+
+        # A changed cast writes only the difference: one tag out, one in.
+        changed = [
+            scene(
+                "s1",
+                tags=[{"id": "t2", "name": "B"}],
+                performers=[{"id": "p1", "name": "P"}],
+            )
+        ]
+        catalog.upsert(conn, {"endpoint": ENDPOINT, "scenes": changed})
+        writes = sorted(
+            row[0] for row in conn.execute("SELECT entry FROM write_log")
+        )
+        self.assertEqual(
+            writes, ["scene_tags:DELETE", "scene_tags:INSERT"]
+        )
+
+    def test_an_unchanged_page_writes_nothing(self):
+        conn = self.connect()
+        self.addCleanup(conn.close)
+        schema.ensure_schema(conn)
+        install_write_counter(
+            conn,
+            (
+                ("scenes", ("INSERT", "UPDATE")),
+                ("box_performers", ("INSERT", "UPDATE")),
+                ("box_studios", ("INSERT", "UPDATE")),
+                ("scene_tags", ("INSERT", "DELETE")),
+                ("scene_performers", ("INSERT", "DELETE")),
+            ),
+        )
+        rows = [
+            scene(
+                "s1",
+                title="Same",
+                performers=[
+                    {
+                        "id": "p1",
+                        "name": "Performer",
+                        "image": "",
+                        "gender": "FEMALE",
+                        "profile_seen": True,
+                    }
+                ],
+            )
+        ]
+        catalog.upsert(conn, {"endpoint": ENDPOINT, "scenes": rows})
+        self.assertGreater(
+            conn.execute("SELECT COUNT(*) FROM write_log").fetchone()[0], 0
+        )
+        conn.execute("DELETE FROM write_log")
+
+        catalog.upsert(conn, {"endpoint": ENDPOINT, "scenes": rows})
+        self.assertEqual(
+            [
+                row[0]
+                for row in conn.execute("SELECT entry FROM write_log")
+            ],
+            [],
+        )
+
+    def test_an_unchanged_never_profiled_performer_keeps_its_clock(self):
+        from unittest import mock
+
+        conn = self.connect()
+        self.addCleanup(conn.close)
+        schema.ensure_schema(conn)
+        # The helper's performer carries no profile, so `profile_at` stays 0
+        # and the row is a backfill candidate.
+        rows = [scene("s1")]
+        catalog.upsert(conn, {"endpoint": ENDPOINT, "scenes": rows})
+        first = conn.execute(
+            "SELECT updated_at FROM box_performers"
+            " WHERE box_performer_id='p1'"
+        ).fetchone()[0]
+        with mock.patch.object(
+            catalog.write.db, "now_ms", return_value=first + 1000
+        ):
+            catalog.upsert(conn, {"endpoint": ENDPOINT, "scenes": rows})
+        second = conn.execute(
+            "SELECT updated_at FROM box_performers"
+            " WHERE box_performer_id='p1'"
+        ).fetchone()[0]
+        self.assertEqual(second, first + 1000)
 
     def test_a_since_window_and_paging(self):
         self.upsert(scene("s1"), scene("s2"), scene("s3"))
