@@ -22,13 +22,13 @@ import type { PerformerDetail } from "@/native/components/Performers/PerformerPa
 import { PerformerPage } from "@/native/components/Performers/PerformerPage";
 import { EntityStateButtons } from "@/features/entity/state/buttons";
 import { useEntityState } from "@/features/entity/state/hooks";
+import { ENTITY_TABS, type EntityTab } from "@/config/entity-tabs";
 import { IgnoredNotice } from "@/features/entity/state/notice";
 import { EntityActionRow } from "@/features/entity/links";
 import { ImportEntityButton } from "./import-entity";
 import {
   DiscoverExtra,
   DiscoverStatus,
-  type EntityTab,
   entityTabOf,
   EntityWorksTabs,
   entitySourceSwitch,
@@ -266,13 +266,7 @@ export function PerformerFilterView(): unknown {
   // The state lives on the local record, so a source-only performer has none.
   const entityState = useEntityState("performer", localId ?? null);
   const filters = usePanelFilters();
-  const activeTab = entityTabOf(pageState.performerTab, [
-    "recent",
-    "scenes",
-    "discover",
-    "costars",
-    "hot",
-  ]);
+  const activeTab = entityTabOf(pageState.performerTab, ENTITY_TABS.performer);
   // The recent tab is the subscription window's read, not a slice of the
   // works list: same performer, same filters, one `since` apart. A local
   // performer may be linked to more than one source id; the lists are their

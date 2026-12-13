@@ -7,6 +7,7 @@
  * back out, so the two directions share these tables instead of each spelling
  * the routes out again.
  */
+import { ENTITY_TABS } from "@/config/entity-tabs";
 import { DISCOVER_PATH } from "@/constants";
 import { faDownload, faHouse, faPlayCircle, faUser } from "@/native/stash";
 import { MODE_VIEWS, modeFromSearch } from "@/features/scenes/modes";
@@ -76,16 +77,6 @@ function decode(part: string | undefined): string {
 
 export type EntityKind = "performer" | "studio" | "tag";
 
-export const PERFORMER_TABS = [
-  "recent",
-  "scenes",
-  "discover",
-  "costars",
-  "hot",
-] as const;
-export const STUDIO_TABS = ["recent", "scenes", "discover"] as const;
-export const TAG_TABS = ["recent", "scenes", "discover"] as const;
-
 /** One entity page's place in the address and in `pageState`. */
 export interface EntityRoute {
   /** The path segment that names the page. */
@@ -102,7 +93,7 @@ export const ENTITY_ROUTES: Record<EntityKind, EntityRoute> = {
   performer: {
     segment: "performer",
     view: "performerFilter",
-    tabs: PERFORMER_TABS,
+    tabs: ENTITY_TABS.performer,
     id: "performerId",
     tab: "performerTab",
     endpoint: "performerEndpoint",
@@ -110,7 +101,7 @@ export const ENTITY_ROUTES: Record<EntityKind, EntityRoute> = {
   studio: {
     segment: "studio",
     view: "studioFilter",
-    tabs: STUDIO_TABS,
+    tabs: ENTITY_TABS.studio,
     id: "studioId",
     tab: "studioTab",
     endpoint: "studioEndpoint",
@@ -118,7 +109,7 @@ export const ENTITY_ROUTES: Record<EntityKind, EntityRoute> = {
   tag: {
     segment: "tag",
     view: "tagFilter",
-    tabs: TAG_TABS,
+    tabs: ENTITY_TABS.tag,
     id: "tagId",
     tab: "tagTab",
     endpoint: "tagEndpoint",

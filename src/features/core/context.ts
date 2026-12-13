@@ -14,7 +14,7 @@ import type {
   PerformerSource,
 } from "@/config/performer-list";
 import type { PerformerTarget } from "@/features/entities/performer";
-import type { EntityTab } from "@/features/entities/panel";
+import type { EntityTab } from "@/config/entity-tabs";
 import type { PerformerGender } from "@/config/performer-filter";
 
 export interface PageActions {

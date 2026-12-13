@@ -22,6 +22,7 @@ import { TagPage } from "@/native/components/Tags/TagPage";
 import { StatePanel } from "@/ui/scene-list/state-panel";
 import { EntityStateButtons } from "@/features/entity/state/buttons";
 import { useEntityState } from "@/features/entity/state/hooks";
+import { ENTITY_TABS } from "@/config/entity-tabs";
 import { IgnoredNotice } from "@/features/entity/state/notice";
 import { EntityActionRow } from "@/features/entity/links";
 import { ImportEntityButton } from "./import-entity";
@@ -123,11 +124,7 @@ export function TagFilterView(): unknown {
 
   const entityState = useEntityState("tag", localId);
   const filters = usePanelFilters();
-  const activeTab = entityTabOf(pageState.tagTab, [
-    "recent",
-    "scenes",
-    "discover",
-  ]);
+  const activeTab = entityTabOf(pageState.tagTab, ENTITY_TABS.tag);
   // The recent tab is the subscription window's read, not a slice of the
   // works list: same entity, same filters, one `since` apart. A local tag may
   // be linked to more than one source tag (a merge in Stash); its list is all

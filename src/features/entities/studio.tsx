@@ -22,6 +22,7 @@ import { StudioPage } from "@/native/components/Studios/StudioPage";
 import { StatePanel } from "@/ui/scene-list/state-panel";
 import { EntityStateButtons } from "@/features/entity/state/buttons";
 import { useEntityState } from "@/features/entity/state/hooks";
+import { ENTITY_TABS } from "@/config/entity-tabs";
 import { IgnoredNotice } from "@/features/entity/state/notice";
 import { EntityActionRow } from "@/features/entity/links";
 import { ImportEntityButton } from "./import-entity";
@@ -149,11 +150,7 @@ export function StudioFilterView(): unknown {
 
   const entityState = useEntityState("studio", localId);
   const filters = usePanelFilters();
-  const activeTab = entityTabOf(pageState.studioTab, [
-    "recent",
-    "scenes",
-    "discover",
-  ]);
+  const activeTab = entityTabOf(pageState.studioTab, ENTITY_TABS.studio);
   // The recent tab is the subscription window's read, not a slice of the
   // works list: same entity, same filters, one `since` apart. A local studio
   // may carry several source links (a merge in Stash); its list is their

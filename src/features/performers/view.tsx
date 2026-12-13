@@ -11,7 +11,7 @@
 import { t } from "@/lib/i18n";
 import { noteImage } from "@/lib/image-cache";
 import { appUrl, discoverPerformerPath } from "@/lib/url";
-import type { EntityTab } from "@/features/entities/panel";
+import type { EntityTab } from "@/config/entity-tabs";
 import { React } from "@/ui/react";
 import {
   defaultPerformerSortDir,

@@ -8,6 +8,7 @@
  * profile lookup belong to the kind; everything below them is here, so the
  * released/scene filters, the works read and the tab wiring are written once.
  */
+import { DEFAULT_ENTITY_TAB, type EntityTab } from "@/config/entity-tabs";
 import { IGNORE_CHANGED_EVENT } from "@/lib/events";
 import { useSceneWindow } from "@/ui/scene-list/use-scene-window";
 import type { EntityWorksPage } from "@/data/entity-works";
@@ -445,23 +446,18 @@ function useEntityDiscover(
   return useEntityWorks({ ...input, stream: true });
 }
 
-/** The tabs an entity page can show. */
-export type EntityTab = "recent" | "scenes" | "discover" | "costars" | "hot";
-
 /**
  * The tab the address names, or the works tab.
  *
- * `tabs` is what the kind has: a performer's address may say `costars`, a
- * studio's or a tag's may not.
+ * `tabs` is what the kind has (see `config/entity-tabs`): a performer's
+ * address may say `costars` or `hot`, a studio's or a tag's may not.
  */
 export function entityTabOf(
   value: unknown,
-  tabs: readonly EntityTab[] = ["recent", "scenes", "discover", "costars"]
+  tabs: readonly EntityTab[]
 ): EntityTab {
   const tab = String(value ?? "");
-  return (tabs as readonly string[]).includes(tab)
-    ? (tab as EntityTab)
-    : "scenes";
+  return tabs.find((entry) => entry === tab) ?? DEFAULT_ENTITY_TAB;
 }
 
 /** The reads one entity page's tabs share. */
