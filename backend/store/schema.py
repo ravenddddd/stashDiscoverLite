@@ -55,6 +55,10 @@ CREATE TABLE IF NOT EXISTS scenes (
 
 CREATE INDEX IF NOT EXISTS scenes_date ON scenes(endpoint, release_date DESC);
 CREATE INDEX IF NOT EXISTS scenes_stash_key ON scenes(stash_key);
+-- Studio filters, counts and studio walks reach scenes by studio_id. Without
+-- this they scan the whole endpoint (the list-cover index ends in studio_id).
+CREATE INDEX IF NOT EXISTS scenes_studio
+  ON scenes(endpoint, studio_id, release_date DESC);
 -- The list aggregations (the performers page, the co-stars list) reach a scene
 -- by its id and read `release_date` and `studio_id` only. Covering those
 -- columns keeps the join on small index pages instead of taking the whole row

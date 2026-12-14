@@ -263,6 +263,22 @@ class StoreTest(unittest.TestCase):
         for name in ("scenes", "image_files", "stream_state", "trend"):
             self.assertIn(name, names)
 
+    def test_the_studio_filter_uses_the_studio_index(self):
+        conn = self.connect()
+        try:
+            schema.ensure_schema(conn)
+            plan = [
+                row[3]
+                for row in conn.execute(
+                    "EXPLAIN QUERY PLAN SELECT COUNT(*) FROM scenes s"
+                    " WHERE s.endpoint=? AND s.studio_id IN (?)",
+                    (ENDPOINT, "st-1"),
+                )
+            ]
+        finally:
+            conn.close()
+        self.assertTrue(any("scenes_studio" in line for line in plan), plan)
+
     def test_a_connection_takes_a_page_cache_budget(self):
         small = db.connect(
             db.db_path(self.dir), page_cache_mb=db.SMALL_CACHE_MB

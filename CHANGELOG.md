@@ -94,6 +94,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   PID. Stale pid/runtime/control files (the runtime may hold an API key) are
   swept when no starter holds the start lock, and a stop with a reused PID
   returns without waiting.
+- Added a `scenes_studio(endpoint, studio_id, release_date DESC)` index so
+  studio filters, counts and studio walks no longer scan the whole endpoint;
+  it is created in existing databases by the additive schema repair.
 
 ### Changed
 
