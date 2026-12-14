@@ -110,6 +110,7 @@ def page(
     updated="2026-01-01T00:00:00+00:00",
     count=None,
     performers=(),
+    studio=None,
 ):
     if date is None:
         date = datetime.date.today().isoformat()
@@ -129,6 +130,7 @@ def page(
                     {"performer": {"id": performer, "name": performer}}
                     for performer in performers
                 ],
+                **({"studio": studio} if studio is not None else {}),
             }
             for scene_id in ids
         ],
@@ -204,28 +206,30 @@ class TaskTest(unittest.TestCase):
         finally:
             conn.close()
 
-    def link_scene(self, scene_id):
-        """A stored scene performer p1 already links, for the prune tests."""
+    def link_scene(self, scene_id, *, performer="p1", studio=None):
+        """A stored scene performer p1 (or another) already links."""
         conn = self.connect()
         try:
             schema.ensure_schema(conn)
+            row = {
+                "id": scene_id,
+                "code": scene_id,
+                "title": scene_id,
+                "release_date": "2020-01-01",
+                "urls": [],
+                "images": [],
+                "tags": [],
+                "performers": (
+                    [{"id": performer, "name": performer}]
+                    if performer
+                    else []
+                ),
+            }
+            if studio is not None:
+                row["studio"] = studio
             catalog.upsert(
                 conn,
-                {
-                    "endpoint": ENDPOINT,
-                    "scenes": [
-                        {
-                            "id": scene_id,
-                            "code": scene_id,
-                            "title": scene_id,
-                            "release_date": "2020-01-01",
-                            "urls": [],
-                            "images": [],
-                            "tags": [],
-                            "performers": [{"id": "p1", "name": "p1"}],
-                        }
-                    ],
-                },
+                {"endpoint": ENDPOINT, "scenes": [row]},
                 "",
             )
         finally:
@@ -1380,6 +1384,31 @@ class TaskTest(unittest.TestCase):
         finally:
             conn.close()
         self.assertEqual(rows, 1)
+
+    def test_scan_clears_a_stale_studio_attribution(self):
+        self.scope = "entity:{}|studio|st1".format(ENDPOINT)
+        studio = {"id": "st1", "name": "Studio"}
+        self.link_scene("gone", performer="", studio=studio)
+
+        self.run_task(
+            tasks.scan,
+            pages=[page("s1", studio=studio), {"count": 0, "scenes": []}],
+        )
+
+        conn = self.connect()
+        try:
+            rows = {
+                row[0]: (row[1], row[2])
+                for row in conn.execute(
+                    "SELECT box_scene_id, studio_id, studio_name FROM scenes"
+                )
+            }
+            count = catalog.count_entity(conn, ENDPOINT, "studio", ["st1"])
+        finally:
+            conn.close()
+        self.assertEqual(rows["s1"], ("st1", "Studio"))
+        self.assertEqual(rows["gone"], ("", ""))
+        self.assertEqual(count, 1)
 
     def test_scan_keeps_a_link_added_during_the_walk(self):
         # A link another process writes while the pages are being read is

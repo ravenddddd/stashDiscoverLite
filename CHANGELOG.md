@@ -78,6 +78,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A scene with more than 40 tags keeps all of its tag links and names in
   storage so tag filters, counts and the tag picker see every tag; only the
   rendered card and detail tag list stays capped at 40.
+- A full studio scan now clears the studio attribution on stored scenes the
+  source's studio list no longer returns, matching how performer and tag
+  links are pruned.
 
 ### Changed
 

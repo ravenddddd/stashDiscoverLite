@@ -363,16 +363,19 @@ def _ids(values, lower=False):
 def linked_scene_ids(conn, endpoint, kind, target_ids):
     """The stored scene ids linked to an entity on one source.
 
-    Studios have no link table (`scenes.studio_id` carries the relationship),
-    so their answer is always an empty set.
+    Performers and tags live in their link tables; a studio is
+    `scenes.studio_id`, so its rows come from the scene table.
     """
-    pair = _link_table(kind)
-    if pair is None:
-        return set()
     ids = _ids(target_ids, lower=True)
     if not ids:
         return set()
-    table, column = pair
+    if kind == "studio":
+        table, column = "scenes", "studio_id"
+    else:
+        pair = _link_table(kind)
+        if pair is None:
+            return set()
+        table, column = pair
     clause, args = in_clause(column, ids)
     rows = conn.execute(
         "SELECT box_scene_id FROM {table}"
@@ -391,23 +394,28 @@ def prune_links(conn, endpoint, kind, target_ids, stale_ids):
     shared with other entities and other streams — and the caller owns the
     transaction that commits or rolls back the delete.
 
-    Studios have no link table: the relationship is `scenes.studio_id`, which
-    the walk's upsert already replaced, so there is nothing to prune.
+    Studios have no link table: the relationship is `scenes.studio_id`, so a
+    stale studio row has its attribution cleared instead.
     """
-    pair = _link_table(kind)
-    if pair is None:
-        return 0
     ids = _ids(target_ids, lower=True)
     stale_ids = _ids(stale_ids)
     if not ids or not stale_ids:
         return 0
-    table, column = pair
+    if kind == "studio":
+        statement = "UPDATE scenes SET studio_id='', studio_name=''"
+        column = "studio_id"
+    else:
+        pair = _link_table(kind)
+        if pair is None:
+            return 0
+        table, column = pair
+        statement = "DELETE FROM " + table
     targets, target_args = in_clause(column, ids)
     stale, scene_args = in_clause("box_scene_id", stale_ids)
     cursor = conn.execute(
-        "DELETE FROM {table}"
+        "{statement}"
         " WHERE endpoint=? AND {targets} AND {stale}".format(
-            table=table, targets=targets, stale=stale
+            statement=statement, targets=targets, stale=stale
         ),
         [endpoint, *target_args, *scene_args],
     )
