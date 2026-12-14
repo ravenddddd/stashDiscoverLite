@@ -278,10 +278,7 @@ def start(conn, payload, plugin_dir, stash=None, role=ROLE_SYNC):
             conn.commit()
         with open(runtime_path, "w", encoding="utf-8") as handle:
             json.dump(runtime, handle)
-        try:
-            os.chmod(runtime_path, 0o600)  # the file may hold an API key
-        except OSError:
-            pass
+        db.private(runtime_path)  # the file may hold an API key
 
         pid = _launch(
             plugin_dir, runtime_path, _path(plugin_dir, files["log"])
@@ -294,10 +291,7 @@ def start(conn, payload, plugin_dir, stash=None, role=ROLE_SYNC):
         }
         with open(pid_path, "w", encoding="utf-8") as handle:
             json.dump(record, handle)
-        try:
-            os.chmod(pid_path, 0o600)
-        except OSError:
-            pass
+        db.private(pid_path)
     finally:
         _release_start_lock(lock)
     # Give the child a moment to show up in the heartbeats.

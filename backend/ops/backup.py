@@ -192,6 +192,7 @@ def _snapshot(conn, path):
     except OSError:
         pass
     conn.execute("VACUUM INTO ?", (path,))
+    db.private(path)
     copy = db.connect(path)
     try:
         with copy:

@@ -15,10 +15,24 @@ def now_ms():
     return int(time.time() * 1000)
 
 
+_POSIX = os.name == "posix"
+
+
+def private(path, mode=0o600):
+    """Best-effort owner-only permissions on POSIX; other systems no-op."""
+    if not _POSIX:
+        return
+    try:
+        os.chmod(path, mode)
+    except OSError:
+        pass
+
+
 def db_path(plugin_dir):
     """The database file, creating data/ on first use."""
     data_dir = os.path.join(plugin_dir, "data")
     os.makedirs(data_dir, exist_ok=True)
+    private(data_dir, 0o700)
     return os.path.join(data_dir, "sdl.sqlite3")
 
 
@@ -66,6 +80,7 @@ def connect(path, page_cache_mb=DEFAULT_CACHE_MB):
     take `SMALL_CACHE_MB`.
     """
     conn = sqlite3.connect(path, timeout=60.0, uri=True)
+    private(path)
     # Rows read by column name: a projection's order stops being part of the
     # contract, and a caller can add a column without renumbering the rest.
     conn.row_factory = sqlite3.Row

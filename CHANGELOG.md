@@ -102,6 +102,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   duplicate ids in one page still fall back to a fresh read.
 - The cached performers aggregation groups by performer id only and counts
   joined rows, shrinking its temporary sort key.
+- The plugin data directory and database file are created owner-only
+  (0700/0600) where the platform supports it, and backup snapshots are 0600.
 
 ### Changed
 

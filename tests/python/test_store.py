@@ -263,6 +263,16 @@ class StoreTest(unittest.TestCase):
         for name in ("scenes", "image_files", "stream_state", "trend"):
             self.assertIn(name, names)
 
+    def test_the_data_dir_and_database_are_private(self):
+        with mock.patch.object(db, "_POSIX", True), mock.patch(
+            "backend.store.db.os.chmod"
+        ) as chmod:
+            path = db.db_path(self.dir)
+            conn = db.connect(path)
+            conn.close()
+        chmod.assert_any_call(os.path.join(self.dir, "data"), 0o700)
+        chmod.assert_any_call(path, 0o600)
+
     def test_the_studio_filter_uses_the_studio_index(self):
         conn = self.connect()
         try:
