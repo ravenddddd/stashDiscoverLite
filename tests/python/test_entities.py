@@ -198,6 +198,25 @@ class EntityStatesTest(unittest.TestCase):
         self.assertFalse(result["refreshed"])
         self.assertEqual(len(self.run_op("entities.list")["entities"]), 1)
 
+    def test_an_unchanged_database_is_not_scanned_again(self):
+        from unittest import mock
+
+        write_stash_db(
+            self.stash_path,
+            performers=[("A", "ignored", [(ENDPOINT, "p1")])],
+        )
+        with mock.patch.object(
+            entities_ops, "_rows", wraps=entities_ops._rows
+        ) as scan:
+            first = self.entities_refresh(FakeStash(self.stash_path))
+            second = self.entities_refresh(FakeStash(self.stash_path))
+        self.assertEqual(scan.call_count, 1)
+        self.assertTrue(first["refreshed"])
+        self.assertTrue(first["changed"])
+        self.assertTrue(second["refreshed"])
+        self.assertFalse(second["changed"])
+        self.assertEqual(second["count"], 1)
+
     def test_list_filters_by_kind(self):
         self.refresh(
             {

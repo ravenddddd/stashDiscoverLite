@@ -132,11 +132,7 @@ def _group_hold(conn, key):
     says the recent window was filled once, `wm` is the newest source update
     that pass saw. An absent or unreadable value means "no baseline yet".
     """
-    try:
-        data = json.loads(sync_state.value(conn, key) or "{}")
-    except ValueError:
-        return {}
-    return data if isinstance(data, dict) else {}
+    return sync_state.object_value(conn, key)
 
 
 def _kept_clocks(conn, config, boxes, groups):

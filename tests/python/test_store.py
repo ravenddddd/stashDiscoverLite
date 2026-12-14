@@ -13,14 +13,17 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.adapters import stash_db  # noqa: E402
+from backend.ops import mirrors as mirror_ops  # noqa: E402
 from backend.ops import owned as owned_ops  # noqa: E402
 from backend.ops import store as store_ops  # noqa: E402
-from backend.store import catalog, db, schema  # noqa: E402
+from backend.store import catalog, db, schema, sync_state  # noqa: E402
 from backend.store.mirrors import owned as owned_store  # noqa: E402
 
 from .store_call import call as store_call  # noqa: E402
@@ -2322,6 +2325,78 @@ class StoreTest(unittest.TestCase):
         self.assertTrue(second["changed"])
         self.assertEqual(second["count"], 1)
 
+    def test_an_unchanged_database_skips_the_owned_scan(self):
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        write_stash_db(path, [(ENDPOINT, "s1")])
+        stash = FakeStash(path)
+        payload = {"boxes": [{"endpoint": ENDPOINT}]}
+        with mock.patch.object(
+            owned_ops, "_read_links", wraps=owned_ops._read_links
+        ) as scan:
+            first = self.run_refresh_owned(payload, stash)
+            second = self.run_refresh_owned(payload, stash)
+        self.assertEqual(scan.call_count, 1)
+        self.assertTrue(first["refreshed"])
+        self.assertTrue(first["changed"])
+        self.assertTrue(second["refreshed"])
+        self.assertFalse(second["changed"])
+        self.assertEqual(second["count"], 1)
+
+    def test_changing_the_configured_sources_refreshes_the_mirror(self):
+        other = "https://other.example/graphql"
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        write_stash_db(path, [(ENDPOINT, "s1"), (other, "s2")])
+        stash = FakeStash(path)
+        one = self.run_refresh_owned(
+            {"boxes": [{"endpoint": ENDPOINT}]}, stash
+        )
+        self.assertEqual(one["count"], 1)
+        both = self.run_refresh_owned(
+            {
+                "boxes": [
+                    {"endpoint": ENDPOINT},
+                    {"endpoint": other},
+                ]
+            },
+            stash,
+        )
+        self.assertEqual(both["count"], 2)
+        self.assertTrue(both["changed"])
+
+    def test_a_stale_mirror_record_is_scanned_again(self):
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        write_stash_db(path, [(ENDPOINT, "s1")])
+        stash = FakeStash(path)
+        payload = {"boxes": [{"endpoint": ENDPOINT}]}
+        self.run_refresh_owned(payload, stash)
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            schema.ensure_schema(conn)
+            conn.execute(
+                "UPDATE sync_state SET at = at - ? WHERE key = ?",
+                (mirror_ops.MAX_AGE_MS, sync_state.MIRROR_OWNED),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        with mock.patch.object(
+            owned_ops, "_read_links", wraps=owned_ops._read_links
+        ) as scan:
+            result = self.run_refresh_owned(payload, stash)
+        self.assertEqual(scan.call_count, 1)
+        self.assertTrue(result["refreshed"])
+
+    def test_a_failed_read_is_not_remembered(self):
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        stash = FakeStash(path)
+        payload = {"boxes": [{"endpoint": ENDPOINT}]}
+        first = self.run_refresh_owned(payload, stash)
+        self.assertFalse(first["refreshed"])
+        write_stash_db(path, [(ENDPOINT, "s1")])
+        second = self.run_refresh_owned(payload, stash)
+        self.assertTrue(second["refreshed"])
+        self.assertEqual(second["count"], 1)
+
     def test_a_duplicated_link_takes_the_lowest_scene_id(self):
         path = os.path.join(self.dir, "stash-go.sqlite")
         write_stash_db(path, [(ENDPOINT, "s1"), (ENDPOINT, "s1")])
@@ -2860,7 +2935,29 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(second["count"], 0)
 
 
-from unittest import mock  # noqa: E402  (used by the image test)
+class MirrorStampTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+
+    def test_a_same_size_commit_is_noticed_when_the_mtime_is_restored(self):
+        path = os.path.join(self.dir, "stash-go.sqlite")
+        fixture = sqlite3.connect(path)
+        try:
+            fixture.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)")
+            fixture.execute("INSERT INTO t VALUES (1, 'aaaa')")
+            fixture.commit()
+            before = stash_db.stamp_of(path)
+            fixture.execute("UPDATE t SET v='bbbb' WHERE id=1")
+            fixture.commit()
+        finally:
+            fixture.close()
+        # A filesystem with coarse timestamps could hand back the old mtime;
+        # the header's change counter still moved.
+        os.utime(path, ns=(before[0][0], before[0][0]))
+        after = stash_db.stamp_of(path)
+        self.assertNotEqual(before, after)
 
 
 class BackupSnapshotTest(unittest.TestCase):

@@ -237,6 +237,30 @@ class PerformerListTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_an_unchanged_database_is_not_rescanned_for_links(self):
+        from unittest import mock
+
+        from backend.ops import links as link_ops
+
+        path = pathlib.Path(self.dir) / "stash-go.sqlite"
+        write_stash_performers(path, [("2", True, ENDPOINT, "p2")])
+        stash = FakeStash(db_path=str(path))
+        with mock.patch.object(
+            link_ops, "_rows", wraps=link_ops._rows
+        ) as scan:
+            first = store_call(
+                self.dir, link_ops.refresh, None, self.dir, stash=stash
+            )
+            second = store_call(
+                self.dir, link_ops.refresh, None, self.dir, stash=stash
+            )
+        self.assertEqual(scan.call_count, 1)
+        self.assertTrue(first["refreshed"])
+        self.assertTrue(first["changed"])
+        self.assertTrue(second["refreshed"])
+        self.assertFalse(second["changed"])
+        self.assertEqual(second["count"], 1)
+
     def upsert(self, *scenes):
         return store_call(
             self.dir,

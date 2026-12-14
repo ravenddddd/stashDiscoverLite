@@ -23,6 +23,7 @@ in Stash's edit panel is enough for a test instance.
 """
 
 from ..adapters import stash_db
+from ..store import sync_state
 from ..store.mirrors import entity_states
 from . import mirrors
 
@@ -77,6 +78,7 @@ def refresh(conn, _payload=None, plugin_dir=None, stash=None):
         conn,
         stash,
         "entity-state",
+        sync_state.MIRROR_ENTITIES,
         lambda path: _rows(conn, path),
         lambda rows: entity_states.replace(conn, rows),
     )

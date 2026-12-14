@@ -46,6 +46,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   image: it hides the path and leaves the row to the next sync, and checks
   the cache with one directory scan on a page (a few stats for a single
   card) instead of a stat per image.
+- The library mirrors no longer rescan Stash's database on every list read:
+  a refresh is skipped while Stash's database file (and its WAL) carries the
+  stamp of the last successful one, so the several reads a page opens cost
+  one scan instead. A change in Stash is still seen by the next read.
 
 ### Changed
 
