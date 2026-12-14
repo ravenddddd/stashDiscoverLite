@@ -471,12 +471,16 @@ def cached_performers(conn, payload, plugin_dir=None):
         limit = None
     else:
         limit = min(limit, 5000)
+    # The scene_performers PK and the unique bp/image_files rows make each
+    # joined link one row, so COUNT(*) is the scene count and grouping by the
+    # performer id keeps every selected column deterministic; SQLite can use
+    # the covering link index without temp GROUP BY/count(DISTINCT) trees.
     sql = (
         "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
         " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
         " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
         " COALESCE(f.rel_path, ''),"
-        " COUNT(DISTINCT sp.box_scene_id) AS scene_count,"
+        " COUNT(*) AS scene_count,"
         " MAX(s.release_date),"
         " COALESCE(bp.aliases_json, '[]')"
         " FROM scenes s"
@@ -488,8 +492,7 @@ def cached_performers(conn, payload, plugin_dir=None):
         "  AND bp.box_performer_id = sp.box_performer_id"
         " LEFT JOIN image_files f ON f.source_url = bp.image"
         + where
-        + " GROUP BY sp.box_performer_id, bp.name, bp.image, bp.gender,"
-        " bp.birth_date, bp.country, f.rel_path, bp.aliases_json"
+        + " GROUP BY sp.box_performer_id"
         " ORDER BY scene_count DESC, bp.name COLLATE NOCASE ASC"
     )
     if limit is None:

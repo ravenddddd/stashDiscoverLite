@@ -100,6 +100,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A catalog page write now preloads its scene and studio rows in batched
   queries instead of selecting each row inside the write transaction;
   duplicate ids in one page still fall back to a fresh read.
+- The cached performers aggregation groups by performer id only and counts
+  joined rows, shrinking its temporary sort key.
 
 ### Changed
 
