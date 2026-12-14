@@ -8,7 +8,7 @@
 import { indexerCheck } from "@/api/indexers";
 import { indexerKeys, indexerSpecStrict } from "@/config/indexers";
 import { settingText } from "@/config/settings-registry";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Badge,
   Button,
@@ -63,7 +63,7 @@ export function IndexerDialog(props: {
 
   return (
     <Modal show onHide={props.onClose} centered>
-      <ModalHeader closeButton closeLabel={tn("actions.close")}>
+      <ModalHeader closeButton closeLabel={t("native.actions.close")}>
         <ModalTitle>{spec.name}</ModalTitle>
       </ModalHeader>
       <ModalBody>
@@ -117,7 +117,7 @@ export function IndexerDialog(props: {
           </Button>
         </span>
         <Button variant="secondary" onClick={props.onClose}>
-          {tn("actions.cancel")}
+          {t("native.actions.cancel")}
         </Button>
         <Button
           variant="primary"

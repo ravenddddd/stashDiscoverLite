@@ -11,7 +11,7 @@
  * indicators count it without a second slide model.
  */
 import { localImage } from "@/lib/image-cache";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { Badge, Carousel, CarouselItem, Spinner } from "@/native/stash";
 import {
   type LightboxEntry,
@@ -163,8 +163,8 @@ export function SceneCarousel(): unknown {
         keyboard={false}
         wrap
         slide={false}
-        prevLabel={tn("pagination.previous")}
-        nextLabel={tn("pagination.next")}
+        prevLabel={t("native.pagination.previous")}
+        nextLabel={t("native.pagination.next")}
       >
         {images.map((url) => (
           <CarouselItem key={url}>

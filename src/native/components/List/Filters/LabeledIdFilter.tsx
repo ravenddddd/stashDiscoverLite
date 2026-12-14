@@ -26,6 +26,14 @@ import {
 
 export type ModifierValue = "any" | "none" | "any_of" | "only";
 
+/** The catalog key for each "(any)"-style candidate. */
+export const MODIFIER_VALUE_KEYS: Record<ModifierValue, string> = {
+  any: "native.criterion_modifier_values.any",
+  none: "native.criterion_modifier_values.none",
+  any_of: "native.criterion_modifier_values.any_of",
+  only: "native.criterion_modifier_values.only",
+};
+
 /** The "(any)" / "(none)" / "(any of)" / "(only)" candidates. */
 export function getModifierCandidates(props: {
   modifier: CriterionModifier;
@@ -134,7 +142,7 @@ export function useSelectionState(props: {
       .map(([key]) => ({
         id: key,
         label: `(${intl.formatMessage({
-          id: `criterion_modifier_values.${key}`,
+          id: MODIFIER_VALUE_KEYS[key as ModifierValue],
         })})`,
         className: "modifier-object",
       }));
@@ -255,7 +263,7 @@ export function useCandidates(props: {
       }).map((value) => ({
         id: value,
         label: `(${intl.formatMessage({
-          id: `criterion_modifier_values.${value}`,
+          id: MODIFIER_VALUE_KEYS[value],
         })})`,
         className: "modifier-object",
         canExclude: false,

@@ -13,7 +13,7 @@
  * and the six link types the plugin never draws are not copied; the two it
  * does draw (scene, image) are.
  */
-import { getLocale, tn } from "@/lib/i18n";
+import { getLocale, t } from "@/lib/i18n";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "../../stash";
 import { appUrl } from "@/lib/url";
@@ -28,11 +28,17 @@ import {
 
 type CountType = "scene" | "image";
 
+/** The catalog key for each count, one and several. */
+const COUNT_KEYS: Record<CountType, { one: string; other: string }> = {
+  scene: { one: "native.scene", other: "native.scenes" },
+  image: { one: "native.image", other: "native.images" },
+};
+
 /** `getTitle` from the upstream file: "N scenes", in the reader's language. */
 function nativeTitle(type: CountType, count: number): string {
   const category = new Intl.PluralRules(getLocale() || undefined).select(count);
-  const id = `${type}${category === "one" ? "" : "s"}`;
-  return `${count} ${tn(id)}`;
+  const keys = COUNT_KEYS[type];
+  return `${count} ${t(category === "one" ? keys.one : keys.other)}`;
 }
 
 export function PopoverCountButton(props: {

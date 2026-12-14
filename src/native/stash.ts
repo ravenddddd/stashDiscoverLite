@@ -6,7 +6,7 @@
  * history object, the Apollo client) and the glyphs they draw. Everything is
  * lazy, because the plugin script can run before `PluginApi` is assigned.
  */
-import { tn } from "../lib/i18n";
+import { formatNumber, t } from "../lib/i18n";
 import { React } from "../ui/react";
 import { pluginApi, type PatchLike } from "./plugin-api";
 
@@ -453,57 +453,55 @@ export function Icon(props: Record<string, unknown>): unknown {
 }
 
 /**
- * Stash's own react-intl, when the host exposes it.
+ * Stash's message id in the plugin's language.
  *
- * The copied components live inside Stash's React tree, so the native hooks
- * answer with Stash's message catalog (labels, `gender_types.*`, ...) in the
- * reader's language without the plugin carrying a second copy of those keys.
- * Older hosts — and the jsdom tests — fall back to the plugin's catalog.
+ * The copied components ask for Stash's ids (`actions.cancel`,
+ * `gender_types.*`, the detail labels). Those words live in the plugin
+ * catalogs under `native.`, so this formatter answers in the same language as
+ * everything else the plugin draws — in its own roots and inside Stash's tree
+ * alike. An id the catalogs do not carry reads as the id itself, which is how
+ * Stash formats a missing message.
  *
- * The injected tab pane and the scene dialog are separate React roots, so they
- * have no `IntlProvider` above them: the host's `useIntl` exists and still
- * throws there. That is a property of the root, not of the render, so the
- * caught call is stable and the plugin's catalog answers instead. Reading
- * `PluginApi` lazily (not at import) is what lets the same code work in both
- * roots.
+ * The plugin's own keys (`sdl.*`) reach this formatter too: the filter model
+ * carries both kinds of message id, so a key that names our catalog answers
+ * as it stands; only an id the plugin catalog does not hold is asked for
+ * under `native.`.
  */
-type IntlLike = {
-  useIntl?: () => {
-    formatMessage(
-      descriptor: { id: string; defaultMessage?: string },
-      values?: Record<string, string | number>
-    ): string;
-  };
-  FormattedMessage?: unknown;
-};
+function messageText(
+  id: string,
+  values?: Record<string, string | number>
+): string {
+  const text = t(id, values);
+  if (text !== id) return text;
+  const key = `native.${id}`;
+  const native = t(key, values);
+  return native === key ? id : native;
+}
 
-function fallbackUseIntl() {
+/**
+ * The formatter the copied components use.
+ *
+ * It answers from the plugin's catalogs rather than the host's `useIntl`:
+ * the plugin language can differ from Stash's, and a component drawn in
+ * either React root has to speak the language the reader chose for the
+ * plugin. Stash's own text is still Stash's wording — it is copied into the
+ * catalogs under `native.`.
+ *
+ * The object is rebuilt per render on purpose: several copied components memo
+ * on `intl`, and a new identity is what lets them pick up a language change.
+ */
+export function useIntl() {
   return {
     formatMessage(
       descriptor: { id: string; defaultMessage?: string },
       values?: Record<string, string | number>
     ): string {
-      return tn(descriptor.id, values);
+      return messageText(descriptor.id, values);
     },
     formatNumber(value: number): string {
-      return new Intl.NumberFormat().format(value);
+      return formatNumber(value);
     },
   };
-}
-
-export function useIntl(): ReturnType<typeof fallbackUseIntl> {
-  const nativeIntl = libraries()?.Intl as IntlLike | undefined;
-  const nativeUseIntl = nativeIntl?.useIntl as
-    | typeof fallbackUseIntl
-    | undefined;
-  if (nativeUseIntl) {
-    try {
-      return nativeUseIntl();
-    } catch {
-      // No IntlProvider above this root: the plugin catalog answers.
-    }
-  }
-  return fallbackUseIntl();
 }
 
 /**
@@ -526,7 +524,7 @@ export function FormattedMessage(props: {
 }
 
 export function FormattedNumber(props: { value: number }): unknown {
-  return new Intl.NumberFormat().format(props.value);
+  return formatNumber(props.value);
 }
 
 export function useFocus(): [{ current: HTMLInputElement | null }, () => void] {

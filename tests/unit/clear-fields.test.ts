@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, render } from "@testing-library/react";
-import { setLocale, setNativeFormatter } from "@/lib/i18n";
+import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 
 const api = vi.hoisted(() => ({
@@ -52,22 +52,11 @@ async function open(): Promise<HTMLElement> {
 beforeEach(() => {
   setLocale("");
   // Stash supplies the record-kind words, as it does for the counts elsewhere.
-  setNativeFormatter((descriptor) => {
-    const labels: Record<string, string> = {
-      performers: "Performers",
-      studios: "Studios",
-      tags: "Tags",
-      "config.tasks.only_dry_run":
-        "Only perform a dry run. Don't remove anything",
-    };
-    return labels[descriptor.id] ?? descriptor.id;
-  });
   api.runTask.mockClear();
   installReactDom();
 });
 
 afterEach(() => {
-  setNativeFormatter(null);
   cleanup();
 });
 

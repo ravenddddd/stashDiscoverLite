@@ -4,7 +4,7 @@ import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/data/source-rows";
 import type { EntityWorkItem } from "@/data/entity-works";
 import { sessionState } from "@/features/discover-tab/state/session";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   getTabHandlers,
   setTabHandlers,
@@ -284,7 +284,9 @@ describe("the derived view", () => {
       t("sdl.discoverTab.source.noLinkHint")
     );
     // The action opens Stash's own edit panel, where the link is added.
-    expect(note?.querySelector("button")?.textContent).toBe(tn("actions.edit"));
+    expect(note?.querySelector("button")?.textContent).toBe(
+      t("native.actions.edit")
+    );
     // Nothing here describes a result set: no toolbar, index or grid.
     expect(container.querySelector(".filtered-list-toolbar")).toBeNull();
     expect(container.querySelector(".paginationIndex")).toBeNull();

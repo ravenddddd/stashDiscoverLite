@@ -19,9 +19,9 @@
  * (skip rules, query method) have no meaning here and are not shown.
  */
 import { callGQL } from "@/api/stash";
-import { GENDER_ENUMS } from "@/data/gender";
+import { GENDER_ENUMS, GENDER_KEYS } from "@/data/gender";
 import { getSourceRows } from "@/data/source-rows";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Button,
   Modal,
@@ -102,22 +102,28 @@ const FIELDS = [
 
 /** The fields whose missing entities can be created. */
 const CREATE_MISSING = new Set(["studio", "performers", "tags"]);
-/** Field labels: Stash's own catalog first, then ours as the fallback. */
-/** The Stash message id for each identify option field. */
+/** The catalog key for each identify option field. */
 const FIELD_WORDS: Record<string, string> = {
-  title: "title",
-  code: "scene_code",
-  date: "date",
-  production_date: "production_date",
-  director: "director",
-  details: "details",
-  url: "url",
-  studio: "studio_and_parent",
-  performers: "performers",
-  tags: "tags",
-  stash_ids: "stash_ids",
+  title: "native.title",
+  code: "native.scene_code",
+  date: "native.date",
+  production_date: "native.production_date",
+  director: "native.director",
+  details: "native.details",
+  url: "native.url",
+  studio: "native.studio_and_parent",
+  performers: "native.performers",
+  tags: "native.tags",
+  stash_ids: "native.stash_ids",
 };
 const STRATEGIES: readonly Strategy[] = ["MERGE", "OVERWRITE", "IGNORE"];
+
+/** The catalog key for each strategy word. */
+const STRATEGY_KEYS: Record<Strategy, string> = {
+  MERGE: "native.actions.merge",
+  OVERWRITE: "native.actions.overwrite",
+  IGNORE: "native.actions.ignore",
+};
 
 /** Stash treats a missing or invalid strategy as MERGE. */
 function strategyOf(value: unknown): Strategy {
@@ -252,21 +258,27 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
     load();
   }, [load]);
 
-  const yes = tn("true");
-  const no = tn("false");
+  const yes = t("native.true");
+  const no = t("native.false");
   const strategyWord = (value: Strategy | null | undefined): string =>
-    tn(`actions.${String(value ?? "MERGE").toLowerCase()}`);
+    t(STRATEGY_KEYS[value ?? "MERGE"]);
   const booleanWord = (value: boolean | null | undefined): string =>
     value ? yes : no;
   const inheritLabel = (inherited?: string): string =>
     inherited
       ? t("sdl.settings.scan.metadata.identify.useDefaultWith", {
-          base: tn("actions.use_default"),
+          base: t("native.actions.use_default"),
           value: inherited,
         })
-      : tn("actions.use_default");
-  const fieldLabel = (field: string): string => tn(FIELD_WORDS[field] ?? field);
-  const genderLabel = (gender: string): string => tn(`gender_types.${gender}`);
+      : t("native.actions.use_default");
+  const fieldLabel = (field: string): string => {
+    const word = FIELD_WORDS[field];
+    return word ? t(word) : field;
+  };
+  const genderLabel = (gender: string): string => {
+    const key = GENDER_KEYS[gender.toUpperCase()];
+    return key ? t(key) : gender;
+  };
   const genderList = (genders: readonly string[]): string =>
     genders.map((gender) => genderLabel(gender)).join(" · ");
 
@@ -376,7 +388,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
     return (
       <>
         <tr>
-          <td>{tn("config.tasks.identify.performer_genders")}</td>
+          <td>{t("native.config.tasks.identify.performer_genders")}</td>
           {raw
             ? cell(
                 genders === null
@@ -386,7 +398,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
             : cell(genderList(global?.performerGenders ?? []))}
         </tr>
         <tr>
-          <td>{tn("config.tasks.identify.set_cover_images")}</td>
+          <td>{t("native.config.tasks.identify.set_cover_images")}</td>
           {raw
             ? cell(
                 cover === null
@@ -396,7 +408,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
             : cell(booleanWord(global?.setCoverImage))}
         </tr>
         <tr>
-          <td>{tn("config.tasks.identify.set_organized")}</td>
+          <td>{t("native.config.tasks.identify.set_organized")}</td>
           {raw
             ? cell(
                 organized === null
@@ -415,7 +427,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
     return (
       <>
         <h5>
-          {tn("config.tasks.identify.source_options", {
+          {t("native.config.tasks.identify.source_options", {
             source: sourceName,
           })}
         </h5>
@@ -432,13 +444,13 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
           </thead>
           <tbody>{renderOptionRows(endpoint)}</tbody>
         </Table>
-        <h5>{tn("config.tasks.identify.field_options")}</h5>
+        <h5>{t("native.config.tasks.identify.field_options")}</h5>
         <Table responsive size="sm" className="sdl-identify-table">
           <thead>
             <tr>
-              <th>{tn("config.tasks.identify.field")}</th>
-              <th>{tn("config.tasks.identify.strategy")}</th>
-              <th>{tn("config.tasks.identify.create_missing")}</th>
+              <th>{t("native.config.tasks.identify.field")}</th>
+              <th>{t("native.config.tasks.identify.strategy")}</th>
+              <th>{t("native.config.tasks.identify.create_missing")}</th>
             </tr>
           </thead>
           <tbody>{renderSourceRows(endpoint)}</tbody>
@@ -450,7 +462,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
   function renderGlobalEditor(): unknown {
     return (
       <>
-        <h5>{tn("config.tasks.identify.default_options")}</h5>
+        <h5>{t("native.config.tasks.identify.default_options")}</h5>
         <Table
           responsive
           size="sm"
@@ -464,13 +476,13 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
           </thead>
           <tbody>{renderOptionRows(null)}</tbody>
         </Table>
-        <h5>{tn("config.tasks.identify.field_options")}</h5>
+        <h5>{t("native.config.tasks.identify.field_options")}</h5>
         <Table responsive size="sm" className="sdl-identify-table">
           <thead>
             <tr>
-              <th>{tn("config.tasks.identify.field")}</th>
-              <th>{tn("config.tasks.identify.strategy")}</th>
-              <th>{tn("config.tasks.identify.create_missing")}</th>
+              <th>{t("native.config.tasks.identify.field")}</th>
+              <th>{t("native.config.tasks.identify.strategy")}</th>
+              <th>{t("native.config.tasks.identify.create_missing")}</th>
             </tr>
           </thead>
           <tbody>{renderGlobalRows()}</tbody>
@@ -481,14 +493,14 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
 
   return (
     <Modal show onHide={props.onClose} size="lg" centered keyboard>
-      <ModalHeader closeButton closeLabel={tn("actions.close")}>
+      <ModalHeader closeButton closeLabel={t("native.actions.close")}>
         <ModalTitle>{t("sdl.settings.scan.metadata.title")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
         {failed ? (
           <div className="sdl-identify-error">
             {t("sdl.settings.scan.options.loadFailed", {
-              task: tn("actions.identify"),
+              task: t("native.actions.identify"),
             })}
             <Button size="sm" variant="secondary" onClick={load}>
               {t("sdl.state.retry")}
@@ -500,7 +512,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
           <>
             <div className="sdl-identify-sources">
               <span className="sdl-identify-label">
-                {tn("config.tasks.identify.sources")}
+                {t("native.config.tasks.identify.sources")}
               </span>
               {[
                 {
@@ -529,9 +541,9 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
       <ModalFooter className="sdl-identify-footer">
         <span>
           {t("sdl.settings.scan.options.note", {
-            task: tn("actions.identify"),
-            settings: tn("settings"),
-            tasks: tn("config.categories.tasks"),
+            task: t("native.actions.identify"),
+            settings: t("native.settings"),
+            tasks: t("native.config.categories.tasks"),
           })}
         </span>
       </ModalFooter>

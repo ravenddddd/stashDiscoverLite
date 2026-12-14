@@ -22,6 +22,7 @@ import {
 import type { ListFilterModel } from "../../../models/list-filter/filter";
 import {
   getModifierCandidates,
+  MODIFIER_VALUE_KEYS,
   type ModifierValue,
   modifierValueToModifier,
 } from "./LabeledIdFilter";
@@ -137,7 +138,7 @@ export function SidebarOptionFilter(props: {
         {
           id: "none",
           label: `(${intl.formatMessage({
-            id: "criterion_modifier_values.none",
+            id: MODIFIER_VALUE_KEYS.none,
           })})`,
         },
       ];
@@ -147,7 +148,7 @@ export function SidebarOptionFilter(props: {
         {
           id: "any",
           label: `(${intl.formatMessage({
-            id: "criterion_modifier_values.any",
+            id: MODIFIER_VALUE_KEYS.any,
           })})`,
         },
       ];
@@ -168,7 +169,7 @@ export function SidebarOptionFilter(props: {
     }).map((value) => ({
       id: value,
       label: `(${intl.formatMessage({
-        id: `criterion_modifier_values.${value}`,
+        id: MODIFIER_VALUE_KEYS[value],
       })})`,
       className: "modifier-object",
       canExclude: false,

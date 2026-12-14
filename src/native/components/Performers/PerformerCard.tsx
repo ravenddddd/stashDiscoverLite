@@ -38,7 +38,7 @@
  */
 import { defaultEntityImage } from "@/lib/default-image";
 import { localImage } from "@/lib/image-cache";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { ageAtDate } from "@/lib/performer-age";
 import { CountryFlag } from "../Shared/CountryFlag";
 import { GridCard } from "../Shared/GridCard/GridCard";
@@ -316,11 +316,11 @@ export function PerformerCard(props: {
             <div className="text-truncate text-muted">{props.sub}</div>
           ) : age ? (
             <div className="performer-card__age">
-              {tn(
+              {t(
                 props.ageFromDate
-                  ? "media_info.performer_card.age_context"
-                  : "media_info.performer_card.age",
-                { age, years_old: tn("years_old") }
+                  ? "native.media_info.performer_card.age_context"
+                  : "native.media_info.performer_card.age",
+                { age, years_old: t("native.years_old") }
               )}
             </div>
           ) : null

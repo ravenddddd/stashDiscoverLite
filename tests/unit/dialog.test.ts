@@ -17,7 +17,7 @@ import {
   STATE_CRITERION_TYPE,
 } from "@/features/entity/filter/dialog";
 import type { ListFilterModel } from "@/features/filter/state/model";
-import { setLocale, setNativeFormatter } from "@/lib/i18n";
+import { setLocale } from "@/lib/i18n";
 import { vi } from "vitest";
 
 const applied = {
@@ -146,9 +146,6 @@ describe("the card", () => {
 
   it("shows a chip for the card's choice, and the chip's ✕ clears the card", async () => {
     installReactDom();
-    setNativeFormatter((descriptor) =>
-      descriptor.id === "criterion_modifier.equals" ? "is" : descriptor.id
-    );
     installEditFilterCard();
     const modal = dialog();
 
@@ -184,7 +181,6 @@ describe("the card", () => {
     // And the card is back to nothing chosen.
     expect(slot.querySelector(".selected-object")).toBeNull();
 
-    setNativeFormatter(null);
     modal.remove();
   });
 

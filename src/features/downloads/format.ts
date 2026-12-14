@@ -6,12 +6,13 @@
  * and a test can read one without mounting the card.
  */
 import type { DownloadRow } from "@/api/downloads";
+import { ENTITY_KIND_KEYS } from "@/data/entity-kind";
 import { downloadStatusKey, inLibrary } from "@/config/download-status";
 import { downloaderSpec } from "@/config/downloaders";
 import { indexerSpec } from "@/config/indexers";
 import { whisparrBaseUrl } from "@/config/whisparr";
 import { localImage, noteImage } from "@/lib/image-cache";
-import { formatNumber, t, tn } from "@/lib/i18n";
+import { formatNumber, t } from "@/lib/i18n";
 
 /**
  * The reasons the importer writes, and where they are worded.
@@ -102,7 +103,9 @@ export function importWarnings(row: DownloadRow): string[] {
       WARNING_REASONS[String(warning.reason ?? "")] ??
       "sdl.downloads.conflict.warning.generic";
     return t(reason, {
-      kind: tn(String(warning.kind ?? "")),
+      kind: warning.kind
+        ? t(ENTITY_KIND_KEYS[warning.kind as keyof typeof ENTITY_KIND_KEYS].one)
+        : "",
       name: String(warning.name ?? ""),
       other: String(warning.other ?? ""),
     });

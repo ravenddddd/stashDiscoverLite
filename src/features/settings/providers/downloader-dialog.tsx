@@ -12,7 +12,7 @@ import { downloaderCheck } from "@/api/downloader";
 import { downloaderKeys, downloaderSpec } from "@/config/downloaders";
 import { settingText } from "@/config/settings-registry";
 import { versionAtLeast } from "@/lib/versions";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   autoFingerprint,
   downloaderFingerprintParts,
@@ -103,7 +103,7 @@ export function DownloaderDialog(props: {
 
   return (
     <Modal show onHide={props.onClose} centered>
-      <ModalHeader closeButton closeLabel={tn("actions.close")}>
+      <ModalHeader closeButton closeLabel={t("native.actions.close")}>
         <ModalTitle>{spec?.name ?? props.kind}</ModalTitle>
       </ModalHeader>
       <ModalBody>
@@ -212,7 +212,7 @@ export function DownloaderDialog(props: {
           </Button>
         </span>
         <Button variant="secondary" onClick={props.onClose}>
-          {tn("actions.cancel")}
+          {t("native.actions.cancel")}
         </Button>
         <Button
           variant="primary"

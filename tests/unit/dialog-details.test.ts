@@ -19,7 +19,6 @@ import {
   setDialogDetails,
   setDialogDetailsHandlers,
 } from "@/features/dialog/details/state";
-import { setNativeFormatter } from "@/lib/i18n";
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
@@ -36,33 +35,10 @@ function renderDetails(item: unknown, scene: unknown): void {
 }
 
 /** The labels Stash supplies for the ids this block asks for. */
-const NATIVE_LABELS: Record<string, string> = {
-  scene_code: "Studio Code",
-  date: "Date",
-  production_date: "Production Date",
-  duration: "Duration",
-  director: "Director",
-  studio: "Studio",
-  performers: "Performers",
-  tags: "Tags",
-  details: "Details",
-  urls: "URLs",
-  stash_ids: "Stash IDs",
-  age_on_date: "{age} at production",
-  "media_info.performer_card.age": "{age} {years_old}",
-  "media_info.performer_card.age_context": "{age} {years_old} at production",
-  years_old: "years old",
-};
 
 beforeEach(() => {
   installOverlayStubs();
   vi.clearAllMocks();
-  setNativeFormatter((descriptor, values) => {
-    const text = NATIVE_LABELS[descriptor.id] ?? descriptor.id;
-    return text.replace(/\{(\w+)\}/g, (match, name: string) =>
-      values?.[name] === undefined ? match : String(values[name])
-    );
-  });
   lookupPerformers.mockResolvedValue(new Map());
   lookupTags.mockResolvedValue(new Map());
   document.body.innerHTML = "";
@@ -75,7 +51,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  setNativeFormatter(null);
   vi.useRealTimers();
 });
 

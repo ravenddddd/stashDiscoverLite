@@ -82,19 +82,20 @@ export type CriterionValue =
   | IGenderFilterValue;
 
 const modifierMessageIDs: Record<string, string> = {
-  [CriterionModifier.Equals]: "criterion_modifier.equals",
-  [CriterionModifier.NotEquals]: "criterion_modifier.not_equals",
-  [CriterionModifier.GreaterThan]: "criterion_modifier.greater_than",
-  [CriterionModifier.LessThan]: "criterion_modifier.less_than",
-  [CriterionModifier.IsNull]: "criterion_modifier.is_null",
-  [CriterionModifier.NotNull]: "criterion_modifier.not_null",
-  [CriterionModifier.Includes]: "criterion_modifier.includes",
-  [CriterionModifier.IncludesAll]: "criterion_modifier.includes_all",
-  [CriterionModifier.Excludes]: "criterion_modifier.excludes",
-  [CriterionModifier.MatchesRegex]: "criterion_modifier.matches_regex",
-  [CriterionModifier.NotMatchesRegex]: "criterion_modifier.not_matches_regex",
-  [CriterionModifier.Between]: "criterion_modifier.between",
-  [CriterionModifier.NotBetween]: "criterion_modifier.not_between",
+  [CriterionModifier.Equals]: "native.criterion_modifier.equals",
+  [CriterionModifier.NotEquals]: "native.criterion_modifier.not_equals",
+  [CriterionModifier.GreaterThan]: "native.criterion_modifier.greater_than",
+  [CriterionModifier.LessThan]: "native.criterion_modifier.less_than",
+  [CriterionModifier.IsNull]: "native.criterion_modifier.is_null",
+  [CriterionModifier.NotNull]: "native.criterion_modifier.not_null",
+  [CriterionModifier.Includes]: "native.criterion_modifier.includes",
+  [CriterionModifier.IncludesAll]: "native.criterion_modifier.includes_all",
+  [CriterionModifier.Excludes]: "native.criterion_modifier.excludes",
+  [CriterionModifier.MatchesRegex]: "native.criterion_modifier.matches_regex",
+  [CriterionModifier.NotMatchesRegex]:
+    "native.criterion_modifier.not_matches_regex",
+  [CriterionModifier.Between]: "native.criterion_modifier.between",
+  [CriterionModifier.NotBetween]: "native.criterion_modifier.not_between",
 };
 
 export abstract class Criterion {

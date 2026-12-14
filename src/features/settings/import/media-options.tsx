@@ -12,7 +12,7 @@
  * would drift the moment either side changed.
  */
 import { callGQL } from "@/api/stash";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Button,
   Modal,
@@ -36,100 +36,100 @@ interface OptionRow {
 const SCAN_ROWS: OptionRow[] = [
   {
     flag: "scanGenerateCovers",
-    key: "config.tasks.generate_video_covers_during_scan",
+    key: "native.config.tasks.generate_video_covers_during_scan",
     fallbackOn: true,
   },
   {
     flag: "scanGeneratePreviews",
-    key: "config.tasks.generate_video_previews_during_scan",
+    key: "native.config.tasks.generate_video_previews_during_scan",
   },
   {
     flag: "scanGenerateImagePreviews",
-    key: "config.tasks.generate_previews_during_scan",
+    key: "native.config.tasks.generate_previews_during_scan",
   },
   {
     flag: "scanGenerateSprites",
-    key: "config.tasks.generate_sprites_during_scan",
+    key: "native.config.tasks.generate_sprites_during_scan",
   },
   {
     flag: "scanGeneratePhashes",
-    key: "config.tasks.generate_phashes_during_scan",
+    key: "native.config.tasks.generate_phashes_during_scan",
   },
   {
     flag: "scanGenerateThumbnails",
-    key: "config.tasks.generate_thumbnails_during_scan",
+    key: "native.config.tasks.generate_thumbnails_during_scan",
   },
   {
     flag: "scanGenerateImagePhashes",
-    key: "config.tasks.generate_image_phashes_during_scan",
+    key: "native.config.tasks.generate_image_phashes_during_scan",
   },
   {
     flag: "scanGenerateClipPreviews",
-    key: "config.tasks.generate_clip_previews_during_scan",
+    key: "native.config.tasks.generate_clip_previews_during_scan",
   },
   {
     flag: "rescan",
-    key: "config.tasks.rescan",
+    key: "native.config.tasks.rescan",
   },
 ];
 
 const GENERATE_ROWS: OptionRow[] = [
   {
     flag: "covers",
-    key: "dialogs.scene_gen.covers",
+    key: "native.dialogs.scene_gen.covers",
     fallbackOn: true,
   },
   {
     flag: "sprites",
-    key: "dialogs.scene_gen.sprites",
+    key: "native.dialogs.scene_gen.sprites",
     fallbackOn: true,
   },
   {
     flag: "previews",
-    key: "dialogs.scene_gen.video_previews",
+    key: "native.dialogs.scene_gen.video_previews",
     fallbackOn: true,
   },
   {
     flag: "imagePreviews",
-    key: "dialogs.scene_gen.image_previews",
+    key: "native.dialogs.scene_gen.image_previews",
   },
   {
     flag: "phashes",
-    key: "dialogs.scene_gen.phash",
+    key: "native.dialogs.scene_gen.phash",
     fallbackOn: true,
   },
   {
     flag: "imagePhashes",
-    key: "dialogs.scene_gen.image_phash",
+    key: "native.dialogs.scene_gen.image_phash",
   },
   {
     flag: "imageThumbnails",
-    key: "dialogs.scene_gen.image_thumbnails",
+    key: "native.dialogs.scene_gen.image_thumbnails",
   },
   {
     flag: "clipPreviews",
-    key: "dialogs.scene_gen.clip_previews",
+    key: "native.dialogs.scene_gen.clip_previews",
   },
   {
     flag: "markers",
-    key: "dialogs.scene_gen.markers",
+    key: "native.dialogs.scene_gen.markers",
     fallbackOn: true,
   },
   {
     flag: "markerImagePreviews",
-    key: "dialogs.scene_gen.marker_image_previews",
+    key: "native.dialogs.scene_gen.marker_image_previews",
   },
   {
     flag: "markerScreenshots",
-    key: "dialogs.scene_gen.marker_screenshots",
+    key: "native.dialogs.scene_gen.marker_screenshots",
   },
   {
     flag: "transcodes",
-    key: "dialogs.scene_gen.transcodes",
+    key: "native.dialogs.scene_gen.transcodes",
   },
   {
     flag: "interactiveHeatmapsSpeeds",
-    key: "dialogs.scene_gen.interactive_heatmap_speed",
+    key: "native.dialogs.scene_gen.interactive_heatmap_speed",
   },
 ];
 
@@ -206,9 +206,11 @@ function MediaOptionsDialog(props: { kind: Kind; onClose(): void }): unknown {
   const [loaded, setLoaded] = React.useState<Loaded | null>(null);
   const [failed, setFailed] = React.useState(false);
   const rows = rowsOf(props.kind);
-  const yes = tn("true");
-  const no = tn("false");
-  const task = tn(props.kind === "scan" ? "actions.scan" : "actions.generate");
+  const yes = t("native.true");
+  const no = t("native.false");
+  const task = t(
+    props.kind === "scan" ? "native.actions.scan" : "native.actions.generate"
+  );
 
   const load = React.useCallback((): void => {
     setFailed(false);
@@ -224,7 +226,7 @@ function MediaOptionsDialog(props: { kind: Kind; onClose(): void }): unknown {
 
   return (
     <Modal show onHide={props.onClose} size="lg" centered keyboard>
-      <ModalHeader closeButton closeLabel={tn("actions.close")}>
+      <ModalHeader closeButton closeLabel={t("native.actions.close")}>
         <ModalTitle>
           {t(
             props.kind === "scan"
@@ -258,7 +260,7 @@ function MediaOptionsDialog(props: { kind: Kind; onClose(): void }): unknown {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.flag}>
-                  <td>{tn(row.key)}</td>
+                  <td>{t(row.key)}</td>
                   <td className="sdl-identify-value">
                     {loaded.values[row.flag] ? yes : no}
                   </td>
@@ -272,8 +274,8 @@ function MediaOptionsDialog(props: { kind: Kind; onClose(): void }): unknown {
         <span>
           {t("sdl.settings.scan.options.note", {
             task,
-            settings: tn("settings"),
-            tasks: tn("config.categories.tasks"),
+            settings: t("native.settings"),
+            tasks: t("native.config.categories.tasks"),
           })}
         </span>
       </ModalFooter>

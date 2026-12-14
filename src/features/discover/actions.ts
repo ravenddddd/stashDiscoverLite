@@ -6,10 +6,11 @@
  * as behaviour. They write `pageState`, name it in the address and ask the
  * datasets to re-read; none of them renders.
  */
+import { ENTITY_KIND_KEYS } from "@/data/entity-kind";
 import { DISCOVER_PATH } from "@/constants";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { defaultPerformerCriteria } from "@/features/filter/performers/model";
 import {
   criteriaCleared,
@@ -216,9 +217,12 @@ export function entityNotFound(kind: EntityKind): void {
   replaceAddress(DISCOVER_PATH);
   ensureViewData("overview");
   notifyPage();
-  pageActions().toast(t("sdl.entities.error.notFound", { entity: tn(kind) }), {
-    variant: "danger",
-  });
+  pageActions().toast(
+    t("sdl.entities.error.notFound", { entity: t(ENTITY_KIND_KEYS[kind].one) }),
+    {
+      variant: "danger",
+    }
+  );
 }
 
 export function switchView(view: string): void {

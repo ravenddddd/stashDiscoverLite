@@ -160,6 +160,19 @@ export interface SortOptionView {
   plugin?: boolean;
 }
 
+/** Stash's catalog key for each sort it names; the plugin's keys have labels. */
+type StashSortKey = Exclude<SortKey, "marked" | "hot" | "relevance">;
+const SORT_MESSAGE_KEYS: Record<StashSortKey, string> = {
+  random: "native.random",
+  date: "native.date",
+  duration: "native.duration",
+  studio: "native.studio",
+  code: "native.scene_code",
+  title: "native.title",
+  tag_count: "native.tag_count",
+  performer_count: "native.performer_count",
+};
+
 /** The keys every scene list offers; the ranking and the search prepend one. */
 const BASE_SORT_KEYS: readonly SortKey[] = [
   "random",
@@ -202,8 +215,6 @@ export function sortOptions(view: string): SortOptionView[] {
     if (key === "hot" || key === "relevance") {
       return { value: key, label: t(`sdl.filter.sort.${key}`) };
     }
-    // Stash words most keys with the id of the same name; its scene list
-    // calls the studio code `scene_code`.
-    return { value: key, messageID: key === "code" ? "scene_code" : key };
+    return { value: key, messageID: SORT_MESSAGE_KEYS[key] };
   });
 }

@@ -5,12 +5,13 @@
  *
  * Adaptations: the gender arrives as the catalog's string rather than Stash's
  * generated enum; the glyphs come from the bridge's FontAwesome; the label is
- * Stash's own `gender_types.*` sentence via `tn` (which reads the host
- * catalog first); and a `tip` wrapper may be passed in — the plugin's `Tip`
+ * Stash's own `gender_types.*` sentence via the copied `native.` entry; and
+ * a `tip` wrapper may be passed in — the plugin's `Tip`
  * lives under `ui/`, which a copy may not import, so the caller supplies the
  * wrapping when it wants one.
  */
-import { tn } from "@/lib/i18n";
+import { GENDER_KEYS } from "@/data/gender";
+import { t } from "@/lib/i18n";
 import {
   Icon,
   React,
@@ -40,7 +41,7 @@ export function GenderIcon(props: {
 }): unknown {
   const gender = String(props.gender ?? "").toUpperCase();
   if (!gender) return null;
-  const label = tn(`gender_types.${gender}`);
+  const label = GENDER_KEYS[gender] ? t(GENDER_KEYS[gender]) : gender;
   const node = (
     <span role="img" aria-label={label}>
       <Icon

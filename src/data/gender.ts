@@ -17,6 +17,16 @@ const GENDER_ENUM: Record<string, string> = {
   "Non-Binary": "NON_BINARY",
 };
 
+/** The catalog key of Stash's word for each enum spelling. */
+export const GENDER_KEYS: Record<string, string> = {
+  FEMALE: "native.gender_types.FEMALE",
+  MALE: "native.gender_types.MALE",
+  TRANSGENDER_MALE: "native.gender_types.TRANSGENDER_MALE",
+  TRANSGENDER_FEMALE: "native.gender_types.TRANSGENDER_FEMALE",
+  INTERSEX: "native.gender_types.INTERSEX",
+  NON_BINARY: "native.gender_types.NON_BINARY",
+};
+
 /** Stash's display strings, in the order its filter shows them. */
 export const GENDER_VALUES = Object.keys(GENDER_ENUM);
 

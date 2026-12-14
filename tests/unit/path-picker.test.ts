@@ -16,7 +16,7 @@ import {
   fireEvent,
   render as renderTree,
 } from "@testing-library/react";
-import { setLocale, setNativeFormatter } from "@/lib/i18n";
+import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 
 const api = vi.hoisted(() => ({
@@ -61,20 +61,9 @@ function confirm(container: HTMLElement): HTMLButtonElement {
   ) as HTMLButtonElement;
 }
 
-const NATIVE: Record<string, string> = {
-  "actions.confirm": "Confirm",
-  "actions.cancel": "Cancel",
-  "actions.clear": "Clear",
-  "actions.close": "Close",
-  "actions.select_folders": "Select folders",
-  "setup.folder.file_path": "File path",
-  "setup.folder.up_dir": "Up a directory",
-};
-
 beforeEach(() => {
   setLocale("");
   installReactDom();
-  setNativeFormatter(({ id }) => NATIVE[id] ?? id);
   api.callGQL.mockReset();
   api.callGQL.mockImplementation((query: unknown, variables?: unknown) =>
     // A rejected promise, not a synchronous throw: the picker reads the
@@ -85,7 +74,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  setNativeFormatter(null);
 });
 
 describe("the folder picker", () => {

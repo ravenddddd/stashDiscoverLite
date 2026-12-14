@@ -11,7 +11,7 @@
  * The body is `SceneDialogBody` from `body.tsx`, rendered into the ModalBody
  * below; this module only owns the frame around it.
  */
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Modal,
   ModalBody,
@@ -214,7 +214,9 @@ function NavArrow(props: {
   onStep(): void;
 }): unknown {
   const label =
-    props.side === "prev" ? tn("pagination.previous") : tn("pagination.next");
+    props.side === "prev"
+      ? t("native.pagination.previous")
+      : t("native.pagination.next");
   const style = props.placement
     ? {
         top: `${Math.round(props.placement.top)}px`,

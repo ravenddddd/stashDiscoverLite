@@ -140,6 +140,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the page in the entity link and ignored-scene hint, are labelled
   DiscoverLite, so they are not mistaken for stashDiscover's entry when both
   plugins are installed.
+- The interface language setting now covers the words the plugin borrows
+  from Stash — action words, entity and gender names, detail labels, the sort
+  and identify words — so the interface no longer mixes two languages when
+  the plugin's language differs from Stash's.
 
 ### Fixed
 

@@ -12,7 +12,7 @@
  * height. The props are narrowed to `className`, `src` and `alt` (no
  * arbitrary `<img>` pass-through), and `PatchComponent` is dropped.
  */
-import { tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { React, Spinner } from "../../stash";
 
 export function DetailImage(props: {
@@ -78,7 +78,7 @@ export function DetailImage(props: {
       {loaded ? null : (
         <span className="sdl-detail-image-spinner" role="status">
           <Spinner animation="border" />
-          <span className="sr-only">{tn("loading.generic")}</span>
+          <span className="sr-only">{t("native.loading.generic")}</span>
         </span>
       )}
     </>

@@ -10,7 +10,7 @@
 import { sceneToggleLabel } from "@/config/filter-labels";
 import type { SceneStateFilter } from "@/config/scene-state";
 import type { SortOptionView } from "@/config/sort";
-import { tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { ButtonToolbar, faBox, faCalendarCheck } from "@/native/stash";
 import { IconToggle } from "@/ui/filters/icon-toggle";
 import { StateFilterButton } from "@/ui/filters/state-filter-button";
@@ -142,7 +142,7 @@ export function FilteredToolbar(props: {
         className="search-term-input"
         value={draft}
         setValue={setDraftValue}
-        placeholder={tn("actions.search") + "…"}
+        placeholder={t("native.actions.search") + "…"}
         onEnter={props.onSubmit ? submit : undefined}
         onCompositionStart={() => setComposing(true)}
         onCompositionEnd={() => setComposing(false)}

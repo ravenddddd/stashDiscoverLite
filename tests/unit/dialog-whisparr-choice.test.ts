@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as React from "react";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { installReactDom } from "./helpers/react-dom";
-import { setLocale, tn } from "@/lib/i18n";
+import { setLocale, t } from "@/lib/i18n";
 
 const check = vi.hoisted(() => vi.fn());
 vi.mock("@/api/whisparr", () => ({ whisparrCheck: check }));
@@ -103,9 +103,9 @@ describe("the Whisparr push choice", () => {
     const onPush = vi.fn();
     const container = mount(onPush);
     await waitFor(() =>
-      expect(button(container, tn("actions.apply")).disabled).toBe(false)
+      expect(button(container, t("native.actions.apply")).disabled).toBe(false)
     );
-    fireEvent.click(button(container, tn("actions.apply")));
+    fireEvent.click(button(container, t("native.actions.apply")));
     expect(onPush).toHaveBeenCalledWith({
       root: "/stash/archived",
       stashPath: "/data/Downloads/archived",
@@ -121,14 +121,14 @@ describe("the Whisparr push choice", () => {
     const onPush = vi.fn();
     const container = mount(onPush);
     await waitFor(() =>
-      expect(button(container, tn("actions.apply")).disabled).toBe(false)
+      expect(button(container, t("native.actions.apply")).disabled).toBe(false)
     );
     fireEvent.change(rootSelect(container), { target: { value: "1" } });
     const profile = [...container.querySelectorAll("select")].find((select) =>
       [...select.options].some((option) => option.textContent === "4K")
     ) as HTMLSelectElement;
     fireEvent.change(profile, { target: { value: "2" } });
-    fireEvent.click(button(container, tn("actions.apply")));
+    fireEvent.click(button(container, t("native.actions.apply")));
     expect(onPush).toHaveBeenCalledWith(
       expect.objectContaining({
         root: "/stash/incoming",
@@ -147,6 +147,6 @@ describe("the Whisparr push choice", () => {
     await waitFor(() =>
       expect(container.textContent).toContain("API key rejected")
     );
-    expect(button(container, tn("actions.apply")).disabled).toBe(true);
+    expect(button(container, t("native.actions.apply")).disabled).toBe(true);
   });
 });

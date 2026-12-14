@@ -22,7 +22,7 @@
  * in that pass. A layout effect runs after Stash has written it and before the
  * browser paints.
  */
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { faEyeSlash, faRss } from "@/native/stash";
 import { STATE_FIELD } from "@/data/state-field";
 import type { StateSelection } from "./model";
@@ -73,7 +73,7 @@ export function stateValueIcon(value: string): unknown {
 export function stateSelectionLabel(selection: StateSelection): string {
   const names = selection.map(stateValueLabel).join(", ");
   return names
-    ? `${t("sdl.filter.state")} ${tn("criterion_modifier.equals")} ${names}`
+    ? `${t("sdl.filter.state")} ${t("native.criterion_modifier.equals")} ${names}`
     : "";
 }
 

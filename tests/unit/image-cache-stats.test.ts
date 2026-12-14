@@ -11,10 +11,6 @@ import {
   render as renderTree,
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import {
-  clearNativeMessages,
-  installNativeMessages,
-} from "./helpers/native-messages";
 import { writePluginSetting } from "@/config/plugin-settings";
 import { ImageCacheBody } from "@/features/settings/cache/image-cache-stats";
 
@@ -55,13 +51,11 @@ vi.mock("@/api/database", () => ({ clearDatabase }));
 
 beforeEach(() => {
   setLocale("");
-  installNativeMessages();
   vi.clearAllMocks();
   config.imageCacheEnabled = true;
 });
 
 afterEach(() => {
-  clearNativeMessages();
   cleanup();
 });
 

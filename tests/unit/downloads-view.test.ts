@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, render as renderTree } from "@testing-library/react";
-import { setLocale, tn } from "@/lib/i18n";
+import { setLocale, t } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import { DownloadsView } from "@/features/downloads/page";
 
@@ -382,7 +382,7 @@ describe("the downloads view", () => {
       await Promise.resolve();
     });
     expect(api.listFiles).toHaveBeenCalledWith(KEY);
-    const run = byText(document, tn("actions.apply"));
+    const run = byText(document, t("native.actions.apply"));
     await act(async () => {
       run?.click();
       await Promise.resolve();
@@ -403,7 +403,7 @@ describe("the downloads view", () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(byText(document, tn("actions.apply"))).toBeNull();
+    expect(byText(document, t("native.actions.apply"))).toBeNull();
     expect(api.pickFile).toHaveBeenCalledWith(KEY, "A.mp4");
   });
 
@@ -414,7 +414,7 @@ describe("the downloads view", () => {
       button(container, "Metadata and generate")?.click();
       await Promise.resolve();
     });
-    const run = byText(document, tn("actions.apply"));
+    const run = byText(document, t("native.actions.apply"));
     await act(async () => {
       run?.click();
       await Promise.resolve();
@@ -488,7 +488,7 @@ describe("the downloads view", () => {
       }),
     ];
     const container = await mount();
-    expect(button(container, tn("actions.cancel"))).not.toBeNull();
+    expect(button(container, t("native.actions.cancel"))).not.toBeNull();
     expect(button(container, "Open Whisparr")).not.toBeNull();
     expect(button(container, "Pause")).toBeNull();
     expect(container.textContent).toContain("HD-1080p");
@@ -503,7 +503,7 @@ describe("the downloads view", () => {
       "noopener,noreferrer"
     );
     await act(async () => {
-      button(container, tn("actions.cancel"))?.click();
+      button(container, t("native.actions.cancel"))?.click();
       await Promise.resolve();
       await Promise.resolve();
     });

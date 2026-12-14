@@ -20,7 +20,7 @@ import {
   whisparrStashTagIds,
 } from "@/config/whisparr";
 import { useImportOptions } from "@/ui/hooks/use-import-options";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Button,
   FormControl,
@@ -122,7 +122,7 @@ export function WhisparrPushChoice(props: {
       centered
       className="sdl-whisparr-choice sdl-stacked-dialog"
     >
-      <ModalHeader closeButton closeLabel={tn("actions.close")}>
+      <ModalHeader closeButton closeLabel={t("native.actions.close")}>
         <ModalTitle>{t("sdl.provider.whisparr.push")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
@@ -171,14 +171,16 @@ export function WhisparrPushChoice(props: {
               value={movieTags}
               onChange={setMovieTags}
               placeholder={t("sdl.provider.policy.pick", {
-                subject: tn("tags"),
+                subject: t("native.tags"),
               })}
               portalTarget={menuHost}
             />
           </div>
           <div className="sdl-dialog-field">
             <label>
-              {t("sdl.provider.policy.addAfter", { subject: tn("groups") })}
+              {t("sdl.provider.policy.addAfter", {
+                subject: t("native.groups"),
+              })}
             </label>
             <MultiSelect
               options={groupOptions}
@@ -193,20 +195,20 @@ export function WhisparrPushChoice(props: {
                 );
               }}
               placeholder={t("sdl.provider.policy.pick", {
-                subject: tn("groups"),
+                subject: t("native.groups"),
               })}
             />
           </div>
           <div className="sdl-dialog-field">
             <label>
-              {t("sdl.provider.policy.addAfter", { subject: tn("tags") })}
+              {t("sdl.provider.policy.addAfter", { subject: t("native.tags") })}
             </label>
             <MultiSelect
               options={tagOptions}
               value={stashTags}
               onChange={setStashTags}
               placeholder={t("sdl.provider.policy.pick", {
-                subject: tn("tags"),
+                subject: t("native.tags"),
               })}
               portalTarget={menuHost}
             />
@@ -216,7 +218,7 @@ export function WhisparrPushChoice(props: {
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" onClick={props.onClose}>
-          {tn("actions.cancel")}
+          {t("native.actions.cancel")}
         </Button>
         <Button
           variant="primary"
@@ -233,7 +235,7 @@ export function WhisparrPushChoice(props: {
             })
           }
         >
-          {tn("actions.apply")}
+          {t("native.actions.apply")}
         </Button>
       </ModalFooter>
     </Modal>

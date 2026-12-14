@@ -18,7 +18,7 @@ import {
   DropdownToggle,
 } from "@/native/stash";
 import { React } from "@/ui/react";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { downloaderSpec } from "@/config/downloaders";
 import {
@@ -93,8 +93,8 @@ export function DownloadsToolbar(props: {
         value={draft}
         setValue={setDraft}
         placeholder={t("sdl.downloads.toolbar.search", {
-          title: tn("title"),
-          code: tn("scene_code"),
+          title: t("native.title"),
+          code: t("native.scene_code"),
         })}
       />
       <SortBySelect

@@ -12,7 +12,7 @@
  * the window, and only a submitted term asks the source again.
  */
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { useSceneList } from "@/ui/scene-list/use-scene-list";
 import { SceneGrid, SceneListView } from "@/ui/scene-list/view";
@@ -144,10 +144,10 @@ export function SearchPane(props: {
       <StatePanel
         kind="empty"
         message={t("sdl.scenes.search.prompt", {
-          title: tn("title"),
-          code: tn("scene_code"),
-          performer: tn("performer"),
-          studio: tn("studio"),
+          title: t("native.title"),
+          code: t("native.scene_code"),
+          performer: t("native.performer"),
+          studio: t("native.studio"),
         })}
       />
     );

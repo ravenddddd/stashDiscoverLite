@@ -7,7 +7,7 @@
  */
 import { downloaderCategories } from "@/api/downloader";
 import { callGQL } from "@/api/stash";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { downloaderSpec } from "@/config/downloaders";
 import type { DownloaderSpec } from "@/config/downloaders";
 import {
@@ -57,7 +57,7 @@ function previewRows(
   const flagWords = (label: string, on: boolean): string =>
     t("sdl.general.labelValue", {
       label,
-      value: tn(on ? "true" : "false"),
+      value: t(on ? "native.true" : "native.false"),
     });
   const flags = [
     flagWords(t("sdl.provider.downloader.startNow"), profile.startNow),
@@ -81,7 +81,7 @@ function previewRows(
       // way the mapping row does; a sentence about the field would read as a
       // value.
       category
-        ? profile.category || tn("none")
+        ? profile.category || t("native.none")
         : profile.downloadDir || defaultPath || "—",
     ],
     [
@@ -114,13 +114,13 @@ function previewRows(
     ]);
     if (profile.groupIds.length) {
       rows.push([
-        t("sdl.provider.policy.addAfter", { subject: tn("groups") }),
+        t("sdl.provider.policy.addAfter", { subject: t("native.groups") }),
         pills(profile.groupIds, names),
       ]);
     }
     if (profile.tagIds.length) {
       rows.push([
-        t("sdl.provider.policy.addAfter", { subject: tn("tags") }),
+        t("sdl.provider.policy.addAfter", { subject: t("native.tags") }),
         pills(profile.tagIds, names),
       ]);
     }
@@ -202,7 +202,7 @@ export function DownloadChoiceDialog(props: {
       centered
       className="sdl-download-choice sdl-stacked-dialog"
     >
-      <ModalHeader closeButton closeLabel={tn("actions.cancel")}>
+      <ModalHeader closeButton closeLabel={t("native.actions.cancel")}>
         <ModalTitle>{t("sdl.dialog.download")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
@@ -219,7 +219,7 @@ export function DownloadChoiceDialog(props: {
         >
           {props.profiles.map((item) => (
             <option key={item.id} value={item.id}>
-              {item.builtin ? tn("actions.use_default") : item.name}
+              {item.builtin ? t("native.actions.use_default") : item.name}
             </option>
           ))}
         </FormControl>
@@ -238,7 +238,7 @@ export function DownloadChoiceDialog(props: {
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" onClick={props.onClose}>
-          {tn("actions.cancel")}
+          {t("native.actions.cancel")}
         </Button>
         <Button
           variant="primary"

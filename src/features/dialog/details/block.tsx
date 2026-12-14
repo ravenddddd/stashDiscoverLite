@@ -9,7 +9,7 @@ import { lookupPerformers } from "@/data/performer-links";
 import { lookupStudios } from "@/data/studio-links";
 import { lookupTags } from "@/data/tag-links";
 import { formatDuration } from "@/lib/format";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
 import {
   appUrl,
@@ -111,7 +111,7 @@ function PerformerRow(props: {
             type="button"
             className="sdl-performer-row-nav sdl-performer-row-prev"
             disabled={nav.start}
-            aria-label={tn("pagination.previous")}
+            aria-label={t("native.pagination.previous")}
             onClick={() => page(-1)}
           >
             <span className="sdl-chevron sdl-chevron-prev" aria-hidden="true" />
@@ -120,7 +120,7 @@ function PerformerRow(props: {
             type="button"
             className="sdl-performer-row-nav sdl-performer-row-next"
             disabled={nav.end}
-            aria-label={tn("pagination.next")}
+            aria-label={t("native.pagination.next")}
             onClick={() => page(1)}
           >
             <span className="sdl-chevron sdl-chevron-next" aria-hidden="true" />
@@ -315,19 +315,19 @@ export function DialogDetails(): unknown {
           {/* The five cells below always render, empty or not: the grid keeps
               its columns, and a missing value reads as "the source has none"
               rather than as a field this page never shows. */}
-          <MetaItem label={tn("scene_code")} value={scene.code ?? ""} />
-          <MetaItem label={tn("date")} value={scene.release_date ?? ""} />
+          <MetaItem label={t("native.scene_code")} value={scene.code ?? ""} />
+          <MetaItem label={t("native.date")} value={scene.release_date ?? ""} />
           {scene.production_date ? (
             <MetaItem
-              label={tn("production_date")}
+              label={t("native.production_date")}
               value={scene.production_date}
             />
           ) : null}
           <MetaItem
-            label={tn("duration")}
+            label={t("native.duration")}
             value={scene.duration ? formatDuration(scene.duration) : ""}
           />
-          <MetaItem label={tn("director")} value={scene.director ?? ""} />
+          <MetaItem label={t("native.director")} value={scene.director ?? ""} />
         </div>
       </div>
 
@@ -336,7 +336,7 @@ export function DialogDetails(): unknown {
           <div className="sdl-media-block">
             {studioName ? (
               <div className="sdl-media-col sdl-media-studio">
-                <span className="detail-item-title">{tn("studio")}</span>
+                <span className="detail-item-title">{t("native.studio")}</span>
                 <StudioCard
                   studio={{
                     name: studioName,
@@ -368,7 +368,9 @@ export function DialogDetails(): unknown {
             ) : null}
             {performers.length ? (
               <div className="sdl-media-col sdl-media-performers">
-                <span className="detail-item-title">{tn("performers")}</span>
+                <span className="detail-item-title">
+                  {t("native.performers")}
+                </span>
                 <PerformerRow
                   performers={performers}
                   ageFromDate={String(
@@ -392,7 +394,7 @@ export function DialogDetails(): unknown {
       ) : null}
 
       {tags.some((tag) => tag?.name) ? (
-        <Row label={tn("tags")}>
+        <Row label={t("native.tags")}>
           <div className="sdl-pill-row">
             {tags
               .filter((tag) => tag?.name)
@@ -409,13 +411,13 @@ export function DialogDetails(): unknown {
       ) : null}
 
       {scene.details ? (
-        <Row label={tn("details")}>
+        <Row label={t("native.details")}>
           <div className="sdl-synopsis-text">{scene.details}</div>
         </Row>
       ) : null}
 
       {current.item.boxName ? (
-        <Row label={tn("stash_ids")}>
+        <Row label={t("native.stash_ids")}>
           <StashIdPill
             endpoint={String(current.item.endpoint ?? "")}
             endpointName={String(current.item.boxName)}
@@ -425,7 +427,7 @@ export function DialogDetails(): unknown {
       ) : null}
 
       {linkGroups.length ? (
-        <Row label={tn("urls")}>
+        <Row label={t("native.urls")}>
           <div className="sdl-link-groups">
             {linkGroups.map((group) => (
               <div key={group.name} className="sdl-link-group">

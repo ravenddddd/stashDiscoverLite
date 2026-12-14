@@ -18,7 +18,7 @@ import {
 } from "@/features/filter/state/model";
 import { isStateChip, relabelStateTags } from "@/features/filter/state/tags";
 import { patchStateCriteria } from "@/features/entity/filter/chip-words";
-import { setLocale, setNativeFormatter } from "@/lib/i18n";
+import { setLocale } from "@/lib/i18n";
 import { STATE_FIELD } from "@/data/state-field";
 
 function cloneCriterion(criterion: FilterCriterion): FilterCriterion {
@@ -198,20 +198,12 @@ describe("findListFilter", () => {
 });
 
 describe("relabelStateTags", () => {
-  // Stash's own words, as its formatter hands them over in the running app.
-  const native: Record<string, string> = {
-    "criterion_modifier.equals": "是",
-    "criterion_modifier.not_equals": "不是",
-  };
-
   beforeAll(() => {
     setLocale("zh-CN");
-    setNativeFormatter((descriptor) => native[descriptor.id] ?? descriptor.id);
   });
 
   afterAll(() => {
     setLocale("");
-    setNativeFormatter(null);
   });
 
   function tag(text: string, host = ".filter-tags"): HTMLElement {
@@ -318,11 +310,6 @@ describe("patchStateCriteria", () => {
 
   it("words this field's labels where Stash asks for them", () => {
     setLocale("zh-CN");
-    const words: Record<string, string> = {
-      "criterion_modifier.equals": "是",
-    };
-    setNativeFormatter((descriptor) => words[descriptor.id] ?? descriptor.id);
-
     const ours = criterion([
       { field: STATE_FIELD, modifier: "EQUALS", value: ["ignored"] },
     ]);
@@ -354,7 +341,6 @@ describe("patchStateCriteria", () => {
     ).toBe("raw value plugin.other.field");
 
     setLocale("");
-    setNativeFormatter(null);
   });
 
   it("leaves criteria whose value is not a list alone", () => {

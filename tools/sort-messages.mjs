@@ -2,21 +2,29 @@
 /**
  * Sorts the message catalogs by key.
  *
- * The catalogs hold one key per line, so the order is only a convenience for
- * reading and reviewing a diff; sorting it removes a whole class of noisy
- * changes. The full-line comment above a key belongs to that key and moves
- * with it, and the file's header comment stays at the top.
+ * Both layers are sorted: the hand-written catalogs and the generated
+ * `native/` files. The catalogs hold one key per line, so the order is only a
+ * convenience for reading and reviewing a diff; sorting it removes a whole
+ * class of noisy changes. The full-line comment above a key belongs to that
+ * key and moves with it, and the file's header comment stays at the top.
  *
  * Without arguments it rewrites the catalogs; `--check` reports the files
  * whose keys are out of order and exits non-zero, which is what `format:check`
  * runs in the test chain.
  */
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
-const FILES = readdirSync("src/messages")
-  .filter((file) => file.endsWith(".jsonc"))
-  .sort()
-  .map((file) => `src/messages/${file}`);
+const catalogs = (dir) =>
+  readdirSync(dir)
+    .filter((file) => file.endsWith(".jsonc"))
+    .sort()
+    .map((file) => `${dir}/${file}`);
+
+// The hand-written catalogs, then the generated native layer.
+const FILES = [
+  ...catalogs("src/messages"),
+  ...(existsSync("src/messages/native") ? catalogs("src/messages/native") : []),
+];
 
 const CHECK = process.argv.includes("--check");
 const KEY = /^(\s*)"((?:[^"\\]|\\.)+)":\s*(.*?),?\s*$/;

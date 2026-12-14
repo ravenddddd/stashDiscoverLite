@@ -2,7 +2,7 @@
  * The search bar: the term, the kind picker, the search button and the
  * advanced panel's toggle.
  */
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Button,
   Dropdown,
@@ -42,7 +42,7 @@ export function SearchBar(props: {
 }): unknown {
   const [composing, setComposing] = React.useState(false);
   const currentKind = searchKindOf(props.candidates, props.value.trim());
-  const label = currentKind ? searchKindLabel(currentKind) : tn("custom");
+  const label = currentKind ? searchKindLabel(currentKind) : t("native.custom");
   return (
     <div className="sdl-search-bar" data-sdl-search-bar="" ref={props.barRef}>
       <div className="clearable-input-group search-term-input">
@@ -52,7 +52,7 @@ export function SearchBar(props: {
           className="clearable-text-field"
           data-sdl-search-input=""
           value={props.value}
-          placeholder={`${tn("actions.search")}…`}
+          placeholder={`${t("native.actions.search")}…`}
           onInput={(event: { target: { value: string } }) =>
             props.onChange(event.target.value)
           }
@@ -103,7 +103,7 @@ export function SearchBar(props: {
                 <Button
                   variant="minimal"
                   className="sdl-search-kind-pin"
-                  aria-label={tn("actions.set_as_default")}
+                  aria-label={t("native.actions.set_as_default")}
                   onClick={(event: {
                     stopPropagation(): void;
                     preventDefault(): void;
@@ -122,7 +122,7 @@ export function SearchBar(props: {
       </Dropdown>
       <Button variant="primary" onClick={props.onSubmit}>
         <Icon icon={faMagnifyingGlass} className="mr-2" />
-        {tn("actions.search")}
+        {t("native.actions.search")}
       </Button>
       <Tip label={t("sdl.dialog.search.advanced")}>
         <Button

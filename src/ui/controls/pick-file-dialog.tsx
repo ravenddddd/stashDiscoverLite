@@ -5,7 +5,7 @@
  * the database import uses the same control for the snapshots in Stash's
  * backup directory. The caller owns the selection and the confirm action.
  */
-import { tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Button,
   FormCheck,
@@ -59,7 +59,7 @@ export function PickFileDialog(props: {
       size="lg"
       keyboard
     >
-      <ModalHeader closeButton closeLabel={tn("actions.close")}>
+      <ModalHeader closeButton closeLabel={t("native.actions.close")}>
         <ModalTitle>{props.title}</ModalTitle>
       </ModalHeader>
       <ModalBody>
@@ -106,7 +106,7 @@ export function PickFileDialog(props: {
           disabled={props.busy}
           onClick={props.onClose}
         >
-          {tn("actions.cancel")}
+          {t("native.actions.cancel")}
         </Button>
         <Button
           variant="primary"
@@ -116,7 +116,7 @@ export function PickFileDialog(props: {
           {props.busy ? (
             <Spinner animation="border" size="sm" role="status" />
           ) : (
-            (props.confirmLabel ?? tn("actions.apply"))
+            (props.confirmLabel ?? t("native.actions.apply"))
           )}
         </Button>
       </ModalFooter>

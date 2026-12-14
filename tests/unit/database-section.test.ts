@@ -19,10 +19,6 @@ import {
   render as renderTree,
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import {
-  clearNativeMessages,
-  installNativeMessages,
-} from "./helpers/native-messages";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
 import { DatabaseSection } from "@/features/settings/database";
 
@@ -56,7 +52,6 @@ const stats = {
 
 beforeEach(() => {
   setLocale("");
-  installNativeMessages();
   vi.clearAllMocks();
   readDatabaseStats.mockResolvedValue(stats);
   runDatabaseMaintenance.mockResolvedValue({
@@ -69,7 +64,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  clearNativeMessages();
   cleanup();
 });
 

@@ -19,7 +19,7 @@ import { callGQL } from "@/api/stash";
 import { runPluginTask } from "@/api/tasks";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { STATE_FIELD } from "@/data/state-field";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import {
@@ -159,10 +159,13 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
             nothing to choose between the three. */}
         <div className="setting-section">
           <Card>
-            <CountRow label={tn("performers")} count={counts?.performers} />
-            <CountRow label={tn("studios")} count={counts?.studios} />
-            <CountRow label={tn("tags")} count={counts?.tags} />
-            <Setting heading={tn("config.tasks.only_dry_run")}>
+            <CountRow
+              label={t("native.performers")}
+              count={counts?.performers}
+            />
+            <CountRow label={t("native.studios")} count={counts?.studios} />
+            <CountRow label={t("native.tags")} count={counts?.tags} />
+            <Setting heading={t("native.config.tasks.only_dry_run")}>
               <FormSwitch
                 id="sdl-clear-fields-dry-run"
                 checked={dryRun}
@@ -179,7 +182,7 @@ function ClearFieldsDialog(props: { onClose(): void }): unknown {
           disabled={busy}
           onClick={() => props.onClose()}
         >
-          {tn("actions.cancel")}
+          {t("native.actions.cancel")}
         </Button>
         <Button variant="danger" disabled={busy} onClick={start}>
           {t("sdl.settings.database.clearFields.start")}

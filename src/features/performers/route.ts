@@ -5,7 +5,7 @@
  *
  * Reading and writing the mode, the sort and the shuffle seed. The vocabulary
  * and its defaults live in `config/performer-list.ts`; the labels come from
- * Stash's own words (`tn`), so the control reads like the native list.
+ * Stash's own words (`native.*`), so the control reads like the native list.
  */
 import { PERFORMER_SORTS, PERFORMER_SOURCES } from "@/config/performer-list";
 import type {
@@ -14,7 +14,7 @@ import type {
   PerformerSource,
 } from "@/config/performer-list";
 import type { SortOptionView } from "@/config/sort";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { withParam } from "@/lib/url";
 
 function isPerformerSource(value: unknown): value is PerformerSource {
@@ -64,21 +64,21 @@ export function performerSortFromSearch(search: string): {
  * native `scene_count`/`latest_scene`.
  */
 const SORT_MESSAGE_IDS: Record<Exclude<PerformerSortKey, "">, string> = {
-  name: "name",
-  scenes: "scene_count",
-  newest: "latest_scene",
-  random: "random",
-  birthdate: "birthdate",
-  height: "height",
-  measurements: "measurements",
-  career_start: "career_start",
-  career_end: "career_end",
+  name: "native.name",
+  scenes: "native.scene_count",
+  newest: "native.latest_scene",
+  random: "native.random",
+  birthdate: "native.birthdate",
+  height: "native.height",
+  measurements: "native.measurements",
+  career_start: "native.career_start",
+  career_end: "native.career_end",
 };
 
 export function performerSortOptions(): SortOptionView[] {
   return PERFORMER_SORTS.map((key) => ({
     value: key,
-    label: key === "" ? t("sdl.general.default") : tn(SORT_MESSAGE_IDS[key]),
+    label: key === "" ? t("sdl.general.default") : t(SORT_MESSAGE_IDS[key]),
   }));
 }
 

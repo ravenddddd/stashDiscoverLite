@@ -7,7 +7,7 @@
  * other rejection is the plugin backend's, whose `{code, params}` wire
  * message `pluginErrorMessage` turns into a sentence.
  */
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { pluginErrorMessage } from "./plugin-error";
 
 /**
@@ -18,8 +18,8 @@ import { pluginErrorMessage } from "./plugin-error";
  */
 export function noBoxText(): string {
   return t("sdl.error.noBox", {
-    settings: tn("settings"),
-    providers: tn("config.categories.metadata_providers"),
+    settings: t("native.settings"),
+    providers: t("native.config.categories.metadata_providers"),
   });
 }
 

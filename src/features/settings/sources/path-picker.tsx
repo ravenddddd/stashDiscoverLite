@@ -12,7 +12,7 @@
  * from Stash's stylesheet, which is what makes it look native.
  */
 import { callGQL } from "@/api/stash";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Button,
   FormControl,
@@ -135,8 +135,8 @@ export function PathPicker(props: {
 
   return (
     <Modal show onHide={props.onClose} centered className="sdl-path-picker">
-      <ModalHeader closeButton closeLabel={tn("actions.close")}>
-        <ModalTitle>{tn("actions.select_folders")}</ModalTitle>
+      <ModalHeader closeButton closeLabel={t("native.actions.close")}>
+        <ModalTitle>{t("native.actions.select_folders")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
         {roots === null ? (
@@ -144,15 +144,15 @@ export function PathPicker(props: {
         ) : !roots.length ? (
           <div className="sdl-path-error">
             {t("sdl.settings.providers.pick.noRoots", {
-              settings: tn("settings"),
-              library: tn("library"),
+              settings: t("native.settings"),
+              library: t("native.library"),
             })}
           </div>
         ) : (
           <>
             <FormControl
               className="btn-secondary sdl-path-input"
-              placeholder={tn("setup.folder.file_path")}
+              placeholder={t("native.setup.folder.file_path")}
               value={draft}
               spellCheck={false}
               onChange={(event: Event) =>
@@ -191,7 +191,7 @@ export function PathPicker(props: {
                       variant="link"
                       onClick={() => setDraft(trimmed(parent))}
                     >
-                      <span>{tn("setup.folder.up_dir")}</span>
+                      <span>{t("native.setup.folder.up_dir")}</span>
                     </Button>
                   </li>
                 ) : null}
@@ -214,17 +214,17 @@ export function PathPicker(props: {
         {/* An empty pick clears the mapping: a folder that was moved or
             unmounted should be removable without editing the plugin config. */}
         <Button variant="secondary" onClick={() => props.onPick("")}>
-          {tn("actions.clear")}
+          {t("native.actions.clear")}
         </Button>
         <Button variant="secondary" onClick={props.onClose}>
-          {tn("actions.cancel")}
+          {t("native.actions.cancel")}
         </Button>
         <Button
           variant="success"
           disabled={!ready}
           onClick={() => props.onPick(current)}
         >
-          {tn("actions.confirm")}
+          {t("native.actions.confirm")}
         </Button>
       </ModalFooter>
     </Modal>

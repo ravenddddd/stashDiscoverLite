@@ -6,7 +6,7 @@ import { cleanup, render } from "@testing-library/react";
 import { moveSource } from "@/config/source-order";
 import { setSourcePick, sourcePick } from "@/stores/source-pick";
 import { SourceOrderList } from "@/features/settings/sources/source-order-list";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { installOverlayStubs } from "./helpers/overlay-stubs";
 
 // The drag is SortableJS's; these tests are about the rows and the switches,
@@ -254,7 +254,9 @@ describe("SourceOrderList", () => {
       studio
         ?.querySelector(".sdl-source-count-ignored")
         ?.getAttribute("aria-label")
-    ).toBe(t("sdl.settings.plugin.count.ignored", { kind: tn("studios") }));
+    ).toBe(
+      t("sdl.settings.plugin.count.ignored", { kind: t("native.studios") })
+    );
 
     // The tooltip says what the pair means without a `title` attribute.
     expect(first?.hasAttribute("title")).toBe(false);
@@ -263,9 +265,9 @@ describe("SourceOrderList", () => {
         (tip) => tip.textContent
       )[0]
     ).toBe(
-      `${t("sdl.settings.plugin.count.subscribed", { kind: tn("performers") })} 12 · ${t(
+      `${t("sdl.settings.plugin.count.subscribed", { kind: t("native.performers") })} 12 · ${t(
         "sdl.settings.plugin.count.ignored",
-        { kind: tn("performers") }
+        { kind: t("native.performers") }
       )} 1`
     );
 

@@ -11,9 +11,7 @@ import {
   setIntlLibrary,
   setLocale,
   setLocaleOverride,
-  setNativeFormatter,
   t,
-  tn,
   unitWord,
 } from "@/lib/i18n";
 
@@ -51,7 +49,6 @@ beforeEach(() => {
 afterEach(() => {
   setLocale("");
   setLocaleOverride(null);
-  setNativeFormatter(null);
   setIntlLibrary(null);
 });
 
@@ -227,26 +224,23 @@ describe("catalogs", () => {
   });
 });
 
-describe("tn", () => {
-  it("shows the id when Stash has no formatter", () => {
-    expect(tn("scene_code")).toBe("scene_code");
-    expect(tn("age_on_date", { age: 27 })).toBe("age_on_date");
+describe("native words", () => {
+  it("reads Stash's word for an id from the plugin catalogs", () => {
+    expect(t("native.scene_code")).toBe("Studio Code");
+    expect(t("native.actions.cancel")).toBe("Cancel");
   });
 
-  it("asks Stash for the native id", () => {
-    const calls: unknown[] = [];
-    setNativeFormatter((descriptor, values) => {
-      calls.push([descriptor, values]);
-      return "Studio Code";
-    });
-    expect(tn("scene_code")).toBe("Studio Code");
-    expect(calls).toEqual([[{ id: "scene_code" }, undefined]]);
+  it("follows the plugin's language, not the host's", () => {
+    setLocale("zh-CN");
+    expect(t("native.actions.cancel")).toBe("取消");
   });
 
-  it("shows the id when the formatter fails", () => {
-    setNativeFormatter(() => {
-      throw new Error("no intl");
-    });
-    expect(tn("scene_code")).toBe("scene_code");
+  it("formats the placeholders Stash's sentences carry", () => {
+    expect(
+      t("native.media_info.performer_card.age", {
+        age: 27,
+        years_old: t("native.years_old"),
+      })
+    ).toBe("27 years old");
   });
 });

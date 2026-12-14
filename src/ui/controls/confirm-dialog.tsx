@@ -7,7 +7,7 @@
  * click: the trigger is a danger button, and this dialog is where the action
  * actually runs.
  */
-import { tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Button,
   Modal,
@@ -40,7 +40,7 @@ export function ConfirmDialog(props: {
       centered
       className="sdl-confirm-modal"
     >
-      <ModalHeader closeButton closeLabel={tn("actions.close")}>
+      <ModalHeader closeButton closeLabel={t("native.actions.close")}>
         <ModalTitle>{props.title}</ModalTitle>
       </ModalHeader>
       <ModalBody>{props.children}</ModalBody>
@@ -50,7 +50,7 @@ export function ConfirmDialog(props: {
           disabled={props.busy}
           onClick={props.onClose}
         >
-          {tn("actions.cancel")}
+          {t("native.actions.cancel")}
         </Button>
         <Button
           variant="danger"
@@ -60,7 +60,7 @@ export function ConfirmDialog(props: {
           {props.busy ? (
             <Spinner animation="border" size="sm" role="status" />
           ) : (
-            tn("actions.confirm")
+            t("native.actions.confirm")
           )}
         </Button>
       </ModalFooter>

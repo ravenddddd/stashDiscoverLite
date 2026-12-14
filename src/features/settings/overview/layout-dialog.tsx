@@ -10,7 +10,7 @@
  * uses: the rows hold a number field and a delete button, and either one would
  * be hard to hit if the whole row dragged.
  */
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import {
   Button,
@@ -82,8 +82,10 @@ function KindMark(props: { type: OverviewType }): unknown {
   return (
     <span
       className="sdl-overview-kind"
-      aria-label={tn(
-        OVERVIEW_GROUP[props.type] === "scene" ? "scene" : "performer"
+      aria-label={t(
+        OVERVIEW_GROUP[props.type] === "scene"
+          ? "native.scene"
+          : "native.performer"
       )}
     >
       <Icon

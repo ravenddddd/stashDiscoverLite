@@ -299,9 +299,9 @@ export function PluginSettingsSection(): unknown {
       {/* How the plugin reads: the lists' opening filters, what a mark does,
           and the two layouts the pages draw from. */}
       <SettingSection heading={t("sdl.settings.section.browsing")}>
-        {/* The plugin's own text only: Stash's interface, and the `tn()`
-          words taken from it, stay in Stash's language. Automatic follows the
-          bridge; a catalog code fixes one language for the plugin. */}
+        {/* One language for everything the plugin draws, the borrowed
+          `native.*` words included. Automatic follows Stash's interface
+          language; a catalog code fixes one for the plugin. */}
         <Setting heading={t("sdl.settings.browsing.language")}>
           <Select
             value={uiLocaleOf(settings) ?? ""}

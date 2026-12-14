@@ -11,10 +11,6 @@ import {
   render as renderTree,
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
-import {
-  clearNativeMessages,
-  installNativeMessages,
-} from "./helpers/native-messages";
 import { MediaCachePool } from "@/features/settings/cache/media-cache";
 
 const stats = vi.hoisted(() => ({
@@ -72,7 +68,6 @@ vi.mock("@/api/database", () => ({ clearDatabase }));
 
 beforeEach(() => {
   setLocale("");
-  installNativeMessages();
   stats.pending = false;
   config.settings = { shotsCacheMb: 512, trailersCacheMb: 2048 };
   config.write.mockClear();
@@ -80,7 +75,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  clearNativeMessages();
   cleanup();
 });
 

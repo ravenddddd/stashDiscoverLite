@@ -22,7 +22,7 @@ import { setSourcePick, sourcePick } from "@/stores/source-pick";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { type EntityKind } from "@/features/entity/state/api";
 import { entityStateListUrl } from "@/features/entity/links";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Badge,
   faTags,
@@ -351,10 +351,10 @@ export function SourceOrderList(props: {
                 subscribed={countsFor.performers}
                 ignored={ignoredFor.performers}
                 label={t("sdl.settings.plugin.count.subscribed", {
-                  kind: tn("performers"),
+                  kind: t("native.performers"),
                 })}
                 ignoredLabel={t("sdl.settings.plugin.count.ignored", {
-                  kind: tn("performers"),
+                  kind: t("native.performers"),
                 })}
               />
               <Count
@@ -364,10 +364,10 @@ export function SourceOrderList(props: {
                 subscribed={countsFor.studios}
                 ignored={ignoredFor.studios}
                 label={t("sdl.settings.plugin.count.subscribed", {
-                  kind: tn("studios"),
+                  kind: t("native.studios"),
                 })}
                 ignoredLabel={t("sdl.settings.plugin.count.ignored", {
-                  kind: tn("studios"),
+                  kind: t("native.studios"),
                 })}
               />
               <Count
@@ -377,10 +377,10 @@ export function SourceOrderList(props: {
                 subscribed={countsFor.tags}
                 ignored={ignoredFor.tags}
                 label={t("sdl.settings.plugin.count.subscribed", {
-                  kind: tn("tags"),
+                  kind: t("native.tags"),
                 })}
                 ignoredLabel={t("sdl.settings.plugin.count.ignored", {
-                  kind: tn("tags"),
+                  kind: t("native.tags"),
                 })}
               />
             </span>

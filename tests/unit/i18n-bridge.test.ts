@@ -1,16 +1,11 @@
 // @vitest-environment jsdom
 /**
- * The bridge must repaint when Stash's own messages land, not only when its
- * language tag changes: the catalog is imported asynchronously, so the tag
- * moves first and the formatter (and every native string) follows later.
+ * The bridge reads Stash's language tag and repaints the parts outside React
+ * when it changes. The plugin's own catalogs answer every message, so the
+ * host's message import has no part in it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  installIntlBridge,
-  LOCALE_CHANGED_EVENT,
-  setLocale,
-  setNativeFormatter,
-} from "@/lib/i18n";
+import { installIntlBridge, LOCALE_CHANGED_EVENT, setLocale } from "@/lib/i18n";
 
 type Effect = { deps: unknown[]; run: () => void };
 
@@ -61,28 +56,20 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   setLocale("");
-  setNativeFormatter(null);
 });
 
 describe("the Intl bridge", () => {
-  it("repaints again when the messages arrive after the language tag", () => {
-    const older = () => "Settings";
-    const newer = () => "设置";
-    let current = older;
-    const bridge = fakeBridge(() => ({
-      locale: "zh-CN",
-      formatMessage: current,
-    }));
+  it("repaints the parts outside React when the language tag changes", () => {
+    const bridge = fakeBridge(() => ({ locale: "zh-CN" }));
 
     const first = bridge.render();
     expect(first).toHaveLength(1);
-    expect(first[0]?.deps).toEqual(["zh-CN", older]);
+    expect(first[0]?.deps).toEqual(["zh-CN"]);
 
-    // The provider's messages change; the tag does not.
-    current = newer;
+    // A second render at the same tag does not ask for another repaint.
     const second = bridge.render();
     expect(second).toHaveLength(1);
-    expect(second[0]?.deps).toEqual(["zh-CN", newer]);
+    expect(second[0]?.deps).toEqual(["zh-CN"]);
 
     const seen = vi.fn();
     window.addEventListener(LOCALE_CHANGED_EVENT, seen);

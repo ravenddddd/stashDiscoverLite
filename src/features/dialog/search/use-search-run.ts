@@ -8,7 +8,7 @@
 import { pluginErrorCode, pluginErrorMessage } from "@/api/plugin-op";
 import { indexerSearch } from "@/api/indexer-search";
 import type { IndexerIdentity } from "@/config/indexer-identity";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { toast } from "@/ui/toast";
 import { React } from "@/ui/react";
 import { sceneDialogBody } from "../dialog-state";
@@ -139,7 +139,7 @@ export function useSearchRun(
         // The toast is the panel's event: a closed panel stays quiet.
         toast(
           t("sdl.general.failed", {
-            subject: tn("actions.search"),
+            subject: t("native.actions.search"),
             message: pluginErrorMessage(failure),
           }),
           {

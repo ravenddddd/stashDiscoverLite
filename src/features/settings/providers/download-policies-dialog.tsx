@@ -5,7 +5,7 @@
  * mapping, and the Stash group and tags an import adds. Editing one never
  * changes a download already in flight.
  */
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Button,
   FormControl,
@@ -327,7 +327,7 @@ export function DownloadPoliciesDialog(props: {
         centered
         className="sdl-download-policies"
       >
-        <ModalHeader closeButton closeLabel={tn("actions.close")}>
+        <ModalHeader closeButton closeLabel={t("native.actions.close")}>
           <ModalTitle>
             {t("sdl.settings.providers.downloader.policies.title", {
               provider: providerName,
@@ -352,7 +352,9 @@ export function DownloadPoliciesDialog(props: {
                   }}
                 >
                   <span>
-                    {profile.builtin ? tn("actions.use_default") : profile.name}
+                    {profile.builtin
+                      ? t("native.actions.use_default")
+                      : profile.name}
                   </span>
                   {profile.builtin ? (
                     <small>
@@ -455,7 +457,7 @@ export function DownloadPoliciesDialog(props: {
                         options={[
                           // No category is not a path: qBittorrent files the
                           // torrent under its default save path.
-                          ["", tn("none")],
+                          ["", t("native.none")],
                           ...categories.map(
                             (item) => [item.name, item.name] as [string, string]
                           ),
@@ -606,7 +608,7 @@ export function DownloadPoliciesDialog(props: {
                       <div className="sdl-dialog-field">
                         <label>
                           {t("sdl.provider.policy.addAfter", {
-                            subject: tn("groups"),
+                            subject: t("native.groups"),
                           })}
                         </label>
                         <MultiSelect
@@ -615,14 +617,14 @@ export function DownloadPoliciesDialog(props: {
                           portalTarget={menuHost}
                           onChange={(next) => update({ groupIds: next })}
                           placeholder={t("sdl.provider.policy.pick", {
-                            subject: tn("groups"),
+                            subject: t("native.groups"),
                           })}
                         />
                       </div>
                       <div className="sdl-dialog-field">
                         <label>
                           {t("sdl.provider.policy.addAfter", {
-                            subject: tn("tags"),
+                            subject: t("native.tags"),
                           })}
                         </label>
                         <MultiSelect
@@ -630,7 +632,7 @@ export function DownloadPoliciesDialog(props: {
                           value={current.tagIds}
                           onChange={(next) => update({ tagIds: next })}
                           placeholder={t("sdl.provider.policy.pick", {
-                            subject: tn("tags"),
+                            subject: t("native.tags"),
                           })}
                           portalTarget={menuHost}
                         />
@@ -658,7 +660,7 @@ export function DownloadPoliciesDialog(props: {
             </Button>
           ) : null}
           <Button variant="secondary" onClick={props.onClose}>
-            {tn("actions.cancel")}
+            {t("native.actions.cancel")}
           </Button>
           <Button
             variant="primary"
@@ -697,7 +699,7 @@ export function DownloadPoliciesDialog(props: {
         >
           <ModalHeader
             closeButton
-            closeLabel={tn("actions.close")}
+            closeLabel={t("native.actions.close")}
             onHide={() => setAsking(false)}
           >
             <ModalTitle>
@@ -713,7 +715,7 @@ export function DownloadPoliciesDialog(props: {
           </ModalBody>
           <ModalFooter>
             <Button variant="secondary" onClick={() => setAsking(false)}>
-              {tn("actions.cancel")}
+              {t("native.actions.cancel")}
             </Button>
             <Button
               variant="secondary"

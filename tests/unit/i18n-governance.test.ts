@@ -1,7 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import enCatalog from "../../src/messages/en-GB.jsonc";
+import { CATALOGS } from "../../src/messages";
+import { sortOptions } from "@/config/sort";
+import { PerformerListFilterOptions } from "@/features/filter/performers/model";
+import {
+  FilmListFilterOptions,
+  SceneListFilterOptions,
+} from "@/native/models/list-filter/scenes";
 
 /**
  * The rule the catalogs exist for: modules ask for keys, they never carry
@@ -48,6 +54,16 @@ function allSourceFiles(dir: string): [string, string][] {
   return out;
 }
 
+/** The English catalog, with the generated native layer merged in. */
+const enCatalog = CATALOGS["en-GB"];
+
+/** The hand-maintained ids, as the generator reads them. */
+const keyEntries = [
+  ...fs
+    .readFileSync(path.join(SRC, "messages/native/keys.jsonc"), "utf8")
+    .matchAll(/^\s*"((?:[^"\\]|\\.)+)"\s*:\s*"((?:[^"\\]|\\.)*)",?\s*$/gm),
+].map((match) => ({ key: match[1] ?? "", value: match[2] ?? "" }));
+
 describe("message keys", () => {
   it("has an English entry for every statically used key", () => {
     const used = new Set<string>();
@@ -58,6 +74,50 @@ describe("message keys", () => {
     }
     const englishKeys = new Set(Object.keys(enCatalog));
     const missing = [...used].filter((key) => !englishKeys.has(key));
+    expect(missing).toEqual([]);
+  });
+
+  it("keeps the native key list as key-repeats-key lines", () => {
+    expect(keyEntries.length).toBeGreaterThan(0);
+    const bad = keyEntries
+      .filter((entry) => entry.value !== entry.key)
+      .map((entry) => entry.key);
+    expect(bad).toEqual([]);
+    const foreign = keyEntries
+      .filter((entry) => !entry.key.startsWith("native."))
+      .map((entry) => entry.key);
+    expect(foreign).toEqual([]);
+  });
+
+  it("generates exactly the keys the list names", () => {
+    const listed = new Set(keyEntries.map((entry) => entry.key));
+    const generated = new Set(
+      Object.keys(enCatalog).filter((key) => key.startsWith("native."))
+    );
+    expect([...generated].sort()).toEqual([...listed].sort());
+  });
+
+  it("resolves every message id a table produces", () => {
+    // The sort menu and the filter dialog build their ids at run time; the
+    // static scan cannot see them, so the tables that produce them are walked
+    // instead.
+    const ids = new Set<string>();
+    for (const view of ["scenes", "trending", "search"]) {
+      for (const option of sortOptions(view)) {
+        if (option.messageID) ids.add(option.messageID);
+      }
+    }
+    for (const options of [
+      SceneListFilterOptions,
+      FilmListFilterOptions,
+      PerformerListFilterOptions,
+    ]) {
+      for (const option of options.criterionOptions) ids.add(option.messageID);
+    }
+    const keys = new Set(Object.keys(enCatalog));
+    const missing = [...ids].filter(
+      (id) => !keys.has(id) && !keys.has(`native.${id}`)
+    );
     expect(missing).toEqual([]);
   });
 
@@ -89,10 +149,13 @@ describe("message keys", () => {
     }
     // `server.*` is the backend's own registry, not a key any TS file names:
     // `tests/python/test_backend.py` checks it against PARAMS in both
-    // directions, so this pass leaves it there.
+    // directions, so this pass leaves it there. `native.*` is governed by the
+    // two tests above: a copied component names the id without the prefix, so
+    // a corpus search cannot tell a used entry from a dead one.
     const unused = Object.keys(enCatalog).filter(
       (key) =>
         !key.startsWith("server.") &&
+        !key.startsWith("native.") &&
         !corpus.includes(`"${key}"`) &&
         ![...prefixes].some((prefix) => prefix && key.startsWith(prefix))
     );

@@ -5,6 +5,7 @@
  * (what the source lists, what the library already owns) and one page; deeper
  * pages are fetched on demand and stored, so paging back is local.
  */
+import { ENTITY_KIND_KEYS } from "@/data/entity-kind";
 import { type StashBox, getStashBoxes } from "@/data/source-rows";
 import {
   sceneLibraryIncluded,
@@ -49,7 +50,7 @@ import {
 } from "@/config/plugin-settings";
 import { entitySources, pickEntitySource } from "@/config/source-order";
 import { sourcePick } from "@/stores/source-pick";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { toast } from "@/ui/toast";
@@ -184,7 +185,7 @@ export async function loadMissingScenes(): Promise<void> {
     if (!performer) {
       throw new Error(
         t("sdl.entities.error.notFound", {
-          entity: tn(sessionState.entityType),
+          entity: t(ENTITY_KIND_KEYS[sessionState.entityType].one),
         })
       );
     }

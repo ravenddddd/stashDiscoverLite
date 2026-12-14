@@ -15,9 +15,9 @@ import { importEntity, type ImportWarning } from "@/api/entity-import";
 import { forgetPerformerLink } from "@/data/performer-links";
 import { forgetStudioLink } from "@/data/studio-links";
 import { forgetTagLink } from "@/data/tag-links";
-import type { EntityKind } from "@/data/entity-kind";
+import { ENTITY_KIND_KEYS, type EntityKind } from "@/data/entity-kind";
 import { invalidateLocalMemos } from "@/features/core/data/source";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { Button } from "@/native/stash";
 import { React } from "@/ui/react";
 import { pageActions } from "@/features/core/context";
@@ -33,7 +33,7 @@ const WARNING_REASONS: Record<string, string> = {
 /** The kind's name in the reader's language (Stash's own labels). */
 function kindWord(kind: string): string {
   return kind === "performer" || kind === "studio" || kind === "tag"
-    ? tn(kind)
+    ? t(ENTITY_KIND_KEYS[kind].one)
     : kind;
 }
 

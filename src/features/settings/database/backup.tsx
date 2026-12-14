@@ -24,7 +24,7 @@ import {
   backupTarget,
   type BackupTarget as Target,
 } from "@/api/backup";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import { toast } from "@/ui/toast";
@@ -187,7 +187,7 @@ function BackupDialog(props: { onClose(): void }): unknown {
           {t("sdl.settings.database.backup.download")}
         </Button>
         <Button variant="secondary" onClick={() => props.onClose()}>
-          {tn("actions.close")}
+          {t("native.actions.close")}
         </Button>
       </ModalFooter>
     </Modal>

@@ -34,7 +34,7 @@ import {
   requestDialogSearch,
   resetDialogSearch,
 } from "@/features/dialog/search/state";
-import { tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
@@ -331,7 +331,7 @@ describe("the search panel", () => {
     expect(input.value).toBe("A title");
     // Stash's own word for the title; the test DOM has no native messages.
     expect(document.querySelector("[data-sdl-search-kind]")?.textContent).toBe(
-      tn("title")
+      t("native.title")
     );
     expect(document.querySelector(".sdl-search-header")?.textContent).toContain(
       "Search Results (2)"
@@ -391,7 +391,7 @@ describe("the search panel", () => {
     });
 
     expect(document.querySelector("[data-sdl-search-kind]")?.textContent).toBe(
-      tn("custom")
+      t("native.custom")
     );
   });
 
@@ -951,7 +951,7 @@ describe("the search panel", () => {
     await startSearch({}, { code: "SSIS-001", title: "SSIS-001" });
 
     expect(toast).toHaveBeenCalledWith(
-      `${tn("actions.search")} failed: backend down`,
+      `${t("native.actions.search")} failed: backend down`,
       { variant: "danger" }
     );
     // Nothing is drawn in the dialog for it.

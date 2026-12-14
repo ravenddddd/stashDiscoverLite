@@ -18,7 +18,7 @@ import {
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
-import { setLocale, setNativeFormatter } from "@/lib/i18n";
+import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import {
   favoriteDoneText,
@@ -44,23 +44,11 @@ beforeEach(() => {
   localStorage.clear();
   setLocale("");
   // The kind rows read Stash's own words; the bridge is what supplies them.
-  setNativeFormatter((descriptor) => {
-    const labels: Record<string, string> = {
-      performer: "Performer",
-      performers: "Performers",
-      studio: "Studio",
-      studios: "Studios",
-      tag: "Tag",
-      tags: "Tags",
-    };
-    return labels[descriptor.id] ?? descriptor.id;
-  });
   installReactDom();
 });
 
 afterEach(() => {
   cleanup();
-  setNativeFormatter(null);
 });
 
 const STATE = "plugin.stashDiscoverLite.state";

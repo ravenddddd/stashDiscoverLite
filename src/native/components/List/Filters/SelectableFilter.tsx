@@ -37,10 +37,11 @@ import {
 import { ClearableInput } from "../../Shared/ClearableInput";
 import type { ObjectsCriterion } from "../../../models/list-filter/criteria/criterion";
 import type { ILabeledId } from "../../../models/list-filter/types";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { faCloud } from "../../../stash";
 import { CriterionModifier } from "../../../models/list-filter/types";
 import { keyboardClickHandler } from "../../../utils/keyboard";
+import { MODIFIER_VALUE_KEYS } from "./LabeledIdFilter";
 
 function isTouch(): boolean {
   try {
@@ -162,7 +163,7 @@ function UnselectedItem(props: {
               className="minimal exclude-button"
             >
               <span className="exclude-button-text">
-                {tn("actions.exclude_lowercase")}
+                {t("native.actions.exclude_lowercase")}
               </span>
               <Icon className="fa-fw exclude-icon" icon={faMinus} />
             </Button>
@@ -323,7 +324,7 @@ export function SelectableFilter(props: ISelectableFilterProps): unknown {
   }
 
   function label(key: string): string {
-    return `(${intl.formatMessage({ id: `criterion_modifier_values.${key}` })})`;
+    return `(${intl.formatMessage({ id: MODIFIER_VALUE_KEYS[key as SpecialValue] })})`;
   }
 
   return (

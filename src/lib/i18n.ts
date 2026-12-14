@@ -10,9 +10,15 @@
  * `createIntl` from `PluginApi.libraries.Intl`; the plain `{name}` substitution
  * below is only the degradation path for a Stash that does not expose the
  * library. Dates, numbers and relative times use the same instance, so they
- * follow the interface language rather than the browser's. `tn` is the other
- * half of the same idea: text Stash already has is asked for by its native
- * message id instead.
+ * follow the interface language rather than the browser's.
+ *
+ * Words borrowed from Stash — its action words, entity names, gender names,
+ * scene detail labels — are carried in a generated `src/messages/native/`
+ * layer and asked for by their Stash message id: `t("native.actions.cancel")`.
+ * The ids are the hand-maintained list in `native/keys.jsonc`;
+ * `tools/sync-native.mjs` copies their text from a Stash checkout, so the
+ * plugin speaks one language throughout, including when the reader sets a
+ * plugin language that differs from Stash's own.
  *
  * Locales: every `.jsonc` in `src/messages/` — Stash's own codes for its
  * interface language, so the reported tag is the lookup key. The folder is
@@ -23,8 +29,8 @@
  *
  * The interface language is Stash's unless the reader picks one for the
  * plugin's own text in the browsing settings (`config/ui-locale` applies the
- * stored choice here). That override changes `t()` and the formatters only;
- * words taken from Stash (`tn`) stay in Stash's language.
+ * stored choice here). The override covers everything the plugin draws, the
+ * borrowed `native.` words included.
  *
  * The locale comes from Stash's Intl provider, which only exists inside the
  * React tree. `installIntlBridge` patches the app's root and renders a
@@ -164,7 +170,10 @@ export function getLocale(): string {
 
 /** react-intl's `IntlShape`, as far as this module needs it. */
 interface IntlShapeLike {
-  formatMessage: NativeFormatter;
+  formatMessage(
+    descriptor: { id: string; defaultMessage?: string },
+    values?: MessageParams
+  ): string;
   formatDate?(
     value: number | Date,
     options?: Intl.DateTimeFormatOptions
@@ -364,34 +373,6 @@ export function formatDisplayName(
   }
 }
 
-let nativeFormat: NativeFormatter | null = null;
-/** Installed by the bridge; exported so tests can drive `tn` directly. */
-export function setNativeFormatter(next: NativeFormatter | null): void {
-  nativeFormat = next;
-}
-
-/**
- * Stash's own message for `id`.
- *
- * The gender names, "at production" and the scene detail labels already exist
- * in Stash's catalog; reading them from there keeps the wording identical to
- * the rest of the UI, follows a user's custom locale overrides, and picks up
- * distinctions the plugin does not carry (Stash names the transgender genders
- * separately). Stash's messages are en-GB merged with the chosen language, so
- * an id Stash ships always resolves to at least English.
- *
- * Without the bridge — a Stash that does not expose Intl — there is nothing
- * to ask, and the id itself is the only text left to show.
- */
-export function tn(id: string, params?: MessageParams): string {
-  if (!nativeFormat) return id;
-  try {
-    return nativeFormat({ id }, params);
-  } catch {
-    return id;
-  }
-}
-
 interface ReactLike {
   createElement(type: unknown, props: unknown, ...children: unknown[]): unknown;
   Fragment: unknown;
@@ -400,17 +381,7 @@ interface ReactLike {
 
 interface IntlLike {
   locale?: string;
-  formatMessage?(
-    descriptor: { id: string; defaultMessage?: string },
-    values?: MessageParams
-  ): string;
 }
-
-/** react-intl's formatter, as the bridge hands it over. */
-type NativeFormatter = (
-  descriptor: { id: string; defaultMessage?: string },
-  values?: MessageParams
-) => string;
 
 interface PluginApiLike {
   React?: ReactLike;
@@ -445,25 +416,15 @@ export function installIntlBridge(api = pluginApi()): void {
       // the same pass, so everything drawn below already sees the language.
       // An effect would run after that frame commits — the English first
       // paint on a reload.
-      if (typeof intl.formatMessage === "function") {
-        setNativeFormatter(intl.formatMessage);
-      }
       const next = intl.locale ?? "";
       if (next && next !== locale) setLocale(next);
 
-      // Stash loads its catalog asynchronously, so a language change reaches
-      // the provider's locale before its messages do: the formatter, and
-      // every native string drawn from it, is one step behind until the
-      // import lands. The parts outside this tree repaint on this event, and
-      // their repaint has to wait for the messages as well as the tag — the
-      // formatter's identity changes exactly when they arrive.
-      const formatMessage = intl.formatMessage;
       React.useEffect(() => {
         // Deferred: at mount the listeners attach after this effect, and
         // announcing synchronously would fire before any of them exists.
         const timer = setTimeout(() => announceLocale(), 0);
         return () => clearTimeout(timer);
-      }, [next, formatMessage]);
+      }, [next]);
       return null;
     }
 

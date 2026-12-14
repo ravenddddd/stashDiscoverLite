@@ -16,7 +16,7 @@ import { whisparrAct } from "@/api/whisparr";
 import { inLibrary } from "@/config/download-status";
 import { downloaderSpec } from "@/config/downloaders";
 import { formatBytes, formatDuration } from "@/lib/format";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Button,
   FormCheck,
@@ -133,7 +133,7 @@ export function DeleteDialog(props: {
 
   return (
     <Modal show onHide={props.onClose} centered keyboard>
-      <ModalHeader closeButton closeLabel={tn("actions.close")}>
+      <ModalHeader closeButton closeLabel={t("native.actions.close")}>
         <ModalTitle>{t("sdl.downloads.action.remove")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
@@ -190,7 +190,7 @@ export function DeleteDialog(props: {
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" onClick={props.onClose}>
-          {tn("actions.cancel")}
+          {t("native.actions.cancel")}
         </Button>
         <Button variant="danger" disabled={busy} onClick={confirm}>
           {busy ? (
@@ -233,7 +233,7 @@ export function StepsDialog(props: {
 
   return (
     <Modal show onHide={props.onClose} centered keyboard>
-      <ModalHeader closeButton closeLabel={tn("actions.close")}>
+      <ModalHeader closeButton closeLabel={t("native.actions.close")}>
         <ModalTitle>{t("sdl.downloads.action.steps")}</ModalTitle>
       </ModalHeader>
       <ModalBody>
@@ -265,13 +265,13 @@ export function StepsDialog(props: {
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" onClick={props.onClose}>
-          {tn("actions.cancel")}
+          {t("native.actions.cancel")}
         </Button>
         <Button variant="primary" disabled={busy || nothing} onClick={run}>
           {busy ? (
             <Spinner animation="border" size="sm" role="status" />
           ) : (
-            tn("actions.apply")
+            t("native.actions.apply")
           )}
         </Button>
       </ModalFooter>

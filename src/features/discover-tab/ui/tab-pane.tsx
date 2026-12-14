@@ -20,7 +20,7 @@ import { useEntityState } from "@/features/entity/state/hooks";
 import { useSceneFilter } from "@/features/filter";
 import { filterFromPage } from "@/features/filter/host";
 import { errText } from "@/lib/failure-text";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
@@ -72,7 +72,7 @@ function SourceNotice(props: { title: string; hint: string }): unknown {
             document.querySelector<HTMLButtonElement>("button.edit")?.click();
           }}
         >
-          {tn("actions.edit")}
+          {t("native.actions.edit")}
         </Button>
       ) : (
         // The pane is its own React root, outside Stash's router: a plain

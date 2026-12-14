@@ -10,8 +10,8 @@
  * `labelOf` — the generic multi-value criterion draws them for its chip and
  * both editors, so there is no gender criterion subclass.
  */
-import { GENDER_VALUES, genderEnumOf } from "@/data/gender";
-import { tn } from "@/lib/i18n";
+import { GENDER_KEYS, GENDER_VALUES, genderEnumOf } from "@/data/gender";
+import { t } from "@/lib/i18n";
 import {
   ModifierCriterionOption,
   MultiStringCriterion,
@@ -28,7 +28,8 @@ export { GENDER_VALUES } from "@/data/gender";
 /** The host's word for a gender display string (Stash ships gender_types.*). */
 function genderValueLabel(value: string): string {
   const key = genderEnumOf(value);
-  return key ? tn(`gender_types.${key}`) : value;
+  const labelKey = key ? GENDER_KEYS[key] : undefined;
+  return labelKey ? t(labelKey) : value;
 }
 
 /** Stash's gender criterion: a value list with include/exclude/null. */

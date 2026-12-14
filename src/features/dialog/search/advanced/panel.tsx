@@ -8,7 +8,7 @@
  */
 import { React } from "@/ui/react";
 import { Tip } from "@/ui/tip";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Button,
   Dropdown,
@@ -196,7 +196,7 @@ export function SearchAdvancedPanel(props: {
   const toggle = (list: string[], id: string): string[] =>
     list.includes(id) ? list.filter((item) => item !== id) : [...list, id];
   // Stash's own word for a box that narrows a list ("Search…").
-  const filterPlaceholder = `${tn("actions.search")}…`;
+  const filterPlaceholder = `${t("native.actions.search")}…`;
 
   const summaryOf = (count: number): string =>
     count

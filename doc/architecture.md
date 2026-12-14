@@ -141,8 +141,15 @@ the complete catalog and the fallback for the others.
 
 By default the plugin follows Stash's interface language: messages are ICU text
 formatted by Stash's own react-intl. The plugin's language setting can override
-that language for the plugin's text and formatting; `tn`, which asks Stash for
-its own vocabulary, returns Stash's wording.
+that language for everything the plugin draws, including the Stash vocabulary
+it borrows. The ids live in the hand-maintained list `src/messages/native/
+keys.jsonc`; `pnpm i18n:native` copies their text from a Stash checkout (en-GB
+filling a missing translation) into `src/messages/native/<locale>.jsonc`, and
+the registry merges that layer over the hand-written catalog. The generated
+files are committed; the script never runs in the test chain, which has no
+Stash checkout. The test chain checks the deterministic facts instead: every
+`t("key")` literal has an entry, and the generated layer's keys are exactly
+the list's.
 
 ### Native copies
 

@@ -19,7 +19,7 @@ import {
 } from "@/config/whisparr";
 import { settingText } from "@/config/settings-registry";
 import { useImportOptions } from "@/ui/hooks/use-import-options";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Badge,
   Button,
@@ -224,7 +224,7 @@ export function WhisparrDialog(props: {
         centered
         className="sdl-whisparr-dialog"
       >
-        <ModalHeader closeButton closeLabel={tn("actions.close")}>
+        <ModalHeader closeButton closeLabel={t("native.actions.close")}>
           <ModalTitle>{t("sdl.settings.providers.whisparr")}</ModalTitle>
         </ModalHeader>
         <ModalBody>
@@ -271,7 +271,7 @@ export function WhisparrDialog(props: {
                 value={movieTags}
                 onChange={setMovieTags}
                 placeholder={t("sdl.provider.policy.pick", {
-                  subject: tn("tags"),
+                  subject: t("native.tags"),
                 })}
                 portalTarget={menuHost}
               />
@@ -366,7 +366,9 @@ export function WhisparrDialog(props: {
 
             <div className="sdl-dialog-field">
               <label>
-                {t("sdl.provider.policy.addAfter", { subject: tn("groups") })}
+                {t("sdl.provider.policy.addAfter", {
+                  subject: t("native.groups"),
+                })}
               </label>
               <MultiSelect
                 options={groupOptions}
@@ -381,20 +383,22 @@ export function WhisparrDialog(props: {
                   );
                 }}
                 placeholder={t("sdl.provider.policy.pick", {
-                  subject: tn("groups"),
+                  subject: t("native.groups"),
                 })}
               />
             </div>
             <div className="sdl-dialog-field">
               <label>
-                {t("sdl.provider.policy.addAfter", { subject: tn("tags") })}
+                {t("sdl.provider.policy.addAfter", {
+                  subject: t("native.tags"),
+                })}
               </label>
               <MultiSelect
                 options={tagOptions}
                 value={stashTags}
                 onChange={setStashTags}
                 placeholder={t("sdl.provider.policy.pick", {
-                  subject: tn("tags"),
+                  subject: t("native.tags"),
                 })}
                 portalTarget={menuHost}
               />
@@ -421,7 +425,7 @@ export function WhisparrDialog(props: {
             </Button>
           </span>
           <Button variant="secondary" onClick={props.onClose}>
-            {tn("actions.cancel")}
+            {t("native.actions.cancel")}
           </Button>
           <Button
             variant="primary"

@@ -8,7 +8,7 @@
  * of cards in Stash's own carousel, the way the native front page draws its
  * recommendation rows.
  */
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { appUrl, discoverPerformerPath } from "@/lib/url";
 import { noteImage } from "@/lib/image-cache";
 import { React } from "@/ui/react";
@@ -74,7 +74,7 @@ function Section(props: {
               props.more?.onOpen();
             }}
           >
-            {tn("view_all")}
+            {t("native.view_all")}
           </a>
         ) : null}
       </div>

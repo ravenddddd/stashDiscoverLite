@@ -13,7 +13,7 @@
  */
 import { callGQL } from "@/api/stash";
 import { pluginErrorMessage } from "@/api/plugin-op";
-import { t, tn } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import {
   Button,
   faRss,
@@ -32,6 +32,7 @@ import {
 import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { React } from "@/ui/react";
 import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
+import { ENTITY_KIND_KEYS } from "@/data/entity-kind";
 import { stateOf, STATE_FIELD } from "@/data/state-field";
 import {
   type EntityKind,
@@ -190,19 +191,14 @@ export interface ImportFavoritesResult {
   byKind: Record<EntityKind, number>;
 }
 
-/** The names Stash gives each kind, singular and plural. */
-const KIND_NAMES: Record<EntityKind, { one: string; many: string }> = {
-  performer: { one: "performer", many: "performers" },
-  studio: { one: "studio", many: "studios" },
-  tag: { one: "tag", many: "tags" },
-};
-
 /** The completed import, one clause per kind that actually got a row. */
 export function favoriteDoneText(result: ImportFavoritesResult): string {
   const parts = KINDS.filter((kind) => result.byKind[kind] > 0).map((kind) => {
     const n = result.byKind[kind];
     return t("sdl.settings.plugin.favorites.done.item", {
-      name: tn(n === 1 ? KIND_NAMES[kind].one : KIND_NAMES[kind].many),
+      name: t(
+        n === 1 ? ENTITY_KIND_KEYS[kind].one : ENTITY_KIND_KEYS[kind].many
+      ),
       n,
     });
   });
@@ -245,7 +241,8 @@ function KindRow(props: {
     <div className="setting" data-kind={props.kind}>
       <div>
         <h3>
-          <Icon icon={ICONS[props.kind]} /> {tn(props.kind)}
+          <Icon icon={ICONS[props.kind]} />{" "}
+          {t(ENTITY_KIND_KEYS[props.kind].one)}
         </h3>
         <div className="sub-heading">{favoriteSummary(props.plan)}</div>
       </div>
@@ -400,7 +397,7 @@ export function ImportFavoritesDialog(props: {
       </ModalBody>
       <ModalFooter>
         <Button variant="secondary" disabled={busy} onClick={props.onClose}>
-          {tn("actions.cancel")}
+          {t("native.actions.cancel")}
         </Button>
         <Button variant="primary" disabled={busy || total === 0} onClick={run}>
           {busy ? (
@@ -431,7 +428,7 @@ export function ImportFavoritesSection(props: {
         sub={t("sdl.settings.plugin.favorites.hint")}
       >
         <Button variant="secondary" onClick={() => setOpen(true)}>
-          <Icon icon={faRss} /> {tn("actions.import")}
+          <Icon icon={faRss} /> {t("native.actions.import")}
         </Button>
       </Setting>
       {open ? (
