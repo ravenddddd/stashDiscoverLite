@@ -388,10 +388,8 @@ def sync(conn, ctx):
             partial=partial,
             now=now,
         )
-    # The planner's statistics follow the bulk write. The per-page `optimize`
-    # is sampled and leaves a table it considers small at its old row count —
-    # a stale count is what sends the performers aggregation down a
-    # link-by-link table scan — so one full pass closes the gap.
+    # The planner's statistics follow the bulk write; refresh them once at
+    # the end of the pass.
     if upserted:
         try:
             conn.execute("ANALYZE")

@@ -87,9 +87,10 @@ def maintenance(conn, payload, plugin_dir=None, stash=None):
     path = db.db_path(plugin_dir)
     before = _bytes(path)
 
-    # The page offers one action: compaction. Analyze runs itself after the
-    # sync's bulk write (`store/catalog.py`) and WAL checkpoints are SQLite's
-    # own job, so neither needs a button.
+    # The page offers one action: compaction. Planner statistics follow the
+    # writes themselves (Sync/Scan ANALYZE at the end, store writes optimize
+    # on close) and WAL checkpoints are SQLite's own job, so neither needs a
+    # button.
     if action != "vacuum":
         raise ValueError("unknown maintenance action: {}".format(action))
     with db_lock.held(plugin_dir):

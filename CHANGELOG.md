@@ -117,6 +117,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Scene URLs past the tenth are now stored and used by the shots verdict,
   shot/trailer/icon lookups and URL filters; only the rendered card and
   detail URL list stays capped at ten.
+- Catalog page writes no longer run `PRAGMA optimize` after every page; a
+  store operation that changes rows runs it once when its connection closes,
+  and Sync and Scan still ANALYZE once at the end of a pass.
 
 ### Changed
 

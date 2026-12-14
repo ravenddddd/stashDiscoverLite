@@ -338,6 +338,7 @@ def run(op, payload, plugin_dir, stash=None):
     needs = (OPS.get(op) or (None, None, frozenset()))[2]
 
     conn = db.connect(db.db_path(plugin_dir))
+    changes = conn.total_changes
     try:
         schema.ensure_schema(conn)
         if handler is None:
@@ -352,4 +353,10 @@ def run(op, payload, plugin_dir, stash=None):
             return handler(conn, payload, plugin_dir, stash=stash)
         return handler(conn, payload, plugin_dir)
     finally:
+        # One planner-statistics check per writing op, not one per page.
+        if conn.total_changes > changes:
+            try:
+                conn.execute("PRAGMA optimize")
+            except Exception:  # noqa: BLE001 - maintenance, not the op
+                pass
         conn.close()

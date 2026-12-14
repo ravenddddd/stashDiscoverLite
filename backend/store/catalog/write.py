@@ -596,13 +596,6 @@ def upsert(conn, payload, _plugin_dir=None, stash=None):
         raise
     if len(scenes) > MAX_PAGE_SCENES:
         errors.append("page truncated to {} scenes".format(MAX_PAGE_SCENES))
-    # Query-planner statistics follow the writes instead of a settings button:
-    # `optimize` is a cheap check and only runs ANALYZE where it pays.
-    if upserted:
-        try:
-            conn.execute("PRAGMA optimize")
-        except Exception:
-            pass
     return {"upserted": upserted, "known": known, "errors": errors}
 
 
