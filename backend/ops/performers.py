@@ -17,6 +17,7 @@ from ..core import settings as settings_service
 from ..core.urls import asset_path
 from ..store import criteria as criteria_filter
 from ..store import fields, shuffle
+from ..store.sql import in_clause
 
 DEFAULT_LIMIT = 40
 MAX_LIMIT = 500
@@ -383,9 +384,9 @@ def _local(conn, payload, plugin_dir, stash):
     scene["missing_only"] = True
     clauses, params = catalog.scene_filter(scene)
     ids = sorted({row["stash_id"] for row in subscribed})
-    marks = ",".join("?" for _ in ids)
-    clauses.append("sp.box_performer_id IN ({})".format(marks))
-    params.extend(ids)
+    clause, extra = in_clause("sp.box_performer_id", ids)
+    clauses.append(clause)
+    params.extend(extra)
     rows = conn.execute(
         "SELECT sp.box_performer_id, COUNT(DISTINCT sp.box_scene_id),"
         " MAX(s.release_date)"
@@ -470,9 +471,9 @@ def _co(conn, payload, plugin_dir, stash):
     # Co-stars are about every cached scene, not the recent window.
     scene.pop("since", None)
     clauses, params = catalog.scene_filter(scene)
-    marks = ",".join("?" for _ in ids)
-    clauses.append("sp1.box_performer_id IN ({})".format(marks))
-    params.extend(ids)
+    clause, extra = in_clause("sp1.box_performer_id", ids)
+    clauses.append(clause)
+    params.extend(extra)
     where = " WHERE " + " AND ".join(clauses)
     pair = (
         " FROM scenes s"
@@ -671,7 +672,7 @@ def _profiles(conn, endpoint, ids):
     """The source's card fields for a set of performer ids."""
     if not ids:
         return {}
-    marks = ",".join("?" for _ in ids)
+    clause, args = in_clause("bp.box_performer_id", ids)
     rows = conn.execute(
         "SELECT bp.box_performer_id, COALESCE(bp.name, ''),"
         " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
@@ -679,8 +680,8 @@ def _profiles(conn, endpoint, ids):
         " COALESCE(f.rel_path, ''), COALESCE(bp.aliases_json, '')"
         " FROM box_performers bp"
         " LEFT JOIN image_files f ON f.source_url = bp.image"
-        " WHERE bp.endpoint=? AND bp.box_performer_id IN ({})".format(marks),
-        [endpoint, *ids],
+        " WHERE bp.endpoint=? AND " + clause,
+        [endpoint, *args],
     ).fetchall()
 
     def aliases(text):

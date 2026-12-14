@@ -54,6 +54,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   pattern that would hang the match is stopped and reported as timed out, and
   a pattern over 512 characters is treated as unusable. Scene and performer
   criteria go through the same matcher and length limit.
+- Long id lists in filters, criteria and the entity picker no longer risk
+  SQLite's bound-parameter limit: a list over 400 ids travels as one JSON
+  parameter through `json_each`, and a shuffled read of a whole catalog
+  fetches its rows in batches instead of one oversized `VALUES` list.
 
 ### Changed
 

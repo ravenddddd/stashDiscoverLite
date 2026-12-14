@@ -8,6 +8,7 @@ import json
 
 from .. import criteria as criteria_filter
 from .. import fields, search, shuffle
+from ..sql import in_clause
 from . import filters, projection
 from .constants import BATCH
 
@@ -66,28 +67,29 @@ def count_entity(conn, endpoint, kind, target_ids):
     ]
     if not ids:
         return 0
-    marks = ",".join("?" for _ in ids)
     if kind == "performer":
+        match, args = in_clause("sp.box_performer_id", ids)
         clause = (
             "EXISTS (SELECT 1 FROM scene_performers sp"
             " WHERE sp.endpoint = s.endpoint"
             " AND sp.box_scene_id = s.box_scene_id"
-            " AND sp.box_performer_id IN (" + marks + "))"
+            " AND {match})".format(match=match)
         )
     elif kind == "studio":
-        clause = "s.studio_id IN (" + marks + ")"
+        clause, args = in_clause("s.studio_id", ids)
     elif kind == "tag":
+        match, args = in_clause("st.box_tag_id", ids)
         clause = (
             "EXISTS (SELECT 1 FROM scene_tags st"
             " WHERE st.endpoint = s.endpoint"
             " AND st.box_scene_id = s.box_scene_id"
-            " AND st.box_tag_id IN (" + marks + "))"
+            " AND {match})".format(match=match)
         )
     else:
         return 0
     row = conn.execute(
         "SELECT COUNT(*) FROM scenes s WHERE s.endpoint = ? AND " + clause,
-        [str(endpoint or "").strip().lower()] + ids,
+        [str(endpoint or "").strip().lower(), *args],
     ).fetchone()
     return int(row[0] if row else 0)
 
@@ -97,13 +99,32 @@ def count_existing(conn, endpoint, scene_ids):
     ids = [str(item) for item in scene_ids or [] if str(item or "").strip()]
     if not ids:
         return 0
-    marks = ",".join("?" for _ in ids)
+    clause, args = in_clause("box_scene_id", ids)
     row = conn.execute(
-        "SELECT COUNT(*) FROM scenes WHERE endpoint = ?"
-        " AND box_scene_id IN ({})".format(marks),
-        [str(endpoint or "").strip().lower()] + ids,
+        "SELECT COUNT(*) FROM scenes WHERE endpoint = ? AND " + clause,
+        [str(endpoint or "").strip().lower(), *args],
     ).fetchone()
     return int(row[0] if row else 0)
+
+
+def _rows_for_pairs(conn, pairs):
+    """The `_SELECT` rows for `(endpoint, id)` pairs, keyed by pair.
+
+    Queried `BATCH` pairs at a time: one statement can bind only so many
+    variables, and a shuffled read may name every filtered key.
+    """
+    found = {}
+    for start in range(0, len(pairs), BATCH):
+        chunk = pairs[start:start + BATCH]
+        conditions = " OR ".join(
+            "(s.endpoint=? AND s.box_scene_id=?)" for _ in chunk
+        )
+        params = [value for row in chunk for value in row]
+        for row in conn.execute(
+            projection._SELECT + " WHERE " + conditions, params
+        ):
+            found[(row["endpoint"], row["box_scene_id"])] = row
+    return found
 
 
 def _shuffled_rows(
@@ -131,17 +152,7 @@ def _shuffled_rows(
     page = keys if limit is None else keys[offset:offset + limit]
     if not page:
         return []
-    placeholders = ", ".join(["(?, ?)"] * len(page))
-    args = [value for pair in page for value in pair]
-    found = {}
-    for row in conn.execute(
-        projection._SELECT
-        + " WHERE (s.endpoint, s.box_scene_id) IN (VALUES "
-        + placeholders
-        + ")",
-        args,
-    ):
-        found[(row["endpoint"], row["box_scene_id"])] = row
+    found = _rows_for_pairs(conn, page)
     return [found[key] for key in page if key in found]
 
 
@@ -391,15 +402,7 @@ def card(conn, endpoint, scene_id, plugin_dir=None):
 
 def cards_for(conn, pairs, plugin_dir=None):
     """The card projection for `(endpoint, id)` pairs, keyed by pair."""
-    found = {}
-    for start in range(0, len(pairs), BATCH):
-        chunk = pairs[start:start + BATCH]
-        conditions = " OR ".join(
-            "(s.endpoint=? AND s.box_scene_id=?)" for _ in chunk
-        )
-        params = [value for row in chunk for value in row]
-        for row in conn.execute(projection._SELECT + " WHERE " + conditions, params):
-            found[(row["endpoint"], row["box_scene_id"])] = row
+    found = _rows_for_pairs(conn, pairs)
     rows = [found[pair] for pair in pairs if pair in found]
     cards = projection._verify_images(
         plugin_dir, projection._list_rows(conn, rows)

@@ -822,6 +822,25 @@ class StoreTest(unittest.TestCase):
             )
             self.assertEqual(result["count"], 2)
 
+    def test_a_random_read_of_a_large_catalog_returns_every_row(self):
+        rows = [scene("s%03d" % index) for index in range(405)]
+        self.upsert(*rows)
+        result = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "sort": "random",
+                "direction": "desc",
+                "seed": 11,
+                "limit": 0,
+            },
+        )
+        self.assertEqual(result["count"], 405)
+        self.assertEqual(
+            sorted(row["id"] for row in result["scenes"]),
+            sorted(row["id"] for row in rows),
+        )
+
     def test_ranking_performers_can_be_searched_by_name(self):
         from backend.store import trend
 

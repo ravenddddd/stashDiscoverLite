@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.ops import store as store_ops  # noqa: E402
-from backend.store import catalog  # noqa: E402
+from backend.store import catalog, sql  # noqa: E402
 from backend.store.criteria import forces_cache  # noqa: E402
 from backend.store.mirrors import owned as owned_store  # noqa: E402
 
@@ -333,6 +333,113 @@ class CriteriaTest(unittest.TestCase):
             ),
             ["a2"],
         )
+
+    def test_a_long_scene_id_list_stays_under_the_variable_limit(self):
+        self.upsert(row("a1"), row("a2"))
+        scene_ids = [
+            "missing-%04d" % index
+            for index in range(sql.INLINE_LIMIT + 1)
+        ]
+        scene_ids.insert(250, "a2")
+        result = self.run_op(
+            "catalog.scenes",
+            {"endpoint": ENDPOINT, "scene_ids": scene_ids, "limit": 100},
+        )
+        self.assertEqual(
+            [scene["id"] for scene in result["scenes"]], ["a2"]
+        )
+
+    def test_long_subscription_lists_stay_under_the_variable_limit(self):
+        self.upsert(row("a1"), row("a2"))
+        performers = [
+            "x-%03d" % index for index in range(sql.INLINE_LIMIT + 1)
+        ] + ["p1"]
+        subscribed = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "performer_ids": performers,
+                "studio_ids": [],
+                "tag_ids": [],
+            },
+        )
+        self.assertEqual(
+            sorted(scene["id"] for scene in subscribed["scenes"]),
+            ["a1", "a2"],
+        )
+
+    def test_a_long_criteria_list_matches(self):
+        self.upsert(
+            row("a1"),
+            row("a2", tags=[{"id": "t2", "name": "B"}]),
+        )
+        tags = [
+            "x-%03d" % index for index in range(sql.INLINE_LIMIT + 1)
+        ] + ["t2"]
+        self.assertEqual(
+            self.ids({"tags": {"modifier": "INCLUDES", "value": tags}}),
+            ["a2"],
+        )
+        self.assertEqual(
+            self.ids({"tags": {"modifier": "EXCLUDES", "value": tags}}),
+            ["a1"],
+        )
+        studios = [
+            "x-%03d" % index for index in range(sql.INLINE_LIMIT + 1)
+        ] + ["studio-1"]
+        self.assertEqual(
+            self.ids(
+                {"studios": {"modifier": "INCLUDES", "value": studios}}
+            ),
+            ["a1", "a2"],
+        )
+
+    def test_the_picker_handles_a_long_library_id_list(self):
+        self.upsert(
+            row("a1", performers=[{"id": "p1", "name": "Ada"}]),
+            row("a2", tags=[{"id": "t1", "name": "Tag"}]),
+        )
+        filler = [
+            "x-%03d" % index for index in range(sql.INLINE_LIMIT + 1)
+        ]
+        performers = self.run_op(
+            "catalog.entities",
+            {
+                "endpoint": ENDPOINT,
+                "kind": "performers",
+                "q": "Ada",
+                "local_ids": filler + ["p1"],
+            },
+        )
+        self.assertEqual([entry["id"] for entry in performers], ["p1"])
+        tags = self.run_op(
+            "catalog.entities",
+            {
+                "endpoint": ENDPOINT,
+                "kind": "tags",
+                "q": "Tag",
+                "local_ids": filler + ["t1"],
+            },
+        )
+        self.assertEqual([entry["id"] for entry in tags], ["t1"])
+
+    def test_the_counters_handle_long_id_lists(self):
+        self.upsert(row("a1"))
+        long_ids = [
+            "x-%03d" % index for index in range(sql.INLINE_LIMIT + 1)
+        ]
+        result = store_call(
+            self.dir,
+            lambda conn: (
+                catalog.count_entity(
+                    conn, ENDPOINT, "performer", long_ids + ["p1"]
+                ),
+                catalog.count_existing(
+                    conn, ENDPOINT, long_ids + ["a1"]
+                ),
+            ),
+        )
+        self.assertEqual(result, (1, 1))
 
     def test_the_entity_picker_lists_the_stored_entities(self):
         self.upsert(
