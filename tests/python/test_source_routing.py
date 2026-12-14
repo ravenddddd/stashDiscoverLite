@@ -104,23 +104,31 @@ class SourceRoutingTest(unittest.TestCase):
         self.assertEqual(reserve.call_args.args[1], "https://stashdb.org")
         self.assertEqual(reserve.call_args.args[2], 60)
 
-    def test_a_routed_request_keeps_the_connection_busy_timeout(self):
+    def test_a_routed_request_sets_its_connection_settings(self):
         stash = FakeStash(self.conn, answer={})
         source_routing.configure(stash, self.dir, in_task=False)
         seen = []
 
         def reserve(conn, endpoint, per_minute):
-            seen.append(
-                conn.execute("PRAGMA busy_timeout").fetchone()[0]
-            )
+            seen.append({
+                "busy": conn.execute("PRAGMA busy_timeout").fetchone()[0],
+                "cache": conn.execute("PRAGMA cache_size").fetchone()[0],
+            })
             return 0
 
         with mock.patch.object(
             source_routing.pacer, "reserve", side_effect=reserve
         ):
             box_service.query({"endpoint": ENDPOINT}, "query{x}")
-        expected = self.conn.execute("PRAGMA busy_timeout").fetchone()[0]
-        self.assertEqual(seen, [expected])
+        self.assertEqual(
+            seen,
+            [{
+                "busy": self.conn.execute(
+                    "PRAGMA busy_timeout"
+                ).fetchone()[0],
+                "cache": -db.SMALL_CACHE_MB * 1024,
+            }],
+        )
 
     def test_a_locked_store_is_a_busy_box_error(self):
         locked = sqlite3.OperationalError("database is locked")

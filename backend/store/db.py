@@ -35,7 +35,16 @@ def _regexp(pattern, value):
     return 1 if regex.search(pattern, str(value), ignore_case=True) is True else 0
 
 
-def connect(path):
+# The page-cache budget for a connection that reads the catalog. SQLite's 2 MB
+# default thrashes on the random pages a page write touches (each scene's row,
+# its link rows and their indexes); 64 MB keeps that working set in memory.
+DEFAULT_CACHE_MB = 64
+# The budget for a connection that only touches the small pacer, result or
+# request-log tables, so several processes do not multiply the catalog budget.
+SMALL_CACHE_MB = 2
+
+
+def connect(path, page_cache_mb=DEFAULT_CACHE_MB):
     """Open a connection configured for the plugin's concurrent processes.
 
     `synchronous=NORMAL` is WAL's own setting: a commit survives this plugin's
@@ -50,6 +59,11 @@ def connect(path):
     `ops/owned.py`): `file:...?mode=ro` is only treated as a URI when the
     connection has URI processing enabled. Our own path has no `file:`
     prefix, so it is opened as a plain filename exactly as before.
+
+    `page_cache_mb` is this connection's SQLite page-cache budget (lazily
+    filled; an upper bound). The catalog working set needs the default;
+    connections that only touch the tiny pacer, result or request-log tables
+    take `SMALL_CACHE_MB`.
     """
     conn = sqlite3.connect(path, timeout=60.0, uri=True)
     # Rows read by column name: a projection's order stops being part of the
@@ -58,10 +72,7 @@ def connect(path):
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=30000")
     conn.execute("PRAGMA foreign_keys=ON")
-    # The database is hundreds of megabytes; SQLite's 2 MB default cache
-    # thrashes on the random pages a page write touches (each scene's row, its
-    # link rows and their indexes). 64 MB keeps that working set in memory.
-    conn.execute("PRAGMA cache_size=-65536")
+    conn.execute("PRAGMA cache_size=-{}".format(page_cache_mb * 1024))
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.create_function("regexp", 2, _regexp, deterministic=True)
     return conn

@@ -320,7 +320,9 @@ def push(ctx):
 
     scene_key = fields.stash_key(endpoint, scene_id)
     title = _title(ctx, scene_id)
-    conn = db.connect(db.db_path(ctx.plugin_dir))
+    conn = db.connect(
+        db.db_path(ctx.plugin_dir), page_cache_mb=db.SMALL_CACHE_MB
+    )
     try:
         schema.ensure_schema(conn)
         active = downloads.active(conn, scene_key)
@@ -500,7 +502,9 @@ def action(ctx):
     what = str(ctx.arg("action", "") or "").strip().lower()
     if not scene_key:
         raise PluginError("whisparr.sceneMissing")
-    conn = db.connect(db.db_path(ctx.plugin_dir))
+    conn = db.connect(
+        db.db_path(ctx.plugin_dir), page_cache_mb=db.SMALL_CACHE_MB
+    )
     try:
         schema.ensure_schema(conn)
         row = downloads.get(conn, scene_key)

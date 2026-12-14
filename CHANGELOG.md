@@ -84,6 +84,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A scene row that rolls back no longer leaves its performers marked as
   already written for the rest of the page, so a later scene still stores
   the performer row.
+- SQLite connections that only touch the small pacer/result, request-log and
+  download-ledger tables (and the resident workers' ticks/imports) take a
+  2 MB page-cache budget instead of the 64 MB catalog default; `db.connect`
+  accepts an explicit page-cache budget.
 
 ### Changed
 

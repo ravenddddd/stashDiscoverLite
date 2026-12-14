@@ -980,7 +980,12 @@ def run(ctx):
         raise ValueError("unknown task: {}".format(task or "(empty)"))
     from ..store import schema
 
-    conn = db.connect(db.db_path(ctx.plugin_dir))
+    conn = db.connect(
+        db.db_path(ctx.plugin_dir),
+        page_cache_mb=(
+            db.SMALL_CACHE_MB if task == "request" else db.DEFAULT_CACHE_MB
+        ),
+    )
     try:
         schema.ensure_schema(conn)
         return handler(conn, ctx)

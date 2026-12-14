@@ -102,7 +102,10 @@ def fetch(box, query_text, variables=None, timeout=None, op="graphql",
     router = _router
     conn = None
     try:
-        conn = db.connect(db.db_path(str(router["plugin_dir"])))
+        conn = db.connect(
+            db.db_path(str(router["plugin_dir"])),
+            page_cache_mb=db.SMALL_CACHE_MB,
+        )
         # The pacer row is not user data: losing a reservation to a power cut
         # only means one request fires early (the connection already runs
         # NORMAL, set by db.connect). Its normal busy timeout lets a read

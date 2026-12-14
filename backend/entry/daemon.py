@@ -126,7 +126,10 @@ def tick_once(runtime):
     from backend.store import db, schema, sync_state
 
     ctx = _ctx(runtime, runtime["plugin_dir"])
-    conn = db.connect(db.db_path(runtime["plugin_dir"]))
+    conn = db.connect(
+        db.db_path(runtime["plugin_dir"]),
+        page_cache_mb=db.SMALL_CACHE_MB,
+    )
     try:
         schema.ensure_schema(conn)
         sync_state.mark(conn, sync_state.HEARTBEAT_SYNC)
@@ -182,7 +185,10 @@ def _import_one(runtime, scene_key):
         routing.configure(
             ctx.stash, runtime["plugin_dir"], in_task=False
         )
-        conn = db.connect(db.db_path(runtime["plugin_dir"]))
+        conn = db.connect(
+            db.db_path(runtime["plugin_dir"]),
+            page_cache_mb=db.SMALL_CACHE_MB,
+        )
         try:
             schema.ensure_schema(conn)
             # The mapping is the one recorded with the row; there is no
@@ -248,7 +254,10 @@ def poll_downloads(runtime):
     backups.sweep(runtime["plugin_dir"])
 
     ctx = _ctx(runtime, runtime["plugin_dir"])
-    conn = db.connect(db.db_path(runtime["plugin_dir"]))
+    conn = db.connect(
+        db.db_path(runtime["plugin_dir"]),
+        page_cache_mb=db.SMALL_CACHE_MB,
+    )
     try:
         schema.ensure_schema(conn)
         # This pass is the media worker's liveness: a settings page reads it to

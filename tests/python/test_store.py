@@ -263,6 +263,22 @@ class StoreTest(unittest.TestCase):
         for name in ("scenes", "image_files", "stream_state", "trend"):
             self.assertIn(name, names)
 
+    def test_a_connection_takes_a_page_cache_budget(self):
+        small = db.connect(
+            db.db_path(self.dir), page_cache_mb=db.SMALL_CACHE_MB
+        )
+        self.addCleanup(small.close)
+        self.assertEqual(
+            small.execute("PRAGMA cache_size").fetchone()[0],
+            -db.SMALL_CACHE_MB * 1024,
+        )
+        plain = self.connect()
+        self.addCleanup(plain.close)
+        self.assertEqual(
+            plain.execute("PRAGMA cache_size").fetchone()[0],
+            -db.DEFAULT_CACHE_MB * 1024,
+        )
+
     def test_a_page_writes_each_performer_profile_once(self):
         from unittest import mock
 
