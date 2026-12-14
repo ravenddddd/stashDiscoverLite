@@ -7,12 +7,31 @@ of Stash's database and nothing here touches Stash's own tables.
 import os
 import sqlite3
 import time
+from contextlib import contextmanager
 
 from ..core import regex
 
 
 def now_ms():
     return int(time.time() * 1000)
+
+
+@contextmanager
+def read_snapshot(conn):
+    """Run a read block against one SQLite snapshot, without a write lock.
+
+    In WAL mode a deferred read transaction pins the snapshot for every SELECT
+    inside it while other writers still commit. A connection already in a
+    transaction (a caller's write or an outer snapshot) is left untouched.
+    """
+    if conn.in_transaction:
+        yield
+        return
+    conn.execute("BEGIN")
+    try:
+        yield
+    finally:
+        conn.rollback()
 
 
 _POSIX = os.name == "posix"

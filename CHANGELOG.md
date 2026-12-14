@@ -104,6 +104,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   joined rows, shrinking its temporary sort key.
 - The plugin data directory and database file are created owner-only
   (0700/0600) where the platform supports it, and backup snapshots are 0600.
+- A catalog read (list, card or ranking page) now runs its count and rows
+  inside one deferred read snapshot, so a concurrent writer cannot make the
+  numbers and rows come from different states; WAL readers still do not take
+  the write lock.
 
 ### Changed
 

@@ -910,56 +910,54 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     ceiling = pages_counted * PAGE
     matched = None
     if kind == "trend":
-        # The stored ranking is served through the same ceiling as the rows:
-        # a page above it (a larger setting left it behind) is not answered,
-        # and the pager's numbers agree with what a page can hold.
-        start = min(offset, ceiling)
-        take = max(0, min(limit, ceiling - start))
-        pairs = trend.page(
-            conn,
-            endpoint,
-            take,
-            start,
-            missing_only=payload.get("missing_only") is True,
-            # The window and the state are criteria, the same shape the
-            # catalog read takes; the dialog's row criteria apply to a stored
-            # read, as they do for the catalog.
-            criteria=criteria if cached_only else window_criteria,
-            # A local order (duration, studio, decision time) reads the same
-            # stored ranking; the source only ever gives its own rank order.
-            # Reversing the rank needs no source read either.
-            sort=payload.get("sort"),
-            direction=payload.get("direction"),
-            # The shuffle seed rides with the page layer; a ranking served
-            # without a source walk keeps the same shuffle across turns.
-            seed=payload.get("seed") if cached_only else None,
-            # A search is a stored-rows filter too: the source has no search.
-            q=payload.get("q") if cached_only else None,
-        )
-        # What the filters leave of the stored ranking. A trend page's `count`
-        # is its own length, so without this a "wanted" view of a 200-row
-        # ranking promised 200 rows while holding four.
-        matched = min(
-            trend.filtered_count(
+        with db.read_snapshot(conn):
+            # The stored ranking is served through the same ceiling as the rows:
+            # a page above it (a larger setting left it behind) is not answered,
+            # and the pager's numbers agree with what a page can hold.
+            start = min(offset, ceiling)
+            take = max(0, min(limit, ceiling - start))
+            trend_filters = {
+                "missing_only": payload.get("missing_only") is True,
+                # The window and the state are criteria, the same shape the
+                # catalog read takes; the dialog's row criteria apply to a
+                # stored read, as they do for the catalog.
+                "criteria": criteria if cached_only else window_criteria,
+                # A search is a stored-rows filter too: the source has no search.
+                "q": payload.get("q") if cached_only else None,
+            }
+            pairs = trend.page(
                 conn,
                 endpoint,
-                missing_only=payload.get("missing_only") is True,
-                criteria=criteria if cached_only else window_criteria,
-                q=payload.get("q") if cached_only else None,
-            ),
-            ceiling,
-        )
-        cards = catalog.cards_for(
-            conn, [(endpoint, scene_id) for scene_id, _ in pairs], plugin_dir
-        )
-        ordered = []
-        for scene_id, rank in pairs:
-            card = cards.get((endpoint, scene_id))
-            if card is not None:
-                card["rank"] = rank
-                ordered.append(card)
-        scenes = catalog.states(conn, ordered)
-        count = len(scenes)
+                take,
+                start,
+                # A local order (duration, studio, decision time) reads the same
+                # stored ranking; the source only ever gives its own rank order.
+                # Reversing the rank needs no source read either.
+                sort=payload.get("sort"),
+                direction=payload.get("direction"),
+                # The shuffle seed rides with the page layer; a ranking served
+                # without a source walk keeps the same shuffle across turns.
+                seed=payload.get("seed") if cached_only else None,
+                **trend_filters,
+            )
+            # What the filters leave of the stored ranking. A trend page's `count`
+            # is its own length, so without this a "wanted" view of a 200-row
+            # ranking promised 200 rows while holding four.
+            matched = min(
+                trend.filtered_count(conn, endpoint, **trend_filters),
+                ceiling,
+            )
+            cards = catalog.cards_for(
+                conn, [(endpoint, scene_id) for scene_id, _ in pairs], plugin_dir
+            )
+            ordered = []
+            for scene_id, rank in pairs:
+                card = cards.get((endpoint, scene_id))
+                if card is not None:
+                    card["rank"] = rank
+                    ordered.append(card)
+            scenes = catalog.states(conn, ordered)
+            count = len(scenes)
     else:
         result = catalog.scenes(
             conn,

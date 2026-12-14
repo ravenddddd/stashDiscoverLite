@@ -263,6 +263,62 @@ class StoreTest(unittest.TestCase):
         for name in ("scenes", "image_files", "stream_state", "trend"):
             self.assertIn(name, names)
 
+    def test_a_read_block_runs_in_one_snapshot(self):
+        conn = self.connect()
+        self.addCleanup(conn.close)
+        self.assertFalse(conn.in_transaction)
+        with db.read_snapshot(conn):
+            self.assertTrue(conn.in_transaction)
+        self.assertFalse(conn.in_transaction)
+
+    def test_a_read_snapshot_isolates_and_does_not_block_a_writer(self):
+        self.upsert(scene("s1"))
+        conn = self.connect()
+        self.addCleanup(conn.close)
+        writer = self.connect()
+        self.addCleanup(writer.close)
+        with db.read_snapshot(conn):
+            before = conn.execute(
+                "SELECT COUNT(*) FROM scenes"
+            ).fetchone()[0]
+            with writer:
+                writer.execute(
+                    "INSERT INTO scenes(endpoint, box_scene_id)"
+                    " VALUES(?, ?)",
+                    (ENDPOINT, "s2"),
+                )
+            after = conn.execute(
+                "SELECT COUNT(*) FROM scenes"
+            ).fetchone()[0]
+        self.assertEqual(before, 1)
+        self.assertEqual(after, 1)
+        self.assertEqual(
+            conn.execute("SELECT COUNT(*) FROM scenes").fetchone()[0], 2
+        )
+
+    def test_a_read_snapshot_keeps_an_open_transaction(self):
+        conn = self.connect()
+        self.addCleanup(conn.close)
+        schema.ensure_schema(conn)
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            "INSERT INTO sync_state(key, at) VALUES(?, ?)", ("probe", 1)
+        )
+        with db.read_snapshot(conn):
+            self.assertTrue(conn.in_transaction)
+        self.assertTrue(conn.in_transaction)
+        self.assertEqual(
+            conn.execute(
+                "SELECT COUNT(*) FROM sync_state WHERE key='probe'"
+            ).fetchone()[0],
+            1,
+        )
+        conn.rollback()
+        with self.assertRaises(RuntimeError):
+            with db.read_snapshot(conn):
+                raise RuntimeError("boom")
+        self.assertFalse(conn.in_transaction)
+
     def test_the_data_dir_and_database_are_private(self):
         with mock.patch.object(db, "_POSIX", True), mock.patch(
             "backend.store.db.os.chmod"

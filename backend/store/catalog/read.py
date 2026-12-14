@@ -7,7 +7,7 @@ source; these functions only read what a crawl already wrote.
 import json
 
 from .. import criteria as criteria_filter
-from .. import fields, search, shuffle
+from .. import db, fields, search, shuffle
 from ..sql import in_clause
 from . import filters, projection
 from .constants import BATCH
@@ -158,6 +158,11 @@ def _shuffled_rows(
 
 def scenes(conn, payload, plugin_dir=None):
     """The local read every view shares: one card per row, newest first."""
+    with db.read_snapshot(conn):
+        return _scenes(conn, payload, plugin_dir)
+
+
+def _scenes(conn, payload, plugin_dir=None):
     clauses, params = filters._where(payload)
     # The free-text search: every term must match one of the catalog's text
     # fields or an entity it carries (see `search.clause`).
@@ -368,6 +373,11 @@ def scene(conn, payload, plugin_dir=None):
     The row carries its ownership state, the way a list row does: the dialog
     re-reads this row on refresh and must not lose the library's cover.
     """
+    with db.read_snapshot(conn):
+        return _scene(conn, payload, plugin_dir)
+
+
+def _scene(conn, payload, plugin_dir=None):
     endpoint = fields.part(payload, "endpoint")
     scene_id = fields.text(payload, "scene_id").strip()
     row = conn.execute(
@@ -385,6 +395,11 @@ def scene(conn, payload, plugin_dir=None):
 
 def card(conn, endpoint, scene_id, plugin_dir=None):
     """The list projection for one stored row, or None."""
+    with db.read_snapshot(conn):
+        return _card(conn, endpoint, scene_id, plugin_dir)
+
+
+def _card(conn, endpoint, scene_id, plugin_dir=None):
     endpoint = (endpoint or "").strip().lower()
     scene_id = (scene_id or "").strip()
     row = conn.execute(
@@ -402,6 +417,11 @@ def card(conn, endpoint, scene_id, plugin_dir=None):
 
 def cards_for(conn, pairs, plugin_dir=None):
     """The card projection for `(endpoint, id)` pairs, keyed by pair."""
+    with db.read_snapshot(conn):
+        return _cards_for(conn, pairs, plugin_dir)
+
+
+def _cards_for(conn, pairs, plugin_dir=None):
     found = _rows_for_pairs(conn, pairs)
     rows = [found[pair] for pair in pairs if pair in found]
     cards = projection._verify_images(
