@@ -81,6 +81,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A full studio scan now clears the studio attribution on stored scenes the
   source's studio list no longer returns, matching how performer and tag
   links are pruned.
+- A scene row that rolls back no longer leaves its performers marked as
+  already written for the rest of the page, so a later scene still stores
+  the performer row.
 
 ### Changed
 

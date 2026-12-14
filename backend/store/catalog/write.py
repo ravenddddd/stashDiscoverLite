@@ -143,7 +143,7 @@ def _upsert_box_performer(conn, endpoint, performer, now):
 
 
 def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
-                  performer_seen=None, *, old_performers, old_tags):
+                  *, performer_seen, old_performers, old_tags):
     if not isinstance(scene, dict):
         raise ValueError("scene must be an object")
     scene_id = fields.id_text(scene.get("id"), "scene id")
@@ -292,13 +292,12 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
     for performer_id in wanted_performers:
         # The same performer rides on many scenes in one page with the same
         # profile. Writing the wide profile row once per page is enough; the
-        # link above is what differs per scene.
-        if performer_seen is None or performer_id not in performer_seen:
+        # link above is what differs per scene. The id joins the shared set
+        # only after this row's savepoint releases.
+        if performer_id not in performer_seen:
             _upsert_box_performer(
                 conn, endpoint, performers_by_id[performer_id], now
             )
-            if performer_seen is not None:
-                performer_seen.add(performer_id)
 
     # Tags keep their JSON on the row (the card shows them) and an indexed
     # link here, so a subscribed tag can be read like a performer. They are
@@ -343,7 +342,7 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
     old_performers.update(wanted_performers)
     old_tags.clear()
     old_tags.update(wanted_tags)
-    return existed
+    return existed, wanted_performers
 
 
 def _ids(values, lower=False):
@@ -511,18 +510,19 @@ def upsert(conn, payload, _plugin_dir=None, stash=None):
             # failed would be a card with a missing cast until its next walk.
             conn.execute("SAVEPOINT scene_upsert")
             try:
-                if _upsert_scene(
+                existed, written = _upsert_scene(
                     conn,
                     endpoint,
                     scene,
                     now,
                     _plugin_dir or "",
-                    performer_seen,
+                    performer_seen=performer_seen,
                     old_performers=existing_performers.setdefault(
                         scene_id, set()
                     ),
                     old_tags=existing_tags.setdefault(scene_id, set()),
-                ):
+                )
+                if existed:
                     known += 1
                 upserted += 1
             except Exception as exc:  # one bad row must not lose the page
@@ -531,6 +531,7 @@ def upsert(conn, payload, _plugin_dir=None, stash=None):
                 errors.append("scene {}: {}".format(scene_id or index, exc))
             else:
                 conn.execute("RELEASE scene_upsert")
+                performer_seen.update(written)
         conn.commit()
     except Exception:
         conn.rollback()

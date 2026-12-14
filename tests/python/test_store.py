@@ -390,6 +390,34 @@ class StoreTest(unittest.TestCase):
             [("t%02d" % MAX_TAGS, "T%d" % MAX_TAGS)],
         )
 
+    def test_a_rolled_back_scene_keeps_its_performer_profile_writable(self):
+        original = catalog.write._diff_links
+
+        def diff(conn, kind, endpoint, scene_id, wanted, old):
+            if kind == "tag" and scene_id == "s1":
+                raise RuntimeError("bad tag")
+            return original(conn, kind, endpoint, scene_id, wanted, old)
+
+        with mock.patch.object(
+            catalog.write, "_diff_links", side_effect=diff
+        ):
+            result = self.upsert(scene("s1"), scene("s2"))
+        self.assertEqual(len(result["errors"]), 1)
+        self.assertEqual(result["upserted"], 1)
+        conn = self.connect()
+        try:
+            performers = [
+                row[0]
+                for row in conn.execute(
+                    "SELECT box_performer_id FROM box_performers"
+                    " WHERE endpoint=?",
+                    (ENDPOINT,),
+                )
+            ]
+        finally:
+            conn.close()
+        self.assertEqual(performers, ["p1"])
+
     def test_a_row_that_fails_mid_write_leaves_no_partial_row(self):
         from unittest import mock
 
