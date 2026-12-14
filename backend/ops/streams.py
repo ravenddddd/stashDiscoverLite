@@ -527,12 +527,12 @@ def ensure(conn, box, endpoint, key, kind, target_ids, need_pages,
         # above).
         baseline = current.get("baseline_at") or top
         completed = total > 0 and kept * PAGE >= total
-        state = streams.save(
+        streams.save(
             conn,
             endpoint,
             key,
             pages=kept,
-            total=total or (state or {}).get("total") or 0,
+            total=total or None,
             fetched_at=now if refresh else None,
             head_id=head_id if refresh and entity else None,
             # A stream's first page is the baseline's start: edits during the
@@ -833,7 +833,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             if pages > state["pages"]:
                 streams.save(
                     conn, endpoint, key, pages=pages,
-                    total=total or state["total"],
+                    total=total or None,
                 )
             elif total and total != int(state.get("total") or 0):
                 # The walk learned the list's real extent without adding a
@@ -886,7 +886,7 @@ def stream(conn, payload, plugin_dir=None, stash=None):
             if pages >= first:
                 streams.save(
                     conn, endpoint, key, pages=pages,
-                    total=total or current.get("total"),
+                    total=total or None,
                 )
             elif total and total != int(current.get("total") or 0):
                 streams.save(conn, endpoint, key, total=total)

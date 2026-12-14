@@ -31,6 +31,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A Scan no longer removes links to scenes it never read: the walk ends on
   an empty page, not on a short page or an underreported count, and pruning
   waits for that end.
+- A stream's stored state is written field by field, so a read's refresh
+  clock and a Scan's page cursor cannot overwrite each other from a stale
+  snapshot.
 
 ### Changed
 

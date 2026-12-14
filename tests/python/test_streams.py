@@ -2049,3 +2049,45 @@ class StreamBudgetTest(unittest.TestCase):
             streams.max_pages("entity:tag:a,b"),
             streams.ENTITY_MAX_PAGES,
         )
+
+
+class StreamStateSaveTest(unittest.TestCase):
+    """`streams.save` writes only the fields it was given."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.dir = self._tmp.name
+        self.conn = db.connect(db.db_path(self.dir))
+        self.addCleanup(self.conn.close)
+        schema.ensure_schema(self.conn)
+
+    def test_a_save_does_not_write_back_a_stale_snapshot(self):
+        from backend.store import streams
+
+        streams.save(self.conn, ENDPOINT, "trend", pages=3, lock_at=1000)
+        stale = {
+            "pages": 0,
+            "total": 0,
+            "fetched_at": 0,
+            "lock_at": 0,
+            "head_id": "",
+            "baseline_at": "",
+            "watermark": "",
+        }
+        with mock.patch.object(streams, "get", return_value=stale):
+            streams.save(self.conn, ENDPOINT, "trend", fetched_at=50)
+        state = streams.get(self.conn, ENDPOINT, "trend")
+        self.assertEqual(state["pages"], 3)
+        self.assertEqual(state["lock_at"], 1000)
+        self.assertEqual(state["fetched_at"], 50)
+
+    def test_a_new_row_takes_defaults_for_other_fields(self):
+        from backend.store import streams
+
+        streams.save(self.conn, ENDPOINT, "trend", pages=2)
+        state = streams.get(self.conn, ENDPOINT, "trend")
+        self.assertEqual(state["pages"], 2)
+        self.assertEqual(state["total"], 0)
+        self.assertEqual(state["lock_at"], 0)
+        self.assertEqual(state["head_id"], "")
