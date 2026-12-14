@@ -25,6 +25,7 @@ import {
   localImage,
   prefetchImages,
 } from "@/lib/image-cache";
+import { imageRef, type ImageRef } from "@/data/image-ref";
 import { ensureHostVerdict, hostnameOf } from "@/stores/scraper-network";
 import { isVideo } from "./carousel/media";
 import { type CarouselNoShots, useCarousel } from "./carousel/state";
@@ -245,8 +246,14 @@ export function openSceneDialog(
 
   // The studio card's logo downloads in the background like the covers; the
   // card shows the source URL until the local file lands.
-  const studio = (item.scene as { studio?: { image?: string | null } }).studio;
-  if (studio?.image) prefetchImages([studio.image]);
+  const studio = (
+    item.scene as {
+      studio?: { id?: string; image?: string | null };
+    }
+  ).studio;
+  prefetchImages([
+    imageRef("studio", item.endpoint, studio?.id, studio?.image),
+  ]);
 
   // The body renders these stores directly; seed them before the frame opens
   // so the first paint already has the right scene.
@@ -282,7 +289,13 @@ export function openSceneDialog(
       // The link groups draw the site icons; queue them with the covers so
       // the next open of this scene is local. The detail row is the only
       // read that carries them (the list projection leaves the URLs out).
-      if (row) prefetchImages((row.urls ?? []).map((url) => url.icon));
+      if (row) {
+        prefetchImages(
+          (row.urls ?? []).map((entry) =>
+            imageRef("icon", row.endpoint, row.id, entry.icon)
+          )
+        );
+      }
       const detail = row
         ? {
             scene: catalogDetailToScene(row),
@@ -376,6 +389,8 @@ function toastShotsFailed(reason?: string): void {
 }
 
 async function probeShots(
+  endpoint: string,
+  sceneId: string,
   route: string | undefined,
   urls: readonly string[]
 ): Promise<void> {
@@ -385,7 +400,7 @@ async function probeShots(
   const host = hostnameOf(first);
   if (!host) return;
   if (await ensureHostVerdict(host, first)) return;
-  await ensureShotImages(urls);
+  await ensureShotImages({ endpoint, sceneId, urls });
 }
 
 /**
@@ -464,7 +479,12 @@ function probeGallery(item: DialogItem): void {
       if (result?.status === "error") {
         toastShotsFailed(result.error);
       }
-      await probeShots(result?.route, result?.urls ?? []);
+      await probeShots(
+        String(item.endpoint),
+        String(sceneId),
+        result?.route,
+        result?.urls ?? []
+      );
       if (mySeq !== gallerySeq) return;
       settleAlbum(item, String(sceneId), result);
     })
@@ -516,26 +536,28 @@ async function refreshCurrentScene(): Promise<void> {
     if (stale()) return;
     if (!row) throw new Error("catalog row is missing");
 
-    const imageUrls: string[] = [];
+    const images: Array<ImageRef | null> = [];
     // The displayed images, so an owned row's library screenshot stands in
     // for the source cover instead of both being fetched.
     for (const image of sceneImages(row)) {
-      if (image.url) imageUrls.push(image.url);
+      images.push(imageRef("image", row.endpoint, row.id, image.url));
     }
     for (const entry of row.performers ?? []) {
-      if (entry.image) imageUrls.push(entry.image);
+      images.push(imageRef("performer", row.endpoint, entry.id, entry.image));
     }
     for (const entry of row.urls ?? []) {
-      if (entry.icon) imageUrls.push(entry.icon);
+      images.push(imageRef("icon", row.endpoint, row.id, entry.icon));
     }
-    if (row.studio?.image) imageUrls.push(row.studio.image);
+    images.push(
+      imageRef("studio", row.endpoint, row.studio?.id, row.studio?.image)
+    );
     const covers = sceneImages(row)
       .map((image) => image.url)
       .filter((url) => !!url);
     // The conversion seeds the local-image map; prefetching after it keeps
     // files that are already on disk out of the queue.
     const updated = catalogDetailToScene(row) as unknown as DialogScene;
-    prefetchImages(imageUrls);
+    prefetchImages(images);
     dialogState.detail = {
       scene: updated,
       images: covers.map((url) => ({ url, type: "image" })),
@@ -558,7 +580,12 @@ async function refreshCurrentScene(): Promise<void> {
     try {
       const shots = await sceneShots(box.endpoint, String(sceneId), true);
       if (shotSeq !== gallerySeq || stale()) return;
-      await probeShots(shots?.route, shots?.urls ?? []);
+      await probeShots(
+        box.endpoint,
+        String(sceneId),
+        shots?.route,
+        shots?.urls ?? []
+      );
       if (shotSeq !== gallerySeq || stale()) return;
       settleAlbum(item, String(sceneId), shots);
     } catch (error) {
@@ -599,7 +626,12 @@ async function refetchShots(): Promise<void> {
   try {
     const shots = await sceneShots(target.endpoint, target.sceneId, true);
     if (shotSeq !== gallerySeq || !target.stillCurrent()) return;
-    await probeShots(shots?.route, shots?.urls ?? []);
+    await probeShots(
+      target.endpoint,
+      target.sceneId,
+      shots?.route,
+      shots?.urls ?? []
+    );
     if (shotSeq !== gallerySeq || !target.stillCurrent()) return;
     settleAlbum(target.item, target.sceneId, shots);
   } catch (error) {

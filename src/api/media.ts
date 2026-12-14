@@ -168,13 +168,30 @@ export interface ImageBatch {
 }
 
 /**
- * Ask the backend to cache one batch of image URLs.
+ * What the backend resolves one image from: a stored row, never a URL.
  *
- * `limit` is how many of `urls` this call may take; `enabled` lets a switch
- * that turned off mid-flight keep the batch from being fetched.
+ * `image` and `icon` name one of the URLs stored on the scene row; the server
+ * checks that the URL is there before fetching it.
+ */
+export interface ImageTarget {
+  kind: "cover" | "performer" | "studio" | "image" | "icon";
+  endpoint: string;
+  /** The box id: scene, performer or studio. */
+  id: string;
+  /** The stored scene image or site icon URL; only those kinds carry one. */
+  url?: string;
+}
+
+/**
+ * Ask the backend to cache one batch of catalog images.
+ *
+ * `items` name stored rows, not URLs: the server reads the URL back from the
+ * store, so a caller cannot point the fetch at another host. `limit` is how
+ * many items this call may take; `enabled` lets a switch that turned off
+ * mid-flight keep the batch from being fetched.
  */
 export function ensureImages(input: {
-  urls: string[];
+  items: ImageTarget[];
   limit: number;
   cacheMb: number;
   enabled: boolean;
@@ -183,7 +200,7 @@ export function ensureImages(input: {
     mode: "image",
     op: "image.ensure",
     payload: {
-      urls: input.urls,
+      items: input.items,
       limit: input.limit,
       cache_mb: input.cacheMb,
       enabled: input.enabled,
@@ -191,13 +208,20 @@ export function ensureImages(input: {
   });
 }
 
-/** Ask the backend to cache these shot URLs into the shot pool. */
+/**
+ * Ask the backend to cache a scene's stored shots into the shot pool.
+ *
+ * The server reads `shots_json` off the scene row and walks the gallery
+ * itself; no URL crosses the wire.
+ */
 export function cacheShots(input: {
-  urls: string[];
+  endpoint: string;
+  sceneId: string;
   cacheMb: number;
 }): Promise<{ files?: Record<string, string> }> {
   return storeOp<{ files?: Record<string, string> }>("shots.cache", {
-    urls: input.urls,
+    endpoint: input.endpoint,
+    scene_id: input.sceneId,
     cache_mb: input.cacheMb,
   });
 }

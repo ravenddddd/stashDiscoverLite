@@ -39,7 +39,7 @@ class ImageCacheSwitchTest(unittest.TestCase):
         ):
             result = images_store.ensure(
                 self.conn,
-                {"enabled": False, "urls": ["https://cdn/1.jpg"]},
+                {"enabled": False, "items": []},
                 self.dir,
             )
         self.assertEqual(result["files"], {})
@@ -47,7 +47,16 @@ class ImageCacheSwitchTest(unittest.TestCase):
         self.assertTrue(result.get("disabled"))
         self.assertEqual(self.count(), 0)
 
+    def cover(self, endpoint, scene_id, url):
+        self.conn.execute(
+            "INSERT INTO scenes(endpoint, box_scene_id, cover_url)"
+            " VALUES(?, ?, ?)",
+            (endpoint, scene_id, url),
+        )
+        self.conn.commit()
+
     def test_an_enabled_batch_still_fetches(self):
+        self.cover("e", "s1", "https://cdn/1.jpg")
         with mock.patch.object(
             image_service,
             "image_fetch",
@@ -55,7 +64,12 @@ class ImageCacheSwitchTest(unittest.TestCase):
         ):
             result = images_store.ensure(
                 self.conn,
-                {"enabled": True, "urls": ["https://cdn/1.jpg"]},
+                {
+                    "enabled": True,
+                    "items": [
+                        {"kind": "cover", "endpoint": "e", "id": "s1"}
+                    ],
+                },
                 self.dir,
             )
         self.assertIn("https://cdn/1.jpg", result["files"])
@@ -83,10 +97,15 @@ class ImageCacheSwitchTest(unittest.TestCase):
             seen[url] = headers
             return (b"x", "image/jpeg", "jpg")
 
+        self.cover("e", "s1", "https://cvs.dt18.com/img/1.jpg")
         with mock.patch.object(image_service, "image_fetch", fake_fetch):
             result = images_store.ensure(
                 self.conn,
-                {"urls": ["https://cvs.dt18.com/img/1.jpg"]},
+                {
+                    "items": [
+                        {"kind": "cover", "endpoint": "e", "id": "s1"}
+                    ],
+                },
                 self.dir,
             )
         self.assertIn("https://cvs.dt18.com/img/1.jpg", result["files"])

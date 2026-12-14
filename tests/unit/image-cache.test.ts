@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ImageRef } from "@/data/image-ref";
 
 const runPluginOp = vi.fn();
 
@@ -44,6 +45,10 @@ async function load(): Promise<Cache> {
 
 const ASSET = "/plugin/stashDiscoverLite/assets/";
 
+function ref(url: string, id = "s1"): ImageRef {
+  return { url, target: { kind: "cover", endpoint: "e", id } };
+}
+
 beforeEach(() => {
   runPluginOp.mockReset();
   settings.imageCacheMb = "512";
@@ -61,7 +66,7 @@ describe("the local image cache", () => {
 
   it("does not queue a plugin asset as a source image", async () => {
     const cache = await load();
-    cache.prefetchImages(["/scene/9/screenshot?t=5"]);
+    cache.prefetchImages([ref("/scene/9/screenshot?t=5")]);
     await Promise.resolve();
     expect(runPluginOp).not.toHaveBeenCalled();
   });
@@ -76,7 +81,11 @@ describe("the local image cache", () => {
     });
     const cache = await load();
 
-    cache.prefetchImages(["https://box/a.jpg", "https://box/b.jpg", "  "]);
+    cache.prefetchImages([
+      ref("https://box/a.jpg", "s1"),
+      ref("https://box/b.jpg", "s2"),
+      ref("  "),
+    ]);
 
     await vi.waitFor(() =>
       expect(cache.localImage("https://box/b.jpg")).toBe(`${ASSET}cache/b.jpg`)
@@ -86,7 +95,10 @@ describe("the local image cache", () => {
       mode: "image",
       op: "image.ensure",
       payload: {
-        urls: ["https://box/a.jpg", "https://box/b.jpg"],
+        items: [
+          { kind: "cover", endpoint: "e", id: "s1" },
+          { kind: "cover", endpoint: "e", id: "s2" },
+        ],
         limit: 20,
         cache_mb: 512,
         enabled: true,
@@ -102,11 +114,11 @@ describe("the local image cache", () => {
       (_, index) => `https://box/${index}.jpg`
     );
 
-    cache.prefetchImages(urls);
+    cache.prefetchImages(urls.map((url, index) => ref(url, `s${index}`)));
 
     await vi.waitFor(() => expect(runPluginOp).toHaveBeenCalledTimes(2));
     const [first, second] = runPluginOp.mock.calls.map(
-      (call) => (call[0] as { payload: { urls: string[] } }).payload.urls
+      (call) => (call[0] as { payload: { items: unknown[] } }).payload.items
     );
     expect(first).toHaveLength(20);
     expect(second).toHaveLength(5);
@@ -116,11 +128,11 @@ describe("the local image cache", () => {
     runPluginOp.mockResolvedValue({ files: {}, errors: {} });
     const cache = await load();
 
-    cache.prefetchImages(["https://box/a.jpg"]);
+    cache.prefetchImages([ref("https://box/a.jpg")]);
     await vi.waitFor(() => expect(runPluginOp).toHaveBeenCalledTimes(1));
 
     settings.imageCacheMb = "256";
-    cache.prefetchImages(["https://box/b.jpg"]);
+    cache.prefetchImages([ref("https://box/b.jpg", "s2")]);
     await vi.waitFor(() => expect(runPluginOp).toHaveBeenCalledTimes(2));
 
     expect(
@@ -137,8 +149,11 @@ describe("the local image cache", () => {
     const cache = await load();
     cache.noteImage("https://box/a.jpg", "cache/a.jpg");
 
-    cache.prefetchImages(["https://box/a.jpg", "https://box/b.jpg"]);
-    cache.prefetchImages(["https://box/b.jpg"]);
+    cache.prefetchImages([
+      ref("https://box/a.jpg", "s1"),
+      ref("https://box/b.jpg", "s2"),
+    ]);
+    cache.prefetchImages([ref("https://box/b.jpg", "s2")]);
 
     await vi.waitFor(() => expect(runPluginOp).toHaveBeenCalledTimes(1));
     expect(cache.localImage("https://box/b.jpg")).toBe(`${ASSET}cache/b.jpg`);
@@ -146,7 +161,7 @@ describe("the local image cache", () => {
       mode: "image",
       op: "image.ensure",
       payload: {
-        urls: ["https://box/b.jpg"],
+        items: [{ kind: "cover", endpoint: "e", id: "s2" }],
         limit: 20,
         cache_mb: 512,
         enabled: true,
@@ -163,9 +178,9 @@ describe("the local image cache", () => {
       });
     const cache = await load();
 
-    cache.prefetchImages(["https://box/a.jpg"]);
+    cache.prefetchImages([ref("https://box/a.jpg")]);
     await vi.waitFor(() => expect(runPluginOp).toHaveBeenCalledTimes(1));
-    cache.prefetchImages(["https://box/c.jpg"]);
+    cache.prefetchImages([ref("https://box/c.jpg", "s3")]);
 
     await vi.waitFor(() =>
       expect(cache.localImage("https://box/c.jpg")).toBe(`${ASSET}cache/c.jpg`)
@@ -179,36 +194,34 @@ describe("the local image cache", () => {
     });
     const cache = await load();
 
-    await cache.ensureShotImages(["https://box/a.jpg", "https://box/b.jpg"]);
+    await cache.ensureShotImages({
+      endpoint: "e",
+      sceneId: "s1",
+      urls: ["https://box/a.jpg", "https://box/b.jpg"],
+    });
 
     expect(cache.localImage("https://box/a.jpg")).toBe(
       `${ASSET}cache/shots/a.jpg`
     );
+    expect(runPluginOp).toHaveBeenCalledTimes(1);
     expect(runPluginOp).toHaveBeenCalledWith({
       mode: "store",
       op: "shots.cache",
-      payload: {
-        urls: ["https://box/a.jpg", "https://box/b.jpg"],
-        cache_mb: 512,
-      },
+      payload: { endpoint: "e", scene_id: "s1", cache_mb: 512 },
     });
   });
 
-  it("splits a probe over the shot pool's 20-URL batch", async () => {
-    runPluginOp.mockResolvedValue({ files: {}, errors: {} });
+  it("skips the op when every shot is already local", async () => {
     const cache = await load();
-    const urls = Array.from(
-      { length: 25 },
-      (_, index) => `https://box/${index}.jpg`
-    );
+    cache.noteImage("https://box/a.jpg", "cache/shots/a.jpg");
 
-    await cache.ensureShotImages(urls);
+    await cache.ensureShotImages({
+      endpoint: "e",
+      sceneId: "s1",
+      urls: ["https://box/a.jpg"],
+    });
 
-    expect(runPluginOp).toHaveBeenCalledTimes(2);
-    const first = runPluginOp.mock.calls[0]?.[0] as {
-      payload: { urls: string[] };
-    };
-    expect(first.payload.urls).toHaveLength(20);
+    expect(runPluginOp).not.toHaveBeenCalled();
   });
 
   it("passes the shot pool's own budget", async () => {
@@ -216,7 +229,11 @@ describe("the local image cache", () => {
     runPluginOp.mockResolvedValue({ files: {}, errors: {} });
     const cache = await load();
 
-    await cache.ensureShotImages(["https://box/a.jpg"]);
+    await cache.ensureShotImages({
+      endpoint: "e",
+      sceneId: "s1",
+      urls: ["https://box/a.jpg"],
+    });
 
     const call = runPluginOp.mock.calls[0]?.[0] as {
       payload: { cache_mb: number };
@@ -227,7 +244,7 @@ describe("the local image cache", () => {
   it("queues nothing when the cache is switched off", async () => {
     const cache = await load();
     cache.setImageCacheEnabled(false);
-    cache.prefetchImages(["https://box/a.jpg"]);
+    cache.prefetchImages([ref("https://box/a.jpg")]);
     await Promise.resolve();
     expect(runPluginOp).not.toHaveBeenCalled();
     expect(cache.localImage("https://box/a.jpg")).toBeUndefined();
@@ -237,7 +254,7 @@ describe("the local image cache", () => {
     runPluginOp.mockResolvedValue({ files: {}, errors: {} });
     const cache = await load();
     cache.setImageCacheEnabled(true);
-    cache.prefetchImages(["https://box/a.jpg"]);
+    cache.prefetchImages([ref("https://box/a.jpg")]);
     await vi.waitFor(() => expect(runPluginOp).toHaveBeenCalled());
     const call = runPluginOp.mock.calls[0]?.[0] as {
       payload?: { enabled?: boolean };

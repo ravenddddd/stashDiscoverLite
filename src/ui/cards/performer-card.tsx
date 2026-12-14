@@ -10,6 +10,7 @@
 import { PerformerCard as NativePerformerCard } from "@/native/components/Performers/PerformerCard";
 import { PartnersPopoverButton } from "./partners-popover";
 import { prefetchImages } from "@/lib/image-cache";
+import { imageRef } from "@/data/image-ref";
 import {
   CardWidthContext,
   PERFORMER_ZOOM_WIDTHS,
@@ -23,6 +24,8 @@ import { Tip } from "@/ui/tip";
 export interface PerformerCardOptions {
   name?: string;
   image?: string;
+  /** The source the portrait belongs to, for the image cache. */
+  endpoint?: string;
   /** The card's real destination, for a middle click or a modified click. */
   href?: string;
   /** The zoom level, worn as the native card's zoom class. */
@@ -58,8 +61,10 @@ export function PerformerCard(props: PerformerCardOptions): unknown {
   // visit. The queue deduplicates, and a relative path (a library performer's
   // Stash image) is left alone — only source URLs are cached.
   React.useEffect(() => {
-    if (props.image?.startsWith("http")) prefetchImages([props.image]);
-  }, [props.image]);
+    prefetchImages([
+      imageRef("performer", props.endpoint, props.stashId, props.image),
+    ]);
+  }, [props.image, props.endpoint, props.stashId]);
   const cardWidth = useGridCardWidth();
   return (
     <NativePerformerCard

@@ -1308,11 +1308,22 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(result["urls"], shots)
         self.assertEqual(result["route"], "auto")
 
-    def test_the_shot_cache_op_localizes_without_a_scene(self):
+    def test_the_shot_cache_op_localizes_the_stored_gallery(self):
         from unittest import mock
 
         from backend.services import images as image_service
 
+        self.upsert(scene("s1"))
+        conn = self.connect()
+        try:
+            conn.execute(
+                "UPDATE scenes SET shots_json=?"
+                " WHERE endpoint=? AND box_scene_id=?",
+                ('["https://pics.dmm.co.jp/a.jpg"]', ENDPOINT, "s1"),
+            )
+            conn.commit()
+        finally:
+            conn.close()
         with mock.patch.object(
             image_service,
             "image_fetch",
@@ -1320,7 +1331,7 @@ class StoreTest(unittest.TestCase):
         ):
             result = self.run_op(
                 "shots.cache",
-                {"urls": ["https://pics.dmm.co.jp/a.jpg"], "cache_mb": 64},
+                {"endpoint": ENDPOINT, "scene_id": "s1", "cache_mb": 64},
             )
         self.assertIn(
             "https://pics.dmm.co.jp/a.jpg", result["files"]
@@ -1717,12 +1728,12 @@ class StoreTest(unittest.TestCase):
         ]
         calls = []
 
-        def fake_ensure(_conn, payload, _plugin_dir):
-            calls.append(payload)
+        def fake_localize(_conn, _payload, _plugin_dir, urls):
+            calls.append(urls)
             return {
                 "files": {
                     url: "cache/{}.jpg".format(index)
-                    for index, url in enumerate(payload.get("urls") or [])
+                    for index, url in enumerate(urls)
                 }
             }
 
@@ -1734,7 +1745,7 @@ class StoreTest(unittest.TestCase):
             return_value=(shot_urls, "", "always", "data18", True),
         ):
             with mock.patch.object(
-                shots_store.shot_cache, "ensure", side_effect=fake_ensure
+                shots_store.shot_cache, "localize", side_effect=fake_localize
             ):
                 result = self.run_op(
                     "shots.fetch",
@@ -1744,8 +1755,9 @@ class StoreTest(unittest.TestCase):
                     },
                 )
 
-        # 25 shots are walked in windows of the shot cache's own limit.
-        self.assertEqual([call["limit"] for call in calls], [20, 5])
+        # The gallery reaches the pool as one resolved list; the pool batches
+        # the fetches itself.
+        self.assertEqual([len(urls) for urls in calls], [25])
         self.assertEqual(len(result["urls"]), 25)
         self.assertTrue(
             all(url.startswith("/plugin/") for url in result["urls"])
@@ -2840,12 +2852,18 @@ class StoreTest(unittest.TestCase):
         def fake_fetch(url, headers=None):
             return (b"x" * 1024, "image/jpeg", "jpg")
 
+        self.upsert(scene("s1"))
         with mock.patch.object(image_service, "image_fetch", fake_fetch):
             result = self.run_op(
                 "image.ensure",
-                {"urls": ["https://img.example/a.jpg"], "cache_mb": 16},
+                {
+                    "items": [
+                        {"kind": "cover", "endpoint": ENDPOINT, "id": "s1"}
+                    ],
+                    "cache_mb": 16,
+                },
             )
-        self.assertIn("https://img.example/a.jpg", result["files"])
+        self.assertIn("https://img.example/s1.jpg", result["files"])
         path = os.path.join(self.dir, "assets", "cache")
         self.assertTrue(os.path.isdir(path))
 

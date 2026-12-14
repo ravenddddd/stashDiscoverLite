@@ -9,6 +9,7 @@
 import { type CatalogListRow, sceneImages } from "@/data/catalog-rows";
 import { type BoxItem, shapeBoxItem } from "./box";
 import { noteImage, prefetchImages } from "@/lib/image-cache";
+import { imageRef } from "@/data/image-ref";
 
 /**
  * One list row as the box would have returned it.
@@ -93,6 +94,8 @@ export function catalogSceneItem(
   // First sighting of a card: have the server download its cover — the
   // library's own screenshot when it answers, in which case there is nothing
   // remote to fetch.
-  prefetchImages([sceneImages(row)[0]?.url]);
+  prefetchImages([
+    imageRef("cover", row.endpoint, row.id, sceneImages(row)[0]?.url),
+  ]);
   return item;
 }

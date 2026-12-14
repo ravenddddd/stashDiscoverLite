@@ -1,6 +1,7 @@
 """The shot and trailer pools: migration, budget, failure record and clear."""
 
 import hashlib
+import json
 import os
 import tempfile
 import unittest
@@ -68,10 +69,11 @@ class MediaCacheTest(unittest.TestCase):
             "image_fetch",
             return_value=(b"x", "image/jpeg", "jpg"),
         ) as fetch:
-            first = shot_cache.ensure(
+            first = shot_cache.localize(
                 self.conn,
-                {"urls": ["https://pics.test/a.jpg"], "cache_mb": 16},
+                {"cache_mb": 16},
                 self.dir,
+                ["https://pics.test/a.jpg"],
             )
         self.assertEqual(fetch.call_count, 1)
         rel_path = first["files"]["https://pics.test/a.jpg"]
@@ -83,10 +85,11 @@ class MediaCacheTest(unittest.TestCase):
             "image_fetch",
             side_effect=AssertionError("must not fetch"),
         ):
-            second = shot_cache.ensure(
+            second = shot_cache.localize(
                 self.conn,
-                {"urls": ["https://pics.test/a.jpg"], "cache_mb": 16},
+                {"cache_mb": 16},
                 self.dir,
+                ["https://pics.test/a.jpg"],
             )
         self.assertEqual(second["files"], first["files"])
 
@@ -97,10 +100,11 @@ class MediaCacheTest(unittest.TestCase):
             "image_fetch",
             return_value=(b"x", "image/jpeg", "jpg"),
         ) as fetch:
-            result = shot_cache.ensure(
+            result = shot_cache.localize(
                 self.conn,
-                {"urls": [url, url], "cache_mb": 16},
+                {"cache_mb": 16},
                 self.dir,
+                [url, url],
             )
         self.assertEqual(fetch.call_count, 1)
         self.assertEqual(list(result["files"]), [url])
@@ -114,7 +118,7 @@ class MediaCacheTest(unittest.TestCase):
                 " 'cache/shots/big.jpg', ?, 'ok')",
                 (20 * 1024 * 1024,),
             )
-        shot_cache.ensure(self.conn, {"urls": [], "cache_mb": 16}, self.dir)
+        shot_cache.localize(self.conn, {"cache_mb": 16}, self.dir, [])
         self.assertEqual(
             self.conn.execute("SELECT COUNT(*) FROM shot_files").fetchone()[0],
             0,
@@ -127,10 +131,11 @@ class MediaCacheTest(unittest.TestCase):
             "image_fetch",
             return_value=(b"x", "image/jpeg", "jpg"),
         ):
-            shot_cache.ensure(
+            shot_cache.localize(
                 self.conn,
-                {"urls": ["https://pics.test/a.jpg"], "cache_mb": 64},
+                {"cache_mb": 64},
                 self.dir,
+                ["https://pics.test/a.jpg"],
             )
         stats = shot_cache.stats(self.conn, 64)
         self.assertEqual(stats["files"], 1)
@@ -186,6 +191,225 @@ class MediaCacheTest(unittest.TestCase):
             ).fetchone()[0],
             0,
         )
+
+    def test_an_item_is_resolved_from_the_store(self):
+        # The op accepts rows, not URLs: the image fetched is the one the
+        # store holds for that id.
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, cover_url)"
+                " VALUES('e', 's1', 'https://img.test/cover.jpg')"
+            )
+        with mock.patch.object(
+            image_service,
+            "image_fetch",
+            return_value=(b"x", "image/jpeg", "jpg"),
+        ) as fetch:
+            result = image_store.ensure(
+                self.conn,
+                {"items": [{"kind": "cover", "endpoint": "e", "id": "s1"}]},
+                self.dir,
+            )
+        self.assertEqual(list(result["files"]), ["https://img.test/cover.jpg"])
+        self.assertEqual(fetch.call_args[0][0], "https://img.test/cover.jpg")
+
+    def test_an_item_for_an_unknown_row_fetches_nothing(self):
+        with mock.patch.object(
+            image_service,
+            "image_fetch",
+            side_effect=AssertionError("must not fetch"),
+        ):
+            result = image_store.ensure(
+                self.conn,
+                {
+                    "items": [
+                        {"kind": "cover", "endpoint": "e", "id": "missing"},
+                        {
+                            "kind": "performer",
+                            "endpoint": "e",
+                            "id": "missing",
+                        },
+                        "junk",
+                    ]
+                },
+                self.dir,
+            )
+        self.assertEqual(result["files"], {})
+
+    def test_an_icon_must_belong_to_the_scene(self):
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, urls_json)"
+                " VALUES('e', 's1', ?)",
+                (
+                    '[{"url": "https://site.test/a",'
+                    ' "icon": "https://icon.test/a.ico"}]',
+                ),
+            )
+        with mock.patch.object(
+            image_service,
+            "image_fetch",
+            return_value=(b"x", "image/png", "png"),
+        ) as fetch:
+            stored = image_store.ensure(
+                self.conn,
+                {
+                    "items": [
+                        {
+                            "kind": "icon",
+                            "endpoint": "e",
+                            "id": "s1",
+                            "url": "https://icon.test/a.ico",
+                        }
+                    ]
+                },
+                self.dir,
+            )
+            other = image_store.ensure(
+                self.conn,
+                {
+                    "items": [
+                        {
+                            "kind": "icon",
+                            "endpoint": "e",
+                            "id": "s1",
+                            "url": "http://169.254.169.254/latest",
+                        }
+                    ]
+                },
+                self.dir,
+            )
+        self.assertEqual(list(stored["files"]), ["https://icon.test/a.ico"])
+        self.assertEqual(other["files"], {})
+        self.assertEqual(fetch.call_count, 1)
+
+    def test_the_shot_op_resolves_the_stored_gallery(self):
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, shots_json)"
+                " VALUES('e', 's1', ?)",
+                ('["https://pics.test/1.jpg", "https://pics.test/2.jpg"]',),
+            )
+        with mock.patch.object(
+            image_service,
+            "image_fetch",
+            return_value=(b"x", "image/jpeg", "jpg"),
+        ) as fetch:
+            result = shot_cache.ensure(
+                self.conn,
+                {"endpoint": "e", "scene_id": "s1", "cache_mb": 16},
+                self.dir,
+            )
+        self.assertEqual(
+            sorted(result["files"]),
+            ["https://pics.test/1.jpg", "https://pics.test/2.jpg"],
+        )
+        self.assertEqual(fetch.call_count, 2)
+
+    def test_the_shot_op_walks_a_long_gallery_in_batches(self):
+        urls = ["https://pics.test/{}.jpg".format(index) for index in range(25)]
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, shots_json)"
+                " VALUES('e', 's1', ?)",
+                (json.dumps(urls),),
+            )
+        chunks = []
+
+        def fake(_conn, _plugin_dir, chunk, *_args, **_kwargs):
+            chunks.append(len(chunk))
+            return {}, {}, 0
+
+        with mock.patch.object(shot_cache.POOL, "localize", side_effect=fake):
+            shot_cache.ensure(
+                self.conn,
+                {"endpoint": "e", "scene_id": "s1", "cache_mb": 16},
+                self.dir,
+            )
+        self.assertEqual(chunks, [20, 5])
+
+    def test_a_performer_and_studio_portrait_resolve(self):
+        endpoint = "https://box.test/graphql"
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO box_performers"
+                "(endpoint, box_performer_id, image)"
+                " VALUES(?, 'p1', '/images/p.jpg')",
+                (endpoint,),
+            )
+            self.conn.execute(
+                "INSERT INTO box_studios(endpoint, box_studio_id, image)"
+                " VALUES(?, 'st1', 'https://img.test/st.jpg')",
+                (endpoint,),
+            )
+        with mock.patch.object(
+            image_service,
+            "image_fetch",
+            return_value=(b"x", "image/jpeg", "jpg"),
+        ):
+            result = image_store.ensure(
+                self.conn,
+                {
+                    "items": [
+                        {
+                            "kind": "performer",
+                            "endpoint": endpoint,
+                            "id": "p1",
+                        },
+                        {"kind": "studio", "endpoint": endpoint, "id": "st1"},
+                    ]
+                },
+                self.dir,
+            )
+        # A relative stored portrait is fetched from the source's own host.
+        self.assertEqual(
+            sorted(result["files"]),
+            ["https://box.test/images/p.jpg", "https://img.test/st.jpg"],
+        )
+
+    def test_a_scene_image_must_be_stored_on_the_scene(self):
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, images_json)"
+                " VALUES('e', 's1', ?)",
+                ('["https://img.test/1.jpg", "https://img.test/2.jpg"]',),
+            )
+        with mock.patch.object(
+            image_service,
+            "image_fetch",
+            return_value=(b"x", "image/jpeg", "jpg"),
+        ) as fetch:
+            stored = image_store.ensure(
+                self.conn,
+                {
+                    "items": [
+                        {
+                            "kind": "image",
+                            "endpoint": "e",
+                            "id": "s1",
+                            "url": "https://img.test/2.jpg",
+                        }
+                    ]
+                },
+                self.dir,
+            )
+            other = image_store.ensure(
+                self.conn,
+                {
+                    "items": [
+                        {
+                            "kind": "image",
+                            "endpoint": "e",
+                            "id": "s1",
+                            "url": "http://169.254.169.254/latest",
+                        }
+                    ]
+                },
+                self.dir,
+            )
+        self.assertEqual(list(stored["files"]), ["https://img.test/2.jpg"])
+        self.assertEqual(other["files"], {})
+        self.assertEqual(fetch.call_count, 1)
 
     def test_the_trailer_lookup_drops_an_escaping_path(self):
         outside = self.write("../outside.txt", b"keep")
@@ -725,10 +949,11 @@ class MediaCacheTest(unittest.TestCase):
             "image_fetch",
             return_value=(big, "image/png", "png"),
         ):
-            result = shot_cache.ensure(
+            result = shot_cache.localize(
                 self.conn,
-                {"urls": [url], "cache_mb": 16},
+                {"cache_mb": 16},
                 self.dir,
+                [url],
             )
 
         self.assertEqual(list(result["files"]), [url])
@@ -746,6 +971,14 @@ class MediaCacheTest(unittest.TestCase):
         self.write("cache/cached.jpg")
         with self.conn:
             self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, cover_url)"
+                " VALUES('e', 's1', 'https://img.test/cached.jpg')"
+            )
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, cover_url)"
+                " VALUES('e', 's2', 'https://img.test/new.jpg')"
+            )
+            self.conn.execute(
                 "INSERT INTO image_files(source_url, rel_path, content_type,"
                 " bytes, status) VALUES('https://img.test/cached.jpg',"
                 " 'cache/cached.jpg', 'image/jpeg', 1, 'ok')"
@@ -761,9 +994,9 @@ class MediaCacheTest(unittest.TestCase):
             image_store.ensure(
                 self.conn,
                 {
-                    "urls": [
-                        "https://img.test/cached.jpg",
-                        "https://img.test/new.jpg",
+                    "items": [
+                        {"kind": "cover", "endpoint": "e", "id": "s1"},
+                        {"kind": "cover", "endpoint": "e", "id": "s2"},
                     ],
                     "cache_mb": 64,
                 },
@@ -787,16 +1020,20 @@ class MediaCacheTest(unittest.TestCase):
             seen.append(conn.in_transaction)
             return (b"x", "image/png", "png")
 
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO scenes(endpoint, box_scene_id, shots_json)"
+                " VALUES('e', 's1', ?)",
+                (
+                    '["https://pics.dmm.co.jp/cached.jpg",'
+                    ' "https://pics.dmm.co.jp/new.jpg"]',
+                ),
+            )
+
         with mock.patch.object(image_service, "image_fetch", fake_fetch):
             shot_cache.ensure(
                 self.conn,
-                {
-                    "urls": [
-                        "https://pics.dmm.co.jp/cached.jpg",
-                        "https://pics.dmm.co.jp/new.jpg",
-                    ],
-                    "cache_mb": 64,
-                },
+                {"endpoint": "e", "scene_id": "s1", "cache_mb": 64},
                 self.dir,
             )
 

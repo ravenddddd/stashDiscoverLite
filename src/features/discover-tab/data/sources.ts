@@ -7,6 +7,7 @@
  * this module only drops the reader's own ignored scenes.
  */
 import { prefetchImages } from "@/lib/image-cache";
+import { imageRef } from "@/data/image-ref";
 import { sortItems } from "@/lib/sort-items";
 import { PagedList, type PagedApply } from "@/data/paged-list";
 import { streamSceneWindow, type SceneWindowSource } from "@/data/scene-window";
@@ -245,7 +246,16 @@ function applyPagedPage(result: EntityWorksPage, meta: PagedApply): void {
   if (meta.rows) {
     sessionState.cachedMissing = result.items;
     sortCachedMissing();
-    prefetchImages(result.items.map((item) => item.scene.images?.[0]?.url));
+    prefetchImages(
+      result.items.map((item) =>
+        imageRef(
+          "cover",
+          item.endpoint,
+          item.scene.id,
+          item.scene.images?.[0]?.url
+        )
+      )
+    );
   }
   sessionState.filteredCount = result.count;
   sessionState.tabFetchedAt = result.fetchedAt;

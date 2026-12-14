@@ -13,10 +13,11 @@
  * on-render download and no swap when a file lands later; the next load of the
  * list picks up the local path from the catalog row.
  */
-import { cacheShots, ensureImages } from "@/api/media";
+import { cacheShots, ensureImages, type ImageTarget } from "@/api/media";
 import { readPluginSettingsOrEmpty } from "@/config/plugin-settings";
 import { settingBool, settingNumber } from "@/config/settings-registry";
 import { PLUGIN_ID } from "@/constants";
+import type { ImageRef } from "@/data/image-ref";
 
 const ASSET_ROOT = `/plugin/${PLUGIN_ID}/assets/`;
 /**
@@ -28,7 +29,8 @@ const PREFETCH_BATCH = 20;
 
 const locals = new Map<string, string>();
 const prefetchSeen = new Set<string>();
-const prefetchQueue: string[] = [];
+
+const prefetchQueue: ImageTarget[] = [];
 
 let prefetching = false;
 
@@ -74,42 +76,42 @@ async function shotsCacheMb(): Promise<number> {
 }
 
 /**
- * Downloads the probe's shot URLs into the shot pool and records their local
+ * Downloads a scene's stored shots into the shot pool and records their local
  * paths.
  *
  * The modal calls this when a `route: auto` gallery does not load here; the
  * URLs stay in the slide list and rendering picks the local file up through
- * `localImage`. Batches match the shot pool's 20-URL limit. A failed batch
- * leaves those URLs on their source (the fallback the route asked for).
+ * `localImage`. The server reads the URLs from the scene row and walks the
+ * whole gallery itself, so one op covers any length. A gallery whose files
+ * are all local already costs no op at all. A failed call leaves those URLs
+ * on their source (the fallback the route asked for).
  */
-export async function ensureShotImages(
-  urls: readonly (string | null | undefined)[]
-): Promise<void> {
-  const wanted: string[] = [];
-  for (const raw of urls) {
-    const url = raw?.trim();
-    if (!url || locals.has(url) || !/^https?:\/\//i.test(url)) continue;
-    wanted.push(url);
-  }
-  if (!wanted.length) return;
-  const mb = await shotsCacheMb();
-  for (let start = 0; start < wanted.length; start += 20) {
-    try {
-      const result = await cacheShots({
-        urls: wanted.slice(start, start + 20),
-        cacheMb: mb,
-      });
-      for (const [url, relPath] of Object.entries(result?.files ?? {})) {
-        noteImage(url, relPath);
-      }
-    } catch {
-      // Best effort: the caller still has the source URLs.
+export async function ensureShotImages(input: {
+  endpoint: string;
+  sceneId: string;
+  /** The URLs the caller holds; all local means there is nothing to fetch. */
+  urls: readonly (string | null | undefined)[];
+}): Promise<void> {
+  const source = input.urls.filter(
+    (url): url is string => !!url && /^https?:\/\//i.test(url)
+  );
+  if (!source.length || source.every((url) => locals.has(url))) return;
+  try {
+    const result = await cacheShots({
+      endpoint: input.endpoint,
+      sceneId: input.sceneId,
+      cacheMb: await shotsCacheMb(),
+    });
+    for (const [url, relPath] of Object.entries(result?.files ?? {})) {
+      noteImage(url, relPath);
     }
+  } catch {
+    // Best effort: the caller still has the source URLs.
   }
 }
 
 /**
- * Queues source URLs for the background prefetch. The queue is drained one
+ * Queues stored rows for the background prefetch. The queue is drained one
  * operation at a time while the sync loop keeps going; a URL is attempted once
  * per session, and the backend remembers failures for an hour.
  *
@@ -117,17 +119,17 @@ export async function ensureShotImages(
  * source's own URLs and the cached files already on disk stay in use.
  */
 export function prefetchImages(
-  urls: readonly (string | null | undefined)[]
+  refs: readonly (ImageRef | null | undefined)[]
 ): void {
   ensureEnabled();
   if (enabled === false) return;
-  for (const raw of urls) {
-    const url = raw?.trim();
-    if (!url || locals.has(url) || prefetchSeen.has(url)) continue;
+  for (const ref of refs) {
+    const url = ref?.url?.trim();
+    if (!ref || !url || locals.has(url) || prefetchSeen.has(url)) continue;
     // A plugin asset (the library's own screenshot) is not a source image.
     if (!/^https?:\/\//i.test(url)) continue;
     prefetchSeen.add(url);
-    prefetchQueue.push(url);
+    prefetchQueue.push(ref.target);
   }
   void runPrefetch();
 }
@@ -160,9 +162,9 @@ async function runPrefetch(): Promise<void> {
       const batch = prefetchQueue.splice(0, PREFETCH_BATCH);
       try {
         const result = await ensureImages({
-          urls: batch,
+          items: batch,
           // The server's default batch is smaller; it reads this as the
-          // count to take from `urls`.
+          // count to take from `items`.
           limit: PREFETCH_BATCH,
           cacheMb: await cacheMb(),
           enabled: on,

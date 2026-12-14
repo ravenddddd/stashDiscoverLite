@@ -22,6 +22,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A restored database can no longer point the cache cleanup at a file
   outside the plugin directory: a snapshot whose ledger names an escaping
   path is refused, and a path that leaves `assets/` is never followed.
+- The image cache only downloads images the catalog already names: the
+  browser sends rows rather than URLs, so a session with Stash access can no
+  longer point the plugin at an internal address.
 
 ### Changed
 

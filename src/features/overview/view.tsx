@@ -207,12 +207,14 @@ function TrendingScenes(): unknown {
 /** The fields every performer card in this view shares. */
 function performerCardBase(
   row: PerformersListData["performers"][number],
+  endpoint: string,
   href: string
 ): PerformerCardOptions {
   noteImage(row.image, row.imageLocal);
   return {
     name: row.name,
     image: (row.libraryImage || row.image) ?? undefined,
+    endpoint,
     stashId: row.id,
     href,
     gender: row.gender,
@@ -253,6 +255,7 @@ function RecentPerformers(): unknown {
     return data.performers.map((row) => ({
       ...performerCardBase(
         row,
+        data.source.endpoint,
         appUrl(discoverPerformerPath(row.id, data.source.endpoint, "recent"))
       ),
       sub: t("sdl.performers.card.popover.newest", {
@@ -330,6 +333,7 @@ function CoStarPerformers(): unknown {
       // switch decides whether library co-stars can appear here at all.
       ...performerCardBase(
         row,
+        data.source.endpoint,
         appUrl(discoverPerformerPath(row.id, data.source.endpoint))
       ),
       partners: row.coWith.map((entry) => ({
@@ -384,6 +388,7 @@ function TrendingPerformers(): unknown {
     return data.performers.map((row) => ({
       ...performerCardBase(
         row,
+        data.source.endpoint,
         appUrl(discoverPerformerPath(row.id, data.source.endpoint))
       ),
       badge: row.rank

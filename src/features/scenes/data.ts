@@ -14,6 +14,7 @@ import {
 } from "@/api/catalog";
 import { hostWithPort } from "@/lib/box-url";
 import { prefetchImages } from "@/lib/image-cache";
+import { imageRef } from "@/data/image-ref";
 import { pagerFromWindow } from "@/data/window-pager";
 import { sceneImages } from "@/data/catalog-rows";
 import type { CatalogItem } from "@/features/core/data/catalog";
@@ -188,7 +189,11 @@ function buildResult(
   // conversion above seeded the local-image map, so covers that are already
   // on disk are not queued for an op that would only confirm them, and an
   // owned row's library screenshot is local and not queued at all.
-  prefetchImages(rows.map((row) => sceneImages(row)[0]?.url));
+  prefetchImages(
+    rows.map((row) =>
+      imageRef("cover", row.endpoint, row.id, sceneImages(row)[0]?.url)
+    )
+  );
   return {
     source: base.source,
     boxes: base.boxes,

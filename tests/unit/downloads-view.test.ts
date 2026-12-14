@@ -189,8 +189,18 @@ describe("the downloads view", () => {
       row({ scene_key: "e:2", cover: "" }),
     ];
     await mount();
-    const [urls] = cacheApi.prefetch.mock.calls[0] as [string[]];
-    expect(urls).toEqual(["https://img.test/a.jpg", ""]);
+    const [refs] = cacheApi.prefetch.mock.calls[0] as [unknown[]];
+    expect(refs).toEqual([
+      {
+        url: "https://img.test/a.jpg",
+        target: {
+          kind: "cover",
+          endpoint: "https://box.test/graphql",
+          id: "scene-1",
+        },
+      },
+      null,
+    ]);
   });
 
   it("seeds a cover's local path before queueing it", async () => {

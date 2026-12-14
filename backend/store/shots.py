@@ -104,21 +104,14 @@ def _local_urls(conn, payload, plugin_dir, urls, cache, fallback=False):
     if not sources:
         return urls
     files = {}
-    # The shot pool takes at most 20 URLs per call; walk the list in windows
-    # and ask for each window's size.
     try:
-        for start in range(0, len(sources), shot_cache.SHOT_BATCH):
-            chunk = sources[start:start + shot_cache.SHOT_BATCH]
-            result = shot_cache.ensure(
-                conn,
-                {
-                    "urls": chunk,
-                    "limit": len(chunk),
-                    "cache_mb": payload.get("shots_cache_mb"),
-                },
-                plugin_dir,
-            )
-            files.update(result.get("files") or {})
+        result = shot_cache.localize(
+            conn,
+            {"cache_mb": payload.get("shots_cache_mb")},
+            plugin_dir,
+            sources,
+        )
+        files.update(result.get("files") or {})
     except Exception:
         # A failed cache write must not blank the modal: fall back to the
         # source URLs (the browser may still refuse them).

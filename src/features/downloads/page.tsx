@@ -20,6 +20,7 @@ import { orderedSources, type SourceBox } from "@/config/source-order";
 import { getStashBoxes } from "@/data/source-rows";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { noteImage, prefetchImages } from "@/lib/image-cache";
+import { imageRef } from "@/data/image-ref";
 import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import {
   Pagination,
@@ -34,6 +35,7 @@ import {
   type DownloadParams,
 } from "@/data/downloads-address";
 import { DeleteDialog, FilesDialog, StepsDialog } from "./dialogs";
+import { keyParts } from "./format";
 import { Row } from "./row";
 import { DownloadsToolbar, type DownloadSourceOption } from "./toolbar";
 
@@ -72,7 +74,12 @@ export function DownloadsView(): unknown {
         if (id !== request.current) return;
         setData(next);
         for (const row of next.rows) noteImage(row.cover, row.cover_local);
-        prefetchImages(next.rows.map((row) => row.cover));
+        prefetchImages(
+          next.rows.map((row) => {
+            const { endpoint, sceneId } = keyParts(row.scene_key);
+            return imageRef("cover", endpoint, sceneId, row.cover);
+          })
+        );
       })
       .catch(() => {
         if (id === request.current) {

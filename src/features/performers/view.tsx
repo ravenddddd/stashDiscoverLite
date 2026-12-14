@@ -167,6 +167,7 @@ function cardFor(
   const base: PerformerCardOptions = {
     name: row.name,
     image,
+    endpoint,
     stashId: row.id,
     href,
     gender: row.gender,

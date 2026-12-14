@@ -62,14 +62,14 @@ from a table here, and when a documented handler differs from the registry.
 | `entities.excluded` | `backend.ops.entities.excluded` | A performer's stored scenes that the ignored performers, studio or tags take out of a list, split by reason. |
 | `entities.list` | `backend.ops.entities.list_states` | The subscription and ignore states on record, refreshed first when Stash can be read. |
 | `entity.import` | `backend.services.importer.import_entity` | Find one source entity by link, name or alias, then link a name match or create the record, with a studio's parent first. |
-| `image.ensure` | `backend.store.cache.images.ensure` | Localize a batch of cover, performer and studio images; `missing: true` works the prefetch backlog. |
+| `image.ensure` | `backend.store.cache.images.ensure` | Localize the images a batch of stored rows names (cover, performer, studio, scene image, site icon); `missing: true` works the prefetch backlog. |
 | `media.daemon` | `backend.ops.daemons.media_action` | The media worker: no setting gates it, so `ensure` always starts; status, start and stop are direct. |
 | `performers.linked` | `backend.ops.performers.linked` | Every library performer's source links, with the record's state and card fields, from one host read. |
 | `performers.list` | `backend.ops.performers.list_performers` | One page of one performers list, aggregated over stored scenes: `local`, `co`, `hot`, `cached` or one `row` by id. |
 | `performers.scenes` | `backend.ops.performers.performer_scenes` | One performer's missing scenes that a followed performer also appears in. |
 | `scrapers.check` | `backend.ops.scrapers.check_rules` | Reach each media host from the Stash host, one HEAD apiece. |
 | `scrapers.list` | `backend.ops.scrapers.list_rules` | The ordered rules with their media, policy, hosts and probe URL. |
-| `shots.cache` | `backend.store.cache.shot_cache.ensure` | Localize the scene's shot URLs into the cache; answers `{files, errors, evicted}`. |
+| `shots.cache` | `backend.store.cache.shot_cache.ensure` | Localize a scene's stored shots; takes `(endpoint, scene_id)` and answers `{files, errors, evicted}`. |
 | `shots.fetch` | `backend.store.shots.fetch` | The page's shot answer for one scene: JSON URL, URLs, route, cache policy and trailer. |
 | `sources.list` | `backend.ops.source_list.list_sources` | Every configured box: name, order, enabled and the probe's verdict; never an API key. |
 | `stats.box` | `backend.ops.stats.box_stats` | One selected range's summary, breakdowns and bars; the bucket unit follows the span. |
