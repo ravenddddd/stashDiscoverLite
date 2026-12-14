@@ -387,8 +387,10 @@
   "sdl.settings.browsing.cardRibbon.sub.wanted": "标记为想看的短片。",
   // The two defaults rows. Their controls draw their labels from the filters
   // they mirror: sdl.filter.scene.* and sdl.filter.performer.*.
-  "sdl.settings.browsing.defaults.performer": "演员默认",
-  "sdl.settings.browsing.defaults.scene": "短片默认",
+  "sdl.settings.browsing.defaults.performer": "演员页默认筛选",
+  "sdl.settings.browsing.defaults.performer.hint": "影响演员列表（包括总览）的默认筛选。",
+  "sdl.settings.browsing.defaults.scene": "短片页默认筛选",
+  "sdl.settings.browsing.defaults.scene.hint": "影响短片列表（包括总览）的默认筛选。",
   "sdl.settings.browsing.language": "界面语言",
   "sdl.settings.browsing.language.auto": "自动",
   // The overview module layout editor. The module names it lists come from
@@ -431,11 +433,11 @@
   "sdl.settings.cache.usage.used": "已用 {used} / 上限 {limit}",
   // The backup row and dialog: exports a copy into Stash's backup
   // directory, or downloads one.
-  "sdl.settings.database.backup": "备份数据库",
+  "sdl.settings.database.backup": "备份插件数据库",
   "sdl.settings.database.backup.download": "下载",
   "sdl.settings.database.backup.export": "导出到 Stash 备份目录",
   "sdl.settings.database.backup.exported": "已写入备份：{file}（{size}）",
-  "sdl.settings.database.backup.hint": "导出当前 SQLite 数据库的副本。不包含缓存文件记录，也不包含插件设置。",
+  "sdl.settings.database.backup.hint": "导出当前插件 SQLite 数据库的副本。不包含缓存文件记录，也不包含插件设置。",
   "sdl.settings.database.backup.open": "导出…",
   "sdl.settings.database.backup.subject": "备份",
   "sdl.settings.database.backup.target": "Stash 备份目录：{dir}",
@@ -451,7 +453,7 @@
   "sdl.settings.database.clearFields.start": "开始",
   "sdl.settings.database.clearFields.subject": "字段清理",
   // The settings card's heading, also the import dialog's title.
-  "sdl.settings.database.import": "导入数据库",
+  "sdl.settings.database.import": "导入插件数据库",
   "sdl.settings.database.import.active": "还有 {count} 个下载在进行中。导入后可能无法关联。",
   "sdl.settings.database.import.backupFirst": "先备份当前数据库",
   "sdl.settings.database.import.cannot": "无法导入",
@@ -504,7 +506,7 @@
   "sdl.settings.plugin.favorites.confirm": "订阅 {n} 个",
   "sdl.settings.plugin.favorites.done": "已订阅{parts}",
   "sdl.settings.plugin.favorites.done.item": "{name} {n} 个",
-  "sdl.settings.plugin.favorites.hint": "把在 Stash 中收藏的演员、工作室或标签一键设为订阅。要单独订阅或忽略某个实体，用名字旁的图标。",
+  "sdl.settings.plugin.favorites.hint": "把在 Stash 中收藏的演员、工作室或标签一键设为订阅。要单独订阅或忽略某个实体，使用对应实体页面顶部名字旁的图标按钮。只会同步近期范围内的影片。",
   "sdl.settings.plugin.favorites.intro": "把所勾选类别中已收藏的实体设为订阅，已被忽略的实体会被跳过。",
   "sdl.settings.plugin.favorites.subject": "收藏",
   "sdl.settings.plugin.favorites.summary": "{n} 个已收藏",

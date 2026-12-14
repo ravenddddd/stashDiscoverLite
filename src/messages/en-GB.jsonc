@@ -387,8 +387,10 @@
   "sdl.settings.browsing.cardRibbon.sub.wanted": "A scene you marked as wanted.",
   // The two defaults rows. Their controls draw their labels from the filters
   // they mirror: sdl.filter.scene.* and sdl.filter.performer.*.
-  "sdl.settings.browsing.defaults.performer": "Performer defaults",
-  "sdl.settings.browsing.defaults.scene": "Scene defaults",
+  "sdl.settings.browsing.defaults.performer": "Performer page default filters",
+  "sdl.settings.browsing.defaults.performer.hint": "Affects the default filter for the performers list, including the overview.",
+  "sdl.settings.browsing.defaults.scene": "Scene page default filters",
+  "sdl.settings.browsing.defaults.scene.hint": "Affects the default filter for the scenes list, including the overview.",
   // The plugin's own interface language. The language names come from
   // Intl.DisplayNames, so this catalog carries only the row and the automatic
   // choice.
@@ -434,11 +436,11 @@
   "sdl.settings.cache.usage.used": "Used {used} / limit {limit}",
   // The backup row and dialog: exports a copy into Stash's backup
   // directory, or downloads one.
-  "sdl.settings.database.backup": "Back up the database",
+  "sdl.settings.database.backup": "Back up the plugin database",
   "sdl.settings.database.backup.download": "Download",
   "sdl.settings.database.backup.export": "Export to Stash's backup directory",
   "sdl.settings.database.backup.exported": "Backup written: {file} ({size})",
-  "sdl.settings.database.backup.hint": "Exports a copy of the current SQLite database; cached files and plugin settings are not included.",
+  "sdl.settings.database.backup.hint": "Exports a copy of the current plugin SQLite database; cached files and plugin settings are not included.",
   "sdl.settings.database.backup.open": "Export…",
   "sdl.settings.database.backup.subject": "Backup",
   "sdl.settings.database.backup.target": "Stash backup directory: {dir}",
@@ -456,7 +458,7 @@
   // The import row: a snapshot from Stash's backup directory replaces the
   // plugin database. "Import" is deliberate — the file need not be ours.
   // The settings card's heading, also the import dialog's title.
-  "sdl.settings.database.import": "Import database",
+  "sdl.settings.database.import": "Import the plugin database",
   "sdl.settings.database.import.active": "{count} downloads are still running. They may not be linked after the import.",
   "sdl.settings.database.import.backupFirst": "Back up the current database first",
   "sdl.settings.database.import.cannot": "cannot be imported",
@@ -509,7 +511,7 @@
   "sdl.settings.plugin.favorites.confirm": "Subscribe {n}",
   "sdl.settings.plugin.favorites.done": "Subscribed {parts}",
   "sdl.settings.plugin.favorites.done.item": "{n} {name}",
-  "sdl.settings.plugin.favorites.hint": "Subscribe every performer, studio or tag you have favourited in Stash, in one go. To subscribe or ignore one entity, use the icons beside its name on its page.",
+  "sdl.settings.plugin.favorites.hint": "Subscribe every performer, studio or tag you have favourited in Stash, in one go. To subscribe or ignore one entity, use the icon button beside its name at the top of its page. Only scenes within the recent range are synced.",
   "sdl.settings.plugin.favorites.intro": "Sets subscribed on the favourites of the selected kinds. Ignored entities are skipped.",
   "sdl.settings.plugin.favorites.subject": "Favourites",
   "sdl.settings.plugin.favorites.summary": "{n} favourited",

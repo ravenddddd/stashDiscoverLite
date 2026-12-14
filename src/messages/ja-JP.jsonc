@@ -387,8 +387,10 @@
   "sdl.settings.browsing.cardRibbon.sub.wanted": "ウォッチ中にした作品。",
   // The two defaults rows. Their controls draw their labels from the filters
   // they mirror: sdl.filter.scene.* and sdl.filter.performer.*.
-  "sdl.settings.browsing.defaults.performer": "出演者の既定",
-  "sdl.settings.browsing.defaults.scene": "シーンの既定",
+  "sdl.settings.browsing.defaults.performer": "出演者ページの既定フィルター",
+  "sdl.settings.browsing.defaults.performer.hint": "出演者一覧（概要を含む）の既定フィルターに影響します。",
+  "sdl.settings.browsing.defaults.scene": "シーンページの既定フィルター",
+  "sdl.settings.browsing.defaults.scene.hint": "シーン一覧（概要を含む）の既定フィルターに影響します。",
   "sdl.settings.browsing.language": "表示言語",
   "sdl.settings.browsing.language.auto": "自動",
   // The overview module layout editor. The module names it lists come from
@@ -431,11 +433,11 @@
   "sdl.settings.cache.usage.used": "使用中 {used} / 上限 {limit}",
   // The backup row and dialog: exports a copy into Stash's backup
   // directory, or downloads one.
-  "sdl.settings.database.backup": "データベースをバックアップ",
+  "sdl.settings.database.backup": "プラグインのデータベースをバックアップ",
   "sdl.settings.database.backup.download": "ダウンロード",
   "sdl.settings.database.backup.export": "Stash のバックアップ先へ書き出す",
   "sdl.settings.database.backup.exported": "バックアップを書き込みました：{file}（{size}）",
-  "sdl.settings.database.backup.hint": "現在の SQLite データベースのコピーを書き出します。キャッシュファイルとプラグイン設定は含まれません。",
+  "sdl.settings.database.backup.hint": "現在のプラグイン SQLite データベースのコピーを書き出します。キャッシュファイルとプラグイン設定は含まれません。",
   "sdl.settings.database.backup.open": "書き出す…",
   "sdl.settings.database.backup.subject": "バックアップ",
   "sdl.settings.database.backup.target": "Stash のバックアップディレクトリ：{dir}",
@@ -451,7 +453,7 @@
   "sdl.settings.database.clearFields.start": "開始",
   "sdl.settings.database.clearFields.subject": "フィールドの整理",
   // The settings card's heading, also the import dialog's title.
-  "sdl.settings.database.import": "データベースをインポート",
+  "sdl.settings.database.import": "プラグインのデータベースをインポート",
   "sdl.settings.database.import.active": "{count} 件のダウンロードが進行中です。インポート後は関連付けできなくなる可能性があります。",
   "sdl.settings.database.import.backupFirst": "先に現在のデータベースをバックアップ",
   "sdl.settings.database.import.cannot": "インポートできません",
@@ -504,7 +506,7 @@
   "sdl.settings.plugin.favorites.confirm": "{n} 件を購読",
   "sdl.settings.plugin.favorites.done": "{parts}を購読しました",
   "sdl.settings.plugin.favorites.done.item": "{name} {n} 件",
-  "sdl.settings.plugin.favorites.hint": "Stash でお気に入りにした出演者・スタジオ・タグをまとめて購読にします。1 件だけ購読・無視するには、名前の横のアイコンを使います。",
+  "sdl.settings.plugin.favorites.hint": "Stash でお気に入りにした出演者・スタジオ・タグをまとめて購読にします。1 件だけ購読・無視するには、対応するエンティティページの上部にある名前の横のアイコンボタンを使います。直近の範囲内の作品だけが同期されます。",
   "sdl.settings.plugin.favorites.intro": "選択した種類のお気に入りを「購読」に設定します。無視済みのものはスキップします。",
   "sdl.settings.plugin.favorites.subject": "お気に入り",
   "sdl.settings.plugin.favorites.summary": "{n} 件お気に入り",

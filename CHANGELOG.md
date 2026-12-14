@@ -144,6 +144,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   from Stash — action words, entity and gender names, detail labels, the sort
   and identify words — so the interface no longer mixes two languages when
   the plugin's language differs from Stash's.
+- Settings wording names the scene and performer page default filters (with
+  hints that they also affect the overview), labels database backup and import
+  as the plugin's database, moves favourites import into the subscription
+  sync card, and says that single-entity icons live at the top of the entity
+  page and that only scenes in the recent range are synced.
 
 ### Fixed
 

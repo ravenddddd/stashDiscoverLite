@@ -28,7 +28,13 @@ import { discoverBridge } from "@/stores/discover-bridge";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { NumberInput } from "../fields/number-input";
 import { Switch } from "./controls";
+import {
+  favoriteDoneText,
+  ImportFavoritesSection,
+  type ImportFavoritesResult,
+} from "@/features/settings/import/favorites";
 import { toastSaveFailed } from "../save-failure";
+import { reloadDatasets } from "./shared";
 
 /** The six counters the settings line reads, all present once a row exists. */
 type SummaryCounts = Required<
@@ -212,6 +218,12 @@ export function SyncSection(): unknown {
       >
         <span>{ageText(lastSync ? Date.now() - lastSync : null)}</span>
       </Setting>
+      <ImportFavoritesSection
+        onDone={(result: ImportFavoritesResult) => {
+          discoverBridge().toast?.(favoriteDoneText(result));
+          reloadDatasets();
+        }}
+      />
       <Setting
         heading={t("sdl.settings.sync.window")}
         sub={t("sdl.settings.sync.window.hint")}

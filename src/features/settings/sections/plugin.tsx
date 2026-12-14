@@ -44,11 +44,6 @@ import {
   RouterLink,
 } from "@/native/stash";
 import { SourceOrderList } from "../sources/source-order-list";
-import {
-  favoriteDoneText,
-  ImportFavoritesSection,
-  type ImportFavoritesResult,
-} from "@/features/settings/import/favorites";
 import { entityStates } from "@/api/entity-states";
 import {
   type AfterDecision,
@@ -286,15 +281,6 @@ export function PluginSettingsSection(): unknown {
             }}
           />
         ) : null}
-
-        {/* The favourites importer writes subscriptions, so it is a row under
-          the source list it feeds, not a section of its own. */}
-        <ImportFavoritesSection
-          onDone={(result: ImportFavoritesResult) => {
-            discoverBridge().toast?.(favoriteDoneText(result));
-            reloadDatasets();
-          }}
-        />
       </SettingSection>
       {/* How the plugin reads: the lists' opening filters, what a mark does,
           and the two layouts the pages draw from. */}
@@ -309,7 +295,11 @@ export function PluginSettingsSection(): unknown {
             onChange={(value) => save("uiLocale", value)}
           />
         </Setting>
-        <Setting heading={t("sdl.settings.browsing.defaults.scene")} plain>
+        <Setting
+          heading={t("sdl.settings.browsing.defaults.scene")}
+          sub={t("sdl.settings.browsing.defaults.scene.hint")}
+          plain
+        >
           {/* One row of scene defaults: the unreleased toggle, the read source
             and the scene filter's default state. */}
           {loaded ? (
@@ -368,7 +358,11 @@ export function PluginSettingsSection(): unknown {
             </span>
           ) : null}
         </Setting>
-        <Setting heading={t("sdl.settings.browsing.defaults.performer")} plain>
+        <Setting
+          heading={t("sdl.settings.browsing.defaults.performer")}
+          sub={t("sdl.settings.browsing.defaults.performer.hint")}
+          plain
+        >
           {/* The performers page's two filters, one row: the gender bucket
             and the other-genders switch, then the library switch. */}
           {loaded ? (

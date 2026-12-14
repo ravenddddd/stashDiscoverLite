@@ -293,15 +293,24 @@ describe("renderSettings", () => {
     ).toBe(true);
   });
 
-  it("keeps the scene dialog row after the performer defaults", async () => {
+  it("keeps the scene dialog row after the performer default filters", async () => {
     stubSettings({});
     const content = await renderLoaded();
     const headings = [...content.querySelectorAll("h3")].map((node) =>
       node.textContent?.trim()
     );
     expect(headings.indexOf("Scene dialog")).toBeGreaterThan(
-      headings.indexOf("Performer defaults")
+      headings.indexOf("Performer page default filters")
     );
+    const rows: Array<[string, string]> = [
+      ["Scene page default filters", "scenes list"],
+      ["Performer page default filters", "performers list"],
+    ];
+    for (const [heading, hint] of rows) {
+      expect(
+        settingRow(content, heading)?.querySelector(".sub-heading")?.textContent
+      ).toContain(hint);
+    }
     // The ignored counts are on the source rows now, not a row of their own.
     expect(headings).not.toContain("Ignored entities");
   });
@@ -394,8 +403,8 @@ describe("renderSettings", () => {
   });
 
   it("puts the subscription sync rows in reading order", async () => {
-    // What happened, then the window, then the switch, then the manual
-    // actions.
+    // What happened, the favourites import, then the window, then the switch,
+    // then the manual actions.
     stubSettings({});
     const content = await renderSettled();
     const section = [...content.querySelectorAll(".setting-section")].find(
@@ -406,6 +415,7 @@ describe("renderSettings", () => {
     );
     expect(order).toEqual([
       "Last sync",
+      "Import favourites",
       "Recent range",
       "Sync subscriptions in the background",
       "Sync now",
