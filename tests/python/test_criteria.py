@@ -184,6 +184,22 @@ class CriteriaTest(unittest.TestCase):
             ["a1", "a2"],
         )
 
+    def test_numeric_null_modifiers_use_zero_for_the_missing_value(self):
+        self.upsert(
+            row("a1", duration=0, tags=[]),
+            row("a2", duration=1800, tags=[{"id": "t1", "name": "A"}]),
+        )
+        for name in ("duration", "tag_count"):
+            with self.subTest(name=name):
+                self.assertEqual(
+                    self.ids({name: {"modifier": "IS_NULL", "value": 0}}),
+                    ["a1"],
+                )
+                self.assertEqual(
+                    self.ids({name: {"modifier": "NOT_NULL", "value": 0}}),
+                    ["a2"],
+                )
+
     def test_performer_lists_honour_all_any_only_and_excluded(self):
         self.upsert(
             row("a1", performers=[{"id": "p1", "name": "One"}]),

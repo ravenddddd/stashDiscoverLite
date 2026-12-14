@@ -291,14 +291,6 @@ def _body_mods(values):
     return "; ".join(parts)
 
 
-def _year_of(value):
-    """The first four digits of a date, or None."""
-    text = str(value or "")
-    if len(text) >= 4 and text[:4].isdigit():
-        return int(text[:4])
-    return None
-
-
 def _profile_payload(data):
     """One stored profile as the filter criteria's row fields."""
     return {
@@ -314,7 +306,7 @@ def _profile_payload(data):
         "career_start": data.get("career_start_year"),
         "career_end": data.get("career_end_year"),
         "death_date": str(data.get("death_date") or ""),
-        "death_year": _year_of(data.get("death_date")),
+        "death_year": values.year_of(data.get("death_date")),
     }
 
 

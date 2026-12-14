@@ -68,6 +68,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A ranking row whose scene is missing (for example a row the page upsert
   rejected) no longer counts toward a trend page or its totals; the stored
   ranking serves only rows that have a card to render.
+- The `IS_NULL` and `NOT_NULL` modifiers on the numeric `duration` and
+  `tag_count` criteria now treat zero as the missing value instead of testing
+  a column that can never be null; the performer `birth_year` and `age`
+  criteria report a missing birth date as null rather than zero.
 
 ### Changed
 

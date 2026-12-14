@@ -103,14 +103,17 @@ def _date_clause(column, entry):
 
 
 def _number_clause(column, entry):
+    """A numeric criterion over a NOT NULL column; zero means no value."""
     modifier = str(entry.get("modifier") or "EQUALS").upper()
     value = entry.get("value")
     value2 = entry.get("value2")
 
     if modifier == "IS_NULL":
-        return "{0} IS NULL".format(column), []
+        # `duration` stores an unknown length as 0 and `tag_count` is a
+        # COUNT(*), so zero is "no value".
+        return "{0} = 0".format(column), []
     if modifier == "NOT_NULL":
-        return "{0} IS NOT NULL".format(column), []
+        return "{0} <> 0".format(column), []
 
     if modifier in _ARITHMETIC:
         return "{0} {1} ?".format(column, _ARITHMETIC[modifier]), [value]

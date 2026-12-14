@@ -1082,6 +1082,40 @@ class PerformerListTest(unittest.TestCase):
         )
         self.assertEqual([row["id"] for row in older["performers"]], ["p1"])
 
+    def test_birth_year_and_age_treat_missing_dates_as_null(self):
+        self.upsert(
+            scene("s1", days_ago(1), ["p1"]),
+            scene("s2", days_ago(2), ["p2"]),
+        )
+        stash = FakeStash(
+            [
+                entity("1", "p1", "Alice", birthdate="1990-06-01"),
+                entity("2", "p2", "Bob", birthdate=""),
+            ]
+        )
+        for name in ("birth_year", "age"):
+            with self.subTest(name=name):
+                missing = self.run_op(
+                    {
+                        "mode": "local",
+                        "criteria": {name: {"modifier": "IS_NULL"}},
+                    },
+                    stash,
+                )
+                self.assertEqual(
+                    [row["id"] for row in missing["performers"]], ["p2"]
+                )
+                present = self.run_op(
+                    {
+                        "mode": "local",
+                        "criteria": {name: {"modifier": "NOT_NULL"}},
+                    },
+                    stash,
+                )
+                self.assertEqual(
+                    [row["id"] for row in present["performers"]], ["p1"]
+                )
+
     def test_the_favorite_criterion(self):
         self.upsert(
             scene("s1", days_ago(1), ["p1"]),
