@@ -516,6 +516,36 @@ class StoreTest(unittest.TestCase):
             conn.close()
         self.assertEqual(performers, ["p1"])
 
+    def test_an_unbounded_read_still_honours_offset(self):
+        self.upsert(scene("s1"), scene("s2"), scene("s3"))
+        for sort in ("date", "random"):
+            with self.subTest(sort=sort):
+                result = self.run_op(
+                    "catalog.scenes",
+                    {
+                        "endpoint": ENDPOINT,
+                        "limit": 0,
+                        "offset": 1,
+                        "sort": sort,
+                        "seed": 7,
+                    },
+                )
+                self.assertEqual(result["count"], 3)
+                self.assertEqual(len(result["scenes"]), 2)
+                whole = self.run_op(
+                    "catalog.scenes",
+                    {
+                        "endpoint": ENDPOINT,
+                        "limit": 0,
+                        "sort": sort,
+                        "seed": 7,
+                    },
+                )
+                self.assertEqual(
+                    [row["id"] for row in result["scenes"]],
+                    [row["id"] for row in whole["scenes"]][1:],
+                )
+
     def test_a_duplicate_scene_row_keeps_the_later_fields(self):
         outcome = self.upsert(
             scene("s1", title="First"),

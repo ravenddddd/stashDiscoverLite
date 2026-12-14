@@ -108,6 +108,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   inside one deferred read snapshot, so a concurrent writer cannot make the
   numbers and rows come from different states; WAL readers still do not take
   the write lock.
+- A catalog read with no limit (`limit <= 0`) now applies its offset, for
+  both ordered and shuffled reads.
 
 ### Changed
 

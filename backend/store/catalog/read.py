@@ -149,7 +149,9 @@ def _shuffled_rows(
         args.append(max(0, int(window)))
     keys = [(row[0], row[1]) for row in conn.execute(sql, args)]
     keys = shuffle.order_keys(keys, seed, direction == "DESC")
-    page = keys if limit is None else keys[offset:offset + limit]
+    page = (
+        keys[offset:] if limit is None else keys[offset:offset + limit]
+    )
     if not page:
         return []
     found = _rows_for_pairs(conn, page)
@@ -340,12 +342,10 @@ def _scenes(conn, payload, plugin_dir=None):
         ).fetchall()
     else:
         sql = projection._SELECT + join + where + order
-        if page_limit is None:
-            rows = conn.execute(sql, params).fetchall()
-        else:
-            rows = conn.execute(
-                sql + " LIMIT ? OFFSET ?", params + [page_limit, offset]
-            ).fetchall()
+        rows = conn.execute(
+            sql + " LIMIT ? OFFSET ?",
+            params + [-1 if page_limit is None else page_limit, offset],
+        ).fetchall()
 
     # How many rows the ignore filter took out of this view. It is a count,
     # not a list: the UI says "N hidden" and offers the toggle.
