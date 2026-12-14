@@ -208,7 +208,7 @@ def _links(conn, endpoint, scene_id):
     ).fetchone()
     if row is None:
         return None
-    return fields.url_list(json.loads(row[0] or "[]"), fields.MAX_URLS)
+    return fields.url_list(json.loads(row[0] or "[]"))
 
 
 def _resolve(conn, payload, plugin_dir):

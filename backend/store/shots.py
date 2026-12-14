@@ -169,7 +169,7 @@ def fetch(conn, payload, plugin_dir=None, stash=None):
     status = str(row[3] or "")
     fetched_at = int(row[2] or 0)
     ttl = SHOTS_TTL_MS if status in ("ok", "nosource") else SHOTS_MISS_TTL_MS
-    links = fields.url_list(json.loads(row[0] or "[]"), fields.MAX_URLS)
+    links = fields.url_list(json.loads(row[0] or "[]"))
     stored_trailer = str(row[4] or "")
     stored_cache = str(row[5] or "")
 

@@ -114,6 +114,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   sends empty (including empty image lists on profile detail answers) while
   keeping stored values for fields absent from a partial payload, instead of
   never clearing a non-empty stored value.
+- Scene URLs past the tenth are now stored and used by the shots verdict,
+  shot/trailer/icon lookups and URL filters; only the rendered card and
+  detail URL list stays capped at ten.
 
 ### Changed
 

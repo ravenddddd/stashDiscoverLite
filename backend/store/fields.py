@@ -63,7 +63,7 @@ def string_list(value, take):
     return out
 
 
-def url_list(value, take):
+def url_list(value, take=None):
     """Scene URLs as [{url, site, icon, category, category_order}].
 
     The box supplies site {name, icon, category {name, sort_order}}; rows

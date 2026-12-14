@@ -14,7 +14,7 @@ from ...core.errors import PluginError
 from ...services import scrapers
 from .. import criteria, db, fields, profiles
 from ..sql import in_clause
-from .constants import BATCH, MAX_URLS
+from .constants import BATCH
 
 DETAIL_CLIP_CHARS = 4000
 
@@ -212,7 +212,7 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
     if not isinstance(duration, (int, float)) or duration <= 0:
         duration = 0
     images = fields.string_list(scene.get("images"), MAX_IMAGES)
-    urls = fields.url_list(scene.get("urls"), MAX_URLS)
+    all_urls = fields.url_list(scene.get("urls"))
     all_tags = fields.tag_list(scene.get("tags"))
     performers = scene.get("performers")
     performers = performers if isinstance(performers, list) else []
@@ -225,7 +225,7 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
     updated_at = fields.optional_text(scene.get("updated"), 40)
     stash_key = fields.stash_key(endpoint, scene_id)
     images_json = json.dumps(images, ensure_ascii=False)
-    urls_json = json.dumps(urls, ensure_ascii=False)
+    urls_json = json.dumps(all_urls, ensure_ascii=False)
     tags_json = json.dumps(all_tags, ensure_ascii=False)
     cover_url = images[0] if images else ""
     # A row whose values did not move is not rewritten: the UPDATE would
@@ -297,7 +297,7 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
     # UPDATE, so an unchanged page skips both.
     status = row["shots_status"] if row is not None else ""
     if status in ("", "nosource"):
-        has_source = scrapers.has_shots_source(plugin_dir or "", urls)
+        has_source = scrapers.has_shots_source(plugin_dir or "", all_urls)
         if has_source:
             conn.execute(
                 "UPDATE scenes SET shots_status = ''"

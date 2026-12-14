@@ -1447,6 +1447,52 @@ class StoreTest(unittest.TestCase):
         card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
         self.assertEqual(card["shots_status"], "")
 
+    def test_shots_source_sees_urls_past_the_display_cap(self):
+        from backend.store import shots as shots_store
+        from backend.store.catalog.constants import MAX_URLS
+
+        urls = [
+            {"url": "https://example.com/%d" % index}
+            for index in range(MAX_URLS)
+        ]
+        urls.append({"url": "https://www.data18.com/scenes/3137737"})
+        self.upsert(scene("s1", urls=urls))
+        card = self.run_op(
+            "catalog.scenes", {"endpoint": ENDPOINT}
+        )["scenes"][0]
+        self.assertEqual(card["shots_status"], "")
+        detail = self.run_op(
+            "catalog.scene", {"endpoint": ENDPOINT, "scene_id": "s1"}
+        )["scene"]
+        self.assertEqual(len(detail["urls"]), MAX_URLS)
+        conn = self.connect()
+        try:
+            stored = conn.execute(
+                "SELECT urls_json FROM scenes WHERE box_scene_id='s1'"
+            ).fetchone()[0]
+        finally:
+            conn.close()
+        self.assertIn("https://www.data18.com/scenes/3137737", stored)
+        box = mock.Mock()
+        box.config.return_value = {"mediaScope": "trailers"}
+        seen = []
+
+        def find(_plugin_dir, links):
+            seen.append([item["url"] for item in links])
+            return ([], "", "always", "data18", True)
+
+        with mock.patch.object(
+            shots_store.scrapers, "find", side_effect=find
+        ):
+            self.run_op(
+                "shots.fetch",
+                {"endpoint": ENDPOINT, "scene_id": "s1"},
+                stash=box,
+            )
+        self.assertIn(
+            "https://www.data18.com/scenes/3137737", seen[0]
+        )
+
     def test_the_media_switch_answers_both_ops_without_a_source(self):
         from unittest import mock
 

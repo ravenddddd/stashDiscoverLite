@@ -138,7 +138,7 @@ def _item_url(conn, item, cache):
     else:
         stored = {
             str(entry.get("icon") or "")
-            for entry in fields.url_list(entries, fields.MAX_URLS)
+            for entry in fields.url_list(entries)
         }
     return url if url in stored else ""
 
