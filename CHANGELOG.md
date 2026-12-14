@@ -50,6 +50,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   a refresh is skipped while Stash's database file (and its WAL) carries the
   stamp of the last successful one, so the several reads a page opens cost
   one scan instead. A change in Stash is still seen by the next read.
+- A regex filter now runs in a child process under a ten-second deadline: a
+  pattern that would hang the match is stopped and reported as timed out, and
+  a pattern over 512 characters is treated as unusable. Scene and performer
+  criteria go through the same matcher and length limit.
 
 ### Changed
 

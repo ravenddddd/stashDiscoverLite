@@ -111,6 +111,7 @@ PARAMS = {
     "common.databaseBusy": (),
     # A crawl that writes the database is running.
     "common.taskRunning": ("task",),
+    "common.timedOut": (),
     "common.queueUnreadable": (),
     # A resident worker did not stop for a database-wide operation.
     "common.workerRunning": ("worker",),

@@ -16,6 +16,21 @@ state), not in this payload.
 import datetime
 import re
 
+from ..core import regex
+
+
+def _regex_match(texts, target, modifier):
+    """A regex criterion over one or more texts; an unusable pattern passes."""
+    for text in texts:
+        matched = regex.search(target, text)
+        if matched is None:
+            # An unusable pattern is not a filter; let the row through rather
+            # than emptying the list on a typo.
+            return True
+        if matched:
+            return modifier == "MATCHES_REGEX"
+    return modifier == "NOT_MATCHES_REGEX"
+
 
 def _text(value, entry):
     modifier = str(entry.get("modifier") or "EQUALS").upper()
@@ -35,14 +50,8 @@ def _text(value, entry):
         return target.casefold() in text.casefold()
     if modifier == "EXCLUDES":
         return target.casefold() not in text.casefold()
-    if modifier in ("MATCHES_REGEX", "NOT_MATCHES_REGEX"):
-        try:
-            matched = re.search(target, text) is not None
-        except re.error:
-            # An unusable pattern is not a filter; let the row through rather
-            # than emptying the list on a typo.
-            return True
-        return matched if modifier == "MATCHES_REGEX" else not matched
+    if modifier in regex.MODIFIERS:
+        return _regex_match([text], target, modifier)
     return True
 
 
@@ -299,12 +308,8 @@ def _alias(values, entry):
         return all(
             target.casefold() not in alias.casefold() for alias in aliases
         )
-    if modifier in ("MATCHES_REGEX", "NOT_MATCHES_REGEX"):
-        try:
-            matched = any(re.search(target, alias) for alias in aliases)
-        except re.error:
-            return True
-        return matched if modifier == "MATCHES_REGEX" else not matched
+    if modifier in regex.MODIFIERS:
+        return _regex_match(aliases, target, modifier)
     return True
 
 

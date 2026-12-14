@@ -808,6 +808,7 @@
   "server.common.schemaIncomplete": "The plugin database is incomplete (v{version}; this build expects v{supported}) and cannot be repaired without losing data. Back it up, then clear or replace it",
   "server.common.schemaTooNew": "The plugin database is from a newer plugin (v{version}); this build supports up to v{supported}. Update the plugin",
   "server.common.taskRunning": "A {task} task is running; wait for it to finish",
+  "server.common.timedOut": "The request took too long and was stopped",
   "server.common.titled": "{title} ({host})",
   "server.common.unreachable": "Cannot reach {host}",
   "server.common.workerRunning": "The {worker} worker did not stop; nothing was changed",

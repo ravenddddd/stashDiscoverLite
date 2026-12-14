@@ -5,9 +5,10 @@ of Stash's database and nothing here touches Stash's own tables.
 """
 
 import os
-import re
 import sqlite3
 import time
+
+from ..core import regex
 
 
 def now_ms():
@@ -31,10 +32,7 @@ def _regexp(pattern, value):
     """
     if value is None or pattern is None:
         return 0
-    try:
-        return 1 if re.search(pattern, str(value), re.IGNORECASE) else 0
-    except re.error:
-        return 0
+    return 1 if regex.search(pattern, str(value), ignore_case=True) is True else 0
 
 
 def connect(path):

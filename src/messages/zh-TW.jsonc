@@ -803,6 +803,7 @@
   "server.common.schemaIncomplete": "外掛資料庫不完整（v{version}，本版本期望 v{supported}），無法在不遺失資料的前提下修復。請先備份，再清空或替換該資料庫",
   "server.common.schemaTooNew": "外掛資料庫來自更新版本的外掛（v{version}），本版本最高支援 v{supported}，請更新外掛",
   "server.common.taskRunning": "{task} 任務正在執行，請等它結束",
+  "server.common.timedOut": "操作耗時過長，已被停止",
   "server.common.titled": "{title}（{host}）",
   "server.common.unreachable": "無法連線到 {host}",
   "server.common.workerRunning": "{worker} worker 未能停止，未做任何變更",

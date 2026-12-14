@@ -80,6 +80,14 @@ def main(plugin_dir, argv=None):
         # second one that arrives now must not run beside the first.
         if db_lock.active(ctx.plugin_dir):
             raise PluginError("common.databaseBusy")
+        from . import bounded
+
+        if mode in STORE_MODES and not bounded.in_worker():
+            from ..core import regex as regex_filter
+
+            if regex_filter.wanted(ctx.raw_arg("payload")):
+                protocol.emit_answer(bounded.run(fragment, plugin_dir))
+                return
         from ..services.source import routing
 
         # A task already holds Stash's only job slot; everything else submits

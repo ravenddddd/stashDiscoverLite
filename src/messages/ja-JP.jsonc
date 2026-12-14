@@ -803,6 +803,7 @@
   "server.common.schemaIncomplete": "プラグインのデータベースが不完全です（v{version}、本バージョンは v{supported} を想定）。データを失わずに修復することはできません。バックアップしてから、消去するか置き換えてください",
   "server.common.schemaTooNew": "プラグインのデータベースは新しいバージョンのプラグインのものです（v{version}）。本バージョンは v{supported} まで対応します。プラグインを更新してください",
   "server.common.taskRunning": "{task} タスクが実行中です。終了してから再試行してください",
+  "server.common.timedOut": "処理に時間がかかりすぎたため停止しました",
   "server.common.titled": "{title}（{host}）",
   "server.common.unreachable": "{host} に接続できません",
   "server.common.workerRunning": "{worker} worker が停止しませんでした。変更は行われていません",

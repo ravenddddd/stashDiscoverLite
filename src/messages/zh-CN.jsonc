@@ -803,6 +803,7 @@
   "server.common.schemaIncomplete": "插件数据库不完整（v{version}，本版本期望 v{supported}），无法在不丢数据的前提下修复。请先备份，再清空或替换该数据库",
   "server.common.schemaTooNew": "插件数据库来自更新版本的插件（v{version}），本版本最高支持 v{supported}，请更新插件",
   "server.common.taskRunning": "{task} 任务正在运行，请等它结束",
+  "server.common.timedOut": "操作耗时过长，已被停止",
   "server.common.titled": "{title}（{host}）",
   "server.common.unreachable": "无法连接到 {host}",
   "server.common.workerRunning": "{worker} worker 未能停止，未做任何更改",
