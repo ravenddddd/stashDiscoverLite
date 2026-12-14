@@ -88,6 +88,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   download-ledger tables (and the resident workers' ticks/imports) take a
   2 MB page-cache budget instead of the 64 MB catalog default; `db.connect`
   accepts an explicit page-cache budget.
+- The resident workers now beat a liveness heartbeat every 30 seconds with
+  their PID, independent of the work tick; a worker is running only while its
+  PID is alive, the heartbeat is fresh and, when recorded, belongs to that
+  PID. Stale pid/runtime/control files (the runtime may hold an API key) are
+  swept when no starter holds the start lock, and a stop with a reused PID
+  returns without waiting.
 
 ### Changed
 

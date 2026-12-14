@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
 
 from backend.entry import daemon  # noqa: E402
 from backend.ops import daemons  # noqa: E402
-from backend.store import db, schema  # noqa: E402
+from backend.store import db, schema, sync_state  # noqa: E402
 
 MANIFEST = "version: 1.2.3\nname: test\n"
 
@@ -290,15 +290,6 @@ class DaemonRunTest(unittest.TestCase):
             conn.close()
         self.assertEqual(row["status"], "done")
         self.assertEqual(row["error"], "import stopped")
-        # The pass is also the media worker's liveness.
-        from backend.store import sync_state
-
-        conn = db.connect(db.db_path(self.dir))
-        try:
-            beat = sync_state.get(conn, sync_state.HEARTBEAT_MEDIA)
-        finally:
-            conn.close()
-        self.assertGreater(beat, 0)
 
     def test_a_queued_import_is_started(self):
         from backend.store import downloads
@@ -404,6 +395,9 @@ class DaemonRunTest(unittest.TestCase):
         conn = db.connect(db.db_path(self.dir))
         try:
             schema.ensure_schema(conn)
+            sync_state.set_value(
+                conn, sync_state.HEARTBEAT_MEDIA, str(os.getpid())
+            )
             media = daemons.status(conn, self.dir, None, daemons.ROLE_MEDIA)
             sync = daemons.status(conn, self.dir)
         finally:
@@ -431,7 +425,6 @@ class DaemonRunTest(unittest.TestCase):
         self.assertEqual(start.call_args.kwargs["role"], daemons.ROLE_MEDIA)
 
     def test_a_sync_tick_answers_whether_the_setting_still_wants_it(self):
-        from backend.store import sync_state
 
         class FakeStash:
             def config(self):
@@ -446,12 +439,6 @@ class DaemonRunTest(unittest.TestCase):
 
         self.assertIs(result["enabled"], False)
         self.assertEqual(result["dispatched"], False)
-        conn = db.connect(db.db_path(self.dir))
-        try:
-            beat = sync_state.get(conn, sync_state.HEARTBEAT_SYNC)
-        finally:
-            conn.close()
-        self.assertGreater(beat, 0)
 
     def test_a_backing_off_group_does_not_wake_the_sync_daemon(self):
         from backend.store import sync_state
@@ -482,6 +469,18 @@ class DaemonRunTest(unittest.TestCase):
             )
         finally:
             conn.close()
+
+    def test_the_worker_writes_a_pid_heartbeat(self):
+        daemon._beat(self.dir, daemons.ROLE_SYNC)
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            beat, owner = sync_state.get_value(
+                conn, sync_state.HEARTBEAT_SYNC
+            )
+        finally:
+            conn.close()
+        self.assertGreater(beat, 0)
+        self.assertEqual(owner, str(os.getpid()))
 
     def test_a_failing_tick_does_not_kill_the_worker(self):
         path = self.runtime()
@@ -531,6 +530,88 @@ class DaemonOpsTest(unittest.TestCase):
             json.dump({"pid": 999999, "version": "1.2.3"}, handle)
         state = daemons.status(self.conn, self.dir)
         self.assertEqual(state["running"], False)
+
+    def test_a_new_worker_is_running_while_it_starts(self):
+        data = os.path.join(self.dir, "data")
+        os.makedirs(data, exist_ok=True)
+        with open(
+            os.path.join(data, daemons.PID_FILE), "w", encoding="utf-8"
+        ) as handle:
+            json.dump(
+                {
+                    "pid": os.getpid(),
+                    "version": "1.2.3",
+                    "started_at": db.now_ms(),
+                },
+                handle,
+            )
+        sync_state.set_value(
+            self.conn, sync_state.HEARTBEAT_SYNC, "old-worker-pid"
+        )
+        self.assertTrue(daemons.status(self.conn, self.dir)["running"])
+
+    def test_a_live_pid_with_a_stale_heartbeat_is_not_running(self):
+        data = os.path.join(self.dir, "data")
+        os.makedirs(data, exist_ok=True)
+        pid_path = os.path.join(data, daemons.PID_FILE)
+        runtime_path = os.path.join(
+            data, daemons._files("sync")["runtime"]
+        )
+        control_path = os.path.join(
+            data, daemons._files("sync")["control"]
+        )
+        with open(pid_path, "w", encoding="utf-8") as handle:
+            json.dump(
+                {
+                    "pid": os.getpid(),
+                    "version": "1.2.3",
+                    "started_at": 1,
+                },
+                handle,
+            )
+        for path in (runtime_path, control_path):
+            open(path, "w").close()
+        sync_state.set_value(
+            self.conn, sync_state.HEARTBEAT_SYNC, "stale", now=1
+        )
+        state = daemons.status(self.conn, self.dir)
+        self.assertFalse(state["running"])
+        for path in (pid_path, runtime_path, control_path):
+            self.assertFalse(os.path.exists(path))
+
+    def test_a_heartbeat_from_another_process_does_not_count(self):
+        data = os.path.join(self.dir, "data")
+        os.makedirs(data, exist_ok=True)
+        with open(
+            os.path.join(data, daemons.PID_FILE), "w", encoding="utf-8"
+        ) as handle:
+            json.dump({"pid": os.getpid(), "version": "1.2.3"}, handle)
+        sync_state.set_value(
+            self.conn, sync_state.HEARTBEAT_SYNC, "other"
+        )
+        self.assertFalse(daemons.status(self.conn, self.dir)["running"])
+
+    def test_stop_cleans_a_reused_pid_without_waiting(self):
+        data = os.path.join(self.dir, "data")
+        os.makedirs(data, exist_ok=True)
+        runtime_path = os.path.join(
+            data, daemons._files("sync")["runtime"]
+        )
+        with open(
+            os.path.join(data, daemons.PID_FILE), "w", encoding="utf-8"
+        ) as handle:
+            json.dump(
+                {"pid": os.getpid(), "version": "1.2.3", "started_at": 1},
+                handle,
+            )
+        with open(runtime_path, "w", encoding="utf-8") as handle:
+            json.dump({"connection": {"ApiKey": "secret"}}, handle)
+        sync_state.set_value(
+            self.conn, sync_state.HEARTBEAT_SYNC, "stale", now=1
+        )
+        result = daemons.stop(self.conn, {}, self.dir)
+        self.assertEqual(result["message"], "not running")
+        self.assertFalse(os.path.exists(runtime_path))
 
     def test_stopping_what_is_not_running_is_harmless(self):
         # A SIGKILLed worker leaves its key-bearing runtime file behind; the

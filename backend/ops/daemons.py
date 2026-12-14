@@ -21,18 +21,27 @@ from contextlib import contextmanager
 
 from .. import MANIFEST
 from ..core import lockfile
-from ..core.daemon_files import NAMES, ROLE_MEDIA, ROLE_SYNC
+from ..core.daemon_files import (
+    HEARTBEATS,
+    NAMES,
+    PROBE_SECONDS,
+    ROLE_MEDIA,
+    ROLE_SYNC,
+)
 from ..core.errors import PluginError
 from ..core.lockfile import pid_alive as _pid_alive
 from ..store import db, sync_state
 
 DEFAULT_INTERVAL = 300
+# A worker's heartbeat is its liveness; three probe intervals without one
+# means the PID file points at something else (a reused PID) or a dead worker.
+HEARTBEAT_STALE_MS = 3 * PROBE_SECONDS * 1000
 
 # The file names are shared with the worker, which removes them when it stops
 # itself (the entry layer cannot import this module).
 FILES = {
-    ROLE_SYNC: {**NAMES[ROLE_SYNC], "heartbeat": sync_state.HEARTBEAT_SYNC},
-    ROLE_MEDIA: {**NAMES[ROLE_MEDIA], "heartbeat": sync_state.HEARTBEAT_MEDIA},
+    ROLE_SYNC: {**NAMES[ROLE_SYNC], "heartbeat": HEARTBEATS[ROLE_SYNC]},
+    ROLE_MEDIA: {**NAMES[ROLE_MEDIA], "heartbeat": HEARTBEATS[ROLE_MEDIA]},
 }
 
 # The sync role's names, kept as module names because the helpers default to
@@ -123,26 +132,64 @@ def _log_tail(plugin_dir, name=None, limit=1500):
         return ""
 
 
+def _stale_paths(plugin_dir, files):
+    """The pid, runtime and control files a dead worker leaves behind."""
+    return [
+        _path(plugin_dir, files[key])
+        for key in ("control", "pid", "runtime")
+    ]
+
+
+def _drop_paths(paths):
+    for path in paths:
+        lockfile.drop(path)
+
+
+def _sweep_stale(plugin_dir, files):
+    """Drop a dead worker's files under the start lock (never a starter's)."""
+    if not plugin_dir:
+        return
+    lock = _path(plugin_dir, files["lock"])
+    if not lockfile.claim(lock):
+        return
+    try:
+        _drop_paths(_stale_paths(plugin_dir, files))
+    finally:
+        lockfile.drop(lock)
+
+
 def status(conn=None, plugin_dir=None, _payload=None, role=ROLE_SYNC):
     files = _files(role)
     info = _read_pid(plugin_dir, files["pid"]) or {}
     pid = info.get("pid")
-    alive = _pid_alive(pid)
     version = _version(plugin_dir)
-    beat = (
-        sync_state.get(conn, files["heartbeat"]) if conn is not None else 0
-    )
+    beat = 0
+    owner = ""
+    if conn is not None:
+        beat, owner = sync_state.get_value(conn, files["heartbeat"])
+    now = db.now_ms()
+    fresh = beat > 0 and now - beat <= HEARTBEAT_STALE_MS
+    owner = owner.strip()
+    owner_ok = not owner or owner == str(pid)
+    started = int(info.get("started_at") or 0)
+    starting = started > 0 and now - started <= HEARTBEAT_STALE_MS
+    if conn is None:
+        running = _pid_alive(pid)
+    else:
+        running = _pid_alive(pid) and ((fresh and owner_ok) or starting)
+    if not running:
+        _sweep_stale(plugin_dir, files)
     return {
         "role": role,
-        "running": alive,
-        "pid": pid if alive else None,
+        "running": running,
+        "pid": pid if running else None,
         "version": info.get("version") or "",
         "plugin_version": version,
         "version_matches": (info.get("version") or version) == version,
         "heartbeat_at": beat,
-        "heartbeat_age_ms": (db.now_ms() - beat) if beat else None,
+        "heartbeat_age_ms": (now - beat) if beat else None,
         "started_at": info.get("started_at"),
-        "log_tail": _log_tail(plugin_dir, files["log"]) if alive else "",
+        "log_tail": _log_tail(plugin_dir, files["log"]) if running else "",
     }
 
 
@@ -222,11 +269,13 @@ def start(conn, payload, plugin_dir, stash=None, role=ROLE_SYNC):
         current = status(conn, plugin_dir, None, role)
         if current["running"]:
             return {**current, "message": "already running"}
-        for stale in (control_path, pid_path):
-            try:
-                os.unlink(stale)
-            except OSError:
-                pass
+        _drop_paths(_stale_paths(plugin_dir, files))
+        if conn is not None:
+            conn.execute(
+                "DELETE FROM sync_state WHERE key=?",
+                (files["heartbeat"],),
+            )
+            conn.commit()
         with open(runtime_path, "w", encoding="utf-8") as handle:
             json.dump(runtime, handle)
         try:
@@ -273,20 +322,9 @@ def stop(conn, payload, plugin_dir, role=ROLE_SYNC):
     try:
         current = status(conn, plugin_dir, None, role)
         control_path = _path(plugin_dir, files["control"])
-        stale_files = (
-            control_path,
-            _path(plugin_dir, files["pid"]),
-            # A SIGKILLed worker cannot remove its own runtime file, and that
-            # file may hold the API key; the process that notices the dead pid
-            # owns it.
-            _path(plugin_dir, files["runtime"]),
-        )
+        stale_files = _stale_paths(plugin_dir, files)
         if not current["running"]:
-            for stale in stale_files:
-                try:
-                    os.unlink(stale)
-                except OSError:
-                    pass
+            _drop_paths(stale_files)
             return {
                 **status(conn, plugin_dir, None, role),
                 "message": "not running",
@@ -304,11 +342,7 @@ def stop(conn, payload, plugin_dir, role=ROLE_SYNC):
                 **status(conn, plugin_dir, None, role),
                 "message": "stopping",
             }
-        for stale in stale_files:
-            try:
-                os.unlink(stale)
-            except OSError:
-                pass
+        _drop_paths(stale_files)
         return {**status(conn, plugin_dir, None, role), "message": "stopped"}
     finally:
         _release_start_lock(lock)

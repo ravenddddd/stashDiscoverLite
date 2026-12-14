@@ -61,12 +61,15 @@ if _PLUGIN_DIR not in sys.path:
 
 from backend import MANIFEST, PLUGIN_ID  # noqa: E402 - after the path fix
 from backend.core import values  # noqa: E402
-from backend.core.daemon_files import NAMES, ROLE_MEDIA  # noqa: E402
+from backend.core.daemon_files import (  # noqa: E402
+    HEARTBEAT_SECONDS,
+    HEARTBEATS,
+    NAMES,
+    PROBE_SECONDS,
+    ROLE_MEDIA,
+)
 from backend.core.jobs import has_job  # noqa: E402 - after the path fix
 
-# How often the process asks Stash whether it is still enabled. The directory
-# check runs on the same beat; both are cheap and neither touches the source.
-PROBE_SECONDS = 60
 # A disabled media worker lets an import it already started finish, but not
 # forever: the next start unsticks an `importing` row anyway.
 IMPORT_DRAIN_SECONDS = 60
@@ -117,8 +120,58 @@ def _busy(stash):
     return has_job(stash, "Sync") is True
 
 
+def _write_beat(conn, role):
+    from backend.store import sync_state
+
+    sync_state.set_value(conn, HEARTBEATS[role], str(os.getpid()))
+
+
+def _beat(plugin_dir, role):
+    """Record this process's pid as the role's liveness heartbeat."""
+    from backend.store import db, schema
+
+    conn = db.connect(
+        db.db_path(plugin_dir), page_cache_mb=db.SMALL_CACHE_MB
+    )
+    try:
+        schema.ensure_schema(conn)
+        _write_beat(conn, role)
+    finally:
+        conn.close()
+
+
+def _run_heartbeat(plugin_dir, role, stop):
+    """Beat on a background thread while the loop may be blocked on a tick."""
+    from backend.store import db, schema
+
+    conn = None
+    try:
+        while not stop.is_set():
+            try:
+                if conn is None:
+                    conn = db.connect(
+                        db.db_path(plugin_dir),
+                        page_cache_mb=db.SMALL_CACHE_MB,
+                    )
+                    schema.ensure_schema(conn)
+                _write_beat(conn, role)
+            except Exception:  # a heartbeat failure must not stop the worker
+                traceback.print_exc()
+                if conn is not None:
+                    try:
+                        conn.close()
+                    except Exception:  # noqa: BLE001
+                        pass
+                    conn = None
+            if stop.wait(HEARTBEAT_SECONDS):
+                break
+    finally:
+        if conn is not None:
+            conn.close()
+
+
 def tick_once(runtime):
-    """One sync tick: mark alive, and dispatch `Sync` if it is due.
+    """One sync tick: dispatch `Sync` if it is due.
 
     The answer's `enabled` says whether the setting still wants this process;
     the loop exits on `False` instead of idling forever.
@@ -132,7 +185,6 @@ def tick_once(runtime):
     )
     try:
         schema.ensure_schema(conn)
-        sync_state.mark(conn, sync_state.HEARTBEAT_SYNC)
         config = ctx.stash.config()
         # Absent or blank means the setting was never touched: on by default,
         # so a fresh install syncs between visits. `enabled` is the loop's own
@@ -239,14 +291,14 @@ def start_imports(runtime, scene_keys):
 
 
 def poll_downloads(runtime):
-    """One media pass: mark alive, refresh the ledger, start the imports.
+    """One media pass: refresh the ledger and start the imports.
 
     Returns whether anything is still moving. A failed read is the caller's to
     retry: an exception leaves the rows as they are, and the loop backs off.
     """
     from backend.services import downloads_poll
     from backend.services.whisparr import poll as whisparr_poll
-    from backend.store import backups, db, schema, sync_state
+    from backend.store import backups, db, schema
     from backend.store import downloads as ledger
 
     # A snapshot the settings page did not get to delete cannot outlive the
@@ -260,9 +312,6 @@ def poll_downloads(runtime):
     )
     try:
         schema.ensure_schema(conn)
-        # This pass is the media worker's liveness: a settings page reads it to
-        # say whether imports and progress are being watched at all.
-        sync_state.mark(conn, sync_state.HEARTBEAT_MEDIA)
         # A canceled import never writes its row back, and an `importing` row
         # is not one of the watched statuses — this has to run before the
         # early return, or nothing would ever hand the row to the reader again.
@@ -401,6 +450,8 @@ def run(runtime_path, sleep=time.sleep):
     last_download = None
     last_probe = None
     download_gap = DOWNLOAD_IDLE_SECONDS
+    beat_thread = None
+    beat_stop = None
     from backend.services.downloads_poll import take_wake
     try:
         while not stopping["value"]:
@@ -425,6 +476,14 @@ def run(runtime_path, sleep=time.sleep):
                     if role == ROLE_MEDIA:
                         _drain_imports()
                     break
+            if beat_thread is None:
+                beat_stop = threading.Event()
+                beat_thread = threading.Thread(
+                    target=_run_heartbeat,
+                    args=(plugin_dir, role, beat_stop),
+                    daemon=True,
+                )
+                beat_thread.start()
             if role == ROLE_MEDIA:
                 # No setting gates this worker: a pushed download's progress and a
                 # manual import both depend on it, and `autoScan` only decides
@@ -461,6 +520,10 @@ def run(runtime_path, sleep=time.sleep):
                     break
             sleep(slice_seconds)
     finally:
+        if beat_stop is not None:
+            beat_stop.set()
+        if beat_thread is not None:
+            beat_thread.join(2)
         # The runtime file may hold the API key, so no exit path may
         # leave it behind: a control stop, an upgrade, or sync turned
         # off all come through here.

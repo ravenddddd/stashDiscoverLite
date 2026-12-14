@@ -9,13 +9,14 @@ heartbeats and pass clocks share the same key/value/clock row.
 
 import json
 
+from ..core.daemon_files import HEARTBEATS, ROLE_MEDIA, ROLE_SYNC
 from . import db
 
 # The two resident workers mark their own liveness, so a settings page can tell
 # which half of the background is alive: the sync scheduler and the media
 # worker (download polling and imports). One key used to hold both answers.
-HEARTBEAT_SYNC = "heartbeat:sync"
-HEARTBEAT_MEDIA = "heartbeat:media"
+HEARTBEAT_SYNC = HEARTBEATS[ROLE_SYNC]
+HEARTBEAT_MEDIA = HEARTBEATS[ROLE_MEDIA]
 # A group that just failed waits this long before a pass tries it again. The
 # due clock stays where it was, so the group is still due afterwards; the
 # backoff only keeps a page open (or a tick) from hammering a source that just
