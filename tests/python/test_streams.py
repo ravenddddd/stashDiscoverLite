@@ -393,7 +393,9 @@ class StreamTest(unittest.TestCase):
             ), mock.patch.object(
                 stream_ops.box_service, "scene_count", source.count
             ), mock.patch.object(
-                stream_ops.catalog, "upsert", wraps=stream_ops.catalog.upsert
+                stream_ops.catalog.write,
+                "upsert",
+                wraps=stream_ops.catalog.write.upsert,
             ) as upsert, mock.patch.object(stream_ops.time, "sleep"):
                 stream_ops.stream(
                     conn,
@@ -1273,6 +1275,16 @@ class StreamTest(unittest.TestCase):
             for index in range(count)
         ]
 
+    def expired_entity_stream(self, head=0):
+        """A stored performer stream whose refresh is due."""
+        key = "entity:performer:p1"
+        source = FakeSource(total=300, performers=lambda index: ["p1"])
+        self.store_pages(source, key)
+        if head:
+            source.head = self.new_releases(head)
+        self.expire(key)
+        return key, source, self.state(key)
+
     def test_a_refresh_reads_down_until_it_meets_stored_rows(self):
         # The head grew by 150: page one is all new, page two is the boundary
         # (new rows, then known ones), page three proves the rest is older.
@@ -1418,11 +1430,7 @@ class StreamTest(unittest.TestCase):
     def test_a_change_walk_stops_at_the_watermark(self):
         # Five scenes appeared at the head; the walk writes the page that
         # holds them and stops when the next page has nothing newer.
-        key = "entity:performer:p1"
-        source = FakeSource(total=300, performers=lambda index: ["p1"])
-        self.store_pages(source, key)
-        source.head = self.new_releases(5)
-        self.expire(key)
+        key, source, _before = self.expired_entity_stream(head=5)
         source.calls = []
 
         result = self.run_op(
@@ -1439,11 +1447,7 @@ class StreamTest(unittest.TestCase):
     def test_a_failed_change_walk_keeps_the_watermark(self):
         # A source failure is not evidence that nothing changed: the clock and
         # the watermark stay where the last good round left them.
-        key = "entity:performer:p1"
-        source = FakeSource(total=300, performers=lambda index: ["p1"])
-        self.store_pages(source, key)
-        self.expire(key)
-        before = self.state(key)
+        key, _source, before = self.expired_entity_stream()
 
         def down(*_args, **_kwargs):
             raise stream_ops.box_service.BoxError("network", "down")
@@ -1469,6 +1473,66 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(after["watermark"], before["watermark"])
         # The failed read did not refresh the clock either.
         self.assertEqual(after["fetched_at"], 0)
+
+    def test_a_change_walk_that_stored_nothing_keeps_the_watermark(self):
+        # A page the store could not take is not a page that was read:
+        # advancing the watermark would skip those rows on every later delta.
+        key, source, before = self.expired_entity_stream(head=3)
+
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            with mock.patch.object(
+                stream_ops.box_service, "scene_page", source.page
+            ), mock.patch.object(
+                stream_ops.catalog.write,
+                "upsert",
+                return_value={"upserted": 0, "errors": ["scene s1: bad"]},
+            ):
+                with self.assertRaises(PluginError) as caught:
+                    stream_ops.ensure(
+                        conn,
+                        BOXES[0],
+                        ENDPOINT,
+                        key,
+                        "entity:performer",
+                        ["p1"],
+                        1,
+                        ttl_ms=0,
+                    )
+        finally:
+            conn.close()
+
+        self.assertEqual(
+            caught.exception.code, "catalog.pageNotStored"
+        )
+        self.assertEqual(self.state(key)["watermark"], before["watermark"])
+
+    def test_a_change_walk_counts_only_the_rows_it_stored(self):
+        source = FakeSource(total=5)
+        conn = db.connect(db.db_path(self.dir))
+        try:
+            with mock.patch.object(
+                stream_ops.box_service, "scene_page", source.page
+            ), mock.patch.object(
+                stream_ops.catalog.write,
+                "upsert",
+                return_value={"upserted": 1, "errors": ["scene s1: bad"]},
+            ), mock.patch.object(stream_ops.time, "sleep"):
+                _pages, watermark, written, top, _total = (
+                    stream_ops.delta_pages(
+                        conn,
+                        BOXES[0],
+                        ENDPOINT,
+                        "entity:performer",
+                        ["p1"],
+                        "",
+                    )
+                )
+        finally:
+            conn.close()
+        # Five rows were served; one row was stored, and the count says so.
+        self.assertEqual(written, 1)
+        self.assertEqual(watermark, top)
 
     def test_a_complete_stream_without_a_watermark_bootstraps_one_page(self):
         # A stream completed before the watermark existed reads one page of

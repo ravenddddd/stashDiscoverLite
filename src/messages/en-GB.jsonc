@@ -799,6 +799,7 @@
   "server.backup.workerRunning": "The {worker} worker did not stop; nothing was imported",
   "server.box.sceneNotFound": "Scene not found on the source",
   "server.box.sceneNotStored": "The scene could not be stored",
+  "server.catalog.pageNotStored": "The source page could not be stored",
   "server.common.errorResponse": "{product} answered with an error: {description}",
   "server.common.httpStatus": "HTTP {status}",
   "server.common.keyRejected": "API key rejected",

@@ -120,7 +120,9 @@ class RefreshSceneTest(unittest.TestCase):
         with mock.patch.object(
             box_service, "scene_detail", return_value=DETAIL
         ), mock.patch.object(
-            box_scene.catalog, "upsert", wraps=box_scene.catalog.upsert
+            box_scene.catalog.write,
+            "upsert",
+            wraps=box_scene.catalog.write.upsert,
         ) as upsert:
             box_scene.refresh_scene(
                 self.conn,

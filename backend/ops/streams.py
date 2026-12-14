@@ -178,6 +178,9 @@ def _fetch_page(conn, box, endpoint, kind, target_ids, page, plugin_dir=""):
     `top_updated` is the newest source update time on the page. An entity head
     walk uses the ids to find the previous head row; `overlap` alone cannot
     tell a row this stream wrote from one another stream wrote first.
+
+    A page whose rows all failed to store raises; the caller must not record
+    it as read.
     """
     result = box_service.scene_page(
         box,
@@ -191,7 +194,7 @@ def _fetch_page(conn, box, endpoint, kind, target_ids, page, plugin_dir=""):
     # The plugin directory decides whether a row has a shots source; without
     # it every synced scene would be recorded as `nosource` (see the note in
     # `store/catalog._upsert_scene`).
-    catalog.upsert(conn, {"endpoint": endpoint, "scenes": rows}, plugin_dir)
+    catalog.upsert_page(conn, endpoint, rows, plugin_dir)
     if kind == "trend":
         offset = (page - 1) * PAGE
         trend.replace(
@@ -314,6 +317,11 @@ def delta_pages(conn, box, endpoint, kind, target_ids, watermark,
     watermark's timestamp were on the page that recorded it. A quiet round is
     therefore one request and no writes.
 
+    A page that stored some of its rows advances the watermark; the rows that
+    failed on it are dropped with a warning (the per-row savepoint's
+    contract). A page that stored nothing raises, so the caller keeps the old
+    watermark and the next pass retries it.
+
     `bootstrap` reads exactly one page and records its top as the watermark:
     that is how a complete stream from before the watermark existed starts
     incrementing without a full re-walk.
@@ -359,10 +367,9 @@ def delta_pages(conn, box, endpoint, kind, target_ids, watermark,
             top = str(rows[0].get("updated") or "")
         if bootstrap:
             if rows:
-                catalog.upsert(
-                    conn, {"endpoint": endpoint, "scenes": rows}, plugin_dir
+                written += catalog.upsert_page(
+                    conn, endpoint, rows, plugin_dir
                 )
-                written += len(rows)
                 if progress is not None:
                     progress["rows"] = written
             break
@@ -380,10 +387,7 @@ def delta_pages(conn, box, endpoint, kind, target_ids, watermark,
                 # Rows sharing the watermark's timestamp were on the page
                 # that set it, so equality is the end, not a change.
                 break
-        catalog.upsert(
-            conn, {"endpoint": endpoint, "scenes": rows}, plugin_dir
-        )
-        written += len(rows)
+        written += catalog.upsert_page(conn, endpoint, rows, plugin_dir)
         if progress is not None:
             progress["rows"] = written
         if len(scenes) < PAGE:

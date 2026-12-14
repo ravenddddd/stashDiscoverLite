@@ -794,6 +794,7 @@
   "server.backup.workerRunning": "{worker} worker が停止しませんでした。何もインポートしていません",
   "server.box.sceneNotFound": "ソースにこのシーンはありません",
   "server.box.sceneNotStored": "シーンを保存できませんでした",
+  "server.catalog.pageNotStored": "ソースのページを保存できませんでした",
   "server.common.errorResponse": "{product} がエラーを返しました：{description}",
   "server.common.httpStatus": "HTTP {status}",
   "server.common.keyRejected": "API キーが拒否されました",

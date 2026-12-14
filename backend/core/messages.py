@@ -92,6 +92,9 @@ PARAMS = {
     # failed.
     "box.sceneNotFound": (),
     "box.sceneNotStored": (),
+    # A page whose rows the catalog could not store: a stream read stops and
+    # keeps its cursor instead of moving past them.
+    "catalog.pageNotStored": (),
     # The backup dialog's target.
     "backup.noConnection": (),
     "backup.noDirectory": (),

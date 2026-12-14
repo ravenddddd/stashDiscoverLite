@@ -25,6 +25,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The image cache only downloads images the catalog already names: the
   browser sends rows rather than URLs, so a session with Stash access can no
   longer point the plugin at an internal address.
+- A stream cursor no longer moves past a page the catalog failed to store:
+  the page is retried instead of counted as read, and a sync group records
+  its window baseline only when something was stored.
 
 ### Changed
 

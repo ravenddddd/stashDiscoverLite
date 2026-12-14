@@ -555,11 +555,69 @@ class TaskTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_a_window_page_the_store_could_not_take_is_not_recorded(self):
+        # With nothing stored, recording the baseline would switch the group
+        # to deltas and never walk this window again.
+        subscriptions = [
+            {
+                "entity_type": "performer",
+                "endpoint": ENDPOINT,
+                "stash_id": "p1",
+            }
+        ]
+        with mock.patch.object(
+            tasks.catalog.write,
+            "upsert",
+            return_value={"upserted": 0, "errors": ["scene s1: bad"]},
+        ):
+            result = self.run_task(
+                tasks.sync,
+                subscriptions=subscriptions,
+                pages=[page("s1")],
+            )
+        self.assertEqual(result["groups"], 0)
+        self.assertEqual(result["failed"], 1)
+        conn = self.connect()
+        try:
+            self.assertEqual(
+                sync_state.value(
+                    conn, "recent:{}:performer".format(ENDPOINT)
+                ),
+                "",
+            )
+        finally:
+            conn.close()
+
+    def test_a_scan_page_the_store_could_not_take_stops_that_target(self):
+        self.scope = "entity:{}|performer|p1".format(ENDPOINT)
+        with mock.patch.object(
+            tasks.catalog.write,
+            "upsert",
+            return_value={"upserted": 0, "errors": ["scene s1: bad"]},
+        ):
+            result = self.run_task(tasks.scan, pages=[page("s1")])
+        self.assertEqual(result["failed"], 1)
+        # The target kept its cursor where it was instead of recording the
+        # page it could not store.
+        conn = self.connect()
+        try:
+            self.assertEqual(
+                conn.execute(
+                    "SELECT pages FROM stream_state WHERE endpoint=?",
+                    (ENDPOINT,),
+                ).fetchone()[0],
+                0,
+            )
+        finally:
+            conn.close()
+
     def test_the_sync_write_carries_the_plugin_dir(self):
         ctx = FakeContext(self.stash, {"scope": self.scope})
         ctx.plugin_dir = self.dir
         with mock.patch.object(
-            tasks.catalog, "upsert", wraps=tasks.catalog.upsert
+            tasks.catalog.write,
+            "upsert",
+            wraps=tasks.catalog.write.upsert,
         ) as upsert:
             self.run_task(
                 tasks.sync,
@@ -580,7 +638,9 @@ class TaskTest(unittest.TestCase):
         ctx = FakeContext(self.stash, {"scope": self.scope})
         ctx.plugin_dir = self.dir
         with mock.patch.object(
-            tasks.catalog, "upsert", wraps=tasks.catalog.upsert
+            tasks.catalog.write,
+            "upsert",
+            wraps=tasks.catalog.write.upsert,
         ) as upsert:
             self.run_task(
                 tasks.scan,
@@ -1409,7 +1469,7 @@ class BareTaskTest(unittest.TestCase):
         ) as subscribed:
             result = tasks.scan(self.conn, self.ctx)
 
-        self.assertEqual(result, {"pages": 0, "targets": 0})
+        self.assertEqual(result, {"pages": 0, "targets": 0, "failed": 0})
         subscribed.assert_not_called()
 
     def test_a_bare_trailer_returns_before_the_cache(self):

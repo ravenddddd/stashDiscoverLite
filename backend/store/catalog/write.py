@@ -9,6 +9,8 @@ re-read that changes nothing touches neither link table.
 
 import json
 
+from ...core import log
+from ...core.errors import PluginError
 from ...services import scrapers
 from .. import criteria, db, fields, profiles
 from .constants import BATCH, MAX_URLS
@@ -515,3 +517,27 @@ def upsert(conn, payload, _plugin_dir=None, stash=None):
         except Exception:
             pass
     return {"upserted": upserted, "known": known, "errors": errors}
+
+
+def upsert_page(conn, endpoint, rows, plugin_dir="", code="catalog.pageNotStored"):
+    """Write one source page and require that it was stored.
+
+    A page the store could not take must not be recorded as read: a caller
+    that keeps a cursor or a watermark uses this rather than `upsert`, so a
+    fully failed page leaves the position where it was and the next pass
+    retries. A partially stored page keeps what it wrote and logs the rest —
+    the per-row savepoint's contract; retrying the whole page forever over
+    one bad row would stall the stream.
+    """
+    outcome = upsert(conn, {"endpoint": endpoint, "scenes": rows}, plugin_dir)
+    stored = int(outcome.get("upserted") or 0)
+    errors = outcome.get("errors") or []
+    if errors:
+        log.warn(
+            "catalog page: {} of {} rows not stored: {}".format(
+                len(errors), len(rows), errors[0]
+            )
+        )
+    if rows and not stored:
+        raise PluginError(code)
+    return stored

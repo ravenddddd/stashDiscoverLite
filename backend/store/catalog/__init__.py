@@ -26,7 +26,7 @@ from .read import (
     scenes,
     states,
 )
-from .write import prune_links, upsert
+from .write import prune_links, upsert, upsert_page
 
 __all__ = [
     "cached_performers",
@@ -42,5 +42,6 @@ __all__ = [
     "scenes",
     "states",
     "upsert",
+    "upsert_page",
     "verify_performer_images",
 ]

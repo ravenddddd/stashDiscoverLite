@@ -794,6 +794,7 @@
   "server.backup.workerRunning": "{worker} worker 未能停止，未匯入任何內容",
   "server.box.sceneNotFound": "來源站沒有這部短片",
   "server.box.sceneNotStored": "短片未能寫入目錄",
+  "server.catalog.pageNotStored": "來源站頁面未能寫入目錄",
   "server.common.errorResponse": "{product} 傳回錯誤：{description}",
   "server.common.httpStatus": "HTTP {status}",
   "server.common.keyRejected": "API 金鑰被拒絕",
