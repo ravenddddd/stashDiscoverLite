@@ -110,6 +110,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the write lock.
 - A catalog read with no limit (`limit <= 0`) now applies its offset, for
   both ordered and shuffled reads.
+- Performer, studio and tag records now clear fields the source explicitly
+  sends empty (including empty image lists on profile detail answers) while
+  keeping stored values for fields absent from a partial payload, instead of
+  never clearing a non-empty stored value.
 
 ### Changed
 

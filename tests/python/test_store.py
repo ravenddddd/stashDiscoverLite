@@ -546,6 +546,85 @@ class StoreTest(unittest.TestCase):
                     [row["id"] for row in whole["scenes"]][1:],
                 )
 
+    def test_source_cleared_entity_fields_are_cleared(self):
+        performer = {
+            "id": "p1",
+            "name": "Old",
+            "image": "https://img/p1.png",
+            "gender": "FEMALE",
+            "birth_date": "1990-01-01",
+            "country": "JP",
+            "aliases": ["Alias"],
+        }
+        self.upsert(
+            scene(
+                "s1",
+                studio={
+                    "id": "st1",
+                    "name": "Old Studio",
+                    "image": "https://img/st1.png",
+                },
+                performers=[performer],
+            )
+        )
+        cleared = {
+            "id": "p1",
+            "name": "",
+            "image": "",
+            "gender": "",
+            "birth_date": "",
+            "country": "",
+            "aliases": [],
+        }
+        self.upsert(
+            scene(
+                "s1",
+                studio={"id": "st1", "name": "", "image": ""},
+                performers=[cleared],
+            )
+        )
+        conn = self.connect()
+        try:
+            person = conn.execute(
+                "SELECT name, image, gender, birth_date, country, aliases_json"
+                " FROM box_performers WHERE box_performer_id='p1'"
+            ).fetchone()
+            studio = conn.execute(
+                "SELECT name, image FROM box_studios"
+                " WHERE box_studio_id='st1'"
+            ).fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(tuple(person), ("", "", "", "", "", "[]"))
+        self.assertEqual(tuple(studio), ("", ""))
+
+    def test_missing_entity_fields_keep_stored_values(self):
+        self.upsert(
+            scene(
+                "s1",
+                performers=[
+                    {
+                        "id": "p1",
+                        "name": "Old",
+                        "image": "https://img/p1.png",
+                        "gender": "FEMALE",
+                    }
+                ],
+            )
+        )
+        self.upsert(scene("s1", performers=[{"id": "p1", "name": "New"}]))
+        conn = self.connect()
+        try:
+            person = conn.execute(
+                "SELECT name, image, gender FROM box_performers"
+                " WHERE box_performer_id='p1'"
+            ).fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(
+            tuple(person), ("New", "https://img/p1.png", "FEMALE")
+        )
+
     def test_a_duplicate_scene_row_keeps_the_later_fields(self):
         outcome = self.upsert(
             scene("s1", title="First"),

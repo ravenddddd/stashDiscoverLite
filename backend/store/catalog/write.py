@@ -112,17 +112,28 @@ def _upsert_box_performer(conn, endpoint, performer, now):
         (endpoint, performer_id),
     ).fetchone()
     if stored is not None:
+        # A field present in the crawl row is authoritative even when empty
+        # (`catalog_rows` fills every key); a hand-built row may omit keys,
+        # which keep their stored value.
+        if "name" not in performer:
+            name = stored["name"]
+        if "image" not in performer:
+            image = stored["image"]
+        if "gender" not in performer:
+            gender = stored["gender"]
+        if "birth_date" not in performer:
+            birth_date = stored["birth_date"]
+        if "country" not in performer:
+            country = stored["country"]
+        if "aliases" not in performer:
+            aliases_json = stored["aliases_json"]
         merged = {
-            "name": name or stored["name"],
-            "image": image or stored["image"],
-            "gender": gender or stored["gender"],
-            "birth_date": birth_date or stored["birth_date"],
-            "country": country or stored["country"],
-            "aliases_json": (
-                aliases_json
-                if aliases_json != "[]"
-                else stored["aliases_json"]
-            ),
+            "name": name,
+            "image": image,
+            "gender": gender,
+            "birth_date": birth_date,
+            "country": country,
+            "aliases_json": aliases_json,
             "profile_json": profile_json if seen else stored["profile_json"],
         }
         if not _changed(stored, merged):
@@ -149,18 +160,9 @@ def _upsert_box_performer(conn, endpoint, performer, now):
         " country, aliases_json, updated_at, profile_json, profile_at)"
         " VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT(endpoint, box_performer_id) DO UPDATE SET"
-        " name=CASE WHEN excluded.name!='' THEN excluded.name"
-        "      ELSE box_performers.name END,"
-        " image=CASE WHEN excluded.image!='' THEN excluded.image"
-        "      ELSE box_performers.image END,"
-        " gender=CASE WHEN excluded.gender!='' THEN excluded.gender"
-        "      ELSE box_performers.gender END,"
-        " birth_date=CASE WHEN excluded.birth_date!='' THEN excluded.birth_date"
-        "      ELSE box_performers.birth_date END,"
-        " country=CASE WHEN excluded.country!='' THEN excluded.country"
-        "      ELSE box_performers.country END,"
-        " aliases_json=CASE WHEN excluded.aliases_json!='[]'"
-        "      THEN excluded.aliases_json ELSE box_performers.aliases_json END,"
+        " name=excluded.name, image=excluded.image,"
+        " gender=excluded.gender, birth_date=excluded.birth_date,"
+        " country=excluded.country, aliases_json=excluded.aliases_json,"
         " updated_at=excluded.updated_at,"
         " profile_json=CASE WHEN ? THEN excluded.profile_json"
         "      ELSE box_performers.profile_json END,"
@@ -360,21 +362,19 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
         stored_studio = studio_rows.get(studio_id, _MISSING)
         if stored_studio is _MISSING:
             stored_studio = _studio_row(conn, endpoint, studio_id)
-        merged = {
-            "name": studio_name
-            or (stored_studio["name"] if stored_studio else ""),
-            "image": studio_image
-            or (stored_studio["image"] if stored_studio else ""),
-        }
+        # Same presence rule as box_performers: source rows carry every key,
+        # hand-built rows may omit one and keep what is stored.
+        if "name" not in studio:
+            studio_name = stored_studio["name"] if stored_studio else ""
+        if "image" not in studio:
+            studio_image = stored_studio["image"] if stored_studio else ""
+        merged = {"name": studio_name, "image": studio_image}
         if _changed(stored_studio, merged):
             conn.execute(
                 "INSERT INTO box_studios(endpoint, box_studio_id, name, image)"
                 " VALUES(?, ?, ?, ?)"
                 " ON CONFLICT(endpoint, box_studio_id) DO UPDATE SET"
-                " name=CASE WHEN excluded.name!='' THEN excluded.name"
-                "      ELSE box_studios.name END,"
-                " image=CASE WHEN excluded.image!='' THEN excluded.image"
-                "      ELSE box_studios.image END",
+                " name=excluded.name, image=excluded.image",
                 (endpoint, studio_id, studio_name, studio_image),
             )
         studio_rows[studio_id] = merged

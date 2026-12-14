@@ -283,13 +283,16 @@ class TagProfileTest(ProfileOpMixin, unittest.TestCase):
         self.assertEqual(profile["category"]["name"], "Fetish")
 
 
-class ProfileIdCaseTest(unittest.TestCase):
+class ProfileMergeTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.conn = db.connect(db.db_path(self._tmp.name))
+        self.addCleanup(self.conn.close)
+        schema.ensure_schema(self.conn)
+
     def test_ids_are_stored_lowercased(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        conn = db.connect(db.db_path(tmp.name))
-        self.addCleanup(conn.close)
-        schema.ensure_schema(conn)
+        conn = self.conn
         profiles.save(conn, ENDPOINT, "P1", {"name": "A"})
         profiles.save_studio(conn, ENDPOINT, "ST1", {"name": "S"})
         profiles.save_tag(conn, ENDPOINT, "TG1", {"name": "T"})
@@ -304,4 +307,53 @@ class ProfileIdCaseTest(unittest.TestCase):
         )
         self.assertEqual(
             profiles.load_tag(conn, ENDPOINT, "TG1")["tag"]["id"], "tg1"
+        )
+
+    def test_absent_fields_are_kept_and_empty_ones_cleared(self):
+        conn = self.conn
+        profiles.save(
+            conn,
+            ENDPOINT,
+            "p1",
+            {"name": "A", "gender": "FEMALE", "country": "JP"},
+        )
+        profiles.save(conn, ENDPOINT, "p1", {"name": ""})
+        loaded = profiles.load(conn, ENDPOINT, "p1")["performer"]
+        self.assertEqual(loaded["name"], "")
+        self.assertEqual(loaded["gender"], "FEMALE")
+        self.assertEqual(loaded["country"], "JP")
+
+        profiles.save_studio(
+            conn, ENDPOINT, "st1",
+            {"name": "A", "images": [{"url": "https://img/1.png"}]},
+        )
+        profiles.save_studio(conn, ENDPOINT, "st1", {"name": ""})
+        studio = profiles.load_studio(conn, ENDPOINT, "st1")["studio"]
+        self.assertEqual(studio["name"], "")
+        self.assertEqual(studio["image"], "https://img/1.png")
+
+        profiles.save_tag(conn, ENDPOINT, "t1", {"name": "A"})
+        profiles.save_tag(conn, ENDPOINT, "t1", {"name": ""})
+        self.assertEqual(
+            profiles.load_tag(conn, ENDPOINT, "t1")["tag"]["name"], ""
+        )
+
+    def test_a_present_image_list_replaces_the_stored_image(self):
+        conn = self.conn
+        profiles.save(
+            conn, ENDPOINT, "p1",
+            {"name": "A", "images": [{"url": "https://img/1.png"}]},
+        )
+        profiles.save(
+            conn, ENDPOINT, "p1",
+            {"images": [{"url": "https://img/2.png"}]},
+        )
+        self.assertEqual(
+            profiles.load(conn, ENDPOINT, "p1")["performer"]["image"],
+            "https://img/2.png",
+        )
+        profiles.save(conn, ENDPOINT, "p1", {"name": "B"})
+        self.assertEqual(
+            profiles.load(conn, ENDPOINT, "p1")["performer"]["image"],
+            "https://img/2.png",
         )
