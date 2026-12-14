@@ -104,11 +104,17 @@ class FakeContext:
         return self._payload if key == "payload" else default
 
 
-def page(*ids, date=None, updated="2026-01-01T00:00:00+00:00"):
+def page(
+    *ids,
+    date=None,
+    updated="2026-01-01T00:00:00+00:00",
+    count=None,
+    performers=(),
+):
     if date is None:
         date = datetime.date.today().isoformat()
     return {
-        "count": len(ids),
+        "count": len(ids) if count is None else count,
         "scenes": [
             {
                 "id": scene_id,
@@ -119,7 +125,10 @@ def page(*ids, date=None, updated="2026-01-01T00:00:00+00:00"):
                 "urls": [],
                 "images": [],
                 "tags": [],
-                "performers": [],
+                "performers": [
+                    {"performer": {"id": performer, "name": performer}}
+                    for performer in performers
+                ],
             }
             for scene_id in ids
         ],
@@ -189,6 +198,47 @@ class TaskTest(unittest.TestCase):
                     "SELECT box_scene_id FROM scenes ORDER BY box_scene_id"
                 )
             ]
+        finally:
+            conn.close()
+
+    def link_scene(self, scene_id):
+        """A stored scene performer p1 already links, for the prune tests."""
+        conn = self.connect()
+        try:
+            schema.ensure_schema(conn)
+            catalog.upsert(
+                conn,
+                {
+                    "endpoint": ENDPOINT,
+                    "scenes": [
+                        {
+                            "id": scene_id,
+                            "code": scene_id,
+                            "title": scene_id,
+                            "release_date": "2020-01-01",
+                            "urls": [],
+                            "images": [],
+                            "tags": [],
+                            "performers": [{"id": "p1", "name": "p1"}],
+                        }
+                    ],
+                },
+                "",
+            )
+        finally:
+            conn.close()
+
+    def links(self):
+        conn = self.connect()
+        try:
+            return {
+                row[0]
+                for row in conn.execute(
+                    "SELECT box_scene_id FROM scene_performers"
+                    " WHERE endpoint=? AND box_performer_id='p1'",
+                    (ENDPOINT,),
+                )
+            }
         finally:
             conn.close()
 
@@ -1298,52 +1348,120 @@ class TaskTest(unittest.TestCase):
     def test_scan_prunes_a_link_the_source_no_longer_returns(self):
         # A full pass is the only read that sees the whole list; a link the
         # source does not return is a deleted scene or a removed association.
+        # A short page followed by an empty one is a proven end.
         self.scope = "entity:{}|performer|p1".format(ENDPOINT)
-        conn = self.connect()
-        try:
-            schema.ensure_schema(conn)
-            catalog.upsert(
-                conn,
-                {
-                    "endpoint": ENDPOINT,
-                    "scenes": [
-                        {
-                            "id": "gone",
-                            "code": "G",
-                            "title": "G",
-                            "release_date": "2020-01-01",
-                            "urls": [],
-                            "images": [],
-                            "tags": [],
-                            "performers": [{"id": "p1", "name": "p1"}],
-                        }
-                    ],
-                },
-                "",
-            )
-        finally:
-            conn.close()
+        self.link_scene("gone")
 
         self.run_task(
             tasks.scan, pages=[page("s1"), {"count": 0, "scenes": []}]
         )
 
+        # The scene row is shared: only the link that made it appear on this
+        # performer's page is removed.
+        self.assertEqual(self.links(), set())
         conn = self.connect()
         try:
-            links = conn.execute(
-                "SELECT box_scene_id FROM scene_performers"
-                " WHERE endpoint=? AND box_performer_id='p1'",
-                (ENDPOINT,),
-            ).fetchall()
-            # The scene row is shared: only the link that made it appear on
-            # this performer's page is removed.
             rows = conn.execute(
                 "SELECT COUNT(*) FROM scenes WHERE box_scene_id='gone'"
             ).fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(links, [])
         self.assertEqual(rows, 1)
+
+    def test_a_scan_follows_a_count_that_lies_low(self):
+        # The probe says 150; the source serves 250. Reading to the empty page
+        # keeps the links of the scenes past the reported count.
+        self.scope = "entity:{}|performer|p1".format(ENDPOINT)
+        self.link_scene("s201")
+        self.link_scene("gone")
+        first = ["s{:03d}".format(index) for index in range(1, 101)]
+        second = ["s{:03d}".format(index) for index in range(101, 201)]
+        third = ["s{:03d}".format(index) for index in range(201, 251)]
+        result = self.run_task(
+            tasks.scan,
+            pages=[
+                page(*first, count=150, performers=("p1",)),
+                page(*second, performers=("p1",)),
+                page(*third, performers=("p1",)),
+                {"count": 0, "scenes": []},
+            ],
+        )
+
+        self.assertEqual(result["pages"], 3)
+        links = self.links()
+        self.assertIn("s201", links)
+        self.assertIn("s250", links)
+        self.assertNotIn("gone", links)
+        # The stored total is what was observed, not the count that lied.
+        conn = self.connect()
+        try:
+            state = streams.get(conn, ENDPOINT, "entity:performer:p1")
+        finally:
+            conn.close()
+        self.assertEqual(state["total"], 250)
+
+    def test_a_scan_reads_on_through_a_short_page(self):
+        self.scope = "entity:{}|performer|p1".format(ENDPOINT)
+        pages = [
+            page(
+                *["a{:02d}".format(index) for index in range(1, 51)],
+                count=70,
+            ),
+            page(*["b{:02d}".format(index) for index in range(1, 21)]),
+            {"count": 0, "scenes": []},
+        ]
+        self.run_task(tasks.scan, pages=pages)
+
+        scene_ids = self.scene_ids()
+        self.assertIn("a01", scene_ids)
+        self.assertIn("b01", scene_ids)
+
+    def test_a_scan_that_cannot_reach_the_end_keeps_the_links(self):
+        self.scope = "entity:{}|performer|p1".format(ENDPOINT)
+        self.link_scene("gone")
+        first = page(
+            *["s{:03d}".format(index) for index in range(1, 101)], count=100
+        )
+        with mock.patch.object(tasks, "SCAN_MAX_PAGES", 1):
+            result = self.run_task(tasks.scan, pages=[first])
+
+        # The walk neither proved its end nor refreshed the stream.
+        self.assertEqual(result["failed"], 1)
+        self.assertIn("gone", self.links())
+        conn = self.connect()
+        try:
+            self.assertEqual(
+                streams.get(conn, ENDPOINT, "entity:performer:p1")[
+                    "fetched_at"
+                ],
+                0,
+            )
+        finally:
+            conn.close()
+
+    def test_a_scan_that_ends_short_of_the_count_keeps_the_links(self):
+        # The source reports more rows than it serves; an empty page is not
+        # proof that everything past it is stale.
+        self.scope = "entity:{}|performer|p1".format(ENDPOINT)
+        self.link_scene("gone")
+        pages = [
+            page(
+                *["s{:03d}".format(index) for index in range(1, 51)],
+                count=100,
+            ),
+            {"count": 0, "scenes": []},
+        ]
+        result = self.run_task(tasks.scan, pages=pages)
+
+        self.assertEqual(result["failed"], 0)
+        self.assertIn("gone", self.links())
+
+    def test_a_scan_that_reads_no_rows_keeps_the_links(self):
+        self.scope = "entity:{}|performer|p1".format(ENDPOINT)
+        self.link_scene("gone")
+        self.run_task(tasks.scan, pages=[{"count": 0, "scenes": []}])
+
+        self.assertIn("gone", self.links())
 
     def test_scan_writes_the_entity_rows(self):
         # No feed mark: a scan is just rows; the subscription scope is

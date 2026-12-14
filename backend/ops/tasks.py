@@ -9,8 +9,9 @@ stored (`stream_state`).
 `Sync` refreshes one recent window per subscription group — everything the
 source dates after the recent cutoff, which includes the upcoming
 (pre-ordered) scenes — and nothing else. `Scan` walks one entity's whole
-filmography, or every subscribed entity, without a page budget. Both only read
-sources the page shows as enabled and this plugin supports.
+filmography, or every subscribed entity, until an empty page — a short page
+is a filter, not the end — under a runaway cap. Both only read sources the
+page shows as enabled and this plugin supports.
 """
 
 import json
@@ -33,6 +34,10 @@ DEFAULT_RECENT_DAYS = 30
 DEFAULT_REFRESH_HOURS = 24
 # The clock the settings page reads as "last sync"; `recent:*` stays per group.
 SCAN_PAUSE = 0.5
+# A full filmography's runaway guard. The walk stops on an empty page; this
+# cap only bounds a source that never answers one, and it must not shrink
+# with the reported count — that count is the thing that can lie.
+SCAN_MAX_PAGES = 200
 
 
 def _int_setting(config, key, default):
@@ -473,10 +478,12 @@ def _scan_scope(ctx):
 
 
 def scan(conn, ctx):
-    """Walk one entity, or every subscribed entity, without a page budget.
+    """Walk one entity, or every subscribed entity, until an empty page.
 
     One target's page write failing keeps that target's cursor where it was
-    and is counted as a failure; the remaining targets still walk.
+    and is counted as a failure; the remaining targets still walk. A walk
+    that hits the page cap is left unrefreshed and counted as failed, because
+    neither its end nor its links are known.
     """
     scope = _scan_scope(ctx)
     if not scope:
@@ -533,7 +540,6 @@ def scan(conn, ctx):
             # a walk that resumed after the stored pages would step over it.
             # The writes are upserts, so the pages already stored cost
             # requests, not damage.
-            start = 1
             progress.message(
                 "Scanning {} {}: {} pages".format(
                     kind, ", ".join(target_ids), pages_total
@@ -542,7 +548,9 @@ def scan(conn, ctx):
             head_first = ""
             seen_ids = set()
             saw_end = False
-            for page in range(start, pages_total + 1):
+            for page in range(1, SCAN_MAX_PAGES + 1):
+                if page > 1:
+                    time.sleep(SCAN_PAUSE)
                 streams.lock(conn, endpoint, key)
                 result = box_service.scene_page(
                     box,
@@ -550,11 +558,14 @@ def scan(conn, ctx):
                         "entity:" + kind, page, PAGE, ids=target_ids
                     ),
                 )
+                if not (result.get("scenes") or []):
+                    # Only an empty page proves the list ended: a short page
+                    # can be a filter or an underreported count.
+                    saw_end = True
+                    break
                 rows = queries.catalog_rows(result)
-                if page == 1:
-                    head_first = (
-                        str((rows[0] or {}).get("id") or "") if rows else ""
-                    )
+                if page == 1 and rows:
+                    head_first = str(rows[0].get("id") or "")
                 seen_ids.update(str(row.get("id") or "") for row in rows)
                 catalog.upsert_page(conn, endpoint, rows, ctx.plugin_dir)
                 streams.save(
@@ -562,24 +573,33 @@ def scan(conn, ctx):
                     endpoint,
                     key,
                     pages=page,
-                    total=count,
+                    total=max(count, len(seen_ids)),
                     head_id=head_first if page == 1 else None,
                 )
                 done_pages += 1
                 progress.progress(min(done_pages / float(total_pages), 0.99))
-                if len(result.get("scenes") or []) < PAGE:
-                    streams.save(
-                        conn, endpoint, key, pages=pages_total, total=count
+            if not saw_end:
+                # Neither the end nor the links are known; leaving the clock
+                # alone makes the next pass try again.
+                failed += 1
+                log.warn(
+                    "Scan: {} {} hit the page cap; links kept".format(
+                        kind, endpoint
                     )
-                    saw_end = True
-                    break
-                time.sleep(SCAN_PAUSE)
+                )
+                continue
             # A link the source no longer returns is a deleted scene or a
-            # removed association. Only a walk that reached the end of the
-            # list may say so (a short page, or the count's rows all seen); a
-            # count that lies low must not turn into "everything past it is
+            # removed association. Only a walk that read an empty page after
+            # rows may say so; a short page can be a filter, and a count the
+            # source does not serve must not turn into "everything past it is
             # stale".
-            if saw_end or (count > 0 and len(seen_ids) >= count):
+            if len(seen_ids) < count:
+                log.warn(
+                    "Scan: {} {} ended after {} of {} rows; links kept".format(
+                        kind, endpoint, len(seen_ids), count
+                    )
+                )
+            elif seen_ids:
                 removed = catalog.prune_links(
                     conn, endpoint, kind, target_ids, seen_ids
                 )

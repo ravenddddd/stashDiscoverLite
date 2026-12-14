@@ -28,6 +28,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A stream cursor no longer moves past a page the catalog failed to store:
   the page is retried instead of counted as read, and a sync group records
   its window baseline only when something was stored.
+- A Scan no longer removes links to scenes it never read: the walk ends on
+  an empty page, not on a short page or an underreported count, and pruning
+  waits for that end.
 
 ### Changed
 
