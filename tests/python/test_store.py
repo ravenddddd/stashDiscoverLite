@@ -2800,52 +2800,6 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(performer["birth_date"], "1990-02-03")
         self.assertEqual(performer["aliases"], ["Alias"])
 
-    def test_debug_reset_drops_the_catalog(self):
-        self.upsert(scene("s1"))
-        self.run_op(
-            "decisions.set",
-            {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s1"},
-        )
-        result = self.run_op("debug.reset", {})
-        self.assertEqual(result["version"], schema.SCHEMA_VERSION)
-        self.assertEqual(
-            self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["count"], 0
-        )
-        self.assertEqual(self.run_op("decisions.list", {})["decisions"], [])
-
-    def test_debug_reset_clears_the_three_media_pools(self):
-        root = os.path.join(self.dir, "assets", "cache")
-        files = []
-        for sub, name in (("", "a.jpg"), ("shots", "b.jpg"), ("trailers", "c.mp4")):
-            folder = os.path.join(root, sub) if sub else root
-            os.makedirs(folder, exist_ok=True)
-            path = os.path.join(folder, name)
-            with open(path, "wb") as handle:
-                handle.write(b"x")
-            files.append(path)
-
-        result = self.run_op("debug.reset", {"images": True})
-
-        self.assertEqual(
-            (result["images"], result["shots"], result["trailers"]), (1, 1, 1)
-        )
-        for path in files:
-            self.assertFalse(os.path.exists(path))
-        conn = self.connect()
-        try:
-            # The request log and its hand-off rows are business tables too.
-            self.assertEqual(
-                conn.execute("SELECT COUNT(*) FROM box_requests").fetchone()[0], 0
-            )
-            self.assertEqual(
-                conn.execute(
-                    "SELECT COUNT(*) FROM request_results"
-                ).fetchone()[0],
-                0,
-            )
-        finally:
-            conn.close()
-
     def test_images_are_recorded_and_trimmed_to_the_budget(self):
         from backend.services import images as image_service
 

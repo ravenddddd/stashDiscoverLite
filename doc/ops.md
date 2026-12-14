@@ -33,7 +33,7 @@ from a table here, and when a documented handler differs from the registry.
 | `backup.create` | `backend.ops.backup.create` | Snapshot the database into `assets/` and answer the URL to download it. |
 | `backup.export` | `backend.ops.backup.export` | Write a snapshot straight into Stash's backup directory; no browser involved. |
 | `backup.list` | `backend.ops.backup.list_snapshots` | The snapshots in Stash's backup directory, each with its version and whether this build can take it. |
-| `backup.restore` | `backend.ops.backup.restore` | Replace the database with one snapshot (a restore marker refuses calls that start later, workers stopped, job queue re-read, online backup API, cache orphans swept; a write already in flight can still be lost). |
+| `backup.restore` | `backend.ops.backup.restore` | Replace the database with one snapshot (the database marker refuses calls that start later, workers stopped, job queue re-read, online backup API, cache orphans swept; a write already in flight can still be lost). |
 | `backup.target` | `backend.ops.backup.target` | Stash's backup directory (configured, else beside its database), or why it cannot be resolved. |
 | `box.profile` | `backend.ops.box_profile.profile` | One performer's full profile, fetched when its page opens. |
 | `box.refresh_scene` | `backend.ops.box_scene.refresh_scene` | Re-read one scene from its source, store it, and return its card row. |
@@ -45,10 +45,9 @@ from a table here, and when a documented handler differs from the registry.
 | `catalog.scenes` | `backend.ops.store.catalog_scenes` | `catalog.scenes`, reconciled first when the read is "missing" only. |
 | `catalog.search` | `backend.ops.source_search.run` | One source search: ask the source once, keep the window and answer the first page; filters, sorts and page turns then read the window locally. |
 | `catalog.stream` | `backend.ops.streams.stream` | Read one source list slice on demand: fetch the pages it needs, store them and answer from the catalog; `quick` reads stored rows only. |
-| `db.clear` | `backend.ops.maintenance.clear` | Delete one kind of data: images, shots, trailers, one source's catalog, or everything (`confirm: RESET`). |
-| `db.maintenance` | `backend.ops.maintenance.maintenance` | Compact the database file with `VACUUM` and fold the WAL back; that is the one action the page offers. |
+| `db.clear` | `backend.ops.maintenance.clear` | Delete one kind of data: images, shots, trailers, one source's catalog, or everything (`confirm: RESET`). Takes the database marker and refuses a running crawl; a full clear also stops the workers. A write already in flight can still land. |
+| `db.maintenance` | `backend.ops.maintenance.maintenance` | Compact the database file with `VACUUM` and fold the WAL back; that is the one action the page offers. Takes the marker, stops the workers and refuses a running crawl; a write already in flight can still land. |
 | `db.stats` | `backend.ops.maintenance.stats` | The database file: its pages, free pages and health. |
-| `debug.reset` | `backend.ops.store.debug_reset` | Drop every business table and recreate the schema. |
 | `decisions.clear` | `backend.store.decisions.clear_op` | Remove one wanted or ignored decision. |
 | `decisions.list` | `backend.store.decisions.list_op` | Every decision, optionally one kind, oldest first. |
 | `decisions.set` | `backend.store.decisions.set_op` | Record wanted or ignored for one key; the other kind is removed. |

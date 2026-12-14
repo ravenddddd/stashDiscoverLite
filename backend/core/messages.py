@@ -103,13 +103,17 @@ PARAMS = {
     "backup.notOurDatabase": (),
     "backup.schemaTooNew": ("version", "supported"),
     "backup.integrity": (),
-    "backup.restoring": (),
-    "backup.taskRunning": ("task",),
-    "backup.queueUnreadable": (),
     "backup.migrationFailed": (),
-    "backup.workerRunning": ("worker",),
     "backup.snapshotFailed": (),
     # Shared.
+    # A database-wide operation (restore, VACUUM, a destructive clear) is
+    # running: every other plugin call is refused until it finishes.
+    "common.databaseBusy": (),
+    # A crawl that writes the database is running.
+    "common.taskRunning": ("task",),
+    "common.queueUnreadable": (),
+    # A resident worker did not stop for a database-wide operation.
+    "common.workerRunning": ("worker",),
     "common.unreachable": ("host",),
     "common.httpStatus": ("status",),
     # The four API-key tests say the same thing; only the hint is service-specific.

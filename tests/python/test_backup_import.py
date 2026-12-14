@@ -17,7 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from backend.core import restore_lock  # noqa: E402
+from backend.core import db_lock  # noqa: E402
 from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import backup as backup_ops  # noqa: E402
 from backend.store import db, schema  # noqa: E402
@@ -170,11 +170,11 @@ class BackupImportTest(unittest.TestCase):
 
     def test_a_second_restore_is_refused_while_one_runs(self):
         name = self.export()["file"]
-        self.assertTrue(restore_lock.acquire(self.plugin_dir))
-        self.addCleanup(restore_lock.release, self.plugin_dir)
+        self.assertTrue(db_lock.acquire(self.plugin_dir))
+        self.addCleanup(db_lock.release, self.plugin_dir)
         with self.assertRaises(PluginError) as caught:
             self.restore(name)
-        self.assertEqual(caught.exception.code, "backup.restoring")
+        self.assertEqual(caught.exception.code, "common.databaseBusy")
 
     def test_the_queue_is_read_after_the_workers_stop(self):
         self.export()
@@ -199,7 +199,7 @@ class BackupImportTest(unittest.TestCase):
     def test_a_restore_releases_its_marker(self):
         name = self.export()["file"]
         self.restore(name)
-        self.assertFalse(restore_lock.active(self.plugin_dir))
+        self.assertFalse(db_lock.active(self.plugin_dir))
 
     def test_a_restore_can_skip_the_preimport_snapshot(self):
         self.export()
@@ -216,7 +216,7 @@ class BackupImportTest(unittest.TestCase):
         ]
         with self.assertRaises(PluginError) as caught:
             self.restore(self.listing()["files"][0]["name"])
-        self.assertEqual(caught.exception.code, "backup.taskRunning")
+        self.assertEqual(caught.exception.code, "common.taskRunning")
         # The row written after the export is still there: nothing was copied.
         self.assertEqual(
             self.conn.execute("SELECT COUNT(*) FROM decisions").fetchone()[0], 1
@@ -230,7 +230,7 @@ class BackupImportTest(unittest.TestCase):
         ):
             with self.assertRaises(PluginError) as caught:
                 self.restore(self.listing()["files"][0]["name"])
-        self.assertEqual(caught.exception.code, "backup.workerRunning")
+        self.assertEqual(caught.exception.code, "common.workerRunning")
         self.assertEqual(
             self.conn.execute("SELECT COUNT(*) FROM decisions").fetchone()[0], 1
         )
@@ -250,7 +250,7 @@ class BackupImportTest(unittest.TestCase):
         self.stash.queue_error = RuntimeError("timeout")
         with self.assertRaises(PluginError) as caught:
             self.restore(name)
-        self.assertEqual(caught.exception.code, "backup.queueUnreadable")
+        self.assertEqual(caught.exception.code, "common.queueUnreadable")
 
     def test_a_worker_that_will_not_stop_restarts_the_one_already_stopped(self):
         name = self.export()["file"]
@@ -261,7 +261,7 @@ class BackupImportTest(unittest.TestCase):
         ):
             with self.assertRaises(PluginError) as caught:
                 self.restore(name)
-        self.assertEqual(caught.exception.code, "backup.workerRunning")
+        self.assertEqual(caught.exception.code, "common.workerRunning")
         backup_ops.daemons.action.assert_called_once()
 
     def test_a_name_outside_the_directory_is_refused(self):

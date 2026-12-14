@@ -414,7 +414,11 @@ def tables_complete(conn):
 
 
 def reset(conn):
-    """Drop every table and recreate the current schema (`debug.reset`)."""
+    """Drop every table and recreate the current schema (`db.clear all`).
+
+    The caller holds `db_lock`; this function owns the one transaction that
+    makes the drop-and-create atomic.
+    """
     conn.execute("BEGIN IMMEDIATE")
     try:
         _drop_tables(conn)

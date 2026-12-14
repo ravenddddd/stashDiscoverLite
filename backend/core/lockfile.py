@@ -1,9 +1,9 @@
 """Exclusive pid files: one holder, and a dead holder's file is taken over.
 
-Both the daemon starters and the restore marker need the same primitive: an
-`O_EXCL` file holding the owner's pid, created atomically, and replaced when
-the recorded process is gone. A file is used rather than a database row
-because one of the holders guards the database itself.
+Both the daemon starters and the database-wide operation marker need the
+same primitive: an `O_EXCL` file holding the owner's pid, created atomically,
+and replaced when the recorded process is gone. A file is used rather than a
+database row because one of the holders guards the database itself.
 """
 
 import os

@@ -242,6 +242,16 @@ class TaskTest(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_the_busy_task_names_cover_the_writers(self):
+        # The database-wide operations read this list from `busy`; a task
+        # added to the registry and left out here fails silently.
+        from backend.ops import busy
+
+        self.assertEqual(
+            set(tasks.TASKS) - {"request", "clearfields"},
+            {name.lower() for name in busy.BLOCKING_TASKS},
+        )
+
     def test_sync_without_subscriptions_does_nothing(self):
         result = self.run_task(tasks.sync)
         self.assertEqual(result["pages"], 0)

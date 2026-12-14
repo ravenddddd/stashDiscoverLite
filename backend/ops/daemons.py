@@ -17,10 +17,12 @@ import os
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 
 from .. import MANIFEST
 from ..core import lockfile
 from ..core.daemon_files import NAMES, ROLE_MEDIA, ROLE_SYNC
+from ..core.errors import PluginError
 from ..core.lockfile import pid_alive as _pid_alive
 from ..store import db, sync_state
 
@@ -310,6 +312,45 @@ def stop(conn, payload, plugin_dir, role=ROLE_SYNC):
         return {**status(conn, plugin_dir, None, role), "message": "stopped"}
     finally:
         _release_start_lock(lock)
+
+
+@contextmanager
+def stopped(conn, plugin_dir, stash=None, ensure=False):
+    """Stop both resident workers; restart on exit.
+
+    `ensure` starts both roles the way a page load would, so a restore
+    leaves the workers in their normal state. Without it, only the roles
+    that were running when the block began are started again.
+    """
+    if not plugin_dir:
+        yield
+        return
+    was_running = (
+        []
+        if ensure
+        else [
+            role
+            for role in (ROLE_SYNC, ROLE_MEDIA)
+            if status(conn, plugin_dir, None, role)["running"]
+        ]
+    )
+    try:
+        for role, worker in ((ROLE_SYNC, "sync"), (ROLE_MEDIA, "media")):
+            result = stop(conn, {}, plugin_dir, role)
+            # "starting" means a page load holds the start lock: the worker
+            # is about to launch and write, so the operation must not proceed.
+            if result.get("running") or result.get("message") == "starting":
+                raise PluginError("common.workerRunning", worker=worker)
+        yield
+    finally:
+        for role in (ROLE_SYNC, ROLE_MEDIA) if ensure else was_running:
+            try:
+                if role == ROLE_SYNC:
+                    action(conn, {"action": "ensure"}, plugin_dir, stash)
+                else:
+                    media_action(conn, {"action": "ensure"}, plugin_dir, stash)
+            except Exception:  # noqa: BLE001 - the next page load retries
+                pass
 
 
 def _sync_wanted(stash):

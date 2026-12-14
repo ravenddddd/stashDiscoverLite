@@ -16,6 +16,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import maintenance  # noqa: E402
 from backend.store import (
     db,  # noqa: E402
@@ -151,6 +152,21 @@ class MaintenanceTest(unittest.TestCase):
     def test_the_full_reset_needs_its_word(self):
         self.scene(A, "s1")
         self.conn.commit()
+        cache = os.path.join(self.dir, "assets", "cache")
+        files = []
+        for sub, name in (
+            ("", "one.jpg"),
+            ("shots", "two.jpg"),
+            ("trailers", "three.mp4"),
+        ):
+            folder = os.path.join(cache, sub) if sub else cache
+            os.makedirs(folder, exist_ok=True)
+            path = os.path.join(folder, name)
+            with open(path, "wb") as handle:
+                handle.write(b"x")
+            files.append(path)
+        self.request(db.now_ms())
+        self.conn.commit()
 
         with self.assertRaises(ValueError):
             maintenance.clear(self.conn, {"what": "all"}, self.dir)
@@ -164,6 +180,45 @@ class MaintenanceTest(unittest.TestCase):
         )
         self.assertEqual(self.count("scenes"), 0)
         self.assertEqual(self.count("decisions"), 0)
+        # The request log and its hand-off rows are business tables too.
+        self.assertEqual(self.count("box_requests"), 0)
+        self.assertEqual(self.count("request_results"), 0)
+        for path in files:
+            self.assertFalse(os.path.exists(path))
+
+    def test_a_database_operation_refuses_while_one_runs(self):
+        from backend.core import db_lock
+
+        self.assertTrue(db_lock.acquire(self.dir))
+        self.addCleanup(db_lock.release, self.dir)
+        for call in (
+            lambda: maintenance.maintenance(
+                self.conn, {"action": "vacuum"}, self.dir
+            ),
+            lambda: maintenance.clear(self.conn, {"what": "images"}, self.dir),
+            lambda: maintenance.clear(
+                self.conn, {"what": "all", "confirm": "RESET"}, self.dir
+            ),
+        ):
+            with self.assertRaises(PluginError) as caught:
+                call()
+            self.assertEqual(caught.exception.code, "common.databaseBusy")
+
+    def test_a_running_crawl_blocks_a_clear(self):
+        class BusyStash:
+            def job_queue(self):
+                return [
+                    {
+                        "status": "RUNNING",
+                        "description": "Running plugin task: Sync",
+                    }
+                ]
+
+        with self.assertRaises(PluginError) as caught:
+            maintenance.clear(
+                self.conn, {"what": "images"}, self.dir, stash=BusyStash()
+            )
+        self.assertEqual(caught.exception.code, "common.taskRunning")
 
     def test_clearing_the_images_removes_the_files_too(self):
         cache = os.path.join(self.dir, "assets", "cache")

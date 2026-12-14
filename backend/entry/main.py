@@ -9,7 +9,7 @@ with a traceback and reported as an error too.
 import importlib
 import sys
 
-from ..core import log, protocol, restore_lock
+from ..core import db_lock, log, protocol
 from ..core.errors import PluginError
 
 # Both modes reach the same op registry (see `_store`).
@@ -33,9 +33,6 @@ def _store(ctx):
     return store.run(op, ctx.raw_arg("payload", {}), ctx.plugin_dir, ctx.stash)
 
 
-def _is_restore(ctx, mode):
-    """The restore op itself: the one call allowed past its own marker."""
-    return mode in STORE_MODES and str(ctx.arg("op") or "") == "backup.restore"
 
 
 # Mode -> (module, attribute); `None` means "defined in this file". Every
@@ -79,9 +76,10 @@ def main(plugin_dir, argv=None):
         fragment = protocol.read_fragment(argv)
         ctx = Ctx(fragment, plugin_dir)
         mode = (ctx.mode or "").strip()
-        # The restore marker refuses every call except the restore itself.
-        if restore_lock.active(ctx.plugin_dir) and not _is_restore(ctx, mode):
-            raise PluginError("backup.restoring")
+        # A database-wide operation refuses every call, its own included: a
+        # second one that arrives now must not run beside the first.
+        if db_lock.active(ctx.plugin_dir):
+            raise PluginError("common.databaseBusy")
         from ..services.source import routing
 
         # A task already holds Stash's only job slot; everything else submits

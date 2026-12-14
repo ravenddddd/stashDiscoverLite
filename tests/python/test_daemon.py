@@ -20,6 +20,60 @@ from backend.store import db, schema  # noqa: E402
 MANIFEST = "version: 1.2.3\nname: test\n"
 
 
+class StoppedContextTest(unittest.TestCase):
+    """`daemons.stopped`: which workers come back after the block."""
+
+    def test_only_the_roles_that_were_running_are_started_again(self):
+        def status(_conn, _plugin_dir, _payload, role):
+            return {"running": role == daemons.ROLE_SYNC}
+
+        with mock.patch.object(
+            daemons, "status", side_effect=status
+        ), mock.patch.object(
+            daemons, "stop", return_value={"running": False}
+        ), mock.patch.object(
+            daemons, "action"
+        ) as action, mock.patch.object(
+            daemons, "media_action"
+        ) as media_action:
+            with daemons.stopped(None, "dir"):
+                pass
+
+        action.assert_called_once()
+        media_action.assert_not_called()
+
+    def test_ensure_starts_both_roles(self):
+        with mock.patch.object(
+            daemons, "status", return_value={"running": False}
+        ), mock.patch.object(
+            daemons, "stop", return_value={"running": False}
+        ), mock.patch.object(
+            daemons, "action"
+        ) as action, mock.patch.object(
+            daemons, "media_action"
+        ) as media_action:
+            with daemons.stopped(None, "dir", ensure=True):
+                pass
+
+        action.assert_called_once()
+        media_action.assert_called_once()
+
+    def test_a_worker_that_is_still_starting_blocks_the_operation(self):
+        from backend.core.errors import PluginError
+
+        with mock.patch.object(
+            daemons, "status", return_value={"running": False}
+        ), mock.patch.object(
+            daemons,
+            "stop",
+            return_value={"running": False, "message": "starting"},
+        ):
+            with self.assertRaises(PluginError) as caught:
+                with daemons.stopped(None, "dir"):
+                    pass
+        self.assertEqual(caught.exception.code, "common.workerRunning")
+
+
 class DaemonRunTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

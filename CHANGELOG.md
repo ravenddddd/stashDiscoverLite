@@ -38,6 +38,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   while it runs, and reads Stash's job queue after the resident workers
   stop. A write already in flight when the marker is taken can still be
   replaced by the snapshot.
+- VACUUM and the destructive clears take the same marker: other plugin
+  calls are refused, a catalog or full clear stops the resident workers,
+  and a running crawl blocks the operation. The hidden `debug.reset` op is
+  gone; `db.clear all` covers it.
 
 ### Changed
 

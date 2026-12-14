@@ -128,7 +128,7 @@ describe("the database import dialog", () => {
     const wire = JSON.stringify([
       {
         message: JSON.stringify({
-          code: "backup.taskRunning",
+          code: "common.taskRunning",
           params: { task: "Sync" },
         }),
       },
