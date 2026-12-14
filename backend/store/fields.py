@@ -120,7 +120,7 @@ def tag_list(value, take):
             name = item.get("name")
             if tag_id or name:
                 out.append(
-                    {"id": "" if tag_id is None else str(tag_id),
+                    {"id": "" if tag_id is None else entity_key(tag_id),
                      "name": "" if name is None else str(name)}
                 )
         elif isinstance(item, str) and item:
@@ -134,6 +134,11 @@ def id_text(value, what="id"):
     if not isinstance(value, str) or not value:
         raise ValueError("{} must be a non-empty string".format(what))
     return value
+
+
+def entity_key(value):
+    """An entity id as the store keys it: stringified, stripped, lowercased."""
+    return str(value or "").strip().lower()
 
 
 def stash_key(endpoint, scene_id):

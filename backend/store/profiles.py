@@ -80,6 +80,7 @@ def extras_of(data):
 
 def load(conn, endpoint, performer_id):
     """The stored basics, the extra profile and when it was fetched."""
+    performer_id = fields.entity_key(performer_id)
     row = conn.execute(
         "SELECT box_performer_id, name, image, gender, birth_date,"
         " aliases_json, country, profile_json, profile_at"
@@ -102,6 +103,7 @@ def load(conn, endpoint, performer_id):
 
 def save(conn, endpoint, performer_id, data, now=None):
     """Store one source answer: the basics and the extra fields."""
+    performer_id = fields.entity_key(performer_id)
     now = db.now_ms() if now is None else now
     data = data if isinstance(data, dict) else {}
     extra = extras_of(data)
@@ -157,6 +159,7 @@ def _studio_basics(row):
 
 def load_studio(conn, endpoint, studio_id):
     """The stored studio, with its profile merged in."""
+    studio_id = fields.entity_key(studio_id)
     row = conn.execute(
         "SELECT box_studio_id, name, image, profile_json, profile_at"
         " FROM box_studios WHERE endpoint=? AND box_studio_id=?",
@@ -201,6 +204,7 @@ def studio_extra(data):
 
 def save_studio(conn, endpoint, studio_id, data, now=None):
     """Store one source answer: the basics, the logo and the page fields."""
+    studio_id = fields.entity_key(studio_id)
     now = db.now_ms() if now is None else now
     extra = studio_extra(data if isinstance(data, dict) else {})
     images = data.get("images") or []
@@ -239,6 +243,7 @@ def _tag_basics(row):
 
 def load_tag(conn, endpoint, tag_id):
     """The stored tag, with its profile merged in."""
+    tag_id = fields.entity_key(tag_id)
     row = conn.execute(
         "SELECT box_tag_id, name, profile_json, profile_at"
         " FROM box_tags WHERE endpoint=? AND box_tag_id=?",
@@ -278,6 +283,7 @@ def tag_extra(data):
 
 def save_tag(conn, endpoint, tag_id, data, now=None):
     """Store one source answer: the name and the page fields."""
+    tag_id = fields.entity_key(tag_id)
     now = db.now_ms() if now is None else now
     data = data if isinstance(data, dict) else {}
     extra = tag_extra(data)

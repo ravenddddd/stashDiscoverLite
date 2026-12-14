@@ -45,7 +45,9 @@ def _link_table(kind):
 def _upsert_box_performer(conn, endpoint, performer, now):
     if not isinstance(performer, dict):
         return
-    performer_id = fields.id_text(performer.get("id"), "performer id")
+    performer_id = fields.entity_key(
+        fields.id_text(performer.get("id"), "performer id")
+    )
     name = fields.optional_text(performer.get("name"), 200)
     image = fields.optional_text(performer.get("image"), 500)
     gender = fields.optional_text(performer.get("gender"), 40)
@@ -150,7 +152,7 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
     scene_id = fields.id_text(scene.get("id"), "scene id")
     code = fields.optional_text(scene.get("code"), 40).strip()
     studio = scene.get("studio") if isinstance(scene.get("studio"), dict) else {}
-    studio_id = fields.optional_text(studio.get("id"), 100)
+    studio_id = fields.entity_key(fields.optional_text(studio.get("id"), 100))
     studio_name = fields.optional_text(studio.get("name"), 200)
     studio_image = fields.optional_text(studio.get("image"), 500)
     details = fields.optional_text(scene.get("details"), DETAIL_CLIP_CHARS)
@@ -277,7 +279,9 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
         if not isinstance(performer, dict):
             continue
         try:
-            performer_id = fields.id_text(performer.get("id"), "performer id")
+            performer_id = fields.entity_key(
+                fields.id_text(performer.get("id"), "performer id")
+            )
         except ValueError:
             continue
         if performer_id in performers_by_id:
@@ -305,7 +309,7 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
     wanted_tags = []
     seen_tags = set()
     for tag in tags:
-        tag_id = str(tag.get("id") or "").strip()
+        tag_id = tag["id"]
         if tag_id and tag_id not in seen_tags:
             seen_tags.add(tag_id)
             wanted_tags.append(tag_id)
@@ -345,9 +349,16 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
     return existed
 
 
-def _ids(values):
-    """Non-empty id strings, stripped, without duplicates, in order."""
-    cleaned = {str(item).strip() for item in values or []}
+def _ids(values, lower=False):
+    """Non-empty id strings, stripped, without duplicates, in order.
+
+    Entity ids are stored lowercased (`fields.entity_key`); scene ids keep
+    their case, so the caller says which form it passes with `lower`.
+    """
+    cleaned = {
+        fields.entity_key(item) if lower else str(item).strip()
+        for item in values or []
+    }
     cleaned.discard("")
     return sorted(cleaned)
 
@@ -361,7 +372,7 @@ def linked_scene_ids(conn, endpoint, kind, target_ids):
     pair = _link_table(kind)
     if pair is None:
         return set()
-    ids = _ids(target_ids)
+    ids = _ids(target_ids, lower=True)
     if not ids:
         return set()
     table, column = pair
@@ -389,7 +400,7 @@ def prune_links(conn, endpoint, kind, target_ids, stale_ids):
     pair = _link_table(kind)
     if pair is None:
         return 0
-    ids = _ids(target_ids)
+    ids = _ids(target_ids, lower=True)
     stale_ids = _ids(stale_ids)
     if not ids or not stale_ids:
         return 0

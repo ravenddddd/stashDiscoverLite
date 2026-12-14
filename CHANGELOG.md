@@ -72,6 +72,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `tag_count` criteria now treat zero as the missing value instead of testing
   a column that can never be null; the performer `birth_year` and `age`
   criteria report a missing birth date as null rather than zero.
+- Entity ids from a source (performers, tags, studios) are now stored
+  lowercased, matching the lowercase filter and count lookups; profile rows
+  and the tag ids inside `tags_json` follow the same key form.
 
 ### Changed
 

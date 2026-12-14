@@ -281,3 +281,27 @@ class TagProfileTest(ProfileOpMixin, unittest.TestCase):
         self.assertEqual(profile["description"], "About A")
         self.assertEqual(profile["aliases"], ["One"])
         self.assertEqual(profile["category"]["name"], "Fetish")
+
+
+class ProfileIdCaseTest(unittest.TestCase):
+    def test_ids_are_stored_lowercased(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        conn = db.connect(db.db_path(tmp.name))
+        self.addCleanup(conn.close)
+        schema.ensure_schema(conn)
+        profiles.save(conn, ENDPOINT, "P1", {"name": "A"})
+        profiles.save_studio(conn, ENDPOINT, "ST1", {"name": "S"})
+        profiles.save_tag(conn, ENDPOINT, "TG1", {"name": "T"})
+        self.assertEqual(
+            profiles.load(conn, ENDPOINT, "P1")["performer"]["id"], "p1"
+        )
+        self.assertEqual(
+            profiles.load(conn, ENDPOINT, "p1")["performer"]["id"], "p1"
+        )
+        self.assertEqual(
+            profiles.load_studio(conn, ENDPOINT, "ST1")["studio"]["id"], "st1"
+        )
+        self.assertEqual(
+            profiles.load_tag(conn, ENDPOINT, "TG1")["tag"]["id"], "tg1"
+        )

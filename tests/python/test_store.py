@@ -277,6 +277,80 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(result["upserted"], 2)
         self.assertEqual(write.call_count, 1)
 
+    def test_entity_ids_from_the_source_are_stored_lowercased(self):
+        self.upsert(
+            scene(
+                "s1",
+                studio={"id": "STUDIO-1", "name": "Studio One"},
+                tags=[{"id": "TAG-1", "name": "Tag"}],
+                performers=[{"id": "PERF-1", "name": "Performer"}],
+            )
+        )
+        conn = self.connect()
+        try:
+            self.assertEqual(
+                conn.execute(
+                    "SELECT studio_id FROM scenes WHERE box_scene_id='s1'"
+                ).fetchone()[0],
+                "studio-1",
+            )
+            self.assertEqual(
+                conn.execute(
+                    "SELECT box_performer_id FROM scene_performers"
+                    " WHERE box_scene_id='s1'"
+                ).fetchone()[0],
+                "perf-1",
+            )
+            self.assertEqual(
+                conn.execute(
+                    "SELECT box_tag_id FROM scene_tags"
+                    " WHERE box_scene_id='s1'"
+                ).fetchone()[0],
+                "tag-1",
+            )
+            self.assertEqual(
+                conn.execute(
+                    "SELECT box_performer_id FROM box_performers"
+                ).fetchone()[0],
+                "perf-1",
+            )
+            self.assertEqual(
+                conn.execute(
+                    "SELECT box_studio_id FROM box_studios"
+                ).fetchone()[0],
+                "studio-1",
+            )
+            tags_json = conn.execute(
+                "SELECT tags_json FROM scenes WHERE box_scene_id='s1'"
+            ).fetchone()[0]
+            self.assertIn("tag-1", tags_json)
+            self.assertNotIn("TAG-1", tags_json)
+            self.assertEqual(
+                catalog.linked_scene_ids(
+                    conn, ENDPOINT, "performer", ["PERF-1"]
+                ),
+                {"s1"},
+            )
+        finally:
+            conn.close()
+        result = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "criteria": {
+                    "studios": {
+                        "modifier": "INCLUDES",
+                        "value": ["STUDIO-1"],
+                    },
+                    "performers": {
+                        "modifier": "INCLUDES",
+                        "value": ["PERF-1"],
+                    },
+                },
+            },
+        )
+        self.assertEqual([card["id"] for card in result["scenes"]], ["s1"])
+
     def test_a_row_that_fails_mid_write_leaves_no_partial_row(self):
         from unittest import mock
 
