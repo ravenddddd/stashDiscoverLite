@@ -18,7 +18,7 @@ export interface ManualCheckBadge {
   text: string;
 }
 
-export function useManualCheck<T extends ConnectionResult>(options: {
+export function useManualCheck<T extends ConnectionResult, A = void>(options: {
   /** The provider id the automatic check is stored under; omit to skip. */
   id?: string;
   /** The fingerprint of the values on screen; an answer belongs to its own. */
@@ -26,7 +26,7 @@ export function useManualCheck<T extends ConnectionResult>(options: {
   /** The row's latest answer: the dialog opens on the state the row shows. */
   known?: T;
   /** Runs the provider's probe with the values on screen now. */
-  check(): Promise<T>;
+  check(arg?: A): Promise<T>;
   /** The provider's name, for the generic failure toast. */
   name?: string;
   /** The provider's own failure wording; `manual` is the click's force. */
@@ -38,7 +38,7 @@ export function useManualCheck<T extends ConnectionResult>(options: {
   failure: string;
   badge: ManualCheckBadge;
   checking: boolean;
-  run(manual?: boolean): Promise<void>;
+  run(manual?: boolean, arg?: A): Promise<void>;
 } {
   const latest = React.useRef(options);
   latest.current = options;
@@ -52,7 +52,7 @@ export function useManualCheck<T extends ConnectionResult>(options: {
 
   // Stable, so an automatic check can depend on it; the values it reads are
   // the ones on screen when the call is made.
-  const run = React.useCallback((manual = false): Promise<void> => {
+  const run = React.useCallback((manual = false, arg?: A): Promise<void> => {
     const current = latest.current;
     const key = current.fingerprint;
     const record = (result: T): void => {
@@ -70,7 +70,7 @@ export function useManualCheck<T extends ConnectionResult>(options: {
     };
     setChecking(true);
     return current
-      .check()
+      .check(arg)
       .then(record)
       .catch((error: unknown) => {
         record({

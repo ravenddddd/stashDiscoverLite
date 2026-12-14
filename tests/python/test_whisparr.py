@@ -6,6 +6,7 @@ both what it accepts (version, root folder, mapping) and what it passes back
 """
 
 import json
+import os
 import pathlib
 import sys
 import tempfile
@@ -18,7 +19,7 @@ if str(ROOT) not in sys.path:
 
 from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import whisparr as whisparr_ops  # noqa: E402
-from backend.services import importer  # noqa: E402
+from backend.services import importer, path_marker  # noqa: E402
 from backend.services.whisparr import client as whisparr_service  # noqa: E402
 from backend.store import db, downloads, fields, schema  # noqa: E402
 from backend.store.mirrors import owned as owned_store  # noqa: E402
@@ -41,10 +42,18 @@ def routes(extra=None):
     return base
 
 
-def respond(table):
+def respond(table, listing=None):
     def request(url, method="GET", data=None, headers=None, timeout=30):
-        path = url.split("/api/v3", 1)[1]
-        status, body = table.get(path, (404, ""))
+        path = url.split("/api/v3", 1)[1].split("?", 1)[0]
+        if path in table:
+            status, body = table[path]
+        elif path == "/filesystem" and listing is not None:
+            status, body = 200, [
+                {"name": name, "path": os.path.join("/data/whisparr", name)}
+                for name in listing()
+            ]
+        else:
+            status, body = 404, ""
         if isinstance(body, (dict, list)):
             body = json.dumps(body)
         return status, body, {}
@@ -139,6 +148,52 @@ class TransportTest(unittest.TestCase):
                 whisparr_service.status({"whisparrUrl": ENDPOINT})
         self.assertEqual(caught.exception.code, "whisparr.badResponse")
 
+    def test_filesystem_lists_names_from_both_response_shapes(self):
+        cases = [
+            [
+                {
+                    "name": "sdl-probe-x.txt",
+                    "path": "/data/whisparr/sdl-probe-x.txt",
+                }
+            ],
+            {
+                "directories": [
+                    {"name": "folder", "path": "/data/whisparr/folder"}
+                ],
+                "files": [
+                    {
+                        "name": "sdl-probe-x.txt",
+                        "path": "/data/whisparr/sdl-probe-x.txt",
+                    }
+                ],
+            },
+        ]
+        for payload in cases:
+            with mock.patch.object(
+                whisparr_service.net,
+                "request",
+                return_value=(200, json.dumps(payload), {}),
+            ) as request:
+                names = whisparr_service.filesystem_names(
+                    {"whisparrUrl": ENDPOINT, "whisparrApiKey": "k"},
+                    "/data/whisparr",
+                )
+            self.assertIn("sdl-probe-x.txt", names)
+            url = request.call_args[0][0]
+            self.assertIn("/api/v3/filesystem?", url)
+            self.assertIn("includeFiles=true", url)
+
+    def test_a_200_filesystem_body_that_is_not_json_is_a_bad_response(self):
+        with mock.patch.object(
+            whisparr_service.net, "request", return_value=(200, "<html>", {})
+        ):
+            with self.assertRaises(PluginError) as caught:
+                whisparr_service.filesystem_names(
+                    {"whisparrUrl": ENDPOINT, "whisparrApiKey": "k"},
+                    "/data/whisparr",
+                )
+        self.assertEqual(caught.exception.code, "whisparr.badResponse")
+
 
 class CheckTest(unittest.TestCase):
     def setUp(self):
@@ -147,7 +202,11 @@ class CheckTest(unittest.TestCase):
 
     def run_check(self, table=None, **overrides):
         with mock.patch.object(
-            whisparr_service.net, "request", side_effect=respond(table or routes())
+            whisparr_service.net,
+            "request",
+            side_effect=respond(
+                table or routes(), lambda: os.listdir(self.folder.name)
+            ),
         ), mock.patch.object(
             importer,
             "stash_paths",
@@ -156,6 +215,13 @@ class CheckTest(unittest.TestCase):
             importer, "system_info", return_value={"workingDir": "/"}
         ):
             return whisparr_ops.test(ctx_for(self.folder.name, **overrides))
+
+    def probe_markers(self):
+        return [
+            name
+            for name in os.listdir(self.folder.name)
+            if name.startswith(path_marker.PREFIX)
+        ]
 
     def test_a_complete_setup_passes_and_returns_the_options(self):
         result = self.run_check()
@@ -171,6 +237,8 @@ class CheckTest(unittest.TestCase):
         )
         self.assertEqual(result["tags"], [{"id": 3, "label": "stashdiscover"}])
         self.assertTrue(result["mappings"][0]["in_library"])
+        self.assertTrue(result["tested"])
+        self.assertEqual(self.probe_markers(), [])
 
     def test_a_v2_version_is_refused(self):
         result = self.run_check(
@@ -205,30 +273,135 @@ class CheckTest(unittest.TestCase):
         missing = self.run_check(
             roots=json.dumps([{"root": "", "stashPath": self.folder.name}])
         )
-        self.assertEqual(missing["detail"]["code"], "whisparr.noRootFolder")
+        self.assertEqual(
+            missing["detail"][0]["code"], "whisparr.mappingRootMissing"
+        )
         unknown = self.run_check(
             roots=json.dumps(
                 [{"root": "/elsewhere", "stashPath": self.folder.name}]
             )
         )
         self.assertEqual(
-            unknown["detail"]["code"], "whisparr.rootFolderUnknown"
+            unknown["detail"][0]["code"], "whisparr.rootFolderUnknown"
+        )
+        self.assertEqual(
+            unknown["detail"][0]["params"],
+            {"root": "/elsewhere", "path": self.folder.name},
         )
 
     def test_every_mapping_must_have_a_visible_stash_path(self):
         missing = self.run_check(roots=roots_for(self.folder.name, stashPath=""))
-        self.assertEqual(missing["detail"]["code"], "whisparr.mappingMissing")
+        self.assertEqual(missing["detail"][0]["code"], "whisparr.mappingMissing")
+        self.assertEqual(
+            missing["detail"][0]["params"], {"root": "/data/whisparr"}
+        )
         gone = self.run_check(
             roots=roots_for(self.folder.name + "/missing")
         )
         self.assertEqual(
-            gone["detail"]["code"], "whisparr.mappingMissingPath"
+            gone["detail"][0]["code"], "whisparr.mappingMissingPath"
+        )
+        self.assertEqual(
+            gone["detail"][0]["params"],
+            {"root": "/data/whisparr", "path": self.folder.name + "/missing"},
         )
         with mock.patch.object(importer, "library_path", return_value=""):
             outside = self.run_check()
         self.assertEqual(
-            outside["detail"]["code"], "whisparr.mappingNotLibrary"
+            outside["detail"][0]["code"], "whisparr.mappingNotLibrary"
         )
+        self.assertEqual(
+            outside["detail"][0]["params"],
+            {"root": "/data/whisparr", "path": self.folder.name},
+        )
+
+    def test_a_mapping_whisparr_cannot_see_is_refused(self):
+        result = self.run_check(routes({"/filesystem": (200, [])}))
+        self.assertEqual(result["state"], "fail")
+        self.assertEqual(
+            result["detail"][0]["code"], "whisparr.mappingNotVisible"
+        )
+        self.assertEqual(
+            result["detail"][0]["params"],
+            {"root": "/data/whisparr", "path": self.folder.name},
+        )
+        self.assertEqual(self.probe_markers(), [])
+
+    def test_a_mapping_stash_cannot_write_is_refused(self):
+        with mock.patch.object(
+            path_marker, "write", side_effect=OSError("permission denied")
+        ):
+            result = self.run_check()
+        self.assertEqual(result["state"], "fail")
+        self.assertEqual(result["detail"][0]["code"], "whisparr.mappingNoWrite")
+        self.assertEqual(
+            result["detail"][0]["params"],
+            {"root": "/data/whisparr", "path": self.folder.name},
+        )
+
+    def test_a_failed_filesystem_probe_reports_the_error_and_cleans_up(self):
+        result = self.run_check(routes({"/filesystem": (500, "boom")}))
+        self.assertEqual(result["state"], "fail")
+        self.assertEqual(
+            result["detail"][0]["code"], "whisparr.mappingProbeFailed"
+        )
+        self.assertEqual(
+            result["detail"][0]["params"],
+            {"root": "/data/whisparr", "path": self.folder.name},
+        )
+        self.assertEqual(result["hint"]["code"], "whisparr.httpError")
+        self.assertEqual(self.probe_markers(), [])
+
+    def test_skip_test_accepts_the_mapping_without_probing(self):
+        with mock.patch.object(path_marker, "write") as write, mock.patch.object(
+            whisparr_service, "filesystem_names"
+        ) as names:
+            result = self.run_check(skip_test="true")
+        write.assert_not_called()
+        names.assert_not_called()
+        self.assertEqual(result["state"], "ok")
+        self.assertFalse(result["tested"])
+
+    def test_every_bad_mapping_is_named(self):
+        roots = json.dumps(
+            [
+                {
+                    "root": "/data/whisparr",
+                    "stashPath": self.folder.name + "/missing",
+                },
+                {"root": "/data/other", "stashPath": self.folder.name},
+            ]
+        )
+        result = self.run_check(
+            routes(
+                {
+                    "/rootfolder": (
+                        200,
+                        [
+                            {"path": "/data/whisparr", "freeSpace": 1},
+                            {"path": "/data/other", "freeSpace": 1},
+                        ],
+                    ),
+                    "/filesystem": (200, []),
+                }
+            ),
+            roots=roots,
+        )
+        self.assertEqual(result["state"], "fail")
+        self.assertIsInstance(result["detail"], list)
+        self.assertEqual(
+            [item["code"] for item in result["detail"]],
+            ["whisparr.mappingMissingPath", "whisparr.mappingNotVisible"],
+        )
+        self.assertEqual(
+            result["detail"][0]["params"],
+            {"root": "/data/whisparr", "path": self.folder.name + "/missing"},
+        )
+        self.assertEqual(
+            result["detail"][1]["params"],
+            {"root": "/data/other", "path": self.folder.name},
+        )
+        self.assertEqual(self.probe_markers(), [])
 
     def test_no_mapping_at_all_is_refused_before_any_path_check(self):
         result = self.run_check(roots="[]")

@@ -35,6 +35,7 @@ import { PathPicker } from "../sources/path-picker";
 import { resultText } from "../import/import-path";
 import { Tip } from "@/ui/tip";
 import { Select, Switch } from "../sections/controls";
+import { PathTestDialog } from "./path-test-dialog";
 
 interface GroupRow {
   id: string;
@@ -691,56 +692,25 @@ export function DownloadPoliciesDialog(props: {
         />
       ) : null}
       {asking ? (
-        <Modal
-          show
-          onHide={() => setAsking(false)}
-          centered
-          className="sdl-download-policies sdl-path-test"
-        >
-          <ModalHeader
-            closeButton
-            closeLabel={t("native.actions.close")}
-            onHide={() => setAsking(false)}
-          >
-            <ModalTitle>
-              {t("sdl.settings.providers.downloader.policies.path.testTitle")}
-            </ModalTitle>
-          </ModalHeader>
-          <ModalBody>
-            <p>
-              {t("sdl.settings.providers.downloader.policies.path.testNote", {
-                name: providerName,
-              })}
-            </p>
-          </ModalBody>
-          <ModalFooter>
-            <Button variant="secondary" onClick={() => setAsking(false)}>
-              {t("native.actions.cancel")}
-            </Button>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setAsking(false);
-                runProbe(mappingFrom, current?.pathTo ?? "", true);
-              }}
-            >
-              {t("sdl.settings.providers.downloader.policies.path.testSkip")}
-            </Button>
-            {/* A provider with no directory listing has nothing to read the
-                marker back with, so the unverified pair is the only way out. */}
-            {spec?.caps.listDirectory ? (
-              <Button
-                variant="primary"
-                onClick={() => {
+        <PathTestDialog
+          className="sdl-download-policies"
+          note={t("sdl.settings.providers.path.testNote", {
+            name: providerName,
+          })}
+          onClose={() => setAsking(false)}
+          onSkip={() => {
+            setAsking(false);
+            runProbe(mappingFrom, current?.pathTo ?? "", true);
+          }}
+          onTest={
+            spec?.caps.listDirectory
+              ? () => {
                   setAsking(false);
                   runProbe();
-                }}
-              >
-                {t("sdl.settings.general.connectionTest")}
-              </Button>
-            ) : null}
-          </ModalFooter>
-        </Modal>
+                }
+              : undefined
+          }
+        />
       ) : null}
     </>
   );

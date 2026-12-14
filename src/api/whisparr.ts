@@ -36,6 +36,8 @@ export interface WhisparrCheck extends ConnectionCheck {
   root_folders?: WhisparrRootFolder[];
   tags?: WhisparrTag[];
   mappings?: WhisparrMapping[];
+  /** False when the check was accepted without the marker probe. */
+  tested?: boolean;
 }
 
 export function whisparrCheck(input: {
@@ -43,6 +45,7 @@ export function whisparrCheck(input: {
   apiKey: string;
   qualityProfileId: string;
   roots: Array<{ root: string; stashPath: string }>;
+  skipTest?: boolean;
 }): Promise<WhisparrCheck> {
   return runPluginOp<WhisparrCheck>({
     mode: "test_whisparr",
@@ -50,6 +53,7 @@ export function whisparrCheck(input: {
     api_key: input.apiKey,
     quality_profile_id: input.qualityProfileId,
     roots: JSON.stringify(input.roots),
+    ...(input.skipTest ? { skip_test: true } : {}),
   });
 }
 

@@ -9,7 +9,7 @@
  * Whisparr until an import runs.
  */
 import Sortable from "sortablejs";
-import { whisparrCheck } from "@/api/whisparr";
+import { whisparrCheck, type WhisparrCheck } from "@/api/whisparr";
 import {
   whisparrCheckTip,
   whisparrMovieTagIds,
@@ -37,6 +37,7 @@ import { Tip } from "@/ui/tip";
 import { PathPicker } from "../sources/path-picker";
 import { useManualCheck } from "../sources/use-manual-check";
 import { Select } from "../sections/controls";
+import { PathTestDialog } from "./path-test-dialog";
 import { toastWhisparrFailure } from "./whisparr-toast";
 
 /** A draft row needs a stable key for React while Sortable moves the nodes. */
@@ -94,6 +95,7 @@ export function WhisparrDialog(props: {
   const { groups, groupOptions, tagOptions } = useImportOptions();
   const [picking, setPicking] = React.useState<number | null>(null);
   const [menuHost, setMenuHost] = React.useState<HTMLDivElement | null>(null);
+  const [asking, setAsking] = React.useState(false);
   const hostRef = React.useRef<HTMLDivElement | null>(null);
   const rootsRef = React.useRef(roots);
   rootsRef.current = roots;
@@ -114,14 +116,15 @@ export function WhisparrDialog(props: {
     badge,
     checking: testing,
     run,
-  } = useManualCheck({
+  } = useManualCheck<WhisparrCheck, boolean>({
     fingerprint,
-    check: () =>
+    check: (skipTest = false) =>
       whisparrCheck({
         url: url.trim(),
         apiKey: apiKey.trim(),
         qualityProfileId: profileId,
         roots: plainRoots,
+        skipTest,
       }),
     onFailure: (result, key, manual) =>
       toastWhisparrFailure(result, key, manual),
@@ -415,7 +418,7 @@ export function WhisparrDialog(props: {
             <Button
               variant="secondary"
               disabled={testing}
-              onClick={() => void run(true)}
+              onClick={() => setAsking(true)}
             >
               {testing ? (
                 <Spinner animation="border" size="sm" />
@@ -466,6 +469,23 @@ export function WhisparrDialog(props: {
             setPicking(null);
           }}
           onClose={() => setPicking(null)}
+        />
+      ) : null}
+      {asking ? (
+        <PathTestDialog
+          className="sdl-whisparr-dialog"
+          note={t("sdl.settings.providers.path.testNote", {
+            name: t("sdl.settings.providers.whisparr"),
+          })}
+          onClose={() => setAsking(false)}
+          onSkip={() => {
+            setAsking(false);
+            void run(true, true);
+          }}
+          onTest={() => {
+            setAsking(false);
+            void run(true, false);
+          }}
         />
       ) : null}
     </>

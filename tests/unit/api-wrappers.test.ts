@@ -260,6 +260,17 @@ describe("Whisparr wrappers", () => {
     });
   });
 
+  it("sends skip_test only when skipping the marker probe", async () => {
+    await whisparrCheck({
+      url: "http://w:6969",
+      apiKey: "k",
+      qualityProfileId: "4",
+      roots: [{ root: "/media", stashPath: "/media" }],
+      skipTest: true,
+    });
+    expect(opCall()).toMatchObject({ mode: "test_whisparr", skip_test: true });
+  });
+
   it("adds the push overrides only when given", async () => {
     await whisparrPush({ endpoint: "e", sceneId: "s1", title: "T", code: "C" });
     expect(opCall(0)).toEqual({

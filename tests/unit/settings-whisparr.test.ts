@@ -94,7 +94,7 @@ function mount(): HTMLElement {
   return render(React.createElement(WhisparrSettings)).container;
 }
 
-function button(container: HTMLElement, text: string): HTMLButtonElement {
+function button(container: ParentNode, text: string): HTMLButtonElement {
   const found = [...container.querySelectorAll("button")].find(
     (candidate) => candidate.textContent === text
   );
@@ -102,6 +102,14 @@ function button(container: HTMLElement, text: string): HTMLButtonElement {
     throw new Error(`missing button: ${text}`);
   }
   return found as HTMLButtonElement;
+}
+
+function dialogTitled(container: HTMLElement, title: string): Element | null {
+  return (
+    [...container.querySelectorAll(".modal.show")].find(
+      (node) => node.querySelector(".modal-title")?.textContent === title
+    ) ?? null
+  );
 }
 
 describe("the Whisparr status tooltip", () => {
@@ -119,6 +127,24 @@ describe("the Whisparr status tooltip", () => {
         false
       )
     ).toContain("Reason: HTTP 401: API key rejected");
+    const multiple = whisparrCheckTip(
+      {
+        state: "fail",
+        detail: [
+          {
+            code: "whisparr.mappingMissingPath",
+            params: { root: "/data/first", path: "/stash/first" },
+          },
+          {
+            code: "whisparr.mappingNotVisible",
+            params: { root: "/data/second", path: "/stash/second" },
+          },
+        ],
+      } as never,
+      false
+    );
+    expect(multiple).toContain("/data/first");
+    expect(multiple).toContain("/stash/second");
   });
 });
 
@@ -169,6 +195,9 @@ describe("the Whisparr card", () => {
     await waitFor(() => expect(container.textContent).toContain("Not tested"));
     expect(button(container, "Save").disabled).toBe(true);
     fireEvent.click(button(container, "Connection test"));
+    const ask = dialogTitled(container, "Test the path mapping");
+    expect(ask).not.toBeNull();
+    fireEvent.click(button(ask as Element, "Connection test"));
     await waitFor(() => expect(button(container, "Save").disabled).toBe(false));
   });
 
@@ -187,6 +216,8 @@ describe("the Whisparr card", () => {
         })
     );
     fireEvent.click(button(container, "Connection test"));
+    const ask = dialogTitled(container, "Test the path mapping") as Element;
+    fireEvent.click(button(ask, "Connection test"));
     // The reader edits the endpoint while the test is running.
     fireEvent.change(container.querySelector("#sdl-wr-url") as Element, {
       target: { value: "http://other.test:6969" },
@@ -211,6 +242,8 @@ describe("the Whisparr card", () => {
     fireEvent.click(button(container, "Settings…"));
     await waitFor(() => expect(check).toHaveBeenCalled());
     fireEvent.click(button(container, "Connection test"));
+    const ask = dialogTitled(container, "Test the path mapping") as Element;
+    fireEvent.click(button(ask, "Connection test"));
     await waitFor(() => expect(toast).toHaveBeenCalled());
     const calls = toast.mock.calls;
     const [message, options] = calls[calls.length - 1] ?? [];
@@ -245,6 +278,45 @@ describe("the Whisparr card", () => {
       expect(store.writes.some((patch) => patch.whisparrEnabled === true)).toBe(
         true
       )
+    );
+  });
+
+  it("explains the probe first and can connect without it", async () => {
+    store.settings = { ...CONFIGURED };
+    check.mockResolvedValue(OK);
+    const container = mount();
+    fireEvent.click(button(container, "Settings…"));
+    await waitFor(() => expect(button(container, "Save").disabled).toBe(false));
+    check.mockClear();
+
+    fireEvent.click(button(container, "Connection test"));
+    const ask = dialogTitled(container, "Test the path mapping") as Element;
+    expect(ask).not.toBeNull();
+    expect(ask.textContent).toContain("writes a temporary file");
+    expect(check).not.toHaveBeenCalled();
+
+    fireEvent.click(button(ask, "Connect without the test"));
+    await waitFor(() => expect(check).toHaveBeenCalled());
+    expect(check).toHaveBeenCalledWith(
+      expect.objectContaining({ skipTest: true })
+    );
+    await waitFor(() => expect(button(container, "Save").disabled).toBe(false));
+  });
+
+  it("runs the probe only after confirming it", async () => {
+    store.settings = { ...CONFIGURED };
+    check.mockResolvedValue(OK);
+    const container = mount();
+    fireEvent.click(button(container, "Settings…"));
+    await waitFor(() => expect(button(container, "Save").disabled).toBe(false));
+    check.mockClear();
+
+    fireEvent.click(button(container, "Connection test"));
+    const ask = dialogTitled(container, "Test the path mapping") as Element;
+    fireEvent.click(button(ask, "Connection test"));
+    await waitFor(() => expect(check).toHaveBeenCalled());
+    expect(check).toHaveBeenCalledWith(
+      expect.objectContaining({ skipTest: false })
     );
   });
 });

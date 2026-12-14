@@ -22,7 +22,7 @@ from a table here, and when a documented handler differs from the registry.
 | `task` | `backend.ops.tasks.run` | Run one Stash task from the Tasks table. |
 | `test_downloader` | `backend.ops.diagnostics.downloader_check` | Try one downloader configuration; the payload may name a provider, else the saved one. |
 | `test_indexer` | `backend.ops.diagnostics.indexer_check` | Try one indexer configuration; the payload may name a provider, else the saved one. |
-| `test_whisparr` | `backend.ops.whisparr.test` | Try the configured Whisparr: reachability, path mapping and root folders. |
+| `test_whisparr` | `backend.ops.whisparr.test` | Try the configured Whisparr: reachability, root folders, path mapping and (unless `skip_test`) a marker probe that each mapping names the same folder on both sides; every failing mapping is reported. |
 | `whisparr_action` | `backend.ops.whisparr.action` | Cancel, retry or remove one Whisparr row. |
 
 ## Store operations
