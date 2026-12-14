@@ -66,7 +66,10 @@ Inside it, the chain is the same for every call:
   through its catalogs, so the plugin process carries no human text.
 - Store-backed ops go through `store.run`, which opens the database, ensures
   the schema and prepares the services the op's `needs` name (the Stash client,
-  the scraper rules).
+  the scraper rules). The check is additive: missing tables and indexes are
+  created in an existing file without dropping a row, so growing the DDL keeps
+  `SCHEMA_VERSION`; a change that reshapes an existing table needs an explicit
+  upgrade path in its release.
 
 A task is the same process with a different driver: Stash starts it from the
 JobManager (`runPluginTask`), `mode: "task"` dispatches through `TASKS`, and

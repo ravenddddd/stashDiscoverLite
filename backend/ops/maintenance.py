@@ -73,7 +73,7 @@ def stats(conn, payload, _plugin_dir=None):
         "healthy": check == ["ok"],
         "schema_version": version,
         "schema_expected": schema.SCHEMA_VERSION,
-        "schema_ok": version == schema.SCHEMA_VERSION,
+        "schema_ok": version == schema.SCHEMA_VERSION and schema.complete(conn),
         "disk_free_bytes": disk_free,
     }
 

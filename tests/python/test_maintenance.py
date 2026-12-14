@@ -91,6 +91,15 @@ class MaintenanceTest(unittest.TestCase):
         self.assertEqual(result["schema_version"], schema.SCHEMA_VERSION - 1)
         self.assertFalse(result["schema_ok"])
 
+    def test_stats_reports_a_missing_table_as_incomplete(self):
+        # The version is current; the table is not. The tile follows the file,
+        # not the constant.
+        self.conn.execute("DROP TABLE trend")
+        self.conn.commit()
+        result = self.state()
+        self.assertEqual(result["schema_version"], schema.SCHEMA_VERSION)
+        self.assertFalse(result["schema_ok"])
+
     def test_a_catalog_clear_is_one_source_and_keeps_the_decisions(self):
         self.scene(A, "s1")
         self.scene(B, "s2")

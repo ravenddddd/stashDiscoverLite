@@ -15,6 +15,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   instead of shrinking.
 - A never-profiled performer's backfill clock stopped moving; `updated_at`
   now advances for the rows backfill still has to warm.
+- A database that was merely missing a table no longer lost the reader's
+  decisions and the download ledger to a rebuild: the missing tables and
+  indexes are created in the existing file. A file this version cannot
+  complete is refused, not wiped.
 
 ### Changed
 

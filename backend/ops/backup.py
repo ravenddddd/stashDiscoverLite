@@ -93,7 +93,10 @@ def _probe(path, integrity=False):
             }
             if found != set(REQUIRED_TABLES):
                 return version, "not-our-db"
-            if version >= schema.SCHEMA_VERSION and not schema.complete(conn):
+            # A missing index is remade on restore; a missing table would
+            # come back empty, so only the tables decide importability.
+            current = version >= schema.SCHEMA_VERSION
+            if current and not schema.tables_complete(conn):
                 return version, "not-our-db"
             if integrity:
                 row = conn.execute("PRAGMA integrity_check").fetchone()

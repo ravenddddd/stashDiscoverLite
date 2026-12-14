@@ -805,6 +805,7 @@
   "server.common.missingConfig": "{product} URL or credentials are missing",
   "server.common.reachable": "{host} reachable",
   "server.common.ready": "{product} {version} ({host})",
+  "server.common.schemaIncomplete": "The plugin database is incomplete (v{version}; this build expects v{supported}) and cannot be repaired without losing data. Back it up, then clear or replace it",
   "server.common.schemaTooNew": "The plugin database is from a newer plugin (v{version}); this build supports up to v{supported}. Update the plugin",
   "server.common.titled": "{title} ({host})",
   "server.common.unreachable": "Cannot reach {host}",
