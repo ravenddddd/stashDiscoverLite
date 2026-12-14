@@ -58,6 +58,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   SQLite's bound-parameter limit: a list over 400 ids travels as one JSON
   parameter through `json_each`, and a shuffled read of a whole catalog
   fetches its rows in batches instead of one oversized `VALUES` list.
+- A source request's pacing write now waits on the connection's normal busy
+  timeout instead of failing after two seconds, and a locked database comes
+  back as a `busy` source error. An answer that is already in hand is
+  returned even when its row cannot be deleted; the row is pruned later.
 
 ### Changed
 

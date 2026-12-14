@@ -6,6 +6,7 @@ and wait; a process already running as a task calls the source directly.
 """
 
 import pathlib
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -102,6 +103,59 @@ class SourceRoutingTest(unittest.TestCase):
         reserve.assert_called_once()
         self.assertEqual(reserve.call_args.args[1], "https://stashdb.org")
         self.assertEqual(reserve.call_args.args[2], 60)
+
+    def test_a_routed_request_keeps_the_connection_busy_timeout(self):
+        stash = FakeStash(self.conn, answer={})
+        source_routing.configure(stash, self.dir, in_task=False)
+        seen = []
+
+        def reserve(conn, endpoint, per_minute):
+            seen.append(
+                conn.execute("PRAGMA busy_timeout").fetchone()[0]
+            )
+            return 0
+
+        with mock.patch.object(
+            source_routing.pacer, "reserve", side_effect=reserve
+        ):
+            box_service.query({"endpoint": ENDPOINT}, "query{x}")
+        expected = self.conn.execute("PRAGMA busy_timeout").fetchone()[0]
+        self.assertEqual(seen, [expected])
+
+    def test_a_locked_store_is_a_busy_box_error(self):
+        locked = sqlite3.OperationalError("database is locked")
+        for target, name in (
+            (source_routing.pacer, "reserve"),
+            (source_routing.task_results, "get"),
+        ):
+            with self.subTest(name=name):
+                stash = FakeStash(self.conn, answer={})
+                source_routing.configure(stash, self.dir, in_task=False)
+                with mock.patch.object(target, name, side_effect=locked):
+                    with self.assertRaises(box_service.BoxError) as caught:
+                        box_service.query({"endpoint": ENDPOINT}, "query{x}")
+                self.assertEqual(caught.exception.kind, "busy")
+                self.assertIn("database is locked", caught.exception.message)
+
+    def test_a_non_lock_failure_is_not_a_busy_box_error(self):
+        stash = FakeStash(self.conn, answer={})
+        source_routing.configure(stash, self.dir, in_task=False)
+        broken = sqlite3.OperationalError("disk I/O error")
+        with mock.patch.object(
+            source_routing.pacer, "reserve", side_effect=broken
+        ):
+            with self.assertRaises(sqlite3.OperationalError):
+                box_service.query({"endpoint": ENDPOINT}, "query{x}")
+
+    def test_an_undeleted_answer_still_returns(self):
+        stash = FakeStash(self.conn, answer={"ok": True})
+        source_routing.configure(stash, self.dir, in_task=False)
+        locked = sqlite3.OperationalError("database is locked")
+        with mock.patch.object(
+            source_routing.task_results, "delete", side_effect=locked
+        ):
+            data = box_service.query({"endpoint": ENDPOINT}, "query{x}")
+        self.assertEqual(data, {"ok": True})
 
     def test_a_direct_request_keeps_the_url_case(self):
         response = mock.MagicMock()
