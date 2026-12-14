@@ -7,7 +7,7 @@ reads, and attach the performers, the ranking and the cached image paths.
 import json
 import os
 
-from .. import fields
+from .. import fields, trend
 from ..cache.pool import present_paths
 from .constants import BATCH, MAX_URLS
 
@@ -179,19 +179,15 @@ def _attach_trend(conn, scenes):
 
     One read per endpoint for the page (the ranking table is small and keyed
     by `(endpoint, scene id)`); a scene outside the ranking gets neither
-    field. The total is the stored ranking's row count — the list keeps what
-    its row setting says — not the filtered list's length.
+    field. The total is the stored ranking's size with a scene row
+    (`trend.count`) — the list keeps what its row setting says — not the
+    filtered list's length.
     """
     by_endpoint = {}
     for scene in scenes:
         by_endpoint.setdefault(scene["endpoint"], []).append(scene)
     for endpoint, group in by_endpoint.items():
-        total = int(
-            conn.execute(
-                "SELECT COUNT(*) FROM trend WHERE endpoint = ?", (endpoint,)
-            ).fetchone()[0]
-            or 0
-        )
+        total = trend.count(conn, endpoint)
         ids = [scene["id"] for scene in group]
         ranks = {}
         for start in range(0, len(ids), BATCH):

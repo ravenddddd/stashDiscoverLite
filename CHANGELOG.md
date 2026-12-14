@@ -65,6 +65,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A Scan now prunes only links that existed before its walk started, so a
   link another process adds while the pages are being read is kept for the
   next scan, and the prune no longer commits the caller's transaction.
+- A ranking row whose scene is missing (for example a row the page upsert
+  rejected) no longer counts toward a trend page or its totals; the stored
+  ranking serves only rows that have a card to render.
 
 ### Changed
 

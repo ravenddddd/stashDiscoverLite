@@ -663,6 +663,41 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(by_date_asc, ["s3", "s1", "s2"])
         self.assertEqual(shuffled, shuffled_again)
 
+    def test_a_ranking_row_without_a_scene_is_not_served(self):
+        from backend.store import trend
+
+        self.upsert(scene("s1"))
+        conn = self.connect()
+        try:
+            trend.replace(conn, ENDPOINT, [("s1", 1), ("ghost", 2)])
+            self.assertEqual(trend.count(conn, ENDPOINT), 1)
+            normal = {
+                "scene_state": {
+                    "value": ["normal"],
+                    "modifier": "INCLUDES",
+                }
+            }
+            for criteria in (None, normal):
+                self.assertEqual(
+                    trend.filtered_count(conn, ENDPOINT, criteria=criteria),
+                    1,
+                )
+                self.assertEqual(
+                    [
+                        row[0]
+                        for row in trend.page(
+                            conn, ENDPOINT, 10, 0, criteria=criteria
+                        )
+                    ],
+                    ["s1"],
+                )
+            card = catalog.cards_for(conn, [(ENDPOINT, "s1")])[
+                (ENDPOINT, "s1")
+            ]
+            self.assertEqual(card["trend_total"], 1)
+        finally:
+            conn.close()
+
     def test_the_date_sort_keeps_empty_dates_last(self):
         from backend.store import trend
 
