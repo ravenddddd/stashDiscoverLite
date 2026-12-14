@@ -42,6 +42,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   calls are refused, a catalog or full clear stops the resident workers,
   and a running crawl blocks the operation. The hidden `debug.reset` op is
   gone; `db.clear all` covers it.
+- A catalog read no longer takes the database write lock to drop a missing
+  image: it hides the path and leaves the row to the next sync, and checks
+  the cache with one directory scan on a page (a few stats for a single
+  card) instead of a stat per image.
 
 ### Changed
 

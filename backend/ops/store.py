@@ -61,7 +61,7 @@ def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
 
     # A quick read is the page's first paint: it answers from the rows the
     # store already holds and skips the mirrors the normal read refreshes,
-    # so one SELECT is all the reader waits for.
+    # so one SELECT plus the cache liveness check is all the reader waits for.
     quick = payload.get("quick") is True
     owned_state = None
     if not quick and (

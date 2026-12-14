@@ -345,7 +345,7 @@ def scenes(conn, payload, plugin_dir=None):
         "scenes": states(
             conn,
             projection._verify_images(
-                conn, plugin_dir, projection._list_rows(conn, rows)
+                plugin_dir, projection._list_rows(conn, rows)
             ),
         ),
     }
@@ -366,7 +366,7 @@ def scene(conn, payload, plugin_dir=None):
     if not row:
         return {"scene": None}
     detail = projection._verify_images(
-        conn, plugin_dir, projection._scene_rows(conn, [row])
+        plugin_dir, projection._scene_rows(conn, [row])
     )[0]
     states(conn, [detail])
     return {"scene": detail}
@@ -382,7 +382,7 @@ def card(conn, endpoint, scene_id, plugin_dir=None):
     ).fetchone()
     return (
         projection._verify_images(
-            conn, plugin_dir, projection._list_rows(conn, [row])
+            plugin_dir, projection._list_rows(conn, [row])
         )[0]
         if row
         else None
@@ -402,7 +402,7 @@ def cards_for(conn, pairs, plugin_dir=None):
             found[(row["endpoint"], row["box_scene_id"])] = row
     rows = [found[pair] for pair in pairs if pair in found]
     cards = projection._verify_images(
-        conn, plugin_dir, projection._list_rows(conn, rows)
+        plugin_dir, projection._list_rows(conn, rows)
     )
     return {
         (row["endpoint"], row["box_scene_id"]): card
@@ -521,4 +521,4 @@ def cached_performers(conn, payload, plugin_dir=None):
         }
         for row in rows
     ]
-    return projection.verify_performer_images(conn, plugin_dir, performers)
+    return projection.verify_performer_images(plugin_dir, performers)

@@ -92,7 +92,6 @@ class LayeringTest(unittest.TestCase):
                 "backend/store/cache/images.py",
                 "backend/store/cache/shot_cache.py",
                 "backend/store/cache/trailers.py",
-                "backend/store/catalog/projection.py",
                 "backend/store/catalog/write.py",
                 "backend/store/shots.py",
             ],

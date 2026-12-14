@@ -13,7 +13,6 @@ from backend.services import scrapers
 from backend.store import db, schema
 from backend.store.cache import images as image_store
 from backend.store.cache import pool, shot_cache, trailers
-from backend.store.catalog import projection
 
 
 class MediaCacheTest(unittest.TestCase):
@@ -156,6 +155,22 @@ class MediaCacheTest(unittest.TestCase):
                 pool.asset_path(self.dir, "C:\\Windows\\win.ini"), ""
             )
 
+    def test_present_paths_checks_the_cache_folder(self):
+        root = os.path.join(self.dir, "assets")
+        for index in range(70):
+            self.write("cache/{}.jpg".format(index))
+        rel_paths = ["cache/{}.jpg".format(index) for index in range(70)]
+        # A single path takes the stat branch.
+        self.assertEqual(
+            pool.present_paths(root, ["cache/1.jpg", "cache/missing.jpg"]),
+            {"cache/1.jpg"},
+        )
+        # A page-sized batch takes the directory scan.
+        self.assertEqual(
+            pool.present_paths(root, rel_paths + ["cache/missing.jpg"]),
+            set(rel_paths),
+        )
+
     def test_the_clear_does_not_unlink_outside_the_cache(self):
         # A restored ledger can carry any string in `rel_path`; cleanup must
         # never follow it out of `assets/`.
@@ -183,13 +198,14 @@ class MediaCacheTest(unittest.TestCase):
     def test_a_read_drops_a_path_outside_the_cache(self):
         self.escaping_row()
         root = image_service.asset_root(self.dir)
-        live = projection._live_local(self.conn, root, ["../outside.txt"])
+        live = pool.present_paths(root, ["../outside.txt"])
         self.assertEqual(live, set())
+        # A read hides the row, it does not delete it; reconcile owns that.
         self.assertEqual(
             self.conn.execute(
                 "SELECT COUNT(*) FROM image_files"
             ).fetchone()[0],
-            0,
+            1,
         )
 
     def test_an_item_is_resolved_from_the_store(self):

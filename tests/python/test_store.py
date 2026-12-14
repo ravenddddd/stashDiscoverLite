@@ -175,6 +175,29 @@ class StoreTest(unittest.TestCase):
             self.dir, owned_store.refresh_owned, {key: "" for key in keys}
         )
 
+    def dead_studio_image(self):
+        """A stored studio logo whose cached file is not there."""
+        self.upsert(
+            scene(
+                "s1",
+                studio={
+                    "id": "studio-1",
+                    "name": "Studio One",
+                    "image": "https://box.test/studio.png",
+                },
+            )
+        )
+        conn = self.connect()
+        try:
+            conn.execute(
+                "INSERT INTO image_files(source_url, rel_path, status)"
+                " VALUES(?, ?, 'ok')",
+                ("https://box.test/studio.png", "cache/studio.png"),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
     def test_a_fresh_database_is_at_the_current_version(self):
         self.run_op("decisions.list")
         conn = self.connect()
@@ -910,41 +933,48 @@ class StoreTest(unittest.TestCase):
         card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
         self.assertEqual(card["studio"]["image_local"], "cache/studio.png")
 
-    def test_a_ledger_row_whose_file_is_gone_is_dropped_on_read(self):
+    def test_a_ledger_row_whose_file_is_gone_is_hidden_on_read(self):
         # A cleared cache directory leaves rows that promise a file. The read
-        # that would have handed the path over drops the row instead, so the
-        # card falls back to the source URL and the prefetch asks again.
-        self.upsert(
-            scene(
-                "s1",
-                studio={
-                    "id": "studio-1",
-                    "name": "Studio One",
-                    "image": "https://box.test/studio.png",
-                },
-            )
-        )
-        conn = self.connect()
-        try:
-            conn.execute(
-                "INSERT INTO image_files(source_url, rel_path, status)"
-                " VALUES(?, ?, 'ok')",
-                ("https://box.test/studio.png", "cache/studio.png"),
-            )
-            conn.commit()
-        finally:
-            conn.close()
+        # that would have handed the path over hides it instead, so the card
+        # falls back to the source URL and the prefetch asks again.
+        self.dead_studio_image()
         card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
         self.assertEqual(card["studio"]["image_local"], "")
         conn = self.connect()
         try:
+            # A read must not write: the dead row waits for reconcile.
             left = conn.execute(
                 "SELECT COUNT(*) FROM image_files WHERE rel_path=?",
                 ("cache/studio.png",),
             ).fetchone()[0]
         finally:
             conn.close()
-        self.assertEqual(left, 0)
+        self.assertEqual(left, 1)
+
+    def test_a_read_does_not_take_the_write_lock(self):
+        # A dead ledger row used to make the read DELETE and commit. Hold the
+        # write lock and expect the card to answer anyway.
+        self.dead_studio_image()
+        conn = self.connect()
+        try:
+            result = []
+
+            def read():
+                result.append(
+                    self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
+                )
+
+            conn.execute("BEGIN IMMEDIATE")
+            thread = threading.Thread(target=read)
+            thread.start()
+            thread.join(5)
+            blocked = thread.is_alive()
+        finally:
+            conn.rollback()
+            conn.close()
+        thread.join(5)
+        self.assertFalse(blocked, "the read waited on the database write lock")
+        self.assertEqual(result[0]["count"], 1)
 
     def test_the_missing_sweep_includes_studio_logos(self):
         from backend.store.cache import images as image_store

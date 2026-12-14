@@ -8,13 +8,12 @@ the budget, the failure backoff and the reconcile sweep work from.
 """
 
 import json
-import os
 
 from ...core import values
 from ...services import images as image_service
 from ...services import scrapers
 from .. import db, fields
-from .pool import Pool, asset_path_in
+from .pool import IMAGE_DIR, Pool, present_paths
 
 IMAGE_BATCH = 6
 # The cap is a plugin setting (`imageCacheMb`); this is the default when the
@@ -167,7 +166,7 @@ def localize(conn, payload, plugin_dir, urls, limit):
         plugin_dir,
         urls,
         POOL.budget(payload),
-        "cache/",
+        IMAGE_DIR,
         lambda url, headers: image_service.image_fetch(url, headers),
         lambda url: scrapers.image_headers(plugin_dir or "", url),
         limit,
@@ -204,27 +203,28 @@ def ensure(conn, payload, plugin_dir):
 def reconcile(conn, _payload=None, plugin_dir=None):
     """Drop ledger rows whose file is gone and files nothing references.
 
-    The stat scan runs without a write transaction: a `DELETE` on the first
-    dead row would otherwise open one and hold the database's write lock
-    through every remaining `exists()`. The dead rows are collected and
-    removed in one batch, committed before the sweep, which is filesystem
-    work and needs no lock. Every Sync starts with this call.
+    The liveness check is the same one a read uses (`present_paths`), so a
+    large cache is one directory scan rather than one stat per row. The dead
+    rows are collected and removed in one batch, committed before the sweep,
+    which is filesystem work and needs no lock. Every Sync starts with this.
     """
     root = image_service.asset_root(plugin_dir)
-    dead = []
-    for url, rel_path in conn.execute(
+    rows = conn.execute(
         "SELECT source_url, rel_path FROM image_files WHERE status='ok'"
-    ).fetchall():
-        path = asset_path_in(root, rel_path)
-        if not path or not os.path.exists(path):
-            dead.append(url)
+    ).fetchall()
+    live = present_paths(root, [rel_path for _url, rel_path in rows])
+    dead = [
+        url
+        for url, rel_path in rows
+        if not rel_path or rel_path not in live
+    ]
     if dead:
         conn.executemany(
             "DELETE FROM image_files WHERE source_url=?",
             [(url,) for url in dead],
         )
         conn.commit()
-    removed_files = POOL.sweep(conn, plugin_dir, "cache/")
+    removed_files = POOL.sweep(conn, plugin_dir, IMAGE_DIR)
     return {"rows": len(dead), "files": removed_files}
 
 
