@@ -24,6 +24,7 @@ import urllib.error
 import urllib.request
 
 from ... import PLUGIN_ID
+from ...core.jobs import has_job
 from ...services import scrapers
 from .. import db, fields
 from .pool import Pool, asset_path
@@ -239,18 +240,12 @@ def _trailer_job_active(stash):
 
     Stash's own queue is the only signal that a transfer is still alive once
     its progress stops moving: cancelling a job kills the process, and the row
-    it was writing stays `downloading`.
+    it was writing stays `downloading`. A queued job counts: the manager runs
+    one ready job at a time.
     """
     if stash is None:
         return None
-    try:
-        for job in stash.job_queue():
-            description = str((job or {}).get("description") or "")
-            if description.endswith(": Trailer"):
-                return True
-    except Exception:  # noqa: BLE001 - an unreadable queue is not a dead task
-        return None
-    return False
+    return has_job(stash, "Trailer")
 
 
 def ensure(conn, payload, plugin_dir=None, stash=None):

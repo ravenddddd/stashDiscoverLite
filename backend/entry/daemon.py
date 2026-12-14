@@ -62,6 +62,7 @@ if _PLUGIN_DIR not in sys.path:
 from backend import MANIFEST, PLUGIN_ID  # noqa: E402 - after the path fix
 from backend.core import values  # noqa: E402
 from backend.core.daemon_files import NAMES, ROLE_MEDIA  # noqa: E402
+from backend.core.jobs import has_job  # noqa: E402 - after the path fix
 
 # How often the process asks Stash whether it is still enabled. The directory
 # check runs on the same beat; both are cheap and neither touches the source.
@@ -108,19 +109,12 @@ def _ctx(runtime, plugin_dir):
 def _busy(stash):
     """Another `Sync` is queued or running: do not add a second one.
 
-    Stash names a plugin job `<plugin name> : <task>`, so the suffix is what
-    identifies it without depending on the plugin's display name.
+    A queued job counts: the job manager runs one ready job at a time, so a
+    second `Sync` would only wait behind this one. A failed queue read must
+    not stop the heartbeat; a duplicate `Sync` is harmless (it re-reads its
+    own due clock).
     """
-    try:
-        for job in stash.job_queue():
-            description = str(job.get("description") or "")
-            if description.endswith(": Sync"):
-                return True
-    except Exception:
-        # A failed queue read must not stop the heartbeat for good; a
-        # duplicate `Sync` is harmless (it re-reads its own due clock).
-        return False
-    return False
+    return has_job(stash, "Sync") is True
 
 
 def tick_once(runtime):

@@ -677,7 +677,9 @@ class MediaCacheTest(unittest.TestCase):
     def test_a_stale_row_with_a_running_task_stays_downloading(self):
         url = "https://cc3001.dmm.co.jp/litevideo/p.mp4"
         self._stale_row(url)
-        stash = self._Stash([{"description": "stashDiscoverLite: Trailer"}])
+        stash = self._Stash(
+            [{"description": "Running plugin task: Trailer"}]
+        )
 
         result = trailers.ensure(
             self.conn,
