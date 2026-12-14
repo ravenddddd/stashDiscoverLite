@@ -124,6 +124,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   every backup operation and by either resident worker, not only by the media
   worker's download tick, so an orphan no longer stays under `assets/` when
   that worker is off or has died.
+- A source search now refreshes the ignored-entity mirror on every read and
+  passes the same library flags as the list reads, so scenes of ignored
+  performers, studios and tags are filtered out even when the search has no
+  library criterion.
 - The Whisparr connection check now opens the same confirmation dialog as the
   downloader path test and lets a mapping be accepted without the probe when
   Stash cannot write there. The probe writes a marker through Stash and

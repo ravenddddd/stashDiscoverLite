@@ -17,6 +17,7 @@ import { prefetchImages } from "@/lib/image-cache";
 import { imageRef } from "@/data/image-ref";
 import { pagerFromWindow } from "@/data/window-pager";
 import { sceneImages } from "@/data/catalog-rows";
+import { libraryFlags } from "@/data/library-flags";
 import type { CatalogItem } from "@/features/core/data/catalog";
 import {
   catalogRowToScene,
@@ -216,8 +217,7 @@ export function getDiscoverData(
       // field); the page never supplies the ids.
       subscribedOnly: true,
       since: base.since ?? undefined,
-      missingOnly: !base.includeOwned,
-      includeOwned: base.includeOwned,
+      ...libraryFlags(base.includeOwned),
       q: opts.q || undefined,
       // The list's criteria carry the window, the state and the cache
       // scope; the dialog's own criteria ride along.
@@ -276,8 +276,7 @@ function getStreamData(
         limit,
         // The default list is what the library lacks; including owned rows
         // turns the mirror's other half on.
-        missingOnly: !base.includeOwned,
-        includeOwned: base.includeOwned,
+        ...libraryFlags(base.includeOwned),
         criteria: base.criteria,
         // A quick read is answered from stored rows only; the server skips
         // the mirrors and the head walk for it.
@@ -335,8 +334,7 @@ export function getCachedData(
       linkedFor(opts, () => requireDeps().loadLinked([source.endpoint])),
       catalogScenes({
         endpoint: source.endpoint,
-        missingOnly: !base.includeOwned,
-        includeOwned: base.includeOwned,
+        ...libraryFlags(base.includeOwned),
         q: opts.q || undefined,
         sort: opts.sort || "date",
         direction: opts.direction || "desc",
@@ -411,6 +409,7 @@ export function getSourceSearch(
         endpoint: source.endpoint,
         q: String(opts.q ?? ""),
         criteria: base.criteria,
+        ...libraryFlags(base.includeOwned),
         refresh,
         offset,
         limit,

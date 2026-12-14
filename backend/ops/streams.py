@@ -20,7 +20,7 @@ from ..services import paging
 from ..services.source import capabilities, queries, sources
 from ..services.source import client as box_service
 from ..store import catalog, db, fields, streams, trend
-from . import entities, owned
+from . import mirrors
 
 PAGE = queries.PER_PAGE
 # A background walk leaves the source alone between pages; an interactive read
@@ -641,12 +641,6 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     }
     need = max(1, int(math.ceil((offset + limit) / float(PAGE))))
 
-    # A "missing" read excludes what the library owns, so the mirror has to be
-    # current before the rows are selected. One local SELECT over Stash's own
-    # database (see owned.py); other reads never touch it. The source list was
-    # already resolved above, so it is handed over rather than fetched again.
-    from ..store import criteria as criteria_filter
-
     # The page's first paint: answer from the rows the store already holds and
     # skip everything that makes them fresh — the ownership and entity
     # mirrors, and the source head walk. The normal read that follows this one
@@ -660,28 +654,22 @@ def stream(conn, payload, plugin_dir=None, stash=None):
     # The list's own ceiling: a view list follows its row setting, an entity
     # stream keeps the page budget.
     cap_pages = _view_pages(kind, cfg) or streams.max_pages(key)
-    wants_owned = criteria_filter.owned_requested(payload.get("criteria"))
-    owned_state = None
-    if not quick and (
-        payload.get("missing_only") is True
-        or payload.get("include_owned") is True
-        or wants_owned
-    ):
-        owned_state = owned.refresh(
-            conn,
-            {
-                "boxes": [
-                    {"endpoint": endpoint, "api_key": box.get("api_key", "")}
-                    for endpoint, box in boxes.items()
-                ],
-                # The read may carry the entity whose owned count the tab
-                # shows: one attach answers both, so they agree by construction.
-                "owned_entity": payload.get("owned_entity"),
-            },
-            plugin_dir,
-            stash=stash,
-        )
-        entities.refresh(conn, {}, plugin_dir, stash=stash)
+    owned_state = mirrors.refresh_read(
+        conn,
+        payload,
+        plugin_dir,
+        stash=stash,
+        quick=quick,
+        owned_payload={
+            "boxes": [
+                {"endpoint": endpoint, "api_key": box.get("api_key", "")}
+                for endpoint, box in boxes.items()
+            ],
+            # The read may carry the entity whose owned count the tab shows:
+            # one attach answers both, so they agree by construction.
+            "owned_entity": payload.get("owned_entity"),
+        },
+    )
 
     # Cache-only lists never read the source: no head refresh, no missing
     # pages. They answer from what the store already holds, and the pager's

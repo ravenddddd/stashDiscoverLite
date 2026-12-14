@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from backend.core.errors import PluginError  # noqa: E402
-from backend.ops import source_search  # noqa: E402
+from backend.ops import entities, owned, source_search  # noqa: E402
 from backend.services.source import client as box_service  # noqa: E402
 from backend.store import (  # noqa: E402
     catalog,
@@ -26,6 +26,7 @@ from backend.store import (  # noqa: E402
     search_windows,
     source_caps,
 )
+from backend.store.mirrors import entity_states  # noqa: E402
 from backend.store.mirrors import owned as owned_store  # noqa: E402
 
 ENDPOINT = "https://box.test/graphql"
@@ -241,23 +242,53 @@ class SearchOpTest(unittest.TestCase):
         )
         self.assertEqual([row["id"] for row in result["scenes"]], ["sc1"])
 
-    def test_a_library_read_refreshes_the_mirrors_first(self):
+    def refresh_calls(self, criteria):
         with mock.patch.object(
             box_service, "search_scenes", return_value=PAGE
         ):
             self.run_op()
-        with mock.patch.object(
-            source_search.owned, "refresh"
-        ) as owned_refresh, mock.patch.object(
-            source_search.entities, "refresh"
+        with mock.patch.object(owned, "refresh") as owned_refresh, mock.patch.object(
+            entities, "refresh"
         ) as entities_refresh:
             self.run_op(
                 {"endpoint": ENDPOINT, "q": "SSIS", "boxes": BOXES,
-                 "criteria": {"library": {
-                     "modifier": "INCLUDES", "value": ["missing"]}}}
+                 "criteria": criteria}
             )
+        return owned_refresh, entities_refresh
+
+    def test_a_library_read_refreshes_the_mirrors_first(self):
+        owned_refresh, entities_refresh = self.refresh_calls(
+            {"library": {"modifier": "INCLUDES", "value": ["missing"]}}
+        )
         owned_refresh.assert_called_once()
         entities_refresh.assert_called_once()
+
+    def test_an_unfiltered_search_still_refreshes_the_ignored_entities(self):
+        owned_refresh, entities_refresh = self.refresh_calls({})
+        owned_refresh.assert_not_called()
+        entities_refresh.assert_called_once()
+
+    def test_an_ignored_entity_is_hidden_from_the_search_window(self):
+        page = {
+            "count": 2,
+            "scenes": [
+                dict(
+                    scene("s1", "ABC-1", "Ignored"),
+                    performers=[{"performer": {"id": "p1", "name": "P"}}],
+                ),
+                scene("s2", "ABC-2", "Kept"),
+            ],
+        }
+        entity_states.replace(
+            self.conn,
+            [(ENDPOINT, "performer", "p1", "ignored", "P", "1")],
+        )
+        with mock.patch.object(box_service, "search_scenes", return_value=page):
+            result = self.run_op(
+                {"endpoint": ENDPOINT, "q": "ABC", "boxes": BOXES,
+                 "criteria": {}}
+            )
+        self.assertEqual([row["id"] for row in result["scenes"]], ["s2"])
 
     def test_the_library_badge_is_attached(self):
         owned_store.refresh_owned(

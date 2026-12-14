@@ -61,6 +61,17 @@ export interface CatalogScenesResult {
   scenes: CatalogListRow[];
 }
 
+/** The two snake_case library flags every catalog read carries. */
+function libraryPayload(query: {
+  missingOnly?: boolean;
+  includeOwned?: boolean;
+}): { missing_only: boolean; include_owned: boolean } {
+  return {
+    missing_only: query.missingOnly === true,
+    include_owned: query.includeOwned === true,
+  };
+}
+
 /** The local catalog read every view shares. */
 export async function catalogScenes(
   query: CatalogScenesQuery
@@ -75,8 +86,7 @@ export async function catalogScenes(
     tag_ids: query.tag_ids,
     subscribed_only: query.subscribedOnly === true,
     since: query.since,
-    missing_only: query.missingOnly === true,
-    include_owned: query.includeOwned === true,
+    ...libraryPayload(query),
     sort: query.sort,
     direction: query.direction,
     seed: query.seed,
@@ -186,8 +196,7 @@ export async function catalogStream(
     stream: query.stream,
     offset: query.offset,
     limit: query.limit,
-    missing_only: query.missingOnly === true,
-    include_owned: query.includeOwned === true,
+    ...libraryPayload(query),
     sort: query.sort,
     direction: query.direction,
     seed: query.seed,
@@ -245,6 +254,9 @@ interface CatalogSearchQuery {
   q: string;
   /** The page's filter criteria, the same shape the lists send. */
   criteria?: Record<string, unknown>;
+  /** The library halves, so the read refreshes the mirrors it filters by. */
+  missingOnly?: boolean;
+  includeOwned?: boolean;
   /** A submitted term: read the source and replace its stored window. */
   refresh?: boolean;
   /** One page of the window, and the order to read it in. */
@@ -286,6 +298,7 @@ export async function catalogSearch(
     endpoint: query.endpoint,
     q: query.q,
     criteria: query.criteria,
+    ...libraryPayload(query),
     refresh: query.refresh,
     offset: query.offset,
     limit: query.limit,

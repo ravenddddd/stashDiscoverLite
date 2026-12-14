@@ -809,6 +809,8 @@ describe("getSourceSearch", () => {
         limit: 2,
         sort: "date",
         direction: "desc",
+        missingOnly: true,
+        includeOwned: false,
         criteria: expect.objectContaining({
           library: { value: ["missing"], modifier: "INCLUDES" },
         }),

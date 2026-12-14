@@ -22,6 +22,7 @@ import type {
   SceneState,
 } from "@/data/catalog-rows";
 import { catalogRowToScene } from "@/data/catalog-scene";
+import { libraryFlags } from "@/data/library-flags";
 import { uniqueIds } from "@/lib/lists";
 
 /** One box scene, the source it came from, and the images the card shows. */
@@ -125,8 +126,7 @@ export async function loadStreamWorksPage(
     stream: entityStream(input.entityType, input.stashIds),
     offset: input.offset,
     limit: input.limit,
-    missingOnly: input.includeOwned !== true,
-    includeOwned: input.includeOwned === true,
+    ...libraryFlags(input.includeOwned === true),
     sort: input.sort,
     direction: input.direction,
     seed: input.seed,
@@ -186,8 +186,7 @@ export async function loadStoredWorksPage(
     endpoint: input.box.endpoint,
     ...idFilter(input.entityType, input.stashIds),
     since: input.since,
-    missingOnly: input.includeOwned !== true,
-    includeOwned: input.includeOwned === true,
+    ...libraryFlags(input.includeOwned === true),
     sort: input.sort,
     direction: input.direction,
     seed: input.seed,

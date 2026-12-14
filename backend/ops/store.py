@@ -56,21 +56,15 @@ def catalog_scenes(conn, payload, plugin_dir=None, stash=None):
     `subscribed_only` narrows the read to the entities the reader follows; the
     ids come from Stash, not from the page.
     """
-    from ..store import criteria as criteria_filter
-    from . import entities, owned
+    from . import mirrors
 
     # A quick read is the page's first paint: it answers from the rows the
     # store already holds and skips the mirrors the normal read refreshes,
     # so one SELECT plus the cache liveness check is all the reader waits for.
     quick = payload.get("quick") is True
-    owned_state = None
-    if not quick and (
-        payload.get("missing_only") is True
-        or payload.get("include_owned") is True
-        or criteria_filter.owned_requested(payload.get("criteria"))
-    ):
-        owned_state = owned.refresh(conn, payload, plugin_dir, stash=stash)
-        entities.refresh(conn, payload, plugin_dir, stash=stash)
+    owned_state = mirrors.refresh_read(
+        conn, payload, plugin_dir, stash=stash, quick=quick
+    )
     if payload.get("subscribed_only") is True:
         performers, studios, tags = _subscribed_ids(payload, stash)
         payload = dict(

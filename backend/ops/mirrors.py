@@ -119,3 +119,34 @@ def refresh_mirror(conn, stash, label, key, read, replace):
         "changed": outcome["changed"],
         "count": outcome["count"],
     }
+
+
+def refresh_read(
+    conn, payload, plugin_dir=None, stash=None, quick=False, owned_payload=None
+):
+    """Refresh the mirrors a scene read filters through.
+
+    The ownership mirror is needed when a library half is asked (the payload
+    flags or the criteria); the entity mirror backs the always-on ignored
+    filter and is refreshed on every non-quick read. Returns the ownership
+    outcome, or None when it was skipped.
+    """
+    from ..store import criteria as criteria_filter
+    from . import entities, owned
+
+    payload = payload if isinstance(payload, dict) else {}
+    owned_state = None
+    if not quick and (
+        payload.get("missing_only") is True
+        or payload.get("include_owned") is True
+        or criteria_filter.owned_requested(payload.get("criteria"))
+    ):
+        owned_state = owned.refresh(
+            conn,
+            owned_payload if owned_payload is not None else payload,
+            plugin_dir,
+            stash=stash,
+        )
+    if not quick:
+        entities.refresh(conn, {}, plugin_dir, stash=stash)
+    return owned_state
