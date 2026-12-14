@@ -450,6 +450,17 @@ class StoreTest(unittest.TestCase):
             conn.close()
         self.assertEqual(performers, ["p1"])
 
+    def test_a_duplicate_scene_row_keeps_the_later_fields(self):
+        outcome = self.upsert(
+            scene("s1", title="First"),
+            scene("s1", title="Second"),
+        )
+        self.assertEqual(outcome["known"], 1)
+        rows = self.run_op(
+            "catalog.scenes", {"endpoint": ENDPOINT}
+        )["scenes"]
+        self.assertEqual([card["title"] for card in rows], ["Second"])
+
     def test_a_row_that_fails_mid_write_leaves_no_partial_row(self):
         from unittest import mock
 

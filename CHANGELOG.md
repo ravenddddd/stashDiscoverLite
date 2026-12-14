@@ -97,6 +97,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Added a `scenes_studio(endpoint, studio_id, release_date DESC)` index so
   studio filters, counts and studio walks no longer scan the whole endpoint;
   it is created in existing databases by the additive schema repair.
+- A catalog page write now preloads its scene and studio rows in batched
+  queries instead of selecting each row inside the write transaction;
+  duplicate ids in one page still fall back to a fresh read.
 
 ### Changed
 

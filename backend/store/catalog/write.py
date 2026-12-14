@@ -26,6 +26,14 @@ MAX_PAGE_SCENES = 500
 
 MAX_IMAGES = 1
 
+_MISSING = object()
+_SCENE_FIELDS = (
+    "stash_key, code, title, release_date, duration, studio_id,"
+    " studio_name, details, production_date, director, images_json,"
+    " urls_json, tags_json, cover_url, updated_at, shots_status"
+)
+_STUDIO_FIELDS = "name, image"
+
 
 def _changed(stored, merged):
     """Whether the row a merge would write differs from what is stored."""
@@ -37,6 +45,40 @@ def _changed(stored, merged):
 def _link_table(kind):
     """The `(table, column)` one link kind is stored in, or None."""
     return criteria.LINK_FIELDS.get("{}s".format(kind))
+
+
+def _scene_row(conn, endpoint, scene_id):
+    return conn.execute(
+        "SELECT " + _SCENE_FIELDS +
+        " FROM scenes WHERE endpoint=? AND box_scene_id=?",
+        (endpoint, scene_id),
+    ).fetchone()
+
+
+def _studio_row(conn, endpoint, studio_id):
+    return conn.execute(
+        "SELECT " + _STUDIO_FIELDS +
+        " FROM box_studios WHERE endpoint=? AND box_studio_id=?",
+        (endpoint, studio_id),
+    ).fetchone()
+
+
+def _preload_rows(conn, endpoint, table, key_column, fields, ids):
+    """The stored rows for one page, keyed by `key_column` (None when absent)."""
+    wanted = sorted({str(item) for item in ids if str(item)})
+    rows = {value: None for value in wanted}
+    if not wanted:
+        return rows
+    clause, args = in_clause(key_column, wanted)
+    for row in conn.execute(
+        "SELECT {key}, {fields} FROM {table}"
+        " WHERE endpoint=? AND {clause}".format(
+            key=key_column, fields=fields, table=table, clause=clause
+        ),
+        [endpoint, *args],
+    ):
+        rows[str(row[key_column])] = row
+    return rows
 
 
 def _upsert_box_performer(conn, endpoint, performer, now):
@@ -142,14 +184,23 @@ def _upsert_box_performer(conn, endpoint, performer, now):
     )
 
 
+def _scene_studio(scene):
+    return scene.get("studio") if isinstance(scene.get("studio"), dict) else {}
+
+
+def _scene_studio_id(studio):
+    return fields.entity_key(fields.optional_text(studio.get("id"), 100))
+
+
 def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
-                  *, performer_seen, old_performers, old_tags):
+                  *, performer_seen, old_performers, old_tags,
+                  scene_row, studio_rows):
     if not isinstance(scene, dict):
         raise ValueError("scene must be an object")
     scene_id = fields.id_text(scene.get("id"), "scene id")
     code = fields.optional_text(scene.get("code"), 40).strip()
-    studio = scene.get("studio") if isinstance(scene.get("studio"), dict) else {}
-    studio_id = fields.entity_key(fields.optional_text(studio.get("id"), 100))
+    studio = _scene_studio(scene)
+    studio_id = _scene_studio_id(studio)
     studio_name = fields.optional_text(studio.get("name"), 200)
     studio_image = fields.optional_text(studio.get("image"), 500)
     details = fields.optional_text(scene.get("details"), DETAIL_CLIP_CHARS)
@@ -164,13 +215,7 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
     performers = scene.get("performers")
     performers = performers if isinstance(performers, list) else []
 
-    row = conn.execute(
-        "SELECT stash_key, code, title, release_date, duration, studio_id,"
-        " studio_name, details, production_date, director, images_json,"
-        " urls_json, tags_json, cover_url, updated_at, shots_status"
-        " FROM scenes WHERE endpoint=? AND box_scene_id=?",
-        (endpoint, scene_id),
-    ).fetchone()
+    row = _scene_row(conn, endpoint, scene_id) if scene_row is _MISSING else scene_row
     existed = row is not None
 
     title = fields.optional_text(scene.get("title"), 500)
@@ -312,11 +357,9 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
     _diff_links(conn, "tag", endpoint, scene_id, wanted_tags, old_tags)
 
     if studio_id:
-        stored_studio = conn.execute(
-            "SELECT name, image FROM box_studios"
-            " WHERE endpoint=? AND box_studio_id=?",
-            (endpoint, studio_id),
-        ).fetchone()
+        stored_studio = studio_rows.get(studio_id, _MISSING)
+        if stored_studio is _MISSING:
+            stored_studio = _studio_row(conn, endpoint, studio_id)
         merged = {
             "name": studio_name
             or (stored_studio["name"] if stored_studio else ""),
@@ -334,6 +377,7 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
                 "      ELSE box_studios.image END",
                 (endpoint, studio_id, studio_name, studio_image),
             )
+        studio_rows[studio_id] = merged
 
     # Only a row that wrote every part updates the page's baseline; a
     # duplicate scene row later in the page diffs against what this row wrote,
@@ -503,6 +547,18 @@ def upsert(conn, payload, _plugin_dir=None, stash=None):
         ]
         existing_performers = _link_sets(conn, "performer", endpoint, scene_ids)
         existing_tags = _link_sets(conn, "tag", endpoint, scene_ids)
+        existing_scenes = _preload_rows(
+            conn, endpoint, "scenes", "box_scene_id", _SCENE_FIELDS, scene_ids
+        )
+        studio_ids = [
+            _scene_studio_id(_scene_studio(scene))
+            for scene in page
+            if isinstance(scene, dict)
+        ]
+        existing_studios = _preload_rows(
+            conn, endpoint, "box_studios", "box_studio_id",
+            _STUDIO_FIELDS, studio_ids
+        )
         for index, scene in enumerate(page):
             scene_id = scene_ids[index]
             # One bad row must not lose the page, and must not leave half of
@@ -521,6 +577,8 @@ def upsert(conn, payload, _plugin_dir=None, stash=None):
                         scene_id, set()
                     ),
                     old_tags=existing_tags.setdefault(scene_id, set()),
+                    scene_row=existing_scenes.pop(scene_id, _MISSING),
+                    studio_rows=existing_studios,
                 )
                 if existed:
                     known += 1
