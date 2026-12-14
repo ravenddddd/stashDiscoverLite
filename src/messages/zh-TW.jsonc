@@ -458,7 +458,7 @@
   "sdl.settings.database.import.dir": "Stash 備份目錄中的快照：{dir}",
   "sdl.settings.database.import.done": "已匯入 {file}。",
   "sdl.settings.database.import.empty": "{dir} 中沒有快照。",
-  "sdl.settings.database.import.hint": "用 Stash 備份目錄裡的快照取代外掛資料庫。",
+  "sdl.settings.database.import.hint": "用 Stash 備份目錄裡的快照取代外掛資料庫。還原完成前，其他外掛操作會被拒絕。",
   "sdl.settings.database.import.open": "匯入…",
   "sdl.settings.database.import.schema": "schema v{version}",
   // The database card's metric tiles: file, WAL, pages, integrity and schema.
@@ -788,6 +788,7 @@
   "server.backup.noDirectory": "Stash 沒有提供備份目錄",
   "server.backup.notOurDatabase": "這個資料庫不屬於本外掛",
   "server.backup.queueUnreadable": "無法讀取 Stash 的工作佇列，未執行匯入",
+  "server.backup.restoring": "資料庫正在還原，請等還原完成後再試",
   "server.backup.schemaTooNew": "備份來自更新版本的外掛（v{version}），本版本最高支援 v{supported}",
   "server.backup.snapshotFailed": "無法保留目前資料庫的副本，未匯入任何內容",
   "server.backup.taskRunning": "{task} 任務正在執行，請等它結束後再匯入",

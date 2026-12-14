@@ -463,7 +463,7 @@
   "sdl.settings.database.import.dir": "Snapshots in {dir}:",
   "sdl.settings.database.import.done": "Imported {file}.",
   "sdl.settings.database.import.empty": "No snapshots in {dir}.",
-  "sdl.settings.database.import.hint": "Replaces the plugin's database with a snapshot from Stash's backup directory.",
+  "sdl.settings.database.import.hint": "Replaces the plugin's database with a snapshot from Stash's backup directory. Other plugin operations are refused until the restore finishes.",
   "sdl.settings.database.import.open": "Import…",
   "sdl.settings.database.import.schema": "schema v{version}",
   // The database card's metric tiles: file, WAL, pages, integrity and schema.
@@ -793,6 +793,7 @@
   "server.backup.noDirectory": "Stash reports no backup directory",
   "server.backup.notOurDatabase": "That database is not this plugin's",
   "server.backup.queueUnreadable": "Could not read Stash's job queue; nothing was imported",
+  "server.backup.restoring": "The database is being restored; try again when it finishes",
   "server.backup.schemaTooNew": "That snapshot is from a newer plugin (v{version}); this build supports up to v{supported}",
   "server.backup.snapshotFailed": "Could not keep a copy of the current database; nothing was imported",
   "server.backup.taskRunning": "A {task} task is running; wait for it to finish before importing",

@@ -103,6 +103,7 @@ PARAMS = {
     "backup.notOurDatabase": (),
     "backup.schemaTooNew": ("version", "supported"),
     "backup.integrity": (),
+    "backup.restoring": (),
     "backup.taskRunning": ("task",),
     "backup.queueUnreadable": (),
     "backup.migrationFailed": (),

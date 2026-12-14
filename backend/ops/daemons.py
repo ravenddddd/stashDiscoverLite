@@ -19,7 +19,9 @@ import sys
 import time
 
 from .. import MANIFEST
+from ..core import lockfile
 from ..core.daemon_files import NAMES, ROLE_MEDIA, ROLE_SYNC
+from ..core.lockfile import pid_alive as _pid_alive
 from ..store import db, sync_state
 
 DEFAULT_INTERVAL = 300
@@ -62,35 +64,6 @@ def _version(plugin_dir):
     except OSError:
         return ""
     return ""
-
-
-def _pid_alive(pid):
-    if not isinstance(pid, int) or pid <= 0:
-        return False
-    try:
-        if sys.platform == "win32":
-            # A Windows pid probe must not signal the process.
-            import ctypes
-
-            handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
-            if not handle:
-                return False
-            ctypes.windll.kernel32.CloseHandle(handle)
-            return True
-        os.kill(pid, 0)
-    except Exception:
-        return False
-    # A process that exited but was not reaped still answers `kill(pid, 0)`;
-    # on Linux its state says so, and treating a zombie as running would keep
-    # the pid file forever and block every restart.
-    try:
-        with open("/proc/{}/stat".format(pid), "r", encoding="utf-8") as handle:
-            fields = handle.read().split()
-        if len(fields) > 2 and fields[2] == "Z":
-            return False
-    except OSError:
-        pass  # no procfs (macOS, Windows): the signal probe is the answer
-    return True
 
 
 def _read_pid(plugin_dir, name=None):
@@ -196,52 +169,15 @@ def _launch(plugin_dir, runtime_path, log_path):
     return process.pid
 
 
-def _read_lock_pid(path):
-    try:
-        with open(path, "r", encoding="ascii") as handle:
-            return int(handle.read().strip() or 0)
-    except (OSError, ValueError):
-        return 0
-
-
 def _acquire_start_lock(plugin_dir, files):
-    """One starter per role: an exclusive file, with a stale-pid retry.
-
-    `O_EXCL` is atomic on both targets. The file holds the starter's pid, so
-    a process killed mid-start leaves a lock the next starter recognizes as
-    stale and replaces.
-    """
+    """One starter per role: an exclusive file, with a stale-pid retry."""
     path = _path(plugin_dir, files["lock"])
-    for _ in range(2):
-        try:
-            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-        except FileExistsError:
-            pid = _read_lock_pid(path)
-            if pid and _pid_alive(pid):
-                return None
-            try:
-                os.unlink(path)
-            except OSError:
-                return None
-            continue
-        try:
-            os.write(fd, str(os.getpid()).encode("ascii"))
-        except OSError:
-            os.close(fd)
-            return None
-        return (path, fd)
-    return None
+    return path if lockfile.claim(path) else None
 
 
 def _release_start_lock(lock):
-    path, fd = lock
-    try:
-        os.close(fd)
-    finally:
-        try:
-            os.unlink(path)
-        except OSError:
-            pass
+    if lock:
+        lockfile.drop(lock)
 
 
 def start(conn, payload, plugin_dir, stash=None, role=ROLE_SYNC):

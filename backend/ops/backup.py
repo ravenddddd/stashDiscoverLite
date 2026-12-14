@@ -14,6 +14,7 @@ Stash's `config.yml` and the fields in Stash's own database, which Stash's own
 backup already covers.
 """
 
+import contextlib
 import os
 import re
 import shutil
@@ -23,6 +24,7 @@ import time
 
 from .. import PLUGIN_ID
 from ..adapters.stash_db import attach_uri
+from ..core import restore_lock
 from ..core.daemon_files import ROLE_MEDIA, ROLE_SYNC
 from ..core.errors import PluginError
 from ..store import backups, db, downloads, schema
@@ -376,55 +378,61 @@ def restore(conn, payload=None, plugin_dir=None, stash=None):
         )
     if reason == "integrity":
         raise PluginError("backup.integrity")
-    task = _blocking_task(stash)
-    if task:
-        raise PluginError("backup.taskRunning", task=task)
+    # A call that starts after the marker is taken is refused; one already in
+    # flight can still commit and be replaced by the snapshot.
+    with restore_lock.held(plugin_dir):
+        migrated = None
+        if version < schema.SCHEMA_VERSION:
+            migrated = _migrated_copy(path)
 
-    migrated = None
-    if version < schema.SCHEMA_VERSION:
-        migrated = _migrated_copy(path)
+        # The copy is taken before the workers stop: VACUUM INTO is consistent
+        # on a database other processes are writing, and it keeps the whole
+        # copy out of the workers' downtime.
+        if payload.get("backup_first") is not False:
+            preimport = os.path.join(directory, _snapshot_name(preimport=True))
+            try:
+                _snapshot(conn, preimport)
+            except Exception as error:  # noqa: BLE001 - nothing may be replaced
+                raise PluginError("backup.snapshotFailed") from error
 
-    # The copy is taken before the workers stop: VACUUM INTO is consistent on
-    # a database other processes are writing, and it keeps the whole copy out
-    # of the workers' downtime.
-    if payload.get("backup_first") is True:
-        preimport = os.path.join(directory, _snapshot_name(preimport=True))
+        stopped = []
         try:
-            _snapshot(conn, preimport)
-        except Exception as error:  # noqa: BLE001 - nothing may be replaced
-            raise PluginError("backup.snapshotFailed") from error
+            for role, worker in ((ROLE_SYNC, "sync"), (ROLE_MEDIA, "media")):
+                if daemons.stop(conn, {}, plugin_dir, role).get("running"):
+                    raise PluginError("backup.workerRunning", worker=worker)
+                stopped.append(role)
 
-    stopped = []
-    try:
-        for role, worker in ((ROLE_SYNC, "sync"), (ROLE_MEDIA, "media")):
-            if daemons.stop(conn, {}, plugin_dir, role).get("running"):
-                raise PluginError("backup.workerRunning", worker=worker)
-            stopped.append(role)
+            # Stopping the schedulers does not stop a task the queue already
+            # holds, so the queue is read after they are down (a task that
+            # starts later is refused at the entry gate).
+            task = _blocking_task(stash)
+            if task:
+                raise PluginError("backup.taskRunning", task=task)
 
-        conn.commit()
-        source = sqlite3.connect(_uri(migrated or path), uri=True)
-        try:
-            source.backup(conn)
+            conn.commit()
+            with contextlib.closing(
+                sqlite3.connect(_uri(migrated or path), uri=True)
+            ) as source:
+                source.backup(conn)
+            schema.ensure_schema(conn)
+            # The snapshot's cache ledgers were emptied, so the cache files
+            # they no longer name are reclaimed here; they are fetched again
+            # on demand.
+            images.reconcile(conn, {}, plugin_dir)
+            shot_cache.POOL.sweep(conn, plugin_dir, "cache/shots/")
+            trailers.POOL.sweep(conn, plugin_dir, "cache/trailers/")
+            return {"file": os.path.basename(path)}
         finally:
-            source.close()
-        schema.ensure_schema(conn)
-        # The snapshot's cache ledgers were emptied, so the cache files they
-        # no longer name are reclaimed here; they are fetched again on demand.
-        images.reconcile(conn, {}, plugin_dir)
-        shot_cache.POOL.sweep(conn, plugin_dir, "cache/shots/")
-        trailers.POOL.sweep(conn, plugin_dir, "cache/trailers/")
-        return {"file": os.path.basename(path)}
-    finally:
-        if stopped:
-            try:
-                daemons.action(conn, {"action": "ensure"}, plugin_dir, stash)
-                daemons.media_action(
-                    conn, {"action": "ensure"}, plugin_dir, stash
-                )
-            except Exception:  # noqa: BLE001 - the next page load retries
-                pass
-        if migrated:
-            try:
-                os.remove(migrated)
-            except OSError:
-                pass
+            if stopped:
+                try:
+                    daemons.action(conn, {"action": "ensure"}, plugin_dir, stash)
+                    daemons.media_action(
+                        conn, {"action": "ensure"}, plugin_dir, stash
+                    )
+                except Exception:  # noqa: BLE001 - the next page load retries
+                    pass
+            if migrated:
+                try:
+                    os.remove(migrated)
+                except OSError:
+                    pass

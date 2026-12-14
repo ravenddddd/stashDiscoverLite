@@ -34,6 +34,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A stream's stored state is written field by field, so a read's refresh
   clock and a Scan's page cursor cannot overwrite each other from a stale
   snapshot.
+- Restoring a snapshot now holds a marker that refuses plugin calls started
+  while it runs, and reads Stash's job queue after the resident workers
+  stop. A write already in flight when the marker is taken can still be
+  replaced by the snapshot.
 
 ### Changed
 

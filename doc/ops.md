@@ -33,7 +33,7 @@ from a table here, and when a documented handler differs from the registry.
 | `backup.create` | `backend.ops.backup.create` | Snapshot the database into `assets/` and answer the URL to download it. |
 | `backup.export` | `backend.ops.backup.export` | Write a snapshot straight into Stash's backup directory; no browser involved. |
 | `backup.list` | `backend.ops.backup.list_snapshots` | The snapshots in Stash's backup directory, each with its version and whether this build can take it. |
-| `backup.restore` | `backend.ops.backup.restore` | Replace the database with one snapshot (workers stopped, online backup API, cache orphans swept). |
+| `backup.restore` | `backend.ops.backup.restore` | Replace the database with one snapshot (a restore marker refuses calls that start later, workers stopped, job queue re-read, online backup API, cache orphans swept; a write already in flight can still be lost). |
 | `backup.target` | `backend.ops.backup.target` | Stash's backup directory (configured, else beside its database), or why it cannot be resolved. |
 | `box.profile` | `backend.ops.box_profile.profile` | One performer's full profile, fetched when its page opens. |
 | `box.refresh_scene` | `backend.ops.box_scene.refresh_scene` | Re-read one scene from its source, store it, and return its card row. |

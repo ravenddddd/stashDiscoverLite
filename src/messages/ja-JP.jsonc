@@ -458,7 +458,7 @@
   "sdl.settings.database.import.dir": "Stash のバックアップ先にあるスナップショット：{dir}",
   "sdl.settings.database.import.done": "{file} をインポートしました。",
   "sdl.settings.database.import.empty": "{dir} にスナップショットはありません。",
-  "sdl.settings.database.import.hint": "Stash のバックアップ先にあるスナップショットでプラグインのデータベースを置き換えます。",
+  "sdl.settings.database.import.hint": "Stash のバックアップ先にあるスナップショットでプラグインのデータベースを置き換えます。復元が終わるまで、ほかのプラグイン操作は拒否されます。",
   "sdl.settings.database.import.open": "インポート…",
   "sdl.settings.database.import.schema": "schema v{version}",
   // The database card's metric tiles: file, WAL, pages, integrity and schema.
@@ -788,6 +788,7 @@
   "server.backup.noDirectory": "Stash がバックアップ先を返しません",
   "server.backup.notOurDatabase": "このデータベースはこのプラグインのものではありません",
   "server.backup.queueUnreadable": "Stash のジョブキューを読み取れませんでした。インポートは行われていません",
+  "server.backup.restoring": "データベースを復元中です。完了してから再試行してください",
   "server.backup.schemaTooNew": "スナップショットは新しいバージョンのプラグインのものです（v{version}）。本バージョンは v{supported} まで対応します",
   "server.backup.snapshotFailed": "現在のデータベースのコピーを残せませんでした。何もインポートしていません",
   "server.backup.taskRunning": "{task} タスクが実行中です。終了してからインポートしてください",

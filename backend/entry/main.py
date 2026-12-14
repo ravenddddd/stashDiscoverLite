@@ -9,13 +9,16 @@ with a traceback and reported as an error too.
 import importlib
 import sys
 
-from ..core import log, protocol
+from ..core import log, protocol, restore_lock
 from ..core.errors import PluginError
+
+# Both modes reach the same op registry (see `_store`).
+STORE_MODES = ("store", "image")
 
 
 def _caller(ctx, mode):
     """The label the request log puts on this process's source calls."""
-    if mode in ("store", "image"):
+    if mode in STORE_MODES:
         return str(ctx.arg("op", "load") or "load")
     if mode == "task":
         return "task " + str(ctx.arg("task") or "").strip().lower()
@@ -28,6 +31,11 @@ def _store(ctx):
 
     op = ctx.arg("op", "load") or "load"
     return store.run(op, ctx.raw_arg("payload", {}), ctx.plugin_dir, ctx.stash)
+
+
+def _is_restore(ctx, mode):
+    """The restore op itself: the one call allowed past its own marker."""
+    return mode in STORE_MODES and str(ctx.arg("op") or "") == "backup.restore"
 
 
 # Mode -> (module, attribute); `None` means "defined in this file". Every
@@ -71,6 +79,9 @@ def main(plugin_dir, argv=None):
         fragment = protocol.read_fragment(argv)
         ctx = Ctx(fragment, plugin_dir)
         mode = (ctx.mode or "").strip()
+        # The restore marker refuses every call except the restore itself.
+        if restore_lock.active(ctx.plugin_dir) and not _is_restore(ctx, mode):
+            raise PluginError("backup.restoring")
         from ..services.source import routing
 
         # A task already holds Stash's only job slot; everything else submits

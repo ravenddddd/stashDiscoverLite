@@ -458,7 +458,7 @@
   "sdl.settings.database.import.dir": "Stash 备份目录中的快照：{dir}",
   "sdl.settings.database.import.done": "已导入 {file}。",
   "sdl.settings.database.import.empty": "{dir} 中没有快照。",
-  "sdl.settings.database.import.hint": "用 Stash 备份目录里的快照替换插件数据库。",
+  "sdl.settings.database.import.hint": "用 Stash 备份目录里的快照替换插件数据库。恢复完成前，其他插件操作会被拒绝。",
   "sdl.settings.database.import.open": "导入…",
   "sdl.settings.database.import.schema": "schema v{version}",
   // The database card's metric tiles: file, WAL, pages, integrity and schema.
@@ -788,6 +788,7 @@
   "server.backup.noDirectory": "Stash 没有提供备份目录",
   "server.backup.notOurDatabase": "这个数据库不属于本插件",
   "server.backup.queueUnreadable": "无法读取 Stash 的任务队列，未执行导入",
+  "server.backup.restoring": "数据库正在恢复，请等恢复完成后再试",
   "server.backup.schemaTooNew": "备份来自更新版本的插件（v{version}），本版本最高支持 v{supported}",
   "server.backup.snapshotFailed": "无法保留当前数据库的副本，未导入任何内容",
   "server.backup.taskRunning": "{task} 任务正在运行，请等它结束后再导入",

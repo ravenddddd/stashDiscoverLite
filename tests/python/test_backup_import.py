@@ -17,6 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.core import restore_lock  # noqa: E402
 from backend.core.errors import PluginError  # noqa: E402
 from backend.ops import backup as backup_ops  # noqa: E402
 from backend.store import db, schema  # noqa: E402
@@ -156,7 +157,7 @@ class BackupImportTest(unittest.TestCase):
         self.export()
         self.decision("e:b", at=2)
         name = self.listing()["files"][0]["name"]
-        result = self.restore(name, backup_first=True)
+        result = self.restore(name)
         self.assertEqual(result["file"], name)
         keys = [row[0] for row in self.conn.execute("SELECT key FROM decisions")]
         self.assertEqual(keys, ["e:a"])
@@ -166,6 +167,46 @@ class BackupImportTest(unittest.TestCase):
         )
         names = [row["name"] for row in self.listing()["files"]]
         self.assertTrue(any("-preimport-" in item for item in names))
+
+    def test_a_second_restore_is_refused_while_one_runs(self):
+        name = self.export()["file"]
+        self.assertTrue(restore_lock.acquire(self.plugin_dir))
+        self.addCleanup(restore_lock.release, self.plugin_dir)
+        with self.assertRaises(PluginError) as caught:
+            self.restore(name)
+        self.assertEqual(caught.exception.code, "backup.restoring")
+
+    def test_the_queue_is_read_after_the_workers_stop(self):
+        self.export()
+        events = []
+
+        def stop(*_args, **_kwargs):
+            events.append("stop")
+            return {"running": False}
+
+        def queue():
+            events.append("queue")
+            return []
+
+        self.stash.job_queue = queue
+        name = self.listing()["files"][0]["name"]
+        with mock.patch.object(
+            backup_ops.daemons, "stop", side_effect=stop
+        ):
+            self.restore(name)
+        self.assertEqual(events[:3], ["stop", "stop", "queue"])
+
+    def test_a_restore_releases_its_marker(self):
+        name = self.export()["file"]
+        self.restore(name)
+        self.assertFalse(restore_lock.active(self.plugin_dir))
+
+    def test_a_restore_can_skip_the_preimport_snapshot(self):
+        self.export()
+        name = self.listing()["files"][0]["name"]
+        self.restore(name, backup_first=False)
+        names = [row["name"] for row in self.listing()["files"]]
+        self.assertFalse(any("-preimport-" in item for item in names))
 
     def test_a_running_task_blocks_the_restore(self):
         self.export()

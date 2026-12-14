@@ -21,6 +21,7 @@ if str(ROOT) not in sys.path:
 
 import backend  # noqa: E402
 from backend.adapters import net
+from backend.core import restore_lock  # noqa: E402
 from backend.core.errors import PluginError  # noqa: E402
 from backend.entry import main as backend_main  # noqa: E402
 from backend.ops import push as push_ops  # noqa: E402
@@ -877,6 +878,38 @@ class ProtocolTest(unittest.TestCase):
             json.loads(payload["error"]),
             {"code": "main.unknownMode", "params": {"mode": "nope"}},
         )
+
+    def test_a_store_call_is_refused_while_a_restore_runs(self):
+        self.assertTrue(restore_lock.acquire(self.dir))
+        self.addCleanup(restore_lock.release, self.dir)
+        with mock.patch.object(
+            backend_main, "_store", side_effect=AssertionError("must not run")
+        ):
+            output = self.run_main(
+                {"args": {"mode": "store", "op": "decisions.list", "payload": {}}}
+            )
+        payload = json.loads(self.lines(output)[0])
+        self.assertEqual(
+            json.loads(payload["error"]), {"code": "backup.restoring"}
+        )
+
+    def test_the_restore_op_is_not_refused_by_its_own_marker(self):
+        self.assertTrue(restore_lock.acquire(self.dir))
+        self.addCleanup(restore_lock.release, self.dir)
+        with mock.patch.object(
+            backend_main, "_store", return_value={"ok": True}
+        ):
+            output = self.run_main(
+                {
+                    "args": {
+                        "mode": "store",
+                        "op": "backup.restore",
+                        "payload": {"name": "missing.sqlite"},
+                    }
+                }
+            )
+        payload = json.loads(self.lines(output)[0])
+        self.assertEqual(payload["output"], {"ok": True})
 
     def test_the_backend_sends_codes_the_catalog_knows(self):
         """Every message code has an English catalog entry, and vice versa."""
