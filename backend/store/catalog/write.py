@@ -13,6 +13,7 @@ from ...core import log
 from ...core.errors import PluginError
 from ...services import scrapers
 from .. import criteria, db, fields, profiles
+from ..sql import in_clause
 from .constants import BATCH, MAX_URLS
 
 DETAIL_CLIP_CHARS = 4000
@@ -344,54 +345,65 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
     return existed
 
 
-def prune_links(conn, endpoint, kind, target_ids, keep_ids):
-    """Drop links to scenes a complete entity walk did not return.
+def _ids(values):
+    """Non-empty id strings, stripped, without duplicates, in order."""
+    cleaned = {str(item).strip() for item in values or []}
+    cleaned.discard("")
+    return sorted(cleaned)
 
-    A full pass is the only read that sees the entity's whole list, so it is
-    the one place a deleted scene or a removed association can be noticed:
-    both simply vanish from the source's answer. Only the link goes — the
-    scene row is shared with other entities and other streams.
+
+def linked_scene_ids(conn, endpoint, kind, target_ids):
+    """The stored scene ids linked to an entity on one source.
+
+    Studios have no link table (`scenes.studio_id` carries the relationship),
+    so their answer is always an empty set.
+    """
+    pair = _link_table(kind)
+    if pair is None:
+        return set()
+    ids = _ids(target_ids)
+    if not ids:
+        return set()
+    table, column = pair
+    clause, args = in_clause(column, ids)
+    rows = conn.execute(
+        "SELECT box_scene_id FROM {table}"
+        " WHERE endpoint=? AND {clause}".format(table=table, clause=clause),
+        [endpoint, *args],
+    ).fetchall()
+    return {str(row[0]) for row in rows}
+
+
+def prune_links(conn, endpoint, kind, target_ids, stale_ids):
+    """Drop the entity's links to the scene ids a complete walk no longer lists.
+
+    Callers pass only links that existed before the walk started (see
+    `linked_scene_ids`): a link another process added while the pages were
+    read is not the walk's to judge. Only the link goes — the scene row is
+    shared with other entities and other streams — and the caller owns the
+    transaction that commits or rolls back the delete.
 
     Studios have no link table: the relationship is `scenes.studio_id`, which
     the walk's upsert already replaced, so there is nothing to prune.
     """
     pair = _link_table(kind)
-    ids = sorted({
-        str(item).strip() for item in target_ids or [] if str(item).strip()
-    })
-    if pair is None or not ids:
+    if pair is None:
+        return 0
+    ids = _ids(target_ids)
+    stale_ids = _ids(stale_ids)
+    if not ids or not stale_ids:
         return 0
     table, column = pair
-    keep = [str(item).strip() for item in keep_ids or [] if str(item).strip()]
-    conn.execute(
-        "CREATE TEMP TABLE IF NOT EXISTS prune_keep"
-        " (id TEXT PRIMARY KEY) WITHOUT ROWID"
+    targets, target_args = in_clause(column, ids)
+    stale, scene_args = in_clause("box_scene_id", stale_ids)
+    cursor = conn.execute(
+        "DELETE FROM {table}"
+        " WHERE endpoint=? AND {targets} AND {stale}".format(
+            table=table, targets=targets, stale=stale
+        ),
+        [endpoint, *target_args, *scene_args],
     )
-    removed = 0
-    try:
-        conn.execute("DELETE FROM temp.prune_keep")
-        conn.executemany(
-            "INSERT OR IGNORE INTO temp.prune_keep(id) VALUES(?)",
-            ((item,) for item in keep),
-        )
-        # The id list rides in the SQL, so it is chunked; the keep set stays a
-        # temp table, because "not in this chunk" is not "not in the list".
-        for start in range(0, len(ids), BATCH):
-            chunk = ids[start:start + BATCH]
-            marks = ",".join("?" for _ in chunk)
-            cursor = conn.execute(
-                "DELETE FROM {}"
-                " WHERE endpoint=?"
-                " AND {} IN ({})"
-                " AND box_scene_id NOT IN (SELECT id FROM temp.prune_keep)"
-                .format(table, column, marks),
-                [endpoint, *chunk],
-            )
-            removed += cursor.rowcount
-    finally:
-        conn.execute("DROP TABLE IF EXISTS temp.prune_keep")
-    conn.commit()
-    return removed
+    return cursor.rowcount
 
 
 def _link_sets(conn, kind, endpoint, scene_ids):

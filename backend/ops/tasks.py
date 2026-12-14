@@ -543,6 +543,12 @@ def scan(conn, ctx):
             )
             head_first = ""
             seen_ids = set()
+            # Links present before the walk are the only ones this pass may
+            # prune: a link another process writes while the pages are read
+            # is not in this set and is left for the next Scan to judge.
+            linked_before = catalog.linked_scene_ids(
+                conn, endpoint, kind, target_ids
+            )
             saw_end = False
             for page in range(1, SCAN_MAX_PAGES + 1):
                 if page > 1:
@@ -596,15 +602,18 @@ def scan(conn, ctx):
                     )
                 )
             elif seen_ids:
-                removed = catalog.prune_links(
-                    conn, endpoint, kind, target_ids, seen_ids
-                )
-                if removed:
-                    log.info(
-                        "Scan: pruned {} stale links for {}".format(
-                            removed, kind
+                stale = linked_before - seen_ids
+                if stale:
+                    with conn:
+                        removed = catalog.prune_links(
+                            conn, endpoint, kind, target_ids, stale
                         )
-                    )
+                    if removed:
+                        log.info(
+                            "Scan: pruned {} stale links for {}".format(
+                                removed, kind
+                            )
+                        )
             # A full walk reads the head too, so the 12-hour clock is
             # confirmed by it: the byline's "refreshed … ago" is true again.
             # The pass also fixes the watermark: it started at `baseline_at`,

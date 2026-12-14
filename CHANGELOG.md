@@ -62,6 +62,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   timeout instead of failing after two seconds, and a locked database comes
   back as a `busy` source error. An answer that is already in hand is
   returned even when its row cannot be deleted; the row is pruned later.
+- A Scan now prunes only links that existed before its walk started, so a
+  link another process adds while the pages are being read is kept for the
+  next scan, and the prune no longer commits the caller's transaction.
 
 ### Changed
 

@@ -147,13 +147,16 @@ class TaskTest(unittest.TestCase):
         return db.connect(db.db_path(self.dir))
 
     def run_task(self, handler, subscriptions=None, pages=None, config=None,
-                 ctx=None, boxes=None, probe=None, fail=False, fail_at=None):
+                 ctx=None, boxes=None, probe=None, fail=False, fail_at=None,
+                 on_page=None):
         pages = pages if pages is not None else []
 
         def fake_page(_box, query, timeout=None):
             self.calls.append(dict(query))
             if fail or (fail_at is not None and len(self.calls) == fail_at):
                 raise RuntimeError("source down")
+            if on_page is not None:
+                on_page(_box, query)
             index = int(query.get("page") or 1) - 1
             if index < len(pages):
                 return pages[index]
@@ -1377,6 +1380,28 @@ class TaskTest(unittest.TestCase):
         finally:
             conn.close()
         self.assertEqual(rows, 1)
+
+    def test_scan_keeps_a_link_added_during_the_walk(self):
+        # A link another process writes while the pages are being read is
+        # newer than the walk's baseline; this pass leaves it alone.
+        self.scope = "entity:{}|performer|p1".format(ENDPOINT)
+        self.link_scene("gone")
+        added = False
+
+        def add_link(_box, query):
+            nonlocal added
+            if query.get("sort") == "UPDATED_AT" or added:
+                return
+            added = True
+            self.link_scene("new")
+
+        self.run_task(
+            tasks.scan,
+            pages=[page("s1"), {"count": 0, "scenes": []}],
+            on_page=add_link,
+        )
+
+        self.assertEqual(self.links(), {"new"})
 
     def test_a_scan_follows_a_count_that_lies_low(self):
         # The probe says 150; the source serves 250. Reading to the empty page
