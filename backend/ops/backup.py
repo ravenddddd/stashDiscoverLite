@@ -12,6 +12,9 @@ over `data/sdl.sqlite3` and reopening Stash. Two things shape it:
 Settings and the custom fields are deliberately not in it: settings live in
 Stash's `config.yml` and the fields in Stash's own database, which Stash's own
 backup already covers.
+
+Every backup operation sweeps stale downloaded snapshots, so an orphan is
+cleaned even when the resident workers are down.
 """
 
 import contextlib
@@ -171,12 +174,18 @@ def _target_dir(stash):
     raise PluginError("backup.noDirectory")
 
 
+def _sweep(plugin_dir):
+    if plugin_dir:
+        backups.sweep(plugin_dir)
+
+
 def target(conn, payload=None, plugin_dir=None, stash=None):
     """Where an export-to-directory would land, or why it cannot.
 
     An expected failure comes back as its message code, which the dialog
     translates; anything else keeps its text, which a bug report needs.
     """
+    _sweep(plugin_dir)
     try:
         return {"ok": True, "dir": _target_dir(stash)}
     except PluginError as error:
@@ -205,6 +214,7 @@ def _snapshot(conn, path):
 
 def export(conn, payload=None, plugin_dir=None, stash=None):
     """Write a snapshot into Stash's backup directory; no browser involved."""
+    _sweep(plugin_dir)
     directory = _target_dir(stash)
     os.makedirs(directory, exist_ok=True)
     name = _snapshot_name()
@@ -219,6 +229,7 @@ def create(conn, payload=None, plugin_dir=None):
     """Snapshot the database into `assets/`; answers the URL to download it."""
     if not plugin_dir:
         raise ValueError("backup.create needs the plugin directory")
+    _sweep(plugin_dir)
     token = backups.new_token()
     path = backups.path_for(plugin_dir, token)
     size = _snapshot(conn, path)
@@ -235,8 +246,11 @@ def create(conn, payload=None, plugin_dir=None):
 def cleanup(conn, payload=None, plugin_dir=None):
     """Delete one snapshot, by token. Unknown or stale tokens are a no-op."""
     payload = payload if isinstance(payload, dict) else {}
+    if not plugin_dir:
+        return {"removed": False}
+    _sweep(plugin_dir)
     token = str(payload.get("token") or "").strip().lower()
-    if not plugin_dir or not backups.is_token(token):
+    if not backups.is_token(token):
         return {"removed": False}
     path = backups.path_for(plugin_dir, token)
     try:
@@ -254,6 +268,7 @@ def list_snapshots(conn, payload=None, plugin_dir=None, stash=None):
     can take it. `integrity_check` waits for the restore.
     """
     active = _active_downloads(conn)
+    # `target` sweeps stale downloaded snapshots before resolving the directory.
     where = target(conn, {}, plugin_dir, stash)
     if not where.get("ok"):
         return {**where, "files": [], "active_downloads": active}

@@ -83,6 +83,11 @@ DOWNLOAD_ACTIVE_SECONDS = 5
 DOWNLOAD_IDLE_SECONDS = 60
 DOWNLOAD_ERROR_SECONDS = 30
 
+# Stale downloaded snapshots are swept on the loop at this cadence; a sweep
+# only removes files older than `backups.SWEEP_MS`, so checking often is cheap
+# but unnecessary on every short slice.
+BACKUP_SWEEP_SECONDS = 60
+
 
 def read_version(plugin_dir):
     """The version line of the manifest, without a YAML dependency."""
@@ -298,12 +303,8 @@ def poll_downloads(runtime):
     """
     from backend.services import downloads_poll
     from backend.services.whisparr import poll as whisparr_poll
-    from backend.store import backups, db, schema
+    from backend.store import db, schema
     from backend.store import downloads as ledger
-
-    # A snapshot the settings page did not get to delete cannot outlive the
-    # browser that asked for it.
-    backups.sweep(runtime["plugin_dir"])
 
     ctx = _ctx(runtime, runtime["plugin_dir"])
     conn = db.connect(
@@ -449,10 +450,12 @@ def run(runtime_path, sleep=time.sleep):
     last_tick = None
     last_download = None
     last_probe = None
+    last_sweep = None
     download_gap = DOWNLOAD_IDLE_SECONDS
     beat_thread = None
     beat_stop = None
     from backend.services.downloads_poll import take_wake
+    from backend.store import backups
     try:
         while not stopping["value"]:
             if control and os.path.exists(control):
@@ -463,6 +466,15 @@ def run(runtime_path, sleep=time.sleep):
                 # running code that no longer exists on disk.
                 break
             now = time.monotonic()
+            # A snapshot the settings page did not get to delete cannot outlive
+            # the browser that asked for it; either role sweeps, independent of
+            # the media tick and its connection.
+            if last_sweep is None or now - last_sweep >= BACKUP_SWEEP_SECONDS:
+                last_sweep = now
+                try:
+                    backups.sweep(plugin_dir)
+                except Exception:  # noqa: BLE001 - cleanup must not stop the loop
+                    traceback.print_exc()
             if last_probe is None or now - last_probe >= PROBE_SECONDS:
                 last_probe = now
                 verdict = _still_wanted(runtime, plugin_dir)

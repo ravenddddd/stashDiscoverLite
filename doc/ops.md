@@ -29,12 +29,12 @@ from a table here, and when a documented handler differs from the registry.
 
 | Op | Handler | What it does |
 |---|---|---|
-| `backup.cleanup` | `backend.ops.backup.cleanup` | Delete the snapshot a download token points at; an unknown token is a no-op. |
-| `backup.create` | `backend.ops.backup.create` | Snapshot the database into `assets/` and answer the URL to download it. |
-| `backup.export` | `backend.ops.backup.export` | Write a snapshot straight into Stash's backup directory; no browser involved. |
-| `backup.list` | `backend.ops.backup.list_snapshots` | The snapshots in Stash's backup directory, each with its version and whether this build can take it. |
+| `backup.cleanup` | `backend.ops.backup.cleanup` | Delete the snapshot a download token points at; an unknown token is a no-op. Also sweeps stale snapshots. |
+| `backup.create` | `backend.ops.backup.create` | Snapshot the database into `assets/` and answer the URL to download it; sweeps stale snapshots first. |
+| `backup.export` | `backend.ops.backup.export` | Write a snapshot straight into Stash's backup directory; no browser involved; sweeps stale snapshots first. |
+| `backup.list` | `backend.ops.backup.list_snapshots` | The snapshots in Stash's backup directory, each with its version and whether this build can take it; sweeps stale downloaded snapshots through `backup.target`. |
 | `backup.restore` | `backend.ops.backup.restore` | Replace the database with one snapshot (the database marker refuses calls that start later, workers stopped, job queue re-read, online backup API, cache orphans swept; a write already in flight can still be lost). |
-| `backup.target` | `backend.ops.backup.target` | Stash's backup directory (configured, else beside its database), or why it cannot be resolved. |
+| `backup.target` | `backend.ops.backup.target` | Stash's backup directory (configured, else beside its database), or why it cannot be resolved; also sweeps stale snapshots. |
 | `box.profile` | `backend.ops.box_profile.profile` | One performer's full profile, fetched when its page opens. |
 | `box.refresh_scene` | `backend.ops.box_scene.refresh_scene` | Re-read one scene from its source, store it, and return its card row. |
 | `box.studio` | `backend.ops.box_profile.studio` | One studio's full record, fetched when its page opens. |

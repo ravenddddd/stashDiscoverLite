@@ -8,8 +8,9 @@
  *
  * A downloaded copy is written under `assets/` (the one directory Stash
  * serves) with a random token in its name, and deleted as soon as the browser
- * has started reading it; the media worker sweeps whatever a closed tab left
- * behind. A copy written to the backup directory is the reader's to keep.
+ * has started reading it; the resident workers and every backup operation
+ * sweep whatever a closed tab left behind. A copy written to the backup
+ * directory is the reader's to keep.
  *
  * Settings and the custom fields are not in the file: settings live in
  * Stash's `config.yml` and the fields in Stash's own database, which Stash's

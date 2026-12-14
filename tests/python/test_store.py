@@ -3419,6 +3419,26 @@ class MirrorStampTest(unittest.TestCase):
         self.assertNotEqual(before, after)
 
 
+class SnapshotStash:
+    """Stash's backup-directory answer for the backup ops."""
+
+    def __init__(self, backup_dir="", database="", working=""):
+        self.backup_dir = backup_dir
+        self.database = database
+        self.working = working
+
+    def graphql(self, _query, _variables=None):
+        return {
+            "configuration": {
+                "general": {
+                    "backupDirectoryPath": self.backup_dir,
+                    "databasePath": self.database,
+                }
+            },
+            "systemStatus": {"workingDir": self.working},
+        }
+
+
 class BackupSnapshotTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -3427,6 +3447,15 @@ class BackupSnapshotTest(unittest.TestCase):
         self.conn = db.connect(db.db_path(self.dir))
         self.addCleanup(self.conn.close)
         schema.ensure_schema(self.conn)
+
+    def _stale_snapshot(self):
+        from backend.store import backups
+
+        path = backups.path_for(self.dir, backups.new_token())
+        with open(path, "wb") as handle:
+            handle.write(b"old")
+        os.utime(path, (1, 1))
+        return path
 
     def test_the_snapshot_is_a_usable_database_without_the_cache_ledgers(self):
         from backend.ops import backup
@@ -3470,25 +3499,55 @@ class BackupSnapshotTest(unittest.TestCase):
         )
         self.assertFalse(os.path.exists(path))
 
-    def test_export_writes_into_stash_s_backup_directory(self):
+    def test_create_sweeps_a_stale_snapshot_before_writing(self):
         from backend.ops import backup
 
-        class SnapshotStash:
-            def __init__(self, backup_dir="", database="", working=""):
-                self.backup_dir = backup_dir
-                self.database = database
-                self.working = working
+        old = self._stale_snapshot()
 
-            def graphql(self, _query, _variables=None):
-                return {
-                    "configuration": {
-                        "general": {
-                            "backupDirectoryPath": self.backup_dir,
-                            "databasePath": self.database,
-                        }
-                    },
-                    "systemStatus": {"workingDir": self.working},
-                }
+        result = backup.create(self.conn, {}, self.dir)
+
+        self.assertFalse(os.path.exists(old))
+        self.assertTrue(
+            os.path.exists(os.path.join(self.dir, "assets", result["file"]))
+        )
+
+    def test_cleanup_sweeps_stale_snapshots_for_an_unknown_token(self):
+        from backend.ops import backup
+
+        old = self._stale_snapshot()
+
+        self.assertEqual(
+            backup.cleanup(self.conn, {"token": "0" * 32}, self.dir),
+            {"removed": False},
+        )
+        self.assertFalse(os.path.exists(old))
+
+    def test_target_sweeps_stale_snapshots_even_without_a_connection(self):
+        from backend.ops import backup
+
+        old = self._stale_snapshot()
+
+        result = backup.target(None, {}, self.dir, None)
+
+        self.assertFalse(result["ok"])
+        self.assertFalse(os.path.exists(old))
+
+    def test_export_sweeps_a_stale_snapshot_too(self):
+        from backend.ops import backup
+
+        old = self._stale_snapshot()
+
+        backup.export(
+            self.conn,
+            {},
+            self.dir,
+            SnapshotStash(os.path.join(self.dir, "backups")),
+        )
+
+        self.assertFalse(os.path.exists(old))
+
+    def test_export_writes_into_stash_s_backup_directory(self):
+        from backend.ops import backup
 
         target_dir = os.path.join(self.dir, "backups")
         result = backup.export(
@@ -3502,72 +3561,56 @@ class BackupSnapshotTest(unittest.TestCase):
     def test_an_unset_backup_directory_falls_back_to_the_database_side(self):
         from backend.ops import backup
 
-        class SnapshotStash:
-            def __init__(self, database):
-                self.database = database
-
-            def graphql(self, _query, _variables=None):
-                return {
-                    "configuration": {
-                        "general": {
-                            "backupDirectoryPath": "",
-                            "databasePath": self.database,
-                        }
-                    },
-                    "systemStatus": {"workingDir": ""},
-                }
-
         database = os.path.join(self.dir, "data", "stash-go.sqlite")
         self.assertEqual(
-            backup.target(None, {}, self.dir, SnapshotStash(database))["dir"],
+            backup.target(None, {}, self.dir, SnapshotStash(database=database))[
+                "dir"
+            ],
             os.path.dirname(database),
         )
 
     def test_a_relative_backup_directory_is_resolved_against_the_working_dir(self):
         from backend.ops import backup
 
-        class SnapshotStash:
-            def graphql(self, _query, _variables=None):
-                return {
-                    "configuration": {
-                        "general": {
-                            "backupDirectoryPath": "backups",
-                            "databasePath": "/srv/stash/stash-go.sqlite",
-                        }
-                    },
-                    "systemStatus": {"workingDir": "/srv/stash"},
-                }
-
         self.assertEqual(
-            backup.target(None, {}, self.dir, SnapshotStash())["dir"],
+            backup.target(
+                None,
+                {},
+                self.dir,
+                SnapshotStash(
+                    backup_dir="backups",
+                    database="/srv/stash/stash-go.sqlite",
+                    working="/srv/stash",
+                ),
+            )["dir"],
             os.path.join("/srv/stash", "backups"),
         )
 
     def test_no_directory_at_all_reads_as_a_reason(self):
         from backend.ops import backup
 
-        class EmptyStash:
-            def graphql(self, _query, _variables=None):
-                return {"configuration": {"general": {
-                    "backupDirectoryPath": "", "databasePath": ""}}}
-
-        result = backup.target(None, {}, self.dir, EmptyStash())
+        result = backup.target(None, {}, self.dir, SnapshotStash())
         self.assertFalse(result["ok"])
         self.assertEqual(result["code"], "backup.noDirectory")
 
     def test_the_sweep_takes_old_snapshots_only(self):
         from backend.store import backups
 
-        bundles = backups.root(self.dir)
-        old = backups.path_for(self.dir, backups.new_token())
+        old = self._stale_snapshot()
         fresh = backups.path_for(self.dir, backups.new_token())
-        for path in (old, fresh):
-            with open(path, "wb") as handle:
-                handle.write(b"x")
-        os.utime(old, (1, 1))
+        with open(fresh, "wb") as handle:
+            handle.write(b"x")
 
         removed = backups.sweep(self.dir, max_age_ms=1000, now_ms=10_000_000_000)
         self.assertEqual(removed, 1)
         self.assertFalse(os.path.exists(old))
         self.assertTrue(os.path.exists(fresh))
-        self.assertTrue(os.path.isdir(bundles))
+        self.assertTrue(os.path.isdir(os.path.dirname(old)))
+
+    def test_the_sweep_does_not_create_a_missing_assets_directory(self):
+        from backend.store import backups
+
+        missing = os.path.join(self.dir, "gone")
+
+        self.assertEqual(backups.sweep(missing), 0)
+        self.assertFalse(os.path.exists(missing))

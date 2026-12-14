@@ -47,7 +47,7 @@ export function backupPrepare(): Promise<BackupSnapshot> {
   return storeOp<BackupSnapshot>("backup.create", {});
 }
 
-/** Delete a staged copy (a closed tab's leftover is swept by the worker). */
+/** Delete a staged copy (a closed tab's leftover is swept by every backup op and worker). */
 export function backupCleanup(token: string): Promise<void> {
   return storeOp("backup.cleanup", { token }).then(() => undefined);
 }

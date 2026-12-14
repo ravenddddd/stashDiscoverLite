@@ -120,6 +120,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Catalog page writes no longer run `PRAGMA optimize` after every page; a
   store operation that changes rows runs it once when its connection closes,
   and Sync and Scan still ANALYZE once at the end of a pass.
+- A downloaded database snapshot left behind by a closed tab is now swept by
+  every backup operation and by either resident worker, not only by the media
+  worker's download tick, so an orphan no longer stays under `assets/` when
+  that worker is off or has died.
 
 ### Changed
 

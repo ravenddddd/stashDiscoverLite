@@ -482,6 +482,22 @@ class DaemonRunTest(unittest.TestCase):
         self.assertGreater(beat, 0)
         self.assertEqual(owner, str(os.getpid()))
 
+    def test_the_loop_sweeps_a_stale_snapshot_without_a_connection(self):
+        from backend.store import backups
+
+        old = backups.path_for(self.dir, backups.new_token())
+        with open(old, "wb") as handle:
+            handle.write(b"old")
+        os.utime(old, (1, 1))
+        path = self.runtime(role="media", connection={})
+
+        def stop(_seconds):
+            open(os.path.join(self.dir, "stop.flag"), "w").close()
+
+        daemon.run(path, sleep=stop)
+
+        self.assertFalse(os.path.exists(old))
+
     def test_a_failing_tick_does_not_kill_the_worker(self):
         path = self.runtime()
         calls = []
