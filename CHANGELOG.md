@@ -75,6 +75,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Entity ids from a source (performers, tags, studios) are now stored
   lowercased, matching the lowercase filter and count lookups; profile rows
   and the tag ids inside `tags_json` follow the same key form.
+- A scene with more than 40 tags keeps all of its tag links and names in
+  storage so tag filters, counts and the tag picker see every tag; only the
+  rendered card and detail tag list stays capped at 40.
 
 ### Changed
 

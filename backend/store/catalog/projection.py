@@ -9,7 +9,7 @@ import os
 
 from .. import fields, trend
 from ..cache.pool import present_paths
-from .constants import BATCH, MAX_URLS
+from .constants import BATCH, MAX_TAGS, MAX_URLS
 
 LIST_DETAIL_CHARS = 400
 # One IN list per query; keeps below SQLite's bound-parameter limit on old
@@ -49,7 +49,7 @@ _SELECT_PERFORMERS = (
 def _tags(row):
     return [
         tag if isinstance(tag, dict) else {"id": "", "name": str(tag)}
-        for tag in json.loads(row["tags_json"] or "[]")
+        for tag in json.loads(row["tags_json"] or "[]")[:MAX_TAGS]
     ]
 
 

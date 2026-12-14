@@ -27,9 +27,6 @@ MAX_PAGE_SCENES = 500
 MAX_IMAGES = 1
 
 
-MAX_TAGS = 40
-
-
 def _changed(stored, merged):
     """Whether the row a merge would write differs from what is stored."""
     return stored is None or any(
@@ -163,7 +160,7 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
         duration = 0
     images = fields.string_list(scene.get("images"), MAX_IMAGES)
     urls = fields.url_list(scene.get("urls"), MAX_URLS)
-    tags = fields.tag_list(scene.get("tags"), MAX_TAGS)
+    all_tags = fields.tag_list(scene.get("tags"))
     performers = scene.get("performers")
     performers = performers if isinstance(performers, list) else []
 
@@ -182,7 +179,7 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
     stash_key = fields.stash_key(endpoint, scene_id)
     images_json = json.dumps(images, ensure_ascii=False)
     urls_json = json.dumps(urls, ensure_ascii=False)
-    tags_json = json.dumps(tags, ensure_ascii=False)
+    tags_json = json.dumps(all_tags, ensure_ascii=False)
     cover_url = images[0] if images else ""
     # A row whose values did not move is not rewritten: the UPDATE would
     # dirty the same pages and grow the WAL for nothing, and a re-scan of an
@@ -308,7 +305,7 @@ def _upsert_scene(conn, endpoint, scene, now, plugin_dir="",
     # diffed for the same reason as the performers'.
     wanted_tags = []
     seen_tags = set()
-    for tag in tags:
+    for tag in all_tags:
         tag_id = tag["id"]
         if tag_id and tag_id not in seen_tags:
             seen_tags.add(tag_id)

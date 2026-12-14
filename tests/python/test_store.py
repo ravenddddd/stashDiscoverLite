@@ -351,6 +351,45 @@ class StoreTest(unittest.TestCase):
         )
         self.assertEqual([card["id"] for card in result["scenes"]], ["s1"])
 
+    def test_tag_links_keep_every_tag_beyond_the_display_cap(self):
+        from backend.store.catalog.constants import MAX_TAGS
+
+        tags = [
+            {"id": "t%02d" % index, "name": "T%d" % index}
+            for index in range(MAX_TAGS + 5)
+        ]
+        self.upsert(scene("s1", tags=tags))
+        conn = self.connect()
+        try:
+            count = conn.execute(
+                "SELECT COUNT(*) FROM scene_tags WHERE box_scene_id='s1'"
+            ).fetchone()[0]
+        finally:
+            conn.close()
+        self.assertEqual(count, MAX_TAGS + 5)
+        result = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "criteria": {
+                    "tags": {
+                        "modifier": "INCLUDES",
+                        "value": ["t%02d" % MAX_TAGS],
+                    }
+                },
+            },
+        )
+        self.assertEqual([card["id"] for card in result["scenes"]], ["s1"])
+        self.assertEqual(len(result["scenes"][0]["tags"]), MAX_TAGS)
+        picker = self.run_op(
+            "catalog.entities",
+            {"endpoint": ENDPOINT, "kind": "tags", "q": "T%d" % MAX_TAGS},
+        )
+        self.assertEqual(
+            [(entry["id"], entry["name"]) for entry in picker],
+            [("t%02d" % MAX_TAGS, "T%d" % MAX_TAGS)],
+        )
+
     def test_a_row_that_fails_mid_write_leaves_no_partial_row(self):
         from unittest import mock
 

@@ -109,12 +109,12 @@ def url_list(value, take):
     return out
 
 
-def tag_list(value, take):
+def tag_list(value):
     """stash-box tags as [{"id", "name"}] (strings accepted for old rows)."""
     out = []
     if not isinstance(value, list):
         return out
-    for item in value[:take]:
+    for item in value:
         if isinstance(item, dict):
             tag_id = item.get("id")
             name = item.get("name")
