@@ -137,6 +137,20 @@ class BackupImportTest(unittest.TestCase):
         self.assertFalse(self.listed(NAME)["importable"])
         self.assertFalse(self.listed(foreign)["importable"])
 
+    def test_a_snapshot_with_a_path_outside_the_plugin_is_refused(self):
+        # A restored `rel_path` drives cache cleanup; one that escapes the
+        # plugin directory must fail the probe before the ledger is imported.
+        name = self.export()["file"]
+        self.write_db(
+            name,
+            "INSERT INTO image_files(source_url, rel_path, status)"
+            " VALUES('https://img.test/x.jpg', '../../outside.txt', 'ok')",
+        )
+        self.assertFalse(self.listed(name)["importable"])
+        with self.assertRaises(PluginError) as caught:
+            self.restore(name)
+        self.assertEqual(caught.exception.code, "backup.notOurDatabase")
+
     def test_a_restore_replaces_the_contents_and_keeps_a_copy_first(self):
         self.decision("e:a", at=1)
         self.export()

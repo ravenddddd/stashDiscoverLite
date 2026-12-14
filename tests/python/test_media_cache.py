@@ -11,7 +11,8 @@ from backend.services import images as image_service
 from backend.services import scrapers
 from backend.store import db, schema
 from backend.store.cache import images as image_store
-from backend.store.cache import shot_cache, trailers
+from backend.store.cache import pool, shot_cache, trailers
+from backend.store.catalog import projection
 
 
 class MediaCacheTest(unittest.TestCase):
@@ -36,6 +37,18 @@ class MediaCacheTest(unittest.TestCase):
         with open(path, "wb") as handle:
             handle.write(data)
         return path
+
+    def escaping_row(self, size=1):
+        """An `image_files` row whose path leaves assets/, and the file it names."""
+        outside = self.write("../outside.txt", b"keep")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO image_files(source_url, rel_path, content_type,"
+                " bytes, status) VALUES('https://img.test/x.jpg',"
+                " '../outside.txt', 'image/jpeg', ?, 'ok')",
+                (size,),
+            )
+        return outside
 
     @staticmethod
     def fake_download(data):
@@ -125,6 +138,73 @@ class MediaCacheTest(unittest.TestCase):
         removed = shot_cache.clear(self.conn, self.dir)
         self.assertEqual(removed, 1)
         self.assertEqual(shot_cache.stats(self.conn, 64)["files"], 0)
+
+    def test_an_asset_path_must_stay_under_assets(self):
+        root = image_service.asset_root(self.dir)
+        self.assertTrue(pool.asset_path(self.dir, "cache/images/a.jpg"))
+        self.assertEqual(pool.asset_path(self.dir, "../outside.txt"), "")
+        self.assertEqual(pool.asset_path(self.dir, "/etc/passwd"), "")
+        self.assertEqual(pool.asset_path_in(root, ""), "")
+        self.assertEqual(pool.asset_path_in(root, "."), "")
+        if os.name == "nt":
+            self.assertEqual(
+                pool.asset_path(self.dir, "C:\\Windows\\win.ini"), ""
+            )
+
+    def test_the_clear_does_not_unlink_outside_the_cache(self):
+        # A restored ledger can carry any string in `rel_path`; cleanup must
+        # never follow it out of `assets/`.
+        outside = self.escaping_row()
+        self.assertEqual(image_store.clear(self.conn, self.dir), 1)
+        self.assertTrue(os.path.exists(outside))
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM image_files"
+            ).fetchone()[0],
+            0,
+        )
+
+    def test_the_trim_does_not_evict_outside_the_cache(self):
+        outside = self.escaping_row(20 * 1024 * 1024)
+        image_store.POOL.trim(self.conn, self.dir, 16 * 1024 * 1024)
+        self.assertTrue(os.path.exists(outside))
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM image_files"
+            ).fetchone()[0],
+            0,
+        )
+
+    def test_a_read_drops_a_path_outside_the_cache(self):
+        self.escaping_row()
+        root = image_service.asset_root(self.dir)
+        live = projection._live_local(self.conn, root, ["../outside.txt"])
+        self.assertEqual(live, set())
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM image_files"
+            ).fetchone()[0],
+            0,
+        )
+
+    def test_the_trailer_lookup_drops_an_escaping_path(self):
+        outside = self.write("../outside.txt", b"keep")
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO trailer_files(source_url, rel_path, bytes,"
+                " status) VALUES('https://cc.test/p.mp4', '../outside.txt',"
+                " 1, 'ok')"
+            )
+        self.assertEqual(
+            trailers.lookup(self.conn, self.dir, "https://cc.test/p.mp4"), ""
+        )
+        self.assertTrue(os.path.exists(outside))
+        self.assertEqual(
+            self.conn.execute(
+                "SELECT COUNT(*) FROM trailer_files"
+            ).fetchone()[0],
+            0,
+        )
 
     def test_the_trailer_failure_is_kept_for_an_hour(self):
         with self.conn:

@@ -64,7 +64,8 @@ def lookup(conn, plugin_dir, url):
     if not row:
         return ""
     rel_path = row[0] or ""
-    if not rel_path or not os.path.exists(asset_path(plugin_dir, rel_path)):
+    path = asset_path(plugin_dir, rel_path)
+    if not path or not os.path.exists(path):
         conn.execute(
             "DELETE FROM trailer_files WHERE source_url=?", (url,)
         )

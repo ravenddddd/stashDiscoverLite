@@ -9,6 +9,7 @@ import os
 
 from ...services import images as image_service
 from .. import fields
+from ..cache.pool import asset_path_in
 from .constants import BATCH, MAX_URLS
 
 LIST_DETAIL_CHARS = 400
@@ -253,7 +254,8 @@ def _live_local(conn, root, rel_paths):
     for rel_path in rel_paths:
         if not rel_path or rel_path in live or rel_path in dead:
             continue
-        if os.path.exists(os.path.join(root, rel_path)):
+        path = asset_path_in(root, rel_path)
+        if path and os.path.exists(path):
             live.add(rel_path)
         else:
             dead.append(rel_path)

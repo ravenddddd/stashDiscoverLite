@@ -19,6 +19,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   decisions and the download ledger to a rebuild: the missing tables and
   indexes are created in the existing file. A file this version cannot
   complete is refused, not wiped.
+- A restored database can no longer point the cache cleanup at a file
+  outside the plugin directory: a snapshot whose ledger names an escaping
+  path is refused, and a path that leaves `assets/` is never followed.
 
 ### Changed
 

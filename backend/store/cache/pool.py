@@ -24,9 +24,26 @@ DAY_MS = 24 * 60 * 60 * 1000
 WORKERS = 4
 
 
+def asset_path_in(root, rel_path):
+    """`rel_path` resolved under `root`, or "" when it would leave it.
+
+    `rel_path` is written by this plugin, but a restored snapshot can carry
+    any string in it. A bare join would let cache cleanup unlink a file
+    outside `root`, so a path that escapes is refused here rather than
+    followed.
+    """
+    if not rel_path:
+        return ""
+    root = os.path.normpath(root)
+    path = os.path.normpath(os.path.join(root, rel_path))
+    if not path.startswith(root + os.sep):
+        return ""
+    return path
+
+
 def asset_path(plugin_dir, rel_path):
-    """Where a pool's `rel_path` lives: every pool is under assets/."""
-    return os.path.join(plugin_dir, "assets", rel_path)
+    """Where a pool's `rel_path` lives, or "" when it would escape assets/."""
+    return asset_path_in(os.path.join(plugin_dir, "assets"), rel_path)
 
 
 class Pool:
@@ -248,9 +265,10 @@ class Pool:
                 break
             if url in protected:
                 continue
-            if rel_path:
+            path = asset_path(plugin_dir, rel_path)
+            if path:
                 try:
-                    os.remove(asset_path(plugin_dir, rel_path))
+                    os.remove(path)
                 except OSError:
                     pass
             conn.execute(
@@ -392,9 +410,10 @@ class Pool:
             "SELECT rel_path FROM {table}".format(table=self.table)
         ).fetchall()
         for (rel_path,) in rows:
-            if rel_path and plugin_dir:
+            path = asset_path(plugin_dir, rel_path) if plugin_dir else ""
+            if path:
                 try:
-                    os.remove(asset_path(plugin_dir, rel_path))
+                    os.remove(path)
                 except OSError:
                     pass
         conn.execute("DELETE FROM {table}".format(table=self.table))

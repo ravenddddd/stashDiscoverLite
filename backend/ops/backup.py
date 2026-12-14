@@ -27,6 +27,7 @@ from ..core.daemon_files import ROLE_MEDIA, ROLE_SYNC
 from ..core.errors import PluginError
 from ..store import backups, db, downloads, schema
 from ..store.cache import images, shot_cache, trailers
+from ..store.cache.pool import asset_path_in
 from . import daemons
 
 # File ledgers, not data: their rows point at files outside the backup.
@@ -71,7 +72,7 @@ def _uri(path):
     return attach_uri(path) + "&immutable=1"
 
 
-def _probe(path, integrity=False):
+def _probe(path, plugin_dir=None, integrity=False):
     """`(schema version, reason)`; reason is None when this build can take it."""
     try:
         with open(path, "rb") as handle:
@@ -98,6 +99,25 @@ def _probe(path, integrity=False):
             current = version >= schema.SCHEMA_VERSION
             if current and not schema.tables_complete(conn):
                 return version, "not-our-db"
+            # A restored `rel_path` drives an unlink inside the plugin's asset
+            # directory, so a snapshot carrying one that resolves outside it
+            # is refused rather than imported. Our own snapshots empty these
+            # ledgers.
+            if plugin_dir:
+                root = os.path.join(plugin_dir, "assets")
+            else:
+                root = os.path.dirname(os.path.abspath(path))
+            for table in CACHE_TABLES:
+                try:
+                    rows = conn.execute(
+                        "SELECT rel_path FROM {} WHERE rel_path != ''".format(
+                            table
+                        )
+                    )
+                except sqlite3.Error:
+                    continue
+                if any(not asset_path_in(root, row[0]) for row in rows):
+                    return version, "not-our-db"
             if integrity:
                 row = conn.execute("PRAGMA integrity_check").fetchone()
                 if not row or str(row[0]).strip().lower() != "ok":
@@ -287,7 +307,7 @@ def list_snapshots(conn, payload=None, plugin_dir=None, stash=None):
             info = entry.stat()
         except OSError:
             continue
-        version, reason = _probe(entry.path)
+        version, reason = _probe(entry.path, plugin_dir)
         files.append(
             (
                 int(info.st_mtime * 1000),
@@ -343,7 +363,7 @@ def restore(conn, payload=None, plugin_dir=None, stash=None):
     payload = payload if isinstance(payload, dict) else {}
     directory = _target_dir(stash)
     path = _resolve(directory, payload.get("name"))
-    version, reason = _probe(path, integrity=True)
+    version, reason = _probe(path, plugin_dir, integrity=True)
     if reason == "invalid":
         raise PluginError("backup.fileInvalid")
     if reason == "not-our-db":

@@ -12,7 +12,7 @@ import os
 from ...services import images as image_service
 from ...services import scrapers
 from .. import db
-from .pool import Pool
+from .pool import Pool, asset_path_in
 
 IMAGE_BATCH = 6
 # The cap is a plugin setting (`imageCacheMb`); this is the default when the
@@ -121,7 +121,8 @@ def reconcile(conn, _payload=None, plugin_dir=None):
     for url, rel_path in conn.execute(
         "SELECT source_url, rel_path FROM image_files WHERE status='ok'"
     ).fetchall():
-        if not rel_path or not os.path.exists(os.path.join(root, rel_path)):
+        path = asset_path_in(root, rel_path)
+        if not path or not os.path.exists(path):
             dead.append(url)
     if dead:
         conn.executemany(
