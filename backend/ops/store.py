@@ -295,7 +295,6 @@ OPS = {
     "scrapers.check": ("backend.ops.scrapers", "check_rules", {STASH, SCRAPERS}),
     "trailer.ensure": ("backend.store.cache.trailers", "ensure", {STASH, SCRAPERS}),
     "entities.list": ("backend.ops.entities", "list_states", {STASH}),
-    "entities.excluded": ("backend.ops.entities", "excluded", frozenset()),
     "entity.import": ("backend.services.importer", "import_entity", {STASH, SCRAPERS}),
     "image.ensure": ("backend.store.cache.images", "ensure", {SCRAPERS}),
     "box.refresh_scene": ("backend.ops.box_scene", "refresh_scene", {STASH, SCRAPERS}),

@@ -58,7 +58,6 @@ from a table here, and when a documented handler differs from the registry.
 | `downloads.list` | `backend.ops.downloads.list_rows` | The ledger, filtered, sorted and paged in the backend. |
 | `downloads.pick_file` | `backend.ops.downloads.pick_file` | Records the reader's file and queues the import for it. |
 | `downloads.refresh` | `backend.ops.downloads.refresh_row` | Runs the catch-up steps on a row that is already imported. |
-| `entities.excluded` | `backend.ops.entities.excluded` | A performer's stored scenes that the ignored performers, studio or tags take out of a list, split by reason. |
 | `entities.list` | `backend.ops.entities.list_states` | The subscription and ignore states on record, refreshed first when Stash can be read. |
 | `entity.import` | `backend.services.importer.import_entity` | Find one source entity by link, name or alias, then link a name match or create the record, with a studio's parent first. |
 | `image.ensure` | `backend.store.cache.images.ensure` | Localize the images a batch of stored rows names (cover, performer, studio, scene image, site icon); `missing: true` works the prefetch backlog. |
