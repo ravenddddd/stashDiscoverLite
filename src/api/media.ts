@@ -135,7 +135,8 @@ export async function downloadTrailer(
 export async function sceneShots(
   endpoint: string,
   sceneId: string,
-  force = false
+  force = false,
+  link = ""
 ): Promise<SceneShots> {
   const settings = await readPluginSettingsOrEmpty();
   // Off means no plugin process and no source request at all. The other
@@ -156,6 +157,7 @@ export async function sceneShots(
     endpoint,
     scene_id: sceneId,
     force,
+    ...(link.trim() ? { link: link.trim() } : {}),
     shots_cache_mb:
       Number.isFinite(shotsMb) && shotsMb > 0 ? shotsMb : undefined,
   });

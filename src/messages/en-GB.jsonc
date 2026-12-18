@@ -10,9 +10,11 @@
   // source copy (and its toast), and search the indexers. Drawn by
   // dialog/actions/{local-scene,refresh,search}-action.tsx; the downloads row
   // reuses "Open in Stash".
+  "sdl.dialog.action.more": "More actions",
   "sdl.dialog.action.openInStash": "Open in Stash",
   "sdl.dialog.action.refresh": "Re-sync",
   "sdl.dialog.action.refreshed": "Scene refreshed",
+  "sdl.dialog.action.scrapeLink": "Scrape shots and trailer from a link…",
   "sdl.dialog.action.search": "Search Resources",
   "sdl.dialog.action.searching": "Searching…",
   // The carousel: its waits, the trailer slide's states and its control names.
@@ -41,6 +43,9 @@
   // The push dialog's own frame.
   "sdl.dialog.download": "Download",
   "sdl.dialog.download.hint": "The policy this download uses.",
+  "sdl.dialog.scrape.link": "Scene link",
+  "sdl.dialog.scrape.submit": "Scrape",
+  "sdl.dialog.scrape.title": "Scrape from a link",
   // The dialog's indexer search: the bar, its advanced options, the push
   // states and the result table.
   "sdl.dialog.search.advanced": "Advanced",
@@ -866,6 +871,7 @@
   "server.search.noQuery": "No search query provided.",
   // Messages shared by every service: an unreachable host, an unexpected
   // status, a rejected key, a missing setting, and the success lines.
+  "server.shots.invalidLink": "This link is not supported by any enabled scraper rule",
   "server.source.notConfigured": "No source is configured",
   "server.source.unavailable": "Source unavailable: {detail}",
   // A generic Torznab endpoint's caps check.

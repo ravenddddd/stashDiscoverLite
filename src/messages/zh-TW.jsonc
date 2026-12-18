@@ -10,9 +10,11 @@
   // source copy (and its toast), and search the indexers. Drawn by
   // dialog/actions/{local-scene,refresh,search}-action.tsx; the downloads row
   // reuses "Open in Stash".
+  "sdl.dialog.action.more": "更多操作",
   "sdl.dialog.action.openInStash": "在 Stash 中開啟",
   "sdl.dialog.action.refresh": "重新同步",
   "sdl.dialog.action.refreshed": "短片已重新整理",
+  "sdl.dialog.action.scrapeLink": "透過指定連結刮削劇照和預告…",
   "sdl.dialog.action.search": "搜尋資源",
   "sdl.dialog.action.searching": "搜尋中…",
   // The carousel: its waits, the trailer slide's states and its control names.
@@ -41,6 +43,9 @@
   // The push dialog's own frame.
   "sdl.dialog.download": "下載",
   "sdl.dialog.download.hint": "選擇這次下載使用的策略。",
+  "sdl.dialog.scrape.link": "短片連結",
+  "sdl.dialog.scrape.submit": "刮削",
+  "sdl.dialog.scrape.title": "透過連結刮削",
   // The dialog's indexer search: the bar, its advanced options, the push
   // states and the result table.
   "sdl.dialog.search.advanced": "進階",
@@ -861,6 +866,7 @@
   "server.search.noQuery": "沒有搜尋關鍵字。",
   // Messages shared by every service: an unreachable host, an unexpected
   // status, a rejected key, a missing setting, and the success lines.
+  "server.shots.invalidLink": "沒有啟用的抓取規則支援這個連結",
   "server.source.notConfigured": "沒有設定來源站",
   "server.source.unavailable": "來源站暫時無法使用：{detail}",
   // A generic Torznab endpoint's caps check.

@@ -38,7 +38,7 @@ vi.mock("@/api/downloads", async (importOriginal) => ({
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { setIndexerHealth } from "@/features/dialog/search/state";
 import { indexerIdentity } from "@/config/indexer-identity";
 
@@ -65,6 +65,7 @@ const want = vi.fn();
 const wanted = vi.fn(() => false);
 const isIgnored = vi.fn(() => false);
 const refresh = vi.fn();
+const scrapeShots = vi.fn();
 
 function button(selector: string): HTMLButtonElement {
   const found = document.querySelector(selector);
@@ -93,6 +94,7 @@ beforeEach(() => {
     ignored: isIgnored,
     refresh,
     refetchShots: vi.fn(),
+    scrapeShots,
   });
   settingsState.value = {
     indexerEnabled: true,
@@ -331,5 +333,37 @@ describe("the scene action row", () => {
     expect(ignore).toHaveBeenCalledTimes(1);
     expect(ban.textContent).toContain("Ignore");
     expect(ban.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("scrapes shots and trailer from a link picked in the refresh menu", async () => {
+    scrapeShots.mockResolvedValueOnce(undefined);
+    const item = document.querySelector(
+      ".sdl-refresh-more .dropdown-item"
+    ) as HTMLElement;
+    expect(item.textContent).toContain("Scrape");
+    act(() => {
+      item.click();
+    });
+    const input = document.querySelector(
+      "#sdl-scrape-link-input"
+    ) as HTMLInputElement;
+    expect(input).not.toBeNull();
+    const submit = document.querySelector(
+      ".sdl-scrape-link-dialog .btn-primary"
+    ) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+
+    act(() => {
+      fireEvent.change(input, {
+        target: { value: " https://www.data18.com/scenes/12345 " },
+      });
+    });
+    await act(async () => {
+      fireEvent.click(submit);
+    });
+    expect(scrapeShots).toHaveBeenCalledWith(
+      "https://www.data18.com/scenes/12345"
+    );
+    expect(document.querySelector(".sdl-scrape-link-dialog")).toBeNull();
   });
 });

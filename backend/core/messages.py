@@ -96,6 +96,8 @@ PARAMS = {
     # failed.
     "box.sceneNotFound": (),
     "box.sceneNotStored": (),
+    # A manual shot-scrape link no scraper rule accepts.
+    "shots.invalidLink": (),
     # A page whose rows the catalog could not store: a stream read stops and
     # keeps its cursor instead of moving past them.
     "catalog.pageNotStored": (),

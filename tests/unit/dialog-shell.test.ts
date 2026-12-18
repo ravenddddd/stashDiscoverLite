@@ -132,6 +132,7 @@ beforeEach(() => {
     search: vi.fn(),
     refresh: vi.fn(),
     refetchShots: vi.fn(),
+    scrapeShots: vi.fn(),
     ignore,
     want,
     wanted: () => false,

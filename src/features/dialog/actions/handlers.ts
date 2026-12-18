@@ -26,6 +26,8 @@ export interface SceneActionHandlers {
   refresh(): Promise<void> | void;
   /** Re-fetches the album only, bypassing its TTL (the corner badge). */
   refetchShots(): Promise<void> | void;
+  /** Fetches shots and trailer using one caller-supplied scene link. */
+  scrapeShots(link: string): Promise<void> | void;
 }
 
 let handlers: SceneActionHandlers | null = null;

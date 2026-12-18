@@ -79,4 +79,30 @@ describe("sceneShots and the media switch", () => {
       expect.objectContaining({ op: "shots.fetch" })
     );
   });
+
+  it("passes a manual link with the fetch request", async () => {
+    runOp.mockResolvedValue({
+      status: "ok",
+      urls: [],
+      fetched_at: 1,
+      cached: false,
+    });
+
+    await sceneShots(
+      "endpoint",
+      "scene",
+      true,
+      " https://www.data18.com/scenes/12345 "
+    );
+
+    expect(runOp).toHaveBeenCalledWith(
+      expect.objectContaining({
+        op: "shots.fetch",
+        payload: expect.objectContaining({
+          force: true,
+          link: "https://www.data18.com/scenes/12345",
+        }),
+      })
+    );
+  });
 });

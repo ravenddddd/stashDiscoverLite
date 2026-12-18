@@ -609,11 +609,12 @@ async function refreshCurrentScene(): Promise<void> {
 }
 
 /**
- * Re-fetches only the album, bypassing the shots TTL: the no-shots badge's
- * click. The scene itself is not re-read; a found gallery replaces the empty
- * slide list, and a still-empty one keeps its reason.
+ * Re-fetches the album, bypassing the shots TTL: the no-shots badge's click,
+ * or the manual scrape's specified link. The scene itself is not re-read; a
+ * found gallery replaces the empty slide list, and a still-empty one keeps
+ * its reason.
  */
-async function refetchShots(): Promise<void> {
+async function fetchShotsFrom(link?: string): Promise<void> {
   const target = sceneTarget();
   if (!target) return;
   // The reader is asking now: the open-time probe must not start later or
@@ -624,7 +625,7 @@ async function refetchShots(): Promise<void> {
   // The corner shows its fetching label while the request runs.
   useCarousel.getState().setShots("unknown");
   try {
-    const shots = await sceneShots(target.endpoint, target.sceneId, true);
+    const shots = await sceneShots(target.endpoint, target.sceneId, true, link);
     if (shotSeq !== gallerySeq || !target.stillCurrent()) return;
     await probeShots(
       target.endpoint,
@@ -644,6 +645,14 @@ async function refetchShots(): Promise<void> {
     // The failure is not a new verdict: put the corner back as it was.
     useCarousel.getState().setShots("none", keep);
   }
+}
+
+async function refetchShots(): Promise<void> {
+  return fetchShotsFrom();
+}
+
+async function scrapeShots(link: string): Promise<void> {
+  return fetchShotsFrom(link);
 }
 
 /**
@@ -673,5 +682,6 @@ export function installDialogController(next: DialogActions): void {
     ignored: () => currentDecisionKind() === "ignored",
     refresh: refreshCurrentScene,
     refetchShots,
+    scrapeShots,
   });
 }

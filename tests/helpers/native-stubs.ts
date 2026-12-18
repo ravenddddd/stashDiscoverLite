@@ -116,10 +116,12 @@ StubDropdown.Item = (props: AnyProps): unknown =>
       href: "#",
       role: "button",
       className: cx("dropdown-item", props.className as string),
-      onClick: () =>
-        typeof props.onSelect === "function"
-          ? (props.onSelect as (key: unknown) => void)(props.eventKey)
-          : undefined,
+      onClick: (event: unknown) => {
+        if (typeof props.onClick === "function") props.onClick(event);
+        if (typeof props.onSelect === "function") {
+          (props.onSelect as (key: unknown) => void)(props.eventKey);
+        }
+      },
     },
     props.children
   );

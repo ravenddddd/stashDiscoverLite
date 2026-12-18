@@ -339,7 +339,33 @@
   margin: 0;
 }
 
-.sdl-dialog-acts .sdl-refresh-btn { margin-right: auto; }
+.sdl-dialog-acts .sdl-refresh-split { margin-right: auto; }
+
+.sdl-refresh-split { display: inline-flex; }
+
+.sdl-refresh-split .sdl-refresh-btn {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.sdl-refresh-more { display: inline-flex; }
+
+.sdl-refresh-split .sdl-refresh-caret {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid rgba(0, 0, 0, 0.25);
+  padding: 0 6px;
+  line-height: 1;
+}
+
+.sdl-refresh-split .sdl-refresh-caret::after { display: none; }
+
+.sdl-refresh-more .dropdown-menu {
+  min-width: 0;
+  left: auto;
+  right: 0;
+  white-space: nowrap;
+}
 
 /* The local-scene menu in the action row: Stash's `scene-select-*` rows need
    room for the screenshot and the title, and Bootstrap's item defaults would
@@ -362,7 +388,7 @@
 
 /* The wide row pushes the rest away from the refresh; in the grid every cell
    is equal, and that auto margin would keep this one at content width. */
-.sdl-dialog-acts .sdl-refresh-btn { margin-right: 0; }
+.sdl-dialog-acts .sdl-refresh-split { margin-right: 0; }
 
 .sdl-scene-dialog .modal-dialog { margin: 0; max-width: 100%; }
 }

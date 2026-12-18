@@ -10,9 +10,11 @@
   // source copy (and its toast), and search the indexers. Drawn by
   // dialog/actions/{local-scene,refresh,search}-action.tsx; the downloads row
   // reuses "Open in Stash".
+  "sdl.dialog.action.more": "その他の操作",
   "sdl.dialog.action.openInStash": "Stash で開く",
   "sdl.dialog.action.refresh": "再同期",
   "sdl.dialog.action.refreshed": "シーンを更新しました",
+  "sdl.dialog.action.scrapeLink": "指定したリンクからスクリーンショットと予告を取得…",
   "sdl.dialog.action.search": "リソースを検索",
   "sdl.dialog.action.searching": "検索中…",
   // The carousel: its waits, the trailer slide's states and its control names.
@@ -41,6 +43,9 @@
   // The push dialog's own frame.
   "sdl.dialog.download": "ダウンロード",
   "sdl.dialog.download.hint": "このダウンロードで使うポリシー。",
+  "sdl.dialog.scrape.link": "シーンのリンク",
+  "sdl.dialog.scrape.submit": "取得",
+  "sdl.dialog.scrape.title": "リンクから取得",
   // The dialog's indexer search: the bar, its advanced options, the push
   // states and the result table.
   "sdl.dialog.search.advanced": "詳細",
@@ -861,6 +866,7 @@
   "server.search.noQuery": "検索キーワードがありません。",
   // Messages shared by every service: an unreachable host, an unexpected
   // status, a rejected key, a missing setting, and the success lines.
+  "server.shots.invalidLink": "このリンクは有効なスクレイパールールで対応していません",
   "server.source.notConfigured": "ソースが設定されていません",
   "server.source.unavailable": "ソースを利用できません：{detail}",
   // A generic Torznab endpoint's caps check.

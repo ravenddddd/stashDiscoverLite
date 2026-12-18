@@ -1447,6 +1447,43 @@ class StoreTest(unittest.TestCase):
         card = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})["scenes"][0]
         self.assertEqual(card["shots_status"], "")
 
+    def test_a_manual_link_scrapes_shots_without_a_stored_source_link(self):
+        from unittest import mock
+
+        from backend.store import shots as shots_store
+
+        self.upsert(scene("s1"))
+        seen = []
+
+        def find(_plugin_dir, links):
+            seen.append([item["url"] for item in links])
+            return (
+                ["https://pics.dmm.co.jp/a.jpg"],
+                "https://dmm.co.jp/a.mp4",
+                "auto",
+                "r18",
+                True,
+            )
+
+        box = mock.Mock()
+        box.config.return_value = {}
+        with mock.patch.object(
+            shots_store.scrapers, "find", side_effect=find
+        ):
+            result = self.run_op(
+                "shots.fetch",
+                {
+                    "endpoint": ENDPOINT,
+                    "scene_id": "s1",
+                    "link": "https://www.data18.com/scenes/3137737",
+                },
+                stash=box,
+            )
+        self.assertEqual(seen[0], ["https://www.data18.com/scenes/3137737"])
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["urls"], ["https://pics.dmm.co.jp/a.jpg"])
+        self.assertEqual(result["trailer"], "https://dmm.co.jp/a.mp4")
+
     def test_shots_source_sees_urls_past_the_display_cap(self):
         from backend.store import shots as shots_store
         from backend.store.catalog.constants import MAX_URLS

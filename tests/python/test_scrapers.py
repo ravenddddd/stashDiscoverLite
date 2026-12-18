@@ -812,6 +812,34 @@ class ScraperTest(unittest.TestCase):
         self.assertEqual((shots, trailer), ([], ""))
         self.assertFalse(matched)
 
+    def test_a_manual_link_must_use_the_matching_rules_host(self):
+        self.install(R18, DATA18)
+        self.assertTrue(
+            scrapers.manual_link_allowed(
+                self.dir, "https://r18.test/videos/id=ipx00123/"
+            )
+        )
+        self.assertTrue(
+            scrapers.manual_link_allowed(
+                self.dir, "https://www.data18.test/scenes/1398922-x"
+            )
+        )
+        self.assertFalse(
+            scrapers.manual_link_allowed(
+                self.dir, "http://127.0.0.1/?r18.test/id=ipx00123"
+            )
+        )
+        self.assertFalse(
+            scrapers.manual_link_allowed(
+                self.dir, "https://evil-r18.test/id=ipx00123"
+            )
+        )
+        self.assertFalse(
+            scrapers.manual_link_allowed(
+                self.dir, "ftp://r18.test/id=ipx00123/"
+            )
+        )
+
     def test_the_order_decides_the_winner(self):
         self.install(R18, DATA18)
         bodies = {
