@@ -5,7 +5,8 @@
  * slot for anything it wants to place beside the entity, so the module finds
  * the places it knows and keeps a node in each while Stash re-renders:
  *
- * - the `name-icons` row beside the title carries the state's two buttons;
+ * - the `name-icons` row beside the title carries the state's two buttons, but
+ *   only when the entity has a source link;
  * - the `card-popovers` row under a card carries the state's mark;
  * - the `details-edit` action row carries the link to the plugin's page for
  *   the same entity.
@@ -25,8 +26,9 @@
  * Stash's own GraphQL (see state/api.ts); the buttons are drawn before that
  * answer arrives, using what this session last saw, and corrected when it
  * lands. A click changes them immediately and the write either confirms it or
- * puts it back. The Discover link asks for the entity's source links once per
- * page. And because Stash's React tree redraws the rows this module adds to, a
+ * puts it back. The state buttons and the Discover link share one request for
+ * the entity's source links per page. And because Stash's React tree redraws
+ * the rows this module adds to, a
  * MutationObserver re-places the same nodes before the browser paints — the
  * buttons never blink out and back.
  */
@@ -158,6 +160,13 @@ function placeSwitch(): void {
 
 function updateSwitch(entity: EntityRef | null): void {
   if (!entity) {
+    clearSwitch();
+    return;
+  }
+  ensureSourceLinks(entity);
+  // Only a linked entity can enter the subscription feed or be followed by
+  // Sync, so an entity without a source link has nothing to set here.
+  if (!(sourceLinks.get(entityStateKey(entity.type, entity.id)) ?? []).length) {
     clearSwitch();
     return;
   }
@@ -380,6 +389,16 @@ const sourceLinks = new Map<
   Array<{ endpoint: string; stash_id: string }>
 >();
 
+/** Source-link requests in flight, so both callers share one query. */
+const linksLoading = new Set<string>();
+
+function ensureSourceLinks(entity: EntityRef): void {
+  const key = entityStateKey(entity.type, entity.id);
+  if (sourceLinks.has(key) || linksLoading.has(key)) return;
+  linksLoading.add(key);
+  void refreshLinks(entity).finally(() => linksLoading.delete(key));
+}
+
 const LINK_QUERIES: Record<EntityKind, string> = {
   performer:
     "query($id:ID!){findPerformer(id:$id){stash_ids{endpoint stash_id}}}",
@@ -411,7 +430,9 @@ async function refreshLinks(entity: EntityRef): Promise<void> {
     sourceLinks.set(key, rows);
     // The answer may arrive after the reader navigated on; ask the address
     // again rather than trusting the one this query was made for.
-    updateDiscoverLink(entityFromPath(window.location.pathname));
+    const current = entityFromPath(window.location.pathname);
+    updateDiscoverLink(current);
+    updateSwitch(current);
   } catch {
     // No answer is not an answer: the button simply does not appear.
   }
@@ -445,7 +466,7 @@ function updateDiscoverLink(entity: EntityRef | null): void {
     discoverNode?.remove();
     discoverNode = null;
     discoverFor = key;
-    if (!sourceLinks.has(key)) void refreshLinks(entity);
+    ensureSourceLinks(entity);
   }
 
   const links = sourceLinks.get(key) ?? [];
