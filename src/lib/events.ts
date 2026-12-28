@@ -14,7 +14,7 @@
 export const DECISION_EVENT = "sdl:decision-changed";
 
 /**
- * An ignore record changed — ignored here, undone, or restored on the
- * management page: the lists behind the dialog re-read.
+ * A scene decision changed — hidden here, undone, or restored on the
+ * management page: the lists behind the dialog repaint.
  */
-export const IGNORE_CHANGED_EVENT = "sdl:ignore-changed";
+export const DECISION_REPAINT_EVENT = "sdl:decision-repaint";

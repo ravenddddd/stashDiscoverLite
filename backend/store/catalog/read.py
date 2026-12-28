@@ -14,7 +14,7 @@ from .constants import BATCH
 
 
 def states(conn, scenes):
-    """Attach `state` to each card: owned, ignored, wanted or none.
+    """Attach `state` to each card: owned, hidden, wanted or none.
 
     One query per fact for the whole page; the page is at most a few hundred
     keys and every lookup is a primary-key hit.
@@ -37,10 +37,10 @@ def states(conn, scenes):
             " ORDER BY created_at".format(marks),
             chunk,
         ):
-            # Owned outranks an intention; wanted and ignored never coexist.
+            # Owned outranks an intention; wanted and hidden never coexist.
             if states.get(key) == "owned":
                 continue
-            states[key] = "ignored" if kind == "ignored" else "wanted"
+            states[key] = "hidden" if kind == "hidden" else "wanted"
     for row, key in zip(scenes, keys):
         row["state"] = states.get(key, "none")
         # The owning list's attach step reads this; a source-only row has none.
@@ -195,17 +195,17 @@ def _scenes(conn, payload, plugin_dir=None):
 
     requested_states = criteria_filter.decision_states(payload)
     hidden_count = None
-    if "ignored" not in requested_states:
+    if "hidden" not in requested_states:
         # One scan answers both numbers: the rows the state filter shows and
-        # the ones it would show with ignored added back, so the ignore filter
+        # the ones it would show with hidden added back, so the state filter
         # is not paid for twice over the same joins.
         shown_sql, shown_args = criteria_filter.decision_clause(
             requested_states
         )
         widened_sql, widened_args = criteria_filter.decision_clause(
-            [*requested_states, "ignored"]
+            [*requested_states, "hidden"]
         )
-        # Adding ignored can complete the set, and a complete set names no
+        # Adding hidden can complete the set, and a complete set names no
         # clause: every row counts.
         widened_sql = widened_sql or "1"
         base_criteria = dict(payload.get("criteria") or {})
@@ -347,17 +347,17 @@ def _scenes(conn, payload, plugin_dir=None):
             params + [-1 if page_limit is None else page_limit, offset],
         ).fetchall()
 
-    # How many rows the ignore filter took out of this view. It is a count,
-    # not a list: the UI says "N hidden" and offers the toggle.
-    hidden_ignored = 0
+    # How many rows the state filter took out of this view. It is a count,
+    # not a list: the UI says "N excluded" and offers the toggle.
+    excluded_by_state = 0
     if hidden_count is not None:
         if window is not None:
             hidden_count = min(hidden_count, window)
-        hidden_ignored = max(0, hidden_count - count)
+        excluded_by_state = max(0, hidden_count - count)
 
     return {
         "count": count,
-        "hidden_ignored": hidden_ignored,
+        "excluded_by_state": excluded_by_state,
         "scenes": states(
             conn,
             projection._verify_images(

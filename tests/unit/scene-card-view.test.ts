@@ -31,8 +31,8 @@ function scene(overrides: Partial<BoxScene> = {}): BoxScene {
 
 const context = {
   zoom: 2,
-  showIgnored: false,
-  ignored: false,
+  showHidden: false,
+  hidden: false,
   today: "2026-01-01",
 };
 
@@ -138,7 +138,7 @@ describe("buildSceneCardView", () => {
     expect(
       buildSceneCardView(upcoming, {
         ...context,
-        decision: "ignored",
+        decision: "hidden",
         ribbon: ["wanted"],
       }).ribbonKind
     ).toBeNull();

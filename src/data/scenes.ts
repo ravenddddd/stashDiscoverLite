@@ -45,7 +45,7 @@ export function sortScenesInPlace<T extends SceneItemLike>(
  * True when a catalog row was read as already in the library.
  *
  * `owned` is the display state `catalog.states()` attaches to a row; it wins
- * over a wanted/ignored decision, which stays in the store untouched.
+ * over a wanted/hidden decision, which stays in the store untouched.
  */
 export function isOwnedScene(item: unknown): boolean {
   return (item as { state?: unknown } | null)?.state === "owned";

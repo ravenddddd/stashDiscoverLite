@@ -172,18 +172,18 @@ describe("catalog wrappers", () => {
 describe("decision wrappers", () => {
   it("sends the list, set and clear payloads", async () => {
     await decisionsList();
-    await decisionsList("ignored");
+    await decisionsList("hidden");
     await decisionSet("wanted", "e", "s1");
-    await decisionClear("ignored", "e", "s2");
+    await decisionClear("hidden", "e", "s2");
     expect(storeCall(0)).toEqual(["decisions.list", {}]);
-    expect(storeCall(1)).toEqual(["decisions.list", { kind: "ignored" }]);
+    expect(storeCall(1)).toEqual(["decisions.list", { kind: "hidden" }]);
     expect(storeCall(2)).toEqual([
       "decisions.set",
       { kind: "wanted", endpoint: "e", scene_id: "s1" },
     ]);
     expect(storeCall(3)).toEqual([
       "decisions.clear",
-      { kind: "ignored", endpoint: "e", scene_id: "s2" },
+      { kind: "hidden", endpoint: "e", scene_id: "s2" },
     ]);
   });
 

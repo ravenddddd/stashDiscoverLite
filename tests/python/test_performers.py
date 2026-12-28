@@ -1351,7 +1351,7 @@ class PerformerListTest(unittest.TestCase):
                 "INSERT INTO decisions(kind, key, created_at) VALUES(?, ?, ?)",
                 [
                     ("wanted", "{}:s1".format(ENDPOINT), 1),
-                    ("ignored", "{}:s2".format(ENDPOINT), 1),
+                    ("hidden", "{}:s2".format(ENDPOINT), 1),
                 ],
             )
             conn.commit()
@@ -1375,11 +1375,11 @@ class PerformerListTest(unittest.TestCase):
 
         self.assertEqual(ids(["normal"]), ["p3"])
         self.assertEqual(ids(["wanted"]), ["p1"])
-        self.assertEqual(ids(["ignored"]), ["p2"])
+        self.assertEqual(ids(["hidden"]), ["p2"])
         self.assertEqual(ids(["normal", "wanted"]), ["p1", "p3"])
-        self.assertEqual(ids(["normal", "ignored"]), ["p2", "p3"])
-        self.assertEqual(ids(["wanted", "ignored"]), ["p1", "p2"])
-        self.assertEqual(ids(["normal", "wanted", "ignored"]), ["p1", "p2", "p3"])
+        self.assertEqual(ids(["normal", "hidden"]), ["p2", "p3"])
+        self.assertEqual(ids(["wanted", "hidden"]), ["p1", "p2"])
+        self.assertEqual(ids(["normal", "wanted", "hidden"]), ["p1", "p2", "p3"])
 
     def test_the_source_profile_sorts(self):
         self.upsert(

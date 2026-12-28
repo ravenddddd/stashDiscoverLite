@@ -8,6 +8,7 @@
  * object criteria's selection rule lives with the labeled-id port
  * (`native/filter/LabeledIdFilter`).
  */
+import { normalizeSceneStates } from "@/config/scene-state";
 import { MultiStringCriterion } from "@/native/models/list-filter/criteria/criterion";
 import type { CriterionType } from "@/native/models/list-filter/types";
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
@@ -63,6 +64,15 @@ export function setSceneStateValues(
   values: string[]
 ): ListFilterModel {
   return setMultiValues(model, "scene_state", values);
+}
+
+/** Rewrites the pre-1.1 `ignored` value in the model's scene state criterion. */
+export function normalizeSceneStateCriterion(model: ListFilterModel): void {
+  const criterion = model.criteria.find(
+    (entry) => entry.criterionOption.type === "scene_state"
+  ) as MultiStringCriterion | undefined;
+  if (!criterion || !Array.isArray(criterion.value)) return;
+  criterion.value = normalizeSceneStates(criterion.value);
 }
 
 /** The library values: missing, owned, or both when none is picked. */

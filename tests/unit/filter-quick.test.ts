@@ -53,7 +53,7 @@ describe("the quick controls' shapes", () => {
     ).toEqual({ value: "wanted", representable: true });
     expect(
       sceneStateShape(
-        setSceneStateValues(sceneModel(), ["wanted", "ignored"]),
+        setSceneStateValues(sceneModel(), ["wanted", "hidden"]),
         "normal",
         true
       )
@@ -163,7 +163,7 @@ describe("the quick control's remembered value", () => {
     expect(result.current).toEqual({ value: "wanted", frozen: true });
 
     rerender({
-      shape: { value: "ignored", representable: false },
+      shape: { value: "hidden", representable: false },
       fallback: "normal",
     });
     expect(result.current).toEqual({ value: "wanted", frozen: true });

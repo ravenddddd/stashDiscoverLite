@@ -12,7 +12,7 @@
 import { describe, expect, it } from "vitest";
 import { nextVisibleEntry } from "@/features/dialog/nav";
 
-type Kind = "wanted" | "ignored" | null;
+type Kind = "wanted" | "hidden" | null;
 
 function entry(id: string, kind: Kind) {
   return {
@@ -48,9 +48,9 @@ describe("nextVisibleEntry", () => {
   });
 
   it("skips a card that moved to the other kind", () => {
-    // In the ignored view a wanted card is not shown; the recorded kind is
-    // ignored (it was visible when opened).
-    const list = listOf(entry("a", "ignored"), entry("b", "ignored"));
+    // In the hidden view a wanted card is not shown; the recorded kind is
+    // hidden (it was visible when opened).
+    const list = listOf(entry("a", "hidden"), entry("b", "hidden"));
     const kindNow = () => "wanted" as Kind;
     expect(nextVisibleEntry(-1, 1, list, kindNow)).toBeNull();
   });

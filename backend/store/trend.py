@@ -127,18 +127,12 @@ def _filter_clause(missing_only=False, q=None, criteria=None):
         "  AND i.state = 'ignored')"
     )
     params = []
-    if decision_states and set(decision_states) != {"normal", "wanted", "ignored"}:
-        marks = ",".join("?" for _ in decision_states)
-        key = "lower(t.endpoint || ':' || t.scene_id)"
-        clause += (
-            " AND CASE WHEN EXISTS (SELECT 1 FROM decisions d"
-            " WHERE d.key = " + key + " AND d.kind='wanted')"
-            " THEN 'wanted'"
-            " WHEN EXISTS (SELECT 1 FROM decisions d"
-            " WHERE d.key = " + key + " AND d.kind='ignored')"
-            " THEN 'ignored' ELSE 'normal' END IN (" + marks + ")"
-        )
-        params.extend(decision_states)
+    decision_sql, decision_args = criteria_filter.decision_clause(
+        decision_states, key="lower(t.endpoint || ':' || t.scene_id)"
+    )
+    if decision_sql:
+        clause += " AND " + decision_sql
+        params.extend(decision_args)
     if release_states and set(release_states) != {"released", "upcoming"}:
         marks = ",".join("?" for _ in release_states)
         clause += " AND " + _scene_exists(

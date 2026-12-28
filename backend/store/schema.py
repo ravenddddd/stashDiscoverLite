@@ -14,6 +14,10 @@ the settings — moves forward and is never dropped. A change that reshapes an
 existing table is not additive and needs an explicit upgrade path in the
 release, not a rebuild here.
 
+Version 2 renames the hidden scene decision value from `ignored` to `hidden`;
+the row shape is unchanged, so the version 1 upgrade only rewrites that
+column.
+
 Only the two link tables carry foreign keys. Every other table either outlives
 the catalog row it names (decisions, downloads, the media ledgers) or is
 written before that row exists (the entity caches, a search window), so a
@@ -24,7 +28,7 @@ import re
 
 from ..core.errors import PluginError
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS scenes (
@@ -435,6 +439,14 @@ def reset(conn):
     return SCHEMA_VERSION
 
 
+def _migrate_data(conn, version):
+    """Move data written by version 1 onto the current baseline."""
+    if version == 1:
+        conn.execute(
+            "UPDATE decisions SET kind='hidden' WHERE kind='ignored'"
+        )
+
+
 def ensure_schema(conn):
     """Bring the database to SCHEMA_VERSION and return the version.
 
@@ -479,6 +491,7 @@ def ensure_schema(conn):
                 version=version,
                 supported=SCHEMA_VERSION,
             )
+        _migrate_data(conn, version)
         conn.execute("PRAGMA user_version = {}".format(SCHEMA_VERSION))
         conn.commit()
         return SCHEMA_VERSION

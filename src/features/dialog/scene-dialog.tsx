@@ -432,7 +432,7 @@ export function SceneDialog(): unknown {
           React.createElement(SceneDialogBody, { key: String(snapshot.seq) })
         )}
         <ModalFooter>
-          {/* Keyed per scene: the row's want/ignore buttons start from the
+          {/* Keyed per scene: the row's want/hide buttons start from the
               scene they are looking at, so moving to the next one re-reads
               both decisions instead of carrying the previous scene's. */}
           <SceneActions key={String(snapshot.seq)} />

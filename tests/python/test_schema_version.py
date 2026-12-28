@@ -1,9 +1,9 @@
-"""The schema's public baseline.
+"""The schema's public baseline and its data migrations.
 
-`SCHEMA_VERSION` is 1 and the target DDL is the whole schema: there is no
-migration chain to keep in step with it. A development database is moved onto
-the baseline by the release's one-off reset script; a newer version is
-refused rather than rebuilt, so a downgrade cannot drop the decisions.
+`SCHEMA_VERSION` is 2. The DDL is the whole schema; version 1 to version 2
+rewrites the hidden decision value from `ignored` to `hidden` without changing
+the table. A newer version is refused rather than rebuilt, so a downgrade
+cannot drop the decisions.
 """
 
 import pathlib
@@ -20,8 +20,40 @@ from backend.store import db, schema  # noqa: E402
 
 
 class SchemaVersionTest(unittest.TestCase):
-    def test_the_public_baseline_is_one(self):
-        self.assertEqual(schema.SCHEMA_VERSION, 1)
+    def test_the_public_baseline_is_two(self):
+        self.assertEqual(schema.SCHEMA_VERSION, 2)
+
+    def test_a_version_one_database_renames_ignored_decisions(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        conn = db.connect(db.db_path(directory.name))
+        self.addCleanup(conn.close)
+        schema.ensure_schema(conn)
+        conn.execute(
+            "INSERT INTO decisions(kind, key, created_at)"
+            " VALUES('wanted', 'e:wanted', 1)"
+        )
+        conn.execute(
+            "INSERT INTO decisions(kind, key, created_at)"
+            " VALUES('ignored', 'e:old', 2)"
+        )
+        conn.execute("PRAGMA user_version = 1")
+        conn.commit()
+
+        self.assertEqual(schema.ensure_schema(conn), 2)
+        rows = [
+            tuple(row)
+            for row in conn.execute(
+                "SELECT kind, key, created_at FROM decisions ORDER BY key"
+            )
+        ]
+        self.assertEqual(
+            rows,
+            [("hidden", "e:old", 2), ("wanted", "e:wanted", 1)],
+        )
+        self.assertEqual(
+            conn.execute("PRAGMA user_version").fetchone()[0], 2
+        )
 
     def test_a_newer_database_is_refused_not_rebuilt(self):
         # A downgrade after a future schema bump must not silently drop the
@@ -35,7 +67,7 @@ class SchemaVersionTest(unittest.TestCase):
             "INSERT INTO decisions(kind, key, created_at)"
             " VALUES('wanted', 'e:s', 1)"
         )
-        conn.execute("PRAGMA user_version = 2")
+        conn.execute("PRAGMA user_version = 3")
         conn.commit()
 
         with self.assertRaises(PluginError) as caught:
@@ -46,7 +78,7 @@ class SchemaVersionTest(unittest.TestCase):
             1,
         )
         self.assertEqual(
-            conn.execute("PRAGMA user_version").fetchone()[0], 2
+            conn.execute("PRAGMA user_version").fetchone()[0], 3
         )
 
 

@@ -37,7 +37,7 @@ import {
 } from "../controller";
 import {
   getFilteredMissing,
-  isItemIgnored,
+  isItemHidden,
   knownPageCount,
   missingTotal,
   sceneStateSet,
@@ -109,9 +109,9 @@ export function TabPane(): unknown {
     view: buildSceneCardView(entry, {
       zoom: tab.zoom,
       // The mark follows the criterion's set, not the toolbar's one word: a
-      // two-state selection still marks its ignored rows.
-      showIgnored: states?.has("ignored") === true,
-      ignored: isItemIgnored(entry),
+      // two-state selection still marks its hidden rows.
+      showHidden: states?.has("hidden") === true,
+      hidden: isItemHidden(entry),
       owned: entry.state === "owned",
       decision: decisionKindOf(
         String(entry.endpoint ?? ""),

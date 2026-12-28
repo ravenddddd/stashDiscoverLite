@@ -436,6 +436,13 @@ export const faTransgender = iconDefinition("faTransgender");
 export const faTransgenderAlt = iconDefinition("faTransgenderAlt");
 export const faBox = iconDefinition("faBox");
 
+/** The glyph an entity's subscribed or ignored state wears. */
+export function entityStateIcon(state: string | null | undefined): unknown {
+  if (state === "subscribed") return faRss;
+  if (state === "ignored") return faBan;
+  return undefined;
+}
+
 export function Icon(props: Record<string, unknown>): unknown {
   const component = libraries()?.ReactFontAwesome?.FontAwesomeIcon;
   if (!component) return null;

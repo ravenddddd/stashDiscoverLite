@@ -63,8 +63,8 @@ export interface OwnedStatus {
   ownedCount: number;
 }
 
-/** owned | ignored | wanted | none. */
-export type SceneState = "owned" | "ignored" | "wanted" | "none";
+/** owned | hidden | wanted | none. */
+export type SceneState = "owned" | "hidden" | "wanted" | "none";
 
 /**
  * The scene's images as the card and dialog read them: the library's own

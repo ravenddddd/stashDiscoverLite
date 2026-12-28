@@ -32,7 +32,7 @@ import { toast, installToastBridge } from "@/ui/toast";
 import {
   flushPendingDecisionRepaint,
   setTabDecisionRepaint,
-  toggleIgnoreScene,
+  toggleHideScene,
   toggleWantScene,
 } from "@/features/dialog/decisions";
 import { requestTabRepaint } from "@/features/discover-tab/data/runtime";
@@ -173,7 +173,7 @@ export function installPlugin(): void {
   });
 
   installDialogController({
-    ignore: (item) => toggleIgnoreScene(item),
+    hide: (item) => toggleHideScene(item),
     want: (item) => toggleWantScene(item),
     // One repaint for whatever was decided while the dialog was open.
     closed: () => {

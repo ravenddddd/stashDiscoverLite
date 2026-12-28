@@ -17,7 +17,11 @@ import {
   type PerformerFilter,
 } from "@/config/performer-filter";
 import { GENDER_VALUES } from "@/data/gender";
-import type { SceneStateFilter } from "@/config/scene-state";
+import {
+  normalizeSceneState,
+  SCENE_STATE_VALUES,
+  type SceneStateFilter,
+} from "@/config/scene-state";
 
 /** The saved scene filter, as the three criteria's value sets. */
 export interface SceneFilterValues {
@@ -31,7 +35,6 @@ export interface SceneFilterValues {
 
 /** The values the current lists know; an old save cannot add another. */
 const RELEASED_VALUES = ["released", "upcoming"] as const;
-const SCENE_STATE_VALUES: readonly string[] = ["normal", "wanted", "ignored"];
 const SCENE_LIBRARY_VALUES = ["owned", "missing"] as const;
 
 /**
@@ -56,19 +59,28 @@ export function sceneFilterValues(
   // A field the save does not name — an older save, or a caller writing only
   // the entry it changed — answers with the registry's value. An empty list
   // still means "no criterion", as the lists encode it.
+  const rawOf = (values: unknown, key: string): unknown =>
+    values === undefined ? fallback[key] : values;
   const pick = (
     values: unknown,
     key: string,
     known: readonly string[]
   ): string[] => {
-    const raw = values === undefined ? fallback[key] : values;
+    const raw = rawOf(values, key);
     return Array.isArray(raw)
       ? raw.map(String).filter((value) => known.includes(value))
       : [];
   };
+  const rawStates = rawOf(saved?.scene_state, "scene_state");
   return {
     released: pick(saved?.released, "released", RELEASED_VALUES),
-    scene_state: pick(saved?.scene_state, "scene_state", SCENE_STATE_VALUES),
+    scene_state: Array.isArray(rawStates)
+      ? rawStates
+          .map((value) => normalizeSceneState(String(value)))
+          .filter((value) =>
+            (SCENE_STATE_VALUES as readonly string[]).includes(value)
+          )
+      : [],
     library: pick(saved?.library, "library", SCENE_LIBRARY_VALUES),
   };
 }

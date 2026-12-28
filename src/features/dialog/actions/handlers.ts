@@ -9,10 +9,10 @@
 export interface SceneActionHandlers {
   search(): void;
   /**
-   * Add the scene to the ignore list, or take it off. The promise settles
+   * Add the scene to the hidden list, or take it off. The promise settles
    * when the write does; the buttons stay disabled until then.
    */
-  ignore(): Promise<void> | undefined;
+  hide(): Promise<void> | undefined;
   /**
    * Mark the scene as wanted, or take the mark off. The promise settles when
    * the write does; the buttons stay disabled until then.
@@ -20,8 +20,8 @@ export interface SceneActionHandlers {
   want(): Promise<void> | undefined;
   /** Whether the scene carries the wanted mark now (the button's start). */
   wanted(): boolean;
-  /** Whether the scene is on the ignore list now (the button's start). */
-  ignored(): boolean;
+  /** Whether the scene is on the hidden list now (the button's start). */
+  hidden(): boolean;
   /** Re-reads the scene from the box and updates the catalog and the dialog. */
   refresh(): Promise<void> | void;
   /** Re-fetches the album only, bypassing its TTL (the corner badge). */

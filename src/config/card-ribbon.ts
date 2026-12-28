@@ -13,9 +13,10 @@
  * readers who never reopen the dialog.
  */
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
+import { normalizeSceneState } from "@/config/scene-state";
 import { settingDefault } from "@/config/settings-registry";
 
-const RIBBON_KINDS = ["preview", "wanted", "ignored", "owned", "rank"] as const;
+const RIBBON_KINDS = ["preview", "wanted", "hidden", "owned", "rank"] as const;
 
 export type RibbonKind = (typeof RIBBON_KINDS)[number];
 
@@ -28,7 +29,7 @@ export interface RibbonEntry {
 export const RIBBON_LABEL: Record<RibbonKind, string> = {
   preview: "sdl.scenes.card.ribbon.unreleased",
   wanted: "sdl.decision.wanted",
-  ignored: "sdl.decision.ignored",
+  hidden: "sdl.decision.hidden",
   owned: "sdl.filter.library.owned",
   rank: "sdl.scenes.mode.trending",
 };
@@ -37,7 +38,7 @@ export const RIBBON_LABEL: Record<RibbonKind, string> = {
 export const RIBBON_SUB: Record<RibbonKind, string> = {
   preview: "sdl.settings.browsing.cardRibbon.sub.preview",
   wanted: "sdl.settings.browsing.cardRibbon.sub.wanted",
-  ignored: "sdl.settings.browsing.cardRibbon.sub.ignored",
+  hidden: "sdl.settings.browsing.cardRibbon.sub.hidden",
   owned: "sdl.settings.browsing.cardRibbon.sub.owned",
   rank: "sdl.settings.browsing.cardRibbon.sub.rank",
 };
@@ -81,7 +82,7 @@ export function parseCardRibbon(raw: unknown): RibbonEntry[] {
   const out: RibbonEntry[] = [];
   for (const entry of data) {
     const row = entry as { kind?: unknown; enabled?: unknown } | null;
-    const kind = row?.kind;
+    const kind = normalizeSceneState(String(row?.kind ?? ""));
     if (!isRibbonKind(kind) || seen.has(kind)) continue;
     seen.add(kind);
     out.push({ kind, enabled: row?.enabled !== false });

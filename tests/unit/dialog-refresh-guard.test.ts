@@ -116,7 +116,7 @@ beforeEach(() => {
   captured.handlers = null;
 
   installDialogController({
-    ignore: () => undefined,
+    hide: () => undefined,
     want: () => undefined,
     closed: () => undefined,
     toast: (...args: unknown[]) => api.toast(...args),

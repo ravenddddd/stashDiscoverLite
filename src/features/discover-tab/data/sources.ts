@@ -4,7 +4,7 @@
  * Only one source is shown at a time (the tab is about the entity on Stash's
  * own page), and the list is the source's filmography minus what the library
  * already owns. The catalog filters ownership, decisions, search and order;
- * this module only drops the reader's own ignored scenes.
+ * this module only drops the reader's own hidden scenes.
  */
 import { prefetchImages } from "@/lib/image-cache";
 import { imageRef } from "@/data/image-ref";
@@ -13,6 +13,7 @@ import { PagedList, type PagedApply } from "@/data/paged-list";
 import { streamSceneWindow, type SceneWindowSource } from "@/data/scene-window";
 import type { OwnedStatus } from "@/data/catalog-rows";
 import { sortScenesInPlace } from "@/data/scenes";
+import { isSceneState } from "@/config/scene-state";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
@@ -22,7 +23,7 @@ import {
   includeOwnedOf,
   setCachedOnly,
 } from "@/features/filter/criteria";
-import { isIgnored, decisionKindOf, markedAt } from "@/stores/decisions";
+import { isHidden, decisionKindOf, markedAt } from "@/stores/decisions";
 import { sessionState } from "@/features/discover-tab/state/session";
 import { syncTabUrl } from "@/features/discover-tab/state/url";
 import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
@@ -110,9 +111,7 @@ export function sceneStateSet(): ReadonlySet<string> | null {
       ),
       "scene_state"
     ) ?? [];
-  const named = values.filter(
-    (value) => value === "normal" || value === "wanted" || value === "ignored"
-  );
+  const named = values.filter(isSceneState);
   return named.length ? new Set(named) : null;
 }
 
@@ -278,21 +277,21 @@ function applyOwned(owned: OwnedStatus | null): void {
 }
 
 /**
- * True when the scene is on the ignore list.
+ * True when the scene is on the hidden list.
  *
- * The catalog answers per row (`state`), so an ignore written anywhere on the
+ * The catalog answers per row (`state`), so a hide written anywhere on the
  * page is visible here; the decisions store is the fallback for an item built
  * from a row that has not been read back yet.
  */
-export function isItemIgnored(item: EntityWorkItem): boolean {
-  if (item.state) return item.state === "ignored";
+export function isItemHidden(item: EntityWorkItem): boolean {
+  if (item.state) return item.state === "hidden";
   const endpoint = item.endpoint ?? item.box?.endpoint;
-  return isIgnored(String(endpoint ?? ""), String(item.scene?.id ?? ""));
+  return isHidden(String(endpoint ?? ""), String(item.scene?.id ?? ""));
 }
 
 /** The decision a row carries: the read's own answer first, then the store. */
-function decisionKindOfItem(item: EntityWorkItem): "wanted" | "ignored" | null {
-  if (item.state === "wanted" || item.state === "ignored") return item.state;
+function decisionKindOfItem(item: EntityWorkItem): "wanted" | "hidden" | null {
+  if (item.state === "wanted" || item.state === "hidden") return item.state;
   const endpoint = String(item.endpoint ?? item.box?.endpoint ?? "");
   return decisionKindOf(endpoint, String(item.scene?.id ?? ""));
 }
@@ -302,7 +301,7 @@ function decisionKindOfItem(item: EntityWorkItem): "wanted" | "ignored" | null {
  *
  * The server already applied the ownership, decision and search filters (the
  * search is a stored-rows read, see `tabCacheOnly`), so only the reader's own
- * ignore records are left to drop. The decision filter is the criterion's
+ * hide records are left to drop. The decision filter is the criterion's
  * set, not the toolbar's one-word display of it: re-filtering by that word
  * dropped the states a frozen control cannot show.
  */

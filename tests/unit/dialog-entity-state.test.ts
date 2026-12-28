@@ -19,7 +19,7 @@ beforeEach(() => {
   installFontAwesome({
     faCloud: { iconName: "cloud" },
     faRss: { iconName: "rss" },
-    faEyeSlash: { iconName: "eye-slash" },
+    faBan: { iconName: "ban" },
   });
 });
 
@@ -68,6 +68,6 @@ describe("StudioCard's state mark", () => {
     const icons = Array.from(
       container.querySelectorAll(".sdl-title-mark svg")
     ).map((svg) => svg.getAttribute("data-icon"));
-    expect(icons).toEqual(["cloud", "eye-slash"]);
+    expect(icons).toEqual(["cloud", "ban"]);
   });
 });

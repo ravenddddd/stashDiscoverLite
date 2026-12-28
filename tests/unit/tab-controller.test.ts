@@ -77,7 +77,7 @@ describe("seeding the window and the state", () => {
       }),
       JSON.stringify({
         type: "scene_state",
-        value: ["wanted", "ignored"],
+        value: ["wanted", "hidden"],
         modifier: "INCLUDES",
       }),
       JSON.stringify({
@@ -93,7 +93,7 @@ describe("seeding the window and the state", () => {
     // The display collapses to one state, but the request must not: a deep
     // link's own filter is what the tab was asked to show.
     expect(criterionValues("released")).toEqual(["upcoming"]);
-    expect(criterionValues("scene_state")).toEqual(["wanted", "ignored"]);
+    expect(criterionValues("scene_state")).toEqual(["wanted", "hidden"]);
     expect(criterionValues("cache")).toEqual(["cached"]);
     // Neither shape is one the quick control can draw; each keeps the value
     // it had until a press writes it back.
@@ -112,7 +112,7 @@ describe("seeding the window and the state", () => {
       }),
       JSON.stringify({
         type: "scene_state",
-        value: ["wanted", "ignored"],
+        value: ["wanted", "hidden"],
         modifier: "INCLUDES",
       }),
       JSON.stringify({
@@ -159,7 +159,7 @@ describe("seeding the window and the state", () => {
     sessionState.criteria = [
       JSON.stringify({
         type: "scene_state",
-        value: ["wanted", "ignored"],
+        value: ["wanted", "hidden"],
         modifier: "INCLUDES",
       }),
     ];

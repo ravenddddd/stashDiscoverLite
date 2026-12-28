@@ -35,7 +35,7 @@
 import { callGQL } from "@/api/stash";
 import { LOCALE_CHANGED_EVENT, t } from "@/lib/i18n";
 import { appUrl, discoverEntityPath } from "@/lib/url";
-import { Button, faEyeSlash, faRss, Icon, iconSvg } from "@/native/stash";
+import { Button, entityStateIcon, Icon, iconSvg } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
 import type { EntityKind, EntityState } from "./state/api";
 import { entityStateKey } from "./state/api";
@@ -216,7 +216,7 @@ function Mark(props: { state: EntityState }): unknown {
       title,
       "aria-label": title,
     },
-    React.createElement(Icon, { icon: subscribed ? faRss : faEyeSlash })
+    React.createElement(Icon, { icon: entityStateIcon(props.state) })
   );
 }
 

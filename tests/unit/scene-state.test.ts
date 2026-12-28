@@ -5,23 +5,30 @@ import { nextSceneState } from "@/config/scene-state";
 describe("the tri-state scene filter", () => {
   it("keeps the saved state when another default is toggled", () => {
     const saved = sceneFilterValues({
-      sceneFilter: { scene_state: ["ignored"] },
+      sceneFilter: { scene_state: ["hidden"] },
     });
     // The values are the setting's own shape; a toggle writes the other
     // fields back untouched.
     const written = { ...saved, released: [] };
     expect(
       sceneStateOf(sceneFilterValues({ sceneFilter: written }).scene_state)
-    ).toBe("ignored");
+    ).toBe("hidden");
   });
   it("reads the default from the saved values", () => {
+    expect(
+      sceneStateOf(
+        sceneFilterValues({ sceneFilter: { scene_state: ["hidden"] } })
+          .scene_state
+      )
+    ).toBe("hidden");
+    expect(sceneStateOf(sceneFilterValues({}).scene_state)).toBe("normal");
+    // The value the setting used before 1.1 still reads as the hidden state.
     expect(
       sceneStateOf(
         sceneFilterValues({ sceneFilter: { scene_state: ["ignored"] } })
           .scene_state
       )
-    ).toBe("ignored");
-    expect(sceneStateOf(sceneFilterValues({}).scene_state)).toBe("normal");
+    ).toBe("hidden");
     // No state criterion: every state shows, which the one-value control
     // cannot draw.
     expect(
@@ -38,9 +45,9 @@ describe("the tri-state scene filter", () => {
     ).toBeNull();
   });
 
-  it("cycles normal → wanted → ignored → normal", () => {
+  it("cycles normal → wanted → hidden → normal", () => {
     expect(nextSceneState("normal")).toBe("wanted");
-    expect(nextSceneState("wanted")).toBe("ignored");
-    expect(nextSceneState("ignored")).toBe("normal");
+    expect(nextSceneState("wanted")).toBe("hidden");
+    expect(nextSceneState("hidden")).toBe("normal");
   });
 });

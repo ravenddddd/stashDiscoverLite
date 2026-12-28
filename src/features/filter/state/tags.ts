@@ -23,7 +23,7 @@
  * browser paints.
  */
 import { t } from "@/lib/i18n";
-import { faEyeSlash, faRss } from "@/native/stash";
+import { entityStateIcon } from "@/native/stash";
 import { STATE_FIELD } from "@/data/state-field";
 import type { StateSelection } from "./model";
 
@@ -58,9 +58,7 @@ export function stateValueLabel(value: unknown): string {
  * a filter should look like the value's word everywhere else in the plugin.
  */
 export function stateValueIcon(value: string): unknown {
-  if (value === "subscribed") return faRss;
-  if (value === "ignored") return faEyeSlash;
-  return undefined;
+  return entityStateIcon(value);
 }
 
 /**

@@ -1,9 +1,9 @@
 /**
  * The tri-state scene filter, as one cycling button.
  *
- * Each press moves normal → wanted → ignored → normal. The glyph and the
+ * Each press moves normal → wanted → hidden → normal. The glyph and the
  * colour say which state is on screen — a plain eye for the normal list, a
- * star for wanted, a crossed eye for ignored — because one button cannot show
+ * star for wanted, a crossed eye for hidden — because one button cannot show
  * three options the way a menu can. The tooltip and the accessible name are
  * the state's own words, so the button never depends on the reader knowing
  * the cycle.
@@ -23,7 +23,7 @@ export const STATE_LOOK: Record<
 > = {
   normal: { icon: faEye, variant: "secondary" },
   wanted: { icon: faStar, variant: "primary" },
-  ignored: { icon: faEyeSlash, variant: "warning" },
+  hidden: { icon: faEyeSlash, variant: "warning" },
 };
 
 export function StateFilterButton(props: {

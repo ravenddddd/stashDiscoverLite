@@ -24,7 +24,7 @@ export interface SceneItem {
     [key: string]: unknown;
   };
   hasLocalPerformer?: boolean;
-  /** owned | wanted | ignored | none, from the catalog read. */
+  /** owned | wanted | hidden | none, from the catalog read. */
   state?: string;
   [key: string]: unknown;
 }
@@ -39,8 +39,8 @@ function viewFor(item: SceneItem, zoom: number) {
     item as unknown as Parameters<typeof buildSceneCardView>[0],
     {
       zoom,
-      showIgnored: false,
-      ignored: false,
+      showHidden: false,
+      hidden: false,
       owned: item.state === "owned",
       decision: decisionKindOf(
         String(item.endpoint ?? ""),

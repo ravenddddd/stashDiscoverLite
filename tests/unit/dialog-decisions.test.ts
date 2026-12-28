@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const decisions = vi.hoisted(() => ({
-  kind: null as "ignored" | "wanted" | null,
+  kind: null as "hidden" | "wanted" | null,
   surface: "tab" as "page" | "tab",
   sequence: 1,
   set: vi.fn(async (..._args: unknown[]) => ({ ok: true })),
@@ -38,19 +38,19 @@ import { closeSceneDialog, dialogNavStep } from "@/features/dialog/controller";
 import {
   flushPendingDecisionRepaint,
   setTabDecisionRepaint,
-  toggleIgnoreScene,
+  toggleHideScene,
 } from "@/features/dialog/decisions";
-import { IGNORE_CHANGED_EVENT } from "@/lib/events";
+import { DECISION_REPAINT_EVENT } from "@/lib/events";
 
 const item = { endpoint: "https://box.test/graphql", scene: { id: "s1" } };
 const listeners: Array<() => void> = [];
 
-function collectIgnoreEvents(): ReturnType<typeof vi.fn> {
+function collectDecisionEvents(): ReturnType<typeof vi.fn> {
   const heard = vi.fn();
   const handler = () => heard();
-  window.addEventListener(IGNORE_CHANGED_EVENT, handler);
+  window.addEventListener(DECISION_REPAINT_EVENT, handler);
   listeners.push(() =>
-    window.removeEventListener(IGNORE_CHANGED_EVENT, handler)
+    window.removeEventListener(DECISION_REPAINT_EVENT, handler)
   );
   return heard;
 }
@@ -75,11 +75,11 @@ beforeEach(() => {
 
 describe("a decision made in the dialog", () => {
   it("repaints the tab once, when the dialog's decisions are flushed", async () => {
-    toggleIgnoreScene(item);
+    toggleHideScene(item);
     await settleDecision();
 
     expect(decisions.set).toHaveBeenCalledWith(
-      "ignored",
+      "hidden",
       "https://box.test/graphql",
       "s1"
     );
@@ -92,9 +92,9 @@ describe("a decision made in the dialog", () => {
 
   it("repaints the Discover page, not the tab, for a page-opened dialog", async () => {
     decisions.surface = "page";
-    const heard = collectIgnoreEvents();
+    const heard = collectDecisionEvents();
 
-    toggleIgnoreScene(item);
+    toggleHideScene(item);
     await settleDecision();
 
     expect(decisions.repaint).not.toHaveBeenCalled();
@@ -105,9 +105,9 @@ describe("a decision made in the dialog", () => {
 
   it("flushes a decision that lands after the dialog moved on", async () => {
     decisions.surface = "page";
-    const heard = collectIgnoreEvents();
+    const heard = collectDecisionEvents();
 
-    toggleIgnoreScene(item);
+    toggleHideScene(item);
     // The reader closed (or stepped) before the write resolved.
     decisions.sequence = 2;
     await settleDecision();

@@ -622,7 +622,7 @@ export async function scanLatest(): Promise<void> {
 }
 
 /**
- * The toolbar's tri-state cycle: normal → wanted → ignored → normal.
+ * The toolbar's tri-state cycle: normal → wanted → hidden → normal.
  *
  * A page-layer value: it goes into the address and is forgotten with the
  * page, so a reload brings back the same list and leaving the tab keeps

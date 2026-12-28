@@ -20,7 +20,7 @@ const onClose = vi.fn();
 const onPrev = vi.fn(() => true);
 const onNext = vi.fn(() => true);
 const want = vi.fn();
-const ignore = vi.fn();
+const hide = vi.fn();
 
 /**
  * The smallest React-Bootstrap Modal: the parts the frame uses, with the same
@@ -133,10 +133,10 @@ beforeEach(() => {
     refresh: vi.fn(),
     refetchShots: vi.fn(),
     scrapeShots: vi.fn(),
-    ignore,
+    hide,
     want,
     wanted: () => false,
-    ignored: () => false,
+    hidden: () => false,
   });
   act(() => {
     dismissSceneDialog();

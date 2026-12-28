@@ -1,8 +1,8 @@
 // Interface strings. This file is JSONC: full-line comments are allowed. See src/lib/i18n.ts.
 {
+  "sdl.decision.hidden": "Hidden",
   // The decision vocabulary shared by the dialog, the tab and the ribbon.
-  "sdl.decision.ignore": "Ignore",
-  "sdl.decision.ignored": "Ignored",
+  "sdl.decision.hide": "Hide",
   "sdl.decision.save": "Saving the mark",
   "sdl.decision.want": "Want",
   "sdl.decision.wanted": "Wanted",
@@ -32,7 +32,7 @@
   "sdl.dialog.carousel.trailerFailed": "Could not fetch the trailer",
   "sdl.dialog.carousel.trailerProgress": "Downloading trailer… {done} / {total} MB",
   // The decision toggles' second-press wording; the words are sdl.decision.
-  "sdl.dialog.decision.ignore.confirm": "Confirm ignore",
+  "sdl.dialog.decision.hide.confirm": "Confirm hide",
   "sdl.dialog.decision.want.confirm": "Confirm want",
   // The link groups: StashDB's common box categories are translated, any other
   // name is shown as its box spells it; "other" collects the uncategorised.
@@ -258,7 +258,7 @@
   "sdl.filter.scene.release.released": "Released scenes",
   "sdl.filter.scene.release.upcoming": "Unreleased scenes",
   "sdl.filter.scene.state": "Scene state",
-  "sdl.filter.scene.state.ignored": "Ignored scenes",
+  "sdl.filter.scene.state.hidden": "Hidden scenes",
   "sdl.filter.scene.state.normal": "Unmarked scenes",
   "sdl.filter.scene.state.wanted": "Wanted scenes",
   // The plugin-named sort options (ranking, marked); every other
@@ -386,7 +386,7 @@
   // The card ribbon editor: the priority list and the label each status wears.
   "sdl.settings.browsing.cardRibbon": "Card ribbon",
   "sdl.settings.browsing.cardRibbon.hint": "The card ribbon shows the scene's status. When several apply at once, the first in the list wins.",
-  "sdl.settings.browsing.cardRibbon.sub.ignored": "A scene you marked as ignored.",
+  "sdl.settings.browsing.cardRibbon.sub.hidden": "A scene you marked as hidden.",
   "sdl.settings.browsing.cardRibbon.sub.owned": "A scene the library already has.",
   "sdl.settings.browsing.cardRibbon.sub.preview": "A scene that has not been released yet.",
   "sdl.settings.browsing.cardRibbon.sub.rank": "A scene on the ranking.",
@@ -453,7 +453,7 @@
   "sdl.settings.database.backup.targetUnknown": "Stash reports no backup directory.",
   // The clear-catalog action: deletes one source's scenes and stream state.
   "sdl.settings.database.clearCatalog": "Catalog of one source",
-  "sdl.settings.database.clearCatalogHint": "Deletes the chosen source's cached scene list and read state; wanted and ignored records are unaffected.",
+  "sdl.settings.database.clearCatalogHint": "Deletes the chosen source's cached scene list and read state; wanted and hidden records are unaffected.",
   // The field cleanup dialog: removes the state fields this plugin wrote on
   // Stash's performers, studios and tags.
   "sdl.settings.database.clearFields": "Clear the plugin's fields",
@@ -528,7 +528,7 @@
   // The scene dialog's behaviour after a decision.
   "sdl.settings.plugin.sceneDialog": "Scene dialog",
   "sdl.settings.plugin.sceneDialog.close": "Close the dialog",
-  "sdl.settings.plugin.sceneDialog.hint": "What the dialog does after a scene is marked wanted or ignored.",
+  "sdl.settings.plugin.sceneDialog.hint": "What the dialog does after a scene is marked wanted or hidden.",
   "sdl.settings.plugin.sceneDialog.next": "Go to the next scene",
   "sdl.settings.plugin.sceneDialog.stay": "Stay on the scene",
   "sdl.settings.plugin.source.badge.browser": "This browser",
@@ -798,7 +798,7 @@
   "sdl.state.error": "Load failed",
   "sdl.state.retry": "Retry",
   // A source row's subscription state, subscribed or ignored. Shown on cards
-  // and entity pages; sdl.decision.* is the plugin's own want/ignore mark.
+  // and entity pages; sdl.decision.* is the plugin's own want/hide mark.
   "sdl.subscription.ignore": "Ignore",
   "sdl.subscription.ignored": "Ignored",
   "sdl.subscription.subscribe": "Subscribe",

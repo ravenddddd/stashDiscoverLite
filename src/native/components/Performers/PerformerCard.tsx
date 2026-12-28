@@ -51,9 +51,8 @@ import {
   ButtonGroup,
   Icon,
   React,
+  entityStateIcon,
   faCloud,
-  faEyeSlash,
-  faRss,
 } from "../../stash";
 
 interface PerformerCardData {
@@ -193,7 +192,7 @@ export function PerformerCard(props: {
 
   // The status marks, in the card's own count row: not in the library (the
   // cloud the scene card's performer popover already uses), followed (the
-  // feed) and ignored (the struck eye), each only when it is true.
+  // feed) and ignored (the ban glyph), each only when it is true.
   const marks =
     props.inLibrary === false || props.state ? (
       <>
@@ -206,7 +205,7 @@ export function PerformerCard(props: {
         ) : null}
         {props.state === "subscribed" ? (
           <StateMark
-            icon={faRss}
+            icon={entityStateIcon("subscribed")}
             title={t("sdl.subscription.subscribed")}
             variant="primary"
             tip={props.tip}
@@ -214,7 +213,7 @@ export function PerformerCard(props: {
         ) : null}
         {props.state === "ignored" ? (
           <StateMark
-            icon={faEyeSlash}
+            icon={entityStateIcon("ignored")}
             title={t("sdl.subscription.ignored")}
             tip={props.tip}
           />
@@ -266,9 +265,7 @@ export function PerformerCard(props: {
                   >
                     <Icon
                       className="mx-0"
-                      icon={
-                        props.titleState === "subscribed" ? faRss : faEyeSlash
-                      }
+                      icon={entityStateIcon(props.titleState)}
                     />
                   </span>,
                   t(

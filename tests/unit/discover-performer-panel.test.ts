@@ -511,7 +511,7 @@ describe("the performer page's tabs", () => {
     expect(content.textContent).toContain("CO2");
   });
 
-  it("re-reads the lists when an ignore record changes", async () => {
+  it("re-reads the lists when a decision changes", async () => {
     pageState.performerGroup = performerGroup();
     await act(async () => {
       renderTree(React.createElement(PerformerFilterView)).container;
@@ -521,7 +521,7 @@ describe("the performer page's tabs", () => {
     catalogScenes.mockClear();
     performerScenes.mockClear();
     await act(async () => {
-      window.dispatchEvent(new CustomEvent("sdl:ignore-changed"));
+      window.dispatchEvent(new CustomEvent("sdl:decision-repaint"));
       await Promise.resolve();
     });
     // The page read once per filter; a decision made in the dialog has to

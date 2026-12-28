@@ -54,7 +54,7 @@ export interface SessionState {
    */
   criteria: string[];
   /**
-   * The scene state the criteria name (normal, wanted, ignored), or null
+   * The scene state the criteria name (normal, wanted, hidden), or null
    * when the list applies no state filter and every state shows.
    */
   sceneState: SceneStateFilter | null;

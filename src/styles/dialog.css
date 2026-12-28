@@ -393,10 +393,10 @@
 .sdl-scene-dialog .modal-dialog { margin: 0; max-width: 100%; }
 }
 
-/* The ignore action in the scene dialog and the performer panel: one look. */
-.sdl-ban-btn .sdl-dp-banico { display: inline-flex; }
+/* The hide action in the scene dialog and the performer panel: one look. */
+.sdl-hide-btn .sdl-dp-hideico { display: inline-flex; }
 
-.sdl-ban-btn .sdl-dp-banico svg { width: 13px; height: 13px; }
+.sdl-hide-btn .sdl-dp-hideico svg { width: 13px; height: 13px; }
 
 .sdl-dialog-section { display: flex; flex-direction: column; gap: 4px; }
 

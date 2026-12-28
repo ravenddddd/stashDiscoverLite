@@ -1,8 +1,8 @@
 // Interface strings. This file is JSONC: full-line comments are allowed. See src/lib/i18n.ts.
 {
+  "sdl.decision.hidden": "非表示中",
   // The decision vocabulary shared by the dialog, the tab and the ribbon.
-  "sdl.decision.ignore": "無視",
-  "sdl.decision.ignored": "無視済み",
+  "sdl.decision.hide": "非表示",
   "sdl.decision.save": "マークの保存",
   "sdl.decision.want": "ウォッチ",
   "sdl.decision.wanted": "ウォッチ中",
@@ -32,7 +32,7 @@
   "sdl.dialog.carousel.trailerFailed": "予告を取得できませんでした",
   "sdl.dialog.carousel.trailerProgress": "予告をダウンロード中… {done} / {total} MB",
   // The decision toggles' second-press wording; the words are sdl.decision.
-  "sdl.dialog.decision.ignore.confirm": "無視を確定",
+  "sdl.dialog.decision.hide.confirm": "非表示を確定",
   "sdl.dialog.decision.want.confirm": "ウォッチを確定",
   // The link groups: StashDB's common box categories are translated, any other
   // name is shown as its box spells it; "other" collects the uncategorised.
@@ -258,7 +258,7 @@
   "sdl.filter.scene.release.released": "発売済みのシーン",
   "sdl.filter.scene.release.upcoming": "未発売のシーン",
   "sdl.filter.scene.state": "シーン状態",
-  "sdl.filter.scene.state.ignored": "無視したシーン",
+  "sdl.filter.scene.state.hidden": "非表示にしたシーン",
   "sdl.filter.scene.state.normal": "マークなしのシーン",
   "sdl.filter.scene.state.wanted": "ウォッチ中のシーン",
   // The plugin-named sort options (ranking, marked); every other
@@ -386,7 +386,7 @@
   // The card ribbon editor: the priority list and the label each status wears.
   "sdl.settings.browsing.cardRibbon": "カードのリボン",
   "sdl.settings.browsing.cardRibbon.hint": "カードのリボンには作品の状態が表示されます。複数の状態が同時に当てはまる場合は、優先順位の高いものが表示されます。",
-  "sdl.settings.browsing.cardRibbon.sub.ignored": "無視した作品。",
+  "sdl.settings.browsing.cardRibbon.sub.hidden": "非表示にした作品。",
   "sdl.settings.browsing.cardRibbon.sub.owned": "すでにライブラリにある作品。",
   "sdl.settings.browsing.cardRibbon.sub.preview": "まだ発売されていない作品。",
   "sdl.settings.browsing.cardRibbon.sub.rank": "ランキングに載っている作品。",
@@ -450,7 +450,7 @@
   "sdl.settings.database.backup.targetUnknown": "Stash のバックアップ先を取得できません。",
   // The clear-catalog action: deletes one source's scenes and stream state.
   "sdl.settings.database.clearCatalog": "1ソースのカタログ",
-  "sdl.settings.database.clearCatalogHint": "選択したソースのキャッシュ済みシーン一覧と読み取り状態を削除します。ウォッチ・無視の記録は影響を受けません。",
+  "sdl.settings.database.clearCatalogHint": "選択したソースのキャッシュ済みシーン一覧と読み取り状態を削除します。ウォッチ・非表示の記録は影響を受けません。",
   // The field cleanup dialog: removes the state fields this plugin wrote on
   // Stash's performers, studios and tags.
   "sdl.settings.database.clearFields": "プラグインのフィールドを消去",
@@ -523,7 +523,7 @@
   // The scene dialog's behaviour after a decision.
   "sdl.settings.plugin.sceneDialog": "シーンダイアログ",
   "sdl.settings.plugin.sceneDialog.close": "ダイアログを閉じる",
-  "sdl.settings.plugin.sceneDialog.hint": "ウォッチまたは無視を付けた後の動作。",
+  "sdl.settings.plugin.sceneDialog.hint": "ウォッチまたは非表示を付けた後の動作。",
   "sdl.settings.plugin.sceneDialog.next": "次のシーンへ進む",
   "sdl.settings.plugin.sceneDialog.stay": "そのまま",
   "sdl.settings.plugin.source.badge.browser": "このブラウザ",
@@ -793,7 +793,7 @@
   "sdl.state.error": "読み込みに失敗",
   "sdl.state.retry": "再試行",
   // A source row's subscription state, subscribed or ignored. Shown on cards
-  // and entity pages; sdl.decision.* is the plugin's own want/ignore mark.
+  // and entity pages; sdl.decision.* is the plugin's own want/hide mark.
   "sdl.subscription.ignore": "無視する",
   "sdl.subscription.ignored": "無視中",
   "sdl.subscription.subscribe": "登録する",

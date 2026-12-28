@@ -1,6 +1,6 @@
 /**
  * The row under a scene card's cover: the tag and performer counts, and the
- * marks (owned, ranking, unreleased, wanted or ignored).
+ * marks (owned, ranking, unreleased, wanted or hidden).
  *
  * The counts open a native `HoverPopover`; the chips inside are drawn by
  * `ui/cards/performer-tag-row`, the same row the co-star card uses. A source's
@@ -21,8 +21,8 @@ import {
   faCalendarDays,
   faCloud,
   faEyeSlash,
+  entityStateIcon,
   faFire,
-  faRss,
   faStar,
   faTags,
   faUser,
@@ -189,8 +189,8 @@ export function CardPopovers(props: {
     : "";
   const decisionLabel = view.decision
     ? t(
-        view.decision === "ignored"
-          ? "sdl.decision.ignored"
+        view.decision === "hidden"
+          ? "sdl.decision.hidden"
           : "sdl.decision.wanted"
       )
     : "";
@@ -238,9 +238,7 @@ export function CardPopovers(props: {
                         {tag.state ? (
                           <Icon
                             className="sdl-tag-source-icon"
-                            icon={
-                              tag.state === "subscribed" ? faRss : faEyeSlash
-                            }
+                            icon={entityStateIcon(tag.state)}
                           />
                         ) : null}
                         {tag.name}
@@ -291,7 +289,7 @@ export function CardPopovers(props: {
         {view.decision ? (
           <CardMark
             label={decisionLabel}
-            icon={view.decision === "ignored" ? faEyeSlash : faStar}
+            icon={view.decision === "hidden" ? faEyeSlash : faStar}
           />
         ) : null}
       </ButtonGroup>

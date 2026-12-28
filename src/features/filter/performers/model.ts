@@ -28,6 +28,7 @@ import {
   SceneStateCriterionOption,
 } from "@/native/models/list-filter/scenes";
 import { CriterionModifier } from "@/native/models/list-filter/types";
+import { normalizeSceneStateCriterion } from "../criteria";
 import {
   performerFilterValues,
   sceneFilterValues,
@@ -119,6 +120,7 @@ export function performerFilterInput(
   // The bare `c=` marker is not a criterion; a cleared list answers with no
   // performer filter.
   model.configureCriteria(criteria.filter((value) => value));
+  normalizeSceneStateCriterion(model);
   return model.criteria.length ? model.makeFilter() : undefined;
 }
 

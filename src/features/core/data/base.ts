@@ -67,7 +67,7 @@ export interface DiscoverBase {
   since: string | null;
   /** The settings switch "include unreleased"; off shows released only. */
   includeUpcoming: boolean;
-  /** The tri-state scene filter: normal, wanted or ignored. */
+  /** The tri-state scene filter: normal, wanted or hidden. */
   sceneState: SceneStateFilter;
   /** The lists read the stored rows only (config/list-preferences). */
   cacheOnly: boolean;

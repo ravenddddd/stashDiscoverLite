@@ -56,7 +56,7 @@ describe("an entity page's criteria", () => {
       [
         encode({
           type: "scene_state",
-          value: ["ignored"],
+          value: ["hidden"],
           modifier: "INCLUDES",
         }),
       ],
@@ -64,7 +64,7 @@ describe("an entity page's criteria", () => {
     );
     expect(decode(seeded)).toMatchObject({
       released: { value: ["released"], modifier: "INCLUDES" },
-      scene_state: { value: ["ignored"], modifier: "INCLUDES" },
+      scene_state: { value: ["hidden"], modifier: "INCLUDES" },
     });
   });
 
@@ -110,7 +110,7 @@ describe("an entity page's criteria", () => {
     expect(
       seedEntityCriteriaModel(model, {
         released: [],
-        scene_state: ["ignored"],
+        scene_state: ["hidden"],
         library: [],
       }).criteriaQueryParams()
     ).toEqual(model.criteriaQueryParams());

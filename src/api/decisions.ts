@@ -1,12 +1,12 @@
 /**
  * The reader's two scene decisions, as the store keeps them.
  *
- * A decision is `wanted` or `ignored`; the caller owns the scene key
+ * A decision is `wanted` or `hidden`; the caller owns the scene key
  * (the endpoint and the box scene id) and the store lower-cases it.
  */
 import { storeOp } from "./plugin-op";
 
-export type DecisionKind = "ignored" | "wanted";
+export type DecisionKind = "hidden" | "wanted";
 
 interface Decision {
   kind: DecisionKind;

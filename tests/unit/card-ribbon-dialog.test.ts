@@ -83,11 +83,11 @@ describe("CardRibbonSetting", () => {
 
   it("reads an order the reader saved before", () => {
     const container = open([
-      { kind: "ignored", enabled: true },
+      { kind: "hidden", enabled: true },
       { kind: "preview", enabled: false },
     ]);
     expect(
       rowsOf(container).map((row) => row.getAttribute("data-kind"))
-    ).toEqual(["ignored", "preview", "wanted", "owned", "rank"]);
+    ).toEqual(["hidden", "preview", "wanted", "owned", "rank"]);
   });
 });

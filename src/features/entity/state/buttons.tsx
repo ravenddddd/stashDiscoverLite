@@ -11,7 +11,7 @@
  * Pressing the filled one clears the state (back to neither).
  */
 import { t } from "@/lib/i18n";
-import { Button, faEyeSlash, faRss, Icon } from "@/native/stash";
+import { Button, entityStateIcon, Icon } from "@/native/stash";
 import { React } from "@/ui/react";
 import type { EntityState } from "./api";
 
@@ -66,7 +66,7 @@ export function EntityStateButtons(props: {
     ignored
       ? null
       : button(
-          faRss,
+          entityStateIcon("subscribed"),
           subscribed,
           subscribed
             ? t("sdl.subscription.subscribed")
@@ -77,7 +77,7 @@ export function EntityStateButtons(props: {
     subscribed
       ? null
       : button(
-          faEyeSlash,
+          entityStateIcon("ignored"),
           ignored,
           ignored
             ? t("sdl.subscription.ignored")

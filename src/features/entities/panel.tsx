@@ -9,7 +9,7 @@
  * released/scene filters, the works read and the tab wiring are written once.
  */
 import { DEFAULT_ENTITY_TAB, type EntityTab } from "@/config/entity-tabs";
-import { IGNORE_CHANGED_EVENT } from "@/lib/events";
+import { DECISION_REPAINT_EVENT } from "@/lib/events";
 import { useSceneWindow } from "@/ui/scene-list/use-scene-window";
 import type { EntityWorksPage } from "@/data/entity-works";
 import { storedSceneWindow, streamSceneWindow } from "@/data/scene-window";
@@ -208,7 +208,7 @@ export interface EntityWorksRead {
  * A counter bumped when the rows a page holds in component state go stale.
  *
  * The dataset lists reload through the page's own listener; the entity pages
- * read their works once per filter, so an ignore — one that takes the scene
+ * read their works once per filter, so a hide — one that takes the scene
  * out of "missing" — has to re-run that read. The tab pages repaint from
  * their in-hand rows; this is the same signal for the React lists.
  */
@@ -216,8 +216,8 @@ function useCatalogRevision(): number {
   const [revision, setRevision] = React.useState(0);
   React.useEffect(() => {
     const bump = () => setRevision((value) => value + 1);
-    window.addEventListener(IGNORE_CHANGED_EVENT, bump);
-    return () => window.removeEventListener(IGNORE_CHANGED_EVENT, bump);
+    window.addEventListener(DECISION_REPAINT_EVENT, bump);
+    return () => window.removeEventListener(DECISION_REPAINT_EVENT, bump);
   }, []);
   return revision;
 }

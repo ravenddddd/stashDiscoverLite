@@ -38,7 +38,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function view(
-  decision: "wanted" | "ignored" | null,
+  decision: "wanted" | "hidden" | null,
   extra: { trendRank?: number; trendTotal?: number } = {}
 ) {
   return buildSceneCardView(
@@ -62,15 +62,15 @@ function view(
     },
     {
       zoom: 0,
-      showIgnored: true,
-      ignored: false,
+      showHidden: true,
+      hidden: false,
       decision,
       today: "2026-01-01",
     }
   );
 }
 
-function row(decision: "wanted" | "ignored" | null): HTMLElement | null {
+function row(decision: "wanted" | "hidden" | null): HTMLElement | null {
   const container = render(
     React.createElement(SceneCard, {
       view: view(decision),
@@ -95,7 +95,7 @@ describe("the scene card's popover row", () => {
   });
 
   it("draws the glyph the toolbar and the footer draw: a star, not an eye", () => {
-    // "Wanted" is a star everywhere else; the struck eye means "ignored". An
+    // "Wanted" is a star everywhere else; the struck eye means "hidden". An
     // eye for a wanted scene reads as "normal", which is the one thing it is
     // not.
     const wanted = row("wanted");
@@ -108,14 +108,14 @@ describe("the scene card's popover row", () => {
       wanted?.querySelector(".sdl-card-decision svg")?.getAttribute("data-icon")
     ).toBe("star");
 
-    const ignored = row("ignored");
+    const hiddenRow = row("hidden");
     expect(
-      ignored
+      hiddenRow
         ?.querySelector(".sdl-card-decision .btn")
         ?.getAttribute("aria-label")
-    ).toBe("Ignored");
+    ).toBe("Hidden");
     expect(
-      ignored
+      hiddenRow
         ?.querySelector(".sdl-card-decision svg")
         ?.getAttribute("data-icon")
     ).toBe("eye-slash");
@@ -146,7 +146,7 @@ describe("the scene card's popover row", () => {
               images: [],
             },
           },
-          { zoom: 0, showIgnored: false, ignored: false, today: "2026-01-01" }
+          { zoom: 0, showHidden: false, hidden: false, today: "2026-01-01" }
         ),
         endpoint: "https://box.test/graphql",
       })

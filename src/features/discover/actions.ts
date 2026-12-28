@@ -293,7 +293,7 @@ export function switchView(view: string): void {
     pageState.performerSortDir = "asc";
   }
   // The toolbars' filters belong to the list they were pressed in. Carrying
-  // one to another view would make the default look ignored, so a view change
+  // one to another view would make the default look hidden, so a view change
   // starts from the lower layer. A view
   // re-selected in place keeps what it has.
   if (changed) dropPageFilters();

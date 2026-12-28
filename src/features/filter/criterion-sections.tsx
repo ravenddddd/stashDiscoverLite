@@ -37,7 +37,7 @@ export function ReleasedSection(props: {
   );
 }
 
-/** The scene state: normal, wanted, ignored. */
+/** The scene state: normal, wanted, hidden. */
 export function SceneStateSection(props: {
   filter: ListFilterModel;
   setFilter: (filter: ListFilterModel) => void;

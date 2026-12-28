@@ -1,5 +1,5 @@
 /**
- * What the scene dialog does once a scene has been marked wanted or ignored.
+ * What the scene dialog does once a scene has been marked wanted or hidden.
  *
  * A plugin setting (`modalAfter`), not a browser preference: it describes how
  * one reader works through a list, but the same reader may open the server

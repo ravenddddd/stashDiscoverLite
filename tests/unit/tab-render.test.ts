@@ -26,24 +26,24 @@ vi.mock("@/lib/image-cache", async (importOriginal) => ({
   prefetchImages: vi.fn(),
 }));
 
-const decisionState = vi.hoisted(() => ({ ignored: new Set<string>() }));
+const decisionState = vi.hoisted(() => ({ hidden: new Set<string>() }));
 
 vi.mock("../../src/stores/decisions", () => ({
   decisionKindOf: (endpoint: string, id: string) =>
-    decisionState.ignored.has(`${endpoint}:${id}`.toLowerCase())
-      ? "ignored"
+    decisionState.hidden.has(`${endpoint}:${id}`.toLowerCase())
+      ? "hidden"
       : null,
-  isIgnored: (endpoint: string, id: string) =>
-    decisionState.ignored.has(`${endpoint}:${id}`.toLowerCase()),
+  isHidden: (endpoint: string, id: string) =>
+    decisionState.hidden.has(`${endpoint}:${id}`.toLowerCase()),
   markedAt: () => 0,
   set: async (_kind: string, endpoint: string, id: string) => {
     const key = `${endpoint}:${id}`.toLowerCase();
-    decisionState.ignored.add(key);
+    decisionState.hidden.add(key);
     return { ok: true, key };
   },
   clear: async (_kind: string, endpoint: string, id: string) => {
     const key = `${endpoint}:${id}`.toLowerCase();
-    decisionState.ignored.delete(key);
+    decisionState.hidden.delete(key);
     return { ok: true, key };
   },
   clearKey: async () => ({ ok: true }),
@@ -126,7 +126,7 @@ function mountPane(): void {
 beforeEach(() => {
   vi.clearAllMocks();
   tabPages.reset();
-  decisionState.ignored.clear();
+  decisionState.hidden.clear();
   document.body.innerHTML = "";
   localStorage.clear();
   Object.assign(sessionState, {

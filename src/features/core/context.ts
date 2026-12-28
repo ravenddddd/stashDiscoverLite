@@ -72,7 +72,7 @@ export interface PageActions {
    */
   setIncludeUpcoming?(includeUpcoming: boolean | null): void;
   /**
-   * Write the tri-state scene filter (normal, wanted or ignored) as the same
+   * Write the tri-state scene filter (normal, wanted or hidden) as the same
    * criterion the dialog edits (null writes the setting's value).
    */
   setSceneState?(sceneState: SceneStateFilter | null): void;

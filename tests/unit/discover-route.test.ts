@@ -349,7 +349,7 @@ describe("the toolbars' filters", () => {
       JSON.stringify({
         type: "scene_state",
         modifier: "INCLUDES",
-        value: ["ignored"],
+        value: ["hidden"],
       }),
     ];
     pageState.sourceEndpoint = "https://b/graphql";

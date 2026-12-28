@@ -7,7 +7,7 @@
  * changes state only, so no duplicate entries pile up behind the back button.
  *
  * The only things this module cannot own are the three actions the dialog's
- * footer performs — they touch the tab and the ignore store, and are handed in
+ * footer performs — they touch the tab and the decision store, and are handed in
  * by `installDialogController`.
  */
 import { refreshBoxScene, catalogScene } from "@/api/catalog";
@@ -56,8 +56,8 @@ import { lightboxJustClosed } from "@/ui/lightbox/lightbox";
 export type { DialogItem, DialogScene } from "./dialog-state";
 
 export interface DialogActions {
-  /** The footer's "ignore" action; its promise settles with the write. */
-  ignore(item: DialogItem): Promise<void> | undefined;
+  /** The footer's "hide" action; its promise settles with the write. */
+  hide(item: DialogItem): Promise<void> | undefined;
   /** The footer's "want" toggle; its promise settles with the write. */
   want(item: DialogItem): Promise<void> | undefined;
   /**
@@ -670,16 +670,16 @@ export function installDialogController(next: DialogActions): void {
 
   setSceneActionHandlers({
     search: () => requestDialogSearch(),
-    ignore: () => {
+    hide: () => {
       const item = currentItem();
-      return item ? actions?.ignore(item) : undefined;
+      return item ? actions?.hide(item) : undefined;
     },
     want: () => {
       const item = currentItem();
       return item ? actions?.want(item) : undefined;
     },
     wanted: () => currentDecisionKind() === "wanted",
-    ignored: () => currentDecisionKind() === "ignored",
+    hidden: () => currentDecisionKind() === "hidden",
     refresh: refreshCurrentScene,
     refetchShots,
     scrapeShots,

@@ -14,11 +14,12 @@
  * was opened under. A second press that lands back on the recorded kind —
  * clearing it in the normal view, say — is visible again.
  */
+import type { DecisionKind as StoredDecisionKind } from "@/api/decisions";
 import { decisionKindOf } from "@/stores/decisions";
 import { pagerForList } from "@/ui/scene-list/pager";
 import { type DialogItem } from "./dialog-state";
 
-export type DecisionKind = "wanted" | "ignored" | null;
+export type DecisionKind = StoredDecisionKind | null;
 
 export interface NavEntry {
   item: DialogItem;

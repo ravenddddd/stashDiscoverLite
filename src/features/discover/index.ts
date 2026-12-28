@@ -10,7 +10,7 @@ import { callGQL } from "@/api/stash";
 import { getStashBoxes } from "@/data/source-rows";
 import { readPluginSettings } from "@/config/plugin-settings";
 import { PLUGIN_VERSION } from "@/constants";
-import { IGNORE_CHANGED_EVENT } from "@/lib/events";
+import { DECISION_REPAINT_EVENT } from "@/lib/events";
 import { recentCutoffDate } from "@/lib/dates";
 import { reloadDecisions } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
@@ -152,10 +152,10 @@ export function installDiscoverPage(): void {
     loadLinked: loadLinkedPerformers,
   });
 
-  // An ignore record changed (ignored here, undone, or restored on the
+  // A decision changed (hidden here, undone, or restored on the
   // management page): rerun the pipeline over the cache. No new box request —
-  // the ignored scenes are still in the cache and are pruned on the way out.
-  window.addEventListener(IGNORE_CHANGED_EVENT, () => {
+  // the hidden scenes are still in the cache and are pruned on the way out.
+  window.addEventListener(DECISION_REPAINT_EVENT, () => {
     void reloadDecisions();
     pageState.d = {};
     pageState.err = {};

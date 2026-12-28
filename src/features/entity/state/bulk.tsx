@@ -23,9 +23,8 @@
 import { t } from "@/lib/i18n";
 import {
   apolloLibraries,
-  faBan,
-  faEyeSlash,
-  faRss,
+  entityStateIcon,
+  faTrashCan,
   faSatelliteDish,
   FormControl,
   Icon,
@@ -85,8 +84,7 @@ const REMOVE = "remove";
 
 /** The glyph a choice wears, the same one the buttons and the cards use. */
 function iconFor(value: string): unknown {
-  if (value === REMOVE) return faBan;
-  return value === "subscribed" ? faRss : faEyeSlash;
+  return value === REMOVE ? faTrashCan : entityStateIcon(value);
 }
 
 /** One line of the menu: the glyph, then the word every surface uses. */

@@ -29,7 +29,7 @@ describe("parseCardRibbon", () => {
       { kind: "wanted", enabled: true },
       { kind: "preview", enabled: true },
       // The kinds the stored list predates are appended switched on.
-      { kind: "ignored", enabled: true },
+      { kind: "hidden", enabled: true },
       { kind: "rank", enabled: true },
     ]);
   });
@@ -44,13 +44,22 @@ describe("parseCardRibbon", () => {
     ).toEqual([
       { kind: "preview", enabled: true },
       { kind: "wanted", enabled: true },
-      { kind: "ignored", enabled: true },
+      { kind: "hidden", enabled: true },
       { kind: "owned", enabled: true },
       { kind: "rank", enabled: true },
     ]);
   });
 
   it("reads the JSON string the settings map stores", () => {
+    expect(enabledRibbonKinds('[{"kind":"hidden","enabled":false}]')).toEqual([
+      "preview",
+      "wanted",
+      "owned",
+      "rank",
+    ]);
+  });
+
+  it("reads an order saved before the kind was renamed", () => {
     expect(enabledRibbonKinds('[{"kind":"ignored","enabled":false}]')).toEqual([
       "preview",
       "wanted",
@@ -65,11 +74,11 @@ describe("moveRibbonEntry", () => {
     const list = DEFAULT_CARD_RIBBON.slice(0, 3);
     expect(moveRibbonEntry(list, 0, 2).map((entry) => entry.kind)).toEqual([
       "wanted",
-      "ignored",
+      "hidden",
       "preview",
     ]);
     expect(moveRibbonEntry(list, 2, 0).map((entry) => entry.kind)).toEqual([
-      "ignored",
+      "hidden",
       "preview",
       "wanted",
     ]);

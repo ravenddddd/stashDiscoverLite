@@ -2,7 +2,7 @@
 /**
  * The performer card's status marks.
  *
- * Not in the library (cloud), followed (RSS) and ignored (struck eye) are
+ * Not in the library (cloud), followed (RSS) and ignored (ban) are
  * drawn in the card's count row, only when true. Two things are worth
  * pinning: the glyph each state wears (the whole meaning of the mark is that
  * glyph), and that every mark is wrapped — a bare `.btn` child would meet
@@ -23,7 +23,7 @@ beforeEach(() => {
   installFontAwesome({
     faCloud: { iconName: "cloud" },
     faRss: { iconName: "rss" },
-    faEyeSlash: { iconName: "eye-slash" },
+    faBan: { iconName: "ban" },
   });
 });
 
@@ -58,9 +58,9 @@ describe("PerformerCard's status marks", () => {
     expect(icons(container)).toEqual(["rss"]);
   });
 
-  it("shows the struck eye for an ignored performer", () => {
+  it("shows the ban glyph for an ignored performer", () => {
     const container = card({ inLibrary: true, state: "ignored" });
-    expect(icons(container)).toEqual(["eye-slash"]);
+    expect(icons(container)).toEqual(["ban"]);
   });
 
   it("says nothing when it does not know", () => {
@@ -85,7 +85,7 @@ describe("PerformerCard's status marks", () => {
     const ignored = card({ inLibrary: true, titleState: "ignored" });
     expect(
       ignored.querySelector(".sdl-title-mark svg")?.getAttribute("data-icon")
-    ).toBe("eye-slash");
+    ).toBe("ban");
     // The title-only variant does not also grow a count row.
     expect(followed.querySelector(".card-popovers")).toBeNull();
   });

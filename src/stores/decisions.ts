@@ -1,9 +1,9 @@
 /**
- * The server-side decisions: ignored and wanted.
+ * The server-side decisions: hidden and wanted.
  *
  * There is one decision per (kind, `<endpoint>:<box scene id>`), with no URL
- * expansion and no per-performer ignore. The module keeps a loaded copy so the
- * UI can answer "is this ignored?" synchronously, and every write updates that
+ * expansion and no per-performer hide. The module keeps a loaded copy so the
+ * UI can answer "is this hidden?" synchronously, and every write updates that
  * copy before the op answers (the click must not wait for a round trip).
  */
 import {
@@ -66,8 +66,8 @@ export function markedAt(endpoint: string, sceneId: string): number {
   return decisions.get(decisionKey(endpoint, sceneId))?.at ?? 0;
 }
 
-export function isIgnored(endpoint: string, sceneId: string): boolean {
-  return decisionKindOf(endpoint, sceneId) === "ignored";
+export function isHidden(endpoint: string, sceneId: string): boolean {
+  return decisionKindOf(endpoint, sceneId) === "hidden";
 }
 
 /**

@@ -20,10 +20,10 @@ export interface SceneCardInput {
 
 export interface SceneCardContext {
   zoom: number;
-  showIgnored: boolean;
-  ignored: boolean;
+  showHidden: boolean;
+  hidden: boolean;
   /** This session's decision for the scene, if it has one. */
-  decision?: "wanted" | "ignored" | null;
+  decision?: "wanted" | "hidden" | null;
   /** The row is already in the library; it outranks a decision. */
   owned?: boolean;
   /**
@@ -54,8 +54,8 @@ export interface SceneCardView {
   tags: Array<{ id: string; name: string }>;
   images: string[];
   previewBadge: boolean;
-  /** Wanted or ignored: the card's popover row says so with an icon. */
-  decision: "wanted" | "ignored" | null;
+  /** Wanted or hidden: the card's popover row says so with an icon. */
+  decision: "wanted" | "hidden" | null;
   /** In the library: the popover row says so with the box mark instead. */
   owned: boolean;
   /**
@@ -93,15 +93,15 @@ export function buildSceneCardView(
   const previewBadge = !!scene.release_date && scene.release_date > today;
   // Owned outranks an intention, as it does in the catalog's own state: the
   // card says "in the library", not what the reader once marked.
-  const decision: "wanted" | "ignored" | null = context.owned
+  const decision: "wanted" | "hidden" | null = context.owned
     ? null
     : (context.decision ??
-      (context.showIgnored && context.ignored ? "ignored" : null));
+      (context.showHidden && context.hidden ? "hidden" : null));
   // The cover's one ribbon slot: the first kind the reader's order allows.
   const applies: Record<RibbonKind, boolean> = {
     preview: previewBadge,
     wanted: decision === "wanted",
-    ignored: decision === "ignored",
+    hidden: decision === "hidden",
     owned: context.owned === true,
     // The ranking's place wears the same corner the performers' does.
     rank: trendRank !== null,

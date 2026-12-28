@@ -56,7 +56,7 @@ function renderCard(): HTMLElement {
             images: [],
           },
         },
-        { zoom: 0, showIgnored: true, ignored: false, today: "2026-01-01" }
+        { zoom: 0, showHidden: true, hidden: false, today: "2026-01-01" }
       ),
       endpoint: "https://box.test/graphql",
     })

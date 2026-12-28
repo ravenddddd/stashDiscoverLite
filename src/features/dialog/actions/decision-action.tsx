@@ -1,5 +1,5 @@
 /**
- * The scene's decision actions: want and ignore.
+ * The scene's decision actions: want and hide.
  *
  * Either decision can change without its button being clicked — another
  * surface writes it — so both buttons read the current answer from the
@@ -120,23 +120,23 @@ export function WantButton(props: {
   );
 }
 
-export function IgnoreButton(props: {
+export function HideButton(props: {
   pending: boolean;
   onPending(on: boolean): void;
 }): unknown {
   return (
     <ConfirmToggleButton
-      className="sdl-ban-btn"
-      iconClass="sdl-dp-banico"
+      className="sdl-hide-btn"
+      iconClass="sdl-dp-hideico"
       icon={faEyeSlash}
       activeVariant="warning"
-      activeLabel={t("sdl.decision.ignored")}
-      confirmLabel={t("sdl.dialog.decision.ignore.confirm")}
-      label={t("sdl.decision.ignore")}
+      activeLabel={t("sdl.decision.hidden")}
+      confirmLabel={t("sdl.dialog.decision.hide.confirm")}
+      label={t("sdl.decision.hide")}
       pending={props.pending}
       onPending={props.onPending}
-      isActive={() => sceneActionHandlers()?.ignored() ?? false}
-      onToggle={() => sceneActionHandlers()?.ignore()}
+      isActive={() => sceneActionHandlers()?.hidden() ?? false}
+      onToggle={() => sceneActionHandlers()?.hide()}
     />
   );
 }

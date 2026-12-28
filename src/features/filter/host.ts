@@ -10,6 +10,7 @@
  * encoding, the model built from a page, and the rules that read it.
  */
 import { ListFilterModel } from "@/native/models/list-filter/filter";
+import { normalizeSceneStateCriterion } from "./criteria";
 
 export interface SceneFilterHost {
   /** The source whose stored entities the pickers offer. */
@@ -72,6 +73,7 @@ export function filterFromPage(
   // The bare `c=` marker is not a criterion; the model must not warn about
   // it on every read of a cleared list.
   model.configureCriteria((page.criteria ?? []).filter((value) => value));
+  normalizeSceneStateCriterion(model);
   model.searchTerm = page.search ?? "";
   return model;
 }

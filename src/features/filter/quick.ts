@@ -9,7 +9,7 @@
  * press writes that shown value back, which repairs the filter into a shape it
  * can draw again.
  */
-import type { SceneStateFilter } from "@/config/scene-state";
+import { isSceneState, type SceneStateFilter } from "@/config/scene-state";
 import type { PerformerGender } from "@/config/performer-filter";
 import { genderBucketOf, genderValuesOf } from "@/config/performer-filter";
 import { CriterionModifier } from "@/native/models/list-filter/types";
@@ -67,7 +67,6 @@ function sameSet(left: readonly string[], right: readonly string[]): boolean {
   );
 }
 
-const SCENE_STATES = new Set(["normal", "wanted", "ignored"]);
 const RELEASED = new Set(["released", "upcoming"]);
 const OWNED = new Set(["owned", "missing"]);
 const LIBRARY = new Set(["local", "remote"]);
@@ -80,7 +79,7 @@ export function sceneStateShape(
 ): QuickShape<SceneStateFilter | null> {
   const shape = criterionShape(model, "scene_state");
   const values = shape.values;
-  const known = values.every((value) => SCENE_STATES.has(value));
+  const known = values.every(isSceneState);
   // No criterion is "every state", a shape the one-value control cannot
   // draw: on a seeded (or cleared) list it freezes on the last state it drew
   // — the saved default before any press — instead of disappearing. A list

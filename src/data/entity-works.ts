@@ -34,7 +34,7 @@ export interface EntityWorkItem {
   scene: BoxScene;
   /** The cached r18 shot verdict, so the dialog's badge is instant. */
   shotsStatus?: string;
-  /** owned | wanted | ignored | none, from the store. */
+  /** owned | hidden | wanted | none, from the store. */
   state?: SceneState;
   /** `<endpoint>:<id>`, the decision key. */
   key?: string;

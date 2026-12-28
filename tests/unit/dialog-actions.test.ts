@@ -60,10 +60,10 @@ vi.mock("@/config/plugin-settings", () => ({
 }));
 
 const search = vi.fn();
-const ignore = vi.fn();
+const hide = vi.fn();
 const want = vi.fn();
 const wanted = vi.fn(() => false);
-const isIgnored = vi.fn(() => false);
+const isHidden = vi.fn(() => false);
 const refresh = vi.fn();
 const scrapeShots = vi.fn();
 
@@ -88,10 +88,10 @@ beforeEach(() => {
   });
   setSceneActionHandlers({
     search,
-    ignore,
+    hide,
     want,
     wanted,
-    ignored: isIgnored,
+    hidden: isHidden,
     refresh,
     refetchShots: vi.fn(),
     scrapeShots,
@@ -117,11 +117,11 @@ afterEach(() => {
 });
 
 describe("the scene action row", () => {
-  it("renders the refresh, search, want and ignore actions", () => {
+  it("renders the refresh, search, want and hide actions", () => {
     expect(document.querySelector(".sdl-refresh-btn")).not.toBeNull();
     expect(document.querySelector(".btn.btn-primary")).not.toBeNull();
     expect(document.querySelector(".sdl-want-btn")).not.toBeNull();
-    expect(document.querySelector(".sdl-ban-btn")).not.toBeNull();
+    expect(document.querySelector(".sdl-hide-btn")).not.toBeNull();
   });
 
   it("hides the search action when the indexer is off", () => {
@@ -133,7 +133,7 @@ describe("the scene action row", () => {
     // The row is still there; only the button that could not work is gone.
     expect(document.querySelector(".btn.btn-primary")).toBeNull();
     expect(document.querySelector(".sdl-want-btn")).not.toBeNull();
-    expect(document.querySelector(".sdl-ban-btn")).not.toBeNull();
+    expect(document.querySelector(".sdl-hide-btn")).not.toBeNull();
   });
 
   it("hides the search action after a Jackett connection failure", () => {
@@ -179,7 +179,7 @@ describe("the scene action row", () => {
         })
     );
     const wantButton = button(".sdl-want-btn");
-    const ban = button(".sdl-ban-btn");
+    const hideButton = button(".sdl-hide-btn");
 
     act(() => {
       wantButton.click();
@@ -189,22 +189,22 @@ describe("the scene action row", () => {
     });
     expect(want).toHaveBeenCalledTimes(1);
     expect(wantButton.disabled).toBe(true);
-    expect(ban.disabled).toBe(true);
+    expect(hideButton.disabled).toBe(true);
     // The mark the reader asked for stays visible while it lands.
     expect(wantButton.getAttribute("aria-pressed")).toBe("true");
 
     // The other action is locked too: a press on it starts nothing.
     act(() => {
-      ban.click();
+      hideButton.click();
     });
-    expect(ignore).not.toHaveBeenCalled();
+    expect(hide).not.toHaveBeenCalled();
 
     await act(async () => {
       finish();
       await Promise.resolve();
     });
     expect(wantButton.disabled).toBe(false);
-    expect(ban.disabled).toBe(false);
+    expect(hideButton.disabled).toBe(false);
   });
 
   it("refreshes the scene and stays disabled while it runs", async () => {
@@ -245,34 +245,34 @@ describe("the scene action row", () => {
     expect(button(".btn.btn-primary").textContent).toContain("Searching…");
   });
 
-  it("arms the ignore button before it confirms", () => {
-    const ban = button(".sdl-ban-btn");
+  it("arms the hide button before it confirms", () => {
+    const hideButton = button(".sdl-hide-btn");
     act(() => {
-      ban.click();
+      hideButton.click();
     });
-    expect(ban.getAttribute("data-armed")).toBe("1");
-    expect(ban.className).toContain("btn-warning");
-    expect(ban.textContent).toContain("Confirm ignore");
-    expect(ignore).not.toHaveBeenCalled();
+    expect(hideButton.getAttribute("data-armed")).toBe("1");
+    expect(hideButton.className).toContain("btn-warning");
+    expect(hideButton.textContent).toContain("Confirm hide");
+    expect(hide).not.toHaveBeenCalled();
 
     act(() => {
-      ban.click();
+      hideButton.click();
     });
-    expect(ignore).toHaveBeenCalledTimes(1);
-    expect(ban.getAttribute("data-armed")).toBeNull();
+    expect(hide).toHaveBeenCalledTimes(1);
+    expect(hideButton.getAttribute("data-armed")).toBeNull();
     // The confirmed state names itself; the next press takes the mark off.
-    expect(ban.textContent).toContain("Ignored");
-    expect(ban.getAttribute("aria-pressed")).toBe("true");
+    expect(hideButton.textContent).toContain("Hidden");
+    expect(hideButton.getAttribute("aria-pressed")).toBe("true");
 
     act(() => {
-      ban.click();
+      hideButton.click();
     });
-    expect(ignore).toHaveBeenCalledTimes(2);
-    expect(ban.textContent).toContain("Ignore");
-    expect(ban.getAttribute("aria-pressed")).toBe("false");
+    expect(hide).toHaveBeenCalledTimes(2);
+    expect(hideButton.textContent).toContain("Hide");
+    expect(hideButton.getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("replaces want/ignore with the local scene for an owned item", () => {
+  it("replaces want/hide with the local scene for an owned item", () => {
     cleanup();
     dialogState.item = {
       state: "owned",
@@ -285,7 +285,7 @@ describe("the scene action row", () => {
     // The refresh and the way out stay; the acquisition actions do not.
     expect(document.querySelector(".sdl-refresh-btn")).not.toBeNull();
     expect(document.querySelector(".sdl-want-btn")).toBeNull();
-    expect(document.querySelector(".sdl-ban-btn")).toBeNull();
+    expect(document.querySelector(".sdl-hide-btn")).toBeNull();
     expect(document.querySelector(".sdl-open-stash-btn")).not.toBeNull();
   });
 
@@ -304,35 +304,35 @@ describe("the scene action row", () => {
   });
 
   it("disarms without confirming after four seconds", () => {
-    const ban = button(".sdl-ban-btn");
+    const hideButton = button(".sdl-hide-btn");
     act(() => {
-      ban.click();
+      hideButton.click();
     });
     act(() => {
       vi.advanceTimersByTime(4000);
     });
-    expect(ban.getAttribute("data-armed")).toBeNull();
-    expect(ban.textContent).toContain("Ignore");
-    expect(ignore).not.toHaveBeenCalled();
+    expect(hideButton.getAttribute("data-armed")).toBeNull();
+    expect(hideButton.textContent).toContain("Hide");
+    expect(hide).not.toHaveBeenCalled();
   });
 
-  it("starts in the ignored state and un-ignores in one press", () => {
+  it("starts in the hidden state and un-hides in one press", () => {
     cleanup();
-    isIgnored.mockReturnValueOnce(true);
+    isHidden.mockReturnValueOnce(true);
     act(() => {
       render(React.createElement(SceneActions));
     });
-    const ban = button(".sdl-ban-btn");
-    expect(ban.textContent).toContain("Ignored");
-    expect(ban.className).toContain("btn-warning");
-    expect(ban.getAttribute("aria-pressed")).toBe("true");
+    const hideButton = button(".sdl-hide-btn");
+    expect(hideButton.textContent).toContain("Hidden");
+    expect(hideButton.className).toContain("btn-warning");
+    expect(hideButton.getAttribute("aria-pressed")).toBe("true");
 
     act(() => {
-      ban.click();
+      hideButton.click();
     });
-    expect(ignore).toHaveBeenCalledTimes(1);
-    expect(ban.textContent).toContain("Ignore");
-    expect(ban.getAttribute("aria-pressed")).toBe("false");
+    expect(hide).toHaveBeenCalledTimes(1);
+    expect(hideButton.textContent).toContain("Hide");
+    expect(hideButton.getAttribute("aria-pressed")).toBe("false");
   });
 
   it("scrapes shots and trailer from a link picked in the refresh menu", async () => {

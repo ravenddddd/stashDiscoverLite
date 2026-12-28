@@ -30,7 +30,7 @@ describe("a failed decision write", () => {
     await reloadDecisions();
     api.decisionSet.mockRejectedValue(new Error("down"));
 
-    const result = await setDecision("ignored", ENDPOINT, SCENE);
+    const result = await setDecision("hidden", ENDPOINT, SCENE);
 
     expect(result.ok).toBe(false);
     // The row was already marked; the failed write must not erase its time.
@@ -43,7 +43,7 @@ describe("a failed decision write", () => {
     await reloadDecisions();
     api.decisionSet.mockRejectedValue(new Error("down"));
 
-    await setDecision("ignored", ENDPOINT, SCENE);
+    await setDecision("hidden", ENDPOINT, SCENE);
 
     expect(decisionKindOf(ENDPOINT, SCENE)).toBeNull();
     expect(markedAt(ENDPOINT, SCENE)).toBe(0);

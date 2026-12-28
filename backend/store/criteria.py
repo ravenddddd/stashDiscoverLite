@@ -348,7 +348,7 @@ def owned_requested(criteria):
     return bool(_library_values(entry))
 
 RELEASE_STATES = ("released", "upcoming")
-DECISION_STATES = ("normal", "wanted", "ignored")
+DECISION_STATES = ("normal", "wanted", "hidden")
 # The criteria that describe how a list is read rather than what it holds:
 # the server answers them while it fills a page, so they never make a read a
 # stored-only one, and they are not passed to `clauses` (which says what a
@@ -392,10 +392,10 @@ def release_states(payload):
 def decision_states(payload):
     """The scene states a read asks for, from its list or its criterion.
 
-    A read that names none has no state filter: every decision shows, ignored
+    A read that names none has no state filter: every decision shows, hidden
     included. That is what a list the reader cleared sends — the lists
     otherwise seed their own set — so the fallback has to be the widest one,
-    not the old "normal plus wanted" that kept ignored scenes hidden.
+    not the old "normal plus wanted" that kept hidden scenes out.
     """
     payload = payload if isinstance(payload, dict) else {}
     explicit = payload.get("decision_states")
@@ -456,7 +456,7 @@ def forces_cache(criteria):
 def decision_clause(states, key="s.stash_key"):
     """The CASE that matches a requested state set, or "" for no filter.
 
-    `states` are the decision states (normal, wanted, ignored); a complete
+    `states` are the decision states (normal, wanted, hidden); a complete
     set is no filter at all. The caller owns the key expression: the catalog
     reads `s.stash_key`, the ranking builds its own lowercased key.
     """
@@ -469,6 +469,6 @@ def decision_clause(states, key="s.stash_key"):
         " WHERE d.key = " + key + " AND d.kind = 'wanted')"
         " THEN 'wanted'"
         " WHEN EXISTS (SELECT 1 FROM decisions d"
-        " WHERE d.key = " + key + " AND d.kind = 'ignored')"
-        " THEN 'ignored' ELSE 'normal' END IN (" + marks + ")"
+        " WHERE d.key = " + key + " AND d.kind = 'hidden')"
+        " THEN 'hidden' ELSE 'normal' END IN (" + marks + ")"
     ), list(allowed)

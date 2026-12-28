@@ -8,6 +8,7 @@
  * card hides on the click. The repaint waits for the dialog to close, so a run
  * of "next" clicks ends with one refresh rather than one per scene.
  */
+import type { DecisionKind } from "@/api/decisions";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { afterDecision } from "@/config/modal-behavior";
 import { t } from "@/lib/i18n";
@@ -17,7 +18,7 @@ import {
   dialogNavStep,
   dialogSequence,
 } from "./controller";
-import { DECISION_EVENT, IGNORE_CHANGED_EVENT } from "@/lib/events";
+import { DECISION_EVENT, DECISION_REPAINT_EVENT } from "@/lib/events";
 import { clearDecision, decisionKindOf, setDecision } from "@/stores/decisions";
 import { toast } from "@/ui/toast";
 
@@ -56,9 +57,9 @@ function sceneFields(item: SceneLike): {
 /** Fire the event the Discover page listens to (it repaints on it). */
 function announce(): void {
   try {
-    window.dispatchEvent(new CustomEvent(IGNORE_CHANGED_EVENT));
+    window.dispatchEvent(new CustomEvent(DECISION_REPAINT_EVENT));
   } catch {
-    /* a missing CustomEvent support is not worth failing the ignore */
+    /* a missing CustomEvent support is not worth failing the hide */
   }
 }
 
@@ -125,8 +126,6 @@ function settleAfterDecision(): void {
   if (after === "close") closeSceneDialog();
 }
 
-type DecisionKind = "ignored" | "wanted";
-
 /**
  * Flip one decision kind on a scene.
  *
@@ -175,13 +174,13 @@ function toggleDecision(kind: DecisionKind, item: SceneLike): Promise<void> {
 }
 
 /**
- * The ignore toggle: add the scene to the list, or take it off.
+ * The hide toggle: add the scene to the list, or take it off.
  *
- * An ignored scene drops out of every Discover list, so the repaint waits for
+ * A hidden scene drops out of every Discover list, so the repaint waits for
  * the dialog to close (see `flushPendingDecisionRepaint`).
  */
-export function toggleIgnoreScene(item: SceneLike): Promise<void> {
-  return toggleDecision("ignored", item);
+export function toggleHideScene(item: SceneLike): Promise<void> {
+  return toggleDecision("hidden", item);
 }
 
 /**

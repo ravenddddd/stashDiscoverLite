@@ -23,7 +23,7 @@ import { t } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
 import { GridCard } from "../Shared/GridCard/GridCard";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
-import { Icon, React, faCloud, faEyeSlash, faRss, faVideo } from "../../stash";
+import { Icon, React, entityStateIcon, faCloud, faVideo } from "../../stash";
 
 interface StudioCardData {
   name?: string | null;
@@ -74,10 +74,7 @@ export function StudioCard(props: {
               title={stateTitle}
               aria-label={stateTitle}
             >
-              <Icon
-                className="mx-0"
-                icon={props.titleState === "subscribed" ? faRss : faEyeSlash}
-              />
+              <Icon className="mx-0" icon={entityStateIcon(props.titleState)} />
             </span>
           ) : null}
         </>

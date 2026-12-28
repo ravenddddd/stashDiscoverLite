@@ -18,7 +18,7 @@ stash-box sources. ThePornDB, for example, is not supported.
   toolbar, filter dialog and sidebar work as they do on Stash's pages.
 - **Scene dialog.** The dialog presents the full box record for a missing
   scene, with performers, studios and tags linking to their own pages. Mark it
-  as wanted or ignored. Browse the scene's shots and trailer, with a
+  as wanted or hidden. Browse the scene's shots and trailer, with a
   configurable scraper chain. Search a chosen indexer and download a result
   through the chosen downloader, or send a StashDB scene to Whisparr.
 - **Downloads.** Find a release through an indexer (such as Jackett or

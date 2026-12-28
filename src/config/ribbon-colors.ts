@@ -2,7 +2,7 @@
  * The colour each ribbon tone wears.
  *
  * Two families share the map. The scene card's ribbons use `preview`,
- * `wanted`, `ignored`, `owned` and `rank` (the ranking's own red). The
+ * `wanted`, `hidden`, `owned` and `rank` (the ranking's own red). The
  * performer card's badge uses `new` and `co`, each its hue mixed over black
  * (62% and 58%); those two are written out because an inline style applies
  * the value as-is, with no `color-mix` step to run.
@@ -14,7 +14,7 @@
 type RibbonTone =
   | "preview"
   | "wanted"
-  | "ignored"
+  | "hidden"
   | "owned"
   | "rank"
   | "new"
@@ -23,7 +23,7 @@ type RibbonTone =
 export const RIBBON_COLOR: Record<RibbonTone, string> = {
   preview: "rgba(87, 58, 174, 0.9)",
   wanted: "rgba(37, 99, 235, 0.9)",
-  ignored: "rgba(202, 138, 4, 0.92)",
+  hidden: "rgba(202, 138, 4, 0.92)",
   owned: "rgba(71, 85, 105, 0.9)",
   rank: "rgba(148, 42, 42, 1)",
   new: "rgba(32, 131, 95, 1)",

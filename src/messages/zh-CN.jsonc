@@ -1,8 +1,8 @@
 // Interface strings. This file is JSONC: full-line comments are allowed. See src/lib/i18n.ts.
 {
+  "sdl.decision.hidden": "已隐藏",
   // The decision vocabulary shared by the dialog, the tab and the ribbon.
-  "sdl.decision.ignore": "忽略",
-  "sdl.decision.ignored": "已忽略",
+  "sdl.decision.hide": "隐藏",
   "sdl.decision.save": "保存标记",
   "sdl.decision.want": "想看",
   "sdl.decision.wanted": "已想看",
@@ -32,7 +32,7 @@
   "sdl.dialog.carousel.trailerFailed": "预告获取失败",
   "sdl.dialog.carousel.trailerProgress": "正在下载预告… {done} / {total} MB",
   // The decision toggles' second-press wording; the words are sdl.decision.
-  "sdl.dialog.decision.ignore.confirm": "确认忽略",
+  "sdl.dialog.decision.hide.confirm": "确认隐藏",
   "sdl.dialog.decision.want.confirm": "确认想看",
   // The link groups: StashDB's common box categories are translated, any other
   // name is shown as its box spells it; "other" collects the uncategorised.
@@ -258,7 +258,7 @@
   "sdl.filter.scene.release.released": "已发售短片",
   "sdl.filter.scene.release.upcoming": "未发售短片",
   "sdl.filter.scene.state": "短片状态",
-  "sdl.filter.scene.state.ignored": "已忽略的短片",
+  "sdl.filter.scene.state.hidden": "已隐藏的短片",
   "sdl.filter.scene.state.normal": "未标记的短片",
   "sdl.filter.scene.state.wanted": "想看的短片",
   // The plugin-named sort options (ranking, marked); every other
@@ -386,7 +386,7 @@
   // The card ribbon editor: the priority list and the label each status wears.
   "sdl.settings.browsing.cardRibbon": "卡片角标",
   "sdl.settings.browsing.cardRibbon.hint": "卡片角标显示短片状态。多个状态同时适用时，按优先级取第一个。",
-  "sdl.settings.browsing.cardRibbon.sub.ignored": "标记为忽略的短片。",
+  "sdl.settings.browsing.cardRibbon.sub.hidden": "标记为隐藏的短片。",
   "sdl.settings.browsing.cardRibbon.sub.owned": "已经在库中的短片。",
   "sdl.settings.browsing.cardRibbon.sub.preview": "尚未发售的短片。",
   "sdl.settings.browsing.cardRibbon.sub.rank": "在排行榜上的短片。",
@@ -450,7 +450,7 @@
   "sdl.settings.database.backup.targetUnknown": "读不到 Stash 的备份目录。",
   // The clear-catalog action: deletes one source's scenes and stream state.
   "sdl.settings.database.clearCatalog": "按数据源清空目录",
-  "sdl.settings.database.clearCatalogHint": "删除所选数据源已缓存的短片列表与读取状态；想看、忽略的记录不受影响。",
+  "sdl.settings.database.clearCatalogHint": "删除所选数据源已缓存的短片列表与读取状态；想看、隐藏的记录不受影响。",
   // The field cleanup dialog: removes the state fields this plugin wrote on
   // Stash's performers, studios and tags.
   "sdl.settings.database.clearFields": "清理插件字段",
@@ -523,7 +523,7 @@
   // The scene dialog's behaviour after a decision.
   "sdl.settings.plugin.sceneDialog": "短片弹窗",
   "sdl.settings.plugin.sceneDialog.close": "关闭短片弹窗",
-  "sdl.settings.plugin.sceneDialog.hint": "标记想看或忽略之后的行为。",
+  "sdl.settings.plugin.sceneDialog.hint": "标记想看或隐藏之后的行为。",
   "sdl.settings.plugin.sceneDialog.next": "跳到下一个短片",
   "sdl.settings.plugin.sceneDialog.stay": "留在当前短片",
   "sdl.settings.plugin.source.badge.browser": "此浏览器",
@@ -793,7 +793,7 @@
   "sdl.state.error": "加载失败",
   "sdl.state.retry": "重试",
   // A source row's subscription state, subscribed or ignored. Shown on cards
-  // and entity pages; sdl.decision.* is the plugin's own want/ignore mark.
+  // and entity pages; sdl.decision.* is the plugin's own want/hide mark.
   "sdl.subscription.ignore": "忽略",
   "sdl.subscription.ignored": "已忽略",
   "sdl.subscription.subscribe": "订阅",

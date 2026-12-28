@@ -11,7 +11,7 @@
 import { t } from "@/lib/i18n";
 import { localImage } from "@/lib/image-cache";
 import type { EntityState } from "@/data/state-field";
-import { Badge, faCloud, faEyeSlash, faRss, Icon } from "@/native/stash";
+import { Badge, entityStateIcon, faCloud, Icon } from "@/native/stash";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "../react";
 import { appUrl } from "@/lib/url";
@@ -85,7 +85,7 @@ export function PerformerTagRow(props: {
             {performer.state ? (
               <Icon
                 className="sdl-tag-source-icon"
-                icon={performer.state === "subscribed" ? faRss : faEyeSlash}
+                icon={entityStateIcon(performer.state)}
               />
             ) : null}
             {performer.name}

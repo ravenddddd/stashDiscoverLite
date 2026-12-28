@@ -20,6 +20,7 @@ import {
   MultiStringCriterion,
   ObjectsCriterionOption,
 } from "./criteria/criterion";
+import { SCENE_STATE_VALUES } from "@/config/scene-state";
 import { ListFilterOptions } from "./filter-options";
 import { CriterionModifier } from "./types";
 
@@ -28,8 +29,6 @@ import { CriterionModifier } from "./types";
  * out is the whole point of the checkbox list.
  */
 const RELEASED_VALUES = ["released", "upcoming"] as const;
-/** The reader's scene state as a set: normal, wanted or ignored. */
-const SCENE_STATE_VALUES = ["normal", "wanted", "ignored"] as const;
 /** The data scope: the stored rows only. Absent means the source may fill. */
 const CACHE_VALUES = ["cached"] as const;
 
@@ -80,7 +79,7 @@ export const SceneStateCriterionOption = new ModifierCriterionOption({
   optionLabels: {
     normal: "sdl.filter.scene.state.normal",
     wanted: "sdl.filter.scene.state.wanted",
-    ignored: "sdl.filter.scene.state.ignored",
+    hidden: "sdl.filter.scene.state.hidden",
   },
   makeCriterion: (option) =>
     new MultiStringCriterion(option as ModifierCriterionOption),

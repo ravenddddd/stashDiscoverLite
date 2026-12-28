@@ -23,6 +23,19 @@ function model(criteria: string[] = []) {
   return filterFromPage({ criteria }, FilmListFilterOptions);
 }
 
+describe("the scene state criterion", () => {
+  it("maps the pre-1.1 ignored spelling to hidden", () => {
+    const old = model([
+      JSON.stringify({
+        type: "scene_state",
+        value: ["ignored"],
+        modifier: "INCLUDES",
+      }),
+    ]);
+    expect(criterionValuesOf(old, "scene_state")).toEqual(["hidden"]);
+  });
+});
+
 describe("criteriaSeeded", () => {
   it("tells a fresh list from one that names its own answers", () => {
     expect(criteriaSeeded([])).toBe(false);
@@ -115,10 +128,10 @@ describe("readSceneCriteria", () => {
 
   it("reads the list's own values", () => {
     let seeded = setReleasedValues(model(), ["released"]);
-    seeded = setSceneStateValues(seeded, ["ignored"]);
+    seeded = setSceneStateValues(seeded, ["hidden"]);
     const read = readSceneCriteria(seeded, defaults, true);
     expect(read.includeUpcoming).toBe(false);
-    expect(read.sceneState).toBe("ignored");
+    expect(read.sceneState).toBe("hidden");
     expect(read.cacheOnly).toBe(false);
   });
 });

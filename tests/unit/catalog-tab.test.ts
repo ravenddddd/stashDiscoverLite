@@ -296,14 +296,14 @@ describe("loadStreamWorksPage", () => {
       offset: 0,
       limit: 40,
       criteria: {
-        scene_state: { value: ["ignored"], modifier: "INCLUDES" },
+        scene_state: { value: ["hidden"], modifier: "INCLUDES" },
       },
     });
     expect(mockStream).toHaveBeenCalledWith(
       expect.objectContaining({
         stream: "entity:studio:st1",
         criteria: {
-          scene_state: { value: ["ignored"], modifier: "INCLUDES" },
+          scene_state: { value: ["hidden"], modifier: "INCLUDES" },
         },
       })
     );

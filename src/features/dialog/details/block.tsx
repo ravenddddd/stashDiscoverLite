@@ -20,7 +20,7 @@ import {
 import { PerformerCard } from "@/native/components/Performers/PerformerCard";
 import { StashIdPill } from "@/native/components/Shared/StashIdPill";
 import { StudioCard } from "@/native/components/Studios/StudioCard";
-import { Badge, Icon, faCloud, faEyeSlash, faRss } from "@/native/stash";
+import { Badge, Icon, entityStateIcon, faCloud } from "@/native/stash";
 import type { EntityState } from "@/features/entity/state/api";
 import { useKnownEntityStates } from "@/features/entity/state/hooks";
 import { React } from "@/ui/react";
@@ -167,7 +167,7 @@ function TagChip(props: {
             <span title={stateTitle} aria-label={stateTitle}>
               <Icon
                 className="sdl-tag-source-icon"
-                icon={props.state === "subscribed" ? faRss : faEyeSlash}
+                icon={entityStateIcon(props.state)}
               />
             </span>
           ) : localId ? null : (

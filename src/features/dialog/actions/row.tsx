@@ -1,5 +1,5 @@
 /**
- * The scene dialog's action row: re-sync, search Jackett, ignore.
+ * The scene dialog's action row: re-sync, search Jackett, hide.
  *
  * Rendered by the dialog frame in its footer, so the buttons are Stash's own
  * `.btn` variants and the theme paints them. This module is the row's
@@ -11,7 +11,7 @@
 import { isOwnedScene } from "@/data/scenes";
 import { React } from "@/ui/react";
 import { dialogState } from "../dialog-state";
-import { IgnoreButton, WantButton } from "./decision-action";
+import { HideButton, WantButton } from "./decision-action";
 import { useLocalScenes } from "./local-scenes";
 import { OpenLocalScene } from "./local-scene-action";
 import { RefreshAction } from "./refresh-action";
@@ -44,7 +44,7 @@ export function SceneActions(): unknown {
       {owned ? null : (
         <>
           <WantButton pending={deciding} onPending={setDeciding} />
-          <IgnoreButton pending={deciding} onPending={setDeciding} />
+          <HideButton pending={deciding} onPending={setDeciding} />
         </>
       )}
     </div>

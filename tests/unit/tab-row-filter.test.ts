@@ -38,12 +38,12 @@ beforeEach(() => {
 
 describe("the tab's decision filter", () => {
   it("keeps every state a multi-valued criterion names", () => {
-    sessionState.criteria = [criterion("scene_state", ["wanted", "ignored"])];
+    sessionState.criteria = [criterion("scene_state", ["wanted", "hidden"])];
     // What the frozen button shows is one word; it must not narrow the rows.
     sessionState.sceneState = "wanted";
     sessionState.cachedMissing = [
       row("1", "wanted"),
-      row("2", "ignored"),
+      row("2", "hidden"),
       row("3"),
     ];
 
@@ -58,7 +58,7 @@ describe("the tab's decision filter", () => {
     sessionState.sceneState = "wanted";
     sessionState.cachedMissing = [
       row("1", "wanted"),
-      row("2", "ignored"),
+      row("2", "hidden"),
       row("3"),
     ];
 
@@ -68,7 +68,7 @@ describe("the tab's decision filter", () => {
   it("has no filter when the list names no state", () => {
     sessionState.cachedMissing = [
       row("1", "wanted"),
-      row("2", "ignored"),
+      row("2", "hidden"),
       row("3"),
     ];
 

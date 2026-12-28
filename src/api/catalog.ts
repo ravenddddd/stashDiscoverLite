@@ -56,8 +56,8 @@ interface CatalogScenesQuery {
 
 export interface CatalogScenesResult {
   count: number;
-  /** Rows the ignore filter took out of this view. */
-  hidden_ignored?: number;
+  /** Rows the state filter took out of this view. */
+  excluded_by_state?: number;
   scenes: CatalogListRow[];
 }
 

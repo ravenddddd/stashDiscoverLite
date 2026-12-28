@@ -48,9 +48,9 @@ from a table here, and when a documented handler differs from the registry.
 | `db.clear` | `backend.ops.maintenance.clear` | Delete one kind of data: images, shots, trailers, one source's catalog, or everything (`confirm: RESET`). Takes the database marker and refuses a running crawl; a full clear also stops the workers. A write already in flight can still land. |
 | `db.maintenance` | `backend.ops.maintenance.maintenance` | Compact the database file with `VACUUM` and fold the WAL back; that is the one action the page offers. Takes the marker, stops the workers and refuses a running crawl; a write already in flight can still land. |
 | `db.stats` | `backend.ops.maintenance.stats` | The database file: its pages, free pages and health. |
-| `decisions.clear` | `backend.store.decisions.clear_op` | Remove one wanted or ignored decision. |
+| `decisions.clear` | `backend.store.decisions.clear_op` | Remove one wanted or hidden decision. |
 | `decisions.list` | `backend.store.decisions.list_op` | Every decision, optionally one kind, oldest first. |
-| `decisions.set` | `backend.store.decisions.set_op` | Record wanted or ignored for one key; the other kind is removed. |
+| `decisions.set` | `backend.store.decisions.set_op` | Record wanted or hidden for one key; the other kind is removed. |
 | `downloader.categories` | `backend.ops.push.categories` | The provider's categories (name and save path) and default path, for the policy editor. |
 | `downloads.clear` | `backend.ops.downloads.clear_row` | Remove one ledger row; refused while it is importing. |
 | `downloads.files` | `backend.ops.downloads.list_files` | The videos a row can pick from, for the manual import dialog. |

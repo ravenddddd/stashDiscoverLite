@@ -65,7 +65,7 @@ export function catalogRowToScene(
 /** A store row in the page's item shape. */
 export interface CatalogItem extends BoxItem<Record<string, unknown>> {
   state?: string;
-  /** The decision key, for the ignore button. */
+  /** The decision key, for the hide button. */
   key?: string;
   hasLocalPerformer?: boolean;
   /** The stored ranking's place, when the scene is on it. */

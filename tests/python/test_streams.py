@@ -904,7 +904,7 @@ class StreamTest(unittest.TestCase):
             "INSERT INTO decisions(kind, key, created_at) VALUES(?, ?, ?)",
             [
                 ("wanted", "{}:s0000".format(ENDPOINT).lower(), 1),
-                ("ignored", "{}:s0001".format(ENDPOINT).lower(), 1),
+                ("hidden", "{}:s0001".format(ENDPOINT).lower(), 1),
             ],
         )
         conn.commit()
@@ -932,7 +932,7 @@ class StreamTest(unittest.TestCase):
             ["s0000"],
         )
         self.assertEqual(
-            [row["id"] for row in read(criteria=criteria("ignored"))["scenes"]],
+            [row["id"] for row in read(criteria=criteria("hidden"))["scenes"]],
             ["s0001"],
         )
         normal = [
@@ -955,7 +955,7 @@ class StreamTest(unittest.TestCase):
             "INSERT INTO decisions(kind, key, created_at) VALUES(?, ?, ?)",
             [
                 ("wanted", "{}:s0000".format(ENDPOINT).lower(), 1),
-                ("ignored", "{}:s0001".format(ENDPOINT).lower(), 1),
+                ("hidden", "{}:s0001".format(ENDPOINT).lower(), 1),
             ],
         )
         conn.commit()
@@ -988,7 +988,7 @@ class StreamTest(unittest.TestCase):
             read(criteria=criteria(state="wanted"))["window"]["matched"], 1
         )
         self.assertEqual(
-            read(criteria=criteria(state="ignored"))["window"]["matched"], 1
+            read(criteria=criteria(state="hidden"))["window"]["matched"], 1
         )
         # `normal` drops both decided rows, out of the 100 the page stored.
         self.assertEqual(

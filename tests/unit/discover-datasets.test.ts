@@ -71,7 +71,7 @@ function streamResult(rows: unknown[]) {
     stream: "trend",
     scenes: rows,
     count: rows.length,
-    hidden_ignored: 0,
+    excluded_by_state: 0,
     total: rows.length,
     pages: 1,
     fetched_at: 1,

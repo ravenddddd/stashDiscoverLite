@@ -783,7 +783,7 @@ class StoreTest(unittest.TestCase):
             )
             conn.execute(
                 "INSERT INTO decisions(kind,key,created_at)"
-                " VALUES('ignored',?,100)",
+                " VALUES('hidden',?,100)",
                 (keys[2],),
             )
             conn.commit()
@@ -795,7 +795,7 @@ class StoreTest(unittest.TestCase):
                 "endpoint": ENDPOINT,
                 "criteria": {
                     "scene_state": {
-                        "value": ["normal", "wanted", "ignored"],
+                        "value": ["normal", "wanted", "hidden"],
                         "modifier": "INCLUDES",
                     }
                 },
@@ -892,7 +892,7 @@ class StoreTest(unittest.TestCase):
 
         self.assertEqual([row["id"] for row in result["scenes"]], ["s1"])
         self.assertEqual(result["count"], 1)
-        self.assertEqual(result["hidden_ignored"], 0)
+        self.assertEqual(result["excluded_by_state"], 0)
 
     def test_catalog_read_orders_by_duration_studio_and_code(self):
         self.upsert(
@@ -2637,7 +2637,7 @@ class StoreTest(unittest.TestCase):
         )
         self.run_op(
             "decisions.set",
-            {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s2"},
+            {"kind": "hidden", "endpoint": ENDPOINT, "scene_id": "s2"},
         )
         result = self.run_op(
             "catalog.scenes",
@@ -2653,18 +2653,18 @@ class StoreTest(unittest.TestCase):
         )
         self.assertEqual([row["id"] for row in result["scenes"]], ["s3"])
 
-    def test_hidden_ignored_counts_the_decision_rows(self):
+    def test_excluded_by_state_counts_the_decision_rows(self):
         self.upsert(scene("s1"), scene("s2"), scene("s3"))
         self.run_op(
             "decisions.set",
-            {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s2"},
+            {"kind": "hidden", "endpoint": ENDPOINT, "scene_id": "s2"},
         )
 
-        # A read that names no state shows every state, ignored included:
+        # A read that names no state shows every state, hidden included:
         # that is what a list the reader cleared sends.
         normal = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
         self.assertEqual(normal["count"], 3)
-        self.assertEqual(normal["hidden_ignored"], 0)
+        self.assertEqual(normal["excluded_by_state"], 0)
 
         # A named partial set is the only case the hidden count describes.
         partial = self.run_op(
@@ -2680,7 +2680,7 @@ class StoreTest(unittest.TestCase):
             },
         )
         self.assertEqual(partial["count"], 2)
-        self.assertEqual(partial["hidden_ignored"], 1)
+        self.assertEqual(partial["excluded_by_state"], 1)
 
         everything = self.run_op(
             "catalog.scenes",
@@ -2688,34 +2688,34 @@ class StoreTest(unittest.TestCase):
                 "endpoint": ENDPOINT,
                 "criteria": {
                     "scene_state": {
-                        "value": ["normal", "wanted", "ignored"],
+                        "value": ["normal", "wanted", "hidden"],
                         "modifier": "INCLUDES",
                     }
                 },
             },
         )
         self.assertEqual(everything["count"], 3)
-        self.assertEqual(everything["hidden_ignored"], 0)
+        self.assertEqual(everything["excluded_by_state"], 0)
 
-        # The "ignored only" view turns the default exclusion off; the two
+        # The "hidden only" view turns the default exclusion off; the two
         # flags travel together, as the list payloads send them.
-        ignored = self.run_op(
+        hidden = self.run_op(
             "catalog.scenes",
             {
                 "endpoint": ENDPOINT,
                 "criteria": {
                     "scene_state": {
-                        "value": ["ignored"],
+                        "value": ["hidden"],
                         "modifier": "INCLUDES",
                     }
                 },
             },
         )
-        self.assertEqual(ignored["count"], 1)
-        self.assertEqual(ignored["hidden_ignored"], 0)
+        self.assertEqual(hidden["count"], 1)
+        self.assertEqual(hidden["excluded_by_state"], 0)
 
-    def test_hidden_ignored_with_a_bound_filter(self):
-        # The one-scan count moves the ignore clause into a CASE; the other
+    def test_excluded_by_state_with_a_bound_filter(self):
+        # The one-scan count moves the state clause into a CASE; the other
         # clauses keep their placeholders and parameters where they were.
         self.upsert(
             scene("s1", release_date="2026-01-01"),
@@ -2723,7 +2723,7 @@ class StoreTest(unittest.TestCase):
         )
         self.run_op(
             "decisions.set",
-            {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s1"},
+            {"kind": "hidden", "endpoint": ENDPOINT, "scene_id": "s1"},
         )
         result = self.run_op(
             "catalog.scenes",
@@ -2741,7 +2741,7 @@ class StoreTest(unittest.TestCase):
             },
         )
         self.assertEqual(result["count"], 0)
-        self.assertEqual(result["hidden_ignored"], 1)
+        self.assertEqual(result["excluded_by_state"], 1)
 
     def test_owned_keys_hide_rows(self):
         self.upsert(scene("s1"), scene("s2"))
@@ -3302,7 +3302,7 @@ class StoreTest(unittest.TestCase):
         key2 = "{}:s2".format(ENDPOINT)
         self.run_op(
             "decisions.set",
-            {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s1"},
+            {"kind": "hidden", "endpoint": ENDPOINT, "scene_id": "s1"},
         )
         self.run_op(
             "decisions.set",
@@ -3311,7 +3311,7 @@ class StoreTest(unittest.TestCase):
         # A read that names no state shows every state (a cleared list).
         everything = self.run_op("catalog.scenes", {"endpoint": ENDPOINT})
         self.assertEqual(len(everything["scenes"]), 3)
-        # Naming normal plus wanted is the list that hides the ignored row.
+        # Naming normal plus wanted is the list that leaves out the hidden row.
         visible = self.run_op(
             "catalog.scenes",
             {
@@ -3325,19 +3325,19 @@ class StoreTest(unittest.TestCase):
             },
         )
         self.assertEqual([row["id"] for row in visible["scenes"]], ["s3", "s2"])
-        with_ignored = self.run_op(
+        with_hidden = self.run_op(
             "catalog.scenes",
             {
                 "endpoint": ENDPOINT,
                 "criteria": {
                     "scene_state": {
-                        "value": ["normal", "wanted", "ignored"],
+                        "value": ["normal", "wanted", "hidden"],
                         "modifier": "INCLUDES",
                     }
                 },
             },
         )
-        self.assertEqual(len(with_ignored["scenes"]), 3)
+        self.assertEqual(len(with_hidden["scenes"]), 3)
         wanted = self.run_op(
             "catalog.scenes",
             {
@@ -3353,9 +3353,9 @@ class StoreTest(unittest.TestCase):
         self.assertEqual([row["id"] for row in wanted["scenes"]], ["s2"])
         states = {
             row["id"]: row["state"]
-            for row in with_ignored["scenes"]
+            for row in with_hidden["scenes"]
         }
-        self.assertEqual(states["s1"], "ignored")
+        self.assertEqual(states["s1"], "hidden")
         self.assertEqual(states["s2"], "wanted")
         listing = self.run_op("decisions.list", {})["decisions"]
         self.assertEqual({row["key"] for row in listing}, {key1, key2})
@@ -3364,7 +3364,7 @@ class StoreTest(unittest.TestCase):
         self.upsert(scene("s1"))
         self.run_op(
             "decisions.set",
-            {"kind": "ignored", "endpoint": ENDPOINT, "scene_id": "s1"},
+            {"kind": "hidden", "endpoint": ENDPOINT, "scene_id": "s1"},
         )
         self.run_op(
             "decisions.set",

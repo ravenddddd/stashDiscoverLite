@@ -8,7 +8,7 @@ vi.mock("@/lib/image-cache", () => ({
   prefetchImages: vi.fn(),
   noteImage: vi.fn(),
 }));
-vi.mock("@/stores/decisions", () => ({ isIgnored: () => false }));
+vi.mock("@/stores/decisions", () => ({ isHidden: () => false }));
 
 import { catalogScenes, catalogStream } from "@/api/catalog";
 import {
@@ -48,7 +48,7 @@ function streamPage(ids: string[], complete: boolean) {
     stream: "entity:performer:p1",
     scenes: ids.map(listRow),
     count: ids.length,
-    hidden_ignored: 0,
+    excluded_by_state: 0,
     total: 210,
     pages: complete ? 3 : 2,
     fetched_at: 1,
@@ -70,7 +70,7 @@ beforeEach(() => {
     entityType: "performer",
     perPage: 40,
     currentPage: 5,
-    showIgnored: false,
+    showHidden: false,
     releasedOnly: true,
     cachedMissing: [],
     queryBoxes: [{ endpoint: ENDPOINT, name: "StashDB", apiKey: "" }],
@@ -220,7 +220,7 @@ describe("tabCriteria", () => {
         }),
         JSON.stringify({
           type: "scene_state",
-          value: ["wanted", "ignored"],
+          value: ["wanted", "hidden"],
           modifier: "INCLUDES",
         }),
         JSON.stringify({
@@ -245,7 +245,7 @@ describe("tabCriteria", () => {
       modifier: "INCLUDES",
     });
     expect(criteria.scene_state).toEqual({
-      value: ["wanted", "ignored"],
+      value: ["wanted", "hidden"],
       modifier: "INCLUDES",
     });
     expect(criteria.cache).toEqual({
