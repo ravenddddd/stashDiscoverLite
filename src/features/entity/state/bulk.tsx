@@ -26,6 +26,7 @@ import {
   faBan,
   faEyeSlash,
   faRss,
+  faSatelliteDish,
   FormControl,
   Icon,
   reactSelect,
@@ -173,6 +174,7 @@ function StateBulkRow(): unknown {
           label shrinks to its text and the control slides left. */}
       <label className="col-form-label col-3" htmlFor={ROW_ID}>
         {t("sdl.filter.state")}
+        <Icon className="sdl-plugin-mark" icon={faSatelliteDish} />
       </label>
       <div className="col-9">
         <StateSelect

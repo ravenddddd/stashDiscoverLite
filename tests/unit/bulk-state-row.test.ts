@@ -6,11 +6,12 @@
  * the three dialogs is in the document, the row goes into its form; when it
  * closes, the row and its pending value go with it.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, waitFor } from "@testing-library/react";
 import { installReactDom } from "./helpers/react-dom";
 import { installBulkStateRow } from "@/features/entity/state/bulk";
 import { reactSelect } from "@/native/stash";
+import { installFontAwesome } from "../helpers/native-stubs";
 
 function dialog(className: string): HTMLElement {
   const modal = document.createElement("div");
@@ -23,6 +24,12 @@ function dialog(className: string): HTMLElement {
   document.body.appendChild(modal);
   return modal;
 }
+
+beforeEach(() => {
+  installFontAwesome({
+    faSatelliteDish: { iconName: "satellite-dish" },
+  });
+});
 
 afterEach(() => {
   cleanup();
@@ -64,6 +71,9 @@ describe("installBulkStateRow", () => {
     // Leave unchanged, subscribed, ignored, clear.
     expect(select.options.length).toBe(4);
     expect(select.value).toBe("");
+    expect(
+      form.querySelector(".sdl-plugin-mark[data-icon='satellite-dish']")
+    ).not.toBeNull();
 
     modal.remove();
     await waitFor(() => {
