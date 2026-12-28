@@ -360,6 +360,7 @@ function useEntityWorks(input: {
   };
   const inputs = React.useRef(current);
   inputs.current = current;
+  const isActive = (): boolean => inputs.current.active;
 
   const { page, error, loading, goTo, list, refreshing, refreshFailed } =
     useSceneWindow<EntityWorksPage>({
@@ -368,9 +369,14 @@ function useEntityWorks(input: {
         return c.ready && c.enabled && Boolean(c.endpoint) && Boolean(c.target);
       },
       signature: () => inputs.current.key,
-      requestedPage: () =>
-        inputs.current.active ? Math.max(1, pageState.page) : 1,
-      setPage: (next) => pageActions().setPage?.(next),
+      // Only the tab on screen owns the shared page number and the address;
+      // an inactive tab reads page 1 for when the reader opens it and never
+      // writes the page back.
+      requestedPage: () => (isActive() ? Math.max(1, pageState.page) : 1),
+      setPage: (next) => {
+        if (!isActive()) return;
+        pageActions().setPage?.(next);
+      },
       perPage: () => inputs.current.perPage,
       source: () => {
         const c = inputs.current;

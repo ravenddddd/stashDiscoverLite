@@ -15,6 +15,7 @@ import { setPageActions } from "@/features/core/context";
 import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/features/core/state";
 import { invalidateLocalMemos } from "@/features/core/data/source";
+import { DECISION_REPAINT_EVENT } from "@/lib/events";
 import {
   openPerformer,
   openPerformerFilter,
@@ -23,8 +24,10 @@ import {
 
 const render = vi.fn();
 const switchView = vi.fn();
+const setPage = vi.fn();
 const callGQL = vi.fn();
 const catalogScenes = vi.fn();
+const catalogStream = vi.fn();
 const boxPerformerProfile = vi.fn();
 const performerRow = vi.fn();
 const performerScenes = vi.fn();
@@ -37,6 +40,7 @@ const settingsState = vi.hoisted(() => ({
 
 vi.mock("@/api/catalog", () => ({
   catalogScenes: (...args: unknown[]) => catalogScenes(...args),
+  catalogStream: (...args: unknown[]) => catalogStream(...args),
 }));
 vi.mock("@/api/box-profiles", () => ({
   boxPerformerProfile: (...args: unknown[]) => boxPerformerProfile(...args),
@@ -126,6 +130,7 @@ beforeEach(() => {
     seedSceneCriteria,
     toast: vi.fn(),
     callGQL,
+    setPage,
   });
   callGQL.mockResolvedValue({ findPerformer: { gender: "FEMALE" } });
   performerScenes.mockResolvedValue({ count: 0, scenes: [] });
@@ -140,6 +145,14 @@ beforeEach(() => {
         state: "none",
       },
     ],
+  });
+  catalogStream.mockResolvedValue({
+    count: 80,
+    scenes: [],
+    window: { matched: 80, reach: 80, whole: true, ended: false },
+    ended: false,
+    refreshed: false,
+    fetched_at: 0,
   });
   boxPerformerProfile.mockResolvedValue({
     id: "p1",
@@ -521,13 +534,41 @@ describe("the performer page's tabs", () => {
     catalogScenes.mockClear();
     performerScenes.mockClear();
     await act(async () => {
-      window.dispatchEvent(new CustomEvent("sdl:decision-repaint"));
+      window.dispatchEvent(new CustomEvent(DECISION_REPAINT_EVENT));
       await Promise.resolve();
     });
     // The page read once per filter; a decision made in the dialog has to
     // run both reads again, the way the tab pages repaint their rows.
     expect(catalogScenes).toHaveBeenCalled();
     expect(performerScenes).toHaveBeenCalled();
+  });
+
+  it("does not let an inactive tab write page 1 onto the Discover tab", async () => {
+    pageState.performerTab = "discover";
+    pageState.performerGroup = performerGroup();
+    pageState.page = 2;
+    await act(async () => {
+      renderTree(React.createElement(PerformerFilterView));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(catalogStream).toHaveBeenCalled());
+    catalogScenes.mockClear();
+    catalogStream.mockClear();
+    setPage.mockClear();
+
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent(DECISION_REPAINT_EVENT));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // The repaint re-ran both the active read and the inactive prefetches;
+    // the performer page's co-starred hook is inactive here, so it must not
+    // call setPage(1) and pull the list back.
+    expect(catalogStream).toHaveBeenCalled();
+    expect(catalogScenes).toHaveBeenCalled();
+    expect(setPage).not.toHaveBeenCalledWith(1);
   });
 
   it("keeps the subscription window's works on the recent tab", async () => {
