@@ -18,6 +18,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend.core import version as package_version  # noqa: E402
 from backend.services.source import client as box_service  # noqa: E402
 from backend.store import db, requests, schema  # noqa: E402
 
@@ -95,6 +96,22 @@ class RequestLogTest(unittest.TestCase):
         """A window that includes the rows these tests wrote."""
         now = db.now_ms()
         return now - days * 24 * 60 * 60 * 1000, now + 1000
+
+    def test_source_requests_identify_the_plugin_and_its_version(self):
+        seen = []
+
+        def answer(request, timeout=None):
+            seen.append(request)
+            return FakeResponse(page_body())
+
+        with mock.patch.object(
+            box_service.urllib.request, "urlopen", side_effect=answer
+        ):
+            box_service.scene_page(BOX, {"page": 1, "per_page": 10})
+
+        agent = seen[0].get_header("User-agent")
+        self.assertEqual(agent, package_version.user_agent())
+        self.assertRegex(agent, r"^stashDiscoverLite/\d+\.\d+\.\d+")
 
     def test_a_page_records_what_was_asked_and_what_came_back(self):
         with mock.patch.object(

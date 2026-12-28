@@ -17,6 +17,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from ...core import version
 from ...store import pacer
 from ...store import requests as request_log
 
@@ -227,9 +228,9 @@ def query(
     headers = {
         "Content-Type": "application/json",
         "Accept": "application/json",
-        # Stash's own user agent keeps a source's rate limiting honest about
-        # which client this is.
-        "User-Agent": "stashDiscoverLite",
+        # Sources that require clients to identify themselves see the plugin
+        # and its installed version, so their logs can tell builds apart.
+        "User-Agent": version.user_agent(),
     }
     api_key = str(box.get("api_key") or box.get("apiKey") or "").strip()
     if api_key:

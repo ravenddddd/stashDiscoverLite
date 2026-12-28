@@ -7,6 +7,7 @@ import unittest
 import urllib.error
 from unittest import mock
 
+from backend.core import version as package_version
 from backend.core.errors import PluginError
 from backend.ops import diagnostics
 from backend.services.downloader import transmission
@@ -82,6 +83,23 @@ class FetchTorrentTest(unittest.TestCase):
                 transmission._fetch_torrent("http://indexer/x"),
                 ("magnet", "magnet:?xt=urn:btih:abc&dn=x"),
             )
+
+    def test_the_fetch_identifies_the_plugin_and_its_version(self):
+        seen = []
+
+        def answer(request, timeout=None):
+            seen.append(request)
+            return FakeResponse(b"d4:infoe")
+
+        with mock.patch.object(
+            transmission.urllib.request, "urlopen", side_effect=answer
+        ):
+            transmission._fetch_torrent("http://indexer/x.torrent")
+
+        self.assertEqual(
+            seen[0].get_header("User-agent"),
+            package_version.user_agent(),
+        )
 
     def test_a_plain_response_returns_the_torrent_bytes(self):
         with mock.patch.object(

@@ -13,6 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from backend import MANIFEST as MANIFEST_NAME  # noqa: E402
 from backend.entry import daemon  # noqa: E402
 from backend.ops import daemons  # noqa: E402
 from backend.store import db, schema, sync_state  # noqa: E402
@@ -80,7 +81,7 @@ class DaemonRunTest(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.dir = self._tmp.name
         with open(
-            os.path.join(self.dir, daemon.MANIFEST), "w", encoding="utf-8"
+            os.path.join(self.dir, MANIFEST_NAME), "w", encoding="utf-8"
         ) as handle:
             handle.write(MANIFEST)
 
@@ -98,9 +99,6 @@ class DaemonRunTest(unittest.TestCase):
         with open(path, "w", encoding="utf-8") as handle:
             json.dump(runtime, handle)
         return path
-
-    def test_reads_the_manifest_version(self):
-        self.assertEqual(daemon.read_version(self.dir), "1.2.3")
 
     def test_ticks_until_the_control_file_exists(self):
         path = self.runtime()
@@ -520,7 +518,7 @@ class DaemonOpsTest(unittest.TestCase):
         self.addCleanup(self._tmp.cleanup)
         self.dir = self._tmp.name
         with open(
-            os.path.join(self.dir, daemons.MANIFEST),
+            os.path.join(self.dir, MANIFEST_NAME),
             "w",
             encoding="utf-8",
         ) as handle:
