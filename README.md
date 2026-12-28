@@ -49,18 +49,21 @@ stash-box sources. ThePornDB, for example, is not supported.
 
 ## Installation
 
-Add this source under **Settings → Plugins → Available Plugins → Add Source**:
+Add this source under Settings → Plugins → Available Plugins → Add Source:
 
 ```
 https://ravenddddd.github.io/stash-plugin-repo/index.yml
 ```
 
-Install **stashDiscoverLite** from the plugin manager, then reload plugins.
+Install stashDiscoverLite from the plugin manager, then reload plugins.
 
-To install without an index, download the zip from the
-[latest release](https://github.com/ravenddddd/stashDiscoverLite/releases/latest)
-and unpack it into a directory named `stashDiscoverLite` under the directory
-Stash loads plugins from.
+If you would rather not add a source, the same build is attached to the
+[latest release](https://github.com/ravenddddd/stashDiscoverLite/releases/latest).
+Unpack it into a `stashDiscoverLite` folder inside the directory Stash loads
+plugins from, then reload plugins.
+
+Developers can also build from source with `pnpm build` and copy the contents
+of `dist/` into the same folder.
 
 ## Support
 
