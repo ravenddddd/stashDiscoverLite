@@ -18,9 +18,8 @@ import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrAct } from "@/api/whisparr";
 import { inLibrary, showsProgress } from "@/config/download-status";
 import { whisparrBaseUrl } from "@/config/whisparr";
-import { openSceneDialog } from "@/features/dialog/controller";
+import { type DialogItem, openSceneDialog } from "@/features/dialog/controller";
 import { ageText } from "@/lib/relative-time";
-import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
 import { appUrl } from "@/lib/url";
 import {
@@ -106,6 +105,10 @@ function IconButton(props: {
 
 export function Row(props: {
   row: DownloadRow;
+  /** The dialog item this row opens; null when its key names no scene. */
+  item: DialogItem | null;
+  /** Whether the scene dialog is currently showing this row. */
+  active: boolean;
   onChanged(): void;
   onDelete(row: DownloadRow): void;
   onSteps(row: DownloadRow): void;
@@ -130,17 +133,11 @@ export function Row(props: {
   const home = providerHomeUrl(row, settings);
 
   const openScene = (): void => {
-    if (!parts.endpoint || !parts.sceneId) return;
-    const localId = String(row.local_id || "");
-    // Not a Discover list: a decision made in this dialog has no page list
-    // behind it to repaint (the dialog's default surface is the tab).
-    openSceneDialog({
-      endpoint: parts.endpoint,
-      boxName: boxNameForEndpoint(parts.endpoint),
-      scene: { id: parts.sceneId, title: rowTitle(row) },
-      images: cover ? [{ url: cover }] : [],
-      ...(localId ? { state: "owned", localId } : {}),
-    });
+    // The page builds one item per row and registers the current page for
+    // the dialog's walk; opening this exact object is what lets the arrows
+    // step through the ledger.
+    if (!props.item) return;
+    openSceneDialog(props.item);
   };
 
   const act = (action: "pause" | "resume"): void => {
@@ -272,7 +269,11 @@ export function Row(props: {
     inLibrary(row.status) && (row.metadata_at === 0 || row.generate_at === 0);
 
   return (
-    <div className="sdl-dl-row card" onClick={onCardClick}>
+    <div
+      className={`sdl-dl-row card${props.active ? " sdl-dl-row-active" : ""}`}
+      data-scene-key={row.scene_key}
+      onClick={onCardClick}
+    >
       {importedLink ? (
         <a
           className="sdl-dl-cover"

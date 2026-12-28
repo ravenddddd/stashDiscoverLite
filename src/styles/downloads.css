@@ -21,6 +21,12 @@
   cursor: pointer;
 }
 
+/* The row whose scene the dialog is showing: a ring that follows the card's
+   own corner radius without shifting the list around it. */
+.sdl-dl-row-active {
+  box-shadow: 0 0 0 2px var(--primary);
+}
+
 /* A fixed 16:9 cover. `min-height: 0` keeps a themed image rule from
    stretching the flex item; the box is a link once imported, a button before. */
 .sdl-dl-cover {
