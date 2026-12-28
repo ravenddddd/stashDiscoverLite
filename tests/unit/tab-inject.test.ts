@@ -7,6 +7,7 @@ import {
   captureTabIntent,
   deactivateTab,
   ensureTabInjected,
+  rememberTabIntent,
   resetTabInjection,
 } from "@/features/discover-tab/ui/inject";
 
@@ -343,6 +344,86 @@ describe("deep link", () => {
 
     expect(window.location.pathname).toBe("/performers/1/scenes");
     expect(window.location.search).toBe("");
+  });
+});
+
+describe("staying active across native re-renders", () => {
+  function resetToNative(): void {
+    const nativeLink = document.querySelector(
+      ".nav-tabs .nav-link:not(.sdl-nav-link)"
+    );
+    const nativePane = document.querySelector(".tab-pane:not(.sdl-tab-pane)");
+    nativeLink?.classList.add("active");
+    nativePane?.classList.add("active", "show");
+    document.querySelector(".sdl-nav-link")?.classList.remove("active");
+    document.querySelector(".sdl-tab-pane")?.classList.remove("active", "show");
+  }
+
+  it("activates again when Stash redraws with a native tab active", () => {
+    performerPage();
+    window.history.replaceState({}, "", "/performers/1?tab=discover");
+    ensureTabInjected();
+    resetToNative();
+
+    ensureTabInjected();
+
+    expect(
+      document.querySelector(".sdl-nav-link")?.classList.contains("active")
+    ).toBe(true);
+    expect(
+      document.querySelector(".sdl-tab-pane")?.classList.contains("active")
+    ).toBe(true);
+    expect(
+      document
+        .querySelector(".nav-tabs .nav-link:not(.sdl-nav-link)")
+        ?.classList.contains("active")
+    ).toBe(false);
+  });
+
+  it("does not override a native tab the reader picked", () => {
+    performerPage();
+    window.history.replaceState({}, "", "/performers/1?tab=discover");
+    ensureTabInjected();
+    deactivateTab();
+    resetToNative();
+
+    ensureTabInjected();
+
+    expect(
+      document.querySelector(".sdl-nav-link")?.classList.contains("active")
+    ).toBe(false);
+    expect(
+      document.querySelector(".sdl-tab-pane")?.classList.contains("active")
+    ).toBe(false);
+  });
+
+  it("comes back even after Stash dropped the marker from the address", () => {
+    performerPage();
+    window.history.replaceState({}, "", "/performers/1?tab=discover");
+    ensureTabInjected();
+    window.history.replaceState({}, "", "/performers/1");
+    resetToNative();
+
+    ensureTabInjected();
+
+    expect(
+      document.querySelector(".sdl-nav-link")?.classList.contains("active")
+    ).toBe(true);
+    expect(window.location.search).toContain("tab=discover");
+  });
+
+  it("records a deep link seen through SPA navigation", () => {
+    studioPage();
+    window.history.replaceState({}, "", "/studios/3");
+    sessionState.performerId = "3";
+    sessionState.entityType = "studio";
+    rememberTabIntent("http://stash/studios/3?tab=discover");
+
+    ensureTabInjected();
+
+    expect(
+      document.querySelector(".sdl-nav-link")?.classList.contains("active")
+    ).toBe(true);
   });
 });
 

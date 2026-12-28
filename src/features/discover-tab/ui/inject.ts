@@ -145,6 +145,11 @@ export function captureTabIntent(rawHref?: string): TabIntent | null {
 
 let tabIntent: TabIntent | null = captureTabIntent();
 
+/** Records a deep link seen while the SPA is already running. */
+export function rememberTabIntent(rawHref?: string): void {
+  tabIntent = captureTabIntent(rawHref ?? window.location.href) ?? tabIntent;
+}
+
 /** Called when navigation leaves the performer/studio pages. */
 export function resetTabInjection(): void {
   tabInjected = false;
@@ -192,12 +197,21 @@ export function ensureTabInjected(): void {
     document.querySelector(".nav-tabs")) as WatchableNav | null;
   if (!nav) return;
 
+  const nodes = tabNodes();
   if (
     tabInjected &&
     tabPerformerId === performerId &&
     tabEntityType === entityType &&
-    document.querySelector(".sdl-tab")
+    nodes
   ) {
+    // Stash re-rendered its own tabs and made a native one active after we
+    // injected; keep ours active while the reader still asked for it. A tab
+    // that was already open is only restored, so a passive DOM pass does not
+    // repeat its reads or URL writes.
+    if (!nodesActive(nodes) && wantsDiscoverTab()) {
+      if (sessionState.tabActive) restoreTab(nodes);
+      else activateTab();
+    }
     return;
   }
   // Only now is this page's type the session's type: the guard above compares
@@ -309,6 +323,9 @@ export function ensureTabInjected(): void {
     tabIntent = null;
     if (wanted !== null) tabPages.requestPage(wanted);
     activateTab();
+  } else if (sessionState.tabActive) {
+    const nodes = tabNodes();
+    if (nodes) restoreTab(nodes);
   }
 }
 
@@ -352,17 +369,36 @@ function syncDiscoverUrl(on: boolean): void {
   replaceUrlSilently(url.pathname + url.search + url.hash);
 }
 
-export function activateTab(): void {
-  const tabLink = document.querySelector(".sdl-nav-link");
-  const pane = document.querySelector<HTMLElement>(".sdl-tab-pane");
-  if (!tabLink || !pane) return;
+interface TabNodes {
+  link: HTMLElement;
+  pane: HTMLElement;
+}
 
+function tabNodes(): TabNodes | null {
+  const link = document.querySelector<HTMLElement>(".sdl-nav-link");
+  const pane = document.querySelector<HTMLElement>(".sdl-tab-pane");
+  return link && pane ? { link, pane } : null;
+}
+
+function nodesActive(nodes: TabNodes): boolean {
+  return (
+    nodes.link.classList.contains("active") &&
+    nodes.pane.classList.contains("active")
+  );
+}
+
+function wantsDiscoverTab(): boolean {
+  return discoverTabRequested(window.location.search) || sessionState.tabActive;
+}
+
+/** Mirrors an injected tab's active classes onto Stash's own DOM. */
+function showTab(nodes: TabNodes): void {
   // Remember what React currently shows so a later click on the same native
   // tab can restore it verbatim.
   previousLink = document.querySelector(".nav-tabs .nav-link.active");
-  if (previousLink === tabLink) previousLink = null;
+  if (previousLink === nodes.link) previousLink = null;
   previousPane = document.querySelector(".tab-content .tab-pane.active");
-  if (previousPane === pane) previousPane = null;
+  if (previousPane === nodes.pane) previousPane = null;
 
   document.querySelectorAll(".nav-tabs .nav-link.active").forEach((element) => {
     if (!element.classList.contains("sdl-nav-link")) {
@@ -378,11 +414,23 @@ export function activateTab(): void {
       }
     });
 
-  tabLink.classList.add("active");
-  tabLink.setAttribute("aria-selected", "true");
-  pane.classList.add("active", "show");
-  pane.style.display = "";
+  nodes.link.classList.add("active");
+  nodes.link.setAttribute("aria-selected", "true");
+  nodes.pane.classList.add("active", "show");
+  nodes.pane.style.display = "";
   sessionState.tabActive = true;
+}
+
+/** Re-applies the active classes after Stash re-rendered over them. */
+function restoreTab(nodes: TabNodes): void {
+  showTab(nodes);
+  syncDiscoverUrl(true);
+}
+
+export function activateTab(): void {
+  const nodes = tabNodes();
+  if (!nodes) return;
+  showTab(nodes);
 
   // The address may carry the list's criteria (a reload or a deep link);
   // read them only when the address still names the tab. Stash's redirect
@@ -424,14 +472,12 @@ export function deactivateTab(): void {
   // with the parameter (see syncDiscoverUrl).
   sessionState.pageEndpoint = null;
   syncDiscoverUrl(false);
-  const tabLink = document.querySelector(".sdl-nav-link");
-  const pane = document.querySelector<HTMLElement>(".sdl-tab-pane");
-  tabLink?.classList.remove("active");
-  tabLink?.setAttribute("aria-selected", "false");
-  if (pane) {
-    pane.classList.remove("active", "show");
-    pane.style.display = "none";
-  }
+  const nodes = tabNodes();
+  if (!nodes) return;
+  nodes.link.classList.remove("active");
+  nodes.link.setAttribute("aria-selected", "false");
+  nodes.pane.classList.remove("active", "show");
+  nodes.pane.style.display = "none";
 }
 
 /** Close an open sort dropdown (outside click / Escape), tab or discover page. */

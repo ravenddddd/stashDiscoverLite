@@ -4,9 +4,7 @@ import {
   discoverPathBase,
   discoverTabRequested,
   discoverUrl,
-  isPerformerPath,
-  isStudioPath,
-  isTagPath,
+  entityAt,
   performerIdFrom,
   replaceUrlSilently,
   studioIdFrom,
@@ -15,12 +13,19 @@ import {
 
 describe("page detection", () => {
   it("recognises performer pages in the path and in the hash", () => {
-    expect(isPerformerPath({ pathname: "/performers/12" })).toBe(true);
-    expect(isPerformerPath({ pathname: "/performer/12" })).toBe(true);
-    expect(isPerformerPath({ pathname: "/", hash: "#/performers/12" })).toBe(
-      true
-    );
-    expect(isPerformerPath({ pathname: "/scenes/12" })).toBe(false);
+    expect(entityAt({ pathname: "/performers/12" })).toEqual({
+      type: "performer",
+      id: "12",
+    });
+    expect(entityAt({ pathname: "/performer/12" })).toEqual({
+      type: "performer",
+      id: "12",
+    });
+    expect(entityAt({ pathname: "/", hash: "#/performers/12" })).toEqual({
+      type: "performer",
+      id: "12",
+    });
+    expect(entityAt({ pathname: "/scenes/12" })).toBeNull();
   });
 
   it("reads the id from the path first, then the hash", () => {
@@ -32,16 +37,25 @@ describe("page detection", () => {
   });
 
   it("does the same for studios", () => {
-    expect(isStudioPath({ pathname: "/studios/3" })).toBe(true);
-    expect(isStudioPath({ pathname: "/studios" })).toBe(false);
+    expect(entityAt({ pathname: "/studios/3" })).toEqual({
+      type: "studio",
+      id: "3",
+    });
+    expect(entityAt({ pathname: "/studios" })).toBeNull();
     expect(studioIdFrom({ pathname: "/", hash: "#/studio/9" })).toBe("9");
     expect(studioIdFrom({ pathname: "/performers/1" })).toBeNull();
   });
 
   it("does the same for tags", () => {
-    expect(isTagPath({ pathname: "/tags/45" })).toBe(true);
-    expect(isTagPath({ pathname: "/tag/45" })).toBe(true);
-    expect(isTagPath({ pathname: "/tags" })).toBe(false);
+    expect(entityAt({ pathname: "/tags/45" })).toEqual({
+      type: "tag",
+      id: "45",
+    });
+    expect(entityAt({ pathname: "/tag/45" })).toEqual({
+      type: "tag",
+      id: "45",
+    });
+    expect(entityAt({ pathname: "/tags" })).toBeNull();
     expect(tagIdFrom({ pathname: "/", hash: "#/tags/7" })).toBe("7");
     expect(tagIdFrom({ pathname: "/performers/1" })).toBeNull();
   });
@@ -125,14 +139,9 @@ describe("replaceUrlSilently", () => {
 
   it("does not mistake the plugin's own performer page for a native one", () => {
     expect(
-      isPerformerPath({
+      entityAt({
         pathname: "/plugins/stashDiscoverLite/performer/77a1eac8-aa6e",
       })
-    ).toBe(false);
-    expect(
-      isStudioPath({
-        pathname: "/plugins/stashDiscoverLite/performer/77a1eac8-aa6e",
-      })
-    ).toBe(false);
+    ).toBeNull();
   });
 });

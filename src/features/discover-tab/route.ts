@@ -44,31 +44,12 @@ function matchPath(source: PathSource, pattern: RegExp): string | null {
   return id ?? null;
 }
 
-/** True on `/performer(s)/<id>` and `/studio(s)/<id>`, hash routes included. */
-export function isPerformerPath(source: PathSource): boolean {
-  return (
-    PERFORMER_PATH.test(source.pathname) ||
-    PERFORMER_PATH.test(hashPath(source))
-  );
-}
-
 export function performerIdFrom(source: PathSource): string | null {
   return matchPath(source, PERFORMER_PATH);
 }
 
-export function isStudioPath(source: PathSource): boolean {
-  return (
-    STUDIO_PATH.test(source.pathname) || STUDIO_PATH.test(hashPath(source))
-  );
-}
-
 export function studioIdFrom(source: PathSource): string | null {
   return matchPath(source, STUDIO_PATH);
-}
-
-/** True on `/tag(s)/<id>`, hash routes included (tags have a tab too). */
-export function isTagPath(source: PathSource): boolean {
-  return TAG_PATH.test(source.pathname) || TAG_PATH.test(hashPath(source));
 }
 
 export function tagIdFrom(source: PathSource): string | null {

@@ -11,7 +11,11 @@
 import { entityAt } from "./route";
 import { invalidateTabLoads } from "./controller";
 import { sessionState } from "./state/session";
-import { ensureTabInjected, resetTabInjection } from "./ui/inject";
+import {
+  ensureTabInjected,
+  rememberTabIntent,
+  resetTabInjection,
+} from "./ui/inject";
 
 let observerTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -42,6 +46,7 @@ export function resetPerformerState(): void {
 }
 
 export function onUrlChange(): void {
+  rememberTabIntent();
   const entity = entityAt(window.location);
   if (!entity) {
     resetTabInjection();
