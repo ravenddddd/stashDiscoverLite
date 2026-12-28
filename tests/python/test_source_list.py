@@ -87,6 +87,21 @@ class SourceListTest(unittest.TestCase):
             self.assertNotIn("api_key", row)
             self.assertNotIn("secret", json.dumps(row))
 
+    def test_reports_the_stash_rate_limit_for_the_fallback(self):
+        boxes = [
+            {
+                "name": "StashDB",
+                "endpoint": ENDPOINT,
+                "api_key": "secret-1",
+                "max_requests_per_minute": 60,
+            },
+            {"name": "JavStash", "endpoint": OTHER, "api_key": "secret-2"},
+        ]
+        rows = self.list(stash=FakeStash(boxes=boxes))["boxes"]
+        by_endpoint = {row["endpoint"]: row for row in rows}
+        self.assertEqual(by_endpoint[ENDPOINT]["stash_rate_limit"], 60)
+        self.assertEqual(by_endpoint[OTHER]["stash_rate_limit"], 240)
+
     def test_a_never_saved_list_leaves_every_box_on(self):
         rows = self.list({})["boxes"]
         self.assertTrue(all(row["enabled"] for row in rows))

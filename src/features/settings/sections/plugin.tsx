@@ -44,6 +44,8 @@ import {
   RouterLink,
 } from "@/native/stash";
 import { SourceOrderList } from "../sources/source-order-list";
+import { SourceRateLimitSetting } from "../sources/rate-limit-dialog";
+import { serializeSourceRateLimits } from "@/config/source-rate-limits";
 import { entityStates } from "@/api/entity-states";
 import {
   type AfterDecision,
@@ -264,22 +266,31 @@ export function PluginSettingsSection(): unknown {
           </span>
         </Setting>
         {boxesReady ? (
-          <SourceOrderList
-            boxes={
-              sourceRows ?? ((discoverBridge().boxes?.() ?? []) as StashBox[])
-            }
-            value={settings.sources}
-            counts={sourceCounts}
-            ignored={ignoredCounts}
-            busy={busyEndpoints}
-            onRefreshSource={(endpoint) => {
-              void recheck(endpoint);
-            }}
-            onChange={(next) => {
-              save("sources", JSON.stringify(next));
-              reloadDatasets();
-            }}
-          />
+          <>
+            <SourceOrderList
+              boxes={
+                sourceRows ?? ((discoverBridge().boxes?.() ?? []) as StashBox[])
+              }
+              value={settings.sources}
+              counts={sourceCounts}
+              ignored={ignoredCounts}
+              busy={busyEndpoints}
+              onRefreshSource={(endpoint) => {
+                void recheck(endpoint);
+              }}
+              onChange={(next) => {
+                save("sources", JSON.stringify(next));
+                reloadDatasets();
+              }}
+            />
+            <SourceRateLimitSetting
+              rows={sourceRows ?? []}
+              raw={settings.sourceRateLimits}
+              onSave={(limits) =>
+                save("sourceRateLimits", serializeSourceRateLimits(limits))
+              }
+            />
+          </>
         ) : null}
       </SettingSection>
       {/* How the plugin reads: the lists' opening filters, what a mark does,

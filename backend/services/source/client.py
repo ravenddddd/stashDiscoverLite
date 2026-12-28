@@ -6,9 +6,10 @@ passes the configured sources (endpoint and key) with the request to run a
 pass, and this module does the HTTP.
 
 Every source speaks stash-box GraphQL; there is no second protocol. A rate
-limit is per source — Stash's `max_requests_per_minute`, default 240 — and
-spaced, not parallel: one plugin process can only make one request at a time
-anyway, and a source's 429 is a statement about the whole account.
+limit is per source — the plugin's own cap when the reader set one, else
+Stash's `max_requests_per_minute`, default 240 — and spaced, not parallel: one
+plugin process can only make one request at a time anyway, and a source's 429
+is a statement about the whole account.
 """
 
 import json
@@ -17,7 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from ...core import version
+from ...core import values, version
 from ...store import pacer
 from ...store import requests as request_log
 
@@ -86,13 +87,20 @@ def host_of(endpoint):
         return ""
 
 
-def requests_per_minute(box):
-    """The source's request cap: its own value, else Stash's default."""
-    try:
-        limit = int(box.get("max_requests_per_minute") or 0)
-    except (TypeError, ValueError):
-        limit = 0
+def plugin_requests_per_minute(box):
+    """The plugin's own cap for a source, or 0 when it follows Stash's."""
+    return values.positive_int(box.get("plugin_max_requests_per_minute"), 0)
+
+
+def stash_requests_per_minute(box):
+    """The source's Stash value, else Stash's default (240)."""
+    limit = values.positive_int(box.get("max_requests_per_minute"), 0)
     return limit if limit > 0 else DEFAULT_MAX_REQUESTS_PER_MINUTE
+
+
+def requests_per_minute(box):
+    """The source's effective cap: the plugin's value, else Stash's."""
+    return plugin_requests_per_minute(box) or stash_requests_per_minute(box)
 
 
 def source_key(endpoint):

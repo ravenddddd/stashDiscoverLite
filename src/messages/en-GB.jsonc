@@ -538,6 +538,15 @@
   // per-row re-check label.
   "sdl.settings.plugin.source.empty": "No stash-box is configured in Stash yet.",
   "sdl.settings.plugin.source.hint": "The first enabled data source in the list is used first. Drag the handle to reorder; click a status dot to re-check it.",
+  // The per-source request limits: the row, the dialog and its note.
+  "sdl.settings.plugin.source.rateLimit": "Request rate",
+  "sdl.settings.plugin.source.rateLimit.hint": "Limit the plugin's own requests to each data source. Leave a source blank to follow Stash's setting.",
+  "sdl.settings.plugin.source.rateLimit.invalid": "Enter a positive whole number, or leave the field blank.",
+  "sdl.settings.plugin.source.rateLimit.note": "The plugin only limits requests it sends itself. Stash's own requests to the same source use Stash's limit separately, so running both can still exceed either limit. Also, ",
+  "sdl.settings.plugin.source.rateLimit.note.link": "StashDB's API rules",
+  "sdl.settings.plugin.source.rateLimit.note.rest": " ask for at most 60 requests per minute; adjust the limits accordingly.",
+  "sdl.settings.plugin.source.rateLimit.placeholder": "Follow Stash ({limit})",
+  "sdl.settings.plugin.source.rateLimit.unit": "req/min",
   "sdl.settings.plugin.source.refresh": "Re-check",
   // The probe's state words, as the row and its tooltip use them.
   "sdl.settings.plugin.source.state.connected": "Connected",

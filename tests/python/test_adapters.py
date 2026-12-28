@@ -128,6 +128,24 @@ class StashApiTest(unittest.TestCase):
         self.assertEqual(api.config(), {"a": 1})
         self.assertEqual(len(calls), 1)
 
+    def test_the_boxes_read_also_caches_the_plugin_config(self):
+        api = self.api()
+        calls = []
+
+        def graphql(*_args, **_kwargs):
+            calls.append(1)
+            return {
+                "configuration": {
+                    "general": {"stashBoxes": []},
+                    "plugins": {PLUGIN_ID: {"sourceRateLimits": "{}"}},
+                }
+            }
+
+        api.graphql = graphql
+        api.stash_boxes()
+        self.assertEqual(api.config(), {"sourceRateLimits": "{}"})
+        self.assertEqual(len(calls), 1)
+
     def test_the_boxes_are_read_once(self):
         api = self.api()
         calls = []

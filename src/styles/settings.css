@@ -219,6 +219,25 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
 .sdl-source-counts { display: none; }
 }
 
+/* The per-source request-limit dialog: one row per configured source, with
+   the name and endpoint on the left and the numeric cap on the right. The
+   validation message sits under both columns. */
+.sdl-rate-row {
+  align-items: center;
+  border-bottom: 1px solid var(--sdl-sx-line);
+  display: grid;
+  gap: 4px 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 10px 0;
+}
+
+.sdl-rate-row:last-child { border-bottom: 0; }
+
+/* Wide enough for the full "Follow Stash (240)" placeholder in every locale. */
+.sdl-rate-field .input-control { width: 190px; }
+
+.sdl-rate-error { font-size: 0.85rem; grid-column: 1 / -1; }
+
 /* The scraper chain: the connection test owns a table-like answer under it.
    One row per rule; the five right-hand columns are shared by the header and
    the two media lines, so their badges line up down the list. The name and

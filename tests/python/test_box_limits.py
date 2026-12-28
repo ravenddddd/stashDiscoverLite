@@ -1,5 +1,6 @@
-"""The per-source request cap: Stash's setting, applied to the pacer."""
+"""The per-source request cap: the plugin's override, else Stash's setting."""
 
+import json
 import pathlib
 import sys
 import unittest
@@ -15,6 +16,20 @@ from backend.services.source import sources  # noqa: E402
 
 BOX = {"endpoint": "https://box.test/graphql"}
 LIMITED = {"endpoint": "https://limited.test/graphql", "max_requests_per_minute": 60}
+
+
+class ConfigHost:
+    """A host carrying a plugin configuration, optionally with boxes."""
+
+    def __init__(self, config=None, boxes=None):
+        self._config = config or {}
+        self._boxes = boxes or []
+
+    def config(self):
+        return self._config
+
+    def stash_boxes(self):
+        return self._boxes
 
 
 class StashHost(StashApi):
@@ -55,6 +70,32 @@ class BoxLimitTest(unittest.TestCase):
         )
         self.assertEqual(
             box_service.requests_per_minute({"max_requests_per_minute": 120}),
+            120,
+        )
+
+    def test_the_plugin_limit_wins_over_stash(self):
+        self.assertEqual(
+            box_service.requests_per_minute({
+                "max_requests_per_minute": 120,
+                "plugin_max_requests_per_minute": 30,
+            }),
+            30,
+        )
+        for override in (0, "junk"):
+            self.assertEqual(
+                box_service.requests_per_minute({
+                    "max_requests_per_minute": 120,
+                    "plugin_max_requests_per_minute": override,
+                }),
+                120,
+            )
+        # The Stash value stays readable for the settings dialog even when
+        # the plugin's own cap is active.
+        self.assertEqual(
+            box_service.stash_requests_per_minute({
+                "max_requests_per_minute": 120,
+                "plugin_max_requests_per_minute": 30,
+            }),
             120,
         )
 
@@ -112,6 +153,10 @@ class BoxLimitTest(unittest.TestCase):
         self.assertEqual(
             out["https://c.test/graphql"]["max_requests_per_minute"], 0
         )
+        self.assertTrue(all(
+            box["plugin_max_requests_per_minute"] == 0
+            for box in out.values()
+        ))
 
     def test_the_request_url_keeps_the_readers_case(self):
         out = sources.boxes_from(
@@ -121,6 +166,52 @@ class BoxLimitTest(unittest.TestCase):
         self.assertEqual(
             out["https://box.test/stashproxy/graphql"]["url"],
             "https://Box.Test/StashProxy/graphql",
+        )
+
+    def test_the_plugin_limits_merge_into_the_boxes(self):
+        out = sources.boxes_from(
+            {
+                "boxes": [
+                    {
+                        "endpoint": "https://a.test/graphql",
+                        "max_requests_per_minute": 120,
+                    },
+                    {"endpoint": "https://b.test/graphql"},
+                    {"endpoint": "https://c.test/graphql"},
+                ]
+            },
+            ConfigHost({
+                "sourceRateLimits": json.dumps({
+                    "https://A.test/graphql": 30,
+                    "https://b.test/graphql": "junk",
+                    "https://c.test/graphql": 0,
+                })
+            }),
+        )
+        self.assertEqual(
+            {
+                endpoint: box["plugin_max_requests_per_minute"]
+                for endpoint, box in out.items()
+            },
+            {
+                "https://a.test/graphql": 30,
+                "https://b.test/graphql": 0,
+                "https://c.test/graphql": 0,
+            },
+        )
+        self.assertEqual(
+            out["https://a.test/graphql"]["max_requests_per_minute"], 120
+        )
+
+    def test_an_object_setting_is_read_the_same(self):
+        out = sources.boxes_from(
+            {"boxes": [{"endpoint": "https://a.test/graphql"}]},
+            ConfigHost({
+                "sourceRateLimits": {"https://a.test/graphql": 45}
+            }),
+        )
+        self.assertEqual(
+            out["https://a.test/graphql"]["plugin_max_requests_per_minute"], 45
         )
 
     def test_an_old_host_falls_back_to_the_plain_query(self):

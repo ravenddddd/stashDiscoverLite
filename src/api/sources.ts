@@ -26,6 +26,8 @@ export interface SourceRow {
   failures?: number;
   /** When the next automatic probe is due, in epoch milliseconds. */
   retry_at?: number;
+  /** The requests-per-minute cap from Stash, or its default of 240. */
+  stash_rate_limit: number;
 }
 
 /**

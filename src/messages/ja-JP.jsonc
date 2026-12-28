@@ -533,6 +533,15 @@
   // per-row re-check label.
   "sdl.settings.plugin.source.empty": "Stash に stash-box がまだ設定されていません。",
   "sdl.settings.plugin.source.hint": "リストの先頭にある有効なデータソースが優先されます。左のハンドルをドラッグして並べ替え、状態点をクリックすると再確認できます。",
+  // The per-source request limits: the row, the dialog and its note.
+  "sdl.settings.plugin.source.rateLimit": "リクエスト頻度",
+  "sdl.settings.plugin.source.rateLimit.hint": "データソースごとにプラグイン自身の 1 分あたりのリクエスト上限を設定します。空欄にすると Stash の設定に従います。",
+  "sdl.settings.plugin.source.rateLimit.invalid": "正の整数を入力するか、空欄にしてください。",
+  "sdl.settings.plugin.source.rateLimit.note": "プラグインが制限するのは、プラグイン自身が送信するリクエストだけです。Stash 自身が同じデータソースへ送るリクエストは Stash の上限で別々に計測されるため、両方を同時に使うとそれぞれの上限を合計した量を超えることがあります。また、",
+  "sdl.settings.plugin.source.rateLimit.note.link": "StashDB の API 規約",
+  "sdl.settings.plugin.source.rateLimit.note.rest": "では 1 分あたり 60 リクエスト以下が求められています。必要に応じて調整してください。",
+  "sdl.settings.plugin.source.rateLimit.placeholder": "Stash に従う（{limit}）",
+  "sdl.settings.plugin.source.rateLimit.unit": "回/分",
   "sdl.settings.plugin.source.refresh": "再確認",
   // The probe's state words, as the row and its tooltip use them.
   "sdl.settings.plugin.source.state.connected": "接続済み",

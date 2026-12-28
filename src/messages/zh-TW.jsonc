@@ -533,6 +533,15 @@
   // per-row re-check label.
   "sdl.settings.plugin.source.empty": "Stash 裡還沒設定任何 stash-box。",
   "sdl.settings.plugin.source.hint": "優先使用排在最前且已啟用的資料來源。拖動左側把手調整順序；點擊狀態點可重新檢測。",
+  // The per-source request limits: the row, the dialog and its note.
+  "sdl.settings.plugin.source.rateLimit": "請求頻率",
+  "sdl.settings.plugin.source.rateLimit.hint": "為每個資料來源單獨設定此外掛自身的每分鐘請求上限，留空則跟隨 Stash 的設定。",
+  "sdl.settings.plugin.source.rateLimit.invalid": "請輸入正整數，或留空。",
+  "sdl.settings.plugin.source.rateLimit.note": "外掛只限制自己發出的請求。Stash 存取同一資料來源時依 Stash 自己的限制另行計算，兩邊同時使用時實際請求數仍可能超過任一單獨限制。此外，",
+  "sdl.settings.plugin.source.rateLimit.note.link": "StashDB 的 API 規則",
+  "sdl.settings.plugin.source.rateLimit.note.rest": "要求每分鐘不超過 60 次請求，建議據此適當調整。",
+  "sdl.settings.plugin.source.rateLimit.placeholder": "跟隨 Stash（{limit}）",
+  "sdl.settings.plugin.source.rateLimit.unit": "次/分鐘",
   "sdl.settings.plugin.source.refresh": "重新檢測",
   // The probe's state words, as the row and its tooltip use them.
   "sdl.settings.plugin.source.state.connected": "已連線",
