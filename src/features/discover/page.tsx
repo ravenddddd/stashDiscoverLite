@@ -87,6 +87,7 @@ export {
   setPerformerSort,
   setSceneState,
   setSearch,
+  setSearchBy,
   setSort,
   setSourceEndpoint,
   submitSearch,
@@ -275,6 +276,7 @@ function followAddress(pathname: string, search: string): void {
       changes.sourceChanged ||
       changes.sortChanged ||
       changes.searchChanged ||
+      changes.searchByChanged ||
       // The performers list is ordered and paged by the store: a new mode,
       // sort or filter is a new read, not a repaint.
       changes.performerChanged ||
@@ -294,6 +296,7 @@ function followAddress(pathname: string, search: string): void {
       changes.sourceChanged ||
       changes.sortChanged ||
       changes.searchChanged ||
+      changes.searchByChanged ||
       changes.performerChanged ||
       changes.criteriaChanged ||
       changes.pageChanged

@@ -261,11 +261,10 @@
   "sdl.filter.scene.state.ignored": "無視したシーン",
   "sdl.filter.scene.state.normal": "マークなしのシーン",
   "sdl.filter.scene.state.wanted": "ウォッチ中のシーン",
-  // The plugin-named sort options (ranking, marked, relevance); every other
+  // The plugin-named sort options (ranking, marked); every other
   // sort key uses Stash's own label. Drawn by config/sort.ts.
   "sdl.filter.sort.hot": "ランキング",
   "sdl.filter.sort.marked": "マーク順",
-  "sdl.filter.sort.relevance": "関連度",
   // The source control shared by the list toolbars and the Discover head.
   "sdl.filter.source.switch": "ソースを切り替え",
   // The multi-select state actions: the criterion name, clear and leave
@@ -368,10 +367,11 @@
   "sdl.scenes.refresh.item": "再読み込みして更新間隔をリセット",
   "sdl.scenes.refresh.started": "一覧を再読み込みしています…",
   "sdl.scenes.refresh.title": "一覧を更新",
+  "sdl.scenes.search.by": "検索対象",
   // The scenes page's search mode: the summary line, the opening prompt and
   // the no-match note.
   "sdl.scenes.search.noMatch": "一致する作品が見つかりません",
-  "sdl.scenes.search.prompt": "{title}・{code}・{performer}・{studio} を入力して Enter",
+  "sdl.scenes.search.prompt": "{field}を入力して Enter",
   "sdl.scenes.search.total": "{source} に {n} 件",
   // The subscription feed's manual refresh: the two passes, their toasts and
   // the empty answer.
@@ -755,6 +755,7 @@
   "sdl.settings.stats.op.findStudio": "スタジオ情報",
   "sdl.settings.stats.op.findTag": "タグ情報",
   "sdl.settings.stats.op.queryScenes": "シーン一覧",
+  "sdl.settings.stats.op.queryScenes.search": "ソース検索",
   "sdl.settings.stats.op.searchScenes": "ソース検索",
   "sdl.settings.stats.op.version": "バージョン確認",
   // The stats card's empty and error states.

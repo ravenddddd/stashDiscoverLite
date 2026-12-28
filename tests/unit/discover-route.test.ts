@@ -6,6 +6,7 @@ import {
   openEntitySource,
   setIncludeUpcoming,
   setPerformerFilter,
+  setSearchBy,
   setSourceEndpoint,
   switchPerfTab,
   switchView,
@@ -600,6 +601,43 @@ describe("the page in the address", () => {
     expect(pathForView("newest")).toBe(
       "/plugins/stashDiscoverLite/scenes?mode=newest"
     );
+  });
+
+  it("names the search mode's field only when it is not the default", () => {
+    pageState.view = "search";
+    pageState.search = "SSIS-123";
+    pageState.searchBy = "title";
+    expect(pathForView("search")).toBe(
+      "/plugins/stashDiscoverLite/scenes?mode=search&q=SSIS-123&by=title"
+    );
+    pageState.searchBy = "code";
+    expect(pathForView("search")).toBe(
+      "/plugins/stashDiscoverLite/scenes?mode=search&q=SSIS-123"
+    );
+    pageState.search = "";
+    pageState.view = "newest";
+  });
+
+  it("switches the search field and re-runs the current term", () => {
+    pageState.view = "search";
+    pageState.search = "";
+    pageState.searchBy = "code";
+    pageState.page = 2;
+    pageState.searchRun = 0;
+    window.history.replaceState(
+      {},
+      "",
+      "/plugins/stashDiscoverLite/scenes?mode=search"
+    );
+
+    setSearchBy("title");
+
+    expect(pageState.searchBy).toBe("title");
+    expect(pageState.page).toBe(1);
+    expect(pageState.searchRun).toBe(0);
+    expect(new URL(window.location.href).searchParams.get("by")).toBe("title");
+    pageState.searchBy = "code";
+    pageState.page = 1;
   });
 
   it("names the list's source for the windowed views", () => {

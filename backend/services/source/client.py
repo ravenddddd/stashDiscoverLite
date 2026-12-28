@@ -391,7 +391,7 @@ def query(
     return data
 
 
-def scene_page(box, scene_input, timeout=DEFAULT_TIMEOUT):
+def scene_page(box, scene_input, timeout=DEFAULT_TIMEOUT, op="queryScenes"):
     """One page of scenes, in the source's order."""
     page, per_page = _input_paging(scene_input)
     data = query(
@@ -400,7 +400,7 @@ def scene_page(box, scene_input, timeout=DEFAULT_TIMEOUT):
         " scenes{" + SCENE_FIELDS + "}}}",
         {"input": scene_input},
         timeout,
-        op="queryScenes",
+        op=op,
         page=page,
         per_page=per_page,
         summarize=_page_summary("queryScenes", "scenes"),
@@ -421,29 +421,6 @@ def scene_count(box, scene_input, timeout=DEFAULT_TIMEOUT):
         },
     )
     return int((data.get("queryScenes") or {}).get("count") or 0)
-
-
-def search_scenes(box, term, page=1, per_page=100, timeout=DEFAULT_TIMEOUT):
-    """The source's own full-text search: one request, count and page.
-
-    `searchScenes` matches every token against the scene's title, code, date,
-    performers and studio (including aliases), so one term finds a code, a
-    performer or a studio alike. The rows come back relevance-ranked; the
-    count is the source's total for the term, not the page's length.
-    """
-    data = query(
-        box,
-        "query($term:String!,$page:Int,$perPage:Int){"
-        "searchScenes(term:$term,page:$page,per_page:$perPage){count"
-        " scenes{" + SCENE_FIELDS + "}}}",
-        {"term": term, "page": page, "perPage": per_page},
-        timeout,
-        op="searchScenes",
-        page=page,
-        per_page=per_page,
-        summarize=_page_summary("searchScenes", "scenes"),
-    )
-    return data.get("searchScenes") or {}
 
 
 def scene_detail(box, scene_id, timeout=DEFAULT_TIMEOUT):

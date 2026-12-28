@@ -31,6 +31,8 @@ export function SceneToolbar(props: {
   status?: unknown;
   /** A control of its own, e.g. the subscription feed's refresh menu. */
   extra?: unknown;
+  /** Renders the control beside the search box with the current draft. */
+  searchSwitch?: (draft: string) => unknown;
   /** Submit on Enter instead of searching as the reader types (search mode). */
   manual?: boolean;
   onSubmit?(value: string): void;
@@ -56,6 +58,7 @@ export function SceneToolbar(props: {
         filterButton: props.filterButton,
         status: props.status,
         extra: props.extra,
+        searchSwitch: props.searchSwitch,
         sourceSwitch: <SceneSourceSwitch />,
       }}
       showReleased

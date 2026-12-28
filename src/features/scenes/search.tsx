@@ -1,17 +1,19 @@
 /**
- * The search mode's body: one submitted term, one source request, one window.
+ * The search mode's body: one submitted term, one source query, one window.
  *
  * The Discover page's lists only ever show what Sync crawled, so a scene whose
  * performer nobody subscribed to is invisible to them. This mode asks the
- * source's own full-text search instead (`searchScenes`): title, code, date,
- * performers and studio all match the same term, and the answer is a
- * relevance-ordered window of at most 100 rows.
+ * source with `queryScenes`, filtering by either the scene code or the title
+ * as the switch beside the box says, and keeps at most 100 rows.
  *
  * That window is stored, so everything after the term is the same store read
  * as every other list: the filter dialog, the sort and the pager range over
- * the window, and only a submitted term asks the source again.
+ * the window, and only a submitted term or a field switch asks the source
+ * again.
  */
+import { Button, ButtonGroup } from "@/native/stash";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
+import { SEARCH_BY, type SearchBy } from "@/config/search";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { useSceneList } from "@/ui/scene-list/use-scene-list";
@@ -38,6 +40,31 @@ import { SceneToolbar } from "./toolbar";
 function summaryText(source: string, total: number, fetched: number): string {
   if (!fetched) return "";
   return t("sdl.scenes.search.total", { source, n: total || fetched });
+}
+
+function searchFieldLabel(field: SearchBy): string {
+  return t(field === "code" ? "native.scene_code" : "native.title");
+}
+
+function SearchFieldSwitch(props: { by: SearchBy; draft: string }): unknown {
+  return (
+    <ButtonGroup
+      className="sdl-search-by"
+      role="group"
+      aria-label={t("sdl.scenes.search.by")}
+    >
+      {SEARCH_BY.map((field) => (
+        <Button
+          key={field}
+          variant={props.by === field ? "primary" : "secondary"}
+          aria-pressed={props.by === field}
+          onClick={() => pageActions().setSearchBy?.(field, props.draft)}
+        >
+          {searchFieldLabel(field)}
+        </Button>
+      ))}
+    </ButtonGroup>
+  );
 }
 
 export function SearchPane(props: {
@@ -91,7 +118,14 @@ export function SearchPane(props: {
     // The window is this list's own row set: the sections offer the studios,
     // performers and tags of the rows it found, as every feed does, instead of
     // the whole catalog.
-    scope: { search_term: pageState.search },
+    // The window timestamp makes the scope key change when a fresh answer lands.
+    scope: data
+      ? {
+          search_term: data.query,
+          search_by: data.by,
+          search_window_at: data.windowAt,
+        }
+      : { search_term: pageState.search, search_by: pageState.searchBy },
   });
 
   // The rows on screen belong to the offset they were read for. A page reset
@@ -129,6 +163,9 @@ export function SearchPane(props: {
       status={summary}
       manual
       onSubmit={(value) => pageActions().submitSearch?.(value)}
+      searchSwitch={(draft) => (
+        <SearchFieldSwitch by={pageState.searchBy} draft={draft} />
+      )}
       quick={quick}
     />
   );
@@ -144,10 +181,7 @@ export function SearchPane(props: {
       <StatePanel
         kind="empty"
         message={t("sdl.scenes.search.prompt", {
-          title: t("native.title"),
-          code: t("native.scene_code"),
-          performer: t("native.performer"),
-          studio: t("native.studio"),
+          field: searchFieldLabel(pageState.searchBy).toLowerCase(),
         })}
       />
     );

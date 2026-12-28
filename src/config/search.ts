@@ -15,6 +15,36 @@
 import { withParam } from "@/lib/url";
 
 const PARAM = "q";
+const BY_PARAM = "by";
+
+/** The fields a search-mode term may match through `queryScenes`. */
+export const SEARCH_BY = ["code", "title"] as const;
+export type SearchBy = (typeof SEARCH_BY)[number];
+export const DEFAULT_SEARCH_BY: SearchBy = "code";
+
+/** A value as one of the search fields, defaulting to code. */
+export function searchByOf(value: unknown): SearchBy {
+  const raw = String(value ?? "")
+    .trim()
+    .toLowerCase();
+  return (SEARCH_BY as readonly string[]).includes(raw)
+    ? (raw as SearchBy)
+    : DEFAULT_SEARCH_BY;
+}
+
+/** The address's search field, defaulting to code. */
+export function searchByFromSearch(search: string): SearchBy {
+  try {
+    return searchByOf(new URLSearchParams(search || "").get(BY_PARAM));
+  } catch {
+    return DEFAULT_SEARCH_BY;
+  }
+}
+
+/** `url` with the search field written; the default is omitted. */
+export function withSearchByParam(url: string, by: SearchBy): string {
+  return withParam(url, BY_PARAM, by === DEFAULT_SEARCH_BY ? null : by);
+}
 
 /** The address's query, trimmed; null when it names none. */
 export function searchFromSearch(search: string): string | null {

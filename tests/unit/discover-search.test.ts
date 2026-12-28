@@ -19,6 +19,7 @@ import { FilteredToolbar } from "@/ui/scene-list/filtered-toolbar";
 import { installReactDom } from "./helpers/react-dom";
 
 const submitSearch = vi.fn();
+const setSearchBy = vi.fn();
 const loadDataset = vi.fn(() => Promise.resolve());
 const setPage = vi.fn();
 const setSort = vi.fn();
@@ -55,9 +56,10 @@ beforeEach(() => {
   pageState.err = {};
   pageState.loading = {};
   pageState.search = "";
+  pageState.searchBy = "code";
   pageState.searchRun = 0;
   pageState.page = 1;
-  pageState.sortKey = "relevance";
+  pageState.sortKey = "date";
   pageState.sortDir = "desc";
   pageState.sortSeed = 0;
   pageState.criteria = [];
@@ -70,6 +72,7 @@ beforeEach(() => {
     setSort,
     setFilter,
     submitSearch,
+    setSearchBy,
     openPerformerFilter: vi.fn(),
     openPerformer: vi.fn(),
     toast: vi.fn(),
@@ -82,13 +85,11 @@ describe("the search mode's shape", () => {
     expect(viewDataKeys("search")).toEqual([]);
   });
 
-  it("opens in the source's relevance order, and only it offers that key", () => {
-    expect(defaultSortFor("search").key).toBe("relevance");
-    expect(sortAllowed("search", "relevance")).toBe(true);
-    expect(sortAllowed("latest", "relevance")).toBe(false);
-    expect(sortOptions("search")[0]?.value).toBe("relevance");
+  it("opens in date order like the other non-ranking lists", () => {
+    expect(defaultSortFor("search").key).toBe("date");
+    expect(sortAllowed("search", "date")).toBe(true);
     expect(
-      sortOptions("latest").some((option) => option.value === "relevance")
+      sortOptions("search").some((option) => option.value === "relevance")
     ).toBe(false);
   });
 
@@ -102,9 +103,9 @@ describe("the search mode's shape", () => {
     );
   });
 
-  it("routes a relevance sort to the order the rows arrived in", () => {
+  it("keeps the arriving order for the ranking's own sort", () => {
     const rows = [item(3), item(1), item(2)];
-    const sorted = sortItems(rows, { key: "relevance", dir: "desc" });
+    const sorted = sortItems(rows, { key: "hot", dir: "desc" });
     expect(sorted.map((row) => row.scene.id)).toEqual(["3", "1", "2"]);
   });
 });
@@ -115,9 +116,33 @@ describe("the search view", () => {
       React.createElement(SceneFeedView, { view: "search" })
     ).container;
     expect(content.querySelector(".sdl-list-empty")?.textContent).toContain(
-      "press Enter"
+      "code"
     );
     expect(loadDataset).not.toHaveBeenCalled();
+  });
+
+  it("switches between code and title search and re-reads", () => {
+    const content = renderTree(
+      React.createElement(SceneFeedView, { view: "search" })
+    ).container;
+    const buttons = content.querySelectorAll(".sdl-search-by .btn");
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]?.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(buttons[1] as HTMLElement);
+    expect(setSearchBy).toHaveBeenCalledWith("title", "");
+  });
+
+  it("switches the field using the text currently in the box", () => {
+    const content = renderTree(
+      React.createElement(SceneFeedView, { view: "search" })
+    ).container;
+    const input = content.querySelector(
+      ".search-term-input input"
+    ) as HTMLInputElement;
+    fireEvent.input(input, { target: { value: "NEW" } });
+    const buttons = content.querySelectorAll(".sdl-search-by .btn");
+    fireEvent.click(buttons[1] as HTMLElement);
+    expect(setSearchBy).toHaveBeenCalledWith("title", "NEW");
   });
 
   it("draws the loading panel for a term with no answer yet", () => {

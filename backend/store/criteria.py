@@ -21,7 +21,7 @@ The caller owns the aliases: every clause names the scene row through
 table `s` and the ranking read calls it `t`.
 """
 
-from .sql import in_clause
+from .sql import escape_like, in_clause
 
 TEXT_FIELDS = {
     "title": "s.title",
@@ -54,10 +54,7 @@ _ARITHMETIC = {
 
 def _like(term):
     """A `LIKE` pattern that matches the term literally."""
-    escaped = (
-        term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    )
-    return "%" + escaped + "%"
+    return "%" + escape_like(term) + "%"
 
 
 def _text_clause(column, entry):

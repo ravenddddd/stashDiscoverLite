@@ -34,8 +34,6 @@ const SORT_KEYS = [
   "performer_count",
   "random",
   "hot",
-  /** The search mode's default: the source's own relevance order. */
-  "relevance",
 ] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 export type SortDir = "asc" | "desc";
@@ -60,22 +58,17 @@ export function defaultSortDir(key: SortKey): SortDir {
   return key === "studio" || key === "code" || key === "title" ? "asc" : "desc";
 }
 
-/** The source's relevance order: the search mode's default and its first key. */
-const RELEVANCE_DESC: SortChoice = { key: "relevance", dir: "desc" };
-
-/** The order a view opens with: relevance, the ranking, or newest first. */
+/** The order a view opens with: the ranking, or newest first. */
 export function defaultSortFor(view: string): SortChoice {
-  if (view === "search") return RELEVANCE_DESC;
   return view === "trending" ? HOT_DESC : DATE_DESC;
 }
 
-/** Whether a view offers this key (`hot` and `relevance` name one view each). */
+/** Whether a view offers this key (`hot` names one view and one tab). */
 export function sortAllowed(
   view: string,
   key: SortKey,
   tab?: string | null
 ): boolean {
-  if (key === "relevance") return view === "search";
   // The ranking's own order: the trending view, and the performer page's hot
   // tab (not the page's other tabs, which do not offer it).
   if (key === "hot")
@@ -169,7 +162,7 @@ export interface SortOptionView {
 }
 
 /** Stash's catalog key for each sort it names; the plugin's keys have labels. */
-type StashSortKey = Exclude<SortKey, "marked" | "hot" | "relevance">;
+type StashSortKey = Exclude<SortKey, "marked" | "hot">;
 const SORT_MESSAGE_KEYS: Record<StashSortKey, string> = {
   random: "native.random",
   date: "native.date",
@@ -181,7 +174,7 @@ const SORT_MESSAGE_KEYS: Record<StashSortKey, string> = {
   performer_count: "native.performer_count",
 };
 
-/** The keys every scene list offers; the ranking and the search prepend one. */
+/** The keys every scene list offers; the ranking prepends one. */
 const BASE_SORT_KEYS: readonly SortKey[] = [
   "random",
   "date",
@@ -198,29 +191,19 @@ const BASE_SORT_KEYS: readonly SortKey[] = [
  * The keys a view's sort control offers.
  *
  * The keys Stash itself knows describe themselves with the host's message id;
- * `marked`, `hot` and `relevance` are the plugin's, and only they need a label
- * of ours.
+ * `marked` and `hot` are the plugin's, and only they need a label of ours.
  */
 export function sortOptions(view: string): SortOptionView[] {
   const keys: SortKey[] =
-    view === "trending"
-      ? ["hot", ...BASE_SORT_KEYS]
-      : view === "search"
-        ? [
-            // The window arrives in the source's relevance order; every
-            // other key reorders what the window already holds.
-            "relevance",
-            ...BASE_SORT_KEYS,
-          ]
-        : [...BASE_SORT_KEYS];
+    view === "trending" ? ["hot", ...BASE_SORT_KEYS] : [...BASE_SORT_KEYS];
   return keys.map((key) => {
     if (key === "marked") {
       // The one plugin key a list of Stash's own keys carries: the glyph says
-      // whose order this is. `hot` and `relevance` stay plain — the views they
-      // lead are already the plugin's own.
+      // whose order this is. `hot` stays plain — the view it leads is already
+      // the plugin's own.
       return { value: key, label: t("sdl.filter.sort.marked"), plugin: true };
     }
-    if (key === "hot" || key === "relevance") {
+    if (key === "hot") {
       return { value: key, label: t(`sdl.filter.sort.${key}`) };
     }
     return { value: key, messageID: SORT_MESSAGE_KEYS[key] };

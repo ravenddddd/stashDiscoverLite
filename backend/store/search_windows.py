@@ -1,20 +1,39 @@
 """The window one source search answered, kept for the reads that follow.
 
-A search asks the source once; its answer is a relevance-ordered window of at
-most 100 rows. The pane's filter dialog, sort and pager then read that window
-through the same store reads as every other list, so the window's ids are
-remembered here (with the source's count) and the rows themselves stay in the
-catalog, where the search upserted them.
+A search asks the source once; its answer is a window of at most 100 rows. The
+pane's filter dialog, sort and pager then read that window through the same
+store reads as every other list, so the window's ids are remembered here (with
+the source's count) and the rows themselves stay in the catalog, where the
+search upserted them.
 
-A window belongs to one `(endpoint, term)` and is replaced on every submitted
-term; an endpoint keeps the five most recent terms, so abandoned searches do
-not accumulate. There is no clock: the store is a cache, and a missing window
-simply makes the next search read the source again.
+A window belongs to one `(endpoint, field:term)` key and is replaced on every
+submitted term; an endpoint keeps the five most recent terms, so abandoned
+searches do not accumulate. There is no clock: the store is a cache, and a
+missing window simply makes the next search read the source again.
 """
 
-from . import db
+from . import db, fields
 
 KEEP_TERMS = 5
+MAX_TERM = 300
+SEARCH_BY = ("code", "title")
+DEFAULT_SEARCH_BY = "code"
+
+
+def normalize_term(value):
+    """The search term, clamped to the length a window key stores."""
+    return fields.optional_text(value, MAX_TERM).strip()
+
+
+def normalize_by(value):
+    """The search field a payload names, defaulting to ``code``."""
+    field = str(value or "").strip().lower()
+    return field if field in SEARCH_BY else DEFAULT_SEARCH_BY
+
+
+def window_key(field, term):
+    """The key one ``(field, term)`` window is stored under."""
+    return "{}:{}".format(normalize_by(field), term)
 
 
 def get(conn, endpoint, term):

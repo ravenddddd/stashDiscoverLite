@@ -10,7 +10,7 @@
  */
 import { sceneFilterValues } from "@/config/list-preferences";
 import type { SceneStateFilter } from "@/config/scene-state";
-import { searchNeedsCache } from "@/config/search";
+import { searchNeedsCache, type SearchBy } from "@/config/search";
 import { sortNeedsCache } from "@/config/sort";
 import { setCachedOnly } from "@/features/filter/criteria";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
@@ -98,6 +98,8 @@ export interface DatasetOptions {
   seed?: number;
   /** The page layer's free-text search (config/search). */
   q?: string;
+  /** The field search mode queries through queryScenes (`code` or `title`). */
+  by?: SearchBy;
 }
 
 function parseDays(value: unknown, fallback: number): number {

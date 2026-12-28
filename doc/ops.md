@@ -43,7 +43,7 @@ from a table here, and when a documented handler differs from the registry.
 | `catalog.latest` | `backend.ops.streams.latest` | Re-read one entity's head now, taking the TTL refresh's walk; answers `locked` while a full `Scan` holds the stream. |
 | `catalog.scene` | `backend.ops.store.catalog_scene` | One scene with everything the dialog shows, plus the library's own cover for an owned row. |
 | `catalog.scenes` | `backend.ops.store.catalog_scenes` | `catalog.scenes`, reconciled first when the read is "missing" only. |
-| `catalog.search` | `backend.ops.source_search.run` | One source search: ask the source once, keep the window and answer the first page; filters, sorts and page turns then read the window locally. |
+| `catalog.search` | `backend.ops.source_search.run` | One `queryScenes` search by `code` or `title`: ask the source once, keep the window and answer the first page; filters, sorts and page turns then read the window locally. |
 | `catalog.stream` | `backend.ops.streams.stream` | Read one source list slice on demand: fetch the pages it needs, store them and answer from the catalog; `quick` reads stored rows only. |
 | `db.clear` | `backend.ops.maintenance.clear` | Delete one kind of data: images, shots, trailers, one source's catalog, or everything (`confirm: RESET`). Takes the database marker and refuses a running crawl; a full clear also stops the workers. A write already in flight can still land. |
 | `db.maintenance` | `backend.ops.maintenance.maintenance` | Compact the database file with `VACUUM` and fold the WAL back; that is the one action the page offers. Takes the marker, stops the workers and refuses a running crawl; a write already in flight can still land. |

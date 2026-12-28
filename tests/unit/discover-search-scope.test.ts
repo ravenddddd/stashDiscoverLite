@@ -49,9 +49,10 @@ beforeEach(() => {
   pageState.err = {};
   pageState.loading = {};
   pageState.search = "";
+  pageState.searchBy = "code";
   pageState.searchRun = 0;
   pageState.page = 1;
-  pageState.sortKey = "relevance";
+  pageState.sortKey = "date";
   pageState.sortDir = "desc";
   pageState.criteria = [];
   setPageActions({
@@ -75,6 +76,9 @@ describe("the search pane's filter sections", () => {
     pageState.search = "SSIS-123";
     pageState.d = {
       search: {
+        query: "SSIS-123",
+        by: "code",
+        windowAt: 42,
         items: [],
         count: 0,
         fetched: 0,
@@ -91,6 +95,10 @@ describe("the search pane's filter sections", () => {
       scope: Record<string, unknown>;
     };
     expect(options.endpoint).toBe("https://javstash.org/graphql");
-    expect(options.scope).toEqual({ search_term: "SSIS-123" });
+    expect(options.scope).toEqual({
+      search_term: "SSIS-123",
+      search_by: "code",
+      search_window_at: 42,
+    });
   });
 });

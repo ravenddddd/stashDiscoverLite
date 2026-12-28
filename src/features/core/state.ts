@@ -5,6 +5,7 @@ import type {
   PerformerSource,
 } from "@/config/performer-list";
 import type { SortDir, SortKey } from "@/config/sort";
+import { DEFAULT_SEARCH_BY, type SearchBy } from "@/config/search";
 
 /** The dataset cache, errors and loading marks live in `pageState`. */
 export interface PageState {
@@ -44,6 +45,8 @@ export interface PageState {
   refreshing: Record<string, boolean>;
   /** The list's free-text search (`q`), a page layer from the address. */
   search: string;
+  /** Which scene field the search mode queries (`code` or `title`). */
+  searchBy: SearchBy;
   /**
    * Counts the search mode's reads: a submitted term, or one an address
    * named. The mode reads nothing on its own, so this is what the view
@@ -109,6 +112,7 @@ export const pageState: PageState = {
   loading: {},
   refreshing: {},
   search: "",
+  searchBy: DEFAULT_SEARCH_BY,
   searchRun: 0,
   page: 1,
   sortKey: "date",

@@ -261,11 +261,10 @@
   "sdl.filter.scene.state.ignored": "Ignored scenes",
   "sdl.filter.scene.state.normal": "Unmarked scenes",
   "sdl.filter.scene.state.wanted": "Wanted scenes",
-  // The plugin-named sort options (ranking, marked, relevance); every other
+  // The plugin-named sort options (ranking, marked); every other
   // sort key uses Stash's own label. Drawn by config/sort.ts.
   "sdl.filter.sort.hot": "Ranking",
   "sdl.filter.sort.marked": "Marked",
-  "sdl.filter.sort.relevance": "Relevance",
   // The source control shared by the list toolbars and the Discover head.
   "sdl.filter.source.switch": "Switch source",
   // The multi-select state actions: the criterion name, clear and leave
@@ -368,10 +367,11 @@
   "sdl.scenes.refresh.item": "Re-read and reset the refresh interval",
   "sdl.scenes.refresh.started": "Re-reading the list…",
   "sdl.scenes.refresh.title": "Refresh list",
+  "sdl.scenes.search.by": "Search by",
   // The scenes page's search mode: the summary line, the opening prompt and
   // the no-match note.
   "sdl.scenes.search.noMatch": "Nothing matched this search",
-  "sdl.scenes.search.prompt": "Type a {title}, {code}, {performer} or {studio} and press Enter",
+  "sdl.scenes.search.prompt": "Type a {field} and press Enter",
   "sdl.scenes.search.total": "{n} on {source}",
   // The subscription feed's manual refresh: the two passes, their toasts and
   // the empty answer.
@@ -760,6 +760,7 @@
   "sdl.settings.stats.op.findStudio": "Studio profile",
   "sdl.settings.stats.op.findTag": "Tag profile",
   "sdl.settings.stats.op.queryScenes": "Scenes page",
+  "sdl.settings.stats.op.queryScenes.search": "Source search",
   "sdl.settings.stats.op.searchScenes": "Source search",
   "sdl.settings.stats.op.version": "Version check",
   // The stats card's empty and error states.

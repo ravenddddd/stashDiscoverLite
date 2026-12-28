@@ -17,6 +17,7 @@ export interface AddressChanges {
   sourceChanged: boolean;
   sortChanged: boolean;
   searchChanged: boolean;
+  searchByChanged: boolean;
   criteriaChanged: boolean;
   /** The performers view's own list, sort or seed. */
   performerChanged: boolean;
@@ -42,6 +43,7 @@ export function applyAddress(address: Address): AddressChanges {
       sourceChanged: false,
       sortChanged: false,
       searchChanged: false,
+      searchByChanged: false,
       criteriaChanged: false,
       performerChanged: false,
       tabChanged: false,
@@ -68,6 +70,8 @@ export function applyAddress(address: Address): AddressChanges {
     address.sort
   );
   const searchChanged = address.query !== pageState.search;
+  const searchByChanged =
+    address.view === "search" && address.searchBy !== pageState.searchBy;
   const criteriaChanged =
     address.criteria.length !== pageState.criteria.length ||
     address.criteria.some(
@@ -98,9 +102,12 @@ export function applyAddress(address: Address): AddressChanges {
   pageState.sortDir = address.sort.dir;
   pageState.sortSeed = address.sort.seed;
   pageState.search = address.query;
+  pageState.searchBy = address.searchBy;
   if (searchChanged && address.view === "search" && address.query) {
     // The search mode reads nothing on its own: a term from the address is
-    // the one read it must run, and the view watches this counter.
+    // the one read it must run, and the view watches this counter. A field
+    // switch goes through the re-window path instead, so a stored window for
+    // that field answers without a source request.
     pageState.searchRun += 1;
   }
   pageState.criteria = address.criteria;
@@ -136,6 +143,7 @@ export function applyAddress(address: Address): AddressChanges {
     sourceChanged,
     sortChanged,
     searchChanged,
+    searchByChanged,
     criteriaChanged,
     performerChanged,
     tabChanged,

@@ -41,6 +41,7 @@ import { invalidateLocalMemos } from "@/features/core/data/source";
 import { defaultSortFor, type SortChoice } from "@/config/sort";
 import { overviewDataKeys } from "@/config/overview-layout";
 import { pluginSettingsSnapshot } from "@/config/plugin-settings";
+import type { SearchBy } from "@/config/search";
 import { OVERVIEW_LIMIT } from "@/config/overview-layout";
 import { sceneModeEnabled } from "@/features/scenes/modes";
 import { refreshSyncClock } from "@/features/scenes/sync-clock";
@@ -138,6 +139,7 @@ function signatureOf(key: string): string {
     pageState.sourceEndpoint,
     pageState.criteria,
     pageState.search,
+    searchByFor(key) ?? "",
     sort?.key,
     sort?.dir,
     sort?.seed,
@@ -159,6 +161,11 @@ function effectiveSort(key: string): SortChoice | undefined {
     dir: pageState.sortDir,
     seed: pageState.sortSeed,
   };
+}
+
+/** The search field belongs to the search dataset only. */
+function searchByFor(key: string): SearchBy | undefined {
+  return key === "search" ? pageState.searchBy : undefined;
 }
 
 /** Datasets whose stored rows can be the first paint. */
@@ -217,6 +224,7 @@ function readOptions(
     direction: sort?.dir,
     seed: sort?.seed,
     q: pageState.search || undefined,
+    by: searchByFor(key),
   };
 }
 
@@ -325,8 +333,11 @@ async function foreground(key: string, force = true): Promise<void> {
  * asking it again. A key with nothing stored has nothing to narrow, so it
  * reads fresh.
  */
-export function rewindowDataset(key: string): Promise<void> {
-  return foreground(key, pageState.d[key] === undefined);
+export function rewindowDataset(
+  key: string,
+  force = pageState.d[key] === undefined
+): Promise<void> {
+  return foreground(key, force);
 }
 
 /** The first load: the store's rows, then the fresh read, in that order. */

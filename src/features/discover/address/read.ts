@@ -17,7 +17,12 @@ import {
   performerSortFromSearch,
   performerSourceFromSearch,
 } from "@/features/performers/route";
-import { searchFromSearch } from "@/config/search";
+import {
+  DEFAULT_SEARCH_BY,
+  searchByFromSearch,
+  searchFromSearch,
+  type SearchBy,
+} from "@/config/search";
 import {
   defaultSortFor,
   sortAllowed,
@@ -66,6 +71,7 @@ export interface Address {
   source: string | null;
   sort: { key: SortKey; dir: SortDir; seed: number };
   query: string;
+  searchBy: SearchBy;
   criteria: string[];
   performer: EntityAddress;
   studio: EntityAddress;
@@ -111,6 +117,8 @@ export function parseAddress(pathname: string, search: string): Address {
       seed: chosen.seed ?? 0,
     },
     query: searchFromSearch(search) ?? "",
+    searchBy:
+      view === "search" ? searchByFromSearch(search) : DEFAULT_SEARCH_BY,
     criteria: criteriaFromSearch(search),
     performer: {
       id: performerIdFromPath(pathname),

@@ -14,7 +14,11 @@ import type {
   PerformerSortKey,
   PerformerSource,
 } from "@/config/performer-list";
-import { withSearchParam } from "@/config/search";
+import {
+  type SearchBy,
+  withSearchByParam,
+  withSearchParam,
+} from "@/config/search";
 import {
   defaultSortFor,
   sortAllowed,
@@ -44,6 +48,7 @@ export interface AddressState {
   page: number;
   criteria: string[];
   search: string;
+  searchBy: SearchBy;
   sortKey: SortKey;
   sortDir: SortDir;
   sortSeed: number;
@@ -144,6 +149,7 @@ export function buildAddress(state: AddressState, view: string): string {
       withSearchParam(base, state.search),
       state.criteria
     );
+    if (view === "search") base = withSearchByParam(base, state.searchBy);
     if (sortAllowed(view, state.sortKey, state.performerTab)) {
       base = withSortParams(
         base,

@@ -67,6 +67,8 @@ export function FilteredToolbar(props: {
   onIncludeOwned?(on: boolean): void;
   /** A surface-specific control, e.g. the tab's "scan" button. */
   extra?: unknown;
+  /** Renders the control beside the search box with the current draft. */
+  searchSwitch?: (draft: string) => unknown;
   /**
    * A surface's own filter group, drawn before the scene filters with a
    * divider between the two. The performers page puts its library/gender/trans
@@ -147,6 +149,8 @@ export function FilteredToolbar(props: {
         onCompositionStart={() => setComposing(true)}
         onCompositionEnd={() => setComposing(false)}
       />
+
+      {props.searchSwitch?.(draft)}
 
       {props.filterButton}
 

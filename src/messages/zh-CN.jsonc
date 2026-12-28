@@ -261,11 +261,10 @@
   "sdl.filter.scene.state.ignored": "已忽略的短片",
   "sdl.filter.scene.state.normal": "未标记的短片",
   "sdl.filter.scene.state.wanted": "想看的短片",
-  // The plugin-named sort options (ranking, marked, relevance); every other
+  // The plugin-named sort options (ranking, marked); every other
   // sort key uses Stash's own label. Drawn by config/sort.ts.
   "sdl.filter.sort.hot": "榜单",
   "sdl.filter.sort.marked": "标记时间",
-  "sdl.filter.sort.relevance": "相关度",
   // The source control shared by the list toolbars and the Discover head.
   "sdl.filter.source.switch": "切换数据源",
   // The multi-select state actions: the criterion name, clear and leave
@@ -368,10 +367,11 @@
   "sdl.scenes.refresh.item": "重新读取并重置刷新间隔",
   "sdl.scenes.refresh.started": "正在重新读取列表…",
   "sdl.scenes.refresh.title": "刷新列表",
+  "sdl.scenes.search.by": "搜索字段",
   // The scenes page's search mode: the summary line, the opening prompt and
   // the no-match note.
   "sdl.scenes.search.noMatch": "没有找到匹配的短片",
-  "sdl.scenes.search.prompt": "输入{title}、{code}、{performer}或{studio}，回车搜索",
+  "sdl.scenes.search.prompt": "输入{field}，回车搜索",
   "sdl.scenes.search.total": "{source} 共 {n} 条",
   // The subscription feed's manual refresh: the two passes, their toasts and
   // the empty answer.
@@ -755,6 +755,7 @@
   "sdl.settings.stats.op.findStudio": "工作室资料",
   "sdl.settings.stats.op.findTag": "标签资料",
   "sdl.settings.stats.op.queryScenes": "短片翻页",
+  "sdl.settings.stats.op.queryScenes.search": "源站搜索",
   "sdl.settings.stats.op.searchScenes": "源站搜索",
   "sdl.settings.stats.op.version": "版本检查",
   // The stats card's empty and error states.

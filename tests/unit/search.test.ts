@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import {
+  searchByFromSearch,
   searchFromSearch,
   searchNeedsCache,
+  withSearchByParam,
   withSearchParam,
 } from "@/config/search";
 
@@ -27,6 +29,19 @@ describe("withSearchParam", () => {
     );
     expect(withSearchParam("/f?q=old", "")).toBe("/f");
     expect(withSearchParam("/f?q=old", "  new  ")).toBe("/f?q=new");
+  });
+});
+
+describe("search field helpers", () => {
+  it("reads title or code, defaulting to code", () => {
+    expect(searchByFromSearch("?q=x&by=title")).toBe("title");
+    expect(searchByFromSearch("?q=x&by=code")).toBe("code");
+    expect(searchByFromSearch("?q=x")).toBe("code");
+  });
+
+  it("writes only a non-default field", () => {
+    expect(withSearchByParam("/f?q=x", "title")).toBe("/f?q=x&by=title");
+    expect(withSearchByParam("/f?q=x&by=title", "code")).toBe("/f?q=x");
   });
 });
 

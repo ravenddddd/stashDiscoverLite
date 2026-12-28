@@ -2,10 +2,10 @@
  * The list in the chosen order, over a window the page already holds.
  *
  * A server-paged list is ordered by the store; this is for the lists that
- * receive one page in the source's own order and re-order it locally (the
- * source search). `hot` and `relevance` keep the order they arrived in. Rows
- * with nothing to compare — no marked time, no date, no text — go last in
- * either direction, the rule the stored lists use.
+ * receive one page in the source's own order and re-order it locally.
+ * `hot` keeps the order it arrived in. Rows with nothing to compare — no
+ * marked time, no date, no text — go last in either direction, the rule the
+ * stored lists use.
  */
 import type { SortChoice } from "@/config/sort";
 import { shuffleRank } from "./shuffle-rank";
@@ -44,9 +44,9 @@ export function sortItems<T extends DiscoverItemLike>(
 ): T[] {
   const out = list.slice();
   const key = choice.key;
-  // Both are the order the rows arrived in: the ranking's own, and a source
-  // search's relevance. Sorting them would only undo what the source did.
-  if (key === "hot" || key === "relevance") return out;
+  // The ranking keeps the order it arrived in: ranks are the order. Sorting
+  // it would only undo what the source did.
+  if (key === "hot") return out;
   const turn = choice.dir === "asc" ? 1 : -1;
   const seed = choice.seed ?? 0;
   // The text a text key compares: the card field, empty when it has none.

@@ -12,6 +12,7 @@ import {
   catalogStream,
   type CatalogWindow,
 } from "@/api/catalog";
+import { searchByOf, type SearchBy } from "@/config/search";
 import { hostWithPort } from "@/lib/box-url";
 import { prefetchImages } from "@/lib/image-cache";
 import { imageRef } from "@/data/image-ref";
@@ -371,6 +372,11 @@ export function getCachedData(
 /** What one page of the search window answers with. */
 export interface SourceSearchResult {
   source: Source;
+  /** The term and field this window was read for. */
+  query: string;
+  by: SearchBy;
+  /** The stored window's write time; changes when a new source answer lands. */
+  windowAt: number;
   items: CatalogItem[];
   /** The rows the filters leave in the window. */
   count: number;
@@ -387,12 +393,12 @@ export interface SourceSearchResult {
   window: CatalogWindow;
 }
 
-// The search mode: the source's own full-text search, one page of it.
+// The search mode: one queryScenes query by code or title, one page of it.
 //
 // It is the only dataset that is not read when the view opens (`viewDataKeys`
 // leaves it out); the view reads it when the reader submits a term. The rows
-// keep the source's relevance order — sorting is the view's business, over the
-// window it already holds.
+// are stored in the source's date order; sorting is the view's business, over
+// the window it already holds.
 export function getSourceSearch(
   opts: DatasetOptions = {}
 ): Promise<SourceSearchResult> {
@@ -401,19 +407,22 @@ export function getSourceSearch(
   // A submitted term asks the source and replaces its window; a filter, sort
   // or page turn reads the window the last submission stored.
   const refresh = opts.force === true;
+  const query = String(opts.q ?? "").trim();
+  const by = searchByOf(opts.by);
   return resolveBase().then((base) => {
     const source = base.source;
     return Promise.all([
       requireDeps().loadLinked([source.endpoint]),
       catalogSearch({
         endpoint: source.endpoint,
-        q: String(opts.q ?? ""),
+        q: query,
+        by,
         criteria: base.criteria,
         ...libraryFlags(base.includeOwned),
         refresh,
         offset,
         limit,
-        sort: opts.sort || "relevance",
+        sort: opts.sort || "date",
         direction: opts.direction || "desc",
         seed: opts.seed || undefined,
       }),
@@ -425,6 +434,9 @@ export function getSourceSearch(
       const count = toInt(result?.count);
       return {
         source,
+        query,
+        by,
+        windowAt: toInt(result?.window_at),
         items,
         count,
         total: count,

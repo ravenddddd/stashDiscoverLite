@@ -23,6 +23,7 @@ beforeEach(() => {
   pageState.sortDir = "desc";
   pageState.sortSeed = 0;
   pageState.search = "";
+  pageState.searchBy = "code";
   pageState.searchRun = 0;
   pageState.d = {};
   pageState.performerId = null;
@@ -98,6 +99,19 @@ describe("parseAddress", () => {
       "?mode=co&sort=random&seed=42"
     );
     expect(shuffled.performers?.seed).toBe(42);
+  });
+
+  it("reads and writes the search mode's field", () => {
+    const titled = parseAddress(
+      "/plugins/stashDiscoverLite/scenes",
+      "?mode=search&q=hello&by=title"
+    );
+    expect(titled.searchBy).toBe("title");
+    const plain = parseAddress(
+      "/plugins/stashDiscoverLite/scenes",
+      "?mode=search&q=hello"
+    );
+    expect(plain.searchBy).toBe("code");
   });
 
   it("names no performer layers on another view", () => {
@@ -234,6 +248,23 @@ describe("applyAddress", () => {
 
     expect(changes.searchChanged).toBe(true);
     expect(pageState.searchRun).toBe(1);
+  });
+
+  it("changes the search field without forcing a source run", () => {
+    pageState.view = "search";
+    pageState.search = "abc";
+    pageState.searchBy = "code";
+    pageState.searchRun = 0;
+    const changes = applyAddress(
+      parseAddress(
+        "/plugins/stashDiscoverLite/scenes",
+        "?mode=search&q=abc&by=title"
+      )
+    );
+
+    expect(changes.searchByChanged).toBe(true);
+    expect(pageState.searchBy).toBe("title");
+    expect(pageState.searchRun).toBe(0);
   });
 });
 

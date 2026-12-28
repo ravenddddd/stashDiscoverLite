@@ -251,8 +251,10 @@ export async function catalogLatest(query: {
 /** One search on the source itself: the term and the page it answers. */
 interface CatalogSearchQuery {
   endpoint: string;
-  /** The term: the source matches it against title, code, performers, studio. */
+  /** The term: matched against the scene code or title, per `by`. */
   q: string;
+  /** Which scene field the source query filters on. */
+  by?: "code" | "title";
   /** The page's filter criteria, the same shape the lists send. */
   criteria?: Record<string, unknown>;
   /** The library halves, so the read refreshes the mirrors it filters by. */
@@ -278,19 +280,20 @@ interface CatalogSearchResult {
   fetched: number;
   offset: number;
   limit: number;
+  /** The stored window's write time; changes when a new source answer lands. */
+  window_at?: number;
   /** One page of the filtered window. */
   scenes: CatalogListRow[];
 }
 
 /**
- * The source's own full-text search, one page of it.
+ * One source scene query by code or title, one page of it.
  *
  * The catalog only holds what Sync crawled, so a scene with no subscribed
- * performer is invisible to a stored-rows search. This asks the source:
- * `searchScenes` matches every token against the scene's title, code, date,
- * performers and studio (aliases included), and one request answers both the
- * count and the page. The rows are stored like any other source page, so the
- * cards, their covers and the dialog read them the same way.
+ * performer is invisible to a stored-rows search. This asks the source with
+ * `queryScenes` on the `code` or `title` criterion and one request answers
+ * both the count and the page. The rows are stored like any other source
+ * page, so the cards, their covers and the dialog read them the same way.
  */
 export async function catalogSearch(
   query: CatalogSearchQuery
@@ -298,6 +301,7 @@ export async function catalogSearch(
   return storeOp<CatalogSearchResult>("catalog.search", {
     endpoint: query.endpoint,
     q: query.q,
+    by: query.by,
     criteria: query.criteria,
     ...libraryPayload(query),
     refresh: query.refresh,

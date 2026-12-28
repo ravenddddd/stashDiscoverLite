@@ -78,14 +78,22 @@ class SearchOpTest(unittest.TestCase):
 
     def test_one_query_returns_the_count_and_the_cards_in_order(self):
         with mock.patch.object(
-            box_service, "search_scenes", return_value=PAGE
+            box_service, "scene_page", return_value=PAGE
         ) as search:
             result = self.run_op()
 
         search.assert_called_once()
-        args, kwargs = search.call_args
-        self.assertEqual(args[1], "SSIS")
-        self.assertEqual(kwargs.get("per_page"), 100)
+        args, _kwargs = search.call_args
+        self.assertEqual(
+            args[1],
+            {
+                "sort": "DATE",
+                "direction": "DESC",
+                "page": 1,
+                "per_page": 100,
+                "code": {"value": "SSIS", "modifier": "INCLUDES"},
+            },
+        )
         # The source's count, the window it answered, and the rows the
         # filters leave are three different numbers.
         self.assertEqual(result["total"], 250)
@@ -101,11 +109,11 @@ class SearchOpTest(unittest.TestCase):
 
     def test_a_filter_reads_the_window_without_asking_again(self):
         with mock.patch.object(
-            box_service, "search_scenes", return_value=PAGE
+            box_service, "scene_page", return_value=PAGE
         ):
             self.run_op()
         with mock.patch.object(
-            box_service, "search_scenes", return_value=PAGE
+            box_service, "scene_page", return_value=PAGE
         ) as search:
             result = self.run_op(
                 {"endpoint": ENDPOINT, "q": "SSIS", "boxes": BOXES,
@@ -116,10 +124,10 @@ class SearchOpTest(unittest.TestCase):
 
     def test_a_page_and_an_order_read_the_window(self):
         with mock.patch.object(
-            box_service, "search_scenes", return_value=PAGE
+            box_service, "scene_page", return_value=PAGE
         ):
             self.run_op()
-        with mock.patch.object(box_service, "search_scenes") as search:
+        with mock.patch.object(box_service, "scene_page") as search:
             result = self.run_op(
                 {"endpoint": ENDPOINT, "q": "SSIS", "boxes": BOXES,
                  "sort": "title", "direction": "asc",
@@ -131,7 +139,7 @@ class SearchOpTest(unittest.TestCase):
 
     def test_a_missing_window_falls_back_to_the_source(self):
         with mock.patch.object(
-            box_service, "search_scenes", return_value=PAGE
+            box_service, "scene_page", return_value=PAGE
         ):
             self.run_op()
         conn = self.conn
@@ -139,7 +147,7 @@ class SearchOpTest(unittest.TestCase):
         conn.execute("DELETE FROM search_windows")
         conn.commit()
         with mock.patch.object(
-            box_service, "search_scenes", return_value=PAGE
+            box_service, "scene_page", return_value=PAGE
         ) as search:
             self.run_op()
         search.assert_called_once()
@@ -151,14 +159,79 @@ class SearchOpTest(unittest.TestCase):
                 "scenes": [scene("t{}".format(index), "C", "T")],
             }
             with mock.patch.object(
-                box_service, "search_scenes", return_value=page
+                box_service, "scene_page", return_value=page
             ):
                 self.run_op(
                     {"endpoint": ENDPOINT, "q": "term{}".format(index),
                      "boxes": BOXES}
                 )
-        self.assertIsNone(search_windows.get(self.conn, ENDPOINT, "term0"))
-        self.assertIsNotNone(search_windows.get(self.conn, ENDPOINT, "term5"))
+        self.assertIsNone(
+            search_windows.get(self.conn, ENDPOINT, "code:term0")
+        )
+        self.assertIsNotNone(
+            search_windows.get(self.conn, ENDPOINT, "code:term5")
+        )
+
+    def test_the_title_field_uses_the_title_criterion(self):
+        with mock.patch.object(
+            box_service, "scene_page", return_value=PAGE
+        ) as page:
+            self.run_op(
+                {
+                    "endpoint": ENDPOINT,
+                    "q": "The one",
+                    "by": "title",
+                    "boxes": BOXES,
+                    "sort": "date",
+                    "direction": "desc",
+                }
+            )
+        args, _kwargs = page.call_args
+        scene_input = args[1]
+        self.assertEqual(scene_input.get("title"), "The one")
+        self.assertNotIn("code", scene_input)
+        self.assertEqual(scene_input.get("sort"), "DATE")
+
+    def test_like_wildcards_are_escaped_in_the_query(self):
+        with mock.patch.object(
+            box_service, "scene_page", return_value=PAGE
+        ) as page:
+            self.run_op(
+                {"endpoint": ENDPOINT, "q": "100%_x", "by": "title", "boxes": BOXES}
+            )
+        args, _kwargs = page.call_args
+        self.assertEqual(args[1].get("title"), "100\\%\\_x")
+        self.assertEqual(page.call_args.kwargs.get("op"), "queryScenes.search")
+
+    def test_a_long_term_is_clamped_for_the_window_key(self):
+        term = "x" * 350
+        with mock.patch.object(
+            box_service, "scene_page", return_value=PAGE
+        ):
+            self.run_op(
+                {"endpoint": ENDPOINT, "q": term, "by": "title", "boxes": BOXES}
+            )
+        self.assertIsNotNone(
+            search_windows.get(self.conn, ENDPOINT, "title:" + "x" * 300)
+        )
+
+    def test_the_code_and_title_windows_are_separate(self):
+        with mock.patch.object(
+            box_service, "scene_page", return_value=PAGE
+        ) as page:
+            self.run_op(
+                {"endpoint": ENDPOINT, "q": "SSIS", "by": "code", "boxes": BOXES}
+            )
+            self.run_op(
+                {"endpoint": ENDPOINT, "q": "SSIS", "by": "title", "boxes": BOXES}
+            )
+        self.assertEqual(page.call_count, 2)
+        self.assertIsNotNone(
+            search_windows.get(self.conn, ENDPOINT, "code:SSIS")
+        )
+        self.assertIsNotNone(
+            search_windows.get(self.conn, ENDPOINT, "title:SSIS")
+        )
 
     def test_a_blocked_source_is_not_asked(self):
         source_caps.put(
@@ -168,7 +241,7 @@ class SearchOpTest(unittest.TestCase):
             detail="network: down",
             retry_at=db.now_ms() + 60 * 60 * 1000,
         )
-        with mock.patch.object(box_service, "search_scenes") as search:
+        with mock.patch.object(box_service, "scene_page") as search:
             with self.assertRaises(PluginError) as caught:
                 self.run_op()
         self.assertEqual(caught.exception.code, "source.unavailable")
@@ -176,7 +249,7 @@ class SearchOpTest(unittest.TestCase):
 
     def test_the_rows_are_stored_like_any_other_source_page(self):
         with mock.patch.object(
-            box_service, "search_scenes", return_value=PAGE
+            box_service, "scene_page", return_value=PAGE
         ):
             self.run_op()
         self.assertIsNotNone(catalog.card(self.conn, ENDPOINT, "sc1"))
@@ -208,23 +281,28 @@ class SearchOpTest(unittest.TestCase):
             ],
         }
         with mock.patch.object(
-            box_service, "search_scenes", return_value=window
+            box_service, "scene_page", return_value=window
         ):
             self.run_op({"endpoint": ENDPOINT, "q": "AAA", "boxes": BOXES})
         with mock.patch.object(
-            box_service, "search_scenes", return_value=outside
+            box_service, "scene_page", return_value=outside
         ):
             self.run_op({"endpoint": ENDPOINT, "q": "BBB", "boxes": BOXES})
 
         rows = catalog.entities(
             self.conn,
-            {"endpoint": ENDPOINT, "kind": "performers", "search_term": "AAA"},
+            {
+                "endpoint": ENDPOINT,
+                "kind": "performers",
+                "search_term": "AAA",
+                "search_by": "code",
+            },
         )
         self.assertEqual([row["id"] for row in rows], ["p1", "p2"])
 
     def test_a_blocked_source_still_answers_its_stored_window(self):
         with mock.patch.object(
-            box_service, "search_scenes", return_value=PAGE
+            box_service, "scene_page", return_value=PAGE
         ):
             self.run_op()
         source_caps.put(
@@ -244,7 +322,7 @@ class SearchOpTest(unittest.TestCase):
 
     def refresh_calls(self, criteria):
         with mock.patch.object(
-            box_service, "search_scenes", return_value=PAGE
+            box_service, "scene_page", return_value=PAGE
         ):
             self.run_op()
         with mock.patch.object(owned, "refresh") as owned_refresh, mock.patch.object(
@@ -283,7 +361,7 @@ class SearchOpTest(unittest.TestCase):
             self.conn,
             [(ENDPOINT, "performer", "p1", "ignored", "P", "1")],
         )
-        with mock.patch.object(box_service, "search_scenes", return_value=page):
+        with mock.patch.object(box_service, "scene_page", return_value=page):
             result = self.run_op(
                 {"endpoint": ENDPOINT, "q": "ABC", "boxes": BOXES,
                  "criteria": {}}
@@ -295,7 +373,7 @@ class SearchOpTest(unittest.TestCase):
             self.conn, {fields.stash_key(ENDPOINT, "sc1"): "12"}
         )
         with mock.patch.object(
-            box_service, "search_scenes", return_value=PAGE
+            box_service, "scene_page", return_value=PAGE
         ):
             result = self.run_op()
         states = {row["id"]: row["state"] for row in result["scenes"]}
@@ -303,7 +381,7 @@ class SearchOpTest(unittest.TestCase):
         self.assertEqual(states["sc2"], "none")
 
     def test_an_empty_term_asks_the_source_nothing(self):
-        with mock.patch.object(box_service, "search_scenes") as search:
+        with mock.patch.object(box_service, "scene_page") as search:
             result = self.run_op(
                 {"endpoint": ENDPOINT, "q": "  ", "boxes": BOXES}
             )
@@ -321,20 +399,25 @@ class SearchOpTest(unittest.TestCase):
 
 
 class SearchQueryTest(unittest.TestCase):
-    def test_the_document_asks_for_the_count_beside_the_page(self):
+    def test_scene_page_queries_query_scenes_with_count_and_scenes(self):
         with mock.patch.object(
-            box_service, "query", return_value={"searchScenes": PAGE}
+            box_service, "query", return_value={"queryScenes": PAGE}
         ) as query:
-            page = box_service.search_scenes(
-                {"endpoint": ENDPOINT, "api_key": "k"}, "SSIS 123"
+            input_value = {
+                "sort": "DATE",
+                "direction": "DESC",
+                "page": 1,
+                "per_page": 100,
+                "title": "SSIS 123",
+            }
+            page = box_service.scene_page(
+                {"endpoint": ENDPOINT, "api_key": "k"}, input_value
             )
 
         self.assertEqual(page["count"], 250)
         args, kwargs = query.call_args
         document = args[1]
-        self.assertIn("searchScenes", document)
+        self.assertIn("queryScenes", document)
         self.assertIn("count", document)
-        self.assertEqual(
-            args[2], {"term": "SSIS 123", "page": 1, "perPage": 100}
-        )
-        self.assertEqual(kwargs.get("op"), "searchScenes")
+        self.assertEqual(args[2], {"input": input_value})
+        self.assertEqual(kwargs.get("op"), "queryScenes")

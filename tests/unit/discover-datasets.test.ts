@@ -788,6 +788,7 @@ describe("getSourceSearch", () => {
       fetched: 100,
       offset: 2,
       limit: 2,
+      window_at: 42,
       scenes: [sceneRow],
     });
 
@@ -804,6 +805,7 @@ describe("getSourceSearch", () => {
       expect.objectContaining({
         endpoint: box.endpoint,
         q: "x",
+        by: "code",
         refresh: true,
         offset: 2,
         limit: 2,
@@ -820,6 +822,9 @@ describe("getSourceSearch", () => {
     // The source's count and the window's size are not the filtered count.
     expect(result.sourceTotal).toBe(250);
     expect(result.fetched).toBe(100);
+    expect(result.query).toBe("x");
+    expect(result.by).toBe("code");
+    expect(result.windowAt).toBe(42);
     expect(result.window).toMatchObject({ matched: 3, reach: 3, whole: true });
     expect(result.items).toHaveLength(1);
   });

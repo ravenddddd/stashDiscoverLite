@@ -67,6 +67,8 @@ export interface ListSlots {
   extra?: unknown;
   /** A quiet fact at the far right, e.g. how many rows are stored here. */
   status?: unknown;
+  /** Renders the control beside the search box with the current draft. */
+  searchSwitch?: (draft: string) => unknown;
   /** The entity's source switch, drawn after the page size. */
   sourceSwitch?: unknown;
 }
@@ -87,6 +89,7 @@ export function ListToolbar(props: {
       showSort={props.showSort}
       showReleased={props.showReleased}
       filterButton={slots.filterButton}
+      searchSwitch={slots.searchSwitch}
       filters={slots.filters}
       extra={slots.extra}
       status={slots.status}

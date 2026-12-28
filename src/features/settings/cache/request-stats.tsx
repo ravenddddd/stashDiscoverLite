@@ -52,13 +52,14 @@ type WindowId = "day" | "week" | "custom";
 const OP_LABEL_KEYS: Record<string, string> = {
   queryScenes: "sdl.settings.stats.op.queryScenes",
   "queryScenes.count": "sdl.settings.stats.op.count",
-  searchScenes: "sdl.settings.stats.op.searchScenes",
   findScene: "sdl.settings.stats.op.findScene",
   findPerformer: "sdl.settings.stats.op.findPerformer",
   findPerformers: "sdl.settings.stats.op.findPerformers",
   findStudio: "sdl.settings.stats.op.findStudio",
   findTag: "sdl.settings.stats.op.findTag",
   version: "sdl.settings.stats.op.version",
+  searchScenes: "sdl.settings.stats.op.searchScenes",
+  "queryScenes.search": "sdl.settings.stats.op.queryScenes.search",
 };
 
 /**

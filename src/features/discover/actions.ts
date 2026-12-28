@@ -29,6 +29,7 @@ import {
   sceneStateOf,
 } from "@/config/list-preferences";
 import type { SceneStateFilter } from "@/config/scene-state";
+import { DEFAULT_SEARCH_BY, type SearchBy, searchByOf } from "@/config/search";
 import {
   defaultSortFor,
   randomSeed,
@@ -83,6 +84,7 @@ function dropPageFilters(): boolean {
     pageState.sourceEndpoint === null &&
     !sortCarried &&
     !pageState.search &&
+    pageState.searchBy === DEFAULT_SEARCH_BY &&
     !pageState.performerSort &&
     pageState.criteria.length === 0
   ) {
@@ -96,6 +98,7 @@ function dropPageFilters(): boolean {
   pageState.sortDir = fallback.dir;
   pageState.sortSeed = 0;
   pageState.search = "";
+  pageState.searchBy = DEFAULT_SEARCH_BY;
   pageState.performerSort = "";
   pageState.performerSortDir = "asc";
   pageState.performerSeed = null;
@@ -284,6 +287,7 @@ export function switchView(view: string): void {
     pageState.sortDir = fallback.dir;
     pageState.sortSeed = 0;
     pageState.search = "";
+    pageState.searchBy = DEFAULT_SEARCH_BY;
     pageState.performerSort = "";
     pageState.hotReturnSort = null;
     pageState.performerSortDir = "asc";
@@ -363,19 +367,26 @@ export function setSearch(query: string): void {
  * hand. A different term is a different window, so it starts at page 1; an
  * empty one takes what was on screen away and asks the source nothing.
  */
+const MIN_SEARCH_TERM = 2;
+
+/** Drops the previous search answer before a new/empty term is written. */
+function dropSearchWindow(): void {
+  delete (pageState.d as Record<string, unknown>).search;
+  delete (pageState.err as Record<string, unknown>).search;
+}
+
 export function submitSearch(query: string): void {
   const next = String(query ?? "").trim();
   if (!next) {
     pageState.search = "";
     pageState.page = 1;
-    delete (pageState.d as Record<string, unknown>).search;
-    delete (pageState.err as Record<string, unknown>).search;
+    dropSearchWindow();
     replaceAddress(pathForView("search"));
     notifyPage();
     return;
   }
   // A single character is not worth a source request.
-  if (next.length < 2) return;
+  if (next.length < MIN_SEARCH_TERM) return;
   pageState.search = next;
   pageState.page = 1;
   // The submitted term is the one read that asks the source and replaces the
@@ -384,6 +395,23 @@ export function submitSearch(query: string): void {
   // view watches this counter rather than the term (which did not change).
   pageState.searchRun += 1;
   replaceAddress(pathForView("search"));
+  notifyPage();
+}
+
+/** Switches the search mode's field and searches the box's current term. */
+export function setSearchBy(by: SearchBy, query?: string): void {
+  const nextBy = searchByOf(by);
+  const nextTerm = (query ?? pageState.search).trim();
+  if (nextBy === pageState.searchBy && nextTerm === pageState.search) return;
+  if (nextTerm.length === 1) return;
+  pageState.searchBy = nextBy;
+  pageState.search = nextTerm;
+  pageState.page = 1;
+  if (!nextTerm) dropSearchWindow();
+  replaceAddress(pathForView("search"));
+  // A stored window for this field answers without a source request; a
+  // missing one makes this read query the source with the new field.
+  if (nextTerm) void rewindowDataset("search", false);
   notifyPage();
 }
 

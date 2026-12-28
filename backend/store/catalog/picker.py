@@ -4,7 +4,7 @@ A scene row's entities are box ids; the picker offers the ids the rows carry,
 grouped by the library record they resolve to.
 """
 
-from .. import fields, search
+from .. import fields, search, search_windows
 from ..sql import in_clause
 from . import filters
 
@@ -123,16 +123,18 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
             params.append(pages * 100)
 
     # A search's window is the list a picker belongs to. The term matched a
-    # window of at most 100 rows across titles, codes, performers and studios;
-    # the sections offer the entities of *those* rows, not the whole catalog —
+    # window of at most 100 rows through the code or title criterion; the
+    # sections offer the entities of *those* rows, not the whole catalog —
     # the same rule a feed's window follows above.
-    search_term = str(payload.get("search_term") or "").strip()
+    search_term = search_windows.normalize_term(payload.get("search_term"))
     if search_term:
         clauses.append(
             "s.box_scene_id IN (SELECT r.box_scene_id FROM search_window_rows r"
             " WHERE r.endpoint = s.endpoint AND r.term = ?)"
         )
-        params.append(search_term)
+        params.append(
+            search_windows.window_key(payload.get("search_by"), search_term)
+        )
 
     if kind == "tags":
         # A tag's name rides in the scene row's own `tags_json`; `box_tags`

@@ -16,6 +16,7 @@ import type {
 import type { PerformerTarget } from "@/features/entities/performer";
 import type { EntityTab } from "@/config/entity-tabs";
 import type { PerformerGender } from "@/config/performer-filter";
+import type { SearchBy } from "@/config/search";
 
 export interface PageActions {
   /** Rebuild the content area from the current state. */
@@ -112,6 +113,8 @@ export interface PageActions {
    * submit, not a filter — the page and the sort never ask again.
    */
   submitSearch?(query: string): void;
+  /** Switch the search mode between code and title and re-run the term. */
+  setSearchBy?(by: SearchBy, query?: string): void;
   /** Switch the performers list; the address names it (`?mode=`). */
   setPerformerMode?(mode: PerformerSource): void;
   /** Write the performers sort control's choice to the address. */
