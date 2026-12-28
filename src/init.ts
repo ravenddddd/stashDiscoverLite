@@ -2,9 +2,10 @@
  * Plugin startup: the one place that wires the modules together.
  *
  * The order is deliberate: the i18n bridge first (the early UI re-renders on
- * the locale event), then the backend probe (its answer gates the tab and the
- * entity-page patches), then the handlers the React surfaces call back
- * through, then the synchronous registrations, then the DOM watchers.
+ * the locale event), then the host-only patches and the backend probe (which
+ * gates the Discover tab and the rest of the entity-page UI), then the
+ * handlers the React surfaces call back through, then the synchronous
+ * registrations, then the DOM watchers.
  */
 import { installIntlBridge } from "./lib/i18n";
 import { appUrl, discoverPerformerPath } from "./lib/url";
@@ -20,6 +21,7 @@ import { readPluginSettings } from "@/config/plugin-settings";
 import { installUiLocale } from "@/config/ui-locale";
 import { installNativePages } from "./features/entity/native-pages";
 import { installNativeStateFilters } from "./features/entity/filter/patches";
+import { relabelStateTags } from "@/features/filter/state/tags";
 import { installBulkStateRow } from "./features/entity/state/bulk";
 import { installEditFilterCard } from "./features/entity/filter/dialog";
 import {
@@ -88,15 +90,23 @@ export function installPlugin(): void {
   installUiLocale();
   // The interface language and the dialog's reading preferences are UI
   // preferences with no backend dependency: read them now, so a language
-  // chosen for the plugin applies even on a host without Python.
-  void readPluginSettings().catch(() => undefined);
+  // chosen for the plugin applies even on a host without Python. A late
+  // bundle can still re-word chips Stash drew before our locale landed.
+  void readPluginSettings()
+    .catch(() => undefined)
+    .then(() => relabelStateTags());
   // Stash's toast hook, reached through a patched bridge inside ToastProvider.
   installToastBridge();
+  // The native state filter patch and the edit-filters card are host-only:
+  // installing them before the first list render keeps the state criterion's
+  // words in the vdom from the start.
+  installNativeStateFilters();
+  installEditFilterCard();
 
   // One store op answers whether the Python half exists; the probe costs
-  // nothing extra and runs on every page. The entity page UI installs only
-  // after it answers, so a missing interpreter leaves the native pages
-  // untouched and the plugin page shows BackendMissing.
+  // nothing extra and runs on every page. The backend-dependent entity page
+  // UI installs only after it answers, so a missing interpreter leaves those
+  // native additions off and the plugin page shows BackendMissing.
   //
   // Only the Discover page dispatches a due Sync from the page load: the
   // reader is there looking at the feed. A browse of the library should not
@@ -136,12 +146,8 @@ export function installPlugin(): void {
     void reloadDecisions();
     // The subscription switch on Stash's own performer and studio pages.
     installNativePages();
-    // The state section in those pages' lists, through Stash's patch containers.
-    installNativeStateFilters();
     // The state row inside Stash's bulk edit dialogs.
     installBulkStateRow();
-    // The state card in Stash's "edit filters" dialog.
-    installEditFilterCard();
     // A page load brings the heartbeat up if the setting asks for it.
     ensureSyncWorker();
     // The media worker has no switch: progress and imports need it alive.
