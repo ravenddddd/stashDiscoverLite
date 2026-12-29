@@ -17,6 +17,7 @@ import {
   ModalTitle,
   Spinner,
   faArrowRight,
+  faWarning,
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
@@ -34,7 +35,7 @@ import { downloaderSpec } from "@/config/downloaders";
 import { settingValue } from "@/config/settings-registry";
 import { versionAtLeast } from "@/lib/versions";
 import { PathPicker } from "../sources/path-picker";
-import { resultText } from "../import/import-path";
+import { probePasses, resultText } from "../import/import-path";
 import { Tip } from "@/ui/tip";
 import { toast } from "@/ui/toast";
 import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
@@ -59,7 +60,18 @@ const TAGS_QUERY = "query{findTags(filter:{per_page:-1}){tags{id name}}}";
 const SEQUENTIAL_VERSION: [number, number, number] = [4, 1, 0];
 const SEQUENTIAL_TEXT = SEQUENTIAL_VERSION.join(".");
 
-function copies(list: readonly DownloadProfile[]): DownloadProfile[] {
+interface ProbeEntry {
+  from: string;
+  to: string;
+  result: PathProbeResult;
+}
+
+interface DraftProfile extends DownloadProfile {
+  /** This session's probe answer, bound to the pair it tested. */
+  probeResult?: ProbeEntry;
+}
+
+function copies(list: readonly DownloadProfile[]): DraftProfile[] {
   return list.map((profile) => ({
     ...profile,
     tagIds: [...profile.tagIds],
@@ -72,12 +84,12 @@ export function DownloadPoliciesDialog(props: {
   onClose(): void;
   onSaveProfiles(list: DownloadProfile[]): void;
 }): unknown {
-  const [draft, setDraft] = React.useState<DownloadProfile[]>(() =>
+  const [draft, setDraft] = React.useState<DraftProfile[]>(() =>
     copies(downloadProfiles(props.settings))
   );
   // What the policies were when the dialog opened. "Saved" means the pair on
   // screen is still that pair; editing it in this session makes it untested.
-  const [baseline] = React.useState<DownloadProfile[]>(() =>
+  const [baseline] = React.useState<DraftProfile[]>(() =>
     copies(downloadProfiles(props.settings))
   );
   const [selected, setSelected] = React.useState<string>(
@@ -109,7 +121,6 @@ export function DownloadPoliciesDialog(props: {
   // The pane is where the picker menus belong: with a target they are
   // fixed-positioned inside the dialog instead of scrolling the page behind.
   const [menuHost, setMenuHost] = React.useState<HTMLDivElement | null>(null);
-  const [probe, setProbe] = React.useState<PathProbeResult | null>(null);
   const [testing, setTesting] = React.useState(false);
   const mounted = useMountedRef();
   const provider = String(settingValue(props.settings, "downloaderType") ?? "")
@@ -169,9 +180,6 @@ export function DownloadPoliciesDialog(props: {
         setDefaultPath(String(data?.defaultPath ?? ""));
         setVersion(String(data?.version ?? ""));
         setCategoriesRead(true);
-        // A test made while the list was loading used the default path; its
-        // answer says nothing about the category now on screen.
-        setProbe(null);
         setPathsReady(true);
       })
       .catch(() => {
@@ -186,13 +194,15 @@ export function DownloadPoliciesDialog(props: {
   const current = draft.find((profile) => profile.id === selected) ?? draft[0];
   const skipProbe = current?.probe === false;
 
-  const update = (patch: Partial<DownloadProfile>): void => {
-    if (!current) return;
+  const updateById = (id: string, patch: Partial<DraftProfile>): void => {
     setDraft((list) =>
       list.map((profile) =>
-        profile.id === current.id ? { ...profile, ...patch } : profile
+        profile.id === id ? { ...profile, ...patch } : profile
       )
     );
+  };
+  const update = (patch: Partial<DownloadProfile>): void => {
+    if (current) updateById(current.id, patch);
   };
 
   /** Whether another policy already claims this source. */
@@ -212,45 +222,79 @@ export function DownloadPoliciesDialog(props: {
 
   // qB's path comes from its category; Transmission names a directory, and
   // an empty one means the session default.
-  const mappingFrom = categoryLocation
-    ? categoryPathFor(current?.category ?? "")
-    : current?.downloadDir || defaultPath;
+  const mappingFromFor = (profile: DownloadProfile | undefined): string =>
+    categoryLocation
+      ? categoryPathFor(profile?.category ?? "")
+      : profile?.downloadDir || defaultPath;
+  const mappingFrom = mappingFromFor(current);
 
-  // A stored profile is "saved" only while the mapping on screen is still the
-  // one it opened with: the path source (category or directory), the Stash
-  // side, and — once the category list has answered — the downloader path it
-  // resolves to. Reverting to the stored values restores the state; a pair
-  // with one side empty is not a mapping and stays untested.
-  const savedCurrent = baseline.find((profile) => profile.id === current?.id);
-  const savedPair =
-    savedCurrent?.pathFrom && savedCurrent.pathTo
-      ? { from: savedCurrent.pathFrom, to: savedCurrent.pathTo }
+  const savedMappingUsing = (profile: DraftProfile, from: string): boolean => {
+    const saved = baseline.find((entry) => entry.id === profile.id);
+    if (!saved?.pathFrom || !saved.pathTo) return false;
+    const selectorChanged = categoryLocation
+      ? profile.category !== saved.category
+      : profile.downloadDir !== saved.downloadDir;
+    return (
+      !selectorChanged &&
+      profile.pathTo === saved.pathTo &&
+      (!categoriesRead || from === saved.pathFrom) &&
+      profile.probe === saved.probe
+    );
+  };
+  const probeFor = (
+    profile: DraftProfile,
+    from: string
+  ): PathProbeResult | null => {
+    const entry = profile.probeResult;
+    if (!entry) return null;
+    return entry.from === from.trim() && entry.to === profile.pathTo.trim()
+      ? entry.result
       : null;
-  const selectorChanged = categoryLocation
-    ? (current?.category ?? "") !== (savedCurrent?.category ?? "")
-    : (current?.downloadDir ?? "") !== (savedCurrent?.downloadDir ?? "");
-  const pairChanged =
-    !savedPair ||
-    selectorChanged ||
-    (current?.pathTo ?? "") !== savedPair.to ||
-    (categoriesRead && mappingFrom !== savedPair.from) ||
-    (current?.probe ?? true) !== (savedCurrent?.probe ?? true);
-  const usingSavedMapping = !!savedPair && !pairChanged;
+  };
+  const testedFor = (
+    profile: DraftProfile | undefined,
+    from = mappingFromFor(profile)
+  ): PathProbeResult | null => {
+    if (!profile) return null;
+    if (profile.probe === false) {
+      return from && profile.pathTo ? { ok: true } : null;
+    }
+    return (
+      probeFor(profile, from) ??
+      (savedMappingUsing(profile, from) ? { ok: true } : null)
+    );
+  };
+  const issueFor = (profile: DraftProfile): "path" | "test" | null => {
+    if (profile.downloadOnly) return null;
+    const from = mappingFromFor(profile);
+    if (probePasses(testedFor(profile, from))) return null;
+    return !from || !profile.pathTo ? "path" : "test";
+  };
+  const issueText = (profile: DraftProfile, issue: "path" | "test"): string =>
+    t(
+      issue === "path"
+        ? "sdl.settings.providers.downloader.policies.saveNeedsPath"
+        : "sdl.settings.providers.downloader.policies.saveNeedsTest",
+      { name: profile.name }
+    );
+  const rows = draft.map((profile) => {
+    // Wait for the picker reads before judging a saved policy: before the
+    // category list answers its downloader path is still unknown.
+    const issue = editorReady ? issueFor(profile) : null;
+    return {
+      profile,
+      issue,
+      warning: issue ? issueText(profile, issue) : "",
+    };
+  });
+  const blocker = rows.find((row) => row.issue !== null);
+  const blockerText = blocker?.warning ?? "";
 
   // A fresh probe for the pair on screen wins over the saved state: an
   // explicit failure must not look savable. The saved state only answers when
   // there is no answer for this pair in the session.
-  const tested: PathProbeResult | null = skipProbe
-    ? mappingFrom && current?.pathTo
-      ? { ok: true }
-      : null
-    : (probe ?? (usingSavedMapping ? { ok: true } : null));
-  // A pair can pass the marker test and still be unusable: a folder outside
-  // every library path is visible to both sides but the scan would find
-  // nothing there. That warning is a failure for the row.
-  const notScannable =
-    tested?.ok === true && tested.warning === "not_in_library";
-  const failed = tested !== null && (!tested.ok || notScannable);
+  const tested = testedFor(current, mappingFrom);
+  const failed = tested !== null && !probePasses(tested);
   // The failure's sentence is the badge's hint: the same wording the import
   // path setting uses, so one probe reads the same in both places.
   const failureText = failed ? (resultText(tested)?.text ?? "") : "";
@@ -264,11 +308,21 @@ export function DownloadPoliciesDialog(props: {
     downloaderPath = mappingFrom,
     stashPath = current?.pathTo ?? ""
   ): void => {
-    if (!stashPath || !pathsReady) return;
+    const profileId = current?.id;
+    if (!profileId || !stashPath || !pathsReady) return;
+    const from = downloaderPath.trim();
+    const to = stashPath.trim();
     setTesting(true);
-    setProbe(null);
+    updateById(profileId, { probeResult: undefined });
     const finish = (result: PathProbeResult): void => {
-      setProbe(result);
+      const storedFrom = String(result.downloader_path ?? from).trim() || from;
+      const storedTo = String(result.stash_path ?? to).trim() || to;
+      updateById(profileId, {
+        probeResult: { from: storedFrom, to: storedTo, result },
+        ...(result.ok && result.downloader_path && result.stash_path
+          ? { pathFrom: result.downloader_path, pathTo: result.stash_path }
+          : {}),
+      });
       const failure = resultText(result);
       if (failure && mounted.current) {
         toast(failure.text, { variant: "danger" });
@@ -278,26 +332,12 @@ export function DownloadPoliciesDialog(props: {
       downloaderPath,
       skipTest: !canProbe || skipProbe,
     })
-      .then((result) => {
-        finish(result);
-        if (result.ok && result.downloader_path && result.stash_path) {
-          update({
-            pathFrom: result.downloader_path,
-            pathTo: result.stash_path,
-          });
-        }
-      })
+      .then(finish)
       .catch((error: unknown) =>
         finish({ error: "failed", detail: String(error) })
       )
       .finally(() => setTesting(false));
   };
-
-  // A download-only policy saves freely: it never imports. An importing one
-  // needs a verified pair — a half-set or failed mapping stores an import that
-  // cannot work.
-  const mappingReady =
-    current?.downloadOnly === true || (tested?.ok === true && !notScannable);
 
   const badgeState = failed
     ? "failed"
@@ -363,7 +403,7 @@ export function DownloadPoliciesDialog(props: {
         <ModalBody>
           <div className="sdl-dp-pane" ref={setMenuHost}>
             <div className="sdl-dp-list">
-              {draft.map((profile) => (
+              {rows.map(({ profile, issue, warning }) => (
                 <button
                   type="button"
                   key={profile.id}
@@ -372,15 +412,19 @@ export function DownloadPoliciesDialog(props: {
                       ? "sdl-dp-item sdl-dp-on"
                       : "sdl-dp-item"
                   }
-                  onClick={() => {
-                    setSelected(profile.id);
-                    setProbe(null);
-                  }}
+                  onClick={() => setSelected(profile.id)}
                 >
                   <span>
                     {profile.builtin
                       ? t("native.actions.use_default")
                       : profile.name}
+                    {issue ? (
+                      <Tip label={warning}>
+                        <span className="sdl-dp-warn" aria-label={warning}>
+                          <Icon icon={faWarning} />
+                        </span>
+                      </Tip>
+                    ) : null}
                   </span>
                   {profile.builtin ? (
                     <small>
@@ -417,7 +461,6 @@ export function DownloadPoliciesDialog(props: {
                   };
                   setDraft((list) => [...list, next]);
                   setSelected(id);
-                  setProbe(null);
                 }}
               >
                 ＋ {t("sdl.settings.providers.downloader.policies.action.new")}
@@ -498,8 +541,6 @@ export function DownloadPoliciesDialog(props: {
                           // and the path probe is on.
                           if (!skipProbe && pathsReady && current?.pathTo) {
                             runProbe(categoryPathFor(value));
-                          } else {
-                            setProbe(null);
                           }
                         }}
                       />
@@ -524,7 +565,6 @@ export function DownloadPoliciesDialog(props: {
                             downloadDir: (event.target as HTMLInputElement)
                               .value,
                           });
-                          setProbe(null);
                         }}
                       />
                     </div>
@@ -708,22 +748,10 @@ export function DownloadPoliciesDialog(props: {
           <Button variant="secondary" onClick={props.onClose}>
             {t("native.actions.cancel")}
           </Button>
-          <Tip
-            label={
-              mappingReady
-                ? undefined
-                : !mappingFrom || !current?.pathTo
-                  ? t(
-                      "sdl.settings.providers.downloader.policies.saveNeedsPath"
-                    )
-                  : t(
-                      "sdl.settings.providers.downloader.policies.saveNeedsTest"
-                    )
-            }
-          >
+          <Tip label={blockerText || undefined}>
             <Button
               variant="primary"
-              disabled={!mappingReady || !editorReady}
+              disabled={!!blocker || !editorReady}
               onClick={() => {
                 props.onSaveProfiles(draft);
                 props.onClose();
@@ -739,7 +767,6 @@ export function DownloadPoliciesDialog(props: {
           start={current?.pathTo ?? ""}
           onPick={(path) => {
             update({ pathTo: path });
-            setProbe(null);
             setPicking(false);
           }}
           onClose={() => setPicking(false)}

@@ -16,11 +16,16 @@ function downloaderLabel(result: PathProbeResult): string {
   return downloaderName(result.provider ?? "") || t("sdl.general.downloader");
 }
 
+/** Whether a probe answer is a clean pass; warnings count as failures. */
+export function probePasses(result: PathProbeResult | null): boolean {
+  return result?.ok === true && result.warning !== "not_in_library";
+}
+
 /** The sentence for a probe answer; a clean success needs none. */
 export function resultText(
   result: PathProbeResult
 ): { text: string; ok: boolean } | null {
-  if (result.ok && result.warning === "not_in_library") {
+  if (result.ok && !probePasses(result)) {
     return {
       text: t(
         "sdl.settings.providers.downloader.policies.path.failure.notInLibrary",

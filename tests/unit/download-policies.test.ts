@@ -425,7 +425,7 @@ describe("the scan path mapping in the policies dialog", () => {
     expect(container.textContent).toContain("Not tested");
     expect(button(container, "Save")?.disabled).toBe(true);
     expect(button(container, "Save")?.title).toBe(
-      "Enter a path mapping, or turn on Download only."
+      'Policy "Default" has no path mapping yet. Enter one, or turn on Download only.'
     );
   });
 
@@ -469,6 +469,77 @@ describe("the scan path mapping in the policies dialog", () => {
     expect(container.textContent).toContain("Add Groups after import");
     // No Stash-side path yet, so the importing policy cannot be saved.
     expect(button(container, "Save")?.disabled).toBe(true);
+  });
+
+  it("does not flash the warning while the picker reads are pending", async () => {
+    let finishCategories!: (value: {
+      categories: unknown[];
+      defaultPath: string;
+      version?: string;
+    }) => void;
+    catalogApi.downloaderCategories.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishCategories = resolve;
+        })
+    );
+    const container = await mount({
+      downloaderType: "qbittorrent",
+      downloadProfiles: JSON.stringify([
+        {
+          id: "default",
+          name: "Default",
+          provider: "qbittorrent",
+          pathFrom: "/dl",
+          pathTo: "/download",
+          probe: false,
+        },
+      ]),
+    });
+    expect(container.querySelectorAll(".sdl-dp-warn")).toHaveLength(0);
+    await act(async () => {
+      finishCategories({ categories: [], defaultPath: "/dl" });
+    });
+    await flush();
+    expect(container.querySelectorAll(".sdl-dp-warn")).toHaveLength(0);
+  });
+
+  it("disables saving until every policy has a usable mapping", async () => {
+    catalogApi.downloaderCategories.mockResolvedValue({
+      categories: [],
+      defaultPath: "/dl",
+    });
+    const container = await mount(QB);
+    await act(async () => {
+      fireEvent.click(button(container, "＋ New policy") as Element);
+    });
+    await act(async () => {
+      fireEvent.click(
+        container.querySelector("#sdl-dp-download-only") as Element
+      );
+    });
+    // Switch back to the still-valid default policy.
+    await act(async () => {
+      fireEvent.click(container.querySelector(".sdl-dp-item") as Element);
+    });
+    expect(button(container, "Save")?.disabled).toBe(true);
+    expect(button(container, "Save")?.title).toBe(
+      'Policy "New policy" has no path mapping yet. Enter one, or turn on Download only.'
+    );
+    expect(container.querySelectorAll(".sdl-dp-warn")).toHaveLength(1);
+
+    await act(async () => {
+      fireEvent.click(
+        [...container.querySelectorAll(".sdl-dp-item")][1] as Element
+      );
+    });
+    await act(async () => {
+      fireEvent.click(
+        container.querySelector("#sdl-dp-download-only") as Element
+      );
+    });
+    expect(button(container, "Save")?.disabled).toBe(false);
+    expect(container.querySelectorAll(".sdl-dp-warn")).toHaveLength(0);
   });
 
   it("tests a changed qBittorrent category before saving again", async () => {

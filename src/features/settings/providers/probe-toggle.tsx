@@ -3,6 +3,7 @@
  *
  * Shared by Whisparr's root rows and the downloader policy mapping so the
  * icon, variant, tooltip and context-menu explanation stay in one place.
+ * The skipped side is the emphasised primary fill.
  */
 import { t } from "@/lib/i18n";
 import { faPhone, faPhoneSlash } from "@/native/stash";
@@ -24,7 +25,7 @@ export function ProbeToggle(props: {
           ? "sdl.settings.providers.probe.on"
           : "sdl.settings.providers.probe.off"
       )}
-      variant={props.probe ? "secondary" : "warning"}
+      variant={props.probe ? "secondary" : "primary"}
       size="sm"
       pressed={props.probe}
       onContextMenu={props.onHelp}

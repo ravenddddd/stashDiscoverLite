@@ -19,7 +19,7 @@ import { React } from "@/ui/react";
 export function IconToggle(props: {
   icon: unknown;
   label: string;
-  /** The fill: primary for an on switch, secondary for off. */
+  /** The fill: primary for the side the switch emphasises, secondary for the quiet side. */
   variant: "primary" | "secondary" | "warning";
   /** The button size, when the row draws compact controls. */
   size?: "sm";
