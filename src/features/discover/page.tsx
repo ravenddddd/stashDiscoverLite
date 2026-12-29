@@ -22,12 +22,7 @@ import {
   syncIfDue,
   viewDataKeys,
 } from "./page-data";
-import {
-  pageRefs,
-  setPageDataset,
-  setPageNavigation,
-  usePageStore,
-} from "@/features/core/state";
+import { pageRefs, setPageDataset, usePageStore } from "@/features/core/state";
 import { useDecisionRepaint } from "@/stores/decision-repaint";
 import { SourcePicker } from "./source-picker";
 import { useLocale } from "@/ui/hooks/use-locale";
@@ -242,10 +237,6 @@ function startFromAddress(pathname: string, search: string): void {
   try {
     const address = parseAddress(pathname, search);
     applyAddress(address);
-    setPageNavigation({
-      view: address.view,
-      ...(address.mode ? { scenesMode: address.mode } : {}),
-    });
     // An entity path without an id shows the overview; leave the location
     // unseen so the follower rewrites it to the page's root (a host router
     // does that on mount, the poll on its next tick).
@@ -269,15 +260,12 @@ function startFromAddress(pathname: string, search: string): void {
  */
 function followAddress(pathname: string, search: string): void {
   const address = parseAddress(pathname, search);
-  const changes = applyAddress(address);
   // `/performer` with no id (or an id that does not decode) opens nothing:
   // the page shows the overview and the address becomes the page's root, so a
-  // reload or a shared link does not land on the empty path again.
-  if (entityPathWithoutId(pathname)) {
-    // The card that painted the previous entity is not this page's.
-    setPageNavigation({ performerGroup: null });
-    replaceAddress(DISCOVER_PATH);
-  }
+  // reload or a shared link does not land on the empty path again. The card
+  // that painted the previous entity is not this page's.
+  const changes = applyAddress(address);
+  if (entityPathWithoutId(pathname)) replaceAddress(DISCOVER_PATH);
   const sameEntity =
     changes.samePerformer && changes.sameStudio && changes.sameTag;
   if (!changes.viewChanged && sameEntity) {
@@ -302,11 +290,6 @@ function followAddress(pathname: string, search: string): void {
     }
     return;
   }
-  setPageNavigation({
-    view: address.view,
-    ...(address.mode ? { scenesMode: address.mode } : {}),
-    ...(changes.resetPerformerGroup ? { performerGroup: null } : {}),
-  });
   ensureViewData(address.view);
 }
 

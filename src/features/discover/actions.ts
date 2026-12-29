@@ -37,13 +37,19 @@ import {
   type SortDir,
   type SortKey,
 } from "@/config/sort";
-import { pageActions } from "@/features/core/context";
+import {
+  type EntityOpenNavigation,
+  pageActions,
+} from "@/features/core/context";
 import type {
   PerformerSortDir,
   PerformerSortKey,
   PerformerSource,
 } from "@/config/performer-list";
 import {
+  type PageNavigationState,
+  type PageQueryState,
+  type PageStatePatch,
   pageRefs,
   resetPageDatasets,
   setPageDataset,
@@ -70,36 +76,40 @@ import {
 } from "./page-data";
 
 /**
- * Drops the toolbars' page layers when the list on screen changes.
+ * The patch that drops the toolbars' page layers when the list changes.
  *
  * Both filters have two layers (page, default): the toolbar writes
  * the page layer into the address, and the page it was pressed on is the only
  * list it speaks for. Changing view — the Discover tabs or an entity page's
- * tabs — is a different list, so the lower layers answer again.
+ * tabs — is a different list, so the lower layers answer again. The caller
+ * folds this patch into its own single store write.
  *
  * This only moves the state. What has to be re-read is the caller's call:
  * `switchView` forces its view's datasets, while an entity tab switch leaves
  * them alone (its works hook follows the filter values itself). Reloading
  * here would blank the entity page for a re-read it does not need.
  */
-function dropPageFilters(): boolean {
-  const { navigation, query } = usePageStore.getState();
-  const fallback = defaultSortFor(navigation.view);
+function filterResetPatch(
+  view: string,
+  sourceEndpoint: string | null,
+  query: PageQueryState
+): PageStatePatch | null {
+  const fallback = defaultSortFor(view);
   const sortCarried = !sameSort(
     { key: query.sortKey, dir: query.sortDir },
     fallback
   );
   if (
-    navigation.sourceEndpoint === null &&
+    sourceEndpoint === null &&
     !sortCarried &&
     !query.search &&
     query.searchBy === DEFAULT_SEARCH_BY &&
     !query.performerSort &&
     query.criteria.length === 0
   ) {
-    return false;
+    return null;
   }
-  setPageSlices({
+  return {
     navigation: { sourceEndpoint: null },
     query: {
       // A criterion belongs to the list it was applied to: leaving the view
@@ -114,8 +124,20 @@ function dropPageFilters(): boolean {
       performerSortDir: "asc",
       performerSeed: null,
     },
-  });
-  return true;
+  };
+}
+
+/** Merge two patches, the second overriding the first. */
+function mergePatches(
+  first: Partial<PageStatePatch> | null,
+  second: Partial<PageStatePatch> | null
+): Partial<PageStatePatch> {
+  if (!first) return second ?? {};
+  if (!second) return first;
+  return {
+    navigation: { ...first.navigation, ...second.navigation },
+    query: { ...first.query, ...second.query },
+  };
 }
 
 /** Drop the current view's datasets so the next read uses the new filter. */
@@ -208,38 +230,39 @@ function switchEntityTab(kind: EntityKind, tab: string): void {
           seed: query.sortSeed,
         }
       : null;
-  setPageNavigation({ [route.tab]: tab } as Partial<typeof navigation>);
-  // Another tab is another list: its pages and filters are not this one's.
-  setPageQuery({ page: 1 });
-  dropPageFilters();
+  const hotNavigation: Partial<PageNavigationState> = {};
+  const hotQuery: Partial<PageQueryState> = {};
   // The hot tab is a ranking: it opens on the ranking's own order and gives
   // the sort the page had before it back when another tab takes over. The
   // field can outlive the tab (a view switch clears it, but a stale one is
   // harmless): the restore only reads it when the hot tab is being left.
   if (kind === "performer" && previousSort) {
     if (tab === "hot") {
-      setPageSlices({
-        navigation: { hotReturnSort: previousSort },
-        query: { sortKey: "hot", sortDir: "desc", sortSeed: 0 },
-      });
+      hotNavigation.hotReturnSort = previousSort;
+      hotQuery.sortKey = "hot";
+      hotQuery.sortDir = "desc";
+      hotQuery.sortSeed = 0;
     } else if (previous === "hot") {
-      const back = usePageStore.getState().navigation.hotReturnSort;
-      setPageSlices({
-        navigation: { hotReturnSort: null },
-        ...(back
-          ? {
-              query: {
-                sortKey: back.key,
-                sortDir: back.dir,
-                sortSeed: back.seed,
-              },
-            }
-          : {}),
-      });
+      const back = navigation.hotReturnSort;
+      hotNavigation.hotReturnSort = null;
+      if (back) {
+        hotQuery.sortKey = back.key;
+        hotQuery.sortDir = back.dir;
+        hotQuery.sortSeed = back.seed;
+      }
     } else {
-      setPageNavigation({ hotReturnSort: null });
+      hotNavigation.hotReturnSort = null;
     }
   }
+  setPageSlices(
+    mergePatches(
+      filterResetPatch(navigation.view, navigation.sourceEndpoint, query),
+      {
+        navigation: { [route.tab]: tab, ...hotNavigation },
+        query: { page: 1, ...hotQuery },
+      }
+    )
+  );
   replaceAddress(pathForView(route.view));
 }
 
@@ -265,18 +288,26 @@ export function switchTagTab(tab: string): void {
  */
 export function entityNotFound(kind: EntityKind): void {
   const route = ENTITY_ROUTES[kind];
-  setPageSlices({
-    navigation: {
-      [route.id]: null,
-      [route.tab]: null,
-      [route.endpoint]: null,
-      view: "overview",
-      hotReturnSort: null,
-      ...(kind === "performer" ? { performerGroup: null } : {}),
-    } as Partial<ReturnType<typeof usePageStore.getState>["navigation"]>,
-    query: { page: 1 },
-  });
-  dropPageFilters();
+  const current = usePageStore.getState();
+  const navigationPatch = {
+    [route.id]: null,
+    [route.tab]: null,
+    [route.endpoint]: null,
+    view: "overview",
+    hotReturnSort: null,
+    ...(kind === "performer" ? { performerGroup: null } : {}),
+  } as Partial<PageNavigationState>;
+  const queryPatch: Partial<PageQueryState> = { page: 1 };
+  setPageSlices(
+    mergePatches(
+      { navigation: navigationPatch, query: queryPatch },
+      filterResetPatch(
+        "overview",
+        current.navigation.sourceEndpoint,
+        current.query
+      )
+    )
+  );
   replaceAddress(DISCOVER_PATH);
   ensureViewData("overview");
   pageActions().toast(
@@ -287,7 +318,10 @@ export function entityNotFound(kind: EntityKind): void {
   );
 }
 
-export function switchView(view: string): void {
+export function switchView(
+  view: string,
+  extraNavigation: EntityOpenNavigation = {}
+): void {
   const current = usePageStore.getState();
   // The scenes tab opens the mode it last showed; its three modes are the
   // views the rest of the page (data, pager, address) already knows.
@@ -308,35 +342,44 @@ export function switchView(view: string): void {
       setPageDataset("search", { data: undefined });
     }
   }
-  setPageSlices({
-    navigation: {
-      view,
-      scenesMode,
-      ...(changed ? { hotReturnSort: null } : {}),
-    },
-    query: {
-      page: 1,
-      ...(fallback
-        ? {
-            // The sort and the search belong to the list they were chosen on:
-            // another view opens in its own order, with its own (empty)
-            // query. The performers view's sort is a list of its own.
-            sortKey: fallback.key,
-            sortDir: fallback.dir,
-            sortSeed: 0,
-            search: "",
-            searchBy: DEFAULT_SEARCH_BY,
-            performerSort: "",
-            performerSortDir: "asc",
-          }
-        : {}),
-    },
-  });
+  const navigationPatch: Partial<PageNavigationState> = {
+    ...extraNavigation,
+    view,
+    scenesMode,
+    ...(changed ? { hotReturnSort: null } : {}),
+  };
+  const queryPatch: Partial<PageQueryState> = {
+    page: 1,
+    ...(fallback
+      ? {
+          // The sort and the search belong to the list they were chosen on:
+          // another view opens in its own order, with its own (empty)
+          // query. The performers view's sort is a list of its own.
+          sortKey: fallback.key,
+          sortDir: fallback.dir,
+          sortSeed: 0,
+          search: "",
+          searchBy: DEFAULT_SEARCH_BY,
+          performerSort: "",
+          performerSortDir: "asc",
+        }
+      : {}),
+  };
+  const base = { navigation: navigationPatch, query: queryPatch };
   // The toolbars' filters belong to the list they were pressed in. Carrying
   // one to another view would make the default look hidden, so a view change
-  // starts from the lower layer. A view
-  // re-selected in place keeps what it has.
-  if (changed) dropPageFilters();
+  // starts from the lower layer. A view re-selected in place keeps what it has.
+  setPageSlices(
+    changed
+      ? mergePatches(
+          base,
+          filterResetPatch(view, current.navigation.sourceEndpoint, {
+            ...current.query,
+            ...queryPatch,
+          })
+        )
+      : base
+  );
   // The view's datasets enter under the shared rule: rows stay and refresh
   // behind them when the question is unchanged, and read in front when a
   // carried filter or the reset page made it a different list.

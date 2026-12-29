@@ -89,6 +89,11 @@ function performerGroup() {
   };
 }
 
+/** The view switch an open action asked for. */
+function switchCall(): [string, Record<string, unknown>] {
+  return switchView.mock.calls[0] as [string, Record<string, unknown>];
+}
+
 const latest = {
   source: { endpoint: "https://javstash.org/graphql", apiKey: "k" },
 };
@@ -469,23 +474,32 @@ describe("openPerformer", () => {
         },
       ],
     });
-    expect(pageSnapshot().performerGroup).toMatchObject({
-      performer: { stashId: "p1", name: "A" },
-      items: [{ scene: { id: "s1" } }],
+    const [view, navigation] = switchCall();
+    expect(view).toBe("performerFilter");
+    expect(navigation).toMatchObject({
+      performerGroup: {
+        performer: { stashId: "p1", name: "A" },
+        items: [{ scene: { id: "s1" } }],
+      },
+      performerTab: null,
+      performerEndpoint: null,
     });
-    expect(switchView).toHaveBeenCalledWith("performerFilter");
   });
 
   it("opens on the full list: a co-star card says nothing about new releases", () => {
     openPerformer({ stashId: "p1", name: "A" });
-    expect(pageSnapshot().performerTab).toBeNull();
+    const [, navigation] = switchCall();
+    expect(navigation.performerTab).toBeNull();
   });
 });
 
 describe("the performer page's tabs", () => {
   it("lands on the recent tab for a card that counted new releases", () => {
     openPerformerFilter(performerGroup());
-    expect(pageSnapshot().performerTab).toBe("recent");
+    const [view, navigation] = switchCall();
+    expect(view).toBe("performerFilter");
+    expect(navigation.performerTab).toBe("recent");
+    expect(navigation.performerEndpoint).toBeUndefined();
   });
 
   it("draws the co-starred tab from the store's shared missing scenes", async () => {

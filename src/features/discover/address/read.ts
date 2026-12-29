@@ -34,6 +34,7 @@ import { criteriaFromSearch } from "@/features/filter/host";
 import { pageFromSearch } from "@/lib/url";
 import {
   endpointFromSearch,
+  entityPathWithoutId,
   MODE_VIEWS,
   enabledMode,
   PAGE_VIEWS,
@@ -66,6 +67,8 @@ export interface Address {
   view: string;
   /** The scenes tab's mode, when the path is `/scenes`; null otherwise. */
   mode: string | null;
+  /** The path named an entity page without an id, so it opens nothing. */
+  emptyEntity: boolean;
   page: number;
   /** The `endpoint` query parameter: the list's source or the entity's. */
   source: string | null;
@@ -109,6 +112,7 @@ export function parseAddress(pathname: string, search: string): Address {
     mode: (MODE_VIEWS as readonly string[]).includes(view)
       ? enabledMode(view)
       : null,
+    emptyEntity: entityPathWithoutId(pathname),
     page: PAGE_VIEWS.has(view) ? (pageFromSearch(search) ?? 1) : 1,
     source: endpoint,
     sort: {

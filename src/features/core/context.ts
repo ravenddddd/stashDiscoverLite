@@ -7,6 +7,7 @@
  * registry. The page installs it after the functions exist.
  */
 import type { SceneStateFilter } from "@/config/scene-state";
+import type { PageNavigationState } from "@/features/core/state";
 import type { SortDir, SortKey } from "@/config/sort";
 import type {
   PerformerSortDir,
@@ -18,9 +19,17 @@ import type { EntityTab } from "@/config/entity-tabs";
 import type { PerformerGender } from "@/config/performer-filter";
 import type { SearchBy } from "@/config/search";
 
+/** The entity fields a view switch may carry for the page it opens. */
+export type EntityOpenNavigation = Partial<
+  Pick<
+    PageNavigationState,
+    "performerGroup" | "performerTab" | "performerEndpoint"
+  >
+>;
+
 export interface PageActions {
   /** Switch the visible view, resetting the page number. */
-  switchView(view: string): void;
+  switchView(view: string, navigation?: EntityOpenNavigation): void;
   /**
    * The view's own address, for a real `href` that opens in a new tab. A
    * `search` names a list the view opens at (the actors module's local

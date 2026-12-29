@@ -7,7 +7,12 @@
  * used to drift because each compared the old state by hand.
  */
 import { sameSort } from "@/config/sort";
-import { usePageStore, setPageSlices } from "@/features/core/state";
+import {
+  type PageNavigationState,
+  type PageQueryState,
+  usePageStore,
+  setPageSlices,
+} from "@/features/core/state";
 import type { Address } from "./read";
 
 export interface AddressChanges {
@@ -36,8 +41,10 @@ export function applyAddress(address: Address): AddressChanges {
     // `page`, `per`, `status`, `source`, `downloader`) into the same address.
     // They are not this page's list state, so only the view switch applies;
     // otherwise a downloads search would follow the reader to the scene list.
+    const viewChanged = address.view !== navigation.view;
+    if (viewChanged) setPageSlices({ navigation: { view: address.view } });
     return {
-      viewChanged: address.view !== navigation.view,
+      viewChanged,
       pageChanged: false,
       sourceChanged: false,
       sortChanged: false,
@@ -105,7 +112,12 @@ export function applyAddress(address: Address): AddressChanges {
     searchChanged && address.view === "search" && address.query
       ? query.searchRun + 1
       : query.searchRun;
-  const navigationPatch: Partial<typeof navigation> = {
+  const navigationPatch: Partial<PageNavigationState> = {
+    view: address.view,
+    ...(address.mode ? { scenesMode: address.mode } : {}),
+    ...(resetPerformerGroup || address.emptyEntity
+      ? { performerGroup: null }
+      : {}),
     sourceEndpoint: address.source,
     performerId: address.performer.id,
     performerTab: address.performer.tab,
@@ -117,7 +129,7 @@ export function applyAddress(address: Address): AddressChanges {
     tagTab: address.tag.tab,
     tagEndpoint: address.tag.endpoint,
   };
-  const queryPatch: Partial<typeof query> = {
+  const queryPatch: Partial<PageQueryState> = {
     sortKey: address.sort.key,
     sortDir: address.sort.dir,
     sortSeed: address.sort.seed,

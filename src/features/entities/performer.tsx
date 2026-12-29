@@ -13,7 +13,10 @@ import { noBoxText } from "@/lib/failure-text";
 import { React } from "@/ui/react";
 import { SourceCloud } from "@/ui/source/source-cloud";
 import { boxNameForEndpoint } from "@/lib/box-name";
-import { pageActions } from "@/features/core/context";
+import {
+  type EntityOpenNavigation,
+  pageActions,
+} from "@/features/core/context";
 import { setPageNavigation, usePageStore } from "@/features/core/state";
 import { loadLinkedPerformers } from "@/features/core/data/source";
 import type { SceneItemLike } from "./scenes";
@@ -73,13 +76,10 @@ export function openPerformer(
   payload: PerformerTarget,
   tab?: EntityTab | null
 ): void {
-  // A card from another source still opens its own source's page.
-  setPageNavigation({
-    performerEndpoint: payload.endpoint ? String(payload.endpoint) : null,
-  });
   // The card names the tab it counted: a co-star card opens the co-starred
   // tab, a cached one the store, a trending one the ranking. Without a tab
-  // the page opens on the whole list.
+  // the page opens on the whole list. A card from another source still opens
+  // its own source's page.
   openPerformerFilterGroup(
     {
       performer: {
@@ -95,7 +95,8 @@ export function openPerformer(
       items: payload.items || [],
       newest: "",
     },
-    tab ?? null
+    tab ?? null,
+    payload.endpoint ? String(payload.endpoint) : null
   );
 }
 
@@ -117,16 +118,24 @@ export function openPerformerFilter(
   );
 }
 
-function openPerformerFilterGroup(group: unknown, tab: string | null): void {
+function openPerformerFilterGroup(
+  group: unknown,
+  tab: string | null,
+  endpoint?: string | null
+): void {
   // A card from the overview's store rows names its source; a card that does
   // not still has the page's own endpoint (or the address's).
-  const endpoint = (group as PerformerGroup | null)?.endpoint;
-  setPageNavigation({
+  const navigation: EntityOpenNavigation = {
     performerGroup: group,
     performerTab: tab,
-    ...(endpoint ? { performerEndpoint: String(endpoint) } : {}),
-  });
-  pageActions().switchView("performerFilter");
+  };
+  if (endpoint !== undefined) {
+    navigation.performerEndpoint = endpoint || null;
+  } else {
+    const groupEndpoint = (group as PerformerGroup | null)?.endpoint;
+    if (groupEndpoint) navigation.performerEndpoint = groupEndpoint;
+  }
+  pageActions().switchView("performerFilter", navigation);
 }
 
 /**

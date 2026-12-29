@@ -160,11 +160,14 @@ export function setPageQuery(patch: Partial<PageQueryState>): void {
   setPageSlices({ query: patch });
 }
 
+/** One store update's worth of page slices, for actions that batch fields. */
+export interface PageStatePatch {
+  navigation: Partial<PageNavigationState>;
+  query: Partial<PageQueryState>;
+}
+
 /** Apply navigation and query patches in one store update. */
-export function setPageSlices(patch: {
-  navigation?: Partial<PageNavigationState>;
-  query?: Partial<PageQueryState>;
-}): void {
+export function setPageSlices(patch: Partial<PageStatePatch>): void {
   usePageStore.setState((state) => ({
     ...(patch.navigation
       ? { navigation: { ...state.navigation, ...patch.navigation } }

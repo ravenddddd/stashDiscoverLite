@@ -9,6 +9,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import { applyAddress, parseAddress } from "@/features/discover/address";
+import { usePageStore } from "@/features/core/state";
 import { syncViewFromLocation } from "@/features/discover/page";
 import { viewDataKeys } from "@/features/discover/page-data";
 import {
@@ -273,6 +274,24 @@ describe("applyAddress", () => {
     expect(changes.searchByChanged).toBe(true);
     expect(pageSnapshot().searchBy).toBe("title");
     expect(pageSnapshot().searchRun).toBe(0);
+  });
+
+  it("writes the address in one store update", () => {
+    setPageNavigation({ view: "overview" });
+    setPageQuery({ criteria: ["one"] });
+    let updates = 0;
+    const stop = usePageStore.subscribe(() => {
+      updates += 1;
+    });
+    const changes = applyAddress(
+      parseAddress("/plugins/stashDiscoverLite/studio/studio-address", "")
+    );
+    stop();
+
+    expect(changes.viewChanged).toBe(true);
+    expect(updates).toBe(1);
+    expect(pageSnapshot().view).toBe("studioFilter");
+    expect(pageSnapshot().studioId).toBe("studio-address");
   });
 });
 

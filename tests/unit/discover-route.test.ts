@@ -30,6 +30,7 @@ import {
 import { isDiscoverPath } from "@/features/discover/address";
 import { filterFromPage } from "@/features/filter/host";
 import { setPageActions } from "@/features/core/context";
+import { usePageStore } from "@/features/core/state";
 import {
   pageSnapshot,
   seedPageDatasets,
@@ -814,5 +815,38 @@ describe("clearing every criterion", () => {
     expect(pageSnapshot().criteria).toEqual([""]);
     expect(pathForView("performers")).toContain("c=");
     setPageQuery({ criteria: [] });
+  });
+});
+
+describe("a view opened with its navigation", () => {
+  it("applies the extra navigation in the same switch", () => {
+    setPageNavigation({ view: "overview" });
+    switchView("performerFilter", {
+      performerGroup: { performer: { stashId: "p1" }, items: [] },
+      performerTab: "recent",
+    });
+    expect(pageSnapshot().view).toBe("performerFilter");
+    expect(pageSnapshot().performerGroup).toMatchObject({
+      performer: { stashId: "p1" },
+    });
+    expect(pageSnapshot().performerTab).toBe("recent");
+  });
+
+  it("switches an entity tab in one store update", () => {
+    setPageNavigation({
+      view: "performerFilter",
+      performerGroup: { performer: { stashId: "p1" }, items: [] },
+      performerTab: "scenes",
+    });
+    setPageQuery({ criteria: ["one"] });
+    let updates = 0;
+    const stop = usePageStore.subscribe(() => {
+      updates += 1;
+    });
+    switchPerfTab("recent");
+    stop();
+    expect(updates).toBe(1);
+    expect(pageSnapshot().performerTab).toBe("recent");
+    expect(pageSnapshot().criteria).toEqual([]);
   });
 });
