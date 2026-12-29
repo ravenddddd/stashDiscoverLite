@@ -192,7 +192,6 @@ function installActions(): void {
     callGQL: vi.fn(),
   });
   setDiscoverBridge({
-    boxes: () => [],
     reload: vi.fn(),
     toast,
   });

@@ -7,7 +7,6 @@ import {
 export {
   resetPageDatasets,
   resetPageStore,
-  setPageBoxes,
   setPageDataset,
   setPageNavigation,
   setPageQuery,
@@ -16,7 +15,7 @@ export {
 
 /** A read-only flattened snapshot of the page store for test assertions. */
 export function pageSnapshot() {
-  const { navigation, query, datasets, sources } = usePageStore.getState();
+  const { navigation, query, datasets } = usePageStore.getState();
   const d: Record<string, unknown> = {};
   const err: Record<string, unknown> = {};
   const loading: Record<string, boolean> = {};
@@ -30,7 +29,6 @@ export function pageSnapshot() {
   return {
     ...navigation,
     ...query,
-    boxes: sources.boxes,
     d,
     err,
     loading,

@@ -59,8 +59,6 @@ beforeEach(() => {
   installReactDom();
   setLocale("");
   setDiscoverBridge({
-    boxes: () => [],
-    setBoxes: () => undefined,
     reload: () => undefined,
     toast,
   });

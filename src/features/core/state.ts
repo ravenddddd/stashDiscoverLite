@@ -93,24 +93,17 @@ export interface DatasetEntry {
   refreshing: boolean;
 }
 
-export interface PageSourcesState {
-  /** The configured stash-boxes, for the source select. */
-  boxes: unknown[];
-}
-
 /**
  * The Discover page's state, in immutable slices.
  *
  * `navigation` and `query` hold the page layers and the address; `datasets`
- * holds every fetched window by key; `sources` holds the configured boxes.
- * Writes replace the slice or the one dataset entry, so zustand subscribers
- * see exactly what changed.
+ * holds every fetched window by key. Writes replace the slice or the one
+ * dataset entry, so zustand subscribers see exactly what changed.
  */
 export interface PageStoreState {
   navigation: PageNavigationState;
   query: PageQueryState;
   datasets: Record<string, DatasetEntry>;
-  sources: PageSourcesState;
 }
 
 /** The fresh state a new page store starts from. */
@@ -148,7 +141,6 @@ export function initialPageState(): PageStoreState {
       pageSize: DEFAULT_PAGE_SIZE,
     },
     datasets: {},
-    sources: { boxes: [] },
   };
 }
 
@@ -207,12 +199,6 @@ export function setPageDataset(
 /** Drop every cached dataset window before a filter or view re-read. */
 export function resetPageDatasets(): void {
   usePageStore.setState({ datasets: {} });
-}
-
-export function setPageBoxes(boxes: unknown[]): void {
-  usePageStore.setState((state) => ({
-    sources: { ...state.sources, boxes },
-  }));
 }
 
 /** The DOM anchors the page shell registers; not reactive state. */

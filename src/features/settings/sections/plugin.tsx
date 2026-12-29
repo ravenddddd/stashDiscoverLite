@@ -57,11 +57,10 @@ import {
   getSourceRows,
   refreshSource,
   type SourceRow,
+  useStashBoxes,
 } from "@/data/source-rows";
-import { setBoxNames } from "@/lib/box-name";
 import { discoverBridge } from "@/stores/discover-bridge";
 import { toastSaveFailed } from "../save-failure";
-import type { StashBox } from "@/data/source-rows";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { Select } from "./controls";
 import { useSettingsForm } from "./form";
@@ -92,14 +91,12 @@ export function PluginSettingsSection(): unknown {
   const [sourceRows, setSourceRows] = React.useState<SourceRow[] | null>(null);
   const [refreshing, setRefreshing] = React.useState<Set<string>>(new Set());
   const [refreshingAll, setRefreshingAll] = React.useState(false);
+  // The fallback when the cached read failed but a toolbar probe already
+  // published the boxes.
+  const stashBoxes = useStashBoxes((state) => state.boxes);
 
   const applyRows = React.useCallback((rows: SourceRow[]): void => {
     setSourceRows(rows);
-    const usable = rows
-      .filter((row) => row.status === "ok")
-      .map((row) => ({ endpoint: row.endpoint, name: row.name }));
-    setBoxNames(usable);
-    discoverBridge().setBoxes?.(usable as StashBox[]);
   }, []);
 
   React.useEffect(() => {
@@ -268,9 +265,7 @@ export function PluginSettingsSection(): unknown {
         {boxesReady ? (
           <>
             <SourceOrderList
-              boxes={
-                sourceRows ?? ((discoverBridge().boxes?.() ?? []) as StashBox[])
-              }
+              boxes={sourceRows ?? stashBoxes ?? []}
               value={settings.sources}
               counts={sourceCounts}
               ignored={ignoredCounts}

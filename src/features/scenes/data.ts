@@ -25,7 +25,6 @@ import {
   catalogSceneItem,
 } from "@/features/core/data/catalog";
 import { boxesOf, shapeBoxItem } from "@/features/core/data/box";
-import type { StashBox } from "@/data/source-rows";
 import {
   requireDeps,
   resolveBase,
@@ -108,7 +107,6 @@ function storeWindow(count: number): CatalogWindow {
 /** The shapes the film entry points answer with. */
 export interface DiscoverResult {
   source: Source;
-  boxes: StashBox[];
   since: string | null;
   includeUpcoming: boolean;
   /** The page's cards. */
@@ -198,7 +196,6 @@ function buildResult(
   );
   return {
     source: base.source,
-    boxes: base.boxes,
     since: base.since,
     includeUpcoming: base.includeUpcoming,
     items: items,

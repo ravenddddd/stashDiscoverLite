@@ -162,6 +162,21 @@ describe("getStashBoxes", () => {
     expect(useStashBoxes.getState().boxes).toEqual([STASHDB_BOX, JAVSTASH_BOX]);
   });
 
+  it("publishes boxes from a cached read and skips an unchanged list", async () => {
+    mockRunPluginOp.mockResolvedValue({
+      boxes: [row(STASHDB, "StashDB")],
+    });
+    await getSourceRows();
+    expect(useStashBoxes.getState().boxes).toEqual([STASHDB_BOX]);
+    let notified = 0;
+    const stop = useStashBoxes.subscribe(() => {
+      notified += 1;
+    });
+    await getSourceRows({ probe: true, force: true });
+    expect(notified).toBe(0);
+    stop();
+  });
+
   it("clears the boxes when its cache is reset", async () => {
     mockRunPluginOp.mockResolvedValue({
       boxes: [row(STASHDB, "StashDB")],

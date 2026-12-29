@@ -34,7 +34,6 @@ import {
 import {
   MAX_STREAM_PAGE_SIZE,
   pageSize,
-  setPageBoxes,
   setPageDataset,
   setPageQuery,
   toNum,
@@ -51,7 +50,6 @@ import { sceneModeEnabled } from "@/features/scenes/modes";
 import { refreshSyncClock } from "@/features/scenes/sync-clock";
 
 interface DatasetResult {
-  boxes?: unknown[];
   [key: string]: unknown;
 }
 
@@ -325,9 +323,6 @@ function applyPage(key: string, page: FeedPage, meta: PagedApply): void {
     refreshing: meta.quick && !meta.storedTurn,
     error: undefined,
   });
-  if (key === "subscribed") {
-    setPageBoxes(result.boxes || []);
-  }
 }
 
 /** The view already has rows and the same question: refresh behind them. */

@@ -13,7 +13,7 @@ import { setBoxNames } from "@/lib/box-name";
  * plugin's own connection, and its capability probe says whether an endpoint
  * speaks stash-box. The page only needs names, endpoints and that verdict.
  *
- * Probes publish the supported boxes as a shared snapshot, so remounting
+ * Source reads publish the supported boxes as a shared snapshot, so remounting
  * toolbars paint from the last answer instead of re-reading the host.
  */
 export interface StashBox {
@@ -30,7 +30,7 @@ interface StashBoxesStore {
  * The last supported boxes this page read, or null before the first answer.
  *
  * A store rather than component state: remounting toolbars read it
- * synchronously, and a probed read publishes to every mounted consumer.
+ * synchronously, and a source read publishes to every mounted consumer.
  */
 export const useStashBoxes = create<StashBoxesStore>((set) => ({
   boxes: null,
@@ -44,6 +44,18 @@ function publishStashBoxes(sourceRows: readonly SourceRow[]): void {
   const boxes = sourceRows
     .filter((row) => Boolean(row.endpoint) && row.status === "ok")
     .map((row) => ({ endpoint: row.endpoint, name: row.name }));
+  const current = useStashBoxes.getState().boxes;
+  if (
+    current &&
+    current.length === boxes.length &&
+    current.every(
+      (box, index) =>
+        box.endpoint === boxes[index]?.endpoint &&
+        box.name === boxes[index]?.name
+    )
+  ) {
+    return;
+  }
   // The plugin shows the name the reader gave each box, not a brand table.
   setBoxNames(boxes);
   useStashBoxes.getState().publish(boxes);
@@ -76,12 +88,10 @@ export function getSourceRows(
     force: options.probeForce === true,
     endpoint,
   });
-  const request = probe
-    ? lookup.then((sourceRows) => {
-        publishStashBoxes(sourceRows);
-        return sourceRows;
-      })
-    : lookup;
+  const request = lookup.then((sourceRows) => {
+    publishStashBoxes(sourceRows);
+    return sourceRows;
+  });
   rows = request;
   request.catch(() => {
     if (rows === request) rows = null;

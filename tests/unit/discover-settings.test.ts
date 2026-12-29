@@ -26,12 +26,7 @@ import { setPageActions } from "@/features/core/context";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
 
 import { SettingsView } from "@/features/settings/page";
-import {
-  pageSnapshot,
-  seedPageDatasets,
-  seedPageErrors,
-  setPageBoxes,
-} from "./helpers/page-store";
+import { seedPageDatasets, seedPageErrors } from "./helpers/page-store";
 
 const runPluginOp = vi.hoisted(() => vi.fn());
 
@@ -83,7 +78,6 @@ beforeEach(() => {
   });
   seedPageDatasets({});
   seedPageErrors({});
-  setPageBoxes([]);
   installReactDom();
   setPageActions({
     switchView: vi.fn(),
@@ -94,10 +88,6 @@ beforeEach(() => {
     callGQL: vi.fn(),
   });
   setDiscoverBridge({
-    boxes: () => pageSnapshot().boxes as unknown[],
-    setBoxes: (boxes) => {
-      setPageBoxes(boxes);
-    },
     reload: vi.fn(),
     toast: vi.fn(),
   });
