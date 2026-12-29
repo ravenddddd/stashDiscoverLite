@@ -195,10 +195,9 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
     # SQLite drives this aggregation from `scene_performers_by_performer` —
     # one row per (scene, performer), 89k on the live catalog — and probes
     # `scenes` again for each link row. `CROSS JOIN` pins the scene as the
-    # outer loop, which is the same plan the cached performer list uses: one
-    # pass over the endpoint's scenes (about 0.2 s) instead of one per link
-    # row (4–6 s). A CROSS JOIN takes no ON clause, so the condition moves to
-    # the WHERE list below.
+    # outer loop: one pass over the endpoint's scenes (about 0.2 s) instead of
+    # one per link row (4–6 s). A CROSS JOIN takes no ON clause, so the
+    # condition moves to the WHERE list below.
     from_sql = (
         "scenes s"
         + (" CROSS JOIN " + link if link else "")

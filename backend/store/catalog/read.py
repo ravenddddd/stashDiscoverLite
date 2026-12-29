@@ -476,12 +476,19 @@ def cached_performers(conn, payload, plugin_dir=None):
     if not endpoint:
         raise ValueError("catalog.cached_performers needs an endpoint")
     payload = dict(payload, endpoint=endpoint)
-    clauses, params = filters._where(payload)
+    scene_clauses, scene_params = filters.scene_filter(payload)
+    search_clauses = []
+    search_params = []
     for term in search.terms(payload.get("q")):
-        like = "%" + term + "%"
-        clauses.append("(bp.name LIKE ? OR bp.aliases_json LIKE ?)")
-        params.extend([like, like])
-    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+        clause, values = search.performer_clause(term)
+        search_clauses.append(clause)
+        search_params.extend(values)
+    scene_where = " WHERE " + " AND ".join(scene_clauses)
+    search_where = (
+        (" WHERE " + " AND ".join(search_clauses))
+        if search_clauses
+        else ""
+    )
     limit = payload.get("limit", 2000)
     if not isinstance(limit, int):
         limit = 2000
@@ -491,30 +498,42 @@ def cached_performers(conn, payload, plugin_dir=None):
         limit = None
     else:
         limit = min(limit, 5000)
-    # The scene_performers PK and the unique bp/image_files rows make each
-    # joined link one row, so COUNT(*) is the scene count and grouping by the
-    # performer id keeps every selected column deterministic; SQLite can use
-    # the covering link index without temp GROUP BY/count(DISTINCT) trees.
+    # The scene-level checks (ignored entities, the release window, the
+    # decision state) belong to the scene, so a materialized CTE evaluates
+    # them once per scene instead of once per performer link. The links are
+    # then counted per performer, and the profile and cached image are joined
+    # once per performer row. The scene_performers PK and the unique
+    # bp/image_files rows make each link one row, so COUNT(*) is the scene
+    # count.
     sql = (
-        "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
+        "WITH filtered AS MATERIALIZED ("
+        " SELECT s.box_scene_id, s.release_date"
+        " FROM scenes s"
+        + scene_where
+        + "),"
+        " counts AS ("
+        " SELECT sp.box_performer_id AS performer_id,"
+        " COUNT(*) AS scene_count,"
+        " MAX(s.release_date) AS newest"
+        " FROM filtered s"
+        " JOIN scene_performers sp"
+        "   ON sp.endpoint = ?"
+        "  AND sp.box_scene_id = s.box_scene_id"
+        " GROUP BY sp.box_performer_id)"
+        " SELECT c.performer_id, COALESCE(bp.name, ''),"
         " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
         " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
-        " COALESCE(f.rel_path, ''),"
-        " COUNT(*) AS scene_count,"
-        " MAX(s.release_date),"
+        " COALESCE(f.rel_path, ''), c.scene_count, c.newest,"
         " COALESCE(bp.aliases_json, '[]')"
-        " FROM scenes s"
-        " JOIN scene_performers sp"
-        "   ON sp.endpoint = s.endpoint"
-        "  AND sp.box_scene_id = s.box_scene_id"
+        " FROM counts c"
         " LEFT JOIN box_performers bp"
-        "   ON bp.endpoint = sp.endpoint"
-        "  AND bp.box_performer_id = sp.box_performer_id"
+        "   ON bp.endpoint = ?"
+        "  AND bp.box_performer_id = c.performer_id"
         " LEFT JOIN image_files f ON f.source_url = bp.image"
-        + where
-        + " GROUP BY sp.box_performer_id"
-        " ORDER BY scene_count DESC, bp.name COLLATE NOCASE ASC"
+        + search_where
+        + " ORDER BY c.scene_count DESC, bp.name COLLATE NOCASE ASC"
     )
+    params = scene_params + [endpoint, endpoint] + search_params
     if limit is None:
         rows = conn.execute(sql, params).fetchall()
     else:

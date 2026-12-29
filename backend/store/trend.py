@@ -318,9 +318,9 @@ def performers(conn, endpoint, limit, genders=(), q=None, missing_only=False,
     scene_clause, params = _filter_clause(missing_only, None, criteria)
     performer_clause = ""
     for term in search.terms(q):
-        like = "%" + term + "%"
-        performer_clause += " AND (bp.name LIKE ? OR bp.aliases_json LIKE ?)"
-        params.extend([like, like])
+        clause, values = search.performer_clause(term)
+        performer_clause += " AND " + clause
+        params.extend(values)
     rows = conn.execute(
         "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
         " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"

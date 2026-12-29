@@ -16,6 +16,12 @@ def terms(q):
     return [term for term in str(q or "").split() if term]
 
 
+def performer_clause(term):
+    """The performer name/alias match for one term, against alias `bp`."""
+    like = "%" + term + "%"
+    return "(bp.name LIKE ? OR bp.aliases_json LIKE ?)", [like, like]
+
+
 def clause(term):
     """The field match for one term, against the `scenes` alias `s`.
 

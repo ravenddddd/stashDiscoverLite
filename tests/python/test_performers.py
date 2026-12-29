@@ -790,6 +790,11 @@ class PerformerListTest(unittest.TestCase):
         rows = self.run_op({"mode": "cached"}, FakeStash())["performers"]
         by_id = {row["id"]: row for row in rows}
         self.assertEqual(by_id["p1"]["aliases"], ["Ali"])
+        # The free-text search reads the same aliases the criterion does.
+        searched = self.run_op(
+            {"mode": "cached", "q": "ali"}, FakeStash()
+        )["performers"]
+        self.assertEqual([row["id"] for row in searched], ["p1"])
 
         # The criterion reads the same field the row now carries.
         result = self.run_op(
