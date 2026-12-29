@@ -7,16 +7,15 @@
  * was automatic or manual is only the `run(manual)` flag.
  */
 import { pluginErrorMessage, serverText } from "@/api/plugin-op";
-import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
 import { autoCheckKey, setAutoArmed } from "./auto-check";
+import {
+  checkBadge,
+  type CheckBadgeState,
+  type ManualCheckBadge,
+} from "./check-badge";
 import { toastCheckFailure } from "./check-toast";
 import type { ConnectionResult } from "./connection-status";
-
-export interface ManualCheckBadge {
-  variant: "info" | "secondary" | "warning" | "success" | "danger";
-  text: string;
-}
 
 export function useManualCheck<T extends ConnectionResult, A = void>(options: {
   /** The provider id the automatic check is stored under; omit to skip. */
@@ -90,30 +89,12 @@ export function useManualCheck<T extends ConnectionResult, A = void>(options: {
           .filter(Boolean)
           .join(" · ")
       : "";
-  const badge = checking
-    ? {
-        variant: "info" as const,
-        text: t("sdl.settings.general.checking"),
-      }
-    : !answer
-      ? {
-          variant: "secondary" as const,
-          text: t("sdl.settings.providers.general.statusUntested"),
-        }
-      : !tested
-        ? {
-            variant: "warning" as const,
-            text: t("sdl.settings.providers.general.statusUntested"),
-          }
-        : answer.result.state === "ok"
-          ? {
-              variant: "success" as const,
-              text: t("sdl.settings.providers.general.check.ok"),
-            }
-          : {
-              variant: "danger" as const,
-              text: t("sdl.settings.providers.general.check.fail"),
-            };
+  let state: CheckBadgeState;
+  if (checking) state = "checking";
+  else if (!answer) state = "untested";
+  else if (!tested) state = "stale";
+  else state = answer.result.state === "ok" ? "ok" : "fail";
+  const badge = checkBadge(state);
 
   return {
     answer: answer?.result ?? null,

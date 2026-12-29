@@ -20,6 +20,7 @@ import { Tip } from "@/ui/tip";
 import { Setting } from "../fields/setting-section";
 import { WhisparrDialog } from "../providers/whisparr-dialog";
 import { toastWhisparrFailure } from "../providers/whisparr-toast";
+import { checkBadge, type CheckBadgeState } from "../sources/check-badge";
 import { Switch } from "./controls";
 import { useSettingsForm } from "./form";
 
@@ -82,29 +83,14 @@ export function WhisparrSettings(): unknown {
     return () => clearTimeout(timer);
   }, [loaded, url, apiKey, profileId, rootsKey, run]);
 
-  const badge = testing
-    ? {
-        variant: "info",
-        text: t("sdl.settings.general.checking"),
-        tip: "",
-      }
-    : !check
-      ? {
-          variant: "secondary",
-          text: t("sdl.settings.providers.general.statusUntested"),
-          tip: "",
-        }
-      : check.state === "ok"
-        ? {
-            variant: "success",
-            text: t("sdl.settings.providers.general.check.ok"),
-            tip: whisparrCheckTip(check, false),
-          }
-        : {
-            variant: "danger",
-            text: t("sdl.settings.providers.general.check.fail"),
-            tip: whisparrCheckTip(check, false),
-          };
+  let badgeState: CheckBadgeState;
+  if (testing) badgeState = "checking";
+  else if (!check) badgeState = "untested";
+  else badgeState = check.state === "ok" ? "ok" : "fail";
+  const badge = {
+    ...checkBadge(badgeState),
+    tip: check && !testing ? whisparrCheckTip(check, false) : "",
+  };
 
   const status = on
     ? badge
