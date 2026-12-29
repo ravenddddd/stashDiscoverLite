@@ -506,6 +506,51 @@ class CriteriaTest(unittest.TestCase):
             [(entry["id"], entry["count"]) for entry in result], [("t1", 1)]
         )
 
+    def test_the_grouped_tag_picker_respects_the_scene_filters(self):
+        self.upsert(
+            row(
+                "a1",
+                title="First",
+                tags=[
+                    {"id": "t1", "name": "Tag One"},
+                    {"id": "t2", "name": "Tag Two"},
+                ],
+            ),
+            row("a2", title="Second", tags=[{"id": "t1", "name": "Tag One"}]),
+        )
+        stash = FakeLibrary(
+            [
+                {
+                    "id": "1",
+                    "name": "Local One",
+                    "stash_ids": [{"endpoint": ENDPOINT, "stash_id": "t1"}],
+                },
+                {
+                    "id": "2",
+                    "name": "Local Two",
+                    "stash_ids": [{"endpoint": ENDPOINT, "stash_id": "t2"}],
+                },
+            ]
+        )
+        result = self.run_op(
+            "catalog.entities",
+            {
+                "endpoint": ENDPOINT,
+                "kind": "tags",
+                "criteria": {
+                    "title": {"modifier": "EQUALS", "value": "Second"}
+                },
+            },
+            stash=stash,
+        )
+        self.assertEqual(
+            [
+                (entry["id"], entry["name"], entry["count"])
+                for entry in result
+            ],
+            [("t1", "Tag One", 1)],
+        )
+
     def test_the_picker_labels_a_linked_tag_with_the_library_name(self):
         # The cards and the modal show the local tag; the picker has to
         # offer the same name, and a cloud-only tag keeps the source's.
