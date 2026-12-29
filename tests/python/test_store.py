@@ -2358,6 +2358,54 @@ class StoreTest(unittest.TestCase):
         )
         self.assertEqual([row["id"] for row in kept["scenes"]], ["s1"])
 
+    def test_scene_tags_write_their_names_for_the_picker(self):
+        self.upsert(
+            scene(
+                "s1",
+                tags=[
+                    {"id": "T1", "name": "Tag One"},
+                    {"id": "t2", "name": "Tag Two"},
+                ],
+            )
+        )
+        conn = self.connect()
+        try:
+            conn.execute(
+                "UPDATE box_tags SET profile_json='{\"aliases\":[\"A\"]}',"
+                " profile_at=123 WHERE box_tag_id='t2'"
+            )
+            conn.commit()
+        finally:
+            conn.close()
+        self.upsert(
+            scene(
+                "s1",
+                tags=[
+                    {"id": "t1", "name": "Tag Renamed"},
+                    {"id": "t2", "name": ""},
+                ],
+            )
+        )
+
+        conn = self.connect()
+        try:
+            rows = [
+                tuple(row)
+                for row in conn.execute(
+                    "SELECT box_tag_id, name, profile_json, profile_at"
+                    " FROM box_tags ORDER BY box_tag_id"
+                )
+            ]
+        finally:
+            conn.close()
+        self.assertEqual(
+            rows,
+            [
+                ("t1", "Tag Renamed", "", 0),
+                ("t2", "Tag Two", '{"aliases":["A"]}', 123),
+            ],
+        )
+
     def test_a_reupsert_rebuilds_the_performer_links(self):
         self.upsert(
             scene(

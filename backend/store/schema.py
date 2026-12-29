@@ -16,7 +16,8 @@ release, not a rebuild here.
 
 Version 2 renames the hidden scene decision value from `ignored` to `hidden`;
 the row shape is unchanged, so the version 1 upgrade only rewrites that
-column.
+column. Version 3 backfills `box_tags` names from each scene's `tags_json`, so
+the tag picker can read names without expanding every scene's JSON.
 
 Only the two link tables carry foreign keys. Every other table either outlives
 the catalog row it names (decisions, downloads, the media ledgers) or is
@@ -28,7 +29,7 @@ import re
 
 from ..core.errors import PluginError
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS scenes (
@@ -440,10 +441,41 @@ def reset(conn):
 
 
 def _migrate_data(conn, version):
-    """Move data written by version 1 onto the current baseline."""
+    """Move data written by an older version onto the current baseline."""
     if version == 1:
         conn.execute(
             "UPDATE decisions SET kind='hidden' WHERE kind='ignored'"
+        )
+    if version < 3:
+        conn.execute(
+            """
+            WITH elements AS (
+                SELECT s.endpoint AS endpoint,
+                       json_extract(j.value, '$.id') AS raw_id,
+                       COALESCE(
+                           json_extract(j.value, '$.name'), ''
+                       ) AS raw_name
+                FROM scenes s
+                CROSS JOIN json_each(s.tags_json) j
+                WHERE json_valid(s.tags_json)
+            ),
+            tag_rows AS (
+                SELECT endpoint,
+                       lower(trim(raw_id)) AS tag_id,
+                       MAX(raw_name) AS name
+                FROM elements
+                WHERE trim(raw_id) <> ''
+                  AND raw_name <> ''
+                GROUP BY endpoint, tag_id
+            )
+            INSERT INTO box_tags(endpoint, box_tag_id, name)
+            SELECT endpoint, tag_id, name
+            FROM tag_rows
+            WHERE true
+            ON CONFLICT(endpoint, box_tag_id) DO UPDATE SET
+                name = excluded.name
+            WHERE box_tags.name IS NULL OR box_tags.name = ''
+            """
         )
 
 

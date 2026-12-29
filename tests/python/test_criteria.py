@@ -480,6 +480,32 @@ class CriteriaTest(unittest.TestCase):
         )
         self.assertEqual([e["id"] for e in result], ["p2", "p1"])
 
+    def test_the_tag_picker_respects_the_scene_filters(self):
+        self.upsert(
+            row(
+                "a1",
+                title="First",
+                tags=[
+                    {"id": "t1", "name": "Tag One"},
+                    {"id": "t2", "name": "Tag Two"},
+                ],
+            ),
+            row("a2", title="Second", tags=[{"id": "t1", "name": "Tag One"}]),
+        )
+        result = self.run_op(
+            "catalog.entities",
+            {
+                "endpoint": ENDPOINT,
+                "kind": "tags",
+                "criteria": {
+                    "title": {"modifier": "EQUALS", "value": "Second"}
+                },
+            },
+        )
+        self.assertEqual(
+            [(entry["id"], entry["count"]) for entry in result], [("t1", 1)]
+        )
+
     def test_the_picker_labels_a_linked_tag_with_the_library_name(self):
         # The cards and the modal show the local tag; the picker has to
         # offer the same name, and a cloud-only tag keeps the source's.

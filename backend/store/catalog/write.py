@@ -582,6 +582,46 @@ def _diff_links(conn, kind, endpoint, scene_id, wanted, old):
             conn.execute(sql, (endpoint, scene_id, link_id))
 
 
+def _page_tags(scenes):
+    """The tag names a page carries, keyed by the normalized tag id."""
+    names = {}
+    for scene in scenes:
+        if not isinstance(scene, dict):
+            continue
+        for tag in fields.tag_list(scene.get("tags")):
+            tag_id = tag["id"]
+            if not tag_id:
+                continue
+            name = fields.optional_text(tag["name"], 200)
+            if name:
+                names[tag_id] = name
+    return names
+
+
+def _upsert_box_tag_names(conn, endpoint, names):
+    if not names:
+        return
+    stored = _preload_rows(
+        conn, endpoint, "box_tags", "box_tag_id", "name", names
+    )
+    changed = [
+        (endpoint, tag_id, name)
+        for tag_id, name in names.items()
+        if stored.get(tag_id) is None or stored[tag_id]["name"] != name
+    ]
+    if not changed:
+        return
+    conn.executemany(
+        """
+        INSERT INTO box_tags (endpoint, box_tag_id, name)
+        VALUES (?, ?, ?)
+        ON CONFLICT(endpoint, box_tag_id) DO UPDATE SET
+            name = excluded.name
+        """,
+        changed,
+    )
+
+
 def upsert(conn, payload, _plugin_dir=None, stash=None):
     endpoint = fields.part(payload, "endpoint")
     scenes = payload.get("scenes")
@@ -630,6 +670,9 @@ def upsert(conn, payload, _plugin_dir=None, stash=None):
             conn, endpoint, "box_studios", "box_studio_id",
             _STUDIO_FIELDS, studio_ids
         )
+        # The tag picker aggregates `scene_tags` and reads names from
+        # `box_tags`; a page writes each tag's name once and only when it moved.
+        _upsert_box_tag_names(conn, endpoint, _page_tags(page))
         for index, scene in enumerate(page):
             scene_id = scene_ids[index]
             # One bad row must not lose the page, and must not leave half of

@@ -28,10 +28,10 @@ ENTITY_KINDS = {
     "tags": (
         "scene_tags x",
         "x.endpoint = s.endpoint AND x.box_scene_id = s.box_scene_id",
-        "JOIN box_tags b ON b.endpoint = x.endpoint"
+        "LEFT JOIN box_tags b ON b.endpoint = x.endpoint"
         " AND b.box_tag_id = x.box_tag_id",
         "x.box_tag_id",
-        "b.aliases_json",
+        None,
     ),
 }
 
@@ -97,10 +97,7 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
     # The scene filters the list is showing, so the picker offers the
     # entities of *these* rows — Stash's own picker queries the filtered list
     # the same way. Without this the section lists the whole catalog.
-    clauses, params = filters._where(payload)
-    if endpoint:
-        clauses.append("s.endpoint = ?")
-        params.append(endpoint)
+    scene_clauses, scene_params = filters._where(payload)
 
     # The list's own window. A feed is not the whole catalog: "latest" lists
     # the stored pages of the newest window and "trend" the ranking's rows, so
@@ -108,7 +105,7 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
     # cached by some filmography elsewhere is not on this page.
     stream = str(payload.get("stream") or "").strip().lower()
     if stream == "trend":
-        clauses.append(
+        scene_clauses.append(
             """
             EXISTS (
                 SELECT 1
@@ -125,7 +122,7 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
         ).fetchone()
         pages = int(row[0]) if row and row[0] else 0
         if pages:
-            clauses.append(
+            scene_clauses.append(
                 """
                 s.box_scene_id IN (
                     SELECT x.box_scene_id
@@ -136,7 +133,7 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
                 )
                 """
             )
-            params.append(pages * 100)
+            scene_params.append(pages * 100)
 
     # A search's window is the list a picker belongs to. The term matched a
     # window of at most 100 rows through the code or title criterion; the
@@ -144,7 +141,7 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
     # the same rule a feed's window follows above.
     search_term = search_windows.normalize_term(payload.get("search_term"))
     if search_term:
-        clauses.append(
+        scene_clauses.append(
             """
             s.box_scene_id IN (
                 SELECT r.box_scene_id
@@ -154,76 +151,20 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
             )
             """
         )
-        params.append(
+        scene_params.append(
             search_windows.window_key(payload.get("search_by"), search_term)
         )
 
-    if kind == "tags":
-        # A tag's name rides in the scene row's own `tags_json`; `box_tags`
-        # only fills in when a tag page has been opened, so joining it drops
-        # every tag the reader has never visited. The tag list is read out of
-        # the rows themselves, one entry per id, and the search runs over the
-        # name the row carries.
-        tag_id = "json_extract(j.value, '$.id')"
-        tag_name = "json_extract(j.value, '$.name')"
-        local, local_params = "", []
-        if local_ids:
-            clause, local_params = in_clause(tag_id, local_ids)
-            local = " OR " + clause
-        for term in search.terms(payload.get("q")):
-            clause = "COALESCE(" + tag_name + ", '') LIKE ?"
-            if local:
-                clause = "(" + clause + local + ")"
-            clauses.append(clause)
-            params.append("%" + term + "%")
-            params.extend(local_params)
-        clauses.append(tag_id + " IS NOT NULL AND " + tag_id + " <> ''")
-        where = " WHERE " + " AND ".join(clauses)
-        from_sql = "scenes s CROSS JOIN json_each(s.tags_json) j"
-        if grouped:
-            from_sql += " LEFT JOIN temp.picker_local lm ON lm.box_id = " + tag_id
-            group_key = (
-                "CASE WHEN lm.local_id IS NULL THEN " + tag_id
-                + " ELSE 'local:' || lm.local_id END"
-            )
-            sql = f"""
-                SELECT {group_key} AS tag_id,
-                       MIN(COALESCE({tag_name}, '')) AS name,
-                       COUNT(DISTINCT s.box_scene_id) AS scene_count
-                FROM {from_sql}
-                {where}
-                GROUP BY {group_key}
-                ORDER BY scene_count DESC, name COLLATE NOCASE ASC
-                LIMIT ?
-            """
-        else:
-            sql = f"""
-                SELECT {tag_id} AS tag_id,
-                       COALESCE({tag_name}, '') AS name,
-                       COUNT(DISTINCT s.box_scene_id) AS scene_count
-                FROM {from_sql}
-                {where}
-                GROUP BY tag_id, name
-                ORDER BY scene_count DESC, name COLLATE NOCASE ASC
-                LIMIT ?
-            """
-        rows = conn.execute(sql, [*params, limit]).fetchall()
-        return [
-            {"id": row[0], "name": row[1], "count": int(row[2])}
-            for row in rows
-        ]
-
-    # A link table joins the scene through its primary key, but left to itself
-    # SQLite drives this aggregation from `scene_performers_by_performer` —
-    # one row per (scene, performer), 89k on the live catalog — and probes
-    # `scenes` again for each link row. `CROSS JOIN` pins the scene as the
-    # outer loop: one pass over the endpoint's scenes (about 0.2 s) instead of
-    # one per link row (4–6 s). A CROSS JOIN takes no ON clause, so the
-    # condition moves to the WHERE list below.
+    scene_where = " WHERE " + " AND ".join(scene_clauses)
+    # The scene filters run once per scene in a materialized CTE before the
+    # link table is joined: the ignored-entity checks are predicates on the
+    # scene, so evaluating them after the link multiply multiplies their cost.
+    clauses = []
+    params = []
     from_sql = (
-        f"scenes s CROSS JOIN {link} {join}"
+        f"filtered s CROSS JOIN {link} {join}"
         if link
-        else f"scenes s {join}"
+        else f"filtered s {join}"
     )
     if grouped:
         from_sql += (
@@ -258,6 +199,13 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
             + " ELSE 'local:' || lm.local_id END"
         )
         sql = f"""
+            WITH filtered AS MATERIALIZED (
+                SELECT s.endpoint,
+                       s.box_scene_id,
+                       s.studio_id
+                FROM scenes s
+                {scene_where}
+            )
             SELECT {group_key} AS id,
                    MIN(COALESCE(b.name, '')) AS name,
                    COUNT(DISTINCT s.box_scene_id) AS scene_count
@@ -270,9 +218,16 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
         """
     else:
         sql = f"""
+            WITH filtered AS MATERIALIZED (
+                SELECT s.endpoint,
+                       s.box_scene_id,
+                       s.studio_id
+                FROM scenes s
+                {scene_where}
+            )
             SELECT {id_column},
                    COALESCE(b.name, ''),
-                   COUNT(DISTINCT s.box_scene_id) AS scene_count
+                   COUNT(*) AS scene_count
             FROM {from_sql}
             {where}
             GROUP BY {id_column}, b.name
@@ -280,7 +235,9 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
                      b.name COLLATE NOCASE ASC
             LIMIT ?
         """
-    rows = conn.execute(sql, [*params, limit]).fetchall()
+    rows = conn.execute(
+        sql, [*scene_params, *params, limit]
+    ).fetchall()
     return [
         {"id": row[0], "name": row[1], "count": int(row[2])} for row in rows
     ]
