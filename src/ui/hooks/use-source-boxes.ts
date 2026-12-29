@@ -6,11 +6,7 @@
  * shared through source-rows: a remount paints from the cached snapshot,
  * while a probed source list republishes it for every mounted switch.
  */
-import {
-  getStashBoxes,
-  stashBoxesSnapshot,
-  subscribeStashBoxes,
-} from "@/data/source-rows";
+import { getStashBoxes, useStashBoxes } from "@/data/source-rows";
 import type { SourceBox } from "@/config/source-order";
 import { React } from "@/ui/react";
 import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
@@ -23,11 +19,7 @@ export interface SourceBoxes {
 
 export function useSourceBoxes(): SourceBoxes {
   const settings = usePluginSettings();
-  const boxes = React.useSyncExternalStore(
-    subscribeStashBoxes,
-    stashBoxesSnapshot,
-    stashBoxesSnapshot
-  );
+  const boxes = useStashBoxes((state) => state.boxes);
   React.useEffect(() => {
     // A toolbar remount reads the shared snapshot synchronously. This call
     // only fills an empty cache; concurrent callers share its in-flight

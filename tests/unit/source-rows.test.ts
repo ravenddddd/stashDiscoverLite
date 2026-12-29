@@ -4,8 +4,7 @@ import {
   getStashBoxes,
   refreshSource,
   resetStashBoxesCache,
-  stashBoxesSnapshot,
-  subscribeStashBoxes,
+  useStashBoxes,
 } from "@/data/source-rows";
 
 const ops = vi.hoisted(() => ({ run: vi.fn() }));
@@ -127,15 +126,15 @@ describe("getStashBoxes", () => {
       boxes: [row(STASHDB, "StashDB")],
     });
     let announced: unknown = null;
-    const stop = subscribeStashBoxes(() => {
-      announced = stashBoxesSnapshot();
+    const stop = useStashBoxes.subscribe((state) => {
+      announced = state.boxes;
     });
     const first = getStashBoxes();
     const second = getStashBoxes();
     expect(second).toBe(first);
     await expect(first).resolves.toEqual([STASHDB_BOX]);
     expect(mockRunPluginOp).toHaveBeenCalledTimes(1);
-    expect(stashBoxesSnapshot()).toEqual([STASHDB_BOX]);
+    expect(useStashBoxes.getState().boxes).toEqual([STASHDB_BOX]);
     expect(announced).toEqual([STASHDB_BOX]);
     await expect(getStashBoxes()).resolves.toEqual([STASHDB_BOX]);
     expect(mockRunPluginOp).toHaveBeenCalledTimes(1);
@@ -160,20 +159,20 @@ describe("getStashBoxes", () => {
       boxes: [row(STASHDB, "StashDB"), row(JAVSTASH, "JavStash")],
     });
     await getSourceRows({ probe: true, force: true });
-    expect(stashBoxesSnapshot()).toEqual([STASHDB_BOX, JAVSTASH_BOX]);
+    expect(useStashBoxes.getState().boxes).toEqual([STASHDB_BOX, JAVSTASH_BOX]);
   });
 
-  it("clears the snapshot when its cache is reset", async () => {
+  it("clears the boxes when its cache is reset", async () => {
     mockRunPluginOp.mockResolvedValue({
       boxes: [row(STASHDB, "StashDB")],
     });
     await getStashBoxes();
     let notified = 0;
-    const stop = subscribeStashBoxes(() => {
+    const stop = useStashBoxes.subscribe(() => {
       notified += 1;
     });
     resetStashBoxesCache();
-    expect(stashBoxesSnapshot()).toBeNull();
+    expect(useStashBoxes.getState().boxes).toBeNull();
     expect(notified).toBe(1);
     stop();
   });

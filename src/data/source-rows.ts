@@ -1,3 +1,4 @@
+import { create } from "zustand";
 import { sourceList, type SourceRow } from "@/api/sources";
 
 export type { SourceRow } from "@/api/sources";
@@ -20,14 +21,24 @@ export interface StashBox {
   endpoint: string;
 }
 
-let rows: Promise<SourceRow[]> | null = null;
-let stashBoxes: StashBox[] | null = null;
-let stashBoxesRequest: Promise<StashBox[]> | null = null;
-const stashBoxesListeners = new Set<() => void>();
-
-function announceStashBoxes(): void {
-  for (const listener of stashBoxesListeners) listener();
+interface StashBoxesStore {
+  boxes: StashBox[] | null;
+  publish: (boxes: StashBox[] | null) => void;
 }
+
+/**
+ * The last supported boxes this page read, or null before the first answer.
+ *
+ * A store rather than component state: remounting toolbars read it
+ * synchronously, and a probed read publishes to every mounted consumer.
+ */
+export const useStashBoxes = create<StashBoxesStore>((set) => ({
+  boxes: null,
+  publish: (boxes) => set({ boxes }),
+}));
+
+let rows: Promise<SourceRow[]> | null = null;
+let stashBoxesRequest: Promise<StashBox[]> | null = null;
 
 function publishStashBoxes(sourceRows: readonly SourceRow[]): void {
   const boxes = sourceRows
@@ -35,21 +46,7 @@ function publishStashBoxes(sourceRows: readonly SourceRow[]): void {
     .map((row) => ({ endpoint: row.endpoint, name: row.name }));
   // The plugin shows the name the reader gave each box, not a brand table.
   setBoxNames(boxes);
-  stashBoxes = boxes;
-  announceStashBoxes();
-}
-
-/** The last supported boxes this page read, or null before the first answer. */
-export function stashBoxesSnapshot(): StashBox[] | null {
-  return stashBoxes;
-}
-
-/** Subscribe to the shared boxes update; returns the unsubscribe function. */
-export function subscribeStashBoxes(listener: () => void): () => void {
-  stashBoxesListeners.add(listener);
-  return () => {
-    stashBoxesListeners.delete(listener);
-  };
+  useStashBoxes.getState().publish(boxes);
 }
 
 /**
@@ -118,13 +115,14 @@ export function refreshSource(endpoint?: string): Promise<SourceRow[]> {
  * what this plugin cannot talk to right now.
  */
 export function getStashBoxes(): Promise<StashBox[]> {
-  if (stashBoxes !== null) return Promise.resolve(stashBoxes);
+  const boxes = useStashBoxes.getState().boxes;
+  if (boxes !== null) return Promise.resolve(boxes);
   if (stashBoxesRequest) return stashBoxesRequest;
   let request: Promise<StashBox[]> | null = null;
   request = getSourceRows({ probe: true }).then(
     () => {
       if (stashBoxesRequest === request) stashBoxesRequest = null;
-      return stashBoxes ?? [];
+      return useStashBoxes.getState().boxes ?? [];
     },
     (error) => {
       if (stashBoxesRequest === request) stashBoxesRequest = null;
@@ -138,8 +136,7 @@ export function getStashBoxes(): Promise<StashBox[]> {
 /** For tests, and for a reload that should re-read the configuration. */
 export function resetStashBoxesCache(): void {
   rows = null;
-  stashBoxes = null;
   stashBoxesRequest = null;
-  announceStashBoxes();
+  useStashBoxes.getState().publish(null);
   setBoxNames([]);
 }
