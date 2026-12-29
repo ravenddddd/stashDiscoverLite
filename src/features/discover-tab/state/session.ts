@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import type { StashBox } from "@/data/source-rows";
 import type { EntityType } from "../route";
-import type { SceneStateFilter } from "@/config/scene-state";
 import type { SortKey } from "@/config/sort";
 import type { EntitySource } from "@/config/source-order";
 import type { EntityWorkItem } from "@/data/entity-works";
@@ -45,7 +44,6 @@ export interface SessionState {
   sortSeed: number;
   /** The Discover tab is the pane on screen: only then does it own the URL. */
   tabActive: boolean;
-  zoom: number;
   searchQuery: string;
   /**
    * The list's whole filter, as the address's `c=` entries: the dialog's
@@ -53,21 +51,6 @@ export interface SessionState {
    * (the same shape the Discover scenes lists send).
    */
   criteria: string[];
-  /**
-   * The scene state the criteria name (normal, wanted, hidden), or null
-   * when the list applies no state filter and every state shows.
-   */
-  sceneState: SceneStateFilter | null;
-  /** The criteria hold a shape the state button cannot draw. */
-  sceneStateFrozen: boolean;
-  /** Hide scenes that are not released yet (the toolbar toggle). */
-  releasedOnly: boolean;
-  /** The criteria hold a shape the released switch cannot draw. */
-  releasedFrozen: boolean;
-  /** The list includes scenes the library already owns. */
-  includeOwned: boolean;
-  /** The criteria hold a shape the owned switch cannot draw. */
-  ownedFrozen: boolean;
   // sources
   queryBoxes: StashBox[];
   /** One source per tab, and every id that source links this entity to. */
@@ -122,15 +105,8 @@ const initial: SessionState = {
   sortDir: "DESC",
   sortSeed: 0,
   tabActive: false,
-  zoom: 1,
   searchQuery: "",
   criteria: [],
-  sceneState: "normal",
-  sceneStateFrozen: false,
-  releasedOnly: true,
-  releasedFrozen: false,
-  includeOwned: false,
-  ownedFrozen: false,
   queryBoxes: [],
   boxStashIds: {},
   pageEndpoint: null,

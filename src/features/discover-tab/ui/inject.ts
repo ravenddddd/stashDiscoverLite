@@ -14,6 +14,7 @@ import {
   applyPendingPage,
   confirmTabHeadOnShow,
   loadMissingScenes,
+  seedSceneCriteriaFromSettings,
 } from "@/features/discover-tab/controller";
 import {
   type EntityType,
@@ -23,10 +24,6 @@ import {
 import { missingTotal, tabPages } from "@/features/discover-tab/data/sources";
 
 import { withEndpointParam } from "@/features/discover-tab/route";
-import {
-  seedSceneCriteriaFromSession,
-  syncSceneStateFromCriteria,
-} from "@/features/discover-tab/controller";
 import { criteriaFromSearch, withCriteriaParams } from "@/features/filter/host";
 import {
   discoverPageUrl,
@@ -160,13 +157,6 @@ export function resetTabInjection(): void {
   // the criteria are the list's whole filter.
   sessionState.pageEndpoint = null;
   sessionState.criteria = [];
-  sessionState.sceneState = "normal";
-  sessionState.sceneStateFrozen = false;
-  sessionState.releasedOnly = true;
-  sessionState.releasedFrozen = false;
-  // The cache-only switch is page-layer too, through the criteria.
-  sessionState.includeOwned = false;
-  sessionState.ownedFrozen = false;
   // The old number belongs to the entity we are leaving; the next page shows
   // its own only once the read answers (the injection paints nothing until
   // then). Cleared here rather than left on screen for the new page.
@@ -316,10 +306,6 @@ export function ensureTabInjected(): void {
     const wanted = tabIntent.page;
     sessionState.pageEndpoint = tabIntent.endpoint;
     sessionState.criteria = tabIntent.criteria;
-    // The display scalars are read back off the captured filter before the
-    // seeder runs: activation fills only what the intent does not name, so a
-    // shared window/state/cache survives instead of being reset to defaults.
-    syncSceneStateFromCriteria();
     tabIntent = null;
     if (wanted !== null) tabPages.requestPage(wanted);
     activateTab();
@@ -440,12 +426,11 @@ export function activateTab(): void {
   if (discoverTabRequested(liveSearch)) {
     sessionState.pageEndpoint = endpointFromUrlSearch(liveSearch);
     sessionState.criteria = criteriaFromSearch(liveSearch);
-    syncSceneStateFromCriteria();
   }
 
   // The window, the state and the cache scope ride in the address from the
   // moment the tab opens, so a reload or a shared link opens the same list.
-  seedSceneCriteriaFromSession();
+  seedSceneCriteriaFromSettings();
   // The address may name a page (`&p=5`): that is where this tab opens, once
   // the first read has said which pages are stored (see `applyPendingPage`).
   const wantedPage = pageFromSearch(String(window.location.search || ""));

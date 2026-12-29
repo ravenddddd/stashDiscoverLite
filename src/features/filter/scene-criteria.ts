@@ -20,6 +20,7 @@ import {
   type SceneFilterValues,
 } from "@/config/list-preferences";
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import {
   cachedOnlyOf,
   criterionValuesOf,
@@ -28,7 +29,7 @@ import {
   setReleasedValues,
   setSceneStateValues,
 } from "./criteria";
-import { criteriaFromSearch } from "./host";
+import { criteriaFromSearch, filterFromPage } from "./host";
 
 /** What a list's criteria say, with the defaults answering for a fresh list. */
 interface SceneCriteriaValues {
@@ -82,6 +83,17 @@ export function seedSceneCriteria(
     next = setLibraryValues(next, defaults.library);
   }
   return next;
+}
+
+/** The address entries for a list seeded with the saved answers. */
+export function seedSceneCriteriaValues(
+  criteria: readonly string[],
+  defaults: SceneFilterValues
+): string[] {
+  return seedSceneCriteria(
+    filterFromPage({ criteria }, FilmListFilterOptions),
+    defaults
+  ).criteriaQueryParams();
 }
 
 /**

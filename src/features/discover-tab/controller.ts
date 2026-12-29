@@ -7,24 +7,8 @@
  */
 import { ENTITY_KIND_KEYS } from "@/data/entity-kind";
 import { type StashBox, getStashBoxes } from "@/data/source-rows";
-import {
-  sceneLibraryIncluded,
-  releasedOnlyOf,
-  sceneFilterValues,
-  sceneStateOf,
-} from "@/config/list-preferences";
-import type { SceneStateFilter } from "@/config/scene-state";
-import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
-import {
-  setIncludeOwned as setLibraryIncludeOwned,
-  setReleasedValues,
-  setSceneStateValues,
-} from "@/features/filter/criteria";
-import {
-  criteriaSeeded,
-  seedSceneCriteria,
-} from "@/features/filter/scene-criteria";
-import { sceneQuickShapes } from "@/features/filter/quick";
+import { sceneFilterValues } from "@/config/list-preferences";
+import { seedSceneCriteriaValues } from "@/features/filter/scene-criteria";
 import {
   DATE_DESC,
   randomSeed,
@@ -38,10 +22,10 @@ import {
   criteriaCleared,
   criteriaFromSearch,
   filterToPage,
-  filterFromPage,
 } from "@/features/filter/host";
 import {
   type PluginSettings,
+  pluginSettingsSnapshot,
   readPluginSettings,
 } from "@/config/plugin-settings";
 import { entitySources, pickEntitySource } from "@/config/source-order";
@@ -131,34 +115,7 @@ export async function loadMissingScenes(): Promise<void> {
     // not name; a shared link keeps its own (see `scene-criteria`). The bare
     // `c=` marker is the reader clearing the list: nothing is seeded then,
     // and the marker stays in the address so a reload stays cleared too.
-    const cleared = criteriaCleared(sessionState.criteria);
-    const defaults = sceneFilterValues(settings);
-    let film = filterFromPage(
-      { criteria: sessionState.criteria },
-      FilmListFilterOptions
-    );
-    if (!cleared) {
-      film = seedSceneCriteria(film, defaults);
-      sessionState.criteria = film.criteriaQueryParams();
-    }
-    // A first paint with a criterion the quick control cannot draw shows the
-    // settings' default; a representable one is the list's own truth.
-    const stateDefault = sceneStateOf(defaults.scene_state) ?? "normal";
-    const {
-      released,
-      owned,
-      sceneState: state,
-    } = sceneQuickShapes(film, stateDefault, true);
-    sessionState.releasedOnly = released.representable
-      ? released.value
-      : releasedOnlyOf(defaults.released);
-    sessionState.releasedFrozen = !released.representable;
-    sessionState.includeOwned = owned.representable
-      ? owned.value
-      : sceneLibraryIncluded(defaults.library);
-    sessionState.ownedFrozen = !owned.representable;
-    sessionState.sceneState = state.representable ? state.value : stateDefault;
-    sessionState.sceneStateFrozen = !state.representable;
+    seedCriteria(settings);
     // The address carries the criteria once they are seeded; a reload or a
     // shared link then opens the same list.
     if (sessionState.tabActive) syncTabUrl();
@@ -424,101 +381,32 @@ export async function changePerPage(newPerPage: number): Promise<void> {
   await reloadFirstPage();
 }
 
+/** Fill the criteria entries an address does not name from the saved answers. */
+function seedCriteria(settings: PluginSettings | null): void {
+  if (!settings) return;
+  // A list the reader cleared keeps its empty criteria: seeding here would
+  // put the saved answers back over the bare `c=`.
+  if (criteriaCleared(sessionState.criteria)) return;
+  sessionState.criteria = seedSceneCriteriaValues(
+    sessionState.criteria,
+    sceneFilterValues(settings)
+  );
+}
+
 /**
- * Fill a criterion the address does not name with the toolbar's choice.
+ * Fill the criteria entries an address does not name from the saved settings.
  *
  * The address's criteria are the list's whole filter, and a shared link or a
  * captured deep link already carries the reader's choices. Only the missing
- * entries are seeded: re-encoding all three from the display scalars would
- * collapse a multi-valued set (upcoming-only became both ends, a two-state
- * selection became its first value) and silently change the shared list.
+ * entries are seeded: re-encoding all three would collapse a multi-valued set
+ * (upcoming-only became both ends, a two-state selection became its first
+ * value) and silently change the shared list. A call before the settings have
+ * loaded is a no-op; the load that awaits them seeds again.
  */
-export function seedSceneCriteriaFromSession(): void {
-  // A list the reader cleared keeps its empty criteria: seeding here would
-  // put the browser's pick and the saved answers back over the bare `c=`.
-  if (criteriaCleared(sessionState.criteria)) return;
-  const model = seedSceneCriteria(
-    filterFromPage({ criteria: sessionState.criteria }, FilmListFilterOptions),
-    {
-      released: sessionState.releasedOnly ? ["released"] : [],
-      scene_state: sessionState.sceneState ? [sessionState.sceneState] : [],
-      library: sessionState.includeOwned ? [] : ["missing"],
-    }
-  );
-  sessionState.criteria = model.criteriaQueryParams();
-}
-
-/** The toolbar's three choices, read back off the address's criteria. */
-export function syncSceneStateFromCriteria(): void {
-  const film = filterFromPage(
-    { criteria: sessionState.criteria },
-    FilmListFilterOptions
-  );
-  // A deep link that names no criteria is a fresh list: the saved defaults
-  // answer. Only an address with criteria (or the cleared marker) is the
-  // reader's own, and there an absent entry is the widest answer.
-  const seeded = criteriaSeeded(sessionState.criteria);
-  // A shape the control cannot draw keeps the last value it drew (the state
-  // field) and only marks itself frozen; a drawable one replaces it.
-  const {
-    released,
-    owned,
-    sceneState: state,
-  } = sceneQuickShapes(film, sessionState.sceneState ?? "normal", seeded);
-  if (released.representable) sessionState.releasedOnly = released.value;
-  sessionState.releasedFrozen = !released.representable;
-  if (owned.representable) sessionState.includeOwned = owned.value;
-  sessionState.ownedFrozen = !owned.representable;
-  if (state.representable) sessionState.sceneState = state.value;
-  sessionState.sceneStateFrozen = !state.representable;
-}
-
-/** Rewrite the list's window/state/cache criteria, keeping the dialog's. */
-function writeSceneCriteria(
-  mutate: (model: ListFilterModel) => ListFilterModel
+export function seedSceneCriteriaFromSettings(
+  settings: PluginSettings | null = pluginSettingsSnapshot()
 ): void {
-  let model = filterFromPage(
-    { criteria: sessionState.criteria },
-    FilmListFilterOptions
-  );
-  model = mutate(model);
-  sessionState.criteria = model.criteriaQueryParams();
-}
-
-/**
- * The library half of the list: both halves, or the missing half only.
- *
- * The criterion is the page layer and the stored read; a change restarts at
- * page 1 and the address follows.
- */
-export async function setIncludeOwned(value: boolean): Promise<void> {
-  // A frozen switch shows a remembered value; pressing it writes that value
-  // even when the scalar already matches, which repairs the criterion.
-  if (!sessionState.ownedFrozen && sessionState.includeOwned === value) return;
-  sessionState.ownedFrozen = false;
-  writeSceneCriteria((model) => setLibraryIncludeOwned(model, value));
-  sessionState.includeOwned = value;
-  await reloadFirstPage();
-}
-
-/**
- * The toolbar's released toggle: hide scenes that are not released yet (the
- * default) or include them.
- *
- * The choice is the page layer: it rewrites the `released` criterion, rides
- * in the address, and the read that follows carries it.
- */
-export async function setReleasedOnly(value: boolean): Promise<void> {
-  // A frozen switch shows a remembered value; pressing it writes that value
-  // even when the scalar already matches, which repairs the criterion.
-  if (!sessionState.releasedFrozen && sessionState.releasedOnly === value)
-    return;
-  sessionState.releasedFrozen = false;
-  sessionState.releasedOnly = value;
-  writeSceneCriteria((model) =>
-    setReleasedValues(model, value ? ["released"] : [])
-  );
-  await reloadFirstPage();
+  seedCriteria(settings);
 }
 
 /**
@@ -557,9 +445,6 @@ export async function applySceneFilter(next: ListFilterModel): Promise<void> {
   // state or a library half instead of seeding the settings back.
   sessionState.criteria = page.criteria.length ? page.criteria : [""];
   sessionState.searchQuery = page.search;
-  // The toolbar draws the three choices back off the criteria; a shape the
-  // quick control cannot draw keeps its previous value (see the sync).
-  syncSceneStateFromCriteria();
   await reloadFirstPage();
 }
 
@@ -614,27 +499,6 @@ export async function scanLatest(): Promise<void> {
   );
 }
 
-/**
- * The toolbar's tri-state cycle: normal → wanted → hidden → normal.
- *
- * A page-layer value: it goes into the address and is forgotten with the
- * page, so a reload brings back the same list and leaving the tab keeps
- * nothing. Every state re-reads, because the filter is part of the catalog
- * query — a page of the old list filtered here would be a lie about counts.
- */
-export async function setSceneState(next: SceneStateFilter): Promise<void> {
-  // A frozen button shows a remembered state; pressing it writes that state
-  // even when the scalar already matches, which repairs the criterion.
-  if (!sessionState.sceneStateFrozen && sessionState.sceneState === next)
-    return;
-  sessionState.sceneStateFrozen = false;
-  // An explicit page value, even when it happens to equal the browser's pick
-  // or the default: the address is the layer the click belongs to.
-  sessionState.sceneState = next;
-  writeSceneCriteria((model) => setSceneStateValues(model, [next]));
-  await reloadFirstPage();
-}
-
 /** Re-read the catalog (the notice strip's retry, a refresh). */
 export async function retryLoad(): Promise<void> {
   // A page turn that failed retries that page; only a failure on page 1 (or
@@ -659,10 +523,4 @@ export async function setSearchQuery(query: string): Promise<void> {
   if (sessionState.searchQuery === next) return;
   sessionState.searchQuery = next;
   await reloadFirstPage();
-}
-
-/** Card size is a reading preference; it never re-queries. */
-export function setZoom(zoom: number): void {
-  sessionState.zoom = zoom;
-  requestTabRepaint();
 }

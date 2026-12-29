@@ -9,11 +9,8 @@ vi.mock("@/features/discover-tab/data/runtime", () => ({
 import {
   applySceneFilter,
   retryLoad,
-  seedSceneCriteriaFromSession,
-  setSceneState,
+  seedSceneCriteriaFromSettings,
   setSearchQuery,
-  setZoom,
-  syncSceneStateFromCriteria,
 } from "@/features/discover-tab/controller";
 import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
@@ -23,34 +20,14 @@ beforeEach(() => {
   sessionState.performerId = null;
   sessionState.currentPage = 3;
   sessionState.criteria = [];
-  sessionState.sceneState = "normal";
-  sessionState.sceneStateFrozen = false;
-  sessionState.releasedOnly = true;
-  sessionState.releasedFrozen = false;
-  sessionState.includeOwned = true;
-  sessionState.ownedFrozen = false;
   sessionState.searchQuery = "";
-  sessionState.zoom = 1;
 });
 
 describe("view actions", () => {
-  it("cycles the scene filter and returns to page 1", async () => {
-    await setSceneState("wanted");
-    expect(sessionState.sceneState).toBe("wanted");
-    expect(sessionState.currentPage).toBe(1);
-    expect(requestTabRepaint).toHaveBeenCalled();
-  });
-
   it("commits a search and returns to page 1", async () => {
     await setSearchQuery("abc");
     expect(sessionState.searchQuery).toBe("abc");
     expect(sessionState.currentPage).toBe(1);
-    expect(requestTabRepaint).toHaveBeenCalled();
-  });
-
-  it("updates the zoom without re-querying", () => {
-    setZoom(2);
-    expect(sessionState.zoom).toBe(2);
     expect(requestTabRepaint).toHaveBeenCalled();
   });
 
@@ -86,105 +63,42 @@ describe("seeding the window and the state", () => {
         modifier: "INCLUDES",
       }),
     ];
-    syncSceneStateFromCriteria();
 
-    seedSceneCriteriaFromSession();
+    seedSceneCriteriaFromSettings({});
 
-    // The display collapses to one state, but the request must not: a deep
-    // link's own filter is what the tab was asked to show.
+    // The shared filter's own entries are the request's truth; seeding fills
+    // only what it did not name.
     expect(criterionValues("released")).toEqual(["upcoming"]);
     expect(criterionValues("scene_state")).toEqual(["wanted", "hidden"]);
     expect(criterionValues("cache")).toEqual(["cached"]);
-    // Neither shape is one the quick control can draw; each keeps the value
-    // it had until a press writes it back.
-    expect(sessionState.releasedFrozen).toBe(true);
-    expect(sessionState.sceneStateFrozen).toBe(true);
-    expect(sessionState.releasedOnly).toBe(true);
-    expect(sessionState.sceneState).toBe("normal");
+    expect(criterionValues("library")).toEqual(["missing"]);
   });
 
-  it("unfreezes a criterion that is drawable again", () => {
+  it("fills only the entries an address does not name", () => {
     sessionState.criteria = [
-      JSON.stringify({
-        type: "released",
-        value: ["upcoming"],
-        modifier: "INCLUDES",
-      }),
-      JSON.stringify({
-        type: "scene_state",
-        value: ["wanted", "hidden"],
-        modifier: "INCLUDES",
-      }),
-      JSON.stringify({
-        type: "library",
-        value: ["owned"],
-        modifier: "INCLUDES",
-      }),
-    ];
-    sessionState.releasedOnly = false;
-    sessionState.includeOwned = true;
-    syncSceneStateFromCriteria();
-    expect(sessionState.releasedFrozen).toBe(true);
-    expect(sessionState.sceneStateFrozen).toBe(true);
-    expect(sessionState.ownedFrozen).toBe(true);
-
-    sessionState.criteria = [
-      JSON.stringify({
-        type: "released",
-        value: ["released"],
-        modifier: "INCLUDES",
-      }),
       JSON.stringify({
         type: "scene_state",
         value: ["wanted"],
         modifier: "INCLUDES",
       }),
-      JSON.stringify({
-        type: "library",
-        value: ["missing"],
-        modifier: "INCLUDES",
-      }),
     ];
-    syncSceneStateFromCriteria();
 
-    expect(sessionState.releasedFrozen).toBe(false);
-    expect(sessionState.sceneStateFrozen).toBe(false);
-    expect(sessionState.ownedFrozen).toBe(false);
-    expect(sessionState.releasedOnly).toBe(true);
-    expect(sessionState.sceneState).toBe("wanted");
-    expect(sessionState.includeOwned).toBe(false);
-  });
-
-  it("repairs a frozen criterion when its button is pressed", async () => {
-    sessionState.criteria = [
-      JSON.stringify({
-        type: "scene_state",
-        value: ["wanted", "hidden"],
-        modifier: "INCLUDES",
-      }),
-    ];
-    syncSceneStateFromCriteria();
-    expect(sessionState.sceneStateFrozen).toBe(true);
-    expect(sessionState.sceneState).toBe("normal");
-
-    await setSceneState("normal");
-
-    expect(sessionState.sceneStateFrozen).toBe(false);
-    expect(criterionValues("scene_state")).toEqual(["normal"]);
-  });
-
-  it("fills only the entries an address does not name", () => {
-    sessionState.criteria = [];
-    sessionState.releasedOnly = true;
-    sessionState.sceneState = "wanted";
-
-    seedSceneCriteriaFromSession();
+    seedSceneCriteriaFromSettings({});
 
     expect(criterionValues("released")).toEqual(["released"]);
     expect(criterionValues("scene_state")).toEqual(["wanted"]);
+    expect(criterionValues("library")).toEqual(["missing"]);
     // The stored-rows scope has no saved answer: a read implies it, a fresh
     // list does not carry it.
     expect(criterionValues("cache")).toBeUndefined();
+  });
+
+  it("does not seed a cleared list from the saved answers", () => {
+    sessionState.criteria = [""];
+
+    seedSceneCriteriaFromSettings({});
+
+    expect(sessionState.criteria).toEqual([""]);
   });
 
   it("keeps a cleared list cleared, with the marker in the address", async () => {
@@ -195,7 +109,6 @@ describe("seeding the window and the state", () => {
         modifier: "INCLUDES",
       }),
     ];
-    sessionState.sceneState = "wanted";
 
     await applySceneFilter(
       filterFromPage({ criteria: [] }, FilmListFilterOptions)
@@ -203,22 +116,6 @@ describe("seeding the window and the state", () => {
 
     // The bare `c=` marker is the reader clearing the list; a reload must not
     // seed the saved answers back over it (see `scene-criteria`).
-    expect(sessionState.criteria).toEqual([""]);
-    expect(sessionState.releasedOnly).toBe(false);
-    // The cleared list shows every state; the one-value control cannot draw
-    // that, so it freezes on the last state it drew.
-    expect(sessionState.sceneState).toBe("wanted");
-    expect(sessionState.sceneStateFrozen).toBe(true);
-    expect(sessionState.includeOwned).toBe(true);
-  });
-
-  it("does not seed a cleared list from the session picks", () => {
-    sessionState.criteria = [""];
-    sessionState.releasedOnly = true;
-    sessionState.sceneState = "wanted";
-
-    seedSceneCriteriaFromSession();
-
     expect(sessionState.criteria).toEqual([""]);
   });
 });

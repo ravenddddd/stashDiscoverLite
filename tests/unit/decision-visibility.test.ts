@@ -4,7 +4,6 @@ import {
   decisionStateOfItem,
   filterItemsBySceneState,
   sceneStateKeyOf,
-  sceneStateSetOf,
 } from "@/features/filter/decision-visibility";
 import { filterFromPage } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
@@ -43,15 +42,11 @@ beforeEach(() => {
 describe("the shared decision visibility", () => {
   it("reads the whole scene_state criterion", () => {
     expect(sceneStateKeyOf(model(["wanted", "hidden"]))).toBe("hidden,wanted");
-    expect([...(sceneStateSetOf(model(["wanted", "hidden"])) ?? [])]).toEqual([
-      "wanted",
-      "hidden",
-    ]);
   });
 
   it("treats an unknown or absent state criterion as every state", () => {
-    expect(sceneStateSetOf(model(["future"]))).toBeNull();
-    expect(sceneStateSetOf(model([]))).toBeNull();
+    expect(sceneStateKeyOf(model(["future"]))).toBe("");
+    expect(sceneStateKeyOf(model([]))).toBe("");
   });
 
   it("lets the loaded store override a stale catalog state", () => {

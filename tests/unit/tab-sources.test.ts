@@ -74,8 +74,6 @@ beforeEach(() => {
     entityType: "performer",
     perPage: 40,
     currentPage: 5,
-    showHidden: false,
-    releasedOnly: true,
     cachedMissing: [],
     queryBoxes: [{ endpoint: ENDPOINT, name: "StashDB", apiKey: "" }],
     boxStashIds: { [ENDPOINT]: ["p1"] },
@@ -233,10 +231,6 @@ describe("tabCriteria", () => {
           modifier: "INCLUDES",
         }),
       ],
-      // These display values disagree with the criteria on purpose: the
-      // criteria are the list's whole filter and must win.
-      releasedOnly: true,
-      sceneState: "normal",
       searchQuery: "",
       sortKey: "date",
       sortDir: "DESC",

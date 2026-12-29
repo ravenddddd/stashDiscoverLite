@@ -56,10 +56,7 @@ beforeEach(() => {
     queryBoxes: [],
     perPage: 40,
     currentPage: 1,
-    zoom: 1,
     searchQuery: "",
-    sceneState: "normal",
-    releasedOnly: false,
   });
 });
 

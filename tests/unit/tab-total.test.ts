@@ -22,7 +22,6 @@ vi.mock("@/api/catalog", () => ({ catalogScenes }));
 import type { CatalogWindow } from "@/api/catalog";
 import { sessionState } from "@/features/discover-tab/state/session";
 import {
-  knownPageCount,
   missingPageCount,
   missingTotal,
   tabPages,
@@ -62,8 +61,6 @@ beforeEach(() => {
     boxStashIds: { "https://box.test/graphql": ["abc"] },
     cachedMissing: [],
     tabOwnedFailed: false,
-    sceneState: "normal",
-    releasedOnly: true,
     filteredCount: 0,
     perPage: 40,
     pageLoading: false,
@@ -81,7 +78,7 @@ describe("missingTotal", () => {
     expect(missingTotal()).toBe(210);
     expect(missingPageCount()).toBe(6);
     // A jump may open only the pages the rows in the store already cover.
-    expect(knownPageCount()).toBe(1);
+    expect(tabPages.knownPages()).toBe(1);
   });
 
   it("has nothing to draw before a read answers", () => {

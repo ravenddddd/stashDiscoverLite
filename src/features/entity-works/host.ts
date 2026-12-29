@@ -6,15 +6,22 @@
  * one list, so the host groups the read, the filter state and the list
  * controls the surface needs, plus the slots the surface cannot build alone.
  */
-import type { EntityWorksPage } from "@/data/entity-works";
+import type { EntityWorkItem } from "@/data/entity-works";
+import type { WindowNumbers } from "@/data/window-pager";
 import type { SortDir, SortKey } from "@/config/sort";
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import type { SceneItem } from "@/features/scene-card";
 import type { ListTurn } from "@/ui/scene-list/view";
 
+/** The page fields the surface reads; a host may hold more beside them. */
+export interface EntityWorksSurfacePage {
+  items: readonly EntityWorkItem[];
+  window?: WindowNumbers | null;
+}
+
 export interface EntityWorksSurfaceRead {
   /** The last page the host read; the surface projects its rows. */
-  page: EntityWorksPage | null;
+  page: EntityWorksSurfacePage | null;
   /** A blocking read is in flight. */
   loading?: boolean;
   /** Why the last read failed, in words; null otherwise. */

@@ -4,16 +4,15 @@ import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/data/source-rows";
 import type { EntityWorkItem } from "@/data/entity-works";
 import { sessionState } from "@/features/discover-tab/state/session";
+import { sceneFilterValues } from "@/config/list-preferences";
+import { seedEntityCriteriaValues } from "@/features/entities/criteria";
+import { multiValuesOf } from "@/features/filter/criteria";
 import { t } from "@/lib/i18n";
 import {
   getTabHandlers,
   setTabHandlers,
 } from "@/features/discover-tab/state/handlers";
-import {
-  knownPageCount,
-  missingTotal,
-  tabPages,
-} from "@/features/discover-tab/data/sources";
+import { missingTotal, tabPages } from "@/features/discover-tab/data/sources";
 import { TabPane } from "@/features/discover-tab/ui/tab-pane";
 const seedRead = vi.hoisted(() => vi.fn());
 vi.mock("@/data/scene-window", () => ({
@@ -34,6 +33,12 @@ vi.mock("../../src/stores/decisions", () => ({
       ? "hidden"
       : null,
   decisionsLoaded: () => true,
+  useDecisions: (
+    selector: (state: {
+      decisions: Map<string, string>;
+      loaded: boolean;
+    }) => unknown
+  ) => selector({ decisions: new Map(), loaded: true }),
   markedAt: () => 0,
   set: async (_kind: string, endpoint: string, id: string) => {
     const key = `${endpoint}:${id}`.toLowerCase();
@@ -58,21 +63,28 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { cleanup, render } from "@testing-library/react";
 
-const setSceneState = vi.fn();
+const applySceneFilter = vi.fn();
 const retryLoad = vi.fn();
-const setReleasedOnly = vi.fn();
-const setIncludeOwned = vi.fn();
 vi.mock("@/features/discover-tab/controller", () => ({
-  setSceneState: (...args: unknown[]) => setSceneState(...args),
-  retryLoad: () => retryLoad(),
-  setReleasedOnly: (...args: unknown[]) => setReleasedOnly(...args),
-  setIncludeOwned: (...args: unknown[]) => setIncludeOwned(...args),
-  setSearchQuery: vi.fn(),
-  setZoom: vi.fn(),
-  goToPage: vi.fn(),
-  setSort: vi.fn(),
+  applySceneFilter: (...args: unknown[]) => applySceneFilter(...args),
   changePerPage: vi.fn(),
+  goToPage: vi.fn(),
+  loadMissingScenes: vi.fn(),
+  refreshTab: vi.fn(),
+  retryLoad: () => retryLoad(),
+  scanEntity: vi.fn(),
+  scanLatest: vi.fn(),
+  setSearchQuery: vi.fn(),
+  setSort: vi.fn(),
+  setSource: vi.fn(),
 }));
+
+const DEFAULT_CRITERIA = seedEntityCriteriaValues([], sceneFilterValues({}));
+
+/** The criterion values of the model the toolbar quick control applied. */
+function applied(key: Parameters<typeof multiValuesOf>[1]): string[] {
+  return multiValuesOf(applySceneFilter.mock.calls[0]?.[0], key);
+}
 
 const BOX: StashBox = {
   name: "StashDB",
@@ -144,9 +156,8 @@ beforeEach(() => {
     perPage: 40,
     currentPage: 1,
     sortDir: "DESC",
-    zoom: 1,
     searchQuery: "",
-    sceneState: "normal",
+    criteria: [...DEFAULT_CRITERIA],
     sortKey: "date",
     windowRelaxed: false,
     queryBoxes: [],
@@ -154,6 +165,12 @@ beforeEach(() => {
     findOpen: false,
     tabFetchedAt: 0,
     filteredCount: 0,
+    revision: 0,
+    refreshing: false,
+    refreshFailed: false,
+    tabOwnedFailed: false,
+    sourceEndpoint: "",
+    sourceOptions: [],
   });
 
   (
@@ -344,7 +361,7 @@ describe("the pane", () => {
     sessionState.perPage = 40;
     await seedWindow(2000, 10000);
 
-    expect(knownPageCount()).toBe(50);
+    expect(tabPages.knownPages()).toBe(50);
     // A jump stops at the loaded edge; "next" still walks past it.
   });
 
@@ -401,7 +418,8 @@ describe("the pane", () => {
     // On by default: the button is pressed and asks for the filter to open.
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
     toggle.click();
-    expect(setReleasedOnly).toHaveBeenCalledWith(false);
+    expect(applySceneFilter).toHaveBeenCalledTimes(1);
+    expect(applied("released")).toEqual([]);
   });
 
   it("toggles the library half from the toolbar", () => {
@@ -415,12 +433,12 @@ describe("the pane", () => {
     // The missing half by default: owned rows are out.
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
     toggle.click();
-    expect(setIncludeOwned).toHaveBeenCalledWith(true);
+    expect(applySceneFilter).toHaveBeenCalledTimes(1);
+    expect(applied("library")).toEqual([]);
   });
 
   it("cycles the tri-state scene filter from the toolbar", () => {
     mountPane();
-    sessionState.sceneState = "normal";
     renderUI(React.createElement(TabPane, null));
 
     const toggle = container.querySelector(
@@ -431,15 +449,8 @@ describe("the pane", () => {
     expect(toggle.getAttribute("data-sdl-state-toggle")).toBe("normal");
     expect(toggle.className).toContain("btn-secondary");
     toggle.click();
-    expect(setSceneState).toHaveBeenCalledWith("wanted");
-  });
-
-  it("hides the state button when no state filter applies", () => {
-    mountPane();
-    sessionState.sceneState = null;
-    renderUI(React.createElement(TabPane, null));
-
-    expect(container.querySelector("[data-sdl-state-toggle]")).toBeNull();
+    expect(applySceneFilter).toHaveBeenCalledTimes(1);
+    expect(applied("scene_state")).toEqual(["wanted"]);
   });
 
   it("shows the catalog-read error and retries", () => {

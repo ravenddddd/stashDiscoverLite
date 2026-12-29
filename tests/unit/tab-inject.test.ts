@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { usePluginSettingsStore } from "@/config/plugin-settings";
 import { sessionState } from "@/features/discover-tab/state/session";
 import { tabPages } from "@/features/discover-tab/data/sources";
 import {
@@ -74,6 +75,7 @@ function tagPage(): void {
 }
 
 beforeEach(() => {
+  usePluginSettingsStore.setState({ settings: {} });
   tabPages.reset();
   vi.clearAllMocks();
   document.body.innerHTML = "";
@@ -142,13 +144,11 @@ describe("injecting the tab", () => {
         value: ["cached"],
       }),
     ];
-    sessionState.releasedOnly = false;
 
     resetTabInjection();
 
     expect(sessionState.pageEndpoint).toBeNull();
     expect(sessionState.criteria).toEqual([]);
-    expect(sessionState.releasedOnly).toBe(true);
   });
 
   it("does not add a second copy", () => {

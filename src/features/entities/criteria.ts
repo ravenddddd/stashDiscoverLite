@@ -12,11 +12,12 @@
  * `released` entry when the reader includes pre-orders, exactly as the scenes
  * lists encode it.
  */
-import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import type { SceneFilterValues } from "@/config/list-preferences";
-import { filterFromPage } from "@/features/filter/host";
-import { seedSceneCriteria } from "@/features/filter/scene-criteria";
+import {
+  seedSceneCriteria,
+  seedSceneCriteriaValues,
+} from "@/features/filter/scene-criteria";
 
 /**
  * The model with the two entries present, from the saved values.
@@ -36,8 +37,5 @@ export function seedEntityCriteriaValues(
   criteria: readonly string[],
   defaults: SceneFilterValues
 ): string[] {
-  return seedEntityCriteriaModel(
-    filterFromPage({ criteria }, FilmListFilterOptions),
-    defaults
-  ).criteriaQueryParams();
+  return seedSceneCriteriaValues(criteria, defaults);
 }

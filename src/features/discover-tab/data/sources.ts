@@ -1,10 +1,10 @@
 /**
- * The tab's data: the stream read and its local filtering.
+ * The tab's data: the stream read and the paging machine behind it.
  *
  * Only one source is shown at a time (the tab is about the entity on Stash's
  * own page), and the list is the source's filmography minus what the library
- * already owns. The catalog filters ownership, decisions, search and order;
- * this module only drops the reader's own hidden scenes.
+ * already owns. The query carries the criteria; the shared surface applies the
+ * decision criterion to the rows it paints.
  */
 import { prefetchImages } from "@/lib/image-cache";
 import { imageRef } from "@/data/image-ref";
@@ -22,15 +22,10 @@ import {
   includeOwnedOf,
   setCachedOnly,
 } from "@/features/filter/criteria";
-import {
-  decisionStateOfItem,
-  filterItemsBySceneState,
-  sceneStateSetOf,
-} from "@/features/filter/decision-visibility";
 import { markedAt } from "@/stores/decisions";
 import { sessionState } from "@/features/discover-tab/state/session";
 import { syncTabUrl } from "@/features/discover-tab/state/url";
-import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
+import type { EntityWorksPage } from "@/data/entity-works";
 
 /** The tab's sort as the shared model sees it. */
 function tabSort() {
@@ -94,20 +89,6 @@ export function tabCacheOnly(): boolean {
  */
 export function includeOwnedForRead(): boolean {
   return includeOwnedOf(
-    filterFromPage({ criteria: sessionState.criteria }, FilmListFilterOptions)
-  );
-}
-
-/**
- * The decision states the list asks for, or null for every state.
- *
- * Same rule as the library half: a multi-valued criterion is one the toolbar
- * can only display as a single word, and filtering the rows by that word
- * dropped the set's other states. Absent (or unknown) values mean every
- * state, which is what the server answers too.
- */
-export function sceneStateSet(): ReadonlySet<string> | null {
-  return sceneStateSetOf(
     filterFromPage({ criteria: sessionState.criteria }, FilmListFilterOptions)
   );
 }
@@ -250,24 +231,6 @@ function applyOwned(owned: OwnedStatus | null): void {
   sessionState.tabOwnedFailed = !owned.ok;
 }
 
-/** True when the scene is on the hidden list. */
-export function isItemHidden(item: EntityWorkItem): boolean {
-  return decisionStateOfItem(item) === "hidden";
-}
-
-/**
- * The scenes the current view shows.
- *
- * The server already applied the ownership and search filters (the search is
- * a stored-rows read, see `tabCacheOnly`), so only the decision-state
- * criterion is applied locally.
- */
-export function getFilteredMissing(
-  states: ReadonlySet<string> | null = sceneStateSet()
-): EntityWorkItem[] {
-  return filterItemsBySceneState(sessionState.cachedMissing, states);
-}
-
 /** The pager's total: the read's window answered it. */
 export function missingTotal(): number {
   return tabPages.numbers().total;
@@ -276,18 +239,4 @@ export function missingTotal(): number {
 /** The pages the list has, once every page is known. */
 export function missingPageCount(): number {
   return tabPages.totalPages();
-}
-
-/**
- * The pages the list can answer right now: what a jump may open without
- * asking the source for more (native's list has the whole result; this one
- * fills in).
- *
- * The number is the rows this read matched — the *missing* ones — not every
- * row stored for the entity: an owned row is stored too, but it is not rows
- * of this list, and treating it as such offered pages that could only come
- * back empty after a long source walk.
- */
-export function knownPageCount(): number {
-  return tabPages.knownPages();
 }

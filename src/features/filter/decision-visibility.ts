@@ -34,20 +34,6 @@ export function sceneStateKeyOf(model: ListFilterModel): string {
 }
 
 /**
- * The decision states the list asks for, or null for every state.
- *
- * The decision filter is the criterion's whole set, not the toolbar's
- * one-word display of it. Absent or unknown values mean every state, which is
- * what the server answers too.
- */
-export function sceneStateSetOf(
-  model: ListFilterModel
-): ReadonlySet<string> | null {
-  const named = sceneStateValues(model);
-  return named.length ? new Set(named) : null;
-}
-
-/**
  * A row's current decision state, with the store taking over once it has
  * loaded. Before the first decisions read, the row's own catalog answer is
  * the only state available.
