@@ -34,6 +34,8 @@ export interface DownloadProfile {
   /** Downloader path prefix → Stash path prefix. */
   pathFrom: string;
   pathTo: string;
+  /** Whether a connection test probes this mapping's paths. */
+  probe: boolean;
   /** The Stash groups and Stash tags an import adds; existing ones only. */
   groupIds: string[];
   tagIds: string[];
@@ -96,6 +98,7 @@ function normaliseProfile(raw: unknown): DownloadProfile | null {
         : !(pathFrom && pathTo),
     pathFrom,
     pathTo,
+    probe: flag(data.probe, true),
     groupIds: Array.isArray(data.groupIds)
       ? list(data.groupIds)
       : legacyGroup
@@ -150,6 +153,7 @@ function builtinProfileFor(provider: string): DownloadProfile | null {
     downloadOnly: true,
     pathFrom: "",
     pathTo: "",
+    probe: true,
     groupIds: [],
     tagIds: [],
     sources: [],
@@ -197,6 +201,7 @@ export function profileRecord(
     downloadOnly: profile.downloadOnly,
     pathFrom: profile.pathFrom,
     pathTo: profile.pathTo,
+    probe: profile.probe,
     groupIds: profile.groupIds,
     tagIds: profile.tagIds,
     sources: profile.sources,

@@ -33,18 +33,15 @@ import {
   ModalTitle,
   Spinner,
   faArrowRight,
-  faPhone,
-  faPhoneSlash,
 } from "@/native/stash";
 import { React } from "@/ui/react";
-import { InfoDialog } from "@/ui/controls/info-dialog";
 import { MultiSelect, type MultiOption } from "@/ui/controls/multi-select";
-import { IconToggle } from "@/ui/filters/icon-toggle";
 import { Tip } from "@/ui/tip";
 import { PathPicker } from "../sources/path-picker";
 import { checkBadge, type CheckBadgeState } from "../sources/check-badge";
 import { useManualCheck } from "../sources/use-manual-check";
 import { Select, Switch } from "../sections/controls";
+import { ProbeHelpDialog, ProbeToggle } from "./probe-toggle";
 import { toastWhisparrFailure } from "./whisparr-toast";
 
 /** A draft row needs a stable key for React while Sortable moves the nodes. */
@@ -314,7 +311,7 @@ export function WhisparrDialog(props: {
               <>
                 <div className="sdl-dialog-field">
                   <label htmlFor="sdl-wr-download-only">
-                    {t("sdl.settings.providers.whisparr.downloadOnly")}
+                    {t("sdl.settings.providers.general.downloadOnly")}
                   </label>
                   <div className="d-flex align-items-center">
                     <Switch
@@ -323,7 +320,7 @@ export function WhisparrDialog(props: {
                       onChange={setDownloadOnly}
                     />
                     <span className="text-muted ml-2">
-                      {t("sdl.settings.providers.whisparr.downloadOnlyHint")}
+                      {t("sdl.settings.providers.general.downloadOnlyHint")}
                     </span>
                   </div>
                 </div>
@@ -434,20 +431,10 @@ export function WhisparrDialog(props: {
                             >
                               {t("sdl.settings.providers.general.browse")}
                             </Button>
-                            <IconToggle
-                              icon={entry.probe ? faPhone : faPhoneSlash}
-                              label={t(
-                                entry.probe
-                                  ? "sdl.settings.providers.whisparr.probeOn"
-                                  : "sdl.settings.providers.whisparr.probeOff"
-                              )}
-                              variant={entry.probe ? "secondary" : "warning"}
-                              size="sm"
-                              pressed={entry.probe}
-                              onContextMenu={() => setProbeHelp(true)}
-                              onClick={() =>
-                                updateRoot(index, { probe: !entry.probe })
-                              }
+                            <ProbeToggle
+                              probe={entry.probe}
+                              onChange={(probe) => updateRoot(index, { probe })}
+                              onHelp={() => setProbeHelp(true)}
                             />
                           </>
                         )}
@@ -594,17 +581,11 @@ export function WhisparrDialog(props: {
           onClose={() => setPicking(null)}
         />
       ) : null}
-      {probeHelp ? (
-        <InfoDialog
-          title={t("sdl.settings.providers.whisparr.probeHelpTitle")}
-          paragraphs={[
-            t("sdl.settings.providers.whisparr.probeHelpBody", {
-              name: t("sdl.settings.providers.whisparr"),
-            }),
-          ]}
-          onClose={() => setProbeHelp(false)}
-        />
-      ) : null}
+      <ProbeHelpDialog
+        show={probeHelp}
+        name={t("sdl.settings.providers.whisparr")}
+        onClose={() => setProbeHelp(false)}
+      />
     </>
   );
 }

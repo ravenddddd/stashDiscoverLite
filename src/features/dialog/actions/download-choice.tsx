@@ -105,7 +105,7 @@ function previewRows(
   if (profile.downloadOnly) {
     rows.push([
       t("sdl.provider.downloader.mode"),
-      t("sdl.provider.downloader.downloadOnly"),
+      t("sdl.settings.providers.general.downloadOnly"),
     ]);
   } else {
     rows.push([

@@ -215,6 +215,19 @@ class ProfilesTest(unittest.TestCase):
         self.assertEqual(profile["tagIds"], [])
         self.assertEqual(profile["sources"], [])
         self.assertEqual(profile["downloadDir"], "")
+        self.assertEqual(profile["probe"], True)
+        skipped = profiles.find(
+            cfg_with(
+                {
+                    "name": "Skipped",
+                    "provider": "qbittorrent",
+                    "probe": False,
+                }
+            ),
+            "Skipped",
+            "qbittorrent",
+        )
+        self.assertEqual(skipped["probe"], False)
 
 
 if __name__ == "__main__":

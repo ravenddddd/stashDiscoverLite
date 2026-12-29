@@ -103,6 +103,20 @@ describe("download profiles", () => {
     });
   });
 
+  it("keeps a record's path probe switch", () => {
+    const map = settings([
+      { id: "p", name: "P", provider: "qbittorrent", probe: false },
+    ]);
+    const stored = storedDownloadProfiles(map)[0]!;
+    expect(stored.probe).toBe(false);
+    expect(profileRecord(stored).probe).toBe(false);
+    expect(
+      storedDownloadProfiles(
+        settings([{ id: "q", name: "Q", provider: "qbittorrent" }])
+      )[0]?.probe
+    ).toBe(true);
+  });
+
   it("reads the mode from an old record's mapping", () => {
     // Records written before the switch imported only when they carried a
     // mapping; an empty or half-set pair was the old push-only state.

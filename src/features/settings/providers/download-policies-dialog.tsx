@@ -9,12 +9,14 @@ import { t } from "@/lib/i18n";
 import {
   Button,
   FormControl,
+  Icon,
   Modal,
   ModalBody,
   ModalFooter,
   ModalHeader,
   ModalTitle,
   Spinner,
+  faArrowRight,
 } from "@/native/stash";
 import { React } from "@/ui/react";
 import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
@@ -34,8 +36,10 @@ import { versionAtLeast } from "@/lib/versions";
 import { PathPicker } from "../sources/path-picker";
 import { resultText } from "../import/import-path";
 import { Tip } from "@/ui/tip";
+import { toast } from "@/ui/toast";
+import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import { Select, Switch } from "../sections/controls";
-import { PathTestDialog } from "./path-test-dialog";
+import { ProbeHelpDialog, ProbeToggle } from "./probe-toggle";
 
 interface GroupRow {
   id: string;
@@ -101,19 +105,18 @@ export function DownloadPoliciesDialog(props: {
   // pair changed, so the dialog keeps trusting it.
   const [categoriesRead, setCategoriesRead] = React.useState(false);
   const [picking, setPicking] = React.useState(false);
-  // The test's explanation, shown before it runs. qB writes a marker and
-  // offers to connect without the test when Stash cannot write; Transmission
-  // has no listing call, so its dialog only asks to save the pair unverified.
-  const [asking, setAsking] = React.useState(false);
+  const [probeHelp, setProbeHelp] = React.useState(false);
   // The pane is where the picker menus belong: with a target they are
   // fixed-positioned inside the dialog instead of scrolling the page behind.
   const [menuHost, setMenuHost] = React.useState<HTMLDivElement | null>(null);
   const [probe, setProbe] = React.useState<PathProbeResult | null>(null);
   const [testing, setTesting] = React.useState(false);
+  const mounted = useMountedRef();
   const provider = String(settingValue(props.settings, "downloaderType") ?? "")
     .trim()
     .toLowerCase();
   const spec = downloaderSpec(provider);
+  const canProbe = spec?.caps.listDirectory === true;
   const categoryLocation = spec?.location === "category";
   const providerName = spec?.name ?? provider;
   // The sequential switches are qBittorrent 4.1.0+ features; an unknown
@@ -181,6 +184,7 @@ export function DownloadPoliciesDialog(props: {
   }, []);
 
   const current = draft.find((profile) => profile.id === selected) ?? draft[0];
+  const skipProbe = current?.probe === false;
 
   const update = (patch: Partial<DownloadProfile>): void => {
     if (!current) return;
@@ -229,17 +233,18 @@ export function DownloadPoliciesDialog(props: {
     !savedPair ||
     selectorChanged ||
     (current?.pathTo ?? "") !== savedPair.to ||
-    (categoriesRead && mappingFrom !== savedPair.from);
+    (categoriesRead && mappingFrom !== savedPair.from) ||
+    (current?.probe ?? true) !== (savedCurrent?.probe ?? true);
   const usingSavedMapping = !!savedPair && !pairChanged;
 
   // A fresh probe for the pair on screen wins over the saved state: an
   // explicit failure must not look savable. The saved state only answers when
   // there is no answer for this pair in the session.
-  const tested: PathProbeResult | null =
-    probe ??
-    (usingSavedMapping
-      ? { ok: true, tested: spec?.caps.listDirectory === true }
-      : null);
+  const tested: PathProbeResult | null = skipProbe
+    ? mappingFrom && current?.pathTo
+      ? { ok: true }
+      : null
+    : (probe ?? (usingSavedMapping ? { ok: true } : null));
   // A pair can pass the marker test and still be unusable: a folder outside
   // every library path is visible to both sides but the scan would find
   // nothing there. That warning is a failure for the row.
@@ -252,21 +257,29 @@ export function DownloadPoliciesDialog(props: {
 
   /**
    * Tests the pair. Taking the downloader path as an argument lets a category
-   * or directory change test the new path before the state update lands.
+   * or directory change test the new path before the state update lands. A
+   * provider without a listing call saves the pair unverified.
    */
   const runProbe = (
     downloaderPath = mappingFrom,
-    stashPath = current?.pathTo ?? "",
-    // Only Transmission asks for this: it has no listing call to read the
-    // marker back with, so the pair is saved unverified after a confirmation.
-    skipTest = false
+    stashPath = current?.pathTo ?? ""
   ): void => {
     if (!stashPath || !pathsReady) return;
     setTesting(true);
     setProbe(null);
-    probeDownloadPath(stashPath, { downloaderPath, skipTest })
+    const finish = (result: PathProbeResult): void => {
+      setProbe(result);
+      const failure = resultText(result);
+      if (failure && mounted.current) {
+        toast(failure.text, { variant: "danger" });
+      }
+    };
+    probeDownloadPath(stashPath, {
+      downloaderPath,
+      skipTest: !canProbe || skipProbe,
+    })
       .then((result) => {
-        setProbe(result);
+        finish(result);
         if (result.ok && result.downloader_path && result.stash_path) {
           update({
             pathFrom: result.downloader_path,
@@ -275,7 +288,7 @@ export function DownloadPoliciesDialog(props: {
         }
       })
       .catch((error: unknown) =>
-        setProbe({ error: "failed", detail: String(error) })
+        finish({ error: "failed", detail: String(error) })
       )
       .finally(() => setTesting(false));
   };
@@ -286,22 +299,34 @@ export function DownloadPoliciesDialog(props: {
   const mappingReady =
     current?.downloadOnly === true || (tested?.ok === true && !notScannable);
 
+  const badgeState = failed
+    ? "failed"
+    : skipProbe
+      ? "skipped"
+      : tested?.ok
+        ? "ok"
+        : "untested";
+  const badge = {
+    failed: {
+      className: "badge bg-danger",
+      text: t("sdl.settings.providers.general.check.fail"),
+    },
+    skipped: {
+      className: "badge bg-secondary",
+      text: t("sdl.settings.providers.general.statusSkipped"),
+    },
+    ok: {
+      className: "badge bg-success",
+      text: t("sdl.settings.providers.general.check.ok"),
+    },
+    untested: {
+      className: "badge bg-secondary",
+      text: t("sdl.settings.providers.general.statusUntested"),
+    },
+  }[badgeState];
   const stateBadge = (
-    <span
-      className={
-        failed
-          ? "badge bg-danger"
-          : tested?.ok
-            ? "badge bg-success"
-            : "badge bg-secondary"
-      }
-      aria-label={failureText || undefined}
-    >
-      {failed
-        ? t("sdl.settings.providers.general.check.fail")
-        : tested?.ok
-          ? t("sdl.settings.providers.general.check.ok")
-          : t("sdl.settings.providers.general.statusUntested")}
+    <span className={badge.className} aria-label={failureText || undefined}>
+      {badge.text}
     </span>
   );
 
@@ -385,6 +410,7 @@ export function DownloadPoliciesDialog(props: {
                     downloadOnly: true,
                     pathFrom: "",
                     pathTo: "",
+                    probe: true,
                     groupIds: [],
                     tagIds: [],
                     sources: [],
@@ -434,16 +460,18 @@ export function DownloadPoliciesDialog(props: {
                     </div>
                   )}
                   <div className="sdl-dialog-field">
-                    <label>{t("sdl.provider.downloader.mode")}</label>
-                    <div className="sdl-dp-toggles">
-                      <label>
-                        <Switch
-                          id="sdl-dp-download-only"
-                          checked={current.downloadOnly}
-                          onChange={(on) => update({ downloadOnly: on })}
-                        />
-                        {t("sdl.provider.downloader.downloadOnly")}
-                      </label>
+                    <label htmlFor="sdl-dp-download-only">
+                      {t("sdl.settings.providers.general.downloadOnly")}
+                    </label>
+                    <div className="d-flex align-items-center">
+                      <Switch
+                        id="sdl-dp-download-only"
+                        checked={current.downloadOnly}
+                        onChange={(on) => update({ downloadOnly: on })}
+                      />
+                      <span className="text-muted ml-2">
+                        {t("sdl.settings.providers.general.downloadOnlyHint")}
+                      </span>
                     </div>
                   </div>
                   {categoryLocation ? (
@@ -466,9 +494,12 @@ export function DownloadPoliciesDialog(props: {
                         onChange={(value) => {
                           update({ category: value });
                           // The downloader path comes from the category, so a
-                          // change is tested at once — if a Stash side is set.
-                          if (pathsReady && current?.pathTo) {
+                          // change is tested at once — if a Stash side is set
+                          // and the path probe is on.
+                          if (!skipProbe && pathsReady && current?.pathTo) {
                             runProbe(categoryPathFor(value));
+                          } else {
+                            setProbe(null);
                           }
                         }}
                       />
@@ -567,7 +598,12 @@ export function DownloadPoliciesDialog(props: {
                               placeholder="—"
                               readOnly
                             />
-                            <span className="text-muted">→</span>
+                            <span
+                              className="text-muted sdl-arrow"
+                              aria-hidden="true"
+                            >
+                              <Icon icon={faArrowRight} />
+                            </span>
                             <FormControl
                               className="input-control"
                               value={current.pathTo}
@@ -581,20 +617,29 @@ export function DownloadPoliciesDialog(props: {
                             ) : (
                               stateBadge
                             )}
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              disabled={
-                                testing || !current.pathTo || !pathsReady
-                              }
-                              onClick={() => setAsking(true)}
-                            >
-                              {testing ? (
-                                <Spinner animation="border" size="sm" />
-                              ) : (
-                                t("sdl.settings.general.connectionTest")
-                              )}
-                            </Button>
+                            {skipProbe ? null : (
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                disabled={
+                                  testing || !current.pathTo || !pathsReady
+                                }
+                                onClick={() => runProbe()}
+                              >
+                                {testing ? (
+                                  <Spinner animation="border" size="sm" />
+                                ) : (
+                                  t("sdl.settings.general.connectionTest")
+                                )}
+                              </Button>
+                            )}
+                            {canProbe ? (
+                              <ProbeToggle
+                                probe={current.probe}
+                                onChange={(probe) => update({ probe })}
+                                onHelp={() => setProbeHelp(true)}
+                              />
+                            ) : null}
                             <Button
                               variant="secondary"
                               size="sm"
@@ -663,21 +708,30 @@ export function DownloadPoliciesDialog(props: {
           <Button variant="secondary" onClick={props.onClose}>
             {t("native.actions.cancel")}
           </Button>
-          <Button
-            variant="primary"
-            disabled={!mappingReady || !editorReady}
-            title={
+          <Tip
+            label={
               mappingReady
                 ? undefined
-                : t("sdl.settings.providers.downloader.policies.saveNeedsTest")
+                : !mappingFrom || !current?.pathTo
+                  ? t(
+                      "sdl.settings.providers.downloader.policies.saveNeedsPath"
+                    )
+                  : t(
+                      "sdl.settings.providers.downloader.policies.saveNeedsTest"
+                    )
             }
-            onClick={() => {
-              props.onSaveProfiles(draft);
-              props.onClose();
-            }}
           >
-            {t("sdl.settings.providers.general.save")}
-          </Button>
+            <Button
+              variant="primary"
+              disabled={!mappingReady || !editorReady}
+              onClick={() => {
+                props.onSaveProfiles(draft);
+                props.onClose();
+              }}
+            >
+              {t("sdl.settings.providers.general.save")}
+            </Button>
+          </Tip>
         </ModalFooter>
       </Modal>
       {picking ? (
@@ -691,27 +745,11 @@ export function DownloadPoliciesDialog(props: {
           onClose={() => setPicking(false)}
         />
       ) : null}
-      {asking ? (
-        <PathTestDialog
-          className="sdl-download-policies"
-          note={t("sdl.settings.providers.path.testNote", {
-            name: providerName,
-          })}
-          onClose={() => setAsking(false)}
-          onSkip={() => {
-            setAsking(false);
-            runProbe(mappingFrom, current?.pathTo ?? "", true);
-          }}
-          onTest={
-            spec?.caps.listDirectory
-              ? () => {
-                  setAsking(false);
-                  runProbe();
-                }
-              : undefined
-          }
-        />
-      ) : null}
+      <ProbeHelpDialog
+        show={probeHelp}
+        name={providerName}
+        onClose={() => setProbeHelp(false)}
+      />
     </>
   );
 }

@@ -2,9 +2,9 @@
 /**
  * The policies dialog's scan path mapping.
  *
- * qBittorrent has a listing call, so its test runs at once. Transmission has
- * none: the button asks first, and confirming the dialog stores the pair as
- * entered — the badge then says so rather than claiming a test passed.
+ * qBittorrent has a listing call, so its probe toggle decides whether the
+ * test writes a marker or saves the pair unverified. Transmission has none:
+ * its tests always save the pair unverified and no probe toggle is shown.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
@@ -58,6 +58,9 @@ vi.mock("@/api/stash", () => ({
 vi.mock("@/data/source-rows", () => ({
   getStashBoxes: () => Promise.resolve([]),
 }));
+
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("@/ui/toast", () => ({ toast }));
 
 import { DownloadPoliciesSetting } from "@/features/settings/providers/download-policies";
 
@@ -141,6 +144,7 @@ const TRANSMISSION = {
 beforeEach(() => {
   setLocale("");
   probeApi.probeDownloadPath.mockReset();
+  toast.mockReset();
   catalogApi.downloaderCategories.mockReset();
   catalogApi.downloaderCategories.mockResolvedValue({
     categories: [],
@@ -164,7 +168,7 @@ describe("the scan path mapping in the policies dialog", () => {
     ).not.toBeNull();
   });
 
-  it("tests a qBittorrent pair after confirming the dialog", async () => {
+  it("tests a qBittorrent pair when its probe toggle is on", async () => {
     catalogApi.downloaderCategories.mockResolvedValue({
       categories: [{ name: "hentai", savePath: "/dl/hentai" }],
       defaultPath: "/dl",
@@ -181,16 +185,9 @@ describe("the scan path mapping in the policies dialog", () => {
     await act(async () => {
       button(container, "Connection test")?.click();
     });
-    // The test writes into the Stash-side folder, so it explains itself first.
-    const ask = dialogTitled(container, "Test the path mapping");
-    expect(ask).not.toBeNull();
-    expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
-
-    await act(async () => {
-      button(ask as Element, "Connection test")?.click();
-    });
     await flush();
 
+    expect(dialogTitled(container, "Test the path mapping")).toBeNull();
     expect(probeApi.probeDownloadPath).toHaveBeenCalledWith("/download", {
       downloaderPath: "/dl",
       skipTest: false,
@@ -198,55 +195,45 @@ describe("the scan path mapping in the policies dialog", () => {
     expect(container.textContent).toContain("Connected");
   });
 
-  it("can save a qBittorrent pair without the write test", async () => {
+  it("saves a qBittorrent pair directly when its probe toggle is off", async () => {
     catalogApi.downloaderCategories.mockResolvedValue({
       categories: [],
       defaultPath: "/dl",
     });
-    probeApi.probeDownloadPath.mockResolvedValue({
-      ok: true,
-      tested: false,
-      provider: "qbittorrent",
-      downloader_path: "/dl",
-      stash_path: "/download",
-    });
     const container = await mount(QB);
-
+    const toggle = container.querySelector(
+      ".sdl-dp-mapping-controls button[aria-pressed]"
+    ) as HTMLButtonElement;
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
     await act(async () => {
-      button(container, "Connection test")?.click();
+      fireEvent.click(toggle);
     });
-    const ask = dialogTitled(container, "Test the path mapping") as Element;
-    await act(async () => {
-      button(ask, "Connect without the test")?.click();
-    });
-    await flush();
-
-    expect(probeApi.probeDownloadPath).toHaveBeenCalledWith("/download", {
-      downloaderPath: "/dl",
-      skipTest: true,
-    });
-    expect(container.textContent).toContain("Connected");
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(button(container, "Connection test")).toBeNull();
+    expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Skipped");
+    expect(container.textContent).not.toContain("Connected");
     expect(button(container, "Save")?.disabled).toBe(false);
   });
 
-  it("runs no test when the qBittorrent dialog is cancelled", async () => {
+  it("explains the path test from the downloader toggle's context menu", async () => {
     catalogApi.downloaderCategories.mockResolvedValue({
       categories: [],
       defaultPath: "/dl",
     });
     const container = await mount(QB);
-    await act(async () => {
-      button(container, "Connection test")?.click();
-    });
-    const ask = dialogTitled(container, "Test the path mapping") as Element;
-    await act(async () => {
-      button(ask, "Cancel")?.click();
-    });
-    expect(dialogTitled(container, "Test the path mapping")).toBeNull();
-    expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
+    const toggle = container.querySelector(
+      ".sdl-dp-mapping-controls button[aria-pressed]"
+    ) as HTMLButtonElement;
+    fireEvent.contextMenu(toggle);
+    const help = dialogTitled(container, "Path test help") as Element;
+    expect(help).not.toBeNull();
+    expect(help.textContent).toContain("qBittorrent");
+    fireEvent.click(button(help, "Close") as Element);
+    expect(dialogTitled(container, "Path test help")).toBeNull();
   });
 
-  it("asks before saving a Transmission pair unverified", async () => {
+  it("tests a Transmission pair unverified without a probe toggle", async () => {
     catalogApi.downloaderCategories.mockResolvedValue({
       categories: [],
       defaultPath: "/downloads",
@@ -259,20 +246,12 @@ describe("the scan path mapping in the policies dialog", () => {
       stash_path: "/download/complete",
     });
     const container = await mount(TRANSMISSION);
+    expect(
+      container.querySelector(".sdl-dp-mapping-controls button[aria-pressed]")
+    ).toBeNull();
 
     await act(async () => {
       button(container, "Connection test")?.click();
-    });
-    // Pressing the button only explains; nothing is sent yet.
-    expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
-    const ask = dialogTitled(container, "Test the path mapping");
-    expect(ask).not.toBeNull();
-    // No listing call means no verified option: the unverified pair is all
-    // this provider can offer.
-    expect(button(ask as Element, "Connection test")).toBeNull();
-
-    await act(async () => {
-      button(ask as Element, "Connect without the test")?.click();
     });
     await flush();
 
@@ -375,10 +354,6 @@ describe("the scan path mapping in the policies dialog", () => {
     await act(async () => {
       button(container, "Connection test")?.click();
     });
-    const ask = dialogTitled(container, "Test the path mapping") as Element;
-    await act(async () => {
-      button(ask, "Connection test")?.click();
-    });
     await flush();
 
     expect(container.textContent).toContain("No connection");
@@ -387,6 +362,10 @@ describe("the scan path mapping in the policies dialog", () => {
     expect(
       container.querySelector('[aria-label*="cannot access"]')
     ).not.toBeNull();
+    expect(toast).toHaveBeenCalledWith(
+      expect.stringContaining("Stash cannot access"),
+      { variant: "danger" }
+    );
   });
 
   it("treats a pair outside the library as a failure, not a pass", async () => {
@@ -406,10 +385,6 @@ describe("the scan path mapping in the policies dialog", () => {
 
     await act(async () => {
       button(container, "Connection test")?.click();
-    });
-    const ask = dialogTitled(container, "Test the path mapping") as Element;
-    await act(async () => {
-      button(ask, "Connection test")?.click();
     });
     await flush();
 
@@ -449,6 +424,9 @@ describe("the scan path mapping in the policies dialog", () => {
     });
     expect(container.textContent).toContain("Not tested");
     expect(button(container, "Save")?.disabled).toBe(true);
+    expect(button(container, "Save")?.title).toBe(
+      "Enter a path mapping, or turn on Download only."
+    );
   });
 
   it("opens the empty built-in as download-only and saves it", async () => {
@@ -518,18 +496,5 @@ describe("the scan path mapping in the policies dialog", () => {
       skipTest: false,
     });
     expect(button(container, "Save")?.disabled).toBe(false);
-  });
-
-  it("lets the dialog be dismissed without saving anything", async () => {
-    const container = await mount(TRANSMISSION);
-    await act(async () => {
-      button(container, "Connection test")?.click();
-    });
-    const ask = dialogTitled(container, "Test the path mapping") as Element;
-    await act(async () => {
-      button(ask, "Cancel")?.click();
-    });
-    expect(dialogTitled(container, "Test the path mapping")).toBeNull();
-    expect(probeApi.probeDownloadPath).not.toHaveBeenCalled();
   });
 });
