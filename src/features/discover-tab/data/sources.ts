@@ -13,17 +13,20 @@ import { PagedList, type PagedApply } from "@/data/paged-list";
 import { streamSceneWindow, type SceneWindowSource } from "@/data/scene-window";
 import type { OwnedStatus } from "@/data/catalog-rows";
 import { sortScenesInPlace } from "@/data/scenes";
-import { isSceneState } from "@/config/scene-state";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import {
   cachedOnlyOf,
-  criterionValuesOf,
   includeOwnedOf,
   setCachedOnly,
 } from "@/features/filter/criteria";
-import { isHidden, decisionKindOf, markedAt } from "@/stores/decisions";
+import {
+  decisionStateOfItem,
+  filterItemsBySceneState,
+  sceneStateSetOf,
+} from "@/features/filter/decision-visibility";
+import { markedAt } from "@/stores/decisions";
 import { sessionState } from "@/features/discover-tab/state/session";
 import { syncTabUrl } from "@/features/discover-tab/state/url";
 import type { EntityWorkItem, EntityWorksPage } from "@/data/entity-works";
@@ -103,16 +106,9 @@ export function includeOwnedForRead(): boolean {
  * state, which is what the server answers too.
  */
 export function sceneStateSet(): ReadonlySet<string> | null {
-  const values =
-    criterionValuesOf(
-      filterFromPage(
-        { criteria: sessionState.criteria },
-        FilmListFilterOptions
-      ),
-      "scene_state"
-    ) ?? [];
-  const named = values.filter(isSceneState);
-  return named.length ? new Set(named) : null;
+  return sceneStateSetOf(
+    filterFromPage({ criteria: sessionState.criteria }, FilmListFilterOptions)
+  );
 }
 
 /**
@@ -276,42 +272,22 @@ function applyOwned(owned: OwnedStatus | null): void {
   sessionState.tabOwnedFailed = !owned.ok;
 }
 
-/**
- * True when the scene is on the hidden list.
- *
- * The catalog answers per row (`state`), so a hide written anywhere on the
- * page is visible here; the decisions store is the fallback for an item built
- * from a row that has not been read back yet.
- */
+/** True when the scene is on the hidden list. */
 export function isItemHidden(item: EntityWorkItem): boolean {
-  if (item.state) return item.state === "hidden";
-  const endpoint = item.endpoint ?? item.box?.endpoint;
-  return isHidden(String(endpoint ?? ""), String(item.scene?.id ?? ""));
-}
-
-/** The decision a row carries: the read's own answer first, then the store. */
-function decisionKindOfItem(item: EntityWorkItem): "wanted" | "hidden" | null {
-  if (item.state === "wanted" || item.state === "hidden") return item.state;
-  const endpoint = String(item.endpoint ?? item.box?.endpoint ?? "");
-  return decisionKindOf(endpoint, String(item.scene?.id ?? ""));
+  return decisionStateOfItem(item) === "hidden";
 }
 
 /**
  * The scenes the current view shows.
  *
- * The server already applied the ownership, decision and search filters (the
- * search is a stored-rows read, see `tabCacheOnly`), so only the reader's own
- * hide records are left to drop. The decision filter is the criterion's
- * set, not the toolbar's one-word display of it: re-filtering by that word
- * dropped the states a frozen control cannot show.
+ * The server already applied the ownership and search filters (the search is
+ * a stored-rows read, see `tabCacheOnly`), so only the decision-state
+ * criterion is applied locally.
  */
 export function getFilteredMissing(
   states: ReadonlySet<string> | null = sceneStateSet()
 ): EntityWorkItem[] {
-  if (!states) return sessionState.cachedMissing;
-  return sessionState.cachedMissing.filter((item) =>
-    states.has(decisionKindOfItem(item) ?? "normal")
-  );
+  return filterItemsBySceneState(sessionState.cachedMissing, states);
 }
 
 /** The pager's total: the read's window answered it. */

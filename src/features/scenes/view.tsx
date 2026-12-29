@@ -34,9 +34,14 @@ import {
 import { errText } from "@/lib/failure-text";
 import { useSceneFilter } from "@/features/filter";
 import {
+  filterItemsBySceneState,
+  sceneStateKeyOf,
+} from "@/features/filter/decision-visibility";
+import {
   readSceneCriteria,
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
+import { useDecisionRepaint } from "@/stores/decision-repaint";
 import { useSceneList } from "@/ui/scene-list/use-scene-list";
 import { SceneGrid, SceneListView } from "@/ui/scene-list/view";
 import { streamExtent } from "./data";
@@ -155,9 +160,9 @@ function SceneFeedList(props: { view: string }): unknown {
   // The read already carries the page's search (config/search) and the
   // store's order: the rows are drawn as they came, never sorted or sliced
   // again here.
-  const rows = (data?.items ?? []) as SceneItem[];
+  const rawRows = (data?.items ?? []) as SceneItem[];
   const extent = data ? streamExtent(data, perPage) : null;
-  const totalItems = extent ? extent.total : rows.length;
+  const totalItems = extent ? extent.total : rawRows.length;
   const jumpPages = extent ? extent.jumpPages : undefined;
   // A read in flight: a page turn, the first load of a view, a refresh. The
   // grid gives way to Stash's loading panel, as it does on the entity tab.
@@ -165,6 +170,14 @@ function SceneFeedList(props: { view: string }): unknown {
   // The criteria and their quick values, the way every page-layer list reads
   // them (features/core/list-binding).
   const quick = useSceneQuickFilters(settings);
+  const revision = useDecisionRepaint((state) => state.revision);
+  const stateKey = sceneStateKeyOf(quick.model);
+  // Project the decisions store onto the rows already on screen, so the
+  // closed dialog's mark lands at once while the authoritative read runs.
+  const rows = React.useMemo(() => {
+    const states = stateKey ? new Set(stateKey.split(",")) : null;
+    return filterItemsBySceneState(rawRows, states);
+  }, [rawRows, stateKey, revision]);
   // The saved preferences are the opening filter: seed a list whose address
   // names no criteria, once per mode. An address that names criteria (a back
   // step, an edited link) keeps its own, including the page it opens on; a

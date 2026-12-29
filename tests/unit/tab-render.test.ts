@@ -33,8 +33,7 @@ vi.mock("../../src/stores/decisions", () => ({
     decisionState.hidden.has(`${endpoint}:${id}`.toLowerCase())
       ? "hidden"
       : null,
-  isHidden: (endpoint: string, id: string) =>
-    decisionState.hidden.has(`${endpoint}:${id}`.toLowerCase()),
+  decisionsLoaded: () => true,
   markedAt: () => 0,
   set: async (_kind: string, endpoint: string, id: string) => {
     const key = `${endpoint}:${id}`.toLowerCase();

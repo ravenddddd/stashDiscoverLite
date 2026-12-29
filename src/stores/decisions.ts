@@ -28,8 +28,11 @@ interface DecisionRecord {
 
 export const useDecisions = create<{
   decisions: ReadonlyMap<string, DecisionRecord>;
+  /** Whether the server's decision list has been read once. */
+  loaded: boolean;
 }>(() => ({
   decisions: new Map(),
+  loaded: false,
 }));
 
 let loading: Promise<void> | null = null;
@@ -56,7 +59,7 @@ export function reloadDecisions(): Promise<void> {
           at: Number(row.created_at) || 0,
         });
       }
-      useDecisions.setState({ decisions: next });
+      useDecisions.setState({ decisions: next, loaded: true });
     })
     .catch(() => {
       // The store is unavailable (no Python): every answer is "none" and the
@@ -86,8 +89,9 @@ export function markedAt(endpoint: string, sceneId: string): number {
   );
 }
 
-export function isHidden(endpoint: string, sceneId: string): boolean {
-  return decisionKindOf(endpoint, sceneId) === "hidden";
+/** Whether the decisions list has been read from the server at least once. */
+export function decisionsLoaded(): boolean {
+  return useDecisions.getState().loaded;
 }
 
 /**

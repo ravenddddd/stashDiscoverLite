@@ -21,7 +21,7 @@ const KEY = "https://box.test/graphql:s1";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  useDecisions.setState({ decisions: new Map() });
+  useDecisions.setState({ decisions: new Map(), loaded: false });
 });
 
 describe("a failed decision write", () => {

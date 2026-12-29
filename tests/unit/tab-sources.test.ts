@@ -8,7 +8,11 @@ vi.mock("@/lib/image-cache", () => ({
   prefetchImages: vi.fn(),
   noteImage: vi.fn(),
 }));
-vi.mock("@/stores/decisions", () => ({ isHidden: () => false }));
+vi.mock("@/stores/decisions", () => ({
+  decisionKindOf: () => null,
+  decisionsLoaded: () => false,
+  markedAt: () => 0,
+}));
 
 import { catalogScenes, catalogStream } from "@/api/catalog";
 import {

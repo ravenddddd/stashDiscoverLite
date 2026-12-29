@@ -22,6 +22,7 @@ import {
   ensureData,
   loadDataset,
   refreshDataset,
+  refreshDatasets,
   refreshStreamDataset,
   restartDataset,
   setDataHandlers,
@@ -152,14 +153,18 @@ export function installDiscoverPage(): void {
     loadLinked: loadLinkedPerformers,
   });
 
-  // A decision changed (hidden here, undone, or restored on the
-  // management page): rerun the pipeline over the cache. No new box request —
-  // the hidden scenes are still in the cache and are pruned on the way out.
+  // A decision changed: keep the rows on screen and refresh the current
+  // view's datasets behind them. Other loaded views refresh when entered.
   useDecisionRepaint.subscribe(() => {
     void reloadDecisions();
-    pageState.d = {};
-    pageState.err = {};
-    ensureData(viewDataKeys(pageState.view));
+    const current = viewDataKeys(pageState.view);
+    if (pageState.view === "search" && pageState.d.search) {
+      current.push("search");
+    }
+    const loaded = current.filter((key) => pageState.d[key]);
+    const missing = current.filter((key) => !pageState.d[key]);
+    if (loaded.length) refreshDatasets(loaded);
+    if (missing.length) ensureData(missing);
     notifyPage();
   });
 
