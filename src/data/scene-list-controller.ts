@@ -32,21 +32,42 @@ export class SceneListController<
   }
 
   private reportStatus(patch: Partial<SceneListStatus>): void {
+    const loadingChanged =
+      patch.loading !== undefined && patch.loading !== this.statusState.loading;
+    const refreshChanged =
+      patch.refreshing !== undefined &&
+      patch.refreshing !== this.statusState.refreshing;
+    if (!loadingChanged && !refreshChanged) return;
     Object.assign(this.statusState, patch);
     this.controllerHost.onStatus?.({ ...this.statusState });
   }
 
-  /** Refresh behind the rows on screen, reporting the quiet lifecycle. */
-  refreshQuiet(force = true): Promise<boolean> {
+  /**
+   * Refresh behind the rows on screen, reporting the quiet lifecycle.
+   *
+   * A surface with its own failure presentation passes `onFailure`; the host's
+   * default error handler answers otherwise.
+   */
+  refreshQuiet(
+    force = true,
+    onFailure?: (failure: unknown) => void
+  ): Promise<boolean> {
     return quietRefresh(
       this,
       {
         onStart: () => this.reportStatus({ refreshing: true }),
-        onFailure: (failure) => this.controllerHost.error(failure),
+        onFailure: (failure) =>
+          onFailure ? onFailure(failure) : this.controllerHost.error(failure),
         onFinish: () => this.reportStatus({ refreshing: false }),
       },
       force
     );
+  }
+
+  /** A new list drops the flags the previous list's reads owned. */
+  reset(): void {
+    super.reset();
+    this.reportStatus({ loading: false, refreshing: false });
   }
 
   /** Blocking refresh in front of the reader; the host sees the loading lifecycle. */

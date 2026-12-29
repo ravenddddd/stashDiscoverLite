@@ -15,6 +15,7 @@ import {
   type PagedPage,
 } from "@/data/paged-list";
 import { quietRefresh } from "@/data/quiet-refresh";
+import type { SceneListControllerHost } from "@/data/scene-list-controller";
 import type { SceneWindowSource } from "@/data/scene-window";
 import { React } from "@/ui/react";
 
@@ -56,7 +57,7 @@ export type SceneWindowHost<Page extends PagedPage> =
       | { source(): SceneWindowSource<Page>; createList?: never }
       | {
           source?: never;
-          createList(host: PagedListHost<Page>): PagedList<Page>;
+          createList(host: SceneListControllerHost<Page>): PagedList<Page>;
         }
     );
 
@@ -92,25 +93,25 @@ export function useSceneWindow<Page extends PagedPage>(
   const painted = React.useRef<Page | null>(null);
   const listRef = React.useRef<PagedList<Page> | null>(null);
   if (!listRef.current) {
-    const machineHost: PagedListHost<Page> = {
+    const read: PagedListHost<Page>["read"] = (wanted, options) => {
+      const source = latest.current.source;
+      if (!source) throw new Error("the list has no source");
+      return source().read(wanted, options);
+    };
+    const callbacks = {
       signature: () => latest.current.signature(),
       page: () => latest.current.requestedPage(),
-      setPage: (next) => latest.current.setPage(next),
+      setPage: (next: number) => latest.current.setPage(next),
       perPage: () => latest.current.perPage(),
-      read: (wanted, options) => {
-        const source = latest.current.source;
-        if (!source) throw new Error("the list has no source");
-        return source().read(wanted, options);
-      },
-      apply: (result, meta) => {
+      read,
+      apply: (result: Page, meta: PagedApply) => {
         painted.current = result;
         setPage(result);
         setError(null);
         setRefreshFailed(false);
         latest.current.applied?.(result, meta);
       },
-      loading: setLoading,
-      error: (failure) => {
+      error: (failure: unknown) => {
         // A failed read is the shell's error panel, not an empty list.
         painted.current = null;
         setPage(null);
@@ -118,8 +119,11 @@ export function useSceneWindow<Page extends PagedPage>(
       },
     };
     listRef.current = latest.current.createList
-      ? latest.current.createList(machineHost)
-      : new PagedList<Page>(machineHost);
+      ? latest.current.createList({
+          ...callbacks,
+          onStatus: (status) => setLoading(status.loading),
+        })
+      : new PagedList<Page>({ ...callbacks, loading: setLoading });
   }
   const list = listRef.current;
 

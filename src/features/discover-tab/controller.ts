@@ -47,7 +47,6 @@ import {
 import { requestTabRepaint } from "./data/runtime";
 import { scanSourceFull, scanSourceLatest } from "@/features/core/data/scan";
 import { tabPages, tabTarget } from "./data/sources";
-import { quietRefresh } from "@/data/quiet-refresh";
 
 /**
  * Which read is the current one.
@@ -211,13 +210,7 @@ export async function loadMissingScenes(): Promise<void> {
       // and offers the retry, while the reason goes to the toast. Setting
       // `loadError` here would take the grid away for the error panel.
       sessionState.refreshFailed = true;
-      toast(
-        t("sdl.general.failed", {
-          subject: t("sdl.general.refresh"),
-          message: pluginErrorMessage(error),
-        }),
-        { variant: "danger" }
-      );
+      toastRefreshFailure(error);
     } else {
       sessionState.loadError =
         (error as Error | null)?.message ?? String(error);
@@ -242,30 +235,20 @@ export async function refreshTab(): Promise<void> {
     return;
   }
   sessionState.loadGeneration += 1;
-  await quietRefresh(
-    tabPages,
-    {
-      onStart: () => {
-        sessionState.refreshing = true;
-        sessionState.refreshFailed = false;
-        requestTabRepaint();
-      },
-      onFailure: (failure) => {
-        sessionState.refreshFailed = true;
-        toast(
-          t("sdl.general.failed", {
-            subject: t("sdl.general.refresh"),
-            message: pluginErrorMessage(failure),
-          }),
-          { variant: "danger" }
-        );
-      },
-      onFinish: () => {
-        sessionState.refreshing = false;
-        requestTabRepaint();
-      },
-    },
-    false
+  await tabPages.refreshQuiet(false, (failure) => {
+    sessionState.refreshFailed = true;
+    toastRefreshFailure(failure);
+  });
+}
+
+/** Say why a refresh failed, once per failed read. */
+function toastRefreshFailure(failure: unknown): void {
+  toast(
+    t("sdl.general.failed", {
+      subject: t("sdl.general.refresh"),
+      message: pluginErrorMessage(failure),
+    }),
+    { variant: "danger" }
   );
 }
 
@@ -505,7 +488,7 @@ export async function retryLoad(): Promise<void> {
   // a fresh tab) restarts the list.
   if (sessionState.loadError && sessionState.currentPage > 1) {
     sessionState.loadError = "";
-    await tabPages.refresh({ force: false });
+    await tabPages.refreshForeground(false);
     return;
   }
   await loadMissingScenes();

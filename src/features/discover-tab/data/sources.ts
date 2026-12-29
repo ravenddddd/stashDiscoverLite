@@ -176,11 +176,19 @@ export const tabPages = new EntityWorksList({
   },
   perPage: () => sessionState.perPage,
   apply: applyPagedPage,
-  loading: (loading) => {
+  onStatus: (status) => {
     // A blocking read starts with a clean notice strip: the previous failure
     // belongs to the page the reader has just left.
-    if (loading) sessionState.loadError = "";
-    sessionState.pageLoading = loading;
+    if (status.loading && sessionState.loadError) sessionState.loadError = "";
+    if (sessionState.pageLoading !== status.loading) {
+      sessionState.pageLoading = status.loading;
+    }
+    if (sessionState.refreshing !== status.refreshing) {
+      sessionState.refreshing = status.refreshing;
+      if (status.refreshing && sessionState.refreshFailed) {
+        sessionState.refreshFailed = false;
+      }
+    }
   },
   error: (failure) => {
     console.error("[SDL] page read failed:", failure);

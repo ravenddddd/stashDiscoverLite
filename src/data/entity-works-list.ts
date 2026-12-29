@@ -2,8 +2,8 @@
  * The paged machine for one entity's works list, built from its query.
  *
  * The standalone entity pages and the injected tab share the query shape and
- * the source; this puts both on the same `PagedList` implementation so a
- * change to the signature or the read starts in one place.
+ * the source; this puts both on the shared controller so a change to the
+ * signature, the read or the status flags starts in one place.
  */
 import type { EntityWorksPage } from "@/data/entity-works";
 import {
@@ -11,17 +11,20 @@ import {
   entityWorksSignature,
   entityWorksSource,
 } from "@/data/entity-works-query";
-import { PagedList, type PagedListHost } from "@/data/paged-list";
+import {
+  SceneListController,
+  type SceneListControllerHost,
+} from "@/data/scene-list-controller";
 
 export interface EntityWorksListHost
-  extends Omit<PagedListHost<EntityWorksPage>, "signature" | "read"> {
+  extends Omit<SceneListControllerHost<EntityWorksPage>, "signature" | "read"> {
   /** The query for the current list, or null while the source is not set. */
   query(): EntityWorksQuery | null;
   /** Override the query's own signature, e.g. to add a target id. */
   signature?(query: EntityWorksQuery): string;
 }
 
-export class EntityWorksList extends PagedList<EntityWorksPage> {
+export class EntityWorksList extends SceneListController<EntityWorksPage> {
   constructor(host: EntityWorksListHost) {
     const { query, signature, ...base } = host;
     super({
