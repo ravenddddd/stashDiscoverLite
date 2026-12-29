@@ -240,6 +240,28 @@ class CheckTest(unittest.TestCase):
         self.assertTrue(result["tested"])
         self.assertEqual(self.probe_markers(), [])
 
+    def test_connection_only_skips_profile_and_root_validation(self):
+        result = self.run_check(
+            quality_profile_id="",
+            roots="[]",
+            connection_only=True,
+        )
+        self.assertEqual(result["state"], "ok")
+        self.assertEqual(result["version"], "3.6.6")
+        self.assertEqual(
+            result["quality_profiles"],
+            [{"id": 1, "name": "HD"}, {"id": 2, "name": "4K"}],
+        )
+        self.assertEqual(result["root_folders"][0]["path"], "/data/whisparr")
+
+    def test_download_only_does_not_need_a_stash_mapping(self):
+        result = self.run_check(
+            roots=json.dumps([{"root": "/data/whisparr", "stashPath": ""}]),
+            download_only=True,
+        )
+        self.assertEqual(result["state"], "ok")
+        self.assertEqual(self.probe_markers(), [])
+
     def test_a_v2_version_is_refused(self):
         result = self.run_check(
             routes({"/system/status": (200, {"version": "2.3.0"})})
@@ -287,6 +309,21 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(
             unknown["detail"][0]["params"],
             {"root": "/elsewhere", "path": self.folder.name},
+        )
+
+    def test_download_only_reports_an_unknown_root_without_a_mapping_path(self):
+        result = self.run_check(
+            roots=json.dumps(
+                [{"root": "/elsewhere", "stashPath": ""}]
+            ),
+            download_only=True,
+        )
+        self.assertEqual(result["state"], "fail")
+        self.assertEqual(
+            result["detail"][0]["code"], "whisparr.rootFolderUnknownBare"
+        )
+        self.assertEqual(
+            result["detail"][0]["params"], {"root": "/elsewhere"}
         )
 
     def test_every_mapping_must_have_a_visible_stash_path(self):
@@ -352,11 +389,11 @@ class CheckTest(unittest.TestCase):
         self.assertEqual(result["hint"]["code"], "whisparr.httpError")
         self.assertEqual(self.probe_markers(), [])
 
-    def test_skip_test_accepts_the_mapping_without_probing(self):
+    def test_a_mapping_can_skip_the_probe(self):
         with mock.patch.object(path_marker, "write") as write, mock.patch.object(
             whisparr_service, "filesystem_names"
         ) as names:
-            result = self.run_check(skip_test="true")
+            result = self.run_check(roots=roots_for(self.folder.name, probe=False))
         write.assert_not_called()
         names.assert_not_called()
         self.assertEqual(result["state"], "ok")
@@ -450,7 +487,7 @@ class PushTest(unittest.TestCase):
         cfg.update(overrides)
         return cfg
 
-    def ctx(self, **overrides):
+    def ctx(self, config=None, **overrides):
         args = {
             "endpoint": "https://stashdb.org/graphql",
             "scene_id": "01a2",
@@ -459,7 +496,7 @@ class PushTest(unittest.TestCase):
         }
         args.update(overrides)
         return FakeCtx(
-            config=self.config(),
+            config=config or self.config(),
             args=args,
             stash=None,
             plugin_dir=self.folder.name,
@@ -483,8 +520,8 @@ class PushTest(unittest.TestCase):
 
         return request
 
-    def run_push(self, **ctx_args):
-        ctx = self.ctx(**ctx_args)
+    def run_push(self, config=None, **ctx_args):
+        ctx = self.ctx(config=config, **ctx_args)
         with mock.patch.object(
             whisparr_service.net, "request", side_effect=self.router()
         ):
@@ -529,6 +566,33 @@ class PushTest(unittest.TestCase):
         # policy.
         self.assertEqual(json.loads(row["group_id"]), ["g1"])
         self.assertEqual(json.loads(row["tag_ids"]), [11, 12])
+
+    def test_download_only_records_no_import_half(self):
+        result = self.run_push(config=self.config(whisparrDownloadOnly=True))
+        self.assertEqual(result["state"], "requested")
+        row = self.row()
+        self.assertEqual(row["import_enabled"], 0)
+        self.assertEqual(row["path_from"], "")
+        self.assertEqual(row["path_to"], "")
+        self.assertEqual(json.loads(row["group_id"]), [])
+        self.assertEqual(json.loads(row["tag_ids"]), [])
+        add = next(
+            data
+            for method, url, data in self.requests
+            if method == "POST" and url.endswith("/api/v3/movie")
+        )
+        self.assertEqual(json.loads(add)["tags"], [3])
+
+    def test_download_only_does_not_require_a_stash_mapping(self):
+        config = self.config(
+            whisparrDownloadOnly=True,
+            whisparrRoots=json.dumps(
+                [{"root": "/stash/archived", "stashPath": ""}]
+            ),
+        )
+        result = self.run_push(config=config)
+        self.assertEqual(result["state"], "requested")
+        self.assertEqual(self.row()["import_enabled"], 0)
 
     def test_an_existing_movie_without_a_file_is_reused_and_searched(self):
         movie = {"id": 9, "hasFile": False}

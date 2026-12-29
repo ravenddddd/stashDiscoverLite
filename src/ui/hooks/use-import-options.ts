@@ -3,7 +3,9 @@
  *
  * The download policy editor and the Whisparr dialogs all ask Stash for the
  * same two lists and draw them the same way: a group with its cover, studio
- * and date, and a flat tag list. One hook keeps the two selects in step.
+ * and date, and a flat tag list. One hook keeps the two selects in step. The
+ * query waits while `enabled` is false, so a dialog whose selects are hidden
+ * asks Stash for nothing.
  */
 import { callGQL } from "@/api/stash";
 import { React } from "@/ui/react";
@@ -34,12 +36,13 @@ export interface ImportOptions {
   tagOptions: MultiOption[];
 }
 
-export function useImportOptions(): ImportOptions {
+export function useImportOptions(enabled = true): ImportOptions {
   const [groups, setGroups] = React.useState<ImportGroupRow[]>([]);
   const [tags, setTags] = React.useState<ImportTagRow[]>([]);
   const mounted = useMountedRef();
 
   React.useEffect(() => {
+    if (!enabled) return;
     callGQL<{ findGroups?: { groups?: ImportGroupRow[] } }>(GROUPS_QUERY)
       .then((data) => {
         if (mounted.current) setGroups(data?.findGroups?.groups ?? []);
@@ -50,7 +53,7 @@ export function useImportOptions(): ImportOptions {
         if (mounted.current) setTags(data?.findTags?.tags ?? []);
       })
       .catch(() => undefined);
-  }, []);
+  }, [enabled]);
 
   return {
     groups,

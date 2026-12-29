@@ -44,8 +44,9 @@ export function whisparrCheck(input: {
   url: string;
   apiKey: string;
   qualityProfileId: string;
-  roots: Array<{ root: string; stashPath: string }>;
-  skipTest?: boolean;
+  roots: Array<{ root: string; stashPath: string; probe?: boolean }>;
+  connectionOnly?: boolean;
+  downloadOnly?: boolean;
 }): Promise<WhisparrCheck> {
   return runPluginOp<WhisparrCheck>({
     mode: "test_whisparr",
@@ -53,7 +54,10 @@ export function whisparrCheck(input: {
     api_key: input.apiKey,
     quality_profile_id: input.qualityProfileId,
     roots: JSON.stringify(input.roots),
-    ...(input.skipTest ? { skip_test: true } : {}),
+    ...(input.connectionOnly ? { connection_only: true } : {}),
+    ...(input.downloadOnly !== undefined
+      ? { download_only: input.downloadOnly }
+      : {}),
   });
 }
 

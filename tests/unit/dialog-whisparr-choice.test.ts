@@ -70,10 +70,13 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-function mount(onPush = vi.fn()): HTMLElement {
+function mount(
+  onPush = vi.fn(),
+  settings: Record<string, unknown> = SETTINGS
+): HTMLElement {
   return render(
     React.createElement(WhisparrPushChoice, {
-      settings: SETTINGS,
+      settings,
       onClose: () => undefined,
       onPush,
     })
@@ -136,6 +139,34 @@ describe("the Whisparr push choice", () => {
         qualityProfileId: "2",
       })
     );
+  });
+
+  it("pushes the download-only defaults without import overrides", async () => {
+    const onPush = vi.fn();
+    const settings = {
+      ...SETTINGS,
+      whisparrDownloadOnly: true,
+      whisparrRoots: JSON.stringify([
+        { root: "/stash/archived", stashPath: "" },
+      ]),
+    };
+    const container = mount(onPush, settings);
+    await waitFor(() =>
+      expect(button(container, t("native.actions.apply")).disabled).toBe(false)
+    );
+    expect(check).toHaveBeenCalledWith(
+      expect.objectContaining({ downloadOnly: true })
+    );
+    fireEvent.click(button(container, t("native.actions.apply")));
+    expect(onPush).toHaveBeenCalledWith({
+      root: "/stash/archived",
+      stashPath: "",
+      qualityProfileId: "1",
+      movieTags: ["3"],
+      groupId: "",
+      groupName: "",
+      tagIds: [],
+    });
   });
 
   it("refuses to push when the check fails", async () => {

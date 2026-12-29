@@ -400,6 +400,7 @@ export const faGripVertical = iconDefinition("faGripVertical");
 export const faTags = iconDefinition("faTags");
 export const faMagnifyingGlass = iconDefinition("faMagnifyingGlass");
 export const faWandMagicSparkles = iconDefinition("faWandMagicSparkles");
+export const faArrowRight = iconDefinition("faArrowRight");
 export const faArrowUpRightFromSquare = iconDefinition(
   "faArrowUpRightFromSquare"
 );
@@ -407,6 +408,8 @@ export const faBan = iconDefinition("faBan");
 export const faFilter = iconDefinition("faFilter");
 export const faRotate = iconDefinition("faRotate");
 export const faLink = iconDefinition("faLink");
+export const faPhone = iconDefinition("faPhone");
+export const faPhoneSlash = iconDefinition("faPhoneSlash");
 export const faDownload = iconDefinition("faDownload");
 export const faImage = iconDefinition("faImage");
 export const faVideo = iconDefinition("faVideo");

@@ -504,6 +504,10 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   width: 12rem;
 }
 
+.sdl-info-dialog .modal-body p { margin: 0 0 8px; }
+
+.sdl-info-dialog .modal-body p:last-child { margin-bottom: 0; }
+
 /* A control's current state, worded: the label sits before its switch. */
 .sdl-dp-setting-state {
   font-size: 12px;
@@ -560,6 +564,8 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
 
 .sdl-dialog-field > label { margin: 0; }
 
+.sdl-dialog-section.sdl-whisparr-roots { padding: 0; }
+
 .sdl-dialog-row {
   display: grid;
   grid-template-columns: auto minmax(140px, 1fr) auto minmax(170px, 1.15fr) auto auto auto;
@@ -567,7 +573,20 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   border-bottom: 1px solid var(--secondary);
 }
 
-.sdl-dialog-row .input-control { width: 100%; }
+.sdl-dialog-row.sdl-dialog-row-download-only {
+  grid-template-columns: auto minmax(140px, 1fr) auto;
+}
+
+.sdl-dialog-row .input-control { width: 100%; min-width: 0; }
+
+.sdl-root-pick { position: relative; min-width: 0; }
+
+.sdl-root-pick.sdl-root-default-on .input-control { padding-right: 5rem; }
+
+.sdl-root-default {
+  position: absolute; right: 30px; top: 50%; transform: translateY(-50%);
+  pointer-events: none; font-size: 12px; color: var(--sdl-sx-text);
+}
 
 /* Bootstrap repaints a readonly form-control with its light disabled colour;
    Stash's dark inputs never do that, so keep the normal field background. */
@@ -577,32 +596,56 @@ a.sdl-source-count-ignored:hover { opacity: 1; }
   opacity: 1;
 }
 
-.sdl-dialog-default { min-width: 3.4em; text-align: center; }
+.sdl-arrow { display: inline-flex; align-items: center; }
+
+.sdl-arrow .fa-icon { margin: 0; }
 
 .sdl-dialog-tip .tooltip-inner { white-space: pre-line; }
 
 @media (max-width: 640px) {
 .sdl-dialog-field { grid-template-columns: 1fr; gap: 4px; }
+}
 
 /* The root row keeps two full-width fields and puts the actions on one
-     line under them, instead of stacking every control. */
+     line under them, instead of stacking every control. Bootstrap keeps a
+     large dialog at 500px wide below its lg breakpoint, so the row needs the
+     stacked shape until the dialog itself widens. */
+@media (max-width: 991.98px) {
   .sdl-dialog-row { grid-template-columns: 1fr auto auto; gap: 6px; }
 
 .sdl-dialog-row .sdl-source-grip,
   .sdl-dialog-row > .text-muted { display: none; }
 
-.sdl-dialog-row > .input-control { grid-column: 1 / -1; }
+.sdl-dialog-row > .input-control,
+.sdl-dialog-row > .sdl-root-pick { grid-column: 1 / -1; }
 
 .sdl-dialog-row > button:nth-of-type(1) {
     grid-column: 1; grid-row: 3; justify-self: start;
   }
 
-.sdl-dialog-row > .sdl-dialog-default {
+.sdl-dialog-row > button:nth-of-type(2) {
     grid-column: 2; grid-row: 3; justify-self: center;
   }
 
-.sdl-dialog-row > button:nth-of-type(2) {
+.sdl-dialog-row > button:nth-of-type(3) {
     grid-column: 3; grid-row: 3; justify-self: end;
+  }
+
+  .sdl-dialog-row.sdl-dialog-row-download-only {
+    grid-template-columns: 1fr auto;
+  }
+
+  .sdl-dialog-row.sdl-dialog-row-download-only .sdl-source-grip {
+    display: none;
+  }
+
+  .sdl-dialog-row.sdl-dialog-row-download-only > .input-control,
+  .sdl-dialog-row.sdl-dialog-row-download-only > .sdl-root-pick {
+    grid-column: 1 / -1;
+  }
+
+  .sdl-dialog-row.sdl-dialog-row-download-only > button {
+    grid-column: 2; grid-row: 2; justify-self: end;
   }
 }
 

@@ -12,7 +12,11 @@ import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrCheck, type WhisparrCheck } from "@/api/whisparr";
 import { settingFlag } from "@/config/plugin-settings";
 import { settingText } from "@/config/settings-registry";
-import { whisparrCheckTip, whisparrRoots } from "@/config/whisparr";
+import {
+  whisparrCheckTip,
+  whisparrDownloadOnly,
+  whisparrRoots,
+} from "@/config/whisparr";
 import { t } from "@/lib/i18n";
 import { Badge, Button } from "@/native/stash";
 import { React } from "@/ui/react";
@@ -31,6 +35,7 @@ export function WhisparrSettings(): unknown {
   const profileId = settingText(settings, "whisparrQualityProfileId");
   const roots = whisparrRoots(settings);
   const rootsKey = JSON.stringify(roots);
+  const downloadOnly = whisparrDownloadOnly(settings);
   const on = settingFlag(
     settings.whisparrEnabled,
     Boolean(url.trim() && apiKey.trim())
@@ -39,9 +44,15 @@ export function WhisparrSettings(): unknown {
   const [testing, setTesting] = React.useState(false);
   const [open, setOpen] = React.useState(false);
 
-  const inputRef = React.useRef({ url, apiKey, profileId, roots });
-  inputRef.current = { url, apiKey, profileId, roots };
-  const valuesKey = [url, apiKey, profileId, rootsKey].join("\n");
+  const inputRef = React.useRef({
+    url,
+    apiKey,
+    profileId,
+    roots,
+    downloadOnly,
+  });
+  inputRef.current = { url, apiKey, profileId, roots, downloadOnly };
+  const valuesKey = [url, apiKey, profileId, rootsKey, downloadOnly].join("\n");
   const keyRef = React.useRef(valuesKey);
   keyRef.current = valuesKey;
 
@@ -53,6 +64,7 @@ export function WhisparrSettings(): unknown {
       apiKey: current.apiKey,
       qualityProfileId: current.profileId,
       roots: current.roots,
+      downloadOnly: current.downloadOnly,
     })
       .then((result) => {
         setCheck(result);
@@ -81,7 +93,7 @@ export function WhisparrSettings(): unknown {
     }
     const timer = setTimeout(() => void run(), 800);
     return () => clearTimeout(timer);
-  }, [loaded, url, apiKey, profileId, rootsKey, run]);
+  }, [loaded, url, apiKey, profileId, rootsKey, downloadOnly, run]);
 
   let badgeState: CheckBadgeState;
   if (testing) badgeState = "checking";
@@ -89,7 +101,7 @@ export function WhisparrSettings(): unknown {
   else badgeState = check.state === "ok" ? "ok" : "fail";
   const badge = {
     ...checkBadge(badgeState),
-    tip: check && !testing ? whisparrCheckTip(check, false) : "",
+    tip: check && !testing ? whisparrCheckTip(check) : "",
   };
 
   const status = on

@@ -66,6 +66,7 @@ PARAMS = {
     "whisparr.profileUnknown": ("id",),
     "whisparr.noRootFolder": (),
     "whisparr.rootFolderUnknown": ("root", "path"),
+    "whisparr.rootFolderUnknownBare": ("root",),
     "whisparr.mappingMissing": ("root",),
     "whisparr.mappingMissingPath": ("root", "path"),
     "whisparr.mappingNotLibrary": ("root", "path"),

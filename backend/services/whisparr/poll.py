@@ -447,7 +447,8 @@ def refresh(conn, stash=None):
                 downloads.update(conn, row["scene_key"], values)
                 moving = moving or row["status"] == "importing"
                 continue
-            status = "importing" if auto_scan else "done"
+            import_enabled = int(row.get("import_enabled", 1) or 0)
+            status = "importing" if auto_scan and import_enabled else "done"
             downloads.update(
                 conn,
                 row["scene_key"],

@@ -274,6 +274,21 @@ class PollTest(TestBase):
         self.run_poll(movies=movies, stash=Stash(auto_scan=True))
         self.assertEqual(downloads.get(self.conn, KEY)["status"], "importing")
 
+    def test_a_download_only_row_is_not_queued_for_import(self):
+        self.scene()
+        self.row(policy={"importEnabled": False})
+        movies = [
+            {
+                "id": 42,
+                "hasFile": True,
+                "movieFile": {"path": "/stash/archived/A scene.mkv"},
+            }
+        ]
+        self.run_poll(movies=movies, stash=Stash(auto_scan=True))
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "done")
+        self.assertEqual(row["import_enabled"], 0)
+
     def test_an_unreleased_scene_waits(self):
         self.scene(release=day(5))
         self.row()

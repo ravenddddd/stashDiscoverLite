@@ -17,6 +17,8 @@ import { t } from "@/lib/i18n";
 export interface WhisparrRoot {
   root: string;
   stashPath: string;
+  /** Whether a connection test probes this mapping's paths. */
+  probe: boolean;
 }
 
 /** The stored mappings, in order; the first one is the default. */
@@ -31,7 +33,9 @@ export function whisparrRoots(
     const row = entry as Record<string, unknown>;
     const root = String(row.root ?? "").trim();
     const stashPath = String(row.stashPath ?? row.stash_path ?? "").trim();
-    if (root || stashPath) roots.push({ root, stashPath });
+    if (root || stashPath) {
+      roots.push({ root, stashPath, probe: row.probe !== false });
+    }
   }
   return roots;
 }
@@ -43,6 +47,13 @@ function storedIds(
   const raw = settingJson<unknown>(settings, key);
   if (!Array.isArray(raw)) return [];
   return raw.map((value) => String(value).trim()).filter(Boolean);
+}
+
+/** Whether Whisparr manages the download without importing into Stash. */
+export function whisparrDownloadOnly(
+  settings: Record<string, unknown> | null | undefined
+): boolean {
+  return settingFlag(settings?.whisparrDownloadOnly, false);
 }
 
 /** The tags a pushed movie carries inside Whisparr. */
@@ -73,21 +84,16 @@ export function whisparrReady(
     !!key &&
     !!settingText(settings, "whisparrQualityProfileId") &&
     !!first?.root &&
-    !!first.stashPath
+    (whisparrDownloadOnly(settings) || !!first.stashPath)
   );
 }
 
 /**
- * The status badge's tooltip: the last answer's content. While the fields
- * changed it stays empty, like the downloader and indexer dialogs: the badge
- * already says Not tested. One line per label, so the Bootstrap tooltip needs
+ * The status badge's tooltip: the last answer's content, or empty when there
+ * is no answer. One line per label, so the Bootstrap tooltip needs
  * `white-space: pre-line`.
  */
-export function whisparrCheckTip(
-  check: WhisparrCheck | null,
-  stale: boolean
-): string {
-  if (stale) return "";
+export function whisparrCheckTip(check: WhisparrCheck | null): string {
   if (!check) return "";
   if (check.state === "ok") {
     return t("sdl.settings.providers.general.versionTip", {

@@ -13,7 +13,13 @@ export interface ManualCheckBadge {
 }
 
 /** The states a connection check's badge can show. */
-export type CheckBadgeState = "checking" | "untested" | "stale" | "ok" | "fail";
+export type CheckBadgeState =
+  | "checking"
+  | "untested"
+  | "stale"
+  | "incomplete"
+  | "ok"
+  | "fail";
 
 const BADGES: Record<
   CheckBadgeState,
@@ -27,6 +33,10 @@ const BADGES: Record<
   stale: {
     variant: "warning",
     key: "sdl.settings.providers.general.statusUntested",
+  },
+  incomplete: {
+    variant: "warning",
+    key: "sdl.settings.providers.general.statusIncomplete",
   },
   ok: { variant: "success", key: "sdl.settings.providers.general.check.ok" },
   fail: { variant: "danger", key: "sdl.settings.providers.general.check.fail" },

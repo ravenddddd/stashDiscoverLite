@@ -260,15 +260,29 @@ describe("Whisparr wrappers", () => {
     });
   });
 
-  it("sends skip_test only when skipping the marker probe", async () => {
+  it("sends the connection-only and download-only flags", async () => {
+    await whisparrCheck({
+      url: "http://w:6969",
+      apiKey: "k",
+      qualityProfileId: "",
+      roots: [],
+      connectionOnly: true,
+    });
+    expect(opCall(0)).toMatchObject({
+      mode: "test_whisparr",
+      connection_only: true,
+    });
     await whisparrCheck({
       url: "http://w:6969",
       apiKey: "k",
       qualityProfileId: "4",
-      roots: [{ root: "/media", stashPath: "/media" }],
-      skipTest: true,
+      roots: [{ root: "/media", stashPath: "" }],
+      downloadOnly: true,
     });
-    expect(opCall()).toMatchObject({ mode: "test_whisparr", skip_test: true });
+    expect(opCall(1)).toMatchObject({
+      mode: "test_whisparr",
+      download_only: true,
+    });
   });
 
   it("adds the push overrides only when given", async () => {

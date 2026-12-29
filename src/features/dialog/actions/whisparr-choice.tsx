@@ -15,6 +15,7 @@ import {
 } from "@/api/whisparr";
 import { settingText } from "@/config/settings-registry";
 import {
+  whisparrDownloadOnly,
   whisparrMovieTagIds,
   whisparrRoots,
   whisparrStashTagIds,
@@ -40,6 +41,7 @@ export function WhisparrPushChoice(props: {
 }): unknown {
   const settings = props.settings;
   const savedRoots = React.useMemo(() => whisparrRoots(settings), [settings]);
+  const downloadOnly = whisparrDownloadOnly(settings);
   const savedProfile = settingText(settings, "whisparrQualityProfileId");
   const savedMovieTags = React.useMemo(
     () => whisparrMovieTagIds(settings),
@@ -62,7 +64,7 @@ export function WhisparrPushChoice(props: {
   const [checking, setChecking] = React.useState(true);
   const [failure, setFailure] = React.useState("");
   const [menuHost, setMenuHost] = React.useState<HTMLDivElement | null>(null);
-  const { groups, groupOptions, tagOptions } = useImportOptions();
+  const { groups, groupOptions, tagOptions } = useImportOptions(!downloadOnly);
 
   React.useEffect(() => {
     whisparrCheck({
@@ -70,6 +72,7 @@ export function WhisparrPushChoice(props: {
       apiKey: settingText(settings, "whisparrApiKey"),
       qualityProfileId: savedProfile,
       roots: savedRoots,
+      downloadOnly,
     })
       .then((result) => {
         setCheck(result);
@@ -83,7 +86,7 @@ export function WhisparrPushChoice(props: {
       })
       .catch((error: unknown) => setFailure(pluginErrorMessage(error)))
       .finally(() => setChecking(false));
-  }, [settings, savedProfile, savedRoots]);
+  }, [settings, savedProfile, savedRoots, downloadOnly]);
 
   const profiles = Array.isArray(check?.quality_profiles)
     ? check.quality_profiles
@@ -176,43 +179,49 @@ export function WhisparrPushChoice(props: {
               portalTarget={menuHost}
             />
           </div>
-          <div className="sdl-dialog-field">
-            <label>
-              {t("sdl.provider.policy.addAfter", {
-                subject: t("native.groups"),
-              })}
-            </label>
-            <MultiSelect
-              options={groupOptions}
-              value={groupId ? [groupId] : []}
-              limit={1}
-              portalTarget={menuHost}
-              onChange={(next) => {
-                const id = next[next.length - 1] ?? "";
-                setGroupId(id);
-                setGroupName(
-                  groups.find((group) => group.id === id)?.name ?? ""
-                );
-              }}
-              placeholder={t("sdl.provider.policy.pick", {
-                subject: t("native.groups"),
-              })}
-            />
-          </div>
-          <div className="sdl-dialog-field">
-            <label>
-              {t("sdl.provider.policy.addAfter", { subject: t("native.tags") })}
-            </label>
-            <MultiSelect
-              options={tagOptions}
-              value={stashTags}
-              onChange={setStashTags}
-              placeholder={t("sdl.provider.policy.pick", {
-                subject: t("native.tags"),
-              })}
-              portalTarget={menuHost}
-            />
-          </div>
+          {downloadOnly ? null : (
+            <>
+              <div className="sdl-dialog-field">
+                <label>
+                  {t("sdl.provider.policy.addAfter", {
+                    subject: t("native.groups"),
+                  })}
+                </label>
+                <MultiSelect
+                  options={groupOptions}
+                  value={groupId ? [groupId] : []}
+                  limit={1}
+                  portalTarget={menuHost}
+                  onChange={(next) => {
+                    const id = next[next.length - 1] ?? "";
+                    setGroupId(id);
+                    setGroupName(
+                      groups.find((group) => group.id === id)?.name ?? ""
+                    );
+                  }}
+                  placeholder={t("sdl.provider.policy.pick", {
+                    subject: t("native.groups"),
+                  })}
+                />
+              </div>
+              <div className="sdl-dialog-field">
+                <label>
+                  {t("sdl.provider.policy.addAfter", {
+                    subject: t("native.tags"),
+                  })}
+                </label>
+                <MultiSelect
+                  options={tagOptions}
+                  value={stashTags}
+                  onChange={setStashTags}
+                  placeholder={t("sdl.provider.policy.pick", {
+                    subject: t("native.tags"),
+                  })}
+                  portalTarget={menuHost}
+                />
+              </div>
+            </>
+          )}
           {failure ? <div className="text-danger">{failure}</div> : null}
         </div>
       </ModalBody>
@@ -229,9 +238,9 @@ export function WhisparrPushChoice(props: {
               stashPath: root?.stashPath ?? "",
               qualityProfileId: profileId,
               movieTags,
-              groupId,
-              groupName,
-              tagIds: stashTags,
+              groupId: downloadOnly ? "" : groupId,
+              groupName: downloadOnly ? "" : groupName,
+              tagIds: downloadOnly ? [] : stashTags,
             })
           }
         >

@@ -10,10 +10,18 @@
  * The row here is the ledger's, read once on open and after an action. Live
  * progress arrives with the poller's own refresh, not from this component.
  */
-import { downloadsForScenes, sceneKeyOf } from "@/api/downloads";
+import {
+  type DownloadRow,
+  downloadsForScenes,
+  sceneKeyOf,
+} from "@/api/downloads";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { whisparrPush, type WhisparrPushOverrides } from "@/api/whisparr";
-import { downloadStatusKey, showsProgress } from "@/config/download-status";
+import {
+  downloadMark,
+  downloadStatusKey,
+  showsProgress,
+} from "@/config/download-status";
 import { isStashDbScene, whisparrReady } from "@/config/whisparr";
 import { sceneDownloadsPath } from "@/data/downloads-address";
 import { appUrl } from "@/lib/url";
@@ -54,11 +62,7 @@ export function WhisparrAction(props: { owned: boolean }): unknown {
   const scene = currentScene();
   const ready = Object.keys(settings).length ? whisparrReady(settings) : false;
   const sceneKey = scene ? sceneKeyOf(scene.endpoint, scene.sceneId) : "";
-  const [row, setRow] = React.useState<{
-    provider: string;
-    status: string;
-    progress: number;
-  } | null>(null);
+  const [row, setRow] = React.useState<DownloadRow | null>(null);
   const [loaded, setLoaded] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [choosing, setChoosing] = React.useState(false);
@@ -139,9 +143,10 @@ export function WhisparrAction(props: { owned: boolean }): unknown {
     : row
       ? stateLabel
       : t("sdl.provider.whisparr.push");
-  // A state that has not finished yet leads with a spinner: the button is a
-  // link to the row, not an action, so the spinner is the only sign it moves.
-  const working = !!row && status !== "imported";
+  // Only a row the backend still marks as active leads with a spinner: the
+  // button is a link to the row, not an action, so the spinner is the only
+  // sign it moves. Terminal and warning states are already finished.
+  const working = !!row && downloadMark(row.group) === "pending";
   // Before a row exists the button pushes; afterwards it is only the way to
   // that row, where the downloads page owns every action on it.
   const buttonProps = ownedLock

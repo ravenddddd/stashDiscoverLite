@@ -83,6 +83,16 @@ function button(container: HTMLElement): HTMLButtonElement | null {
   return container.querySelector(".sdl-whisparr-btn");
 }
 
+function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    provider: "whisparr",
+    status: "downloading",
+    progress: 0.45,
+    group: "active",
+    ...overrides,
+  };
+}
+
 describe("the Whisparr action", () => {
   it("is not drawn for a scene outside StashDB", () => {
     dialogState.item = {
@@ -107,9 +117,7 @@ describe("the Whisparr action", () => {
     push.mockResolvedValue({ state: "requested", movie_id: "42" });
     api.downloadsForScenes
       .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([
-        { provider: "whisparr", status: "requested", progress: 0 },
-      ]);
+      .mockResolvedValueOnce([row({ status: "requested", progress: 0 })]);
     const container = mount();
     await waitFor(() => expect(button(container)).toBeTruthy());
     const action = button(container);
@@ -130,9 +138,7 @@ describe("the Whisparr action", () => {
   });
 
   it("links a row in flight to its downloads row", async () => {
-    api.downloadsForScenes.mockResolvedValue([
-      { provider: "whisparr", status: "downloading", progress: 0.45 },
-    ]);
+    api.downloadsForScenes.mockResolvedValue([row()]);
     const container = mount();
     await waitFor(() => expect(button(container)).toBeTruthy());
     const action = button(container) as unknown as HTMLElement;
@@ -145,7 +151,7 @@ describe("the Whisparr action", () => {
 
   it("does not compete with a direct download", async () => {
     api.downloadsForScenes.mockResolvedValue([
-      { provider: "qbittorrent", status: "downloading", progress: 0.2 },
+      row({ provider: "qbittorrent", progress: 0.2 }),
     ]);
     const container = mount();
     await waitFor(() => expect(api.downloadsForScenes).toHaveBeenCalled());
@@ -155,7 +161,7 @@ describe("the Whisparr action", () => {
   it("links an owned scene's row as its state", async () => {
     dialogState.item = { ...SCENE, state: "owned" };
     api.downloadsForScenes.mockResolvedValue([
-      { provider: "whisparr", status: "imported", progress: 1 },
+      row({ status: "imported", progress: 1, group: "completed" }),
     ]);
     const container = mount();
     await waitFor(() => expect(button(container)).toBeTruthy());
@@ -184,7 +190,12 @@ describe("the Whisparr action", () => {
 
   it("links a done row instead of importing it here", async () => {
     api.downloadsForScenes.mockResolvedValue([
-      { provider: "whisparr", status: "done", progress: 0 },
+      row({
+        status: "done",
+        progress: 0,
+        group: "completed",
+        import_enabled: 0,
+      }),
     ]);
     const container = mount();
     await waitFor(() => expect(button(container)).toBeTruthy());
@@ -194,6 +205,7 @@ describe("the Whisparr action", () => {
     expect(action.getAttribute("href")).toContain(
       "/plugins/stashDiscoverLite/downloads?source="
     );
+    expect(container.querySelector(".spinner-border")).toBeNull();
     expect(api.startImport).not.toHaveBeenCalled();
   });
 });

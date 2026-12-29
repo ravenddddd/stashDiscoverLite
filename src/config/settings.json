@@ -141,6 +141,7 @@
     "whisparrMovieTagIds": { "type": "string", "default": "[]" },
     "whisparrGroupId": { "type": "string", "default": "" },
     "whisparrGroupName": { "type": "string", "default": "" },
-    "whisparrTagIds": { "type": "string", "default": "[]" }
+    "whisparrTagIds": { "type": "string", "default": "[]" },
+    "whisparrDownloadOnly": { "type": "bool", "default": false }
   }
 }
