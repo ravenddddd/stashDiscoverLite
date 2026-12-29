@@ -13,7 +13,6 @@ import type { PagedApply } from "@/data/paged-list";
 import type { EntityWorksQuery } from "@/data/entity-works-query";
 import { EntityWorksList } from "@/data/entity-works-list";
 import type { OwnedStatus } from "@/data/catalog-rows";
-import { sortScenesInPlace } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
 import { filterFromPage, filterNeedsCache } from "@/features/filter/host";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
@@ -96,15 +95,10 @@ export function includeOwnedForRead(): boolean {
 /**
  * Re-sorts the cache by the current key and direction.
  *
- * The date key keeps `sortScenesInPlace`' rule (rows with no date last in
- * either direction); every other key is the shared `sortItems`, so the tab
- * cannot drift from the orders the Discover lists use.
+ * Every key uses the shared `sortItems`, so the tab cannot drift from the
+ * orders the Discover lists use.
  */
 export function sortCachedMissing(): void {
-  if (sessionState.sortKey === "date") {
-    sortScenesInPlace(sessionState.cachedMissing, sessionState.sortDir);
-    return;
-  }
   sessionState.cachedMissing = sortItems(
     sessionState.cachedMissing,
     tabSort(),

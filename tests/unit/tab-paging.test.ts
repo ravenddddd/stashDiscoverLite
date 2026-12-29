@@ -100,14 +100,14 @@ describe("goToPage", () => {
     expect(sessionState.pageLoading).toBe(true);
 
     // Two more clicks while the first read runs: recorded, not fired.
-    await goToPage(3);
-    await goToPage(4);
+    const second = goToPage(3);
+    const third = goToPage(4);
     expect(reads.stream).toHaveBeenCalledTimes(1);
     // The index follows the reader at once, before the data arrives.
     expect(sessionState.currentPage).toBe(4);
 
     first.resolve(page(1000));
-    await started;
+    await Promise.all([started, second, third]);
 
     expect(reads.stream.mock.calls.map(([readPage]) => readPage)).toEqual([
       2, 4,
@@ -120,9 +120,9 @@ describe("goToPage", () => {
     reads.stream.mockReturnValueOnce(first.promise);
 
     const started = goToPage(2);
-    await goToPage(5);
+    const second = goToPage(5);
     first.reject(new Error("source down"));
-    await started;
+    await Promise.all([started, second]);
 
     expect(sessionState.loadError).toBe("");
     expect(reads.stream.mock.calls.map(([readPage]) => readPage)).toEqual([
@@ -135,9 +135,9 @@ describe("goToPage", () => {
     reads.stream.mockReturnValueOnce(first.promise);
 
     const started = goToPage(2);
-    await goToPage(5);
+    const second = goToPage(5);
     first.resolve(page(1000));
-    await started;
+    await Promise.all([started, second]);
 
     // One read at a time, in order: page 5 is read once page 2 lands.
     expect(reads.stream.mock.calls.map(([readPage]) => readPage)).toEqual([
@@ -151,10 +151,10 @@ describe("goToPage", () => {
     reads.stream.mockReturnValueOnce(first.promise);
 
     const started = goToPage(4);
-    await goToPage(5);
+    const second = goToPage(5);
     // The page-4 read proved the list ends at 80 rows (two pages).
     first.resolve(page(80));
-    await started;
+    await Promise.all([started, second]);
 
     expect(reads.stream.mock.calls.map(([readPage]) => readPage)).toEqual([4]);
     expect(sessionState.currentPage).toBe(2);

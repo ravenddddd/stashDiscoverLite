@@ -91,6 +91,9 @@ export function useSceneWindow<Page extends PagedPage>(
   // The rows painted so far, for the background read's failure branch. A
   // ref because the refresh can answer before React re-renders the page.
   const painted = React.useRef<Page | null>(null);
+  // The page this hook already opened, so a render for the same list does not
+  // read it again (and a page turn the reader made is not repeated).
+  const opened = React.useRef<{ key: string; page: number } | null>(null);
   const listRef = React.useRef<PagedList<Page> | null>(null);
   if (!listRef.current) {
     const read: PagedListHost<Page>["read"] = (wanted, options) => {
@@ -101,7 +104,11 @@ export function useSceneWindow<Page extends PagedPage>(
     const callbacks = {
       signature: () => latest.current.signature(),
       page: () => latest.current.requestedPage(),
-      setPage: (next: number) => latest.current.setPage(next),
+      setPage: (next: number) => {
+        const key = latest.current.signature();
+        if (opened.current?.key === key) opened.current.page = next;
+        latest.current.setPage(next);
+      },
       perPage: () => latest.current.perPage(),
       read,
       apply: (result: Page, meta: PagedApply) => {
@@ -152,12 +159,19 @@ export function useSceneWindow<Page extends PagedPage>(
         if (isLive()) setRefreshing(false);
       },
     });
-  // The page this hook already opened, so a render for the same list does not
-  // read it again (and a page turn the reader made is not repeated).
-  const opened = React.useRef<{ key: string; page: number } | null>(null);
   React.useEffect(() => {
     if (!ready) return;
     if (opened.current?.key === key && opened.current.page === wanted) return;
+    const keyChanged = opened.current !== null && opened.current.key !== key;
+    if (keyChanged) {
+      // Another entity or filter: the old rows and window are not this list's.
+      list.reset();
+      painted.current = null;
+      setPage(null);
+      setError(null);
+      setRefreshing(false);
+      setRefreshFailed(false);
+    }
     opened.current = { key, page: wanted };
     const hostNow = latest.current;
     if (hostNow.quickPaint !== true) {
@@ -203,10 +217,7 @@ export function useSceneWindow<Page extends PagedPage>(
   }, [list, refreshToken, ready, key, loading, page]);
 
   const goTo = React.useCallback(
-    (next: number): Promise<void> => {
-      opened.current = { key: latest.current.signature(), page: next };
-      return list.turnTo(next).then(() => undefined);
-    },
+    (next: number): Promise<void> => list.turnTo(next).then(() => undefined),
     [list]
   );
 

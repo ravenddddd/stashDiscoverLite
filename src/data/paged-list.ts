@@ -109,9 +109,13 @@ const MAX_ENDED_JUMPS = 2;
 export class PagedList<Page extends PagedPage = PagedPage> {
   private generation = 0;
   private owner = 0;
-  private queued: number | null = null;
+  private queued: {
+    page: number;
+    resolve: (ok: boolean) => void;
+  } | null = null;
   private wanted: number | null = null;
   private reading = false;
+  private loadingShown = false;
   private key = "";
   private window: PagedWindow | null = null;
   private whole = false;
@@ -153,11 +157,9 @@ export class PagedList<Page extends PagedPage = PagedPage> {
    * A new list (the entity or source changed): drop the queue and everything
    * the previous reads taught the machine.
    */
-  reset(): void {
-    this.generation += 1;
-    this.queued = null;
-    this.wanted = null;
-    this.reading = false;
+  reset(options: { keepWanted?: boolean } = {}): void {
+    this.invalidate();
+    if (!options.keepWanted) this.wanted = null;
     this.key = "";
     this.window = null;
     this.whole = false;
@@ -166,7 +168,9 @@ export class PagedList<Page extends PagedPage = PagedPage> {
   /** A read in flight is no longer this list's (a source or entity switch). */
   invalidate(): void {
     this.generation += 1;
-    this.queued = null;
+    this.resolveQueued(false);
+    this.reading = false;
+    this.clearLoading();
   }
 
   /** A page an address asked for, applied once the first read has answered. */
@@ -199,9 +203,14 @@ export class PagedList<Page extends PagedPage = PagedPage> {
   }
 
   /** The list changed: page 1, read again (even when the list is stored). */
-  async restart(options: { reset?: boolean } = {}): Promise<boolean> {
+  async restart(
+    options: { reset?: boolean; force?: boolean } = {}
+  ): Promise<boolean> {
     this.host.setPage(1);
-    return this.run(1, { force: true, reset: options.reset });
+    return this.run(1, {
+      force: options.force !== false,
+      reset: options.reset,
+    });
   }
 
   /**
@@ -273,10 +282,12 @@ export class PagedList<Page extends PagedPage = PagedPage> {
   }
 
   /** One queued turn: the reader clicked while another page was being read. */
-  private async turn(page: number): Promise<boolean> {
+  private turn(page: number): Promise<boolean> {
     if (this.reading) {
-      this.queued = page;
-      return false;
+      this.resolveQueued(false);
+      return new Promise<boolean>((resolve) => {
+        this.queued = { page, resolve };
+      });
     }
     return this.run(page, {});
   }
@@ -287,9 +298,12 @@ export class PagedList<Page extends PagedPage = PagedPage> {
     const quick = options.quick === true;
     const generation = ++this.generation;
     this.owner = generation;
-    if (options.keepQueued !== true) this.queued = null;
+    if (options.keepQueued !== true) this.resolveQueued(false);
     this.reading = true;
-    if (!options.quiet) this.host.loading(true);
+    if (!options.quiet && !this.loadingShown) {
+      this.loadingShown = true;
+      this.host.loading(true);
+    }
     let data: Page | null = null;
     let failure: unknown;
     try {
@@ -304,15 +318,15 @@ export class PagedList<Page extends PagedPage = PagedPage> {
     // A newer read (or a reset) owns the list now: this answer is not the
     // surface's to paint, and the flags belong to whoever took over.
     if (generation !== this.generation) {
-      if (this.owner === generation) this.finishRead(options.quiet === true);
+      if (this.owner === generation) this.finishRead();
       return false;
     }
-    this.finishRead(options.quiet === true);
+    this.finishRead();
     if (failure !== undefined) {
       (options.error ?? this.host.error)(failure);
       // The turn that was asked for during the failed read still runs, as it
       // did when each surface owned this loop.
-      await this.settle(page);
+      await this.settle(page, false);
       return false;
     }
     if (!data) return false;
@@ -354,30 +368,47 @@ export class PagedList<Page extends PagedPage = PagedPage> {
           quiet: options.quiet,
           error: options.error,
           jumps: jumps + 1,
+          keepQueued: true,
         });
       }
     }
-    await this.settle(page);
+    await this.settle(page, true);
     return true;
   }
 
   /** Clamp the visible page to what the read answered, then run what was clicked. */
-  private async settle(page: number): Promise<void> {
+  private async settle(page: number, ok: boolean): Promise<void> {
     const pages = this.totalPages();
     if (this.host.page() > pages) this.host.setPage(pages);
     const next = this.queued;
     this.queued = null;
-    if (next !== null && next !== page && next <= pages) {
+    if (!next) return;
+    if (next.page !== page && next.page <= pages) {
       // A correction (the refreshed head) may have moved the visible number;
       // the click's own page is what it asked for. Its run settles it.
-      this.host.setPage(next);
-      await this.turn(next);
+      this.host.setPage(next.page);
+      const result = await this.turn(next.page);
+      next.resolve(result);
+      return;
     }
+    next.resolve(ok && next.page === page);
   }
 
-  private finishRead(quiet = false): void {
+  private resolveQueued(ok: boolean): void {
+    const pending = this.queued;
+    this.queued = null;
+    pending?.resolve(ok);
+  }
+
+  private finishRead(): void {
     this.reading = false;
-    if (!quiet) this.host.loading(false);
+    this.clearLoading();
+  }
+
+  private clearLoading(): void {
+    if (!this.loadingShown) return;
+    this.loadingShown = false;
+    this.host.loading(false);
   }
 
   /**

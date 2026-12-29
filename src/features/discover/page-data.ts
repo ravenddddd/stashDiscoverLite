@@ -138,7 +138,7 @@ function signatureOf(key: string): string {
   const window = windowFor(key);
   const sort = effectiveSort(key);
   const { navigation, query } = usePageStore.getState();
-  return JSON.stringify([
+  const parts = [
     window.offset,
     window.limit,
     navigation.sourceEndpoint,
@@ -148,7 +148,16 @@ function signatureOf(key: string): string {
     sort?.key,
     sort?.dir,
     sort?.seed,
-  ]);
+  ];
+  if (key === "performers") {
+    parts.push(
+      query.performerSource,
+      query.performerSort,
+      query.performerSortDir,
+      query.performerSeed
+    );
+  }
+  return JSON.stringify(parts);
 }
 
 /**
@@ -395,7 +404,9 @@ export function loadDataset(
   if (!usePageStore.getState().datasets[key]?.data)
     return force ? foreground(key) : coldPaint(key);
   if (force) return keepRows ? background(key) : foreground(key);
-  if (!sameQuestion(key)) return foreground(key);
+  // Another window or filter reads the stored rows; only a submitted search
+  // or an explicit refresh asks the source again.
+  if (!sameQuestion(key)) return foreground(key, key !== "search");
   return Promise.resolve();
 }
 
@@ -411,7 +422,7 @@ export function turnDataset(key: string, page: number): Promise<void> {
 export function restartDataset(key: string): Promise<void> {
   if (!datasetEnabled(key)) return Promise.resolve();
   return listFor(key)
-    .restart()
+    .restart({ force: key !== "search" })
     .then(() => undefined);
 }
 

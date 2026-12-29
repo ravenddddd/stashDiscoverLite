@@ -23,6 +23,7 @@ export class SceneListController<
     loading: false,
     refreshing: false,
   };
+  private quietToken = 0;
 
   constructor(private readonly controllerHost: SceneListControllerHost<Page>) {
     super({
@@ -52,22 +53,28 @@ export class SceneListController<
     force = true,
     onFailure?: (failure: unknown) => void
   ): Promise<boolean> {
+    const token = ++this.quietToken;
     return quietRefresh(
       this,
       {
         onStart: () => this.reportStatus({ refreshing: true }),
         onFailure: (failure) =>
           onFailure ? onFailure(failure) : this.controllerHost.error(failure),
-        onFinish: () => this.reportStatus({ refreshing: false }),
+        onFinish: () => {
+          if (token === this.quietToken) {
+            this.reportStatus({ refreshing: false });
+          }
+        },
       },
       force
     );
   }
 
   /** A new list drops the flags the previous list's reads owned. */
-  reset(): void {
-    super.reset();
-    this.reportStatus({ loading: false, refreshing: false });
+  reset(options: { keepWanted?: boolean } = {}): void {
+    this.quietToken += 1;
+    super.reset(options);
+    this.reportStatus({ refreshing: false });
   }
 
   /** Blocking refresh in front of the reader; the host sees the loading lifecycle. */

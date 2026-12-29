@@ -88,8 +88,9 @@ export async function loadMissingScenes(): Promise<void> {
   // The pane shows Stash's loading panel until this read answers (or fails).
   sessionState.viewState = "loading";
   // Everything the previous list taught the pager (its window and whether it
-  // was stored whole) belongs to that list.
-  tabPages.reset();
+  // was stored whole) belongs to that list. A page requested by the address
+  // or a deep link still waits for this read to answer.
+  tabPages.reset({ keepWanted: true });
 
   requestTabRepaint();
 

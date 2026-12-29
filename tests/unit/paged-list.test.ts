@@ -152,6 +152,48 @@ describe("turning a page", () => {
     expect(f.applies).toHaveLength(applies);
     expect(f.list.loading).toBe(false);
   });
+
+  it("resolves a queued turn only after its page is read", async () => {
+    const f = fixture();
+    const window = { matched: 200, reach: 200 };
+    f.respond(async () => page({ window }));
+    await f.list.restart();
+
+    const second = deferred<PagedPage>();
+    f.respond((readPage) =>
+      readPage === 2 ? second.promise : Promise.resolve(page({ window }))
+    );
+    const read2 = f.list.turnTo(2);
+    let settled = false;
+    const read3 = f.list.turnTo(3).then((value) => {
+      settled = true;
+      return value;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    second.resolve(page({ window }));
+    await Promise.all([read2, read3]);
+    expect(settled).toBe(true);
+  });
+
+  it("clears loading when a quiet read supersedes a blocking one", async () => {
+    const f = fixture();
+    const window = { matched: 200, reach: 200 };
+    f.respond(async () => page({ window }));
+    await f.list.restart();
+    f.loading.mockClear();
+
+    const gate = deferred<PagedPage>();
+    f.respond(() => gate.promise);
+    const blocking = f.list.refresh();
+    const quiet = f.list.refresh({ quiet: true, force: true });
+    gate.resolve(page({ window }));
+    await Promise.all([blocking, quiet]);
+
+    expect(f.loading).toHaveBeenLastCalledWith(false);
+    expect(f.list.loading).toBe(false);
+  });
 });
 
 describe("opening and correcting a page", () => {
@@ -316,6 +358,17 @@ describe("the head and a wanted page", () => {
     await f.list.applyPendingPage();
 
     expect(f.reads[1]?.page).toBe(5);
+  });
+
+  it("keeps a wanted page across a reset only when asked", () => {
+    const f = fixture();
+
+    f.list.requestPage(5);
+    f.list.reset({ keepWanted: true });
+    expect(f.list.requestedPage()).toBe(5);
+
+    f.list.reset();
+    expect(f.list.requestedPage()).toBeNull();
   });
 });
 
