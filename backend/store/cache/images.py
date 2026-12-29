@@ -73,15 +73,27 @@ def _missing_urls(conn, limit, now):
 
 
 def _missing_count(conn, now):
-    row = conn.execute(
-        f"SELECT COUNT(*) FROM ({_MISSING_SQL})",
-        (
-            now - IMAGE_ERROR_TTL_MS,
-            now - IMAGE_ERROR_TTL_MS,
-            now - IMAGE_ERROR_TTL_MS,
-        ),
-    ).fetchone()
-    return row[0] or 0
+    """Distinct catalog URLs with no cached file or recent failure.
+
+    Counting with one set difference avoids the UNION's temporary sort over
+    every catalog URL and the per-row ledger probes.
+    """
+    cached = {
+        row[0]
+        for row in conn.execute(
+            "SELECT source_url FROM image_files"
+            " WHERE status = 'ok' OR fetched_at > ?",
+            (now - IMAGE_ERROR_TTL_MS,),
+        )
+    }
+    urls = set()
+    for sql in (
+        "SELECT cover_url FROM scenes WHERE cover_url != ''",
+        "SELECT image FROM box_performers WHERE image != ''",
+        "SELECT image FROM box_studios WHERE image != ''",
+    ):
+        urls.update(row[0] for row in conn.execute(sql))
+    return len(urls - cached)
 
 
 def missing_count(conn, now=None):

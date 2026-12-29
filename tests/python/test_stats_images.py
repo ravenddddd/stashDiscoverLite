@@ -92,3 +92,39 @@ class ImageStatsTest(unittest.TestCase):
             stats_ops.image_stats(self.conn, {"budget_mb": 1})["budget_bytes"],
             16 * 1024 * 1024,
         )
+
+    def test_missing_counts_distinct_urls_and_recent_failures(self):
+        now = db.now_ms()
+        self.image("https://cdn/cached.jpg", 1000, fetched_at=now)
+        self.image("https://cdn/recent.jpg", 0, status="error", fetched_at=now)
+        self.image(
+            "https://cdn/stale.jpg",
+            0,
+            status="error",
+            fetched_at=now - 2 * DAY,
+        )
+        self.conn.executemany(
+            "INSERT INTO scenes(endpoint, box_scene_id, cover_url)"
+            " VALUES (?, ?, ?)",
+            [
+                (ENDPOINT, "s1", "https://cdn/shared.jpg"),
+                (ENDPOINT, "s2", "https://cdn/cached.jpg"),
+                (ENDPOINT, "s3", "https://cdn/recent.jpg"),
+                (ENDPOINT, "s4", "https://cdn/stale.jpg"),
+            ],
+        )
+        self.conn.execute(
+            "INSERT INTO box_performers(endpoint, box_performer_id, image)"
+            " VALUES (?, ?, ?)",
+            (ENDPOINT, "p1", "https://cdn/shared.jpg"),
+        )
+        self.conn.execute(
+            "INSERT INTO box_studios(endpoint, box_studio_id, image)"
+            " VALUES (?, ?, ?)",
+            (ENDPOINT, "st1", "https://cdn/other.jpg"),
+        )
+        self.conn.commit()
+
+        result = stats_ops.image_stats(self.conn, {"budget_mb": 64})
+
+        self.assertEqual(result["missing"], 3)

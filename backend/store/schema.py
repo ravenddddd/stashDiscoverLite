@@ -60,6 +60,10 @@ CREATE TABLE IF NOT EXISTS scenes (
 
 CREATE INDEX IF NOT EXISTS scenes_date ON scenes(endpoint, release_date DESC);
 CREATE INDEX IF NOT EXISTS scenes_stash_key ON scenes(stash_key);
+-- The image cache's prefetch backlog counts cover URLs without reading each
+-- scene's wide row. The partial index keeps only rows that carry one.
+CREATE INDEX IF NOT EXISTS scenes_cover_url
+  ON scenes(cover_url) WHERE cover_url != '';
 -- Studio filters, counts and studio walks reach scenes by studio_id. Without
 -- this they scan the whole endpoint (the list-cover index ends in studio_id).
 CREATE INDEX IF NOT EXISTS scenes_studio
