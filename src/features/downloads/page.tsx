@@ -18,11 +18,7 @@ import {
 } from "@/api/downloads";
 import { orderedSources, type SourceBox } from "@/config/source-order";
 import { getStashBoxes } from "@/data/source-rows";
-import {
-  type DialogItem,
-  subscribeDialogItem,
-} from "@/features/dialog/controller";
-import { itemKey } from "@/features/dialog/nav";
+import type { DialogItem } from "@/features/dialog/controller";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { noteImage, prefetchImages } from "@/lib/image-cache";
 import { imageRef } from "@/data/image-ref";
@@ -59,7 +55,6 @@ export function DownloadsView(): unknown {
   const [params, setParams] = React.useState<DownloadParams>(() =>
     readDownloadParams(window.location.search)
   );
-  const [activeKey, setActiveKey] = React.useState("");
   const settings = usePluginSettings();
   const [boxes, setBoxes] = React.useState<SourceBox[]>([]);
   const request = React.useRef(0);
@@ -70,7 +65,6 @@ export function DownloadsView(): unknown {
   const turnWaiters = React.useRef<
     Array<{ page: number; resolve(ok: boolean): void }>
   >([]);
-  const rootRef = React.useRef<HTMLDivElement | null>(null);
 
   /**
    * Reads one page query and paints it. A page turn waits for this same read,
@@ -241,25 +235,6 @@ export function DownloadsView(): unknown {
   }, [rows]);
   itemsRef.current = [...items.values()];
 
-  // The dialog is the only owner of which scene is on screen; the page only
-  // follows it, highlighting the matching row and scrolling it into reach.
-  React.useEffect(
-    () =>
-      subscribeDialogItem((item) => setActiveKey(item ? itemKey(item) : "")),
-    []
-  );
-
-  React.useEffect(() => {
-    if (!activeKey) return;
-    const root = rootRef.current;
-    if (!root) return;
-    for (const node of root.querySelectorAll<HTMLElement>(".sdl-dl-row")) {
-      if (node.dataset.sceneKey !== activeKey) continue;
-      node.scrollIntoView?.({ block: "nearest" });
-      return;
-    }
-  }, [activeKey]);
-
   // The current page as the scene dialog's page edges see it.
   React.useEffect(
     () =>
@@ -278,7 +253,7 @@ export function DownloadsView(): unknown {
   }, [data, params.page, totalPages, update]);
 
   return (
-    <div ref={rootRef}>
+    <div>
       <DownloadsToolbar
         params={params}
         sources={sources}
@@ -302,7 +277,6 @@ export function DownloadsView(): unknown {
               key={row.scene_key}
               row={row}
               item={items.get(row.scene_key) ?? null}
-              active={activeKey === row.scene_key}
               onChanged={reload}
               onDelete={setDeleting}
               onSteps={setSteps}

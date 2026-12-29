@@ -71,25 +71,6 @@ export interface DialogActions {
 
 let actions: DialogActions | null = null;
 
-type DialogItemListener = (item: DialogItem | null) => void;
-const itemListeners = new Set<DialogItemListener>();
-
-/**
- * Subscribes to the scene the dialog is showing: the opened card, every step
- * to a neighbour, and null when the dialog closes. A surface behind the dialog
- * uses this to follow the current card without reading the dialog's stores.
- */
-export function subscribeDialogItem(listener: DialogItemListener): () => void {
-  itemListeners.add(listener);
-  return () => {
-    itemListeners.delete(listener);
-  };
-}
-
-function announceDialogItem(item: DialogItem | null): void {
-  for (const listener of [...itemListeners]) listener(item);
-}
-
 let galleryDone = false;
 let gallerySeq = 0;
 let keep: string[] = [];
@@ -292,7 +273,6 @@ export function openSceneDialog(
     canPrev: nextVisible(nav.idx, -1) !== null || canTurn(-1),
     canNext: nextVisible(nav.idx, 1) !== null || canTurn(1),
   });
-  announceDialogItem(item);
 
   const sceneId = item.scene.id;
   const endpoint = String(item.endpoint ?? "");
@@ -357,7 +337,6 @@ export function closeSceneDialog(): void {
   nav = { list: [], idx: -1 };
   seenKinds = null;
   openedFromPage = false;
-  announceDialogItem(null);
   actions?.closed?.();
 }
 

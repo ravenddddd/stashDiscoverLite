@@ -86,7 +86,6 @@ import {
   dialogSequence,
   installDialogController,
   openSceneDialog,
-  subscribeDialogItem,
   type DialogItem,
 } from "@/features/dialog/controller";
 import { dialogState } from "@/features/dialog/dialog-state";
@@ -499,31 +498,6 @@ describe("a registered list", () => {
       await flush();
       expect(dialogState.item).toBe(b);
     } finally {
-      unregister();
-    }
-  });
-});
-
-describe("the dialog's current card", () => {
-  it("tells subscribers on open, each step and close", async () => {
-    const a: DialogItem = { endpoint: ENDPOINT, scene: { id: "a" } };
-    const b: DialogItem = { endpoint: ENDPOINT, scene: { id: "b" } };
-    const unregister = registerListPager({ items: () => [a, b] });
-    api.catalogScene.mockResolvedValue(null);
-    api.sceneShots.mockResolvedValue(null);
-    const seen: Array<string | null> = [];
-    const unsubscribe = subscribeDialogItem((item) =>
-      seen.push(item ? String(item.scene.id) : null)
-    );
-    try {
-      openSceneDialog(a);
-      await flush();
-      dialogNavStep(1);
-      await flush();
-      closeSceneDialog();
-      expect(seen).toEqual(["a", "b", null]);
-    } finally {
-      unsubscribe();
       unregister();
     }
   });

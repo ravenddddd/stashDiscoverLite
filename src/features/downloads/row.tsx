@@ -107,8 +107,6 @@ export function Row(props: {
   row: DownloadRow;
   /** The dialog item this row opens; null when its key names no scene. */
   item: DialogItem | null;
-  /** Whether the scene dialog is currently showing this row. */
-  active: boolean;
   onChanged(): void;
   onDelete(row: DownloadRow): void;
   onSteps(row: DownloadRow): void;
@@ -269,11 +267,7 @@ export function Row(props: {
     inLibrary(row.status) && (row.metadata_at === 0 || row.generate_at === 0);
 
   return (
-    <div
-      className={`sdl-dl-row card${props.active ? " sdl-dl-row-active" : ""}`}
-      data-scene-key={row.scene_key}
-      onClick={onCardClick}
-    >
+    <div className="sdl-dl-row card" onClick={onCardClick}>
       {importedLink ? (
         <a
           className="sdl-dl-cover"

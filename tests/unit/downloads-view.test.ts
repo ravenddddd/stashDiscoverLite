@@ -67,29 +67,10 @@ vi.mock("@/ui/toast", () => ({
   toast: (...args: unknown[]) => toastApi.toast(...args),
 }));
 
-const modalApi = vi.hoisted(() => ({
-  openSceneDialog: vi.fn(),
-  listeners: new Set<(item: unknown) => void>(),
-}));
+const modalApi = vi.hoisted(() => ({ openSceneDialog: vi.fn() }));
 vi.mock("@/features/dialog/controller", () => ({
   openSceneDialog: (...args: unknown[]) => modalApi.openSceneDialog(...args),
-  subscribeDialogItem: (listener: (item: unknown) => void) => {
-    modalApi.listeners.add(listener);
-    return () => {
-      modalApi.listeners.delete(listener);
-    };
-  },
 }));
-
-const scrollApi = vi.hoisted(() => ({
-  scroll: vi.fn((_target: unknown, _options?: unknown) => undefined),
-}));
-HTMLElement.prototype.scrollIntoView = function scrollIntoView(
-  this: HTMLElement,
-  options?: boolean | ScrollIntoViewOptions
-) {
-  scrollApi.scroll(this, options);
-};
 
 const openApi = vi.hoisted(() => ({ open: vi.fn() }));
 vi.stubGlobal("open", openApi.open);
@@ -169,8 +150,6 @@ beforeEach(() => {
   whisparrApi.act.mockResolvedValue({ state: "cancelled" });
   toastApi.toast.mockClear();
   modalApi.openSceneDialog.mockClear();
-  modalApi.listeners.clear();
-  scrollApi.scroll.mockClear();
   openApi.open.mockClear();
   cacheApi.prefetch.mockClear();
   cacheApi.note.mockClear();
@@ -192,12 +171,6 @@ async function mount(): Promise<HTMLElement> {
 
 async function flush(turns = 6): Promise<void> {
   for (let turn = 0; turn < turns; turn += 1) await Promise.resolve();
-}
-
-function emitDialog(item: unknown): void {
-  act(() => {
-    for (const listener of modalApi.listeners) listener(item);
-  });
 }
 
 async function turnPage(delta: 1 | -1, item: unknown): Promise<unknown | null> {
@@ -807,45 +780,7 @@ describe("the downloads view", () => {
     );
   });
 
-  it("highlights the row the dialog is showing and scrolls to it", async () => {
-    api.rows = [
-      row({ scene_key: "https://box.test/graphql:a" }),
-      row({ scene_key: "https://box.test/graphql:b" }),
-    ];
-    const container = await mount();
-    const first = container.querySelector(".sdl-dl-row") as HTMLElement;
-    await act(async () => {
-      first.click();
-      await flush();
-    });
-    const itemA = modalApi.openSceneDialog.mock.calls[0]?.[0];
-    const items = pagerForList(itemA)?.items() ?? [];
-    const itemB = items[1];
-
-    emitDialog(itemA);
-    let rows = [...container.querySelectorAll(".sdl-dl-row")] as HTMLElement[];
-    expect(rows[0]?.classList.contains("sdl-dl-row-active")).toBe(true);
-    expect(rows[1]?.classList.contains("sdl-dl-row-active")).toBe(false);
-    expect(scrollApi.scroll).toHaveBeenCalledWith(rows[0], {
-      block: "nearest",
-    });
-
-    emitDialog(itemB);
-    rows = [...container.querySelectorAll(".sdl-dl-row")] as HTMLElement[];
-    expect(rows[0]?.classList.contains("sdl-dl-row-active")).toBe(false);
-    expect(rows[1]?.classList.contains("sdl-dl-row-active")).toBe(true);
-    expect(scrollApi.scroll).toHaveBeenLastCalledWith(rows[1], {
-      block: "nearest",
-    });
-
-    emitDialog(null);
-    rows = [...container.querySelectorAll(".sdl-dl-row")] as HTMLElement[];
-    expect(
-      rows.some((entry) => entry.classList.contains("sdl-dl-row-active"))
-    ).toBe(false);
-  });
-
-  it("keeps the open item and its highlight across a poll refresh", async () => {
+  it("keeps the open item across a poll refresh", async () => {
     api.rows = [
       row({ scene_key: "https://box.test/graphql:a" }),
       row({ scene_key: "https://box.test/graphql:b" }),
@@ -865,8 +800,6 @@ describe("the downloads view", () => {
     const itemA = modalApi.openSceneDialog.mock.calls[0]?.[0];
     const pager = pagerForList(itemA);
     const cached = pager?.items()[0];
-    emitDialog(itemA);
-    scrollApi.scroll.mockClear();
 
     await act(async () => {
       document.dispatchEvent(new window.Event("visibilitychange"));
@@ -874,12 +807,6 @@ describe("the downloads view", () => {
     });
     expect(api.page.mock.calls.length).toBeGreaterThan(1);
     expect(pager?.items()[0]).toBe(cached);
-    expect(scrollApi.scroll).not.toHaveBeenCalled();
-    expect(
-      container
-        .querySelectorAll(".sdl-dl-row")[0]
-        ?.classList.contains("sdl-dl-row-active")
-    ).toBe(true);
   });
 
   it("deletes the movie's files when both boxes are checked", async () => {
