@@ -126,4 +126,18 @@ describe("setEntityState", () => {
     write.resolve();
     await pending;
   });
+
+  it("keeps a click that settles while the list read is in flight", async () => {
+    const list = deferred<Map<string, EntityState>>();
+    api.fetchStates.mockReturnValue(list.promise);
+    const started = refreshEntityStates();
+    await Promise.resolve();
+
+    api.writeState.mockResolvedValue(undefined);
+    await setEntityState("performer", "12", "subscribed");
+
+    list.resolve(new Map([["performer:12", "ignored"]]));
+    await started;
+    expect(entityStateOf("performer", "12")).toBe("subscribed");
+  });
 });

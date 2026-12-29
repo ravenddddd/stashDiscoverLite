@@ -131,6 +131,9 @@ export const sessionState: SessionState = new Proxy(initial, {
     return useTabStore.getState()[key as keyof SessionState];
   },
   set(_target, key: string | symbol, value) {
+    if (Object.is(useTabStore.getState()[key as keyof SessionState], value)) {
+      return true;
+    }
     useTabStore.setState({ [key]: value } as Partial<SessionState>);
     return true;
   },

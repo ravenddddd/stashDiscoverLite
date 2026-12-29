@@ -36,10 +36,28 @@ export const useDecisions = create<{
 }));
 
 let loading: Promise<void> | null = null;
+/** Local writes by key: the latest revision, and the ones still in flight. */
+let writeRevision = 0;
+const keyRevisions = new Map<string, number>();
+const pendingWrites = new Map<string, number>();
+
+function beginWrite(key: string): number {
+  const revision = ++writeRevision;
+  keyRevisions.set(key, revision);
+  pendingWrites.set(key, revision);
+  return revision;
+}
+
+function finishWrite(key: string, revision: number): void {
+  if (pendingWrites.get(key) === revision) pendingWrites.delete(key);
+}
 
 /** Replace one decision, leaving every other key untouched. */
 function updateDecision(key: string, record: DecisionRecord | null): void {
-  const next = new Map(useDecisions.getState().decisions);
+  const current = useDecisions.getState().decisions;
+  const existing = current.get(key) ?? null;
+  if (existing === record) return;
+  const next = new Map(current);
   if (record) next.set(key, record);
   else next.delete(key);
   useDecisions.setState({ decisions: next });
@@ -48,6 +66,8 @@ function updateDecision(key: string, record: DecisionRecord | null): void {
 /** Load (or reload) the decisions. Safe to call more than once. */
 export function reloadDecisions(): Promise<void> {
   if (loading) return loading;
+  const requestedAt = writeRevision;
+  const pendingAtStart = new Set(pendingWrites.keys());
   loading = decisionsList()
     .then((rows) => {
       const next = new Map<string, DecisionRecord>();
@@ -58,6 +78,26 @@ export function reloadDecisions(): Promise<void> {
           kind: row.kind,
           at: Number(row.created_at) || 0,
         });
+      }
+      // Local writes made while the list was in flight, or still on the wire
+      // from before it started, win over the list's snapshot.
+      const current = useDecisions.getState().decisions;
+      for (const [key, revision] of keyRevisions) {
+        if (
+          revision <= requestedAt &&
+          !pendingAtStart.has(key) &&
+          !pendingWrites.has(key)
+        ) {
+          continue;
+        }
+        const record = current.get(key);
+        if (record) next.set(key, record);
+        else next.delete(key);
+      }
+      for (const [key, revision] of keyRevisions) {
+        if (revision <= requestedAt && !pendingWrites.has(key)) {
+          keyRevisions.delete(key);
+        }
       }
       useDecisions.setState({ decisions: next, loaded: true });
     })
@@ -104,15 +144,20 @@ export async function setDecision(
   sceneId: string
 ): Promise<{ ok: boolean; key: string; error?: unknown }> {
   const key = decisionKey(endpoint, sceneId);
+  const token = beginWrite(key);
   const previous = useDecisions.getState().decisions.get(key);
   updateDecision(key, { kind, at: Date.now() });
   try {
     await decisionSet(kind, endpoint, sceneId);
     return { ok: true, key };
   } catch (error) {
-    // A failed write puts back the row it replaced, timestamp included.
-    updateDecision(key, previous ?? null);
+    // Only roll back if no newer click has taken this key since.
+    if (keyRevisions.get(key) === token) {
+      updateDecision(key, previous ?? null);
+    }
     return { ok: false, key, error };
+  } finally {
+    finishWrite(key, token);
   }
 }
 
@@ -125,12 +170,18 @@ export async function clearDecision(
   const key = decisionKey(endpoint, sceneId);
   const previous = useDecisions.getState().decisions.get(key);
   // Only this kind's decision is removed; another kind's row is untouched.
-  if (previous?.kind === kind) updateDecision(key, null);
+  const changes = previous?.kind === kind;
+  const token = changes ? beginWrite(key) : null;
+  if (token !== null) updateDecision(key, null);
   try {
     await decisionClear(kind, endpoint, sceneId);
     return { ok: true, key };
   } catch (error) {
-    if (previous?.kind === kind) updateDecision(key, previous);
+    if (token !== null && keyRevisions.get(key) === token) {
+      updateDecision(key, previous ?? null);
+    }
     return { ok: false, key, error };
+  } finally {
+    if (token !== null) finishWrite(key, token);
   }
 }

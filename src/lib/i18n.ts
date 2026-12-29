@@ -109,8 +109,6 @@ function declaredLocale(): string {
 }
 
 interface LocaleState {
-  /** Stash's own language tag, updated during the bridge render. */
-  locale: string;
   /** The plugin's own language override, or null to follow Stash. */
   override: Locale | null;
   /**
@@ -121,6 +119,8 @@ interface LocaleState {
 }
 
 const initialLocale = declaredLocale();
+/** Stash's current language tag, updated during the bridge render. */
+let currentLocale = initialLocale;
 
 /**
  * The interface language as a value React can subscribe to.
@@ -130,7 +130,6 @@ const initialLocale = declaredLocale();
  * surface (`ui/hooks/use-locale`) and a hand-drawn root hear every change.
  */
 export const useLocaleStore = create<LocaleState>(() => ({
-  locale: initialLocale,
   override: null,
   announced: initialLocale,
 }));
@@ -158,8 +157,7 @@ function announceLocale(): void {
  * has the language. The bridge's effect announces it after commit.
  */
 export function setLocale(next: string): void {
-  if (next === useLocaleStore.getState().locale) return;
-  useLocaleStore.setState({ locale: next });
+  currentLocale = next;
 }
 
 /**
@@ -179,7 +177,7 @@ export function setLocaleOverride(next: Locale | null): void {
 /** The language the plugin's own text is drawn in. */
 export function getLocale(): string {
   const state = useLocaleStore.getState();
-  return state.override ?? state.locale;
+  return state.override ?? currentLocale;
 }
 
 /** react-intl's `IntlShape`, as far as this module needs it. */

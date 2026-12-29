@@ -72,9 +72,18 @@ export function rememberHostVerdict(
   return verdict;
 }
 
-/** One host's verdict, or undefined when it was never checked. */
-export function hostVerdict(host: string): HostVerdict | undefined {
-  return useHostVerdicts.getState().hosts[host];
+/** How long one verdict is trusted before the host is checked again. */
+const VERDICT_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** One host's verdict, or undefined when it was never checked or is stale. */
+export function hostVerdict(
+  host: string,
+  now = Date.now()
+): HostVerdict | undefined {
+  const verdict = useHostVerdicts.getState().hosts[host];
+  if (!verdict) return undefined;
+  if (now - verdict.at > VERDICT_TTL_MS) return undefined;
+  return verdict;
 }
 
 /**
@@ -82,12 +91,23 @@ export function hostVerdict(host: string): HostVerdict | undefined {
  * image from the catalog — the only media type the page CSP lets across
  * origins.
  */
+const probes = new Map<string, Promise<HostVerdict>>();
+
 export async function testHost(
   host: string,
   sample: string
 ): Promise<HostVerdict> {
   if (!sample) return hostVerdict(host) ?? { ok: false, at: 0 };
-  return rememberHostVerdict(host, await probeImage(sample));
+  const pending = probes.get(host);
+  if (pending) return pending;
+  const probe = (async () =>
+    rememberHostVerdict(host, await probeImage(sample)))();
+  probes.set(host, probe);
+  try {
+    return await probe;
+  } finally {
+    if (probes.get(host) === probe) probes.delete(host);
+  }
 }
 
 /** The remembered verdict when there is one, otherwise a check. */

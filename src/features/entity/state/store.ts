@@ -67,12 +67,30 @@ export function knownEntityStates(): ReadonlyMap<string, EntityState> {
   return useEntityStates.getState().states;
 }
 
+/** Commit a changed map, leaving subscribers alone when nothing moved. */
+function commitStates(next: Map<string, EntityState>): void {
+  const current = useEntityStates.getState().states;
+  if (current.size === next.size) {
+    let same = true;
+    for (const [key, state] of next) {
+      if (current.get(key) !== state) {
+        same = false;
+        break;
+      }
+    }
+    if (same) return;
+  }
+  useEntityStates.setState({ states: next });
+}
+
 /** Writes one entity's answer into the store and repaints. */
 function apply(key: string, state: EntityState | null): void {
-  const next = new Map(useEntityStates.getState().states);
+  const current = useEntityStates.getState().states;
+  if ((current.get(key) ?? null) === state) return;
+  const next = new Map(current);
   if (state) next.set(key, state);
   else next.delete(key);
-  useEntityStates.setState({ states: next });
+  commitStates(next);
 }
 
 /**
@@ -141,17 +159,22 @@ export async function refreshOne(
  * win would put the click back on screen as though it had failed.
  */
 export async function refreshEntityStates(): Promise<void> {
+  // Snapshot before the request: a click that starts and finishes while the
+  // list read is in flight still owns its key.
+  const started = new Map(revisions);
+  const startedWrites = new Set(writes.keys());
   let found: Map<string, EntityState>;
   try {
     found = await fetchStates();
   } catch {
     return;
   }
-  const started = new Map(revisions);
   const untouched = (key: string): boolean =>
-    !writes.has(key) && (revisions.get(key) ?? 0) === (started.get(key) ?? 0);
-  const next = new Map(useEntityStates.getState().states);
-  for (const key of Array.from(next.keys())) {
+    !startedWrites.has(key) &&
+    (revisions.get(key) ?? 0) === (started.get(key) ?? 0);
+  const current = useEntityStates.getState().states;
+  const next = new Map(current);
+  for (const key of current.keys()) {
     if (!found.has(key) && untouched(key)) next.delete(key);
   }
   for (const [key, state] of found) {
@@ -160,5 +183,5 @@ export async function refreshEntityStates(): Promise<void> {
     if (!untouched(key)) continue;
     next.set(key, state);
   }
-  useEntityStates.setState({ states: next });
+  commitStates(next);
 }

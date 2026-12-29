@@ -16,6 +16,17 @@ import {
   testHost,
 } from "@/stores/scraper-network";
 
+function deferred<T>(): {
+  promise: Promise<T>;
+  resolve(value: T): void;
+} {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
 beforeEach(() => {
   clearHostVerdicts();
   probes.image.mockReset();
@@ -52,9 +63,33 @@ describe("the per-host scraper verdict", () => {
   });
 
   it("remembers an answer without a probe", () => {
-    const verdict = rememberHostVerdict("dmm.co.jp", false, 42);
-    expect(verdict).toEqual({ ok: false, at: 42 });
-    expect(hostVerdict("dmm.co.jp")).toEqual({ ok: false, at: 42 });
+    const at = Date.now();
+    const verdict = rememberHostVerdict("dmm.co.jp", false, at);
+    expect(verdict).toEqual({ ok: false, at });
+    expect(hostVerdict("dmm.co.jp")).toEqual({ ok: false, at });
+  });
+
+  it("drops a verdict older than a day", () => {
+    const now = Date.now();
+    rememberHostVerdict("dmm.co.jp", true, now - 25 * 60 * 60 * 1000);
+    expect(hostVerdict("dmm.co.jp")).toBeUndefined();
+    expect(hostVerdict("dmm.co.jp", now - 24.5 * 60 * 60 * 1000)).toBeDefined();
+  });
+
+  it("shares one in-flight probe between concurrent checks", async () => {
+    const probe = deferred<boolean>();
+    probes.image.mockReturnValue(probe.promise);
+    const first = ensureHostVerdict(
+      "pics.dmm.co.jp",
+      "https://pics.dmm.co.jp/a.jpg"
+    );
+    const second = ensureHostVerdict(
+      "pics.dmm.co.jp",
+      "https://pics.dmm.co.jp/a.jpg"
+    );
+    probe.resolve(true);
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+    expect(probes.image).toHaveBeenCalledTimes(1);
   });
 
   it("forgets the answers when the store is cleared", () => {

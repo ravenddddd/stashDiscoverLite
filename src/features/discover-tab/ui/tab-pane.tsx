@@ -17,6 +17,7 @@ import {
 import { criteriaSeeded } from "@/features/filter/scene-criteria";
 import { errText } from "@/lib/failure-text";
 import { t } from "@/lib/i18n";
+import { useLocale } from "@/ui/hooks/use-locale";
 import { appUrl } from "@/lib/url";
 import { Button } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
@@ -144,6 +145,7 @@ function tabWorksHost(tab: SessionState): EntityWorksSurfaceHost {
 }
 
 export function TabPane(): unknown {
+  useLocale();
   const tab = useTabStore();
   // An ignored entity has no list to show: the state is what took its scenes
   // out of every Discover list, this tab included. Drawn first, because it
