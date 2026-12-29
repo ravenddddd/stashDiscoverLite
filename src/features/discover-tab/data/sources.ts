@@ -9,13 +9,9 @@
 import { prefetchImages } from "@/lib/image-cache";
 import { imageRef } from "@/data/image-ref";
 import { sortItems } from "@/lib/sort-items";
-import { PagedList, type PagedApply } from "@/data/paged-list";
-import type { SceneWindowSource } from "@/data/scene-window";
-import {
-  entityWorksSignature,
-  entityWorksSource,
-  type EntityWorksQuery,
-} from "@/data/entity-works-query";
+import type { PagedApply } from "@/data/paged-list";
+import type { EntityWorksQuery } from "@/data/entity-works-query";
+import { EntityWorksList } from "@/data/entity-works-list";
 import type { OwnedStatus } from "@/data/catalog-rows";
 import { sortScenesInPlace } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
@@ -179,26 +175,6 @@ function tabQuery(found: {
 }
 
 /**
- * The read the window answers: source, entity, page size, order, search and
- * criteria. A change here is a different list, and its window is a new read's
- * to answer — not one a stored page turn may carry over.
- */
-function windowKey(found: {
-  box: (typeof sessionState.queryBoxes)[number];
-  stashIds: string[];
-}): string {
-  return entityWorksSignature(tabQuery(found));
-}
-
-/** The tab's stream source, with the session's current read options. */
-function tabStream(found: {
-  box: (typeof sessionState.queryBoxes)[number];
-  stashIds: string[];
-}): SceneWindowSource {
-  return entityWorksSource(tabQuery(found));
-}
-
-/**
  * The tab's page machine.
  *
  * One read at a time, a click made while it runs queued, the page it lands on
@@ -207,10 +183,10 @@ function tabStream(found: {
  * turn is a store read (the whole list is stored and nothing changed) and when
  * an empty page is the source's end rather than the filters'.
  */
-export const tabPages = new PagedList<EntityWorksPage>({
-  signature: () => {
+export const tabPages = new EntityWorksList({
+  query: () => {
     const found = tabTarget();
-    return found ? windowKey(found) : "";
+    return found ? tabQuery(found) : null;
   },
   page: () => sessionState.currentPage,
   setPage: (page) => {
@@ -218,11 +194,6 @@ export const tabPages = new PagedList<EntityWorksPage>({
     syncTabUrl();
   },
   perPage: () => sessionState.perPage,
-  read: (page, options) => {
-    const found = tabTarget();
-    if (!found) throw new Error("the tab has no source to read");
-    return tabStream(found).read(page, options);
-  },
   apply: applyPagedPage,
   loading: (loading) => {
     // A blocking read starts with a clean notice strip: the previous failure

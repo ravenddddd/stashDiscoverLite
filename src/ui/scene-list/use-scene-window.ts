@@ -8,12 +8,16 @@
  * Discover feeds) build their `PagedList` directly: they outlive the React
  * tree, so a hook cannot own theirs.
  */
-import { PagedList, type PagedApply, type PagedPage } from "@/data/paged-list";
+import {
+  PagedList,
+  type PagedApply,
+  type PagedListHost,
+  type PagedPage,
+} from "@/data/paged-list";
 import type { SceneWindowSource } from "@/data/scene-window";
 import { React } from "@/ui/react";
 
-/** What one surface must supply to the shared read. */
-export interface SceneWindowHost<Page extends PagedPage> {
+interface SceneWindowHostBase<Page extends PagedPage> {
   /** Whether a read may start yet (the profile, the source). */
   ready(): boolean;
   /** The read's identity: same string, same list. */
@@ -22,8 +26,6 @@ export interface SceneWindowHost<Page extends PagedPage> {
   requestedPage(): number;
   setPage(page: number): void;
   perPage(): number;
-  /** The source for the read now; a filter change builds a new one. */
-  source(): SceneWindowSource<Page>;
   /** The surface's words for a failed read. */
   errorText(failure: unknown): string;
   /**
@@ -42,6 +44,20 @@ export interface SceneWindowHost<Page extends PagedPage> {
    */
   refreshToken?: number;
 }
+
+/**
+ * What one surface must supply to the shared read: either a source for the
+ * default machine, or a surface-specific machine built from the host.
+ */
+export type SceneWindowHost<Page extends PagedPage> =
+  SceneWindowHostBase<Page> &
+    (
+      | { source(): SceneWindowSource<Page>; createList?: never }
+      | {
+          source?: never;
+          createList(host: PagedListHost<Page>): PagedList<Page>;
+        }
+    );
 
 export interface SceneWindowHandles<Page extends PagedPage> {
   /** The last answer; null before the first one, or after a failure. */
@@ -75,12 +91,16 @@ export function useSceneWindow<Page extends PagedPage>(
   const painted = React.useRef<Page | null>(null);
   const listRef = React.useRef<PagedList<Page> | null>(null);
   if (!listRef.current) {
-    listRef.current = new PagedList<Page>({
+    const machineHost: PagedListHost<Page> = {
       signature: () => latest.current.signature(),
       page: () => latest.current.requestedPage(),
       setPage: (next) => latest.current.setPage(next),
       perPage: () => latest.current.perPage(),
-      read: (wanted, options) => latest.current.source().read(wanted, options),
+      read: (wanted, options) => {
+        const source = latest.current.source;
+        if (!source) throw new Error("the list has no source");
+        return source().read(wanted, options);
+      },
       apply: (result, meta) => {
         painted.current = result;
         setPage(result);
@@ -95,7 +115,10 @@ export function useSceneWindow<Page extends PagedPage>(
         setPage(null);
         setError(latest.current.errorText(failure));
       },
-    });
+    };
+    listRef.current = latest.current.createList
+      ? latest.current.createList(machineHost)
+      : new PagedList<Page>(machineHost);
   }
   const list = listRef.current;
 

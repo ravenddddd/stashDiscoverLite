@@ -12,9 +12,9 @@ import { DEFAULT_ENTITY_TAB, type EntityTab } from "@/config/entity-tabs";
 import { useDecisionRepaint } from "@/stores/decision-repaint";
 import { useSceneWindow } from "@/ui/scene-list/use-scene-window";
 import type { EntityWorksPage } from "@/data/entity-works";
+import { EntityWorksList } from "@/data/entity-works-list";
 import {
   entityWorksSignature,
-  entityWorksSource,
   type EntityWorksQuery,
 } from "@/data/entity-works-query";
 import { filterFromPage } from "@/features/filter/host";
@@ -363,14 +363,20 @@ function useEntityWorks(input: {
   const inputs = React.useRef(current);
   inputs.current = current;
   const isActive = (): boolean => inputs.current.active;
+  const hasSource = (): boolean => {
+    const c = inputs.current;
+    return c.ready && Boolean(c.endpoint) && Boolean(c.target);
+  };
 
   const { page, error, loading, goTo, list, refreshing, refreshFailed } =
     useSceneWindow<EntityWorksPage>({
-      ready: () => {
-        const c = inputs.current;
-        return c.ready && c.enabled && Boolean(c.endpoint) && Boolean(c.target);
-      },
+      ready: () => hasSource() && inputs.current.enabled,
       signature: () => inputs.current.key,
+      createList: (machineHost) =>
+        new EntityWorksList({
+          ...machineHost,
+          query: () => (hasSource() ? inputs.current.readQuery : null),
+        }),
       // Only the tab on screen owns the shared page number and the address;
       // an inactive tab reads page 1 for when the reader opens it and never
       // writes the page back.
@@ -380,13 +386,6 @@ function useEntityWorks(input: {
         pageActions().setPage?.(next);
       },
       perPage: () => inputs.current.perPage,
-      source: () => {
-        const c = inputs.current;
-        if (!c.ready || !c.endpoint || !c.target) {
-          throw new Error("the entity is not ready");
-        }
-        return entityWorksSource(c.readQuery);
-      },
       errorText: errText,
       // The discover tab paints the store first and reads the source behind it,
       // the way the injected tab does; the cached tabs read once.
