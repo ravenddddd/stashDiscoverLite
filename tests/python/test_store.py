@@ -790,7 +790,7 @@ class StoreTest(unittest.TestCase):
         finally:
             conn.close()
 
-        def ids(sort=None, direction=None):
+        def ids(sort=None, direction=None, limit=None, offset=None):
             payload = {
                 "endpoint": ENDPOINT,
                 "criteria": {
@@ -804,6 +804,10 @@ class StoreTest(unittest.TestCase):
                 payload["sort"] = sort
             if direction:
                 payload["direction"] = direction
+            if limit is not None:
+                payload["limit"] = limit
+            if offset is not None:
+                payload["offset"] = offset
             return [
                 row["id"]
                 for row in self.run_op("catalog.scenes", payload)["scenes"]
@@ -811,6 +815,13 @@ class StoreTest(unittest.TestCase):
 
         self.assertEqual(ids("date", "asc"), ["s1", "s2", "s3"])
         self.assertEqual(ids("marked", "desc"), ["s1", "s3", "s2"])
+        self.assertEqual(ids("marked", "asc"), ["s3", "s1", "s2"])
+        self.assertEqual(ids("marked", "desc", limit=1, offset=0), ["s1"])
+        # A page can span the marked rows and the first unmarked rows.
+        self.assertEqual(
+            ids("marked", "desc", limit=2, offset=1), ["s3", "s2"]
+        )
+        self.assertEqual(ids("marked", "desc", limit=2, offset=2), ["s2"])
         self.assertEqual(ids(), ["s3", "s2", "s1"])
 
     def test_catalog_search_matches_the_stored_text_fields(self):
@@ -1157,7 +1168,9 @@ class StoreTest(unittest.TestCase):
 
         self.assertEqual(ids("title", "asc"), ["s2", "s1", "s3"])
         self.assertEqual(ids("tag_count", "desc"), ["s2", "s1", "s3"])
+        self.assertEqual(ids("tag_count", "asc"), ["s3", "s1", "s2"])
         self.assertEqual(ids("performer_count", "desc"), ["s3", "s2", "s1"])
+        self.assertEqual(ids("performer_count", "asc"), ["s1", "s2", "s3"])
         # The shuffle is deterministic for a seed, so page turns agree.
         self.assertEqual(
             ids("random", "desc", seed=7), ids("random", "desc", seed=7)
@@ -1167,6 +1180,99 @@ class StoreTest(unittest.TestCase):
         self.assertNotEqual(
             ids("random", "desc", seed=7), ids("random", "desc", seed=9)
         )
+
+    def test_catalog_read_ranked_sorts_tie_break_and_page(self):
+        self.upsert(
+            scene(
+                "s1",
+                release_date="2026-01-01",
+                tags=[{"id": "t1", "name": "A"}],
+                performers=[],
+            ),
+            scene(
+                "s2",
+                release_date="2026-01-03",
+                tags=[{"id": "t1", "name": "A"}],
+                performers=[],
+            ),
+            scene("s3", release_date="2026-01-02", tags=[], performers=[]),
+            scene(
+                "s4",
+                release_date="2026-01-04",
+                tags=[{"id": "t1", "name": "A"}, {"id": "t2", "name": "B"}],
+                performers=[],
+            ),
+            scene("s5", release_date=None, tags=[], performers=[]),
+            scene("s6", release_date="", tags=[], performers=[]),
+        )
+        conn = self.connect()
+        try:
+            conn.execute(
+                "UPDATE scenes SET release_date = NULL"
+                " WHERE endpoint = ? AND box_scene_id = ?",
+                (ENDPOINT, "s5"),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        def ids(sort, direction, limit=None, offset=None):
+            payload = {
+                "endpoint": ENDPOINT,
+                "sort": sort,
+                "direction": direction,
+            }
+            if limit is not None:
+                payload["limit"] = limit
+            if offset is not None:
+                payload["offset"] = offset
+            return [
+                row["id"]
+                for row in self.run_op("catalog.scenes", payload)["scenes"]
+            ]
+
+        self.assertEqual(
+            ids("tag_count", "desc"),
+            ["s4", "s2", "s1", "s3", "s6", "s5"],
+        )
+        self.assertEqual(
+            ids("tag_count", "asc"),
+            ["s3", "s6", "s5", "s2", "s1", "s4"],
+        )
+        self.assertEqual(
+            ids("tag_count", "desc", limit=2, offset=1), ["s2", "s1"]
+        )
+        self.assertEqual(
+            ids("tag_count", "desc", limit=2, offset=2), ["s1", "s3"]
+        )
+        self.assertEqual(ids("tag_count", "desc", limit=2, offset=10), [])
+
+    def test_catalog_read_sparse_ranked_sort_falls_back_cleanly(self):
+        rows = [
+            scene(
+                "s%02d" % index,
+                tags=[{"id": "t1", "name": "A"}] if index == 1 else [],
+                performers=[],
+            )
+            for index in range(1, 12)
+        ]
+        self.upsert(*rows)
+
+        def ids(sort):
+            result = self.run_op(
+                "catalog.scenes",
+                {
+                    "endpoint": ENDPOINT,
+                    "tag": "t1",
+                    "sort": sort,
+                    "direction": "desc",
+                },
+            )
+            self.assertEqual(result["count"], 1)
+            return [row["id"] for row in result["scenes"]]
+
+        self.assertEqual(ids("tag_count"), ["s01"])
+        self.assertEqual(ids("marked"), ["s01"])
 
     def test_catalog_read_can_be_limited_to_the_newest_window(self):
         self.upsert(

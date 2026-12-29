@@ -14,14 +14,20 @@ def _today():
     return datetime.date.today().isoformat()
 
 
+def endpoint(payload):
+    """The read's endpoint, normalized the way the store keys it."""
+    value = payload.get("endpoint")
+    return value.strip().lower() if isinstance(value, str) and value else ""
+
+
 def _where(payload):
     """The read filters every view shares (`catalog.scenes`)."""
     clauses = []
     params = []
-    endpoint = payload.get("endpoint")
-    if isinstance(endpoint, str) and endpoint:
+    endpoint_value = endpoint(payload)
+    if endpoint_value:
         clauses.append("s.endpoint = ?")
-        params.append(endpoint.strip().lower())
+        params.append(endpoint_value)
     # A window's ids, so a source search's answer can be read — filtered,
     # ordered and paged — by the same store read every other list uses. An
     # empty window matches nothing, not everything.

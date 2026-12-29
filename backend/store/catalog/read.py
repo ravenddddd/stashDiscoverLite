@@ -15,6 +15,23 @@ from .constants import BATCH
 # A free-text match covering more than one in this many scenes is paged
 # through the date index's short circuit instead of the materialized keys.
 _BROAD_MATCH_RATIO = 10
+_RANKED_SORT_TABLES = {
+    "tag_count": "scene_tags",
+    "performer_count": "scene_performers",
+}
+_MARKED_AT_SQL = """
+    SELECT key,
+           MAX(created_at) AS marked_at
+    FROM decisions
+    GROUP BY key
+"""
+_UNMARKED_SQL = """
+    NOT EXISTS (
+        SELECT 1
+        FROM decisions d
+        WHERE d.key = s.stash_key
+    )
+"""
 
 
 def states(conn, scenes):
@@ -145,6 +162,14 @@ def _rows_for_pairs(conn, pairs):
     return found
 
 
+def _rows_in_order(conn, page):
+    """The `_SELECT` rows for page keys, back in that order."""
+    if not page:
+        return []
+    found = _rows_for_pairs(conn, page)
+    return [found[key] for key in page if key in found]
+
+
 def _shuffled_rows(
     conn, where, params, limit, offset, seed, direction, window=None
 ):
@@ -177,10 +202,7 @@ def _shuffled_rows(
     page = (
         keys[offset:] if limit is None else keys[offset:offset + limit]
     )
-    if not page:
-        return []
-    found = _rows_for_pairs(conn, page)
-    return [found[key] for key in page if key in found]
+    return _rows_in_order(conn, page)
 
 
 def scenes(conn, payload, plugin_dir=None):
@@ -218,6 +240,181 @@ def _state_counts(
     return shown_sql, shown_args, int(shown or 0), int(widened or 0)
 
 
+def _keyed_page_sql(table, alias, filters_sql, tail_sql, join_sql=""):
+    """The card projection driven by a temp key table joined to `scenes`."""
+    return f"""
+        {projection._SELECT_COLUMNS}
+        FROM {table} {alias}
+        CROSS JOIN scenes s
+        {projection._SELECT_JOINS}
+        {join_sql}
+        WHERE s.endpoint = {alias}.endpoint
+          AND s.box_scene_id = {alias}.box_scene_id{filters_sql}
+        {tail_sql}
+        LIMIT ? OFFSET ?
+    """
+
+
+def _is_dense_match(conn, count, endpoint):
+    """Whether a match covers enough of the endpoint to rank or split it.
+
+    Ranking and marked paging scan or build across the endpoint; when the
+    filters leave only a small slice, the indexed filtered scan is cheaper.
+    """
+    if not count:
+        return False
+    threshold = count * _BROAD_MATCH_RATIO
+    scene_where = " WHERE s.endpoint = ?" if endpoint else ""
+    args = [endpoint, threshold] if endpoint else [threshold]
+    sql = f"""
+        SELECT COUNT(*)
+        FROM (
+            SELECT 1
+            FROM scenes s
+            {scene_where}
+            LIMIT ?
+        )
+    """
+    total = int(conn.execute(sql, args).fetchone()[0] or 0)
+    return threshold > total
+
+
+def _ranked_scene_rows(
+    conn, table, endpoint, direction, clauses, params, limit, offset
+):
+    """One page sorted by link count, driven by an ordered temp table.
+
+    Link counts are materialized for the stored scenes once (a scene without
+    links stays at zero); the page then walks that order and applies the
+    filters until `LIMIT` is filled, instead of sorting the whole catalog.
+    """
+    conn.execute(
+        """
+        CREATE TEMP TABLE IF NOT EXISTS sdl_ranked (
+            endpoint TEXT NOT NULL,
+            box_scene_id TEXT NOT NULL,
+            sort_key INTEGER NOT NULL,
+            no_date INTEGER NOT NULL,
+            release_date TEXT NOT NULL,
+            PRIMARY KEY (
+                sort_key,
+                no_date,
+                release_date DESC,
+                box_scene_id,
+                endpoint
+            )
+        ) WITHOUT ROWID
+        """
+    )
+    conn.execute("DELETE FROM temp.sdl_ranked")
+    count_where = " WHERE endpoint = ?" if endpoint else ""
+    scene_where = " WHERE s.endpoint = ?" if endpoint else ""
+    endpoint_args = [endpoint, endpoint] if endpoint else []
+    # A smaller key sorts first; descending counts use the negated count.
+    sign = "-" if direction == "DESC" else ""
+    key_sql = f"{sign}COALESCE(c.n, 0)"
+    conn.execute(
+        f"""
+        INSERT INTO sdl_ranked(
+            endpoint,
+            box_scene_id,
+            sort_key,
+            no_date,
+            release_date
+        )
+        SELECT s.endpoint,
+               s.box_scene_id,
+               {key_sql},
+               s.release_date IS NULL,
+               COALESCE(s.release_date, '')
+        FROM scenes s
+        LEFT JOIN (
+            SELECT endpoint,
+                   box_scene_id,
+                   COUNT(*) AS n
+            FROM {table}
+            {count_where}
+            GROUP BY endpoint, box_scene_id
+        ) c
+          ON c.endpoint = s.endpoint
+         AND c.box_scene_id = s.box_scene_id
+        {scene_where}
+        """,
+        endpoint_args,
+    )
+    filters_sql = f" AND ({' AND '.join(clauses)})" if clauses else ""
+    order_sql = """
+        ORDER BY r.sort_key,
+                 r.no_date,
+                 r.release_date DESC,
+                 r.box_scene_id
+    """
+    sql = _keyed_page_sql(
+        "temp.sdl_ranked", "r", filters_sql, order_sql
+    )
+    limit_arg = -1 if limit is None else limit
+    return conn.execute(sql, [*params, limit_arg, offset]).fetchall()
+
+
+def _marked_scene_rows(conn, clauses, params, limit, offset, direction):
+    """One page ordered by decision mark time, then date.
+
+    Marked rows are few and come from `decisions`; the rest keep the date
+    index order, so neither query sorts the whole catalog.
+    """
+    inner = " AND ".join(clauses)
+    filters_sql = f" AND {inner}" if inner else ""
+    marked_sql = f"""
+        SELECT s.endpoint,
+               s.box_scene_id
+        FROM ({_MARKED_AT_SQL}) dm
+        CROSS JOIN scenes s
+        WHERE s.stash_key = dm.key{filters_sql}
+        ORDER BY dm.marked_at {direction},
+                 s.release_date DESC,
+                 s.box_scene_id
+    """
+    marked_args = list(params)
+    if limit is not None:
+        marked_sql += " LIMIT ?"
+        marked_args.append(offset + limit)
+    marked = [
+        (row[0], row[1])
+        for row in conn.execute(marked_sql, marked_args)
+    ]
+    page = (
+        marked[offset:]
+        if limit is None
+        else marked[offset:offset + limit]
+    )
+    remaining = None if limit is None else limit - len(page)
+    if remaining is None or remaining > 0:
+        unmarked_where = (
+            f" WHERE {inner} AND {_UNMARKED_SQL}"
+            if inner
+            else f" WHERE {_UNMARKED_SQL}"
+        )
+        unmarked_sql = f"""
+            SELECT s.endpoint,
+                   s.box_scene_id
+            FROM scenes s
+            {unmarked_where}
+            ORDER BY s.release_date DESC,
+                     s.box_scene_id
+            LIMIT ? OFFSET ?
+        """
+        unmarked_limit = -1 if remaining is None else remaining
+        unmarked_offset = max(0, offset - len(marked))
+        page.extend(
+            (row[0], row[1])
+            for row in conn.execute(
+                unmarked_sql,
+                [*params, unmarked_limit, unmarked_offset],
+            )
+        )
+    return _rows_in_order(conn, page)
+
+
 def _scenes(conn, payload, plugin_dir=None):
     # A "newest" view served from the store is the newest window the source
     # pages stored, not the whole catalog: `newest_rows` caps the list to the
@@ -247,6 +444,7 @@ def _scenes(conn, payload, plugin_dir=None):
     direction = "ASC" if str(
         payload.get("direction") or "desc"
     ).strip().lower() == "asc" else "DESC"
+    endpoint = filters.endpoint(payload)
     terms = search.terms(payload.get("q"))
     base_criteria = dict(payload.get("criteria") or {})
     base_criteria.pop("scene_state", None)
@@ -366,17 +564,23 @@ def _scenes(conn, payload, plugin_dir=None):
         )
     limit_arg = -1 if page_limit is None else page_limit
 
+    ranked_table = _RANKED_SORT_TABLES.get(sort)
+    direct_page = window is None and not materialized
+    dense_page = (
+        direct_page
+        and (ranked_table is not None or sort == "marked")
+        and _is_dense_match(conn, count, endpoint)
+    )
+    ranked_page = ranked_table is not None and dense_page
+    marked_page = sort == "marked" and dense_page
+
     # The list's order. The key names a column (or the decision join); the
     # direction is applied to it alone. Unmarked rows and empty text values go
     # last either way. The default is the feed's newest-first date order.
     join = ""
     if sort == "marked":
-        join = """
-            LEFT JOIN (
-                SELECT key, MAX(created_at) AS marked_at
-                FROM decisions
-                GROUP BY key
-            ) dm
+        join = f"""
+            LEFT JOIN ({_MARKED_AT_SQL}) dm
               ON dm.key = s.stash_key
         """
         order = f"""
@@ -403,12 +607,11 @@ def _scenes(conn, payload, plugin_dir=None):
                      s.release_date DESC,
                      s.box_scene_id
         """
-    elif sort in ("tag_count", "performer_count"):
-        table = "scene_tags" if sort == "tag_count" else "scene_performers"
+    elif ranked_table is not None:
         order = f"""
             ORDER BY (
                 SELECT COUNT(*)
-                FROM {table} x
+                FROM {ranked_table} x
                 WHERE x.endpoint = s.endpoint
                   AND x.box_scene_id = s.box_scene_id
             ) {direction},
@@ -425,7 +628,9 @@ def _scenes(conn, payload, plugin_dir=None):
         """
     else:
         order = " ORDER BY s.release_date DESC, s.box_scene_id"
-    if sort == "random":
+    if count == 0 or offset >= count:
+        rows = []
+    elif sort == "random":
         rows = _shuffled_rows(
             conn,
             where,
@@ -438,19 +643,26 @@ def _scenes(conn, payload, plugin_dir=None):
         )
     elif materialized_page:
         state_filter = f" AND ({page_state_sql})" if page_state_sql else ""
-        sql = f"""
-            {projection._SELECT_COLUMNS}
-            FROM temp.sdl_matched m
-            CROSS JOIN scenes s
-            {projection._SELECT_JOINS}
-            {join}
-            WHERE s.endpoint = m.endpoint
-              AND s.box_scene_id = m.box_scene_id{state_filter}
-            {order}
-            LIMIT ? OFFSET ?
-        """
+        sql = _keyed_page_sql(
+            "temp.sdl_matched", "m", state_filter, order, join
+        )
         page_args = page_state_args + [limit_arg, offset]
         rows = conn.execute(sql, page_args).fetchall()
+    elif marked_page:
+        rows = _marked_scene_rows(
+            conn, clauses, params, page_limit, offset, direction
+        )
+    elif ranked_page:
+        rows = _ranked_scene_rows(
+            conn,
+            ranked_table,
+            endpoint,
+            direction,
+            clauses,
+            params,
+            page_limit,
+            offset,
+        )
     elif window is not None:
         # The window is the list's set, not a limit on the requested order:
         # take the newest N filtered keys first, then apply the caller's
