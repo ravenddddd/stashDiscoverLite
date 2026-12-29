@@ -14,9 +14,7 @@ const api = vi.hoisted(() => ({
   catalogScene: vi.fn(),
   sceneShots: vi.fn(),
   toast: vi.fn(),
-  setDetails: vi.fn(),
   setTitle: vi.fn(),
-  updateSearch: vi.fn(),
 }));
 
 const captured = vi.hoisted(() => ({
@@ -33,7 +31,6 @@ vi.mock("@/api/media", () => ({
 
 vi.mock("@/data/source-rows", () => ({
   getStashBoxes: () => Promise.resolve([{ endpoint: ENDPOINT }]),
-  boxKey: () => "key",
 }));
 
 vi.mock("@/data/catalog-scene", () => ({
@@ -51,11 +48,11 @@ vi.mock("@/lib/image-cache", () => ({
 
 vi.mock("@/stores/scraper-network", () => ({
   ensureHostVerdict: () => Promise.resolve(true),
-  hostOf: () => "box.test",
+  hostnameOf: () => "box.test",
 }));
 
 vi.mock("@/features/dialog/details/state", () => ({
-  setDialogDetails: (...args: unknown[]) => api.setDetails(...args),
+  setDialogDetails: vi.fn(),
 }));
 
 vi.mock("@/features/dialog/scene-dialog", () => ({
@@ -70,7 +67,7 @@ vi.mock("@/features/dialog/search/state", () => ({
   closeDialogSearch: vi.fn(),
   openDialogSearch: vi.fn(),
   requestDialogSearch: vi.fn(),
-  updateDialogSearchScene: (...args: unknown[]) => api.updateSearch(...args),
+  updateDialogSearchScene: vi.fn(),
 }));
 
 vi.mock("@/features/dialog/actions/row", () => ({
@@ -110,9 +107,7 @@ beforeEach(() => {
   api.catalogScene.mockReset();
   api.sceneShots.mockReset();
   api.toast.mockReset();
-  api.setDetails.mockReset();
   api.setTitle.mockReset();
-  api.updateSearch.mockReset();
   captured.handlers = null;
 
   installDialogController({

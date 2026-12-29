@@ -37,7 +37,7 @@ function identityOf(item: DialogItem): { endpoint: string; id: string } {
 }
 
 /** `<endpoint>:<scene id>` for an item, empty when it names no scene. */
-export function itemKey(item: DialogItem): string {
+function itemKey(item: DialogItem): string {
   const { endpoint, id } = identityOf(item);
   return endpoint && id ? `${endpoint.toLowerCase()}:${id.toLowerCase()}` : "";
 }

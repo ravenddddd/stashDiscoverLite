@@ -372,14 +372,6 @@ function preloadImages(urls: readonly string[]): void {
   }
 }
 
-/**
- * The browser-side pass an `auto` route asks for: use the host's stored
- * verdict, check it once when it is unknown, and put the list in the shot
- * pool only when this browser cannot reach it.
- *
- * The URLs stay in the slide list either way; `localImage` picks the cached
- * file up once the download lands.
- */
 /** One danger toast for a failed screenshot fetch, the trailer's twin. */
 function toastShotsFailed(reason?: string): void {
   const text = reason
@@ -388,6 +380,14 @@ function toastShotsFailed(reason?: string): void {
   actions?.toast(text, { variant: "danger" });
 }
 
+/**
+ * The browser-side pass an `auto` route asks for: use the host's stored
+ * verdict, check it once when it is unknown, and put the list in the shot
+ * pool only when this browser cannot reach it.
+ *
+ * The URLs stay in the slide list either way; `localImage` picks the cached
+ * file up once the download lands.
+ */
 async function probeShots(
   endpoint: string,
   sceneId: string,
@@ -403,12 +403,6 @@ async function probeShots(
   await ensureShotImages({ endpoint, sceneId, urls });
 }
 
-/**
- * Screenshot URLs come from the backend: it maps the scene's r18.dev link to
- * its JSON endpoint, fetches it on the Stash host and caches the result on the
- * scene row. Nothing is derived from the code or enumerated here; covers are
- * already in `keep` and are served from the local image cache.
- */
 /**
  * The backend's reason code as the store's data; the carousel words it at
  * render, so a locale change re-translates the tip.
@@ -455,6 +449,12 @@ function settleAlbum(
   recomputeImages();
 }
 
+/**
+ * Screenshot URLs come from the backend: it maps the scene's r18.dev link to
+ * its JSON endpoint, fetches it on the Stash host and caches the result on the
+ * scene row. Nothing is derived from the code or enumerated here; covers are
+ * already in `keep` and are served from the local image cache.
+ */
 function probeGallery(item: DialogItem): void {
   if (galleryDone) return;
   galleryDone = true;
@@ -647,14 +647,6 @@ async function fetchShotsFrom(link?: string): Promise<void> {
   }
 }
 
-async function refetchShots(): Promise<void> {
-  return fetchShotsFrom();
-}
-
-async function scrapeShots(link: string): Promise<void> {
-  return fetchShotsFrom(link);
-}
-
 /**
  * Registers the callbacks the dialog, its action row and its search panel need.
  * Called once at startup by `init.ts`.
@@ -681,7 +673,7 @@ export function installDialogController(next: DialogActions): void {
     wanted: () => currentDecisionKind() === "wanted",
     hidden: () => currentDecisionKind() === "hidden",
     refresh: refreshCurrentScene,
-    refetchShots,
-    scrapeShots,
+    refetchShots: fetchShotsFrom,
+    scrapeShots: fetchShotsFrom,
   });
 }

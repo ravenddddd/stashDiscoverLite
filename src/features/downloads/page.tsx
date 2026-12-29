@@ -118,9 +118,9 @@ export function DownloadsView(): unknown {
       });
   }, []);
 
-  const reload = React.useCallback((): void => {
+  const reload = (): void => {
     loadPage(params);
-  }, [loadPage, params]);
+  };
 
   React.useEffect(() => {
     loadPage(params);
@@ -241,7 +241,7 @@ export function DownloadsView(): unknown {
       registerListPager({
         items: () => itemsRef.current,
         canTurn: canTurnPage,
-        turn: (delta) => turnPage(delta),
+        turn: turnPage,
       }),
     [canTurnPage, turnPage]
   );
