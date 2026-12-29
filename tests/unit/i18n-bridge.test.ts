@@ -5,7 +5,12 @@
  * host's message import has no part in it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installIntlBridge, LOCALE_CHANGED_EVENT, setLocale } from "@/lib/i18n";
+import {
+  getLocale,
+  installIntlBridge,
+  LOCALE_CHANGED_EVENT,
+  setLocale,
+} from "@/lib/i18n";
 
 type Effect = { deps: unknown[]; run: () => void };
 
@@ -61,8 +66,13 @@ afterEach(() => {
 describe("the Intl bridge", () => {
   it("repaints the parts outside React when the language tag changes", () => {
     const bridge = fakeBridge(() => ({ locale: "zh-CN" }));
+    const seen = vi.fn();
+    window.addEventListener(LOCALE_CHANGED_EVENT, seen);
 
     const first = bridge.render();
+    // The render sees the new locale at once, before the effect announces it.
+    expect(getLocale()).toBe("zh-CN");
+    expect(seen).not.toHaveBeenCalled();
     expect(first).toHaveLength(1);
     expect(first[0]?.deps).toEqual(["zh-CN"]);
 
@@ -71,8 +81,6 @@ describe("the Intl bridge", () => {
     expect(second).toHaveLength(1);
     expect(second[0]?.deps).toEqual(["zh-CN"]);
 
-    const seen = vi.fn();
-    window.addEventListener(LOCALE_CHANGED_EVENT, seen);
     second[0]?.run();
     vi.runAllTimers();
     window.removeEventListener(LOCALE_CHANGED_EVENT, seen);

@@ -6,9 +6,11 @@
  * own state. A surface that draws the plugin's text reads this value so the
  * change reaches it; `lib/i18n` announces both kinds of change.
  */
-import { getLocale, subscribeLocale } from "@/lib/i18n";
-import { React } from "@/ui/react";
+import { getLocale, useLocaleStore } from "@/lib/i18n";
 
 export function useLocale(): string {
-  return React.useSyncExternalStore(subscribeLocale, getLocale, getLocale);
+  // Subscribe to the announced value, then read the current one: the bridge
+  // sets the locale while rendering, before its effect announces the change.
+  useLocaleStore((state) => state.announced);
+  return getLocale();
 }

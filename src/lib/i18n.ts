@@ -39,6 +39,7 @@
  * already has the language. A language changed later re-renders the bridge,
  * which then fires `sdl:locale-changed` for the parts that draw themselves.
  */
+import { create } from "zustand";
 import { CATALOGS, type Locale } from "../messages";
 
 export const LOCALE_CHANGED_EVENT = "sdl:locale-changed";
@@ -107,10 +108,19 @@ function declaredLocale(): string {
   }
 }
 
-let locale = declaredLocale();
-let override: Locale | null = null;
+interface LocaleState {
+  /** Stash's own language tag, updated during the bridge render. */
+  locale: string;
+  /** The plugin's own language override, or null to follow Stash. */
+  override: Locale | null;
+  /**
+   * The resolved language React subscribers last painted. It changes only on
+   * announce, so the bridge render does not notify subscribers mid-render.
+   */
+  announced: string;
+}
 
-const localeListeners = new Set<() => void>();
+const initialLocale = declaredLocale();
 
 /**
  * The interface language as a value React can subscribe to.
@@ -119,22 +129,24 @@ const localeListeners = new Set<() => void>();
  * override announces itself; both go through `announceLocale`, so a React
  * surface (`ui/hooks/use-locale`) and a hand-drawn root hear every change.
  */
-export function subscribeLocale(listener: () => void): () => void {
-  localeListeners.add(listener);
-  return () => {
-    localeListeners.delete(listener);
-  };
-}
+export const useLocaleStore = create<LocaleState>(() => ({
+  locale: initialLocale,
+  override: null,
+  announced: initialLocale,
+}));
 
 /**
  * Tells every listener the language changed.
  *
- * React subscribers compare `getLocale()`; the DOM event is for the roots the
+ * React subscribers compare `announced`; the DOM event is for the roots the
  * plugin drew by hand. Called from the bridge's effect (after commit) and
  * from the override setter, never during render.
  */
 function announceLocale(): void {
-  for (const listener of localeListeners) listener();
+  const next = getLocale();
+  if (next !== useLocaleStore.getState().announced) {
+    useLocaleStore.setState({ announced: next });
+  }
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(LOCALE_CHANGED_EVENT));
   }
@@ -146,7 +158,8 @@ function announceLocale(): void {
  * has the language. The bridge's effect announces it after commit.
  */
 export function setLocale(next: string): void {
-  locale = next;
+  if (next === useLocaleStore.getState().locale) return;
+  useLocaleStore.setState({ locale: next });
 }
 
 /**
@@ -158,14 +171,15 @@ export function setLocale(next: string): void {
  * state.
  */
 export function setLocaleOverride(next: Locale | null): void {
-  if (next === override) return;
-  override = next;
+  if (next === useLocaleStore.getState().override) return;
+  useLocaleStore.setState({ override: next });
   announceLocale();
 }
 
 /** The language the plugin's own text is drawn in. */
 export function getLocale(): string {
-  return override ?? locale;
+  const state = useLocaleStore.getState();
+  return state.override ?? state.locale;
 }
 
 /** react-intl's `IntlShape`, as far as this module needs it. */
@@ -417,7 +431,7 @@ export function installIntlBridge(api = pluginApi()): void {
       // An effect would run after that frame commits — the English first
       // paint on a reload.
       const next = intl.locale ?? "";
-      if (next && next !== locale) setLocale(next);
+      if (next) setLocale(next);
 
       React.useEffect(() => {
         // Deferred: at mount the listeners attach after this effect, and
