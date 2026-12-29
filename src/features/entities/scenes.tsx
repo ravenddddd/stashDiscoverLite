@@ -23,12 +23,8 @@ import {
 import { pageSize, pageState, setPageSize } from "@/features/core/state";
 import { ListToolbar } from "@/ui/scene-list/list-binding";
 import { useSceneFilter } from "@/features/filter";
-import {
-  filterItemsBySceneState,
-  sceneStateKeyOf,
-} from "@/features/filter/decision-visibility";
+import { useSceneStateFilteredItems } from "@/features/filter/decision-visibility";
 import { filterFromPage } from "@/features/filter/host";
-import { useDecisionRepaint } from "@/stores/decision-repaint";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import { useSceneList } from "@/ui/scene-list/use-scene-list";
 import { SceneGrid, SceneListView } from "@/ui/scene-list/view";
@@ -85,17 +81,12 @@ export function FilterScenes(props: {
     // walks the source. Neither offers a cache-scope switch here.
   });
 
-  const revision = useDecisionRepaint((state) => state.revision);
-  const stateKey = sceneStateKeyOf(filterModel);
   // Project the decisions store onto the page already on screen, so a closed
   // dialog's mark lands at once while the authoritative read runs behind it.
-  const items = React.useMemo(() => {
-    const states = stateKey ? new Set(stateKey.split(",")) : null;
-    return filterItemsBySceneState(
-      (props.page?.items ?? []) as SceneItemLike[],
-      states
-    );
-  }, [props.page, stateKey, revision]);
+  const items = useSceneStateFilteredItems<SceneItemLike>(
+    props.page?.items as SceneItemLike[] | undefined,
+    filterModel
+  );
   // The read's window is the pager's number; a stored read synthesises one
   // whose reach is the rows it matched.
   const pager = pagerFromWindow(props.page?.window, perPage);

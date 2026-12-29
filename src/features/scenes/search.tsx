@@ -20,6 +20,7 @@ import { useSceneList } from "@/ui/scene-list/use-scene-list";
 import { SceneGrid, SceneListView } from "@/ui/scene-list/view";
 import { pageActions } from "@/features/core/context";
 import { useSceneQuickFilters } from "@/features/core/list-binding";
+import { useSceneStateFilteredItems } from "@/features/filter/decision-visibility";
 import type { SourceSearchResult } from "./data";
 import {
   DiscoverSceneCard,
@@ -86,7 +87,10 @@ export function SearchPane(props: {
   const quick = useSceneQuickFilters(pluginSettingsSnapshot() ?? {});
 
   const perPage = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
-  const rows = (data?.items ?? []) as unknown as SceneItem[];
+  const rows = useSceneStateFilteredItems(
+    data?.items as unknown as SceneItem[] | undefined,
+    quick.model
+  );
   const count = data?.count ?? 0;
   const totalPages = Math.max(1, Math.ceil(count / perPage));
   // The page is the address's, so it moves through the action, not the module

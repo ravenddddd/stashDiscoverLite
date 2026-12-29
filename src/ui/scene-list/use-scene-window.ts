@@ -35,6 +35,12 @@ export interface SceneWindowHost<Page extends PagedPage> {
   refreshError?(failure: unknown): void;
   /** Mirror whatever rides beside the rows (counts, freshness). */
   applied?(page: Page, meta: PagedApply): void;
+  /**
+   * A value whose change asks for a quiet refresh behind the rows on screen.
+   * Only the surface on screen should pass it; the caller keeps its rows and
+   * decision projection visible while the read runs.
+   */
+  refreshToken?: number;
 }
 
 export interface SceneWindowHandles<Page extends PagedPage> {
@@ -96,6 +102,30 @@ export function useSceneWindow<Page extends PagedPage>(
   const key = host.signature();
   const wanted = Math.max(1, host.requestedPage());
   const ready = host.ready();
+  const refreshToken = host.refreshToken;
+  const quietRefresh = (isLive: () => boolean): Promise<boolean> => {
+    setRefreshing(true);
+    setRefreshFailed(false);
+    return list
+      .refresh({
+        quiet: true,
+        force: true,
+        error: (failure) => {
+          if (!isLive()) return;
+          if (painted.current) {
+            setRefreshFailed(true);
+            latest.current.refreshError?.(failure);
+            return;
+          }
+          // Nothing was painted first: this is the list's failure.
+          setPage(null);
+          setError(latest.current.errorText(failure));
+        },
+      })
+      .finally(() => {
+        if (isLive()) setRefreshing(false);
+      });
+  };
   // The page this hook already opened, so a render for the same list does not
   // read it again (and a page turn the reader made is not repeated).
   const opened = React.useRef<{ key: string; page: number } | null>(null);
@@ -112,35 +142,34 @@ export function useSceneWindow<Page extends PagedPage>(
     // A list that changed under this chain opens its own round; the old chain
     // must not read the same window again or end the new one's spinner.
     let live = true;
-    setRefreshing(true);
-    setRefreshFailed(false);
     void list
       .firstPaint()
       .catch(() => undefined)
       .then(() => {
         if (!live) return;
-        return list.refresh({
-          quiet: true,
-          force: true,
-          error: (failure) => {
-            if (painted.current) {
-              setRefreshFailed(true);
-              hostNow.refreshError?.(failure);
-              return;
-            }
-            // Nothing was painted first: this is the list's failure.
-            setPage(null);
-            setError(hostNow.errorText(failure));
-          },
-        });
-      })
-      .finally(() => {
-        if (live) setRefreshing(false);
+        return quietRefresh(() => live);
       });
     return () => {
       live = false;
     };
   }, [list, key, wanted, ready]);
+
+  // A caller's decision repaint keeps the rows on screen while the
+  // authoritative read runs behind them, the way the Discover datasets do.
+  const lastRefreshToken = React.useRef(refreshToken);
+  React.useEffect(() => {
+    if (refreshToken === lastRefreshToken.current) return;
+    lastRefreshToken.current = refreshToken;
+    if (!ready || refreshToken === undefined) return;
+    if (opened.current?.key !== key || !painted.current || list.loading) {
+      return;
+    }
+    let live = true;
+    void quietRefresh(() => live);
+    return () => {
+      live = false;
+    };
+  }, [list, refreshToken, ready, key]);
 
   const goTo = React.useCallback(
     (next: number): Promise<void> => {

@@ -332,9 +332,9 @@ function useEntityWorks(input: {
     stream,
     trended,
   };
-  // Everything the read depends on, in one string: the same inputs are the
-  // same page, and a page turn re-reads only what changed.
-  const key = `${entityWorksSignature(readQuery)}|${target}|${revision}`;
+  // The query and target identify the page; a decision repaint refreshes
+  // behind the rows through `refreshToken` instead of changing it.
+  const key = `${entityWorksSignature(readQuery)}|${target}`;
   // The read's inputs as they are now; the hook's host reads this ref at call
   // time, so the machine is created once per hook rather than per render.
   const current = {
@@ -391,6 +391,7 @@ function useEntityWorks(input: {
       // The discover tab paints the store first and reads the source behind it,
       // the way the injected tab does; the cached tabs read once.
       quickPaint: stream,
+      refreshToken: revision,
       refreshError: (failure) => {
         toast(
           t("sdl.general.failed", {

@@ -7,7 +7,13 @@
  */
 import { isSceneState, type SceneStateFilter } from "@/config/scene-state";
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
-import { decisionKindOf, decisionsLoaded } from "@/stores/decisions";
+import {
+  decisionKindOf,
+  decisionsLoaded,
+  useDecisions,
+} from "@/stores/decisions";
+import { useDecisionRepaint } from "@/stores/decision-repaint";
+import { React } from "@/ui/react";
 import { multiValuesOf } from "./criteria";
 
 /** The row fields the decision key and state are read from. */
@@ -63,4 +69,21 @@ export function filterItemsBySceneState<T extends DecisionItem>(
 ): T[] {
   if (!states) return items as T[];
   return items.filter((item) => states.has(decisionStateOfItem(item)));
+}
+
+/**
+ * Project the decisions store onto the rows already on screen, recomputing
+ * only when the rows, the criterion, or a flushed repaint changes.
+ */
+export function useSceneStateFilteredItems<T extends DecisionItem>(
+  items: readonly T[] | undefined,
+  model: ListFilterModel
+): T[] {
+  const revision = useDecisionRepaint((state) => state.revision);
+  const loaded = useDecisions((state) => state.loaded);
+  const stateKey = sceneStateKeyOf(model);
+  return React.useMemo(() => {
+    const states = stateKey ? new Set(stateKey.split(",")) : null;
+    return filterItemsBySceneState(items ?? [], states);
+  }, [items, stateKey, revision, loaded]);
 }

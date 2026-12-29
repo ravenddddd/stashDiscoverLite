@@ -23,6 +23,10 @@ import { pageActions } from "@/features/core/context";
 import type { PerformerSource } from "@/config/performer-list";
 import { DiscoverSceneCard, type SceneItem } from "@/features/scene-card";
 import { pageState } from "@/features/core/state";
+import { useSceneQuickFilters } from "@/features/core/list-binding";
+import { useSceneStateFilteredItems } from "@/features/filter/decision-visibility";
+import { seedSceneCriteria } from "@/features/filter/scene-criteria";
+import type { ListFilterModel } from "@/native/models/list-filter/filter";
 import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 
 import type { PerformerCardOptions } from "@/ui/cards/performer-card";
@@ -127,16 +131,25 @@ function retryDataset(key: string): void {
   pageActions().ensureData([key]);
 }
 
+interface SceneModuleProps {
+  sceneModel: ListFilterModel;
+}
+
 /** The three source-backed scene modules; only these fields differ. */
-function SceneModule(props: {
-  dataKey: "subscribed" | "newest" | "trending";
-  mod: string;
-  labelKey: string;
-  view: string;
-  emptyKey?: string;
-}): unknown {
+function SceneModule(
+  props: SceneModuleProps & {
+    dataKey: "subscribed" | "newest" | "trending";
+    mod: string;
+    labelKey: string;
+    view: string;
+    emptyKey?: string;
+  }
+): unknown {
   const data = pageState.d[props.dataKey] as { items?: unknown[] } | undefined;
-  const items = (data?.items || []) as unknown as SceneItem[];
+  const items = useSceneStateFilteredItems(
+    data?.items as SceneItem[] | undefined,
+    props.sceneModel
+  );
   useListItems(items);
   return (
     <Section
@@ -169,9 +182,10 @@ function SceneModule(props: {
 }
 
 /** The subscription feed's scenes: every new work from what is subscribed. */
-function SubscribedScenes(): unknown {
+function SubscribedScenes(props: SceneModuleProps): unknown {
   return (
     <SceneModule
+      sceneModel={props.sceneModel}
       dataKey="subscribed"
       mod="scene.subscribed"
       labelKey={OVERVIEW_LABEL["scene.subscribed"]}
@@ -181,9 +195,10 @@ function SubscribedScenes(): unknown {
 }
 
 /** The source's own newest list. */
-function LatestScenes(): unknown {
+function LatestScenes(props: SceneModuleProps): unknown {
   return (
     <SceneModule
+      sceneModel={props.sceneModel}
       dataKey="newest"
       mod="scene.latest"
       labelKey={OVERVIEW_LABEL["scene.latest"]}
@@ -193,9 +208,10 @@ function LatestScenes(): unknown {
 }
 
 /** The source's trending list. */
-function TrendingScenes(): unknown {
+function TrendingScenes(props: SceneModuleProps): unknown {
   return (
     <SceneModule
+      sceneModel={props.sceneModel}
       dataKey="trending"
       mod="scene.trending"
       labelKey={OVERVIEW_LABEL["scene.trending"]}
@@ -448,7 +464,10 @@ function TrendingPerformers(): unknown {
 }
 
 /** The module registry: the layout names a type, this draws it. */
-const MODULE_BODIES: Record<OverviewType, () => unknown> = {
+const MODULE_BODIES: Record<
+  OverviewType,
+  (props: SceneModuleProps) => unknown
+> = {
   "scene.subscribed": SubscribedScenes,
   "scene.latest": LatestScenes,
   "scene.trending": TrendingScenes,
@@ -460,6 +479,10 @@ const MODULE_BODIES: Record<OverviewType, () => unknown> = {
 /** The overview, as one component: the reader's layout, in the reader's order. */
 export function OverviewView(): unknown {
   const settings = usePluginSettings();
+  const quick = useSceneQuickFilters(settings);
+  const sceneModel = quick.seeded
+    ? quick.model
+    : seedSceneCriteria(quick.model, quick.defaults);
   const layout = parseOverviewLayout(settings.overviewLayout).filter((entry) =>
     overviewTypeEnabled(entry.type, settings)
   );
@@ -474,7 +497,7 @@ export function OverviewView(): unknown {
     <>
       {layout.map((entry) => {
         const Body = MODULE_BODIES[entry.type];
-        return <Body key={entry.type} />;
+        return <Body key={entry.type} sceneModel={sceneModel} />;
       })}
     </>
   );

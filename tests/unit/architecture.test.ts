@@ -200,6 +200,8 @@ describe("the front end's layers", () => {
       "entities -> scene-card",
       "entity -> filter",
       "overview -> core",
+      // The overview draws scene cards from the shared list filter's state.
+      "overview -> filter",
       "overview -> scene-card",
       "performers -> core",
       "performers -> filter",
