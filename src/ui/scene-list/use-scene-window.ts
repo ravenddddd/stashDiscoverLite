@@ -14,6 +14,7 @@ import {
   type PagedListHost,
   type PagedPage,
 } from "@/data/paged-list";
+import { quietRefresh } from "@/data/quiet-refresh";
 import type { SceneWindowSource } from "@/data/scene-window";
 import { React } from "@/ui/react";
 
@@ -126,29 +127,27 @@ export function useSceneWindow<Page extends PagedPage>(
   const wanted = Math.max(1, host.requestedPage());
   const ready = host.ready();
   const refreshToken = host.refreshToken;
-  const quietRefresh = (isLive: () => boolean): Promise<boolean> => {
-    setRefreshing(true);
-    setRefreshFailed(false);
-    return list
-      .refresh({
-        quiet: true,
-        force: true,
-        error: (failure) => {
-          if (!isLive()) return;
-          if (painted.current) {
-            setRefreshFailed(true);
-            latest.current.refreshError?.(failure);
-            return;
-          }
-          // Nothing was painted first: this is the list's failure.
-          setPage(null);
-          setError(latest.current.errorText(failure));
-        },
-      })
-      .finally(() => {
+  const refreshQuietly = (isLive: () => boolean): Promise<boolean> =>
+    quietRefresh(list, {
+      onStart: () => {
+        setRefreshing(true);
+        setRefreshFailed(false);
+      },
+      onFailure: (failure) => {
+        if (!isLive()) return;
+        if (painted.current) {
+          setRefreshFailed(true);
+          latest.current.refreshError?.(failure);
+          return;
+        }
+        // Nothing was painted first: this is the list's failure.
+        setPage(null);
+        setError(latest.current.errorText(failure));
+      },
+      onFinish: () => {
         if (isLive()) setRefreshing(false);
-      });
-  };
+      },
+    });
   // The page this hook already opened, so a render for the same list does not
   // read it again (and a page turn the reader made is not repeated).
   const opened = React.useRef<{ key: string; page: number } | null>(null);
@@ -170,7 +169,7 @@ export function useSceneWindow<Page extends PagedPage>(
       .catch(() => undefined)
       .then(() => {
         if (!live) return;
-        return quietRefresh(() => live);
+        return refreshQuietly(() => live);
       });
     return () => {
       live = false;
@@ -188,7 +187,7 @@ export function useSceneWindow<Page extends PagedPage>(
       return;
     }
     let live = true;
-    void quietRefresh(() => live);
+    void refreshQuietly(() => live);
     return () => {
       live = false;
     };

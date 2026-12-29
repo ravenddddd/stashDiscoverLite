@@ -63,6 +63,7 @@ import {
 import { requestTabRepaint } from "./data/runtime";
 import { scanSourceFull, scanSourceLatest } from "@/features/core/data/scan";
 import { tabPages, tabTarget } from "./data/sources";
+import { quietRefresh } from "@/data/quiet-refresh";
 
 /**
  * Which read is the current one.
@@ -284,16 +285,15 @@ export async function refreshTab(): Promise<void> {
     return;
   }
   sessionState.loadGeneration += 1;
-  sessionState.refreshing = true;
-  sessionState.refreshFailed = false;
-  requestTabRepaint();
-  try {
-    // A stored turn may answer this read; the rows stay either way, and the
-    // failure belongs to the status line, not the grid.
-    await tabPages.refresh({
-      force: false,
-      quiet: true,
-      error: (failure) => {
+  await quietRefresh(
+    tabPages,
+    {
+      onStart: () => {
+        sessionState.refreshing = true;
+        sessionState.refreshFailed = false;
+        requestTabRepaint();
+      },
+      onFailure: (failure) => {
         sessionState.refreshFailed = true;
         toast(
           t("sdl.general.failed", {
@@ -303,11 +303,13 @@ export async function refreshTab(): Promise<void> {
           { variant: "danger" }
         );
       },
-    });
-  } finally {
-    sessionState.refreshing = false;
-    requestTabRepaint();
-  }
+      onFinish: () => {
+        sessionState.refreshing = false;
+        requestTabRepaint();
+      },
+    },
+    false
+  );
 }
 
 function applyEntity(performer: LocalEntity): Record<string, string[]> {
