@@ -21,7 +21,9 @@ import {
   tabCriteria,
   tabPages,
 } from "@/features/discover-tab/data/sources";
+import { changePerPage } from "@/features/discover-tab/controller";
 import { sessionState } from "@/features/discover-tab/state/session";
+import { pageSize, setPageSize } from "@/features/core/state";
 import type { CatalogListRow } from "@/data/catalog-rows";
 
 const ENDPOINT = "https://stashdb.org/graphql";
@@ -69,10 +71,10 @@ function streamPage(ids: string[], complete: boolean) {
 beforeEach(() => {
   vi.clearAllMocks();
   tabPages.reset();
+  setPageSize(40);
   Object.assign(sessionState, {
     performerId: "1",
     entityType: "performer",
-    perPage: 40,
     currentPage: 5,
     cachedMissing: [],
     queryBoxes: [{ endpoint: ENDPOINT, name: "StashDB", apiKey: "" }],
@@ -188,6 +190,24 @@ describe("the page machine", () => {
     expect(await check).toBe(false);
     // The old entity's window is not written into the new entity's state.
     expect(tabPages.currentWindow).toBeNull();
+  });
+
+  it("reads at the shared page size, clamped to the stream limit", async () => {
+    mockStream.mockResolvedValue(streamPage(["s1"], true) as never);
+    await changePerPage(120);
+
+    expect(pageSize()).toBe(120);
+    expect(mockStream).toHaveBeenLastCalledWith(
+      expect.objectContaining({ limit: 120 })
+    );
+
+    mockStream.mockClear();
+    await changePerPage(1000);
+
+    expect(pageSize()).toBe(1000);
+    expect(mockStream).toHaveBeenLastCalledWith(
+      expect.objectContaining({ limit: 500 })
+    );
   });
 });
 

@@ -4,6 +4,7 @@ import type { BoxScene } from "@/api/box-types";
 import type { StashBox } from "@/data/source-rows";
 import type { EntityWorkItem } from "@/data/entity-works";
 import { sessionState } from "@/features/discover-tab/state/session";
+import { setPageSize } from "@/features/core/state";
 import { sceneFilterValues } from "@/config/list-preferences";
 import { seedEntityCriteriaValues } from "@/features/entities/criteria";
 import { multiValuesOf } from "@/features/filter/criteria";
@@ -133,6 +134,7 @@ function mountPane(): void {
 beforeEach(() => {
   vi.clearAllMocks();
   tabPages.reset();
+  setPageSize(40);
   decisionState.hidden.clear();
   document.body.innerHTML = "";
   localStorage.clear();
@@ -149,7 +151,6 @@ beforeEach(() => {
     performerStashIds: [],
     droppedByWindow: 0,
     preferredFallback: false,
-    perPage: 40,
     currentPage: 1,
     sortDir: "DESC",
     searchQuery: "",
@@ -353,7 +354,6 @@ describe("the pane", () => {
     mountPane();
     // 10000 scenes on the source, 40 a page. The read matched 2000 missing
     // rows; a jump stops at the pages those rows cover.
-    sessionState.perPage = 40;
     await seedWindow(2000, 10000);
 
     expect(tabPages.knownPages()).toBe(50);

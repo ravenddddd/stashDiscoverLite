@@ -25,6 +25,7 @@ import { markedAt } from "@/stores/decisions";
 import { sessionState } from "@/features/discover-tab/state/session";
 import { syncTabUrl } from "@/features/discover-tab/state/url";
 import type { EntityWorksPage } from "@/data/entity-works";
+import { clampStreamPageSize, pageSize } from "@/features/core/state";
 
 /** The tab's sort as the shared model sees it. */
 function tabSort() {
@@ -124,6 +125,11 @@ export function tabTarget(): {
   return { box, stashIds };
 }
 
+/** The shared page size at the tab's stream bound. */
+function tabPerPage(): number {
+  return clampStreamPageSize(pageSize());
+}
+
 /**
  * The tab's query, with the session's current read options. The criterion is
  * the read's truth; the toolbar's scalar is only what it can draw (see
@@ -138,7 +144,7 @@ function tabQuery(found: {
     box: found.box,
     entityType: sessionState.entityType,
     stashIds: found.stashIds,
-    perPage: sessionState.perPage,
+    perPage: tabPerPage(),
     sort: sort.key,
     direction: sort.dir,
     seed: sessionState.sortSeed,
@@ -168,7 +174,7 @@ export const tabPages = new EntityWorksList({
     sessionState.currentPage = page;
     syncTabUrl();
   },
-  perPage: () => sessionState.perPage,
+  perPage: () => tabPerPage(),
   apply: applyPagedPage,
   onStatus: (status) => {
     // A blocking read starts with a clean notice strip: the previous failure

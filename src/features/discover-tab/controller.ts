@@ -34,10 +34,7 @@ import { t } from "@/lib/i18n";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { toast } from "@/ui/toast";
-import {
-  MAX_PAGE_SIZE,
-  sessionState,
-} from "@/features/discover-tab/state/session";
+import { sessionState } from "@/features/discover-tab/state/session";
 import { syncTabUrl } from "@/features/discover-tab/state/url";
 import {
   type LocalEntity,
@@ -46,6 +43,7 @@ import {
 } from "./data/local";
 import { requestTabRepaint } from "./data/runtime";
 import { scanSourceFull, scanSourceLatest } from "@/features/core/data/scan";
+import { setPageSize } from "@/features/core/state";
 import { tabPages, tabTarget } from "./data/sources";
 
 /**
@@ -358,10 +356,7 @@ async function reloadFirstPage(): Promise<void> {
 
 /** Change the page size, returning to the first page. */
 export async function changePerPage(newPerPage: number): Promise<void> {
-  sessionState.perPage = Math.min(
-    Math.max(1, Math.trunc(newPerPage) || 1),
-    MAX_PAGE_SIZE
-  );
+  setPageSize(newPerPage);
   await reloadFirstPage();
 }
 

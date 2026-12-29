@@ -59,7 +59,7 @@ function pageOf(rows: ReturnType<typeof items>, count = rows.length) {
 }
 
 function list(page: ReturnType<typeof pageOf>, onPage = vi.fn()): unknown {
-  return React.createElement(FilterScenes, { page, onPage });
+  return React.createElement(FilterScenes, { page, onPage, perPage: 40 });
 }
 
 afterEach(() => {

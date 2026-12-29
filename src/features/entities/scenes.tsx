@@ -14,7 +14,7 @@ import {
   pageFilterActions,
   usePageCriteriaSeeded,
 } from "@/features/core/list-binding";
-import { setPageSize, usePageSize, usePageStore } from "@/features/core/state";
+import { setPageSize, usePageStore } from "@/features/core/state";
 import {
   EntityWorksSurface,
   type EntityWorksSurfaceHost,
@@ -37,6 +37,8 @@ export function FilterScenes(props: {
   sourceSwitch?: unknown;
   /** A surface-specific control, e.g. the discover tab's scan menu. */
   extra?: unknown;
+  /** The page size this read answered at (clamped for stream reads). */
+  perPage: number;
   /** The total is a reach, not a confirmed count: draw it as `?`. */
   approximate?: boolean;
   /** The quiet note at the right: how many rows, when the head was read. */
@@ -44,7 +46,6 @@ export function FilterScenes(props: {
   /** The ranking tab: the sort menu offers the ranking's own order. */
   hot?: boolean;
 }): unknown {
-  const perPage = usePageSize();
   const criteria = usePageStore((state) => state.query.criteria);
   const search = usePageStore((state) => state.query.search);
   const seeded = usePageCriteriaSeeded();
@@ -81,7 +82,7 @@ export function FilterScenes(props: {
     },
     list: {
       page,
-      perPage,
+      perPage: props.perPage,
       view: props.hot ? "trending" : view,
       sortBy,
       sortDir,

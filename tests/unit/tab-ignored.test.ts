@@ -54,7 +54,6 @@ beforeEach(() => {
     loadError: "",
     cachedMissing: [],
     queryBoxes: [],
-    perPage: 40,
     currentPage: 1,
     searchQuery: "",
   });

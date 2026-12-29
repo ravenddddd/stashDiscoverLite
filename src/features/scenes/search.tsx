@@ -28,7 +28,7 @@ import {
   type SceneItem,
 } from "@/features/scene-card";
 import {
-  MAX_STREAM_PAGE_SIZE,
+  clampStreamPageSize,
   setPageDataset,
   usePageSize,
   usePageStore,
@@ -92,7 +92,7 @@ export function SearchPane(props: {
   // back to the page, and a model without it would clear the search box.
   const quick = useSceneQuickFilters(pluginSettingsSnapshot() ?? {});
 
-  const perPage = Math.min(usePageSize(), MAX_STREAM_PAGE_SIZE);
+  const perPage = clampStreamPageSize(usePageSize());
   const rows = useSceneStateFilteredItems(
     data?.items as unknown as SceneItem[] | undefined,
     quick.model

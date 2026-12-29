@@ -64,7 +64,6 @@ function deferred<T = unknown>(): {
 function session(overrides: Record<string, unknown> = {}): void {
   Object.assign(sessionState, {
     entityType: "performer",
-    perPage: 40,
     currentPage: 1,
     tabActive: false,
     pageLoading: false,

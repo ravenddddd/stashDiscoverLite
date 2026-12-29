@@ -26,7 +26,7 @@ import {
 } from "@/features/scene-card";
 import { enabledSceneModes, MODE_VIEWS } from "./modes";
 import {
-  MAX_STREAM_PAGE_SIZE,
+  clampStreamPageSize,
   setPageDataset,
   usePageSize,
   usePageStore,
@@ -109,7 +109,7 @@ function SceneFeedList(props: { view: string }): unknown {
   const view = usePageStore((state) => state.navigation.view);
   const sortKey = usePageStore((state) => state.query.sortKey);
   const sortDir = usePageStore((state) => state.query.sortDir);
-  const perPage = Math.min(usePageSize(), MAX_STREAM_PAGE_SIZE);
+  const perPage = clampStreamPageSize(usePageSize());
   // The released switch: the page's own choice, then this tab's, then the
   // setting (config/list-preferences). It mirrors what the dataset read
   // used, because the toolbar writes the page layer and the read follows it.

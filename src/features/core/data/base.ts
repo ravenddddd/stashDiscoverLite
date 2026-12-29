@@ -21,7 +21,7 @@ import {
 } from "@/features/filter/scene-criteria";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import { sourcePick } from "@/stores/source-pick";
-import { MAX_STREAM_PAGE_SIZE, usePageStore } from "../state";
+import { clampStreamPageSize, usePageStore } from "../state";
 import type { StashBox } from "@/data/source-rows";
 import { type LinkedPerformer, resolveSource, type Source } from "./source";
 
@@ -36,9 +36,9 @@ export function toInt(value: unknown): number {
 
 /** The window one stream read asks for: the caller's, or the fallback one. */
 export function streamLimit(opts: DatasetOptions): number {
-  const asked = opts.limit ?? opts.perPage ?? DEFAULT_STREAM_LIMIT;
-  const integer = Number.isFinite(asked) ? Math.floor(asked) : 0;
-  return Math.min(Math.max(integer, 1), MAX_STREAM_PAGE_SIZE);
+  return clampStreamPageSize(
+    opts.limit ?? opts.perPage ?? DEFAULT_STREAM_LIMIT
+  );
 }
 
 export interface DatasetDeps {

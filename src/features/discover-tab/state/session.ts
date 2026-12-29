@@ -16,9 +16,6 @@ import type { EntityWorkItem } from "@/data/entity-works";
  * lose the page state.
  */
 
-/** The most rows one stream read asks for; the backend clamps to this. */
-export const MAX_PAGE_SIZE = 500;
-
 export type { EntityType };
 
 export type SortDirection = "ASC" | "DESC";
@@ -35,7 +32,6 @@ export interface SessionState {
   viewState: ViewState;
   loadInitiated: boolean;
   // view
-  perPage: number;
   currentPage: number;
   /** The list's sort key (config/sort), a page layer from the address. */
   sortKey: SortKey;
@@ -94,7 +90,6 @@ const initial: SessionState = {
   loadError: "",
   viewState: "",
   loadInitiated: false,
-  perPage: 40,
   currentPage: 1,
   sortKey: "date",
   sortDir: "DESC",

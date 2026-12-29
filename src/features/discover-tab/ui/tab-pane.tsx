@@ -15,6 +15,7 @@ import {
   type EntityWorksSurfaceHost,
 } from "@/features/entity-works";
 import { criteriaSeeded } from "@/features/filter/scene-criteria";
+import { clampStreamPageSize, usePageSize } from "@/features/core/state";
 import { errText } from "@/lib/failure-text";
 import { t } from "@/lib/i18n";
 import { useLocale } from "@/ui/hooks/use-locale";
@@ -82,7 +83,10 @@ function SourceNotice(props: { title: string; hint: string }): unknown {
 }
 
 /** The page state the shared surface reads, built from the tab's session. */
-function tabWorksHost(tab: SessionState): EntityWorksSurfaceHost {
+function tabWorksHost(
+  tab: SessionState,
+  perPage: number
+): EntityWorksSurfaceHost {
   const total = missingTotal();
   const endpoint = tab.sourceEndpoint || "";
   return {
@@ -111,7 +115,7 @@ function tabWorksHost(tab: SessionState): EntityWorksSurfaceHost {
     },
     list: {
       page: tab.currentPage,
-      perPage: tab.perPage,
+      perPage,
       view: "tab",
       sortBy: tab.sortKey,
       sortDir: tab.sortDir === "ASC" ? "asc" : "desc",
@@ -146,6 +150,7 @@ function tabWorksHost(tab: SessionState): EntityWorksSurfaceHost {
 
 export function TabPane(): unknown {
   useLocale();
+  const perPage = clampStreamPageSize(usePageSize());
   const tab = useTabStore();
   // An ignored entity has no list to show: the state is what took its scenes
   // out of every Discover list, this tab included. Drawn first, because it
@@ -174,7 +179,7 @@ export function TabPane(): unknown {
   if (notice.title)
     return <SourceNotice title={notice.title} hint={notice.hint} />;
 
-  return <EntityWorksSurface host={tabWorksHost(tab)} />;
+  return <EntityWorksSurface host={tabWorksHost(tab, perPage)} />;
 }
 
 interface Root {

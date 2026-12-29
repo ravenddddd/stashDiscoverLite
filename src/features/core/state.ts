@@ -14,6 +14,12 @@ export const DEFAULT_PAGE_SIZE = 40;
 /** The most rows one `catalog.stream` call answers; the server clamps here. */
 export const MAX_STREAM_PAGE_SIZE = 500;
 
+/** Clamp a requested page size to what one stream read can ask for. */
+export function clampStreamPageSize(size: number): number {
+  const integer = Number.isFinite(size) ? Math.floor(size) : 0;
+  return Math.min(Math.max(integer, 1), MAX_STREAM_PAGE_SIZE);
+}
+
 /** The page's navigation layer: the view and the entity address it shows. */
 export interface PageNavigationState {
   /**

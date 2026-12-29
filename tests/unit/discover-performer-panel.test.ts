@@ -12,6 +12,7 @@ import {
 import { setLocale } from "@/lib/i18n";
 import { recentCutoffDate } from "@/lib/dates";
 import { setPageActions } from "@/features/core/context";
+import { setPageSize } from "@/features/core/state";
 import { installReactDom } from "./helpers/react-dom";
 
 import { invalidateLocalMemos } from "@/features/core/data/source";
@@ -131,6 +132,7 @@ beforeEach(() => {
   setPageNavigation({ performerTab: null });
   setPageNavigation({ performerEndpoint: "https://javstash.org/graphql" });
   setPageQuery({ search: "" });
+  setPageSize(40);
   setPageActions({
     switchView,
     ensureData: vi.fn(),
@@ -551,6 +553,25 @@ describe("the performer page's tabs", () => {
     // The pane is the co-starred read, not the works read.
     expect(content.textContent).toContain("CO1");
     expect(content.textContent).toContain("CO2");
+  });
+
+  it("clamps stream reads to 500 while stored reads keep the page size", async () => {
+    setPageSize(1000);
+    setPageNavigation({ performerTab: "discover" });
+    setPageNavigation({ performerGroup: performerGroup() });
+    await act(async () => {
+      renderTree(React.createElement(PerformerFilterView));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await waitFor(() => expect(catalogStream).toHaveBeenCalled());
+    expect(catalogStream).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 500 })
+    );
+    expect(catalogScenes).toHaveBeenCalledWith(
+      expect.objectContaining({ limit: 1000 })
+    );
   });
 
   it("re-reads the lists when a decision changes", async () => {

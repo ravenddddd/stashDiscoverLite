@@ -41,7 +41,6 @@ beforeEach(async () => {
       key: `k${index}`,
     })),
     currentPage: 2,
-    perPage: 40,
     loadError: "",
     queryBoxes: [{ endpoint: "https://box.test/graphql", name: "Box" }],
     boxStashIds: { "https://box.test/graphql": ["p1"] },

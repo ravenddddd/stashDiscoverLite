@@ -201,7 +201,6 @@ describe("a page turn past the end", () => {
     Object.assign(sessionState, {
       performerId: "1",
       tabActive: false,
-      perPage: 40,
       currentPage: 1,
       queryBoxes: [{ endpoint: ENDPOINT, name: "Box" }],
       boxStashIds: { [ENDPOINT]: ["st1"] },

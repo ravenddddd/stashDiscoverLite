@@ -48,7 +48,11 @@ import { React } from "@/ui/react";
 import { pageActions } from "@/features/core/context";
 import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import { resolveBase } from "@/features/core/data/base";
-import { usePageSize, usePageStore } from "@/features/core/state";
+import {
+  clampStreamPageSize,
+  usePageSize,
+  usePageStore,
+} from "@/features/core/state";
 import { EntitySourceSwitch } from "./source-switch";
 import { FilterScenes } from "./scenes";
 
@@ -183,6 +187,8 @@ export interface EntityWorksRead {
   goTo(page: number): Promise<void>;
   /** Re-read page 1 now (a scan added rows at the head). */
   reload(): Promise<void>;
+  /** The page size this read asked for, clamped for stream reads. */
+  perPage: number;
 }
 
 /**
@@ -289,7 +295,11 @@ function useEntityWorks(input: {
   // staying inactive never consumes the signal.
   const seenRevision = React.useRef(revision);
   if (active) seenRevision.current = revision;
-  const perPage = usePageSize();
+  const requestedPerPage = usePageSize();
+  const perPage =
+    coStarred || stream || trended
+      ? clampStreamPageSize(requestedPerPage)
+      : requestedPerPage;
   const sort = usePageStore((state) => state.query.sortKey);
   const direction = usePageStore((state) => state.query.sortDir);
   const seed = usePageStore((state) => state.query.sortSeed) || undefined;
@@ -402,7 +412,16 @@ function useEntityWorks(input: {
     () => list.restart().then(() => undefined),
     [list]
   );
-  return { page, error, loading, refreshing, refreshFailed, goTo, reload };
+  return {
+    page,
+    error,
+    loading,
+    refreshing,
+    refreshFailed,
+    goTo,
+    reload,
+    perPage,
+  };
 }
 
 /** The discover tab's read: the source walked, rather than the store. */
@@ -733,12 +752,20 @@ export function EntityWorksTabs(props: {
               : props.works;
     return read ? read.goTo(next) : Promise.resolve();
   };
+  const perPages: Record<EntityTab, number> = {
+    recent: props.recent.perPage,
+    scenes: props.works.perPage,
+    discover: props.discover?.perPage ?? props.works.perPage,
+    costars: props.coStars?.perPage ?? props.works.perPage,
+    hot: props.hot?.perPage ?? props.works.perPage,
+  };
   return (
     <EntitySceneTabs
       id={props.id}
       activeTab={props.activeTab}
       onSelect={props.onSelect}
       recentLabel={props.recentLabel}
+      perPages={perPages}
       recent={props.recent.page}
       works={props.works.page}
       discover={props.discover?.page}
@@ -780,6 +807,8 @@ function EntitySceneTabs(props: {
   onSelect(tab: string | null): void;
   /** The recent tab's label, e.g. `dp.studio.recent`. */
   recentLabel: string;
+  /** The page size each read uses, clamped for the stream-backed tabs. */
+  perPages: Record<EntityTab, number>;
   recent: EntityWorksPage | null;
   works: EntityWorksPage | null;
   discover?: EntityWorksPage | null;
@@ -846,6 +875,7 @@ function EntitySceneTabs(props: {
       error={error}
       extra={slots.extra}
       status={slots.status}
+      perPage={props.perPages[which]}
       // The tab's `?`: a reach that may not be the list's last row.
       hot={which === "hot"}
       approximate={

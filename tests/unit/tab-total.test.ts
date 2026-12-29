@@ -62,7 +62,6 @@ beforeEach(() => {
     cachedMissing: [],
     tabOwnedFailed: false,
     filteredCount: 0,
-    perPage: 40,
     pageLoading: false,
     loadGeneration: 0,
   } as never);

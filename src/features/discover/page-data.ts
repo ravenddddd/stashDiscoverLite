@@ -32,6 +32,7 @@ import {
   getPerformersData,
 } from "@/features/performers/data";
 import {
+  clampStreamPageSize,
   MAX_STREAM_PAGE_SIZE,
   pageSize,
   setPageDataset,
@@ -116,7 +117,7 @@ function windowFor(key: string): {
   if (navigation.view === "overview") {
     return { page: 1, offset: 0, limit: OVERVIEW_LIMIT };
   }
-  const limit = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
+  const limit = clampStreamPageSize(pageSize());
   // Only the list on screen is the page the reader turned to: an overview
   // module or an entity header reads the first window, whatever page the
   // feed was left on.
