@@ -15,6 +15,7 @@
  * it or is answered by the server's truth. Nothing is persisted: a page load
  * asks again, so a value changed elsewhere is never shadowed by an old copy.
  */
+import { create } from "zustand";
 import {
   type EntityKind,
   type EntityState,
@@ -24,8 +25,13 @@ import {
   writeState,
 } from "./api";
 
-/** `performer:12` -> the state this session knows for that entity. */
-const states = new Map<string, EntityState>();
+interface EntityStatesStore {
+  states: ReadonlyMap<string, EntityState>;
+}
+
+export const useEntityStates = create<EntityStatesStore>(() => ({
+  states: new Map(),
+}));
 
 /**
  * Writes still on the wire, per entity.
@@ -46,38 +52,27 @@ const writes = new Map<string, Promise<void>>();
  */
 const revisions = new Map<string, number>();
 
-const listeners = new Set<() => void>();
-
-function notify(): void {
-  for (const listener of listeners) listener();
-}
-
-/** Re-render on every change; returns the unsubscribe a React store wants. */
-export function subscribeEntityStates(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
 /** The state this session knows, or null. */
 export function entityStateOf(
   kind: EntityKind,
   id: string
 ): EntityState | null {
-  return states.get(entityStateKey(kind, id)) ?? null;
+  return (
+    useEntityStates.getState().states.get(entityStateKey(kind, id)) ?? null
+  );
 }
 
 /** Every entity this session knows a state for — what the card marks draw. */
 export function knownEntityStates(): ReadonlyMap<string, EntityState> {
-  return states;
+  return useEntityStates.getState().states;
 }
 
 /** Writes one entity's answer into the store and repaints. */
 function apply(key: string, state: EntityState | null): void {
-  if (state) states.set(key, state);
-  else states.delete(key);
-  notify();
+  const next = new Map(useEntityStates.getState().states);
+  if (state) next.set(key, state);
+  else next.delete(key);
+  useEntityStates.setState({ states: next });
 }
 
 /**
@@ -155,14 +150,15 @@ export async function refreshEntityStates(): Promise<void> {
   const started = new Map(revisions);
   const untouched = (key: string): boolean =>
     !writes.has(key) && (revisions.get(key) ?? 0) === (started.get(key) ?? 0);
-  for (const key of Array.from(states.keys())) {
-    if (!found.has(key) && untouched(key)) states.delete(key);
+  const next = new Map(useEntityStates.getState().states);
+  for (const key of Array.from(next.keys())) {
+    if (!found.has(key) && untouched(key)) next.delete(key);
   }
   for (const [key, state] of found) {
     // The answer was in flight while a click landed, or a write is still on
     // the wire: the click wins.
     if (!untouched(key)) continue;
-    states.set(key, state);
+    next.set(key, state);
   }
-  notify();
+  useEntityStates.setState({ states: next });
 }

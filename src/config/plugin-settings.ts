@@ -6,36 +6,31 @@
  * write must send the whole current map, or it silently deletes every key the
  * caller did not repeat.
  */
+import { create } from "zustand";
 import { callGQL } from "@/api/stash";
 import { PLUGIN_ID } from "@/constants";
 
 /** One plugin's settings: the flat map Stash stores for its ID. */
 export type PluginSettings = Record<string, unknown>;
 
+interface PluginSettingsStore {
+  settings: PluginSettings | null;
+}
+
 /**
  * The settings are also a React external store: the pages that draw them
- * subscribe with `useSyncExternalStore` (see `ui/hooks/use-plugin-settings`)
- * instead of keeping a copy that a write elsewhere would leave stale.
+ * read this store instead of keeping a copy that a write elsewhere would
+ * leave stale.
  */
-const listeners = new Set<() => void>();
-
-function announce(): void {
-  for (const listener of listeners) listener();
-}
-
-export function subscribePluginSettings(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
+export const usePluginSettingsStore = create<PluginSettingsStore>(() => ({
+  settings: null,
+}));
 
 /** The loaded settings, or null before the first read. */
 export function pluginSettingsSnapshot(): PluginSettings | null {
-  return cache;
+  return usePluginSettingsStore.getState().settings;
 }
 
-let cache: PluginSettings | null = null;
 let pending: Promise<PluginSettings> | null = null;
 
 /**
@@ -45,8 +40,7 @@ let pending: Promise<PluginSettings> | null = null;
  * reading preference from the map (`config/ui-locale`) sees the new value.
  */
 function publish(next: PluginSettings): void {
-  cache = next;
-  announce();
+  usePluginSettingsStore.setState({ settings: next });
 }
 
 interface PluginsResponse {
@@ -56,6 +50,7 @@ interface PluginsResponse {
 export async function readPluginSettings(
   force = false
 ): Promise<PluginSettings> {
+  const cache = pluginSettingsSnapshot();
   if (cache && !force) return cache;
   if (pending && !force) return pending;
   pending = callGQL<PluginsResponse>("query{configuration{plugins}}")
@@ -149,7 +144,7 @@ async function performWrite(
 
 /** Tests and a settings reload after an external change. */
 export function resetPluginSettingsCache(): void {
-  cache = null;
+  usePluginSettingsStore.setState({ settings: null });
   pending = null;
 }
 

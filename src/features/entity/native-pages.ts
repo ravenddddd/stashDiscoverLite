@@ -46,7 +46,7 @@ import {
   refreshEntityStates,
   refreshOne,
   setEntityState,
-  subscribeEntityStates,
+  useEntityStates,
 } from "./state/store";
 
 interface EntityRef {
@@ -581,7 +581,7 @@ export function installNativePages(): void {
   // One store, several surfaces: a write from any of them repaints the
   // buttons and the card marks on the next frame, with any DOM mutations in
   // the same turn — not synchronously inside the click.
-  subscribeEntityStates(schedule);
+  useEntityStates.subscribe(schedule);
   window.addEventListener(LOCALE_CHANGED_EVENT, redrawForLocale);
   updateSwitch(entityFromPath(window.location.pathname));
   drawMarkers();

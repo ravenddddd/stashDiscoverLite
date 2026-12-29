@@ -43,11 +43,7 @@ import { streamExtent } from "./data";
 import { SceneToolbar } from "./toolbar";
 import { RefreshMenu } from "./refresh-menu";
 import { StreamRefresh } from "./stream-refresh";
-import {
-  refreshSyncClock,
-  subscribeSyncClock,
-  syncClockSnapshot,
-} from "./sync-clock";
+import { refreshSyncClock, useSyncClock } from "./sync-clock";
 import { sortNeedsCache } from "@/config/sort";
 import { searchNeedsCache } from "@/config/search";
 import { filterNeedsCache } from "@/features/filter/host";
@@ -248,11 +244,7 @@ function SceneFeedList(props: { view: string }): unknown {
   // The subscription feed's rows come from `Sync`, not from a stream: its
   // head was read at the last pass. One shared store answers the time (the
   // page load's own `Sync` updates it too), so a repaint costs no process.
-  const lastSyncAt = React.useSyncExternalStore(
-    subscribeSyncClock,
-    syncClockSnapshot,
-    syncClockSnapshot
-  );
+  const lastSyncAt = useSyncClock((state) => state.at);
   React.useEffect(() => {
     if (props.view === "subscribed") refreshSyncClock();
   }, [props.view]);

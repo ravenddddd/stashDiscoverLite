@@ -9,10 +9,7 @@
  */
 import { canonicalLocale, setLocaleOverride } from "@/lib/i18n";
 import type { Locale } from "@/messages";
-import {
-  pluginSettingsSnapshot,
-  subscribePluginSettings,
-} from "./plugin-settings";
+import { usePluginSettingsStore } from "./plugin-settings";
 import { settingText } from "./settings-registry";
 
 /** The stored choice as a catalog code, or null for automatic. */
@@ -25,14 +22,12 @@ export function uiLocaleOf(
 /**
  * Applies the language whenever the settings are read or written.
  *
- * Installed once by the plugin's wiring (`init`) rather than by the settings
- * store, which stays a plain map: the store announces after setting its
- * cache, and this subscriber is registered before any React surface mounts,
- * so the language is in effect before those subscribers render.
+ * Installed once by the plugin's wiring (`init`) rather than inside the
+ * settings store: its subscriber is registered before any React surface
+ * mounts, so the language is in effect before those subscribers render.
  */
 export function installUiLocale(): void {
-  subscribePluginSettings(() => {
-    const settings = pluginSettingsSnapshot();
-    if (settings) setLocaleOverride(uiLocaleOf(settings));
+  usePluginSettingsStore.subscribe((state) => {
+    if (state.settings) setLocaleOverride(uiLocaleOf(state.settings));
   });
 }

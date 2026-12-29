@@ -8,18 +8,13 @@
  * kept naming the old first source after the settings page reordered them.)
  */
 import {
-  pluginSettingsSnapshot,
   readPluginSettings,
-  subscribePluginSettings,
+  usePluginSettingsStore,
 } from "@/config/plugin-settings";
 import { React } from "@/ui/react";
 
 export function usePluginSettings(): Record<string, unknown> {
-  const settings = React.useSyncExternalStore(
-    subscribePluginSettings,
-    pluginSettingsSnapshot,
-    pluginSettingsSnapshot
-  );
+  const settings = usePluginSettingsStore((state) => state.settings);
   React.useEffect(() => {
     // A failed read (no store, a host without the query) leaves the caller's
     // fallbacks in charge; it must not become an unhandled rejection.

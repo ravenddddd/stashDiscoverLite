@@ -11,6 +11,7 @@
  * The body is `SceneDialogBody` from `body.tsx`, rendered into the ModalBody
  * below; this module only owns the frame around it.
  */
+import { create } from "zustand";
 import { t } from "@/lib/i18n";
 import {
   Modal,
@@ -52,32 +53,16 @@ export interface SceneDialogHandlers {
 
 const EMPTY_NAV: SceneDialogNav = { title: "" };
 
-let state: SceneDialogState = {
+const useSceneDialogStore = create<SceneDialogState>(() => ({
   open: false,
   seq: 0,
   nav: EMPTY_NAV,
-};
-let handlers: SceneDialogHandlers | null = null;
-const listeners = new Set<() => void>();
+}));
 
-function publish(next: SceneDialogState): void {
-  state = next;
-  for (const listener of listeners) listener();
-}
+let handlers: SceneDialogHandlers | null = null;
 
 export function setSceneDialogHandlers(next: SceneDialogHandlers): void {
   handlers = next;
-}
-
-function getSceneDialogState(): SceneDialogState {
-  return state;
-}
-
-function subscribeSceneDialog(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
 }
 
 /**
@@ -111,7 +96,7 @@ function rememberScrollbarWidth(): void {
  */
 function forgetScrollbarWidth(): void {
   const drop = (): void => {
-    if (state.open) return;
+    if (useSceneDialogStore.getState().open) return;
     document.body.classList.remove("sdl-dialog-metrics");
     document.documentElement.style.removeProperty("--sdl-scrollbar-width");
   };
@@ -142,22 +127,25 @@ export function presentSceneDialog(nav: SceneDialogNav): void {
   // mean anything. Stepping to the next scene re-enters here with the dialog
   // already open, where the width reads 0 and would drop the reserved gutter —
   // the page behind the backdrop would jump sideways.
+  const state = useSceneDialogStore.getState();
   if (!state.open) rememberScrollbarWidth();
-  publish({ open: true, seq: state.seq + 1, nav });
+  useSceneDialogStore.setState({ open: true, seq: state.seq + 1, nav });
 }
 
 export function dismissSceneDialog(): void {
+  const state = useSceneDialogStore.getState();
   if (!state.open) return;
   // The close is published first: the cleanup below waits on the host's own
   // class, and `state.open` is what tells it the dialog is really going away.
-  publish({ open: false, seq: state.seq, nav: EMPTY_NAV });
+  useSceneDialogStore.setState({ open: false, seq: state.seq, nav: EMPTY_NAV });
   forgetScrollbarWidth();
 }
 
 /** The detail arrived with a fuller title than the catalog row had. */
 export function setSceneDialogTitle(title: string): void {
-  if (!state.open || !title || state.nav.title === title) return;
-  publish({ ...state, nav: { ...state.nav, title } });
+  const { open, seq, nav } = useSceneDialogStore.getState();
+  if (!open || !title || nav.title === title) return;
+  useSceneDialogStore.setState({ open, seq, nav: { ...nav, title } });
 }
 
 /**
@@ -258,11 +246,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 }
 
 export function SceneDialog(): unknown {
-  const snapshot = React.useSyncExternalStore(
-    subscribeSceneDialog,
-    getSceneDialogState,
-    getSceneDialogState
-  );
+  const snapshot = useSceneDialogStore();
   const [navPlacement, setNavPlacement] = React.useState<NavPlacement | null>(
     null
   );
@@ -360,7 +344,9 @@ export function SceneDialog(): unknown {
   // a typing target (the search box) keeps the key for itself.
   React.useEffect(() => {
     function onKey(event: KeyboardEvent): void {
-      if (!state.open || event.key !== "Escape") return;
+      if (!useSceneDialogStore.getState().open || event.key !== "Escape") {
+        return;
+      }
       if (isTypingTarget(event.target)) return;
       if (document.querySelector(".Lightbox")) return;
       if (document.querySelector(".sdl-stacked-dialog")) return;

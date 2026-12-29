@@ -16,20 +16,24 @@ const io = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
-vi.mock("@/config/plugin-settings", () => ({
-  pluginSettingsSnapshot: () => io.snapshot,
-  subscribePluginSettings: () => () => undefined,
-  readPluginSettings: () => Promise.resolve(io.snapshot),
-  writePluginSettings: (patch: Record<string, unknown>) =>
-    io.write(patch) as Promise<void>,
-  writePluginSetting: (key: string, value: unknown) =>
-    io.write({ [key]: value }) as Promise<void>,
-}));
+vi.mock("@/config/plugin-settings", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/config/plugin-settings")>();
+  return {
+    ...actual,
+    readPluginSettings: () => Promise.resolve(io.snapshot),
+    writePluginSettings: (patch: Record<string, unknown>) =>
+      io.write(patch) as Promise<void>,
+    writePluginSetting: (key: string, value: unknown) =>
+      io.write({ [key]: value }) as Promise<void>,
+  };
+});
 
 vi.mock("@/ui/toast", () => ({
   toast: (...args: unknown[]) => io.toast(...args),
 }));
 
+import { usePluginSettingsStore } from "@/config/plugin-settings";
 import {
   type SettingsForm,
   useSettingsForm,
@@ -45,6 +49,7 @@ function Probe(): unknown {
 beforeEach(() => {
   installReactDom();
   io.snapshot = {};
+  usePluginSettingsStore.setState({ settings: io.snapshot });
   io.write.mockReset();
   io.write.mockImplementation(() => new Promise(() => undefined));
   io.toast.mockReset();

@@ -39,6 +39,7 @@ vi.mock("@/api/downloads", async (importOriginal) => ({
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { usePluginSettingsStore } from "@/config/plugin-settings";
 import { setIndexerHealth } from "@/features/dialog/search/state";
 import { indexerIdentity } from "@/config/indexer-identity";
 
@@ -51,13 +52,19 @@ const settingsState = vi.hoisted(() => ({
     jackettApiKey: "key",
   } as Record<string, unknown>,
 }));
-vi.mock("@/config/plugin-settings", () => ({
-  pluginSettingsSnapshot: () => settingsState.value,
-  subscribePluginSettings: () => () => undefined,
-  readPluginSettings: () => Promise.resolve(settingsState.value),
-  settingFlag: (value: unknown) =>
-    value === true || value === "true" || value === 1,
-}));
+vi.mock("@/config/plugin-settings", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/config/plugin-settings")>();
+  return {
+    ...actual,
+    readPluginSettings: () => Promise.resolve(settingsState.value),
+  };
+});
+
+function applySettings(next: Record<string, unknown>): void {
+  settingsState.value = next;
+  usePluginSettingsStore.setState({ settings: next });
+}
 
 const search = vi.fn();
 const hide = vi.fn();
@@ -96,11 +103,11 @@ beforeEach(() => {
     refetchShots: vi.fn(),
     scrapeShots,
   });
-  settingsState.value = {
+  applySettings({
     indexerEnabled: true,
     jackettUrl: "http://jackett:9117",
     jackettApiKey: "key",
-  };
+  });
   setIndexerHealth({
     ...indexerIdentity(settingsState.value, "jackett"),
     down: false,
@@ -126,7 +133,7 @@ describe("the scene action row", () => {
 
   it("hides the search action when the indexer is off", () => {
     cleanup();
-    settingsState.value = { jackettUrl: "", jackettApiKey: "" };
+    applySettings({ jackettUrl: "", jackettApiKey: "" });
     act(() => {
       render(React.createElement(SceneActions));
     });

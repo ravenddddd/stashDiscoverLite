@@ -30,6 +30,7 @@
  * a stored type Stash does not know would fail to resolve on the next load and
  * the filter would vanish without a word.
  */
+import { create } from "zustand";
 import { t } from "@/lib/i18n";
 import { iconSvg } from "@/native/stash";
 import { getReactDOMClient, hasReact, React } from "@/ui/react";
@@ -152,25 +153,15 @@ export function registerStateCriterionOption(filter: ListFilterModel): void {
  * card and one chip. A store rather than React state so the chip (a DOM node
  * our own code builds) and the card can both write it.
  */
-let selection: StateSelection = EMPTY_SELECTION;
-const selectionListeners = new Set<() => void>();
-
-function subscribeSelection(listener: () => void): () => void {
-  selectionListeners.add(listener);
-  return () => {
-    selectionListeners.delete(listener);
-  };
-}
-
-function selectionSnapshot(): StateSelection {
-  return selection;
-}
+const useCardSelection = create<{ selection: StateSelection }>(() => ({
+  selection: EMPTY_SELECTION,
+}));
 
 /** The one way the card's value changes; the chip follows it. */
 function setCardSelection(next: StateSelection): void {
-  if (sameSelection(selection, next)) return;
-  selection = next;
-  for (const listener of selectionListeners) listener();
+  const current = useCardSelection.getState().selection;
+  if (sameSelection(current, next)) return;
+  useCardSelection.setState({ selection: next });
   syncChip();
 }
 
@@ -238,10 +229,7 @@ function flushApply(): void {
  * `SelectableFilter` markup. Include-only: an empty set is no filter.
  */
 function StateCard(): unknown {
-  const current = React.useSyncExternalStore(
-    subscribeSelection,
-    selectionSnapshot
-  );
+  const current = useCardSelection((state) => state.selection);
 
   const included = STATE_VALUES.filter((value) => current.includes(value));
   const rest = STATE_VALUES.filter((value) => !current.includes(value));
@@ -309,7 +297,7 @@ function mountCard(cardElement: Element, initial: StateSelection): void {
   node.className = CARD_SLOT_CLASS;
   body.appendChild(node);
 
-  selection = initial;
+  useCardSelection.setState({ selection: initial });
   const root = client.createRoot(node);
   root.render(React.createElement(StateCard, null));
   card = { node, root };
@@ -319,7 +307,7 @@ function dropCard(): void {
   card?.root.unmount();
   card?.node.remove();
   card = null;
-  selection = EMPTY_SELECTION;
+  useCardSelection.setState({ selection: EMPTY_SELECTION });
 }
 
 function buildChip(label: string): HTMLElement {
@@ -389,7 +377,7 @@ function syncChip(): void {
     if (isStateChip(tag)) tag.style.display = "none";
   }
 
-  const label = stateSelectionLabel(selection);
+  const label = stateSelectionLabel(useCardSelection.getState().selection);
   let chip = dialog.querySelector<HTMLElement>(`.${CHIP_CLASS}`);
 
   if (!label) {
@@ -434,7 +422,7 @@ function onDocumentClick(event: Event): void {
   if (card) {
     // The merge waits for the list to render the filter Apply committed; see
     // flushApply for why that is a poll and not a single task.
-    applyRequested = selection;
+    applyRequested = useCardSelection.getState().selection;
     applyModel = publishedListFilter();
     window.setTimeout(flushApply, 0);
   }

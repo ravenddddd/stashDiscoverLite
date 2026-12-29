@@ -13,7 +13,7 @@
 import {
   pluginSettingsSnapshot,
   readPluginSettings,
-  subscribePluginSettings,
+  usePluginSettingsStore,
   writePluginSettings,
 } from "@/config/plugin-settings";
 import { React } from "@/ui/react";
@@ -45,11 +45,7 @@ export interface SettingsForm {
 }
 
 export function useSettingsForm(): SettingsForm {
-  const snapshot = React.useSyncExternalStore(
-    subscribePluginSettings,
-    pluginSettingsSnapshot,
-    pluginSettingsSnapshot
-  );
+  const snapshot = usePluginSettingsStore((state) => state.settings);
   const [settled, setSettled] = React.useState(
     () => pluginSettingsSnapshot() !== null
   );

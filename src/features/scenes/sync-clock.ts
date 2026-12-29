@@ -3,34 +3,21 @@
  *
  * The subscription feed's status note and the refresh menu both want the
  * time, and a `Sync` the page load dispatched (`syncIfDue`) must reach the
- * note too. One small external store answers all three, so a surface does not
- * fetch a plugin process of its own every time it repaints.
+ * note too. One small store answers all three, so a surface does not fetch a
+ * plugin process of its own every time it repaints.
  */
+import { create } from "zustand";
 import { syncStatus } from "@/api/tasks";
 
-let at = 0;
-const listeners = new Set<() => void>();
-
-export function syncClockSnapshot(): number {
-  return at;
-}
-
-export function subscribeSyncClock(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function setSyncClock(value: number): void {
-  if (value === at) return;
-  at = value;
-  for (const listener of listeners) listener();
-}
+export const useSyncClock = create<{ at: number }>(() => ({ at: 0 }));
 
 /** Ask the store for the last pass's time; a failure keeps what is shown. */
 export function refreshSyncClock(): void {
   void syncStatus()
-    .then((status) => setSyncClock(Number(status?.at ?? 0)))
+    .then((status) => {
+      const value = Number(status?.at ?? 0);
+      if (value === useSyncClock.getState().at) return;
+      useSyncClock.setState({ at: value });
+    })
     .catch(() => undefined);
 }

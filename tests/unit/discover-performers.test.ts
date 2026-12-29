@@ -7,29 +7,23 @@ import * as React from "react";
 import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
+import { usePluginSettingsStore } from "@/config/plugin-settings";
 import { setPageActions } from "@/features/core/context";
 import type { PerformerSource } from "@/config/performer-list";
 import { pageState } from "@/features/core/state";
 import { PerformersView } from "@/features/performers/view";
 
-// The view seeds the saved defaults once; the tests choose what they say.
-const settingsSnapshot: { value: Record<string, unknown> | null } = {
-  value: null,
-};
-vi.mock("@/config/plugin-settings", () => ({
-  pluginSettingsSnapshot: () => settingsSnapshot.value,
-  readPluginSettings: () => Promise.resolve(settingsSnapshot.value),
-  readPluginSettingsOrEmpty: () =>
-    Promise.resolve(settingsSnapshot.value ?? {}),
-  subscribePluginSettings: () => () => undefined,
-  // The page's own readers fall back on this one.
-  settingFlag: (value: unknown, fallback = false) => {
-    if (typeof value === "boolean") return value;
-    if (value === undefined || value === null || value === "") return fallback;
-    const text = String(value).trim().toLowerCase();
-    return text === "true" || text === "1";
-  },
-}));
+vi.mock("@/config/plugin-settings", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/config/plugin-settings")>();
+  return {
+    ...actual,
+    readPluginSettings: () =>
+      Promise.resolve(actual.usePluginSettingsStore.getState().settings),
+    readPluginSettingsOrEmpty: () =>
+      Promise.resolve(actual.usePluginSettingsStore.getState().settings ?? {}),
+  };
+});
 
 const render = vi.fn();
 const openPerformerFilter = vi.fn();
@@ -76,7 +70,7 @@ beforeEach(() => {
   localStorage.clear();
   setLocale("");
   vi.clearAllMocks();
-  settingsSnapshot.value = null;
+  usePluginSettingsStore.setState({ settings: null });
   window.history.replaceState({}, "", "/");
   pageState.d = {};
   pageState.err = {};
@@ -128,7 +122,9 @@ describe("renderPerformers", () => {
   });
 
   it("seeds the saved defaults when the address names no filter", () => {
-    settingsSnapshot.value = { performerFilter: { gender: ["Female"] } };
+    usePluginSettingsStore.setState({
+      settings: { performerFilter: { gender: ["Female"] } },
+    });
     pageState.performerSource = "cached";
     renderTree(React.createElement(PerformersView));
     expect(setPerformerFilter).toHaveBeenCalled();
@@ -138,7 +134,9 @@ describe("renderPerformers", () => {
     // A back step returns to an address that names a filter and a page. The
     // view mounts before the page's own address sync runs, so an empty
     // `state.criteria` must not be read as "no filter chosen".
-    settingsSnapshot.value = { performerFilter: { gender: ["Female"] } };
+    usePluginSettingsStore.setState({
+      settings: { performerFilter: { gender: ["Female"] } },
+    });
     pageState.performerSource = "cached";
     window.history.replaceState(
       {},

@@ -20,29 +20,26 @@ vi.mock("@/api/indexers", () => ({
 
 const settings = vi.hoisted(() => ({
   value: {} as Record<string, unknown>,
-  listeners: new Set<() => void>(),
 }));
 const writePluginSetting = vi.hoisted(() =>
-  vi.fn(async (key: string, value: unknown) => {
-    settings.value = { ...settings.value, [key]: value };
-    for (const listener of settings.listeners) listener();
-  })
+  vi.fn(async (_key: string, _value: unknown) => undefined)
 );
-vi.mock("@/config/plugin-settings", () => ({
-  readPluginSettings: async () => settings.value,
-  pluginSettingsSnapshot: () => settings.value,
-  subscribePluginSettings: (listener: () => void) => {
-    settings.listeners.add(listener);
-    return () => settings.listeners.delete(listener);
-  },
-  writePluginSetting: (...args: [string, unknown]) =>
-    writePluginSetting(...args),
-}));
+vi.mock("@/config/plugin-settings", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/config/plugin-settings")>();
+  return {
+    ...actual,
+    readPluginSettings: async () => settings.value,
+    writePluginSetting: (...args: [string, unknown]) =>
+      writePluginSetting(...args),
+  };
+});
 
 // React is a test-only dependency with no types on purpose; see setup-dom.ts.
 // @ts-expect-error -- untyped on purpose
 import * as React from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { usePluginSettingsStore } from "@/config/plugin-settings";
 import { setPageActions } from "@/features/core/context";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
 import {
@@ -202,14 +199,19 @@ function installActions(): void {
   });
 }
 
+function applySettings(next: Record<string, unknown>): void {
+  settings.value = next;
+  usePluginSettingsStore.setState({ settings: next });
+}
+
 function arm(kind: StatusKind, props: Props = kind.props): void {
-  settings.value = {
+  applySettings({
     [`${String(props.type)}AutoCheck`]: {
       armed: true,
       config: kind.fingerprint(props),
       at: Date.now(),
     },
-  };
+  });
 }
 
 function mount(kind: StatusKind, overrides: Props = {}) {
@@ -241,7 +243,10 @@ function button(view: ReturnType<typeof render>): HTMLElement | null {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
-  settings.value = {};
+  applySettings({});
+  writePluginSetting.mockImplementation(async (key, value) => {
+    applySettings({ ...settings.value, [key]: value });
+  });
   installActions();
 });
 

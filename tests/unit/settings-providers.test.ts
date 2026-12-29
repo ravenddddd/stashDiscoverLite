@@ -13,18 +13,13 @@ import * as React from "react";
 import { cleanup, render } from "@testing-library/react";
 import { installReactDom } from "./helpers/react-dom";
 
-const store = vi.hoisted(() => ({
-  settings: {} as Record<string, unknown>,
-}));
-
 vi.mock("@/config/plugin-settings", async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>();
+  const actual =
+    await importOriginal<typeof import("@/config/plugin-settings")>();
   return {
     ...actual,
-    pluginSettingsSnapshot: () => store.settings,
-    readPluginSettings: () => Promise.resolve(store.settings),
-    subscribePluginSettings: () => () => undefined,
-    writePluginSettings: () => Promise.resolve(),
+    readPluginSettings: () =>
+      Promise.resolve(actual.usePluginSettingsStore.getState().settings ?? {}),
   };
 });
 
@@ -39,6 +34,7 @@ vi.mock("@/features/settings/sections/whisparr", () => ({
   WhisparrSettings: () => null,
 }));
 
+import { usePluginSettingsStore } from "@/config/plugin-settings";
 import { ProviderSettingsSection } from "@/features/settings/sections/providers";
 
 const OFF = {
@@ -52,7 +48,7 @@ const OFF = {
 };
 
 function mount(settings: Record<string, unknown>): HTMLElement {
-  store.settings = settings;
+  usePluginSettingsStore.setState({ settings });
   return render(React.createElement(ProviderSettingsSection)).container;
 }
 

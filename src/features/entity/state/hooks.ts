@@ -10,10 +10,9 @@ import { React } from "@/ui/react";
 import type { EntityKind, EntityState } from "./api";
 import {
   entityStateOf,
-  knownEntityStates,
   refreshOne,
   setEntityState,
-  subscribeEntityStates,
+  useEntityStates,
 } from "./store";
 
 interface EntityStateView {
@@ -34,15 +33,7 @@ interface EntityStateView {
  * re-renders when one of those answers changes.
  */
 export function useKnownEntityStates(): ReadonlyMap<string, EntityState> {
-  const [snapshot, setSnapshot] = React.useState<
-    ReadonlyMap<string, EntityState>
-  >(() => new Map(knownEntityStates()));
-  React.useEffect(
-    () =>
-      subscribeEntityStates(() => setSnapshot(new Map(knownEntityStates()))),
-    []
-  );
-  return snapshot;
+  return useEntityStates((state) => state.states);
 }
 
 export function useEntityState(
@@ -50,7 +41,7 @@ export function useEntityState(
   id: string | null | undefined
 ): EntityStateView {
   const wanted = id ?? "";
-  const state = React.useSyncExternalStore(subscribeEntityStates, () =>
+  const state = useEntityStates(() =>
     wanted ? entityStateOf(kind, wanted) : null
   );
   const [ready, setReady] = React.useState(false);

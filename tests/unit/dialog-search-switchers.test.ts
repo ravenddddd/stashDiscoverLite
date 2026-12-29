@@ -1,35 +1,28 @@
 // @vitest-environment jsdom
 /**
  * The advanced panel's "this search uses" line: which indexer and downloader
- * the panel is on, and what a switch does. The settings store is a small fake
- * so a write is visible to the panel, like the real store's announce.
+ * the panel is on, and what a switch does. Writes are recorded and applied to
+ * the real settings store so the panel sees them.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = vi.hoisted(() => ({
   value: null as Record<string, unknown> | null,
-  listeners: new Set<() => void>(),
 }));
 const writes = vi.hoisted(() => ({
   calls: [] as Record<string, unknown>[],
 }));
 
 vi.mock("@/config/plugin-settings", async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>();
+  const actual =
+    await importOriginal<typeof import("@/config/plugin-settings")>();
   const write = async (patch: Record<string, unknown>): Promise<void> => {
     writes.calls.push(patch);
     store.value = { ...(store.value ?? {}), ...patch };
-    for (const listener of [...store.listeners]) listener();
+    actual.usePluginSettingsStore.setState({ settings: store.value });
   };
   return {
     ...actual,
-    pluginSettingsSnapshot: () => store.value,
-    subscribePluginSettings: (listener: () => void) => {
-      store.listeners.add(listener);
-      return () => {
-        store.listeners.delete(listener);
-      };
-    },
     readPluginSettings: async () => store.value ?? {},
     writePluginSettings: write,
     writePluginSetting: (key: string, value: unknown) =>
@@ -58,6 +51,7 @@ vi.mock("@/api/plugin-op", () => ({
     String((error as { message?: string })?.message ?? error),
 }));
 
+import { usePluginSettingsStore } from "@/config/plugin-settings";
 import { resetIndexerCaps } from "@/api/caps";
 import { resetIndexerSites } from "@/api/indexers";
 import {
@@ -136,9 +130,13 @@ function downloaderLabel(): string {
   return group?.querySelector(".dropdown-toggle")?.textContent ?? "";
 }
 
+function applySettings(next: Record<string, unknown>): void {
+  store.value = next;
+  usePluginSettingsStore.setState({ settings: next });
+}
+
 beforeEach(() => {
-  store.value = { ...BASE };
-  store.listeners.clear();
+  applySettings({ ...BASE });
   writes.calls = [];
   toast.mockReset();
   ops.run.mockReset();
@@ -179,7 +177,7 @@ describe("the providers line", () => {
   });
 
   it("does not offer a provider that is not configured", async () => {
-    store.value = { ...BASE, prowlarrUrl: "" };
+    applySettings({ ...BASE, prowlarrUrl: "" });
     await mount();
     const offered = [
       ...(providersLine()?.querySelectorAll(".dropdown-item") ?? []),
@@ -211,7 +209,7 @@ describe("the providers line", () => {
   });
 
   it("still offers the configured downloaders while the settings switch is off", async () => {
-    store.value = { ...BASE, downloaderEnabled: false };
+    applySettings({ ...BASE, downloaderEnabled: false });
     await mount();
 
     expect(downloaderLabel()).toBe("Off");

@@ -13,24 +13,28 @@ const store = vi.hoisted(() => ({
   writes: [] as Array<Record<string, unknown>>,
 }));
 
-vi.mock("@/config/plugin-settings", () => ({
-  pluginSettingsSnapshot: () => store.settings,
-  readPluginSettings: () => Promise.resolve(store.settings),
-  subscribePluginSettings: () => () => undefined,
-  writePluginSettings: (patch: Record<string, unknown>) => {
-    store.writes.push(patch);
-    store.settings = { ...store.settings, ...patch };
-    return Promise.resolve();
-  },
-  settingFlag: (value: unknown, fallback: boolean) => {
-    if (typeof value === "boolean") return value;
-    const text = String(value ?? "")
-      .trim()
-      .toLowerCase();
-    if (!text) return fallback;
-    return ["true", "1", "yes", "on"].includes(text);
-  },
-}));
+vi.mock("@/config/plugin-settings", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/config/plugin-settings")>();
+  return {
+    ...actual,
+    readPluginSettings: () => Promise.resolve(store.settings),
+    writePluginSettings: (patch: Record<string, unknown>) => {
+      store.writes.push(patch);
+      store.settings = { ...store.settings, ...patch };
+      actual.usePluginSettingsStore.setState({ settings: store.settings });
+      return Promise.resolve();
+    },
+    settingFlag: (value: unknown, fallback: boolean) => {
+      if (typeof value === "boolean") return value;
+      const text = String(value ?? "")
+        .trim()
+        .toLowerCase();
+      if (!text) return fallback;
+      return ["true", "1", "yes", "on"].includes(text);
+    },
+  };
+});
 
 const check = vi.hoisted(() => vi.fn());
 vi.mock("@/api/whisparr", () => ({ whisparrCheck: check }));
@@ -38,6 +42,7 @@ vi.mock("@/api/whisparr", () => ({ whisparrCheck: check }));
 const callGQL = vi.hoisted(() => vi.fn());
 vi.mock("@/api/stash", () => ({ callGQL }));
 
+import { usePluginSettingsStore } from "@/config/plugin-settings";
 import { whisparrCheckTip } from "@/config/whisparr";
 import { WhisparrSettings } from "@/features/settings/sections/whisparr";
 
@@ -71,8 +76,13 @@ const OK = {
 
 const toast = vi.fn();
 
+function applySettings(settings: Record<string, unknown>): void {
+  store.settings = settings;
+  usePluginSettingsStore.setState({ settings });
+}
+
 beforeEach(() => {
-  store.settings = {};
+  applySettings({});
   store.writes = [];
   check.mockReset();
   callGQL.mockReset();
@@ -160,7 +170,7 @@ describe("the Whisparr card", () => {
   });
 
   it("opens the editor and fills it from the check", async () => {
-    store.settings = { ...CONFIGURED };
+    applySettings({ ...CONFIGURED });
     check.mockResolvedValue(OK);
     const container = mount();
     fireEvent.click(button(container, "Settings…"));
@@ -185,7 +195,7 @@ describe("the Whisparr card", () => {
   });
 
   it("marks the answer stale when a checked field changes", async () => {
-    store.settings = { ...CONFIGURED };
+    applySettings({ ...CONFIGURED });
     check.mockResolvedValue(OK);
     const container = mount();
     fireEvent.click(button(container, "Settings…"));
@@ -202,7 +212,7 @@ describe("the Whisparr card", () => {
   });
 
   it("binds the answer to the values it tested", async () => {
-    store.settings = { ...CONFIGURED };
+    applySettings({ ...CONFIGURED });
     check.mockResolvedValueOnce(OK);
     const container = mount();
     fireEvent.click(button(container, "Settings…"));
@@ -233,7 +243,7 @@ describe("the Whisparr card", () => {
   });
 
   it("toasts the reason a manual test failed", async () => {
-    store.settings = { ...CONFIGURED };
+    applySettings({ ...CONFIGURED });
     check.mockResolvedValue({
       state: "fail",
       detail: { code: "common.keyRejected", params: { status: 401 } },
@@ -253,7 +263,7 @@ describe("the Whisparr card", () => {
   });
 
   it("turns on only after a passing check", async () => {
-    store.settings = { ...CONFIGURED };
+    applySettings({ ...CONFIGURED });
     check.mockResolvedValue({ state: "fail" });
     const container = mount();
     await waitFor(() => {
@@ -265,7 +275,7 @@ describe("the Whisparr card", () => {
     const input = container.querySelector(
       "#sdl-whisparr-enabled"
     ) as HTMLInputElement;
-    store.settings = { ...CONFIGURED, whisparrEnabled: false };
+    applySettings({ ...CONFIGURED, whisparrEnabled: false });
     fireEvent.click(input);
     await waitFor(() => expect(check).toHaveBeenCalled());
     expect(store.writes.some((patch) => patch.whisparrEnabled === true)).toBe(
@@ -282,7 +292,7 @@ describe("the Whisparr card", () => {
   });
 
   it("explains the probe first and can connect without it", async () => {
-    store.settings = { ...CONFIGURED };
+    applySettings({ ...CONFIGURED });
     check.mockResolvedValue(OK);
     const container = mount();
     fireEvent.click(button(container, "Settings…"));
@@ -304,7 +314,7 @@ describe("the Whisparr card", () => {
   });
 
   it("runs the probe only after confirming it", async () => {
-    store.settings = { ...CONFIGURED };
+    applySettings({ ...CONFIGURED });
     check.mockResolvedValue(OK);
     const container = mount();
     fireEvent.click(button(container, "Settings…"));

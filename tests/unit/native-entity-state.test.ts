@@ -21,7 +21,9 @@ vi.mock("@/features/entity/state/store", () => ({
   refreshEntityStates: vi.fn(async () => undefined),
   refreshOne: vi.fn(async () => undefined),
   setEntityState: vi.fn(async () => undefined),
-  subscribeEntityStates: vi.fn(() => () => undefined),
+  useEntityStates: Object.assign(() => null, {
+    subscribe: vi.fn(() => () => undefined),
+  }),
 }));
 
 import { installNativePages } from "@/features/entity/native-pages";
