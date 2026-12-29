@@ -394,10 +394,7 @@ export function WhisparrDialog(props: {
                             onChange={(event: Event) => {
                               const root = (event.target as HTMLSelectElement)
                                 .value;
-                              updateRoot(
-                                index,
-                                root ? { root } : { root: "", stashPath: "" }
-                              );
+                              updateRoot(index, { root, stashPath: "" });
                             }}
                           >
                             {optionsForRoot(index).map(([value, label]) => (

@@ -311,6 +311,31 @@ describe("the Whisparr card", () => {
     expect(rows().length).toBe(1);
   });
 
+  it("clears the Stash-side path when the root changes", async () => {
+    applySettings({ ...CONFIGURED });
+    check.mockResolvedValue({
+      ...OK,
+      root_folders: [{ path: "/data/whisparr" }, { path: "/data/second" }],
+    });
+    const container = mount();
+    fireEvent.click(button(container, "Settings…"));
+    await waitFor(() =>
+      expect(container.querySelector("#sdl-wr-download-only")).not.toBeNull()
+    );
+    const row = container.querySelector(
+      ".sdl-dialog-rows .sdl-dialog-row"
+    ) as HTMLElement;
+    const path = (): HTMLInputElement =>
+      row.querySelector(
+        'input[placeholder="Stash-side path"]'
+      ) as HTMLInputElement;
+    expect(path().value).toBe("/data");
+    fireEvent.change(row.querySelector("select") as Element, {
+      target: { value: "/data/second" },
+    });
+    await waitFor(() => expect(path().value).toBe(""));
+  });
+
   it("reconnects when the connection fields change", async () => {
     applySettings({ ...CONFIGURED });
     check.mockResolvedValue(OK);
