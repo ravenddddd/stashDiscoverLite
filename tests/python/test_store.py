@@ -2822,20 +2822,34 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(normal["excluded_by_state"], 0)
 
         # A named partial set is the only case the hidden count describes.
+        partial_states = {
+            "scene_state": {
+                "value": ["normal", "wanted"],
+                "modifier": "INCLUDES",
+            }
+        }
         partial = self.run_op(
             "catalog.scenes",
             {
                 "endpoint": ENDPOINT,
-                "criteria": {
-                    "scene_state": {
-                        "value": ["normal", "wanted"],
-                        "modifier": "INCLUDES",
-                    }
-                },
+                "criteria": partial_states,
             },
         )
         self.assertEqual(partial["count"], 2)
         self.assertEqual(partial["excluded_by_state"], 1)
+        shuffled = self.run_op(
+            "catalog.scenes",
+            {
+                "endpoint": ENDPOINT,
+                "sort": "random",
+                "seed": 7,
+                "criteria": partial_states,
+            },
+        )
+        self.assertEqual(shuffled["count"], 2)
+        self.assertEqual(
+            sorted(row["id"] for row in shuffled["scenes"]), ["s1", "s3"]
+        )
 
         everything = self.run_op(
             "catalog.scenes",

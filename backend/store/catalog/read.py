@@ -170,34 +170,16 @@ def _rows_in_order(conn, page):
     return [found[key] for key in page if key in found]
 
 
-def _shuffled_rows(
-    conn, where, params, limit, offset, seed, direction, window=None
-):
+def _shuffled_rows(conn, key_sql, key_args, limit, offset, seed, direction):
     """One page of the filtered rows in the seeded shuffle.
 
-    The key set is read first (the filters have already narrowed it), ranked
-    in Python and sliced; the page's rows are then fetched by key and put
-    back in that order. The shuffle stays a list-wide one: paging never
-    re-ranks a window.
-
-    A list with a window ("newest" answers the stored pages) shuffles only
-    the rows inside it, taken in their newest-first order. Ranking the whole
-    filtered catalog made a page turn read and sort rows the pager could
-    never reach: `page_limit` already stops at the window.
+    `key_sql` selects the `(endpoint, box_scene_id)` keys to rank; they are
+    ranked in Python and sliced, then the page's rows are fetched by key and
+    put back in that order. The shuffle stays a list-wide one: paging never
+    re-ranks a window, and the caller narrows a windowed list or reads the
+    materialized key set before handing the query in.
     """
-    window_sql = ""
-    args = list(params)
-    if window is not None:
-        window_sql = "ORDER BY s.release_date DESC, s.box_scene_id LIMIT ?"
-        args.append(max(0, int(window)))
-    sql = f"""
-        SELECT s.endpoint,
-               s.box_scene_id
-        FROM scenes s
-        {where}
-        {window_sql}
-    """
-    keys = [(row[0], row[1]) for row in conn.execute(sql, args)]
+    keys = [(row[0], row[1]) for row in conn.execute(key_sql, key_args)]
     keys = shuffle.order_keys(keys, seed, direction == "DESC")
     page = (
         keys[offset:] if limit is None else keys[offset:offset + limit]
@@ -209,6 +191,11 @@ def scenes(conn, payload, plugin_dir=None):
     """The local read every view shares: one card per row, newest first."""
     with db.read_snapshot(conn):
         return _scenes(conn, payload, plugin_dir)
+
+
+def _state_filter(sql, prefix):
+    """The page's state condition with the caller's WHERE/AND prefix."""
+    return f"{prefix} ({sql})" if sql else ""
 
 
 def _state_counts(
@@ -470,11 +457,11 @@ def _scenes(conn, payload, plugin_dir=None):
         clauses.append(state_sql)
         params.extend(state_args)
     where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
-    materialized = bool(terms) and window is None and sort != "random"
+    matched_keys = (bool(terms) or sort == "random") and window is None
     hidden_count = None
     page_state_sql = ""
     page_state_args = []
-    if materialized:
+    if matched_keys:
         reset_temp(
             conn,
             "sdl_matched",
@@ -512,9 +499,7 @@ def _scenes(conn, payload, plugin_dir=None):
             page_state_sql, page_state_args = criteria_filter.decision_clause(
                 requested_states, key="m.stash_key"
             )
-            state_where = (
-                f" WHERE ({page_state_sql})" if page_state_sql else ""
-            )
+            state_where = _state_filter(page_state_sql, " WHERE")
             count_sql = (
                 f"SELECT COUNT(*) FROM temp.sdl_matched m{state_where}"
             )
@@ -541,8 +526,8 @@ def _scenes(conn, payload, plugin_dir=None):
         count = int(
             conn.execute(count_sql, params).fetchone()[0] or 0
         )
-    materialized_page = materialized
-    if materialized_page and count:
+    matched_page = matched_keys and sort != "random"
+    if matched_page and count:
         threshold = count * _BROAD_MATCH_RATIO
         total_rows = int(
             conn.execute(
@@ -553,7 +538,7 @@ def _scenes(conn, payload, plugin_dir=None):
         # A broad search is faster through the date index's short circuit
         # than by sorting every matched key.
         if threshold > total_rows:
-            materialized_page = False
+            matched_page = False
     # The window is the list's reach: `newest_rows` says how many rows the
     # stored pages cover. The page never reads past it, and the index stops
     # there too.
@@ -567,7 +552,7 @@ def _scenes(conn, payload, plugin_dir=None):
     limit_arg = -1 if page_limit is None else page_limit
 
     ranked_table = _RANKED_SORT_TABLES.get(sort)
-    direct_page = window is None and not materialized
+    direct_page = window is None and not matched_keys
     dense_page = (
         direct_page
         and (ranked_table is not None or sort == "marked")
@@ -633,20 +618,42 @@ def _scenes(conn, payload, plugin_dir=None):
     if count == 0 or offset >= count:
         rows = []
     elif sort == "random":
+        if matched_keys:
+            key_sql = f"""
+                SELECT m.endpoint,
+                       m.box_scene_id
+                FROM temp.sdl_matched m
+                {_state_filter(page_state_sql, " WHERE")}
+            """
+            key_args = page_state_args
+        else:
+            window_sql = ""
+            key_args = list(params)
+            if window is not None:
+                window_sql = (
+                    "ORDER BY s.release_date DESC, s.box_scene_id LIMIT ?"
+                )
+                key_args.append(max(0, int(window)))
+            key_sql = f"""
+                SELECT s.endpoint,
+                       s.box_scene_id
+                FROM scenes s
+                {where}
+                {window_sql}
+            """
         rows = _shuffled_rows(
             conn,
-            where,
-            params,
+            key_sql,
+            key_args,
             page_limit,
             offset,
             payload.get("seed"),
             direction,
-            window,
         )
-    elif materialized_page:
-        state_filter = f" AND ({page_state_sql})" if page_state_sql else ""
+    elif matched_page:
+        state_and = _state_filter(page_state_sql, " AND")
         sql = _keyed_page_sql(
-            "temp.sdl_matched", "m", state_filter, order, join
+            "temp.sdl_matched", "m", state_and, order, join
         )
         page_args = page_state_args + [limit_arg, offset]
         rows = conn.execute(sql, page_args).fetchall()
