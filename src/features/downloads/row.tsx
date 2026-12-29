@@ -346,7 +346,11 @@ export function Row(props: {
                   ? ` · ${t("sdl.downloads.downloading.paused")}`
                   : ""}
                 {!isPaused(row) && speed ? ` · ${speed}` : ""}
-                {!isPaused(row) && eta ? ` · ${eta}` : ""}
+                {/* Whisparr's queue gives an ETA without a transfer rate;
+                    the torrent clients report 0 speed when ETA is unknown. */}
+                {!isPaused(row) && (whisparr || speed) && eta
+                  ? ` · ${eta}`
+                  : ""}
               </span>
             </>
           ) : null}

@@ -123,6 +123,27 @@ class PollTest(unittest.TestCase):
         self.assertTrue(row["checked_at"] > 0)
         self.assertTrue(active)
 
+    def test_qbittorrent_unknown_eta_is_not_a_duration(self):
+        self.seed()
+        self.poll(
+            FakeProvider(
+                [
+                    {
+                        "hash": "HASH1",
+                        "name": "ABC-002",
+                        "state": "stalledDL",
+                        "progress": 0.42,
+                        "dlspeed": 0,
+                        "eta": 8640000,
+                        "content_path": "/downloads/sdl-ABC-002/file.mkv",
+                        "save_path": "/downloads/sdl-ABC-002",
+                    }
+                ]
+            )
+        )
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["eta"], 0)
+
     def test_completion_stamps_the_time_and_stops_watching(self):
         self.seed()
         active = self.poll(

@@ -206,6 +206,20 @@ describe("the downloads view", () => {
     expect(container.querySelector(".sdl-dl-cover img")).not.toBeNull();
   });
 
+  it("does not show an ETA while there is no download speed", async () => {
+    api.rows = [row({ dlspeed: 0 })];
+    const container = await mount();
+    expect(container.querySelector(".sdl-dl-speed")?.textContent).toBe("42%");
+  });
+
+  it("keeps a Whisparr queue ETA without a download speed", async () => {
+    api.rows = [row({ provider: "whisparr", dlspeed: 0, eta: 600 })];
+    const container = await mount();
+    expect(container.querySelector(".sdl-dl-speed")?.textContent).toContain(
+      "left"
+    );
+  });
+
   it("queues the covers for the image cache", async () => {
     api.rows = [
       row({ cover: "https://img.test/a.jpg" }),
