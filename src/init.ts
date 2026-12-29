@@ -24,22 +24,15 @@ import { installNativeStateFilters } from "./features/entity/filter/patches";
 import { relabelStateTags } from "@/features/filter/state/tags";
 import { installBulkStateRow } from "./features/entity/state/bulk";
 import { installEditFilterCard } from "./features/entity/filter/dialog";
-import {
-  type DialogItem,
-  installDialogController,
-  openSceneDialog,
-} from "@/features/dialog/controller";
+import { installDialogController } from "@/features/dialog/controller";
 import { setDialogDetailsHandlers } from "@/features/dialog/details/state";
 import { toast, installToastBridge } from "@/ui/toast";
 import {
   flushPendingDecisionRepaint,
-  setTabDecisionRepaint,
   toggleHideScene,
   toggleWantScene,
 } from "@/features/dialog/decisions";
-import { requestTabRepaint } from "@/features/discover-tab/data/runtime";
 import { ensureTabInjected } from "@/features/discover-tab/ui/inject";
-import { setTabHandlers } from "@/features/discover-tab/state/handlers";
 import { entityAt } from "./features/discover-tab/route";
 import { isDiscoverPath } from "./features/discover/address";
 import { isMissingPython } from "@/api/plugin-op";
@@ -153,17 +146,6 @@ export function installPlugin(): void {
     // The media worker has no switch: progress and imports need it alive.
     ensureMediaWorker();
   }
-
-  // The React pane calls back for the one thing still owned here: opening the
-  // scene dialog for a card.
-  setTabHandlers({
-    onCard: (item) => {
-      openSceneDialog(item as DialogItem);
-    },
-  });
-  // A decision made in the dialog repaints the tab through the dialog's own
-  // pending-repaint path; the tab hands it the callback it needs.
-  setTabDecisionRepaint(requestTabRepaint);
 
   setDialogDetailsHandlers({
     onPerformer: (item, performer) => {

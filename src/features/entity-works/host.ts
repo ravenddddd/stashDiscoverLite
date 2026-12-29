@@ -10,7 +10,6 @@ import type { EntityWorkItem } from "@/data/entity-works";
 import type { WindowNumbers } from "@/data/window-pager";
 import type { SortDir, SortKey } from "@/config/sort";
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
-import type { SceneItem } from "@/features/scene-card";
 import type { ListTurn } from "@/ui/scene-list/view";
 
 /** The page fields the surface reads; a host may hold more beside them. */
@@ -89,8 +88,4 @@ export interface EntityWorksSurfaceHost {
   filter: EntityWorksSurfaceFilter;
   list: EntityWorksSurfaceList;
   slots?: EntityWorksSurfaceSlots;
-  /** Open a card; defaults to the Discover page's dialog path. */
-  onCardOpen?(item: SceneItem): void;
-  /** A host revision that asks the decision projection to recompute. */
-  repaintRevision?: number;
 }

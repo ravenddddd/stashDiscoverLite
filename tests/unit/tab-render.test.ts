@@ -8,10 +8,6 @@ import { sceneFilterValues } from "@/config/list-preferences";
 import { seedEntityCriteriaValues } from "@/features/entities/criteria";
 import { multiValuesOf } from "@/features/filter/criteria";
 import { t } from "@/lib/i18n";
-import {
-  getTabHandlers,
-  setTabHandlers,
-} from "@/features/discover-tab/state/handlers";
 import { missingTotal, tabPages } from "@/features/discover-tab/data/sources";
 import { TabPane } from "@/features/discover-tab/ui/tab-pane";
 const seedRead = vi.hoisted(() => vi.fn());
@@ -165,7 +161,6 @@ beforeEach(() => {
     findOpen: false,
     tabFetchedAt: 0,
     filteredCount: 0,
-    revision: 0,
     refreshing: false,
     refreshFailed: false,
     tabOwnedFailed: false,
@@ -463,13 +458,5 @@ describe("the pane", () => {
     expect(panel?.textContent).toContain("backend unavailable");
     (panel?.querySelector(".btn") as HTMLElement).click();
     expect(retryLoad).toHaveBeenCalled();
-  });
-});
-
-describe("view handlers", () => {
-  it("stores and returns the DOM-side callbacks", () => {
-    const onCard = vi.fn();
-    setTabHandlers({ onCard });
-    expect(getTabHandlers().onCard).toBe(onCard);
   });
 });

@@ -12,13 +12,13 @@ import type { DecisionKind } from "@/api/decisions";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { afterDecision } from "@/config/modal-behavior";
 import { t } from "@/lib/i18n";
+import { closeSceneDialog, dialogNavStep, dialogSequence } from "./controller";
 import {
-  closeSceneDialog,
-  dialogDecisionSurface,
-  dialogNavStep,
-  dialogSequence,
-} from "./controller";
-import { clearDecision, decisionKindOf, setDecision } from "@/stores/decisions";
+  clearDecision,
+  decisionKindOf,
+  reloadDecisions,
+  setDecision,
+} from "@/stores/decisions";
 import { requestDecisionRepaint } from "@/stores/decision-repaint";
 import { toast } from "@/ui/toast";
 
@@ -55,33 +55,23 @@ function sceneFields(item: SceneLike): {
 }
 
 /**
- * Which list behind the dialog still needs a repaint for the decisions made
- * while it was open — and null when there is nothing to do.
+ * Whether the dialog closed with a decision that still owes the lists behind
+ * it a repaint.
  *
  * The store is updated on the click; the paint waits for the dialog to close,
  * so the cards do not flash under it once per decision, and a run of "next"
  * clicks ends with one refresh rather than one per scene.
  */
-let pendingRepaint: "page" | "tab" | null = null;
-
-/**
- * How to repaint the tab, installed by the plugin's wiring.
- *
- * The tab is one of the lists behind the dialog, not part of this feature;
- * the callback keeps this module from importing the tab's runtime back.
- */
-let repaintTab: (() => void) | null = null;
-
-export function setTabDecisionRepaint(repaint: () => void): void {
-  repaintTab = repaint;
-}
+let pendingRepaint = false;
 
 /** Applies the decisions made while the dialog was open, once. */
 export function flushPendingDecisionRepaint(): void {
-  const where = pendingRepaint;
-  pendingRepaint = null;
-  if (where === "page") requestDecisionRepaint();
-  else if (where === "tab") repaintTab?.();
+  if (!pendingRepaint) return;
+  pendingRepaint = false;
+  // Sync the authoritative store for every surface, then signal the lists
+  // behind the dialog to project it.
+  void reloadDecisions();
+  requestDecisionRepaint();
 }
 
 /**
@@ -115,9 +105,8 @@ function toggleDecision(kind: DecisionKind, item: SceneLike): Promise<void> {
   const sceneId = scene.id;
   if (!endpoint || !sceneId) return Promise.resolve();
 
-  // The surface and the dialog generation are read at the click, not when
-  // the write lands: a slow write can outlive the dialog that asked for it.
-  const surface = dialogDecisionSurface();
+  // The dialog generation is read at the click, not when the write lands: a
+  // slow write can outlive the dialog that asked for it.
   const session = dialogSequence();
   const wasKind = decisionKindOf(endpoint, sceneId) === kind;
   const write = wasKind
@@ -134,7 +123,7 @@ function toggleDecision(kind: DecisionKind, item: SceneLike): Promise<void> {
       );
       return;
     }
-    pendingRepaint = surface;
+    pendingRepaint = true;
     // The dialog closed, reopened or stepped while the write was in flight.
     // The list it was opened over still owes the repaint, but the current
     // dialog is not this decision's to settle.

@@ -5,8 +5,7 @@
  * performer tab renders (`@/ui/cards/scene-card`); this module supplies what is
  * specific to the page: the library-performer marker and the click that opens
  * the scene dialog. The grid around it is the shared one, so a list and an
- * overview module lay their cards out the same way. A host with its own dialog
- * surface supplies `onOpen`; the default routes the repaint back to a page.
+ * overview module lay their cards out the same way.
  */
 import { currentRibbonKinds } from "@/config/card-ribbon";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
@@ -56,13 +55,10 @@ function viewFor(item: SceneItem, zoom: number) {
 export function DiscoverSceneCard({
   item,
   zoom = 0,
-  onOpen,
 }: {
   item: SceneItem;
   /** The card's zoom class; the overview's rows pin 1, as native's do. */
   zoom?: number;
-  /** The host's open action; defaults to the page's own dialog path. */
-  onOpen?(item: SceneItem): void;
 }): unknown {
   return (
     <SceneCardHost
@@ -72,9 +68,7 @@ export function DiscoverSceneCard({
       onOpen={(entry) =>
         // The item itself is passed through unchanged: the list registry
         // matches rows by identity.
-        onOpen
-          ? onOpen(entry as SceneItem)
-          : openSceneDialog(entry as SceneItem, { fromPage: true })
+        openSceneDialog(entry as SceneItem)
       }
     />
   );

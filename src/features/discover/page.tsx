@@ -29,6 +29,7 @@ import {
   pageVersion,
   subscribePage,
 } from "@/features/core/state";
+import { useDecisionRepaint } from "@/stores/decision-repaint";
 import { SourcePicker } from "./source-picker";
 import { useLocale } from "@/ui/hooks/use-locale";
 import { errText } from "@/lib/failure-text";
@@ -438,6 +439,23 @@ export function Page(props: PageRouteProps = {}): unknown {
     return () => {
       live = false;
     };
+  }, []);
+
+  // A decision changed: keep the rows on screen and refresh the current
+  // view's datasets behind them. The subscription is mounted with the shell,
+  // so the injected tab on a native page does not trigger these reads.
+  React.useEffect(() => {
+    return useDecisionRepaint.subscribe(() => {
+      const current = viewDataKeys(pageState.view);
+      if (pageState.view === "search" && pageState.d.search) {
+        current.push("search");
+      }
+      const loaded = current.filter((key) => pageState.d[key]);
+      const missing = current.filter((key) => !pageState.d[key]);
+      if (loaded.length) refreshDatasets(loaded);
+      if (missing.length) ensureData(missing);
+      notifyPage();
+    });
   }, []);
 
   // Width changes only: the overview's row trim needs a real layout width. The

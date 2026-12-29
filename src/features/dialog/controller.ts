@@ -91,8 +91,6 @@ let detailSeq = 0;
  * dialog, kept across the scene changes made while it stays open.
  */
 let seenKinds: Map<string, DecisionKind> | null = null;
-/** Whether this dialog was opened from one of the page's own lists. */
-let openedFromPage = false;
 const preloaded: Record<string, true> = Object.create(null);
 
 // Back leaves the page now; keep the dialog from outliving the route it was
@@ -196,16 +194,11 @@ export function dialogNavStep(
   return true;
 }
 
-export function openSceneDialog(
-  item: DialogItem,
-  options: { fromPage?: boolean } = {}
-): void {
+export function openSceneDialog(item: DialogItem): void {
   // A closed dialog is a new session: the kinds recorded for the previous
-  // one mean nothing here, and so does the surface that opened it. A step to
-  // the next card keeps both.
+  // one mean nothing here. A step to the next card keeps them.
   if (!dialogState.item) {
     seenKinds = null;
-    openedFromPage = options.fromPage === true;
   }
   dialogSeq += 1;
   const read = ++detailSeq;
@@ -336,13 +329,7 @@ export function closeSceneDialog(): void {
   dialogState.detail = null;
   nav = { list: [], idx: -1 };
   seenKinds = null;
-  openedFromPage = false;
   actions?.closed?.();
-}
-
-/** Which surface behind the dialog owns the decision's repaint. */
-export function dialogDecisionSurface(): "page" | "tab" {
-  return openedFromPage ? "page" : "tab";
 }
 
 /** The dialog generation: a close, a fresh open or a step moves it. */

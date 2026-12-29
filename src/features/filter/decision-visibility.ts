@@ -63,15 +63,13 @@ export function filterItemsBySceneState<T extends DecisionItem>(
  */
 export function useSceneStateFilteredItems<T extends DecisionItem>(
   items: readonly T[] | undefined,
-  model: ListFilterModel,
-  repaintRevision?: number
+  model: ListFilterModel
 ): T[] {
   const revision = useDecisionRepaint((state) => state.revision);
   const loaded = useDecisions((state) => state.loaded);
   const stateKey = sceneStateKeyOf(model);
-  const effectiveRevision = repaintRevision ?? revision;
   return React.useMemo(() => {
     const states = stateKey ? new Set(stateKey.split(",")) : null;
     return filterItemsBySceneState(items ?? [], states);
-  }, [items, stateKey, effectiveRevision, loaded]);
+  }, [items, stateKey, revision, loaded]);
 }

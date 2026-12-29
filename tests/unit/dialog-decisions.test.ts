@@ -1,20 +1,19 @@
 // @vitest-environment jsdom
 /**
- * The repaint a decision owes the list behind the dialog.
+ * The repaint a decision owes the lists behind the dialog.
  *
- * The decisions module is shared by every surface; the tab listens for its
- * repaint through the callback the plugin installs, so the marks made while
- * the dialog was open land once, after it closes.
+ * The decisions module is shared by every surface; each list subscribes to the
+ * same repaint signal, so the marks made while the dialog was open land once,
+ * after it closes.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const decisions = vi.hoisted(() => ({
   kind: null as "hidden" | "wanted" | null,
-  surface: "tab" as "page" | "tab",
   sequence: 1,
   set: vi.fn(async (..._args: unknown[]) => ({ ok: true })),
   clear: vi.fn(async (..._args: unknown[]) => ({ ok: true })),
-  repaint: vi.fn(),
+  reload: vi.fn(async () => undefined),
   requestRepaint: vi.fn(),
 }));
 
@@ -22,6 +21,7 @@ vi.mock("@/stores/decisions", () => ({
   decisionKindOf: () => decisions.kind,
   setDecision: (...args: unknown[]) => decisions.set(...args),
   clearDecision: (...args: unknown[]) => decisions.clear(...args),
+  reloadDecisions: () => decisions.reload(),
 }));
 
 vi.mock("@/stores/decision-repaint", () => ({
@@ -31,7 +31,6 @@ vi.mock("@/stores/decision-repaint", () => ({
 vi.mock("@/features/dialog/controller", () => ({
   closeSceneDialog: vi.fn(),
   dialogNavStep: vi.fn(() => true),
-  dialogDecisionSurface: () => decisions.surface,
   dialogSequence: () => decisions.sequence,
 }));
 
@@ -42,7 +41,6 @@ vi.mock("@/config/modal-behavior", () => ({
 import { closeSceneDialog, dialogNavStep } from "@/features/dialog/controller";
 import {
   flushPendingDecisionRepaint,
-  setTabDecisionRepaint,
   toggleHideScene,
 } from "@/features/dialog/decisions";
 
@@ -57,13 +55,11 @@ async function settleDecision(): Promise<void> {
 beforeEach(() => {
   vi.clearAllMocks();
   decisions.kind = null;
-  decisions.surface = "tab";
   decisions.sequence = 1;
-  setTabDecisionRepaint(decisions.repaint);
 });
 
 describe("a decision made in the dialog", () => {
-  it("repaints the tab once, when the dialog's decisions are flushed", async () => {
+  it("repaints once, when the dialog's decisions are flushed", async () => {
     toggleHideScene(item);
     await settleDecision();
 
@@ -73,28 +69,20 @@ describe("a decision made in the dialog", () => {
       "s1"
     );
     // The marks wait for the close: no repaint per click.
-    expect(decisions.repaint).not.toHaveBeenCalled();
+    expect(decisions.requestRepaint).not.toHaveBeenCalled();
 
     flushPendingDecisionRepaint();
-    expect(decisions.repaint).toHaveBeenCalledTimes(1);
+    expect(decisions.reload).toHaveBeenCalledTimes(1);
+    expect(decisions.requestRepaint).toHaveBeenCalledTimes(1);
   });
 
-  it("repaints the Discover page, not the tab, for a page-opened dialog", async () => {
-    decisions.surface = "page";
-
-    toggleHideScene(item);
-    await settleDecision();
-
-    expect(decisions.repaint).not.toHaveBeenCalled();
-    expect(decisions.requestRepaint).not.toHaveBeenCalled();
+  it("does not repaint when no decision was made", () => {
     flushPendingDecisionRepaint();
-    expect(decisions.requestRepaint).toHaveBeenCalledTimes(1);
-    expect(decisions.repaint).not.toHaveBeenCalled();
+    expect(decisions.reload).not.toHaveBeenCalled();
+    expect(decisions.requestRepaint).not.toHaveBeenCalled();
   });
 
   it("flushes a decision that lands after the dialog moved on", async () => {
-    decisions.surface = "page";
-
     toggleHideScene(item);
     // The reader closed (or stepped) before the write resolved.
     decisions.sequence = 2;
@@ -102,6 +90,7 @@ describe("a decision made in the dialog", () => {
 
     // The list still owes the repaint, but the new dialog is not this
     // decision's to close or advance.
+    expect(decisions.reload).toHaveBeenCalledTimes(1);
     expect(decisions.requestRepaint).toHaveBeenCalledTimes(1);
     expect(closeSceneDialog).not.toHaveBeenCalled();
     expect(dialogNavStep).not.toHaveBeenCalled();

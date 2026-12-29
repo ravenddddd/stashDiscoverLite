@@ -40,8 +40,7 @@ export function EntityWorksSurface(props: {
   const current = Math.min(host.list.page, totalPages);
   const items = useSceneStateFilteredItems<EntityWorkItem>(
     host.read.page?.items,
-    quick.model,
-    host.repaintRevision
+    quick.model
   );
   const busy =
     host.read.loading === true || (host.read.page === null && !host.read.error);
@@ -120,7 +119,6 @@ export function EntityWorksSurface(props: {
               key={sceneCardKey(item as unknown as SceneItem, index)}
               item={item as unknown as SceneItem}
               zoom={list.zoom}
-              onOpen={host.onCardOpen}
             />
           ))}
         </SceneGrid>

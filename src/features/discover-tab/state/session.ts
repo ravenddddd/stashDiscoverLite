@@ -85,11 +85,6 @@ export interface SessionState {
   tabFetchedAt: number;
   /** Rows the current read returned after all filters (paged mode total). */
   filteredCount: number;
-  /**
-   * Bumped when a fact outside the store changed — a scene's decision, so the
-   * cards recompute their marks. Nothing else reads it.
-   */
-  revision: number;
 }
 
 const initial: SessionState = {
@@ -120,7 +115,6 @@ const initial: SessionState = {
   refreshFailed: false,
   tabFetchedAt: 0,
   filteredCount: 0,
-  revision: 0,
 };
 
 export const useTabStore = create<SessionState>(() => ({ ...initial }));
@@ -142,7 +136,7 @@ export const sessionState: SessionState = new Proxy(initial, {
   },
 });
 
-/** A repaint for a change the store cannot see (a decision was written). */
+/** A repaint for a change the store cannot see (rows or paging moved). */
 export function notifyTab(): void {
-  useTabStore.setState((state) => ({ revision: state.revision + 1 }));
+  useTabStore.setState({});
 }

@@ -100,7 +100,7 @@ describe("DiscoverSceneCard", () => {
     expect(mark?.getAttribute("aria-label")).toBe("In library");
   });
 
-  it("opens the dialog as the page's own, with the row itself", () => {
+  it("opens the dialog with the row itself", () => {
     const value = item("a");
     const grid = card(value);
     const link = grid.querySelector(".sdl-scene-card a") as HTMLElement;
@@ -109,7 +109,7 @@ describe("DiscoverSceneCard", () => {
     // The same object: the list registry matches rows by identity, and a
     // copy would leave the dialog with an empty stepping range.
     expect(openSceneDialog.mock.calls[0]?.[0]).toBe(value);
-    expect(openSceneDialog.mock.calls[0]?.[1]).toEqual({ fromPage: true });
+    expect(openSceneDialog.mock.calls[0]).toHaveLength(1);
   });
 
   it("marks an unreleased scene with the unreleased ribbon", () => {

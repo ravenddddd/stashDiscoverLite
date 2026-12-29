@@ -37,7 +37,6 @@ import {
   setSource,
 } from "../controller";
 import { missingTotal, tabPages } from "../data/sources";
-import { getTabHandlers } from "../state/handlers";
 import { type SessionState, sessionState, useTabStore } from "../state/session";
 import { tabListTurn } from "./list-turn";
 
@@ -141,8 +140,6 @@ function tabWorksHost(tab: SessionState): EntityWorksSurfaceHost {
         />
       ),
     },
-    onCardOpen: (item) => getTabHandlers().onCard?.(item),
-    repaintRevision: tab.revision,
   };
 }
 

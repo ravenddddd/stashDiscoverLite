@@ -11,8 +11,6 @@ import { getStashBoxes } from "@/data/source-rows";
 import { readPluginSettings } from "@/config/plugin-settings";
 import { PLUGIN_VERSION } from "@/constants";
 import { recentCutoffDate } from "@/lib/dates";
-import { reloadDecisions } from "@/stores/decisions";
-import { useDecisionRepaint } from "@/stores/decision-repaint";
 import { toast } from "@/ui/toast";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
 import { configureDatasets } from "@/features/core/data/base";
@@ -22,7 +20,6 @@ import {
   ensureData,
   loadDataset,
   refreshDataset,
-  refreshDatasets,
   refreshStreamDataset,
   restartDataset,
   setDataHandlers,
@@ -151,21 +148,6 @@ export function installDiscoverPage(): void {
     readPluginSettings,
     recentCutoffDate,
     loadLinked: loadLinkedPerformers,
-  });
-
-  // A decision changed: keep the rows on screen and refresh the current
-  // view's datasets behind them. Other loaded views refresh when entered.
-  useDecisionRepaint.subscribe(() => {
-    void reloadDecisions();
-    const current = viewDataKeys(pageState.view);
-    if (pageState.view === "search" && pageState.d.search) {
-      current.push("search");
-    }
-    const loaded = current.filter((key) => pageState.d[key]);
-    const missing = current.filter((key) => !pageState.d[key]);
-    if (loaded.length) refreshDatasets(loaded);
-    if (missing.length) ensureData(missing);
-    notifyPage();
   });
 
   console.log("[SDL] Discover page v" + PLUGIN_VERSION + " ready");
