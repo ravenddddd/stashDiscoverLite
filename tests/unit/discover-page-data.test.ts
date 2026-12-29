@@ -26,7 +26,16 @@ import {
   refreshDataset,
   rewindowDataset,
 } from "@/features/discover/page-data";
-import { pageState } from "@/features/core/state";
+import {
+  pageSnapshot,
+  seedPageDatasets,
+  seedPageErrors,
+  seedPageLoading,
+  seedPageRefreshing,
+  setPageDataset,
+  setPageNavigation,
+  setPageQuery,
+} from "./helpers/page-store";
 
 function deferred<T = unknown>(): {
   promise: Promise<T>;
@@ -59,17 +68,17 @@ function window(count: number): Record<string, unknown> {
 }
 
 beforeEach(() => {
-  pageState.d = {};
-  pageState.err = {};
-  pageState.loading = {};
-  pageState.refreshing = {};
-  pageState.page = 1;
-  pageState.sortKey = "date";
-  pageState.sortDir = "desc";
-  pageState.sortSeed = 0;
-  pageState.search = "";
-  pageState.criteria = [];
-  pageState.sourceEndpoint = null;
+  seedPageDatasets({});
+  seedPageErrors({});
+  seedPageLoading({});
+  seedPageRefreshing({});
+  setPageQuery({ page: 1 });
+  setPageQuery({ sortKey: "date" });
+  setPageQuery({ sortDir: "desc" });
+  setPageQuery({ sortSeed: 0 });
+  setPageQuery({ search: "" });
+  setPageQuery({ criteria: [] });
+  setPageNavigation({ sourceEndpoint: null });
   localStorage.clear();
   toastApi.toast.mockClear();
   for (const fn of Object.values(datasets)) fn.mockReset();
@@ -92,9 +101,9 @@ describe("the quick first paint", () => {
 
     quick.resolve(window(40));
     await flush();
-    expect(pageState.d.newest).toMatchObject({ count: 40 });
-    expect(pageState.refreshing.newest).toBe(true);
-    expect(pageState.loading.newest).toBe(false);
+    expect(pageSnapshot().d.newest).toMatchObject({ count: 40 });
+    expect(pageSnapshot().refreshing.newest).toBe(true);
+    expect(pageSnapshot().loading.newest).toBe(false);
     // Only now does the fresh read ask the server.
     expect(datasets.getLatestData).toHaveBeenCalledTimes(2);
     expect(datasets.getLatestData.mock.calls[1]?.[0]).toMatchObject({
@@ -103,8 +112,8 @@ describe("the quick first paint", () => {
 
     fresh.resolve(window(90));
     await read;
-    expect(pageState.d.newest).toMatchObject({ count: 90 });
-    expect(pageState.refreshing.newest).toBe(false);
+    expect(pageSnapshot().d.newest).toMatchObject({ count: 90 });
+    expect(pageSnapshot().refreshing.newest).toBe(false);
   });
 
   it("does not paint an empty quick window", async () => {
@@ -116,19 +125,19 @@ describe("the quick first paint", () => {
     const read = loadDataset("newest");
     await flush();
     // An empty list flashing before the real one is worse than the spinner.
-    expect(pageState.d.newest).toBeUndefined();
-    expect(pageState.loading.newest).toBe(true);
+    expect(pageSnapshot().d.newest).toBeUndefined();
+    expect(pageSnapshot().loading.newest).toBe(true);
 
     fresh.resolve(window(40));
     await read;
-    expect(pageState.d.newest).toMatchObject({ count: 40 });
+    expect(pageSnapshot().d.newest).toMatchObject({ count: 40 });
   });
 });
 
 describe("entering a view", () => {
   it("refreshes behind the rows when the question is unchanged", async () => {
-    pageState.view = "newest";
-    pageState.page = 1;
+    setPageNavigation({ view: "newest" });
+    setPageQuery({ page: 1 });
     datasets.getLatestData.mockResolvedValue(window(40));
     await loadDataset("newest", true);
     datasets.getLatestData.mockClear();
@@ -137,41 +146,41 @@ describe("entering a view", () => {
 
     // The same window and inputs: the rows stay and the list refreshes.
     expect(datasets.getLatestData).toHaveBeenCalledTimes(1);
-    expect(pageState.loading.newest).toBe(false);
-    expect(pageState.refreshing.newest).toBe(true);
+    expect(pageSnapshot().loading.newest).toBe(false);
+    expect(pageSnapshot().refreshing.newest).toBe(true);
   });
 
   it("reads in front when the window changed", async () => {
-    pageState.view = "newest";
-    pageState.page = 1;
+    setPageNavigation({ view: "newest" });
+    setPageQuery({ page: 1 });
     datasets.getLatestData.mockResolvedValue(window(40));
     await loadDataset("newest", true);
     datasets.getLatestData.mockClear();
-    pageState.page = 2;
+    setPageQuery({ page: 2 });
 
     enterDatasets(["newest"]);
 
     // Another window is another list: the old rows are not this page's.
     expect(datasets.getLatestData).toHaveBeenCalledTimes(1);
-    expect(pageState.d.newest).toBeUndefined();
-    expect(pageState.loading.newest).toBe(true);
-    expect(pageState.refreshing.newest).toBe(false);
+    expect(pageSnapshot().d.newest).toBeUndefined();
+    expect(pageSnapshot().loading.newest).toBe(true);
+    expect(pageSnapshot().refreshing.newest).toBe(false);
   });
 
   it("reads in front when the Overview asks for its own window", async () => {
-    pageState.view = "newest";
-    pageState.page = 1;
+    setPageNavigation({ view: "newest" });
+    setPageQuery({ page: 1 });
     datasets.getLatestData.mockResolvedValue(window(40));
     await loadDataset("newest", true);
     datasets.getLatestData.mockClear();
 
     // The Overview's modules read 25 rows, the feed's page is 40: the same
     // key is a different window, and the module gets its own read.
-    pageState.view = "overview";
+    setPageNavigation({ view: "overview" });
     enterDatasets(["newest"]);
 
     expect(datasets.getLatestData).toHaveBeenCalledTimes(1);
-    expect(pageState.loading.newest).toBe(true);
+    expect(pageSnapshot().loading.newest).toBe(true);
   });
 
   it("loads a key with no rows in front", () => {
@@ -184,37 +193,37 @@ describe("entering a view", () => {
     expect(datasets.getLatestData).toHaveBeenCalledWith(
       expect.objectContaining({ force: false, quick: true })
     );
-    expect(pageState.loading.newest).toBe(true);
+    expect(pageSnapshot().loading.newest).toBe(true);
   });
 });
 
 describe("the background refresh", () => {
   it("keeps the rows and reports that it is refreshing", async () => {
-    pageState.d.newest = window(40);
+    setPageDataset("newest", { data: window(40) });
     const fresh = deferred();
     datasets.getLatestData.mockImplementationOnce(() => fresh.promise);
 
     const read = loadDataset("newest", true, true);
-    expect(pageState.loading.newest).toBe(false);
-    expect(pageState.refreshing.newest).toBe(true);
-    expect(pageState.d.newest).toMatchObject({ count: 40 });
+    expect(pageSnapshot().loading.newest).toBe(false);
+    expect(pageSnapshot().refreshing.newest).toBe(true);
+    expect(pageSnapshot().d.newest).toMatchObject({ count: 40 });
 
     fresh.resolve(window(90));
     await read;
-    expect(pageState.d.newest).toMatchObject({ count: 90 });
-    expect(pageState.refreshing.newest).toBe(false);
+    expect(pageSnapshot().d.newest).toMatchObject({ count: 90 });
+    expect(pageSnapshot().refreshing.newest).toBe(false);
   });
 
   it("keeps the rows after a failure and says why once", async () => {
-    pageState.d.newest = window(40);
+    setPageDataset("newest", { data: window(40) });
     datasets.getLatestData.mockImplementation(() =>
       Promise.reject(new Error("source down"))
     );
 
     await loadDataset("newest", true, true);
-    expect(pageState.d.newest).toMatchObject({ count: 40 });
-    expect(pageState.refreshing.newest).toBe(false);
-    expect(pageState.err.newest).toBeInstanceOf(Error);
+    expect(pageSnapshot().d.newest).toMatchObject({ count: 40 });
+    expect(pageSnapshot().refreshing.newest).toBe(false);
+    expect(pageSnapshot().err.newest).toBeInstanceOf(Error);
     expect(toastApi.toast).toHaveBeenCalledTimes(1);
 
     // A second failure within ten seconds does not toast again.
@@ -223,9 +232,9 @@ describe("the background refresh", () => {
   });
 
   it("re-reads a paged list when its question changes", async () => {
-    pageState.view = "search";
-    pageState.search = "SSIS";
-    pageState.d = { search: window(100) };
+    setPageNavigation({ view: "search" });
+    setPageQuery({ search: "SSIS" });
+    seedPageDatasets({ search: window(100) });
     datasets.getSourceSearch.mockImplementation(() =>
       Promise.resolve(window(100))
     );
@@ -239,27 +248,27 @@ describe("the background refresh", () => {
 
     // The filter is part of the question, so the rows read without it are
     // a different list — a filter must not keep the unfiltered answer.
-    pageState.criteria = [
-      '{"type":"studios","modifier":"INCLUDES","value":["st1"]}',
-    ];
+    setPageQuery({
+      criteria: ['{"type":"studios","modifier":"INCLUDES","value":["st1"]}'],
+    });
     await loadDataset("search");
     expect(datasets.getSourceSearch).toHaveBeenCalledTimes(2);
 
     // So is the order.
-    pageState.sortKey = "title";
+    setPageQuery({ sortKey: "title" });
     await loadDataset("search");
     expect(datasets.getSourceSearch).toHaveBeenCalledTimes(3);
 
     // And the source: another box is another answer to the same term.
-    pageState.sourceEndpoint = "https://other/graphql";
+    setPageNavigation({ sourceEndpoint: "https://other/graphql" });
     await loadDataset("search");
     expect(datasets.getSourceSearch).toHaveBeenCalledTimes(4);
   });
 
   it("re-windows the search after a filter change without asking the source", async () => {
-    pageState.view = "search";
-    pageState.search = "SSIS";
-    pageState.d = { search: window(100) };
+    setPageNavigation({ view: "search" });
+    setPageQuery({ search: "SSIS" });
+    seedPageDatasets({ search: window(100) });
     datasets.getSourceSearch.mockImplementation(() =>
       Promise.resolve(window(100))
     );
@@ -271,9 +280,9 @@ describe("the background refresh", () => {
     );
 
     // A filter narrows the stored window; the source is not asked again.
-    pageState.criteria = [
-      '{"type":"studios","modifier":"INCLUDES","value":["st1"]}',
-    ];
+    setPageQuery({
+      criteria: ['{"type":"studios","modifier":"INCLUDES","value":["st1"]}'],
+    });
     await rewindowDataset("search");
     expect(datasets.getSourceSearch).toHaveBeenCalledTimes(2);
     expect(datasets.getSourceSearch).toHaveBeenLastCalledWith(
@@ -282,13 +291,13 @@ describe("the background refresh", () => {
   });
 
   it("re-reads one key from the retry", () => {
-    pageState.d.newest = window(40);
+    setPageDataset("newest", { data: window(40) });
     datasets.getLatestData.mockImplementation(
       () => new Promise(() => undefined)
     );
 
     refreshDataset("newest");
-    expect(pageState.refreshing.newest).toBe(true);
-    expect(pageState.loading.newest).toBe(false);
+    expect(pageSnapshot().refreshing.newest).toBe(true);
+    expect(pageSnapshot().loading.newest).toBe(false);
   });
 });

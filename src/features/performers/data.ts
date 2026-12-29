@@ -14,7 +14,7 @@ import {
   defaultPerformerCriteria,
   performerFilterInput,
 } from "@/features/filter/performers/model";
-import { pageState } from "@/features/core/state";
+import { usePageStore } from "@/features/core/state";
 import {
   resolveBase,
   streamLimit,
@@ -137,22 +137,23 @@ export function getPerformersData(
 ): Promise<PerformersListData> {
   opts = opts || {};
   return resolveBase().then((base) => {
-    const mode = pageState.performerSource;
+    const query = usePageStore.getState().query;
+    const mode = query.performerSource;
     const offset = Math.max(0, toInt(opts.offset));
     const limit = streamLimit(opts);
     // The local list's rows are all library records; a library criterion left
     // in the address would empty it. The view clears it too; the read must not
     // wait for that pass.
-    const criteria = performerFilterInput(pageState.criteria);
+    const criteria = performerFilterInput(query.criteria);
     if (mode === "local" && criteria) delete criteria.library;
     return performerList({
       endpoint: base.source.endpoint,
       mode,
       offset,
       limit,
-      sort: pageState.performerSort,
-      direction: pageState.performerSortDir === "desc" ? "desc" : "asc",
-      seed: pageState.performerSeed ?? undefined,
+      sort: query.performerSort,
+      direction: query.performerSortDir === "desc" ? "desc" : "asc",
+      seed: query.performerSeed ?? undefined,
       q: opts.q || undefined,
       // The release window, the scene state and the library switch are
       // criteria now; the store reads them before it aggregates.

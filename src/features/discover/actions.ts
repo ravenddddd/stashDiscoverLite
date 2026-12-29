@@ -3,8 +3,8 @@
  *
  * `page.tsx` keeps the render shell and the address follower; the state moves
  * these functions make live here, so the shell reads as layout and this file
- * as behaviour. They write `pageState`, name it in the address and ask the
- * datasets to re-read; none of them renders.
+ * as behaviour. They update the page store, name it in the address and ask
+ * the datasets to re-read; none of them renders directly.
  */
 import { ENTITY_KIND_KEYS } from "@/data/entity-kind";
 import { DISCOVER_PATH } from "@/constants";
@@ -43,7 +43,15 @@ import type {
   PerformerSortKey,
   PerformerSource,
 } from "@/config/performer-list";
-import { notifyPage, pageState } from "@/features/core/state";
+import {
+  pageRefs,
+  resetPageDatasets,
+  setPageDataset,
+  setPageNavigation,
+  setPageQuery,
+  setPageSlices,
+  usePageStore,
+} from "@/features/core/state";
 import { enabledMode, MODE_VIEWS, modeParam } from "@/features/scenes/modes";
 import {
   ENTITY_ROUTES,
@@ -75,42 +83,45 @@ import {
  * here would blank the entity page for a re-read it does not need.
  */
 function dropPageFilters(): boolean {
-  const fallback = defaultSortFor(pageState.view);
+  const { navigation, query } = usePageStore.getState();
+  const fallback = defaultSortFor(navigation.view);
   const sortCarried = !sameSort(
-    { key: pageState.sortKey, dir: pageState.sortDir },
+    { key: query.sortKey, dir: query.sortDir },
     fallback
   );
   if (
-    pageState.sourceEndpoint === null &&
+    navigation.sourceEndpoint === null &&
     !sortCarried &&
-    !pageState.search &&
-    pageState.searchBy === DEFAULT_SEARCH_BY &&
-    !pageState.performerSort &&
-    pageState.criteria.length === 0
+    !query.search &&
+    query.searchBy === DEFAULT_SEARCH_BY &&
+    !query.performerSort &&
+    query.criteria.length === 0
   ) {
     return false;
   }
-  pageState.sourceEndpoint = null;
-  // A criterion belongs to the list it was applied to: leaving the view must
-  // not carry it into the next list's address.
-  pageState.criteria = [];
-  pageState.sortKey = fallback.key;
-  pageState.sortDir = fallback.dir;
-  pageState.sortSeed = 0;
-  pageState.search = "";
-  pageState.searchBy = DEFAULT_SEARCH_BY;
-  pageState.performerSort = "";
-  pageState.performerSortDir = "asc";
-  pageState.performerSeed = null;
+  setPageSlices({
+    navigation: { sourceEndpoint: null },
+    query: {
+      // A criterion belongs to the list it was applied to: leaving the view
+      // must not carry it into the next list's address.
+      criteria: [],
+      sortKey: fallback.key,
+      sortDir: fallback.dir,
+      sortSeed: 0,
+      search: "",
+      searchBy: DEFAULT_SEARCH_BY,
+      performerSort: "",
+      performerSortDir: "asc",
+      performerSeed: null,
+    },
+  });
   return true;
 }
 
 /** Drop the current view's datasets so the next read uses the new filter. */
 function reloadViewData(): void {
-  pageState.d = {};
-  pageState.err = {};
-  pageState.loading = {};
-  ensureData(viewDataKeys(pageState.view), true);
+  resetPageDatasets();
+  ensureData(viewDataKeys(usePageStore.getState().navigation.view), true);
 }
 
 /**
@@ -122,12 +133,13 @@ function reloadViewData(): void {
  * there is nothing here to drop.
  */
 export function reloadViewDataForFilter(): void {
+  const { navigation, query } = usePageStore.getState();
   // Entity pages sort the rows they hold; the search mode narrows its stored
   // window in the store. A filter or sort on the search re-reads that window;
   // only a submitted term asks the source again.
-  if (ENTITY_VIEWS.has(pageState.view)) return;
-  if (pageState.view === "search") {
-    if (pageState.search) void rewindowDataset("search");
+  if (ENTITY_VIEWS.has(navigation.view)) return;
+  if (navigation.view === "search") {
+    if (query.search) void rewindowDataset("search");
     return;
   }
   reloadViewData();
@@ -142,10 +154,10 @@ function afterFilterChange(
   writeAddress: boolean,
   reload: "filter" | "view" | false = "filter"
 ): void {
-  if (writeAddress) replaceAddress(pathForView(pageState.view));
+  if (writeAddress)
+    replaceAddress(pathForView(usePageStore.getState().navigation.view));
   if (reload === "view") reloadViewData();
   else if (reload === "filter") reloadViewDataForFilter();
-  notifyPage();
 }
 
 /**
@@ -154,12 +166,16 @@ function afterFilterChange(
  * layer both end here.
  */
 export function reloadForSourceChange(): void {
-  pageState.page = 1;
-  replaceAddress(pathForView(pageState.view));
+  const { navigation, query } = usePageStore.getState();
+  setPageQuery({
+    page: 1,
+    // A search is a question for one source: ask the new one the same term.
+    ...(navigation.view === "search" && query.search
+      ? { searchRun: query.searchRun + 1 }
+      : {}),
+  });
+  replaceAddress(pathForView(navigation.view));
   reloadViewData();
-  // A search is a question for one source: ask the new one the same term.
-  if (pageState.view === "search" && pageState.search) pageState.searchRun += 1;
-  notifyPage();
 }
 
 /**
@@ -179,21 +195,22 @@ export function ensureViewData(view: string): void {
 function switchEntityTab(kind: EntityKind, tab: string): void {
   const route = ENTITY_ROUTES[kind];
   if (!route.tabs.includes(tab)) return;
-  const previous = pageState[route.tab];
+  const { navigation, query } = usePageStore.getState();
+  const previous = navigation[route.tab];
   if (previous === tab) return;
   // The hot tab gives back the sort the page had before it; read it before
   // the tab's own resets below.
   const previousSort =
     kind === "performer"
       ? {
-          key: pageState.sortKey,
-          dir: pageState.sortDir,
-          seed: pageState.sortSeed,
+          key: query.sortKey,
+          dir: query.sortDir,
+          seed: query.sortSeed,
         }
       : null;
-  pageState[route.tab] = tab;
+  setPageNavigation({ [route.tab]: tab } as Partial<typeof navigation>);
   // Another tab is another list: its pages and filters are not this one's.
-  pageState.page = 1;
+  setPageQuery({ page: 1 });
   dropPageFilters();
   // The hot tab is a ranking: it opens on the ranking's own order and gives
   // the sort the page had before it back when another tab takes over. The
@@ -201,24 +218,29 @@ function switchEntityTab(kind: EntityKind, tab: string): void {
   // harmless): the restore only reads it when the hot tab is being left.
   if (kind === "performer" && previousSort) {
     if (tab === "hot") {
-      pageState.hotReturnSort = previousSort;
-      pageState.sortKey = "hot";
-      pageState.sortDir = "desc";
-      pageState.sortSeed = 0;
+      setPageSlices({
+        navigation: { hotReturnSort: previousSort },
+        query: { sortKey: "hot", sortDir: "desc", sortSeed: 0 },
+      });
     } else if (previous === "hot") {
-      const back = pageState.hotReturnSort;
-      pageState.hotReturnSort = null;
-      if (back) {
-        pageState.sortKey = back.key;
-        pageState.sortDir = back.dir;
-        pageState.sortSeed = back.seed;
-      }
+      const back = usePageStore.getState().navigation.hotReturnSort;
+      setPageSlices({
+        navigation: { hotReturnSort: null },
+        ...(back
+          ? {
+              query: {
+                sortKey: back.key,
+                sortDir: back.dir,
+                sortSeed: back.seed,
+              },
+            }
+          : {}),
+      });
     } else {
-      pageState.hotReturnSort = null;
+      setPageNavigation({ hotReturnSort: null });
     }
   }
   replaceAddress(pathForView(route.view));
-  notifyPage();
 }
 
 export function switchPerfTab(tab: string): void {
@@ -243,17 +265,20 @@ export function switchTagTab(tab: string): void {
  */
 export function entityNotFound(kind: EntityKind): void {
   const route = ENTITY_ROUTES[kind];
-  pageState[route.id] = null;
-  pageState[route.tab] = null;
-  pageState[route.endpoint] = null;
-  if (kind === "performer") pageState.performerGroup = null;
-  pageState.view = "overview";
-  pageState.page = 1;
-  pageState.hotReturnSort = null;
+  setPageSlices({
+    navigation: {
+      [route.id]: null,
+      [route.tab]: null,
+      [route.endpoint]: null,
+      view: "overview",
+      hotReturnSort: null,
+      ...(kind === "performer" ? { performerGroup: null } : {}),
+    } as Partial<ReturnType<typeof usePageStore.getState>["navigation"]>,
+    query: { page: 1 },
+  });
   dropPageFilters();
   replaceAddress(DISCOVER_PATH);
   ensureViewData("overview");
-  notifyPage();
   pageActions().toast(
     t("sdl.entities.error.notFound", { entity: t(ENTITY_KIND_KEYS[kind].one) }),
     {
@@ -263,35 +288,50 @@ export function entityNotFound(kind: EntityKind): void {
 }
 
 export function switchView(view: string): void {
+  const current = usePageStore.getState();
   // The scenes tab opens the mode it last showed; its three modes are the
   // views the rest of the page (data, pager, address) already knows.
-  if (view === "scenes") view = modeParam(pageState.scenesMode);
+  if (view === "scenes") view = modeParam(current.navigation.scenesMode);
+  let scenesMode = current.navigation.scenesMode;
   if ((MODE_VIEWS as readonly string[]).includes(view)) {
     // A list the reader switched off answers the subscription feed, even when
     // the session remembers it.
     view = enabledMode(view);
-    pageState.scenesMode = view;
+    scenesMode = view;
   }
-  const changed = pageState.view !== view;
-  pageState.view = view;
-  pageState.page = 1;
+  const changed = current.navigation.view !== view;
+  const fallback = changed ? defaultSortFor(view) : null;
   if (changed) {
     // A search's window belongs to the term it was asked for; it is not a
     // list the next mode carries. Opening the search again starts clean.
-    delete (pageState.d as Record<string, unknown>).search;
-    // The sort and the search belong to the list they were chosen on: another
-    // view opens in its own order, with its own (empty) query. The performers
-    // view's sort is a list of its own.
-    const fallback = defaultSortFor(view);
-    pageState.sortKey = fallback.key;
-    pageState.sortDir = fallback.dir;
-    pageState.sortSeed = 0;
-    pageState.search = "";
-    pageState.searchBy = DEFAULT_SEARCH_BY;
-    pageState.performerSort = "";
-    pageState.hotReturnSort = null;
-    pageState.performerSortDir = "asc";
+    if (usePageStore.getState().datasets.search?.data !== undefined) {
+      setPageDataset("search", { data: undefined });
+    }
   }
+  setPageSlices({
+    navigation: {
+      view,
+      scenesMode,
+      ...(changed ? { hotReturnSort: null } : {}),
+    },
+    query: {
+      page: 1,
+      ...(fallback
+        ? {
+            // The sort and the search belong to the list they were chosen on:
+            // another view opens in its own order, with its own (empty)
+            // query. The performers view's sort is a list of its own.
+            sortKey: fallback.key,
+            sortDir: fallback.dir,
+            sortSeed: 0,
+            search: "",
+            searchBy: DEFAULT_SEARCH_BY,
+            performerSort: "",
+            performerSortDir: "asc",
+          }
+        : {}),
+    },
+  });
   // The toolbars' filters belong to the list they were pressed in. Carrying
   // one to another view would make the default look hidden, so a view change
   // starts from the lower layer. A view
@@ -301,11 +341,10 @@ export function switchView(view: string): void {
   // behind them when the question is unchanged, and read in front when a
   // carried filter or the reset page made it a different list.
   ensureViewData(view);
-  notifyPage();
   // The view's own address; internal states keep the current one.
   if (routableView(view)) pushViewAddress(pathForView(view));
   try {
-    if (pageState.refs.content?.closest(".sdl-dp-page")) {
+    if (pageRefs.content?.closest(".sdl-dp-page")) {
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   } catch {
@@ -322,8 +361,8 @@ export function switchView(view: string): void {
  */
 export function setSourceEndpoint(endpoint: string | null): void {
   const next = String(endpoint ?? "").trim() || null;
-  if (pageState.sourceEndpoint === next) return;
-  pageState.sourceEndpoint = next;
+  if (usePageStore.getState().navigation.sourceEndpoint === next) return;
+  setPageNavigation({ sourceEndpoint: next });
   reloadForSourceChange();
 }
 
@@ -334,10 +373,9 @@ export function setSourceEndpoint(endpoint: string | null): void {
  */
 export function setPage(page: number): void {
   const next = Math.max(1, Math.floor(Number(page) || 1));
-  if (pageState.page === next) return;
-  pageState.page = next;
-  replaceAddress(pathForView(pageState.view));
-  notifyPage();
+  if (usePageStore.getState().query.page === next) return;
+  setPageQuery({ page: next });
+  replaceAddress(pathForView(usePageStore.getState().navigation.view));
 }
 
 /**
@@ -350,11 +388,11 @@ export function setPage(page: number): void {
  */
 export function setSearch(query: string): void {
   const next = String(query ?? "").trim();
-  if (pageState.search === next) return;
-  pageState.search = next;
-  pageState.page = 1;
+  const { navigation, query: current } = usePageStore.getState();
+  if (current.search === next) return;
+  setPageQuery({ search: next, page: 1 });
   afterFilterChange(
-    SORT_VIEWS.has(pageState.view) || pageState.view === "performers"
+    SORT_VIEWS.has(navigation.view) || navigation.view === "performers"
   );
 }
 
@@ -371,48 +409,45 @@ const MIN_SEARCH_TERM = 2;
 
 /** Drops the previous search answer before a new/empty term is written. */
 function dropSearchWindow(): void {
-  delete (pageState.d as Record<string, unknown>).search;
-  delete (pageState.err as Record<string, unknown>).search;
+  setPageDataset("search", { data: undefined, error: undefined });
 }
 
 export function submitSearch(query: string): void {
   const next = String(query ?? "").trim();
   if (!next) {
-    pageState.search = "";
-    pageState.page = 1;
+    setPageQuery({ search: "", page: 1 });
     dropSearchWindow();
     replaceAddress(pathForView("search"));
-    notifyPage();
     return;
   }
   // A single character is not worth a source request.
   if (next.length < MIN_SEARCH_TERM) return;
-  pageState.search = next;
-  pageState.page = 1;
+  const current = usePageStore.getState().query;
   // The submitted term is the one read that asks the source and replaces the
   // window; every later filter, sort and page reads that window.
   // Asked again on purpose: submitting the same term is a retry, and the
   // view watches this counter rather than the term (which did not change).
-  pageState.searchRun += 1;
+  setPageQuery({
+    search: next,
+    page: 1,
+    searchRun: current.searchRun + 1,
+  });
   replaceAddress(pathForView("search"));
-  notifyPage();
 }
 
 /** Switches the search mode's field and searches the box's current term. */
 export function setSearchBy(by: SearchBy, query?: string): void {
+  const current = usePageStore.getState().query;
   const nextBy = searchByOf(by);
-  const nextTerm = (query ?? pageState.search).trim();
-  if (nextBy === pageState.searchBy && nextTerm === pageState.search) return;
+  const nextTerm = (query ?? current.search).trim();
+  if (nextBy === current.searchBy && nextTerm === current.search) return;
   if (nextTerm.length === 1) return;
-  pageState.searchBy = nextBy;
-  pageState.search = nextTerm;
-  pageState.page = 1;
+  setPageQuery({ searchBy: nextBy, search: nextTerm, page: 1 });
   if (!nextTerm) dropSearchWindow();
   replaceAddress(pathForView("search"));
   // A stored window for this field answers without a source request; a
   // missing one makes this read query the source with the new field.
   if (nextTerm) void rewindowDataset("search", false);
-  notifyPage();
 }
 
 /**
@@ -425,22 +460,23 @@ export function setSearchBy(by: SearchBy, query?: string): void {
  * preferences with it.
  */
 export function setPerformerMode(mode: PerformerSource): void {
-  if (pageState.performerSource === mode) return;
-  pageState.performerSource = mode;
-  pageState.page = 1;
-  pageState.search = "";
+  if (usePageStore.getState().query.performerSource === mode) return;
   const settings = pluginSettingsSnapshot();
-  pageState.criteria = defaultPerformerCriteria(settings, {
-    libraryLocked: mode === "local",
-    sceneDefaults: sceneFilterValues(settings),
+  setPageQuery({
+    performerSource: mode,
+    page: 1,
+    search: "",
+    criteria: defaultPerformerCriteria(settings, {
+      libraryLocked: mode === "local",
+      sceneDefaults: sceneFilterValues(settings),
+    }),
+    performerSort: "",
+    performerSortDir: "asc",
+    performerSeed: null,
   });
-  pageState.performerSort = "";
-  pageState.performerSortDir = "asc";
-  pageState.performerSeed = null;
   replaceAddress(pathForView("performers"));
   // The mode is its own list on the store: always a read, search or not.
   reloadViewData();
-  notifyPage();
 }
 
 /**
@@ -453,23 +489,22 @@ export function setPerformerSort(
   key: PerformerSortKey,
   dir: PerformerSortDir
 ): void {
-  if (pageState.performerSort === key && pageState.performerSortDir === dir)
-    return;
-  pageState.performerSort = key;
-  pageState.performerSortDir = dir;
-  // Random needs a seed that outlives the page turn; a new choice draws one.
-  // The other sorts carry no seed.
-  if (key === "random") {
-    pageState.performerSeed =
-      pageState.performerSeed ?? Math.floor(Math.random() * 1e8);
-  } else {
-    pageState.performerSeed = null;
-  }
-  pageState.page = 1;
+  const current = usePageStore.getState().query;
+  if (current.performerSort === key && current.performerSortDir === dir) return;
+  setPageQuery({
+    performerSort: key,
+    performerSortDir: dir,
+    // Random needs a seed that outlives the page turn; a new choice draws one.
+    // The other sorts carry no seed.
+    performerSeed:
+      key === "random"
+        ? (current.performerSeed ?? Math.floor(Math.random() * 1e8))
+        : null,
+    page: 1,
+  });
   replaceAddress(pathForView("performers"));
   // The store orders the list; a new order is a new window, not a repaint.
   reloadViewData();
-  notifyPage();
 }
 
 /**
@@ -477,12 +512,13 @@ export function setPerformerSort(
  * direction and the list.
  */
 export function reshufflePerformerSort(): void {
-  if (pageState.performerSort !== "random") return;
-  pageState.performerSeed = Math.floor(Math.random() * 1e8);
-  pageState.page = 1;
+  if (usePageStore.getState().query.performerSort !== "random") return;
+  setPageQuery({
+    performerSeed: Math.floor(Math.random() * 1e8),
+    page: 1,
+  });
   replaceAddress(pathForView("performers"));
   reloadViewData();
-  notifyPage();
 }
 
 /**
@@ -495,26 +531,28 @@ export function reshufflePerformerSort(): void {
 export function setPerformerFilter(
   patch: Partial<{ criteria: string[]; search: string }>
 ): void {
+  const current = usePageStore.getState();
   const criteria =
-    patch.criteria === undefined ? pageState.criteria : patch.criteria;
+    patch.criteria === undefined ? current.query.criteria : patch.criteria;
   // A list the reader clears keeps the bare `c=` marker, the way the scenes
   // lists do: a reload then opens it cleared instead of seeding the settings
   // back. The marker is only written when the patch itself empties the list.
   const nextCriteria =
     patch.criteria !== undefined && !criteria.length ? [""] : criteria;
-  const search = patch.search === undefined ? pageState.search : patch.search;
+  const search =
+    patch.search === undefined ? current.query.search : patch.search;
   const sameCriteria =
-    nextCriteria.length === pageState.criteria.length &&
-    nextCriteria.every((value, index) => value === pageState.criteria[index]);
-  if (sameCriteria && search === pageState.search) {
+    nextCriteria.length === current.query.criteria.length &&
+    nextCriteria.every(
+      (value, index) => value === current.query.criteria[index]
+    );
+  if (sameCriteria && search === current.query.search) {
     return;
   }
-  pageState.criteria = nextCriteria;
-  pageState.search = search;
-  pageState.page = 1;
+  setPageQuery({ criteria: nextCriteria, search, page: 1 });
   // Every criterion narrows the list in the store, so its window and total
   // are stale.
-  afterFilterChange(pageState.view === "performers", "view");
+  afterFilterChange(current.navigation.view === "performers", "view");
 }
 
 /**
@@ -526,17 +564,21 @@ export function setPerformerFilter(
  * cache (`resolveBase`), and the toolbar draws the cache switch locked.
  */
 export function setSort(key: SortKey, dir: SortDir): void {
-  const sameChoice = pageState.sortKey === key && pageState.sortDir === dir;
+  const current = usePageStore.getState();
+  const sameChoice =
+    current.query.sortKey === key && current.query.sortDir === dir;
   // Picking random again draws a new seed — that is the reshuffle. Any other
   // key carries no seed.
   if (sameChoice && key !== "random") return;
-  pageState.sortKey = key;
-  pageState.sortDir = dir;
-  pageState.sortSeed = key === "random" ? randomSeed() : 0;
-  pageState.page = 1;
+  setPageQuery({
+    sortKey: key,
+    sortDir: dir,
+    sortSeed: key === "random" ? randomSeed() : 0,
+    page: 1,
+  });
   // Entity pages sort the rows they hold; blanking their datasets would blank
   // the header for no reason (the same rule the other page filters follow).
-  afterFilterChange(SORT_VIEWS.has(pageState.view));
+  afterFilterChange(SORT_VIEWS.has(current.navigation.view));
 }
 
 /**
@@ -548,15 +590,18 @@ export function setSort(key: SortKey, dir: SortDir): void {
  */
 export function applySceneFilter(next: ListFilterModel): void {
   const page = filterToPage(next);
+  const view = usePageStore.getState().navigation.view;
   // A list the reader clears stays cleared: the bare `c=` marker says so in
   // the address (through a reload), so the read answers without a window, a
   // state or a cache scope instead of seeding the settings back — removing
   // the last chip used to bring it right back. A fresh list has no `c=`
   // at all and still opens from the settings.
-  pageState.criteria = page.criteria.length ? page.criteria : [""];
-  pageState.search = page.search;
-  pageState.page = 1;
-  afterFilterChange(routableView(pageState.view));
+  setPageQuery({
+    criteria: page.criteria.length ? page.criteria : [""],
+    search: page.search,
+    page: 1,
+  });
+  afterFilterChange(routableView(view));
 }
 
 /**
@@ -567,18 +612,18 @@ export function applySceneFilter(next: ListFilterModel): void {
  * means both ends, not "ask the setting again").
  */
 export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
+  const current = usePageStore.getState();
   const settings = pluginSettingsSnapshot();
   const picked =
     includeUpcoming ?? !releasedOnlyOf(sceneFilterValues(settings).released);
   let model = filterFromPage(
-    { criteria: pageState.criteria },
+    { criteria: current.query.criteria },
     FilmListFilterOptions
   );
   model = setReleasedValues(model, picked ? [] : ["released"]);
-  pageState.criteria = model.criteriaQueryParams();
+  setPageQuery({ criteria: model.criteriaQueryParams(), page: 1 });
   // A different window is a different list: page 1 of it, not page 4.
-  pageState.page = 1;
-  afterFilterChange(routableView(pageState.view));
+  afterFilterChange(routableView(current.navigation.view));
 }
 
 /**
@@ -588,19 +633,19 @@ export function setIncludeUpcoming(includeUpcoming: boolean | null): void {
  * and the dialog edit one entry, so they cannot describe different lists.
  */
 export function setSceneState(sceneState: SceneStateFilter | null): void {
+  const current = usePageStore.getState();
   const settings = pluginSettingsSnapshot();
   const picked =
     sceneState ??
     sceneStateOf(sceneFilterValues(settings).scene_state) ??
     "normal";
   let model = filterFromPage(
-    { criteria: pageState.criteria },
+    { criteria: current.query.criteria },
     FilmListFilterOptions
   );
   model = setSceneStateValues(model, [picked]);
-  pageState.criteria = model.criteriaQueryParams();
-  pageState.page = 1;
-  afterFilterChange(routableView(pageState.view));
+  setPageQuery({ criteria: model.criteriaQueryParams(), page: 1 });
+  afterFilterChange(routableView(current.navigation.view));
 }
 
 /**
@@ -617,24 +662,25 @@ export function setSceneState(sceneState: SceneStateFilter | null): void {
  * moves the state and the address.
  */
 export function seedEntityCriteria(): void {
-  if (!ENTITY_VIEWS.has(pageState.view)) return;
+  const current = usePageStore.getState();
+  if (!ENTITY_VIEWS.has(current.navigation.view)) return;
   // A list the reader cleared keeps its empty criteria: seeding here would
   // put the saved window, state and cache scope back on an address that was
   // deliberately emptied.
-  if (criteriaCleared(pageState.criteria)) return;
+  if (criteriaCleared(current.query.criteria)) return;
   const settings = pluginSettingsSnapshot();
   if (!settings) return;
   const next = seedEntityCriteriaValues(
-    pageState.criteria,
+    current.query.criteria,
     sceneFilterValues(settings)
   );
   if (
-    next.length === pageState.criteria.length &&
-    next.every((value, index) => value === pageState.criteria[index])
+    next.length === current.query.criteria.length &&
+    next.every((value, index) => value === current.query.criteria[index])
   ) {
     return;
   }
-  pageState.criteria = next;
+  setPageQuery({ criteria: next });
   afterFilterChange(true, false);
 }
 
@@ -653,25 +699,29 @@ export function openEntitySource(
   // new source's profile and list load behind them. The old source's rows are
   // dropped — they are not this source's list.
   const route = ENTITY_ROUTES[kind];
-  pageState[route.id] = boxId;
-  pageState[route.endpoint] = endpoint;
+  const { navigation } = usePageStore.getState();
+  let performerGroup = navigation.performerGroup;
   if (kind === "performer") {
-    const group = pageState.performerGroup as {
+    const group = performerGroup as {
       performer?: Record<string, unknown>;
       items?: unknown[];
     } | null;
     if (group?.performer) {
-      pageState.performerGroup = {
+      performerGroup = {
         ...group,
         performer: { ...group.performer, stashId: boxId },
         items: [],
       };
     }
   }
+  setPageNavigation({
+    [route.id]: boxId,
+    [route.endpoint]: endpoint,
+    ...(kind === "performer" ? { performerGroup } : {}),
+  } as Partial<typeof navigation>);
   // The address is the page's own: the tab, the criteria, the search, the
   // sort and the page ride with it, so switching the source keeps everything
   // the reader had chosen (a hand-built path dropped all of them and the
   // address sync then reset the list).
   pushViewAddress(pathForView(route.view));
-  notifyPage();
 }

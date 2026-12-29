@@ -16,7 +16,7 @@ import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
 import { noBoxText } from "@/lib/failure-text";
 import { pageActions } from "@/features/core/context";
-import { pageState } from "@/features/core/state";
+import { usePageStore } from "@/features/core/state";
 import { type StudioProfile } from "@/native/components/Studios/StudioDetailsPanel";
 import { StudioPage } from "@/native/components/Studios/StudioPage";
 import { StatePanel } from "@/ui/scene-list/state-panel";
@@ -112,10 +112,11 @@ function fromBoxStudio(profile: {
 }
 
 export function StudioFilterView(): unknown {
-  const wantedId = pageState.studioId;
-  const { endpoint, ready: sourceReady } = useEntityEndpoint(
-    pageState.studioEndpoint
+  const wantedId = usePageStore((state) => state.navigation.studioId);
+  const studioEndpoint = usePageStore(
+    (state) => state.navigation.studioEndpoint
   );
+  const { endpoint, ready: sourceReady } = useEntityEndpoint(studioEndpoint);
 
   const [importVersion, setImportVersion] = React.useState(0);
   const { profile, loading, sourceOnly, localId, missing } =
@@ -150,7 +151,8 @@ export function StudioFilterView(): unknown {
 
   const entityState = useEntityState("studio", localId);
   const filters = usePanelFilters();
-  const activeTab = entityTabOf(pageState.studioTab, ENTITY_TABS.studio);
+  const studioTab = usePageStore((state) => state.navigation.studioTab);
+  const activeTab = entityTabOf(studioTab, ENTITY_TABS.studio);
   // The recent tab is the subscription window's read, not a slice of the
   // works list: same entity, same filters, one `since` apart. A local studio
   // may carry several source links (a merge in Stash); its list is their

@@ -1,5 +1,5 @@
 import {
-  pageListBinding,
+  usePageListBinding,
   type SceneQuickFilters,
 } from "@/features/core/list-binding";
 import { pageActions } from "@/features/core/context";
@@ -41,7 +41,7 @@ export function SceneToolbar(props: {
 }): unknown {
   return (
     <ListToolbar
-      binding={pageListBinding({
+      binding={usePageListBinding({
         view: props.view,
         perPage: props.perPage,
         onPerPage: (size) => {

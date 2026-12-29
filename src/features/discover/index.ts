@@ -53,7 +53,12 @@ import {
   openPerformerFilter,
   openPerformer,
 } from "@/features/entities/performer";
-import { notifyPage, pageState } from "@/features/core/state";
+import {
+  resetPageDatasets,
+  setPageBoxes,
+  setPageQuery,
+  usePageStore,
+} from "@/features/core/state";
 
 /** The slice of React this page needs from Stash (the page reads it itself). */
 interface ReactLike {
@@ -79,7 +84,6 @@ export function installDiscoverPage(): void {
   // The actions a view may take; the functions themselves live in the shell,
   // the data module and the views.
   setPageActions({
-    render: notifyPage,
     switchView,
     viewHref,
     ensureData,
@@ -119,26 +123,17 @@ export function installDiscoverPage(): void {
   // The settings page needs four things from this page and may not import it
   // (the architecture rules name that edge as a cycle); it calls these.
   setDiscoverBridge({
-    boxes: () => (pageState.boxes as unknown[]) ?? [],
-    setBoxes: (boxes) => {
-      pageState.boxes = boxes;
-      notifyPage();
-    },
+    boxes: () => usePageStore.getState().sources.boxes,
+    setBoxes: (boxes) => setPageBoxes(boxes),
     reload: () => {
-      pageState.d = {};
-      pageState.err = {};
-      pageState.page = 1;
-      ensureData(viewDataKeys(pageState.view));
-      notifyPage();
+      resetPageDatasets();
+      setPageQuery({ page: 1 });
+      ensureData(viewDataKeys(usePageStore.getState().navigation.view));
     },
     toast: (text, options) => toast(text as string, options),
   });
 
-  // The data orchestration repaints through the same change signal.
-  setDataHandlers({
-    repaint: notifyPage,
-    setPage: (page) => setPage(page),
-  });
+  setDataHandlers({ setPage });
 
   // The dataset entry points live in features/scenes/data.ts and
   // features/performers/data.ts; everything they need from this bundle

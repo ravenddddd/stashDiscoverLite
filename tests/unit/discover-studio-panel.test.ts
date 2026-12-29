@@ -12,10 +12,14 @@ import {
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/features/core/context";
 import { installReactDom } from "./helpers/react-dom";
-import { pageState } from "@/features/core/state";
-import { StudioFilterView } from "@/features/entities/studio";
 
-const render = vi.fn();
+import { StudioFilterView } from "@/features/entities/studio";
+import {
+  seedPageDatasets,
+  seedPageErrors,
+  setPageNavigation,
+} from "./helpers/page-store";
+
 const switchView = vi.fn();
 const callGQL = vi.fn();
 const catalogScenes = vi.fn();
@@ -110,13 +114,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   settingsState.value = {};
   document.body.innerHTML = "";
-  pageState.d = { subscribed: latest };
-  pageState.err = {};
-  pageState.studioId = "s1";
-  pageState.studioEndpoint = "https://javstash.org/graphql";
-  pageState.studioTab = null;
+  seedPageDatasets({ subscribed: latest });
+  seedPageErrors({});
+  setPageNavigation({ studioId: "s1" });
+  setPageNavigation({ studioEndpoint: "https://javstash.org/graphql" });
+  setPageNavigation({ studioTab: null });
   setPageActions({
-    render,
     switchView,
     ensureData: vi.fn(),
     openPerformerFilter: vi.fn(),
@@ -192,7 +195,7 @@ describe("StudioFilterView", () => {
 
     const next = deferred<ReturnType<typeof studioProfile>>();
     boxStudioProfile.mockReturnValueOnce(next.promise);
-    pageState.studioId = "s2";
+    setPageNavigation({ studioId: "s2" });
     rerender(React.createElement(StudioFilterView));
     await flush();
 
@@ -226,7 +229,7 @@ describe("StudioFilterView", () => {
   });
 
   it("resolves the source when the address names none", async () => {
-    pageState.studioEndpoint = null;
+    setPageNavigation({ studioEndpoint: null });
     boxStudioProfile.mockResolvedValue(studioProfile("s1"));
     renderTree(React.createElement(StudioFilterView));
     await flush();

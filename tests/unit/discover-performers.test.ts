@@ -10,8 +10,13 @@ import { installReactDom } from "./helpers/react-dom";
 import { usePluginSettingsStore } from "@/config/plugin-settings";
 import { setPageActions } from "@/features/core/context";
 import type { PerformerSource } from "@/config/performer-list";
-import { pageState } from "@/features/core/state";
+
 import { PerformersView } from "@/features/performers/view";
+import {
+  seedPageDatasets,
+  seedPageErrors,
+  setPageQuery,
+} from "./helpers/page-store";
 
 vi.mock("@/config/plugin-settings", async (importOriginal) => {
   const actual =
@@ -25,7 +30,6 @@ vi.mock("@/config/plugin-settings", async (importOriginal) => {
   };
 });
 
-const render = vi.fn();
 const openPerformerFilter = vi.fn();
 const openPerfModal = vi.fn();
 const setPerformerMode = vi.fn();
@@ -72,16 +76,15 @@ beforeEach(() => {
   vi.clearAllMocks();
   usePluginSettingsStore.setState({ settings: null });
   window.history.replaceState({}, "", "/");
-  pageState.d = {};
-  pageState.err = {};
-  pageState.search = "";
-  pageState.performerSource = "co";
-  pageState.performerSort = "";
-  pageState.performerSortDir = "asc";
-  pageState.page = 1;
-  pageState.criteria = [];
+  seedPageDatasets({});
+  seedPageErrors({});
+  setPageQuery({ search: "" });
+  setPageQuery({ performerSource: "co" });
+  setPageQuery({ performerSort: "" });
+  setPageQuery({ performerSortDir: "asc" });
+  setPageQuery({ page: 1 });
+  setPageQuery({ criteria: [] });
   setPageActions({
-    render,
     switchView: vi.fn(),
     ensureData: vi.fn(),
     setPerformerMode,
@@ -106,9 +109,9 @@ afterEach(() => {
 
 describe("renderPerformers", () => {
   it("offers the three sources and remembers the choice", () => {
-    pageState.d = {
+    seedPageDatasets({
       subscribed: latest,
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     const tabs = [...content.querySelectorAll(".sdl-dp-modes .sdl-dp-tab")];
     expect(tabs.map((tab) => tab.textContent)).toEqual([
@@ -125,7 +128,7 @@ describe("renderPerformers", () => {
     usePluginSettingsStore.setState({
       settings: { performerFilter: { gender: ["Female"] } },
     });
-    pageState.performerSource = "cached";
+    setPageQuery({ performerSource: "cached" });
     renderTree(React.createElement(PerformersView));
     expect(setPerformerFilter).toHaveBeenCalled();
   });
@@ -137,7 +140,7 @@ describe("renderPerformers", () => {
     usePluginSettingsStore.setState({
       settings: { performerFilter: { gender: ["Female"] } },
     });
-    pageState.performerSource = "cached";
+    setPageQuery({ performerSource: "cached" });
     window.history.replaceState(
       {},
       "",
@@ -155,8 +158,8 @@ describe("renderPerformers", () => {
   });
 
   it("draws the rows the store answered for the local list", () => {
-    pageState.performerSource = "local";
-    pageState.d = {
+    setPageQuery({ performerSource: "local" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [localRow({ sceneCount: 1 })],
@@ -164,7 +167,7 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     const card = content.querySelector(".performer-card");
     expect(card).not.toBeNull();
@@ -173,8 +176,8 @@ describe("renderPerformers", () => {
   });
 
   it("gives the card a real destination for a middle click", () => {
-    pageState.performerSource = "local";
-    pageState.d = {
+    setPageQuery({ performerSource: "local" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [localRow()],
@@ -182,7 +185,7 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     const link = content.querySelector(
       ".performer-card a"
@@ -194,8 +197,8 @@ describe("renderPerformers", () => {
   });
 
   it("counts the new works and opens the page that lists them", () => {
-    pageState.performerSource = "local";
-    pageState.d = {
+    setPageQuery({ performerSource: "local" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         // The library total is not what this card is about: the number is
@@ -205,7 +208,7 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     const link = content.querySelector("a.scene-count") as HTMLElement;
     expect(link?.textContent).toBe("3");
@@ -216,8 +219,8 @@ describe("renderPerformers", () => {
   });
 
   it("draws the window the store searched, not a local name filter", () => {
-    pageState.performerSource = "local";
-    pageState.d = {
+    setPageQuery({ performerSource: "local" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [localRow()],
@@ -225,10 +228,10 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     // The store narrows `q`; the view draws what came back even when the box
     // holds a term (a local filter would drop it a second time).
-    pageState.search = "zzz";
+    setPageQuery({ search: "zzz" });
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.querySelector(".performer-card")).not.toBeNull();
   });
@@ -237,8 +240,8 @@ describe("renderPerformers", () => {
     ["co", { id: "co1", name: "C1", coWith: [] }, "costars"],
     ["hot", { id: "h1", name: "H1", rank: 3 }, "hot"],
   ])("opens the page from a %s card on its tab", (mode, row, tab) => {
-    pageState.performerSource = mode as PerformerSource;
-    pageState.d = {
+    setPageQuery({ performerSource: mode as PerformerSource });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [localRow(row)],
@@ -246,7 +249,7 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     const card = content.querySelector(".performer-card") as HTMLElement;
     (card.querySelector("a") as HTMLElement).click();
@@ -257,8 +260,8 @@ describe("renderPerformers", () => {
   });
 
   it("draws no message for a source with no trending list", () => {
-    pageState.performerSource = "hot";
-    pageState.d = {
+    setPageQuery({ performerSource: "hot" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [],
@@ -266,7 +269,7 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     // An empty list is drawn as an empty grid, the way Stash draws its own.
     expect(
@@ -276,8 +279,8 @@ describe("renderPerformers", () => {
   });
 
   it("shows the country of a co-star", () => {
-    pageState.performerSource = "co";
-    pageState.d = {
+    setPageQuery({ performerSource: "co" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [
@@ -287,7 +290,7 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     const country = content.querySelector(
       ".performer-card .sdl-performer-country"
@@ -297,8 +300,8 @@ describe("renderPerformers", () => {
   });
 
   it("shows the country of a trending performer", () => {
-    pageState.performerSource = "hot";
-    pageState.d = {
+    setPageQuery({ performerSource: "hot" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [
@@ -314,7 +317,7 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     const country = content.querySelector(
       ".performer-card .sdl-performer-country"
@@ -324,8 +327,8 @@ describe("renderPerformers", () => {
   });
 
   it("prefers the library's portrait the read attached", () => {
-    pageState.performerSource = "local";
-    pageState.d = {
+    setPageQuery({ performerSource: "local" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [
@@ -335,7 +338,7 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     const img = content.querySelector(
       ".performer-card img"
@@ -344,8 +347,8 @@ describe("renderPerformers", () => {
   });
 
   it("uses the cached photo for a trending performer", () => {
-    pageState.performerSource = "hot";
-    pageState.d = {
+    setPageQuery({ performerSource: "hot" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [
@@ -362,7 +365,7 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     const img = content.querySelector(
       ".performer-card img"
@@ -373,8 +376,8 @@ describe("renderPerformers", () => {
   });
 
   it("shows the loading panel while the list is missing", () => {
-    pageState.performerSource = "hot";
-    pageState.d = {};
+    setPageQuery({ performerSource: "hot" });
+    seedPageDatasets({});
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.querySelector(".LoadingIndicator")).not.toBeNull();
   });
@@ -382,16 +385,16 @@ describe("renderPerformers", () => {
   it("keeps the sidebar shell mounted while a filter read runs", () => {
     // A filter change clears the dataset; the sidebar and the list shell stay
     // in the tree so the page does not re-lay-out for one frame.
-    pageState.performerSource = "local";
-    pageState.d = {};
+    setPageQuery({ performerSource: "local" });
+    seedPageDatasets({});
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.querySelector(".sidebar.sdl-filter-sidebar")).not.toBeNull();
     expect(content.querySelector(".sdl-filter-pane-content")).not.toBeNull();
   });
 
   it("offers the filter stack's button and chips", () => {
-    pageState.performerSource = "local";
-    pageState.d = {
+    setPageQuery({ performerSource: "local" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [localRow()],
@@ -399,10 +402,12 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
-    pageState.criteria = [
-      JSON.stringify({ type: "name", modifier: "INCLUDES", value: "a" }),
-    ];
+    });
+    setPageQuery({
+      criteria: [
+        JSON.stringify({ type: "name", modifier: "INCLUDES", value: "a" }),
+      ],
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.querySelector(".filter-button")).not.toBeNull();
     expect(content.querySelector(".filter-tags")).not.toBeNull();
@@ -411,8 +416,8 @@ describe("renderPerformers", () => {
   it("draws the gendered window the store answered", () => {
     // The gender bucket narrows the list in the store; the view draws the
     // window it came back with instead of filtering it again.
-    pageState.performerSource = "local";
-    pageState.d = {
+    setPageQuery({ performerSource: "local" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [localRow({ gender: "FEMALE" })],
@@ -420,14 +425,14 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.querySelector(".performer-card")).not.toBeNull();
   });
 
   it("keeps a library co-star out of the cloud", () => {
-    pageState.performerSource = "co";
-    pageState.d = {
+    setPageQuery({ performerSource: "co" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [
@@ -437,7 +442,7 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.textContent).toContain("C1");
     // The library co-star does not wear the cloud; the other card may.
@@ -448,8 +453,8 @@ describe("renderPerformers", () => {
   });
 
   it("draws the cached performers the store answered", () => {
-    pageState.performerSource = "cached";
-    pageState.d = {
+    setPageQuery({ performerSource: "cached" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [
@@ -464,7 +469,7 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.textContent).toContain("C1");
     const count = content.querySelector("a.scene-count") as HTMLElement;
@@ -475,8 +480,8 @@ describe("renderPerformers", () => {
   });
 
   it("keeps a library cached performer out of the cloud", () => {
-    pageState.performerSource = "cached";
-    pageState.d = {
+    setPageQuery({ performerSource: "cached" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [localRow({ id: "p1", name: "P1", inLibrary: true })],
@@ -484,7 +489,7 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.textContent).toContain("P1");
     const card = [...content.querySelectorAll(".performer-card")].find((node) =>
@@ -497,8 +502,8 @@ describe("renderPerformers", () => {
     // The bucket is applied by the store before sorting and paging; a rank
     // that survives the narrowing stays with its row (so a filtered list may
     // show a gap).
-    pageState.performerSource = "hot";
-    pageState.d = {
+    setPageQuery({ performerSource: "hot" });
+    seedPageDatasets({
       performers: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [
@@ -521,7 +526,7 @@ describe("renderPerformers", () => {
         offset: 0,
         limit: 40,
       },
-    };
+    });
     const content = renderTree(React.createElement(PerformersView)).container;
     expect(content.textContent).toContain("F1");
     expect(content.textContent).toContain("F2");

@@ -18,10 +18,8 @@ import {
   type EntityWorksQuery,
 } from "@/data/entity-works-query";
 import { filterFromPage } from "@/features/filter/host";
-import {
-  criteriaSeeded,
-  readSceneCriteria,
-} from "@/features/filter/scene-criteria";
+import { readSceneCriteria } from "@/features/filter/scene-criteria";
+import { usePageCriteriaSeeded } from "@/features/core/list-binding";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import { seedEntityCriteriaModel } from "./criteria";
 import {
@@ -50,7 +48,7 @@ import { React } from "@/ui/react";
 import { pageActions } from "@/features/core/context";
 import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import { resolveBase } from "@/features/core/data/base";
-import { pageSize, pageState } from "@/features/core/state";
+import { usePageSize, usePageStore } from "@/features/core/state";
 import { EntitySourceSwitch } from "./source-switch";
 import { FilterScenes } from "./scenes";
 
@@ -161,12 +159,10 @@ export function usePanelFilters(): PanelFilters {
   // The criteria answer once the page has seeded them. An absent window is
   // both ends once criteria exist; before that the browser's pick and the
   // setting answer, the way the scenes lists open.
-  const model = filterFromPage(
-    { criteria: pageState.criteria },
-    FilmListFilterOptions
-  );
+  const criteria = usePageStore((state) => state.query.criteria);
+  const seeded = usePageCriteriaSeeded();
+  const model = filterFromPage({ criteria }, FilmListFilterOptions);
   const defaults = sceneFilterValues(settings);
-  const seeded = criteriaSeeded(pageState.criteria, window.location.search);
   const read = readSceneCriteria(model, defaults, seeded);
   // The entity page's toolbar owns the window and the state; the cache scope
   // is not its control (these lists are local reads).
@@ -295,19 +291,19 @@ function useEntityWorks(input: {
   const enabled = input.enabled !== false;
   const since = input.since ?? undefined;
   const revision = useCatalogRevision();
-  const perPage = pageSize();
-  const sort = pageState.sortKey;
-  const direction = pageState.sortDir;
-  const seed = pageState.sortSeed || undefined;
-  const query = pageState.search;
+  const perPage = usePageSize();
+  const sort = usePageStore((state) => state.query.sortKey);
+  const direction = usePageStore((state) => state.query.sortDir);
+  const seed = usePageStore((state) => state.query.sortSeed) || undefined;
+  const query = usePageStore((state) => state.query.search);
+  const criteria = usePageStore((state) => state.query.criteria);
+  const requestedPage = usePageStore((state) => state.query.page);
+  const seeded = usePageCriteriaSeeded();
   // The window and the state are criteria, like the dialog's own. An address
   // the seed has not reached yet answers with the toolbar values; once
   // criteria exist, an absent window is both ends.
-  let model = filterFromPage(
-    { criteria: pageState.criteria },
-    FilmListFilterOptions
-  );
-  if (!criteriaSeeded(pageState.criteria, window.location.search)) {
+  let model = filterFromPage({ criteria }, FilmListFilterOptions);
+  if (!seeded) {
     model = seedEntityCriteriaModel(model, {
       released: includeUpcoming ? [] : ["released"],
       scene_state: sceneState ? [sceneState] : [],
@@ -380,7 +376,7 @@ function useEntityWorks(input: {
       // Only the tab on screen owns the shared page number and the address;
       // an inactive tab reads page 1 for when the reader opens it and never
       // writes the page back.
-      requestedPage: () => (isActive() ? Math.max(1, pageState.page) : 1),
+      requestedPage: () => (isActive() ? Math.max(1, requestedPage) : 1),
       setPage: (next) => {
         if (!isActive()) return;
         pageActions().setPage?.(next);

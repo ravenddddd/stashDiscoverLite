@@ -23,7 +23,16 @@ vi.mock("@/features/performers/data", () => ({
 }));
 
 import { loadDataset, turnDataset } from "@/features/discover/page-data";
-import { pageState, setPageSize } from "@/features/core/state";
+import { setPageSize } from "@/features/core/state";
+import {
+  pageSnapshot,
+  seedPageDatasets,
+  seedPageErrors,
+  seedPageLoading,
+  seedPageRefreshing,
+  setPageNavigation,
+  setPageQuery,
+} from "./helpers/page-store";
 
 /** One dataset answer, with the window the pager draws. */
 function pageOf(
@@ -59,12 +68,12 @@ function deferred<T = unknown>(): {
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
-  pageState.d = {};
-  pageState.err = {};
-  pageState.loading = {};
-  pageState.refreshing = {};
-  pageState.page = 1;
-  pageState.view = "newest";
+  seedPageDatasets({});
+  seedPageErrors({});
+  seedPageLoading({});
+  seedPageRefreshing({});
+  setPageQuery({ page: 1 });
+  setPageNavigation({ view: "newest" });
   getLatestData.mockResolvedValue(pageOf([]));
   getTrendingData.mockResolvedValue(pageOf([]));
   getDiscoverData.mockResolvedValue(pageOf([]));
@@ -73,8 +82,8 @@ beforeEach(() => {
 describe("the window a paged dataset is read with", () => {
   it("asks for the page the list is on, at its page size", async () => {
     setPageSize(40);
-    pageState.view = "newest";
-    pageState.page = 3;
+    setPageNavigation({ view: "newest" });
+    setPageQuery({ page: 3 });
 
     await loadDataset("newest", true);
 
@@ -84,11 +93,11 @@ describe("the window a paged dataset is read with", () => {
   });
 
   it("reads an overview module in its view's own order", async () => {
-    pageState.view = "overview";
+    setPageNavigation({ view: "overview" });
     // A list's toolbar left another order behind; the overview has no sort
     // control of its own, so each module opens in its view's order.
-    pageState.sortKey = "title";
-    pageState.sortDir = "asc";
+    setPageQuery({ sortKey: "title" });
+    setPageQuery({ sortDir: "asc" });
 
     await loadDataset("trending", true);
     expect(getTrendingData).toHaveBeenCalledWith(
@@ -102,14 +111,14 @@ describe("the window a paged dataset is read with", () => {
   });
 
   it("keys an overview module by the order it actually reads", async () => {
-    pageState.view = "overview";
+    setPageNavigation({ view: "overview" });
     await loadDataset("trending", true);
     const reads = getTrendingData.mock.calls.length;
 
     // A list's sort does not describe an overview read, so it is not a new
     // question: nothing is read again.
-    pageState.sortKey = "title";
-    pageState.sortDir = "asc";
+    setPageQuery({ sortKey: "title" });
+    setPageQuery({ sortDir: "asc" });
     await loadDataset("trending");
 
     expect(getTrendingData.mock.calls.length).toBe(reads);
@@ -135,8 +144,8 @@ describe("the window a paged dataset is read with", () => {
 
   it("pages the subscription feed from the store too", async () => {
     setPageSize(40);
-    pageState.view = "subscribed";
-    pageState.page = 2;
+    setPageNavigation({ view: "subscribed" });
+    setPageQuery({ page: 2 });
 
     await loadDataset("subscribed", true);
 
@@ -174,8 +183,8 @@ describe("the reads a page turn runs", () => {
       ([options]) => (options as { offset?: number }).offset
     );
     expect(offsets).toEqual([0, 40, 80]);
-    expect(pageState.page).toBe(3);
-    expect((pageState.d.newest as { items: unknown[] }).items).toEqual([
+    expect(pageSnapshot().page).toBe(3);
+    expect((pageSnapshot().d.newest as { items: unknown[] }).items).toEqual([
       "page-3",
     ]);
   });
@@ -193,7 +202,7 @@ describe("the reads a page turn runs", () => {
 describe("the page past the store's end", () => {
   it("falls back to the page that had rows", async () => {
     setPageSize(40);
-    pageState.view = "newest";
+    setPageNavigation({ view: "newest" });
     const window = { matched: 40, reach: 40, whole: true, ended: true };
     getLatestData.mockImplementation((options: { offset?: number }) =>
       Promise.resolve(
@@ -202,23 +211,23 @@ describe("the page past the store's end", () => {
           : pageOf(["page-1"], { window })
       )
     );
-    pageState.d = { newest: { items: ["page-1"] } };
+    seedPageDatasets({ newest: { items: ["page-1"] } });
 
-    pageState.page = 2;
+    setPageQuery({ page: 2 });
     await loadDataset("newest", true);
 
     // The read of page 2 proved the end; page 1 is read again.
     expect(getLatestData).toHaveBeenCalledTimes(2);
-    expect(pageState.page).toBe(1);
-    expect((pageState.d.newest as { items: unknown[] }).items).toEqual([
+    expect(pageSnapshot().page).toBe(1);
+    expect((pageSnapshot().d.newest as { items: unknown[] }).items).toEqual([
       "page-1",
     ]);
   });
 
   it("re-reads the clamped page of a feed that reports no end", async () => {
     setPageSize(40);
-    pageState.view = "subscribed";
-    pageState.d = { subscribed: { items: ["page-1"] } };
+    setPageNavigation({ view: "subscribed" });
+    seedPageDatasets({ subscribed: { items: ["page-1"] } });
     getDiscoverData.mockImplementation((options: { offset?: number }) =>
       Promise.resolve(
         (options.offset ?? 0) >= 40
@@ -227,21 +236,21 @@ describe("the page past the store's end", () => {
       )
     );
 
-    pageState.page = 2;
+    setPageQuery({ page: 2 });
     await loadDataset("subscribed", true);
 
     // The read of page 2 proved only 40 rows; page 1 is read again.
     expect(getDiscoverData).toHaveBeenCalledTimes(2);
-    expect(pageState.page).toBe(1);
-    expect((pageState.d.subscribed as { items: unknown[] }).items).toEqual([
-      "page-1",
-    ]);
+    expect(pageSnapshot().page).toBe(1);
+    expect((pageSnapshot().d.subscribed as { items: unknown[] }).items).toEqual(
+      ["page-1"]
+    );
   });
 
   it("jumps straight to the last page for an unbounded ?p=", async () => {
     setPageSize(40);
-    pageState.view = "newest";
-    pageState.d = { newest: { items: ["page-1"] } };
+    setPageNavigation({ view: "newest" });
+    seedPageDatasets({ newest: { items: ["page-1"] } });
     getLatestData.mockImplementation((options: { offset?: number }) => {
       const offset = options.offset ?? 0;
       return Promise.resolve(
@@ -263,18 +272,18 @@ describe("the page past the store's end", () => {
       );
     });
 
-    pageState.page = 100000;
+    setPageQuery({ page: 100000 });
     await loadDataset("newest", true);
 
     // One read proved the end; the next read is page 5, not page 99999.
-    expect(pageState.page).toBe(5);
+    expect(pageSnapshot().page).toBe(5);
     expect(getLatestData).toHaveBeenCalledTimes(2);
   });
 
   it("leaves a page open when the read has not proved the end", async () => {
     setPageSize(40);
-    pageState.view = "newest";
-    pageState.d = { newest: { items: ["page-1"] } };
+    setPageNavigation({ view: "newest" });
+    seedPageDatasets({ newest: { items: ["page-1"] } });
     getLatestData.mockResolvedValue(
       pageOf([], {
         count: 80,
@@ -282,18 +291,18 @@ describe("the page past the store's end", () => {
       })
     );
 
-    pageState.page = 2;
+    setPageQuery({ page: 2 });
     await loadDataset("newest", true);
 
     // An empty page the filters emptied is not the list's end.
-    expect(pageState.page).toBe(2);
+    expect(pageSnapshot().page).toBe(2);
   });
 });
 
 describe("an expired list", () => {
   it("restarts at page 1 when the read answered the head", async () => {
     setPageSize(40);
-    pageState.d = { newest: { items: ["old"] } };
+    seedPageDatasets({ newest: { items: ["old"] } });
     const window = { matched: 400, reach: 400, whole: true, ended: false };
     getLatestData.mockImplementation((options: { offset?: number }) =>
       (options.offset ?? 0) === 0
@@ -301,13 +310,13 @@ describe("an expired list", () => {
         : Promise.resolve(pageOf(["head"], { window, refreshed: true }))
     );
 
-    pageState.page = 10;
+    setPageQuery({ page: 10 });
     await loadDataset("newest", true);
 
     // The server answered the head whatever page was asked for; the list
     // restarts there instead of labelling the head with page 10.
-    expect(pageState.page).toBe(1);
-    expect((pageState.d.newest as { items: unknown[] }).items).toEqual([
+    expect(pageSnapshot().page).toBe(1);
+    expect((pageSnapshot().d.newest as { items: unknown[] }).items).toEqual([
       "head",
     ]);
   });

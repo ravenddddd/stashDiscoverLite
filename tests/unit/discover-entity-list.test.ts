@@ -3,7 +3,7 @@
  * The entity pages' list and the shell's page number.
  *
  * The list used to keep its own page in component state and write `?page=`
- * itself. The number is the shell's now (`pageState.page`, the same `?p=` the
+ * itself. The number is the shell's now (the query slice's `page`, the same `?p=` the
  * injected tab and the scene-feed views use), so a rewrite of the address from
  * anywhere else in the page cannot drop it.
  */
@@ -18,11 +18,11 @@ import {
 } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/features/core/context";
-import { pageState } from "@/features/core/state";
+
 import { FilterScenes } from "@/features/entities/scenes";
 import { installReactDom } from "./helpers/react-dom";
+import { setPageQuery } from "./helpers/page-store";
 
-const render = vi.fn();
 const setPage = vi.fn();
 
 function scene(id: number) {
@@ -72,10 +72,9 @@ beforeEach(() => {
   localStorage.clear();
   setLocale("");
   vi.clearAllMocks();
-  pageState.page = 1;
-  pageState.search = "";
+  setPageQuery({ page: 1 });
+  setPageQuery({ search: "" });
   setPageActions({
-    render,
     switchView: vi.fn(),
     ensureData: vi.fn(),
     openPerformerFilter: vi.fn(),
@@ -90,7 +89,7 @@ describe("the entity pages' list", () => {
   it("draws the page the read answered", () => {
     // The store answers one page at a time; the list draws exactly those rows
     // and takes the index from the read's count.
-    pageState.page = 2;
+    setPageQuery({ page: 2 });
     const content = renderTree(list(pageOf(items(5, 41), 45))).container;
 
     expect(content.querySelector(".paginationIndex")?.textContent).toContain(
@@ -116,7 +115,7 @@ describe("the entity pages' list", () => {
   it("drops a page past the end from the address", () => {
     // A stale link (or a filter that shrank the list) cannot leave the page
     // number saying something the list has no rows for.
-    pageState.page = 9;
+    setPageQuery({ page: 9 });
     renderTree(list(pageOf(items(45), 45)));
 
     expect(setPage).toHaveBeenCalledWith(2);

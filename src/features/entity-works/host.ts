@@ -31,8 +31,6 @@ export interface EntityWorksSurfaceRead {
   onPage(page: number): void | Promise<void>;
   /** The controller's own page turn (the injected tab's dialog edges). */
   turn?: ListTurn;
-  /** Repaint after a default turn (the standalone entity page). */
-  repaint?(): void;
   /** Retry the failed read. */
   onRetry?(): void;
   /** Write a corrected page number when the read says this page is past the end. */

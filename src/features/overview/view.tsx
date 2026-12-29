@@ -22,7 +22,7 @@ import {
 import { pageActions } from "@/features/core/context";
 import type { PerformerSource } from "@/config/performer-list";
 import { DiscoverSceneCard, type SceneItem } from "@/features/scene-card";
-import { pageState } from "@/features/core/state";
+import { setPageDataset, usePageStore } from "@/features/core/state";
 import { useSceneQuickFilters } from "@/features/core/list-binding";
 import { useSceneStateFilteredItems } from "@/features/filter/decision-visibility";
 import { seedSceneCriteria } from "@/features/filter/scene-criteria";
@@ -108,11 +108,6 @@ function EmptyBody(props: { message?: string }): unknown {
   );
 }
 
-/** One dataset's load error, if any. */
-function errorOf(key: string): unknown {
-  return (pageState.err as Record<string, unknown>)[key];
-}
-
 /** A section's "more": a real address, and the page's own view switch. */
 function moreFor(
   view: string,
@@ -127,7 +122,7 @@ function moreFor(
 
 /** Clears one dataset's error and asks for a refetch. */
 function retryDataset(key: string): void {
-  (pageState.err as Record<string, unknown>)[key] = null;
+  setPageDataset(key, { error: undefined });
   pageActions().ensureData([key]);
 }
 
@@ -145,7 +140,10 @@ function SceneModule(
     emptyKey?: string;
   }
 ): unknown {
-  const data = pageState.d[props.dataKey] as { items?: unknown[] } | undefined;
+  const data = usePageStore((state) => state.datasets[props.dataKey]?.data) as
+    | { items?: unknown[] }
+    | undefined;
+  const error = usePageStore((state) => state.datasets[props.dataKey]?.error);
   const items = useSceneStateFilteredItems(
     data?.items as SceneItem[] | undefined,
     props.sceneModel
@@ -160,10 +158,7 @@ function SceneModule(
       })}
     >
       {!data ? (
-        <MissingData
-          error={errorOf(props.dataKey)}
-          retry={() => retryDataset(props.dataKey)}
-        />
+        <MissingData error={error} retry={() => retryDataset(props.dataKey)} />
       ) : !items.length ? (
         <EmptyBody message={props.emptyKey ? t(props.emptyKey) : undefined} />
       ) : (
@@ -265,7 +260,10 @@ function performerModeMore(mode: Exclude<PerformerSource, "cached">): {
 function RecentPerformers(): unknown {
   // The same `performers.list mode=local` the performers page's first tab
   // draws, at a module's height.
-  const data = pageState.d.localStars as PerformersListData | undefined;
+  const data = usePageStore((state) => state.datasets.localStars?.data) as
+    | PerformersListData
+    | undefined;
+  const error = usePageStore((state) => state.datasets.localStars?.error);
   const cards = React.useMemo<PerformerCardOptions[]>(() => {
     if (!data) return [];
     return data.performers.map((row) => ({
@@ -318,10 +316,7 @@ function RecentPerformers(): unknown {
   let body: unknown;
   if (!data) {
     body = (
-      <MissingData
-        error={errorOf("localStars")}
-        retry={() => retryDataset("localStars")}
-      />
+      <MissingData error={error} retry={() => retryDataset("localStars")} />
     );
   } else if (!cards.length) {
     body = <EmptyBody />;
@@ -344,7 +339,10 @@ const CO_STARS_TAB = "costars" as const;
 
 /** Performers who co-star with the followed ones across the cached scenes. */
 function CoStarPerformers(): unknown {
-  const data = pageState.d.coStars as PerformersListData | undefined;
+  const data = usePageStore((state) => state.datasets.coStars?.data) as
+    | PerformersListData
+    | undefined;
+  const error = usePageStore((state) => state.datasets.coStars?.error);
   const cards = React.useMemo<PerformerCardOptions[]>(() => {
     if (!data) return [];
     return data.performers.map((row) => ({
@@ -384,12 +382,7 @@ function CoStarPerformers(): unknown {
   }, [data]);
   let body: unknown;
   if (!data) {
-    body = (
-      <MissingData
-        error={errorOf("coStars")}
-        retry={() => retryDataset("coStars")}
-      />
-    );
+    body = <MissingData error={error} retry={() => retryDataset("coStars")} />;
   } else {
     body = cards.length ? <PerformerCarousel cards={cards} /> : <EmptyBody />;
   }
@@ -409,7 +402,10 @@ const TRENDING_TAB = "hot" as const;
 
 /** The source's own trending performers, as the store ranked them. */
 function TrendingPerformers(): unknown {
-  const data = pageState.d.hotStars as PerformersListData | undefined;
+  const data = usePageStore((state) => state.datasets.hotStars?.data) as
+    | PerformersListData
+    | undefined;
+  const error = usePageStore((state) => state.datasets.hotStars?.error);
   const cards = React.useMemo<PerformerCardOptions[]>(() => {
     if (!data) return [];
     return data.performers.map((row) => ({
@@ -443,12 +439,7 @@ function TrendingPerformers(): unknown {
   }, [data]);
   let body: unknown;
   if (!data) {
-    body = (
-      <MissingData
-        error={errorOf("hotStars")}
-        retry={() => retryDataset("hotStars")}
-      />
-    );
+    body = <MissingData error={error} retry={() => retryDataset("hotStars")} />;
   } else {
     body = cards.length ? <PerformerCarousel cards={cards} /> : <EmptyBody />;
   }

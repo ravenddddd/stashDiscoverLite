@@ -30,8 +30,6 @@ export interface SceneListWindow {
    * the controller) and read that window.
    */
   turnTo(page: number): void | Promise<void>;
-  /** Repaint inside `flushSync` once the turn's rows are on screen. */
-  repaint?(): void;
   /**
    * The whole turn, when the surface reads through a controller (the injected
    * tab): its `canTurn` is the controller's, not derived here.
@@ -67,7 +65,9 @@ export function useSceneList(window: SceneListWindow): SceneListHandles {
     canTurn: (next) => next >= 1 && next <= window.pages,
     turnTo: async (next) => {
       await window.turnTo(next);
-      flushSyncWork(() => window.repaint?.());
+      // The store update the read made may still be scheduled; commit it so
+      // the dialog finds the new page's cards as soon as the turn resolves.
+      flushSyncWork(() => undefined);
     },
   };
 

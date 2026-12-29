@@ -12,10 +12,14 @@ import {
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/features/core/context";
 import { installReactDom } from "./helpers/react-dom";
-import { pageState } from "@/features/core/state";
-import { TagFilterView } from "@/features/entities/tag";
 
-const render = vi.fn();
+import { TagFilterView } from "@/features/entities/tag";
+import {
+  seedPageDatasets,
+  seedPageErrors,
+  setPageNavigation,
+} from "./helpers/page-store";
+
 const switchView = vi.fn();
 const callGQL = vi.fn();
 const catalogScenes = vi.fn();
@@ -89,13 +93,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   settingsState.value = {};
   document.body.innerHTML = "";
-  pageState.d = { subscribed: latest };
-  pageState.err = {};
-  pageState.tagId = "t1";
-  pageState.tagEndpoint = "https://javstash.org/graphql";
-  pageState.tagTab = null;
+  seedPageDatasets({ subscribed: latest });
+  seedPageErrors({});
+  setPageNavigation({ tagId: "t1" });
+  setPageNavigation({ tagEndpoint: "https://javstash.org/graphql" });
+  setPageNavigation({ tagTab: null });
   setPageActions({
-    render,
     switchView,
     ensureData: vi.fn(),
     openPerformerFilter: vi.fn(),
@@ -166,7 +169,7 @@ describe("TagFilterView", () => {
 
     const next = deferred<ReturnType<typeof tagProfile>>();
     boxTagProfile.mockReturnValueOnce(next.promise);
-    pageState.tagId = "t2";
+    setPageNavigation({ tagId: "t2" });
     rerender(React.createElement(TagFilterView));
     await flush();
 

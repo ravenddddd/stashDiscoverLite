@@ -18,11 +18,12 @@ import { useSourceBoxes } from "@/ui/hooks/use-source-boxes";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 import { pageActions } from "./context";
-import { pageState } from "./state";
+import { usePageStore } from "./state";
 
 export function SceneSourceSwitch(): unknown {
   const { settings, boxes } = useSourceBoxes();
   const picked = useSourcePick((state) => state.endpoint);
+  const pageSource = usePageStore((state) => state.navigation.sourceEndpoint);
 
   if (!boxes) return null;
   // The settings' order, never the page's pick: choosing a source must not
@@ -32,11 +33,7 @@ export function SceneSourceSwitch(): unknown {
   );
   if (enabled.length < 2) return null;
 
-  const current = firstEnabledSource(
-    boxes,
-    settings,
-    pageState.sourceEndpoint || picked
-  );
+  const current = firstEnabledSource(boxes, settings, pageSource || picked);
   if (!current) return null;
 
   const nameOf = (endpoint: string): string =>

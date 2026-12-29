@@ -2,8 +2,8 @@
  * One address, read once.
  *
  * A pure record: the path and the query in, what they name out. Nothing reads
- * `pageState` or the window, so the page's start, the router's effect and the
- * polling fallback all apply the same answer instead of parsing it each.
+ * the page store or the window, so the page's start, the router's effect and
+ * the polling fallback all apply the same answer instead of parsing it each.
  */
 import {
   DEFAULT_PERFORMER_SOURCE,

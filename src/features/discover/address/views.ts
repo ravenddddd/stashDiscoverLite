@@ -2,7 +2,7 @@
  * What an address names: the view, the entity pages, the scenes modes, and
  * which of them carry a page, a sort or a source.
  *
- * Reading only — nothing here touches `pageState` or the browser location.
+ * Reading only — nothing here touches the page store or the browser location.
  * `read.ts` turns these into one address record and `build.ts` writes a record
  * back out, so the two directions share these tables instead of each spelling
  * the routes out again.
@@ -77,7 +77,7 @@ function decode(part: string | undefined): string {
 
 export type EntityKind = "performer" | "studio" | "tag";
 
-/** One entity page's place in the address and in `pageState`. */
+/** One entity page's place in the address and in the page store. */
 export interface EntityRoute {
   /** The path segment that names the page. */
   segment: string;

@@ -17,13 +17,14 @@ import {
 import { criteriaSeeded } from "@/features/filter/scene-criteria";
 import type { ListBinding } from "@/ui/scene-list/list-binding";
 import { pageActions } from "./context";
-import { pageState } from "./state";
+import { usePageStore } from "./state";
 
 export type { SceneQuickFilters } from "@/features/filter/quick";
 
 /** Whether the address names criteria of its own for the current page. */
-export function pageCriteriaSeeded(): boolean {
-  return criteriaSeeded(pageState.criteria, window.location.search);
+export function usePageCriteriaSeeded(): boolean {
+  const criteria = usePageStore((state) => state.query.criteria);
+  return criteriaSeeded(criteria, window.location.search);
 }
 
 /** The page-layer filter actions shared by the toolbar and the entity lists. */
@@ -39,11 +40,14 @@ export function pageFilterActions(): SceneListBindingInput["actions"] {
 export function useSceneQuickFilters(
   settings: Record<string, unknown> | null | undefined
 ): SceneQuickFilters {
+  const criteria = usePageStore((state) => state.query.criteria);
+  const search = usePageStore((state) => state.query.search);
+  const seeded = usePageCriteriaSeeded();
   return useSceneQuickFiltersFor({
-    criteria: pageState.criteria,
-    search: pageState.search,
+    criteria,
+    search,
     settings,
-    seeded: pageCriteriaSeeded(),
+    seeded,
   });
 }
 
@@ -55,16 +59,15 @@ export function useSceneQuickFilters(
  * same way the filter dialog does; the caller keeps the page size's own rule
  * (a feed restarts its dataset, an entity page turns to page 1).
  */
-export function pageListBinding(
+export function usePageListBinding(
   input: Omit<SceneListBindingInput, "state" | "actions">
 ): ListBinding {
+  const search = usePageStore((state) => state.query.search);
+  const sortBy = usePageStore((state) => state.query.sortKey);
+  const sortDir = usePageStore((state) => state.query.sortDir);
   return sceneListBinding({
     ...input,
-    state: {
-      search: pageState.search,
-      sortBy: pageState.sortKey,
-      sortDir: pageState.sortDir,
-    },
+    state: { search, sortBy, sortDir },
     actions: pageFilterActions(),
   });
 }

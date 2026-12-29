@@ -11,16 +11,15 @@ import * as React from "react";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
-import { pageState } from "@/features/core/state";
+
 import { setPageActions } from "@/features/core/context";
 import { DiscoverSceneCard } from "@/features/scene-card";
+import { seedPageDatasets, setPageNavigation } from "./helpers/page-store";
 
 const openSceneDialog = vi.hoisted(() => vi.fn());
 vi.mock("@/features/dialog/controller", () => ({
   openSceneDialog: (...args: unknown[]) => openSceneDialog(...args),
 }));
-
-const repaint = vi.fn();
 
 function item(
   id: string,
@@ -57,10 +56,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   setLocale("");
-  pageState.view = "overview";
-  pageState.d = {};
+  setPageNavigation({ view: "overview" });
+  seedPageDatasets({});
   setPageActions({
-    render: repaint,
     switchView: vi.fn(),
     ensureData: vi.fn(),
     openPerformerFilter: vi.fn(),

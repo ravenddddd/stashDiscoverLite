@@ -12,11 +12,18 @@ import { defaultSortFor, sortAllowed, sortOptions } from "@/config/sort";
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/features/core/context";
 import { viewDataKeys } from "@/features/discover/page-data";
-import { pageState, setPageSize } from "@/features/core/state";
+import { setPageSize } from "@/features/core/state";
 import { sortItems } from "@/lib/sort-items";
 import { SceneFeedView } from "@/features/scenes/view";
 import { FilteredToolbar } from "@/ui/scene-list/filtered-toolbar";
 import { installReactDom } from "./helpers/react-dom";
+import {
+  pageSnapshot,
+  seedPageDatasets,
+  seedPageErrors,
+  seedPageLoading,
+  setPageQuery,
+} from "./helpers/page-store";
 
 const submitSearch = vi.fn();
 const setSearchBy = vi.fn();
@@ -52,19 +59,18 @@ beforeEach(() => {
   localStorage.clear();
   setLocale("");
   vi.clearAllMocks();
-  pageState.d = {};
-  pageState.err = {};
-  pageState.loading = {};
-  pageState.search = "";
-  pageState.searchBy = "code";
-  pageState.searchRun = 0;
-  pageState.page = 1;
-  pageState.sortKey = "date";
-  pageState.sortDir = "desc";
-  pageState.sortSeed = 0;
-  pageState.criteria = [];
+  seedPageDatasets({});
+  seedPageErrors({});
+  seedPageLoading({});
+  setPageQuery({ search: "" });
+  setPageQuery({ searchBy: "code" });
+  setPageQuery({ searchRun: 0 });
+  setPageQuery({ page: 1 });
+  setPageQuery({ sortKey: "date" });
+  setPageQuery({ sortDir: "desc" });
+  setPageQuery({ sortSeed: 0 });
+  setPageQuery({ criteria: [] });
   setPageActions({
-    render: vi.fn(),
     switchView: vi.fn(),
     ensureData: vi.fn(),
     loadDataset,
@@ -146,7 +152,7 @@ describe("the search view", () => {
   });
 
   it("draws the loading panel for a term with no answer yet", () => {
-    pageState.search = "SSIS-123";
+    setPageQuery({ search: "SSIS-123" });
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "search" })
     ).container;
@@ -156,7 +162,7 @@ describe("the search view", () => {
   });
 
   it("reads the term an address names, freshly", () => {
-    pageState.search = "SSIS-123";
+    setPageQuery({ search: "SSIS-123" });
     renderTree(React.createElement(SceneFeedView, { view: "search" }));
     expect(loadDataset).toHaveBeenCalledTimes(1);
     // A cached answer belongs to the previous term or source; the ask reads.
@@ -165,9 +171,9 @@ describe("the search view", () => {
 
   it("moves a page past the end through the address", () => {
     setPageSize(10);
-    pageState.search = "x";
-    pageState.page = 3;
-    pageState.d = {
+    setPageQuery({ search: "x" });
+    setPageQuery({ page: 3 });
+    seedPageDatasets({
       search: {
         items: [item(1), item(2)],
         count: 2,
@@ -175,7 +181,7 @@ describe("the search view", () => {
         sourceTotal: 2,
         source: { endpoint: "https://javstash.org/graphql" },
       },
-    };
+    });
 
     renderTree(React.createElement(SceneFeedView, { view: "search" }));
 
@@ -183,9 +189,9 @@ describe("the search view", () => {
   });
 
   it("re-reads a page the rows were not read for", () => {
-    pageState.search = "SSIS-123";
-    pageState.page = 1;
-    pageState.d = {
+    setPageQuery({ search: "SSIS-123" });
+    setPageQuery({ page: 1 });
+    seedPageDatasets({
       search: {
         items: [item(1)],
         count: 41,
@@ -195,7 +201,7 @@ describe("the search view", () => {
         limit: 40,
         source: { endpoint: "https://javstash.org/graphql", host: "javstash" },
       },
-    };
+    });
 
     renderTree(React.createElement(SceneFeedView, { view: "search" }));
 
@@ -205,8 +211,8 @@ describe("the search view", () => {
   });
 
   it("re-reads when a term is submitted over a cached answer", () => {
-    pageState.search = "SSIS-123";
-    pageState.d = {
+    setPageQuery({ search: "SSIS-123" });
+    seedPageDatasets({
       search: {
         items: [],
         count: 0,
@@ -214,12 +220,12 @@ describe("the search view", () => {
         sourceTotal: 0,
         source: { endpoint: "https://javstash.org/graphql" },
       },
-    };
+    });
     const tree = renderTree(
       React.createElement(SceneFeedView, { view: "search" })
     );
     loadDataset.mockClear();
-    pageState.searchRun += 1;
+    setPageQuery({ searchRun: pageSnapshot().searchRun + 1 });
     tree.rerender(React.createElement(SceneFeedView, { view: "search" }));
     expect(loadDataset).toHaveBeenCalledWith("search", true);
   });
@@ -238,7 +244,7 @@ describe("the search view", () => {
   });
 
   it("keeps the submitted term in the model a filter applies", () => {
-    pageState.search = "SSIS-123";
+    setPageQuery({ search: "SSIS-123" });
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "search" })
     ).container;
@@ -255,8 +261,8 @@ describe("the search view", () => {
 
   it("pages the window the store answered", () => {
     setPageSize(2);
-    pageState.search = "query";
-    pageState.d = {
+    setPageQuery({ search: "query" });
+    seedPageDatasets({
       search: {
         items: [item(1), item(2)],
         count: 3,
@@ -264,7 +270,7 @@ describe("the search view", () => {
         sourceTotal: 3,
         source: { endpoint: "https://javstash.org/graphql" },
       },
-    };
+    });
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "search" })
     ).container;

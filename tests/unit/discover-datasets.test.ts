@@ -27,7 +27,7 @@ import {
   getLocalStarsData,
   getPerformersData,
 } from "@/features/performers/data";
-import { pageState } from "@/features/core/state";
+import { setPageNavigation, setPageQuery } from "./helpers/page-store";
 
 const box = {
   name: "JavStash",
@@ -110,16 +110,16 @@ function configure(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
-  pageState.performerSource = "local";
-  pageState.performerSort = "";
-  pageState.performerSortDir = "asc";
-  pageState.performerSeed = null;
-  pageState.criteria = [];
-  pageState.view = "overview";
-  pageState.search = "";
-  pageState.searchRun = 0;
-  pageState.sortKey = "date";
-  pageState.sortDir = "desc";
+  setPageQuery({ performerSource: "local" });
+  setPageQuery({ performerSort: "" });
+  setPageQuery({ performerSortDir: "asc" });
+  setPageQuery({ performerSeed: null });
+  setPageQuery({ criteria: [] });
+  setPageNavigation({ view: "overview" });
+  setPageQuery({ search: "" });
+  setPageQuery({ searchRun: 0 });
+  setPageQuery({ sortKey: "date" });
+  setPageQuery({ sortDir: "desc" });
   configure();
 });
 
@@ -191,15 +191,17 @@ describe("resolveBase", () => {
   });
 
   it("writes a search-implied cache scope into the criteria", async () => {
-    pageState.view = "newest";
-    pageState.search = "alpha";
-    pageState.criteria = [
-      JSON.stringify({
-        type: "released",
-        value: ["released"],
-        modifier: "INCLUDES",
-      }),
-    ];
+    setPageNavigation({ view: "newest" });
+    setPageQuery({ search: "alpha" });
+    setPageQuery({
+      criteria: [
+        JSON.stringify({
+          type: "released",
+          value: ["released"],
+          modifier: "INCLUDES",
+        }),
+      ],
+    });
 
     const base = await resolveBase();
 
@@ -214,9 +216,9 @@ describe("resolveBase", () => {
     sessionStorage.clear();
     // The newest feed is date-descending only: any other order reads the
     // store, and that scope must reach the request as the cache criterion.
-    pageState.view = "newest";
-    pageState.sortKey = "duration";
-    pageState.sortDir = "desc";
+    setPageNavigation({ view: "newest" });
+    setPageQuery({ sortKey: "duration" });
+    setPageQuery({ sortDir: "desc" });
     expect((await resolveBase()).cacheOnly).toBe(true);
     catalogStream.mockResolvedValue(streamResult([sceneRow]));
     const result = await getLatestData({});
@@ -228,7 +230,7 @@ describe("resolveBase", () => {
       })
     );
     expect(result.window?.whole).toBe(true);
-    pageState.sortKey = "date";
+    setPageQuery({ sortKey: "date" });
   });
 
   it("reads the include-unreleased switch", async () => {
@@ -256,14 +258,14 @@ describe("resolveBase and the source", () => {
 
   it("lets the list's own pick answer above the settings' order", async () => {
     configure({ getStashBoxes: twoBoxes });
-    pageState.sourceEndpoint = "https://b/graphql";
+    setPageNavigation({ sourceEndpoint: "https://b/graphql" });
     expect((await resolveBase()).source.endpoint).toBe("https://b/graphql");
-    pageState.sourceEndpoint = null;
+    setPageNavigation({ sourceEndpoint: null });
   });
 
   it("falls back to the settings' order when the address names none", async () => {
     configure({ getStashBoxes: twoBoxes });
-    pageState.sourceEndpoint = null;
+    setPageNavigation({ sourceEndpoint: null });
     expect((await resolveBase()).source.endpoint).toBe("https://a/graphql");
   });
 });
@@ -271,18 +273,20 @@ describe("resolveBase and the source", () => {
 describe("getDiscoverData", () => {
   it("reads the window and the state from the criteria", async () => {
     catalogScenes.mockResolvedValue({ count: 0, scenes: [] });
-    pageState.criteria = [
-      JSON.stringify({
-        type: "released",
-        modifier: "INCLUDES",
-        value: ["released", "upcoming"],
-      }),
-      JSON.stringify({
-        type: "scene_state",
-        modifier: "INCLUDES",
-        value: ["wanted"],
-      }),
-    ];
+    setPageQuery({
+      criteria: [
+        JSON.stringify({
+          type: "released",
+          modifier: "INCLUDES",
+          value: ["released", "upcoming"],
+        }),
+        JSON.stringify({
+          type: "scene_state",
+          modifier: "INCLUDES",
+          value: ["wanted"],
+        }),
+      ],
+    });
     await getDiscoverData({});
     const criteria = catalogScenes.mock.calls[0]?.[0]?.criteria as Record<
       string,
@@ -503,13 +507,15 @@ describe("getLatestData", () => {
   it("marks a wanted view as the whole list, not a page to walk", async () => {
     // The server never walks the source for a decision view: the store holds
     // every scene the reader marked, so its count is the end of the list.
-    pageState.criteria = [
-      JSON.stringify({
-        type: "scene_state",
-        modifier: "INCLUDES",
-        value: ["wanted"],
-      }),
-    ];
+    setPageQuery({
+      criteria: [
+        JSON.stringify({
+          type: "scene_state",
+          modifier: "INCLUDES",
+          value: ["wanted"],
+        }),
+      ],
+    });
     catalogStream.mockResolvedValue({ ...streamResult([sceneRow]), count: 1 });
 
     const result = await getLatestData({});
@@ -564,8 +570,8 @@ describe("streamExtent", () => {
 
 describe("getPerformersData", () => {
   it("asks the store for the local window it is on", async () => {
-    pageState.performerSort = "name";
-    pageState.performerSortDir = "desc";
+    setPageQuery({ performerSort: "name" });
+    setPageQuery({ performerSortDir: "desc" });
     performerList.mockResolvedValue({
       endpoint: box.endpoint,
       mode: "local",
@@ -615,9 +621,11 @@ describe("getPerformersData", () => {
   });
 
   it("sends the criteria the page holds to the store", async () => {
-    pageState.criteria = [
-      JSON.stringify({ type: "name", modifier: "INCLUDES", value: "ali" }),
-    ];
+    setPageQuery({
+      criteria: [
+        JSON.stringify({ type: "name", modifier: "INCLUDES", value: "ali" }),
+      ],
+    });
     performerList.mockResolvedValue(emptyPerformerResult("local", 40));
 
     await getPerformersData({});
@@ -630,8 +638,8 @@ describe("getPerformersData", () => {
   });
 
   it("sends the random sort's seed to the store", async () => {
-    pageState.performerSort = "random";
-    pageState.performerSeed = 42;
+    setPageQuery({ performerSort: "random" });
+    setPageQuery({ performerSeed: 42 });
     performerList.mockResolvedValue(emptyPerformerResult("local", 40));
 
     await getPerformersData({});
@@ -642,15 +650,17 @@ describe("getPerformersData", () => {
   });
 
   it("drops the library criterion from a local read", async () => {
-    pageState.performerSource = "local";
-    pageState.criteria = [
-      JSON.stringify({ type: "name", modifier: "INCLUDES", value: "ali" }),
-      JSON.stringify({
-        type: "library",
-        modifier: "EQUALS",
-        value: "missing",
-      }),
-    ];
+    setPageQuery({ performerSource: "local" });
+    setPageQuery({
+      criteria: [
+        JSON.stringify({ type: "name", modifier: "INCLUDES", value: "ali" }),
+        JSON.stringify({
+          type: "library",
+          modifier: "EQUALS",
+          value: "missing",
+        }),
+      ],
+    });
     performerList.mockResolvedValue(emptyPerformerResult("local", 40));
 
     await getPerformersData({});
@@ -663,7 +673,7 @@ describe("getPerformersData", () => {
   });
 
   it("asks the store for the co-star list with the library switch", async () => {
-    pageState.performerSource = "co";
+    setPageQuery({ performerSource: "co" });
     performerList.mockResolvedValue({
       endpoint: box.endpoint,
       mode: "co",
@@ -707,7 +717,7 @@ describe("getPerformersData", () => {
   });
 
   it("asks the store for the ranking window with the library switch", async () => {
-    pageState.performerSource = "hot";
+    setPageQuery({ performerSource: "hot" });
     performerList.mockResolvedValue(emptyPerformerResult("hot", 40));
 
     await getPerformersData({ limit: 40 });
@@ -772,15 +782,17 @@ describe("the overview's performer modules", () => {
 
 describe("getSourceSearch", () => {
   it("reads one page of the stored window and keeps its three numbers", async () => {
-    pageState.criteria = [
-      JSON.stringify({
-        type: "library",
-        value: ["missing"],
-        modifier: "INCLUDES",
-      }),
-    ];
-    pageState.sortKey = "date";
-    pageState.sortDir = "desc";
+    setPageQuery({
+      criteria: [
+        JSON.stringify({
+          type: "library",
+          value: ["missing"],
+          modifier: "INCLUDES",
+        }),
+      ],
+    });
+    setPageQuery({ sortKey: "date" });
+    setPageQuery({ sortDir: "desc" });
     catalogSearch.mockResolvedValue({
       endpoint: box.endpoint,
       count: 3,

@@ -21,7 +21,7 @@ import {
 } from "@/features/filter/scene-criteria";
 import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import { sourcePick } from "@/stores/source-pick";
-import { MAX_STREAM_PAGE_SIZE, pageState } from "../state";
+import { MAX_STREAM_PAGE_SIZE, usePageStore } from "../state";
 import type { StashBox } from "@/data/source-rows";
 import { type LinkedPerformer, resolveSource, type Source } from "./source";
 
@@ -120,12 +120,13 @@ export function resolveBase(): Promise<DiscoverBase> {
   ]).then((r) => {
     const boxes = (r[0] || []).filter((b) => b?.endpoint);
     const yml = r[1] || {};
+    const { navigation, query } = usePageStore.getState();
     // The list views' own source first (the address), then the browser's pick,
     // then the settings' order.
     const src = resolveSource(
       boxes,
       yml,
-      pageState.sourceEndpoint || sourcePick()
+      navigation.sourceEndpoint || sourcePick()
     );
     if (!src) throw { sdlKind: "no-box", message: "no stash-box configured" };
     // One window for both jobs: `Sync` crawls it, and the feed shows it. The
@@ -139,9 +140,9 @@ export function resolveBase(): Promise<DiscoverBase> {
     // A list that names them — including one the reader cleared — keeps its
     // own answers (see `scene-criteria`).
     const defaults = sceneFilterValues(yml);
-    const seeded = criteriaSeeded(pageState.criteria);
+    const seeded = criteriaSeeded(query.criteria);
     let film = filterFromPage(
-      { criteria: pageState.criteria },
+      { criteria: query.criteria },
       FilmListFilterOptions
     );
     if (!seeded) film = seedSceneCriteria(film, defaults);
@@ -151,11 +152,11 @@ export function resolveBase(): Promise<DiscoverBase> {
     // and has no search at all.
     const cacheOnly =
       read.cacheOnly ||
-      sortNeedsCache(pageState.view, {
-        key: pageState.sortKey,
-        dir: pageState.sortDir,
+      sortNeedsCache(navigation.view, {
+        key: query.sortKey,
+        dir: query.sortDir,
       }) ||
-      searchNeedsCache(pageState.view, pageState.search) ||
+      searchNeedsCache(navigation.view, query.search) ||
       filterNeedsCache({ criteria: film.criteriaQueryParams() });
     // The sort/search that made this a cached read must be visible to the
     // server as the same scope; without the criterion it drops both fields

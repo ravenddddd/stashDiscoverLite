@@ -27,8 +27,9 @@ import {
 import { enabledSceneModes, MODE_VIEWS } from "./modes";
 import {
   MAX_STREAM_PAGE_SIZE,
-  pageSize,
-  pageState,
+  setPageDataset,
+  usePageSize,
+  usePageStore,
 } from "@/features/core/state";
 import { errText } from "@/lib/failure-text";
 import { ListStatus } from "@/ui/scene-list/list-status";
@@ -97,7 +98,18 @@ export function SceneFeedView(props: { view: string }): unknown {
 }
 
 function SceneFeedList(props: { view: string }): unknown {
-  const data = pageState.d[props.view] as SceneFeedData | undefined;
+  const entry = usePageStore((state) => state.datasets[props.view]);
+  const data = entry?.data as SceneFeedData | undefined;
+  const search = usePageStore((state) => state.query.search);
+  const searchRun = usePageStore((state) => state.query.searchRun);
+  const page = usePageStore((state) => state.query.page);
+  const sourceEndpoint = usePageStore(
+    (state) => state.navigation.sourceEndpoint
+  );
+  const view = usePageStore((state) => state.navigation.view);
+  const sortKey = usePageStore((state) => state.query.sortKey);
+  const sortDir = usePageStore((state) => state.query.sortDir);
+  const perPage = Math.min(usePageSize(), MAX_STREAM_PAGE_SIZE);
   // The released switch: the page's own choice, then this tab's, then the
   // setting (config/list-preferences). It mirrors what the dataset read
   // used, because the toolbar writes the page layer and the read follows it.
@@ -122,9 +134,9 @@ function SceneFeedList(props: { view: string }): unknown {
   // fresh read — a cached answer belongs to the previous term or source.
   React.useEffect(() => {
     if (props.view !== "search") return;
-    if (!pageState.search) return;
+    if (!search) return;
     void pageActions().loadDataset?.("search", true);
-  }, [props.view, pageState.searchRun]);
+  }, [props.view, search, searchRun]);
 
   // The mode row stays on screen while a mode loads: it is the switch, not
   // the list, and replacing it with the spinner looks like the page broke.
@@ -146,13 +158,12 @@ function SceneFeedList(props: { view: string }): unknown {
   // touched (a search term, a toggle), so they must not disappear under the
   // cursor while the read lands. A failed first read is the shell's error
   // panel, with its Retry.
-  const error = data ? null : pageState.err[props.view];
+  const error = data ? null : entry?.error;
 
   // Every feed is read one page at a time: the dataset holds the page's rows,
   // the pager's extent comes from the server's count, and the sort is the
   // store's. The subscription feed used to be one 200-row read sliced here,
   // which both capped that list and made its number the loaded length.
-  const perPage = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
   // The read already carries the page's search (config/search) and the
   // store's order: the rows are drawn as they came, never sorted or sliced
   // again here.
@@ -162,7 +173,7 @@ function SceneFeedList(props: { view: string }): unknown {
   const jumpPages = extent ? extent.jumpPages : undefined;
   // A read in flight: a page turn, the first load of a view, a refresh. The
   // grid gives way to Stash's loading panel, as it does on the entity tab.
-  const busy = data ? pageState.loading[props.view] === true : true;
+  const busy = data ? entry?.loading === true : true;
   // The criteria and their quick values, the way every page-layer list reads
   // them (features/core/list-binding).
   const quick = useSceneQuickFilters(settings);
@@ -192,7 +203,7 @@ function SceneFeedList(props: { view: string }): unknown {
   const resolvedEndpoint =
     (data as { source?: { endpoint?: string } } | undefined)?.source
       ?.endpoint ??
-    pageState.sourceEndpoint ??
+    sourceEndpoint ??
     "";
   const endpointRef = React.useRef("");
   if (resolvedEndpoint) endpointRef.current = resolvedEndpoint;
@@ -224,7 +235,7 @@ function SceneFeedList(props: { view: string }): unknown {
   // its rows before the shell looks for the first card on it (the shared
   // list window does the waiting).
   const list = useSceneList({
-    page: pageState.page,
+    page,
     pages: totalPages,
     perPage,
     total: totalItems,
@@ -236,15 +247,14 @@ function SceneFeedList(props: { view: string }): unknown {
       // The number is named in the address (`?p=`), so a reload or a link
       // opens this page; the rows follow when the read lands.
       pageActions().turnDataset?.(props.view, next) ?? Promise.resolve(),
-    repaint: () => pageActions().render(),
   });
 
   // The cached list is the store itself, not a source head with a refresh
   // interval; the pager's own count says everything it has to. The other
   // lists say what they are doing: a re-read keeps its rows and says
   // "refreshing", a failed one says why and offers the retry.
-  const refreshing = data ? pageState.refreshing[props.view] === true : false;
-  const failed = data ? !refreshing && !!pageState.err[props.view] : false;
+  const refreshing = data ? entry?.refreshing === true : false;
+  const failed = data ? !refreshing && !!entry?.error : false;
   // The subscription feed's rows come from `Sync`, not from a stream: its
   // head was read at the last pass. One shared store answers the time (the
   // page load's own `Sync` updates it too), so a repaint costs no process.
@@ -257,11 +267,8 @@ function SceneFeedList(props: { view: string }): unknown {
   const criteria = readSceneCriteria(quick.model, quick.defaults, quick.seeded);
   const cacheOnly =
     criteria.cacheOnly ||
-    sortNeedsCache(pageState.view, {
-      key: pageState.sortKey,
-      dir: pageState.sortDir,
-    }) ||
-    searchNeedsCache(pageState.view, pageState.search) ||
+    sortNeedsCache(view, { key: sortKey, dir: sortDir }) ||
+    searchNeedsCache(view, search) ||
     filterNeedsCache({ criteria: quick.model.criteriaQueryParams() });
   const noteSource =
     props.view === "subscribed" ? { confirmedAt: lastSyncAt } : (data ?? {});
@@ -326,7 +333,7 @@ function SceneFeedList(props: { view: string }): unknown {
         approximateMarker="+"
         approximateTitle={t("sdl.scenes.list.pager.approximate")}
         onRetry={() => {
-          pageState.err[props.view] = null;
+          setPageDataset(props.view, { error: undefined });
           pageActions().ensureData([props.view]);
         }}
       >

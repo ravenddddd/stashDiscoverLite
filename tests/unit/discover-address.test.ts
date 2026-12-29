@@ -11,29 +11,34 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { applyAddress, parseAddress } from "@/features/discover/address";
 import { syncViewFromLocation } from "@/features/discover/page";
 import { viewDataKeys } from "@/features/discover/page-data";
-import { pageState } from "@/features/core/state";
+import {
+  pageSnapshot,
+  seedPageDatasets,
+  setPageNavigation,
+  setPageQuery,
+} from "./helpers/page-store";
 
 beforeEach(() => {
-  pageState.view = "subscribed";
-  pageState.scenesMode = "subscribed";
-  pageState.page = 1;
-  pageState.sourceEndpoint = null;
-  pageState.criteria = [];
-  pageState.sortKey = "date";
-  pageState.sortDir = "desc";
-  pageState.sortSeed = 0;
-  pageState.search = "";
-  pageState.searchBy = "code";
-  pageState.searchRun = 0;
-  pageState.d = {};
-  pageState.performerId = null;
-  pageState.performerTab = null;
-  pageState.performerEndpoint = null;
-  pageState.performerGroup = null;
-  pageState.performerSource = "co";
-  pageState.performerSort = "";
-  pageState.performerSortDir = "asc";
-  pageState.performerSeed = null;
+  setPageNavigation({ view: "subscribed" });
+  setPageNavigation({ scenesMode: "subscribed" });
+  setPageQuery({ page: 1 });
+  setPageNavigation({ sourceEndpoint: null });
+  setPageQuery({ criteria: [] });
+  setPageQuery({ sortKey: "date" });
+  setPageQuery({ sortDir: "desc" });
+  setPageQuery({ sortSeed: 0 });
+  setPageQuery({ search: "" });
+  setPageQuery({ searchBy: "code" });
+  setPageQuery({ searchRun: 0 });
+  seedPageDatasets({});
+  setPageNavigation({ performerId: null });
+  setPageNavigation({ performerTab: null });
+  setPageNavigation({ performerEndpoint: null });
+  setPageNavigation({ performerGroup: null });
+  setPageQuery({ performerSource: "co" });
+  setPageQuery({ performerSort: "" });
+  setPageQuery({ performerSortDir: "asc" });
+  setPageQuery({ performerSeed: null });
 });
 
 describe("parseAddress", () => {
@@ -129,12 +134,12 @@ describe("applyAddress", () => {
       )
     );
 
-    expect(pageState.sourceEndpoint).toBe("https://box.test/graphql");
-    expect(pageState.sortKey).toBe("duration");
-    expect(pageState.sortDir).toBe("asc");
-    expect(pageState.search).toBe("abc");
-    expect(pageState.criteria).toEqual(["one"]);
-    expect(pageState.page).toBe(2);
+    expect(pageSnapshot().sourceEndpoint).toBe("https://box.test/graphql");
+    expect(pageSnapshot().sortKey).toBe("duration");
+    expect(pageSnapshot().sortDir).toBe("asc");
+    expect(pageSnapshot().search).toBe("abc");
+    expect(pageSnapshot().criteria).toEqual(["one"]);
+    expect(pageSnapshot().page).toBe(2);
     expect(changes).toMatchObject({
       viewChanged: true,
       pageChanged: true,
@@ -146,10 +151,10 @@ describe("applyAddress", () => {
   });
 
   it("keeps the downloads page's filters out of the list state", () => {
-    pageState.view = "newest";
-    pageState.search = "kept";
-    pageState.sortKey = "date";
-    pageState.sortDir = "desc";
+    setPageNavigation({ view: "newest" });
+    setPageQuery({ search: "kept" });
+    setPageQuery({ sortKey: "date" });
+    setPageQuery({ sortDir: "desc" });
 
     const changes = applyAddress(
       parseAddress(
@@ -158,10 +163,10 @@ describe("applyAddress", () => {
       )
     );
 
-    expect(pageState.search).toBe("kept");
-    expect(pageState.sortKey).toBe("date");
-    expect(pageState.sortDir).toBe("desc");
-    expect(pageState.page).toBe(1);
+    expect(pageSnapshot().search).toBe("kept");
+    expect(pageSnapshot().sortKey).toBe("date");
+    expect(pageSnapshot().sortDir).toBe("desc");
+    expect(pageSnapshot().page).toBe(1);
     expect(changes).toMatchObject({
       viewChanged: true,
       pageChanged: false,
@@ -171,10 +176,10 @@ describe("applyAddress", () => {
   });
 
   it("reports no change for the address already applied", () => {
-    pageState.view = "newest";
-    pageState.page = 1;
-    pageState.sortKey = "date";
-    pageState.sortDir = "desc";
+    setPageNavigation({ view: "newest" });
+    setPageQuery({ page: 1 });
+    setPageQuery({ sortKey: "date" });
+    setPageQuery({ sortDir: "desc" });
     const address = parseAddress(
       "/plugins/stashDiscoverLite/scenes",
       "?mode=newest"
@@ -190,7 +195,6 @@ describe("applyAddress", () => {
       searchChanged: false,
       criteriaChanged: false,
       performerChanged: false,
-      tabChanged: false,
       samePerformer: true,
       sameStudio: true,
       sameTag: true,
@@ -200,9 +204,11 @@ describe("applyAddress", () => {
   it("treats the group's performer as the one on screen", () => {
     // A card opens its performer before the address names the same id; the
     // header must not be cleared on the way.
-    pageState.view = "performerFilter";
-    pageState.performerId = "a";
-    pageState.performerGroup = { performer: { stashId: "b" }, items: [] };
+    setPageNavigation({ view: "performerFilter" });
+    setPageNavigation({ performerId: "a" });
+    setPageNavigation({
+      performerGroup: { performer: { stashId: "b" }, items: [] },
+    });
 
     const changes = applyAddress(
       parseAddress("/plugins/stashDiscoverLite/performer/b", "")
@@ -213,9 +219,11 @@ describe("applyAddress", () => {
   });
 
   it("clears the group when the address names another performer", () => {
-    pageState.view = "performerFilter";
-    pageState.performerId = "a";
-    pageState.performerGroup = { performer: { stashId: "a" }, items: [] };
+    setPageNavigation({ view: "performerFilter" });
+    setPageNavigation({ performerId: "a" });
+    setPageNavigation({
+      performerGroup: { performer: { stashId: "a" }, items: [] },
+    });
 
     const changes = applyAddress(
       parseAddress("/plugins/stashDiscoverLite/performer/b", "")
@@ -226,9 +234,9 @@ describe("applyAddress", () => {
   });
 
   it("reads the performers list's seed as a change", () => {
-    pageState.view = "performers";
-    pageState.performerSort = "random";
-    pageState.performerSeed = 7;
+    setPageNavigation({ view: "performers" });
+    setPageQuery({ performerSort: "random" });
+    setPageQuery({ performerSeed: 7 });
 
     const changes = applyAddress(
       parseAddress(
@@ -237,7 +245,7 @@ describe("applyAddress", () => {
       )
     );
 
-    expect(pageState.performerSeed).toBe(42);
+    expect(pageSnapshot().performerSeed).toBe(42);
     expect(changes.performerChanged).toBe(true);
   });
 
@@ -247,14 +255,14 @@ describe("applyAddress", () => {
     );
 
     expect(changes.searchChanged).toBe(true);
-    expect(pageState.searchRun).toBe(1);
+    expect(pageSnapshot().searchRun).toBe(1);
   });
 
   it("changes the search field without forcing a source run", () => {
-    pageState.view = "search";
-    pageState.search = "abc";
-    pageState.searchBy = "code";
-    pageState.searchRun = 0;
+    setPageNavigation({ view: "search" });
+    setPageQuery({ search: "abc" });
+    setPageQuery({ searchBy: "code" });
+    setPageQuery({ searchRun: 0 });
     const changes = applyAddress(
       parseAddress(
         "/plugins/stashDiscoverLite/scenes",
@@ -263,8 +271,8 @@ describe("applyAddress", () => {
     );
 
     expect(changes.searchByChanged).toBe(true);
-    expect(pageState.searchBy).toBe("title");
-    expect(pageState.searchRun).toBe(0);
+    expect(pageSnapshot().searchBy).toBe("title");
+    expect(pageSnapshot().searchRun).toBe(0);
   });
 });
 
@@ -272,11 +280,11 @@ describe("following the window's address", () => {
   it("re-applies a tab switch without reading the subscription feed", () => {
     // The performer page reads its own row and profile now, so its address
     // changes must not re-read the feed for a header it no longer uses.
-    pageState.view = "performerFilter";
-    pageState.performerId = "performer-tab-datasets";
-    pageState.performerTab = "scenes";
-    pageState.performerEndpoint = "https://stashdb.org/graphql";
-    pageState.d = {};
+    setPageNavigation({ view: "performerFilter" });
+    setPageNavigation({ performerId: "performer-tab-datasets" });
+    setPageNavigation({ performerTab: "scenes" });
+    setPageNavigation({ performerEndpoint: "https://stashdb.org/graphql" });
+    seedPageDatasets({});
     window.history.replaceState(
       {},
       "",
@@ -295,16 +303,18 @@ describe("following the window's address", () => {
       "/performer/performer-tab-datasets/recent"
     );
     expect(viewDataKeys("performerFilter")).toEqual([]);
-    expect(pageState.sourceEndpoint).toBe("https://stashdb.org/graphql");
+    expect(pageSnapshot().sourceEndpoint).toBe("https://stashdb.org/graphql");
   });
 
   it("clears a painted group when the address names another performer", () => {
-    pageState.view = "performerFilter";
-    pageState.performerId = "performer-a";
-    pageState.performerGroup = {
-      performer: { stashId: "performer-a" },
-      items: [],
-    };
+    setPageNavigation({ view: "performerFilter" });
+    setPageNavigation({ performerId: "performer-a" });
+    setPageNavigation({
+      performerGroup: {
+        performer: { stashId: "performer-a" },
+        items: [],
+      },
+    });
     window.history.replaceState(
       {},
       "",
@@ -313,13 +323,13 @@ describe("following the window's address", () => {
 
     syncViewFromLocation();
 
-    expect(pageState.performerId).toBe("performer-b");
-    expect(pageState.performerGroup).toBeNull();
-    expect(pageState.view).toBe("performerFilter");
+    expect(pageSnapshot().performerId).toBe("performer-b");
+    expect(pageSnapshot().performerGroup).toBeNull();
+    expect(pageSnapshot().view).toBe("performerFilter");
   });
 
   it("opens an entity page from another view", () => {
-    pageState.view = "overview";
+    setPageNavigation({ view: "overview" });
     window.history.replaceState(
       {},
       "",
@@ -328,8 +338,8 @@ describe("following the window's address", () => {
 
     syncViewFromLocation();
 
-    expect(pageState.view).toBe("studioFilter");
-    expect(pageState.studioId).toBe("studio-a");
+    expect(pageSnapshot().view).toBe("studioFilter");
+    expect(pageSnapshot().studioId).toBe("studio-a");
   });
 
   it("does not read the feed to open an entity page", () => {
@@ -347,8 +357,8 @@ describe("following the window's address", () => {
     base.href = "/";
     document.head.appendChild(base);
     try {
-      pageState.view = "overview";
-      pageState.studioId = null;
+      setPageNavigation({ view: "overview" });
+      setPageNavigation({ studioId: null });
       window.history.replaceState(
         {},
         "",
@@ -357,7 +367,7 @@ describe("following the window's address", () => {
 
       syncViewFromLocation();
 
-      expect(pageState.view).toBe("overview");
+      expect(pageSnapshot().view).toBe("overview");
       expect(window.location.pathname).toBe("/plugins/stashDiscoverLite");
     } finally {
       base.remove();

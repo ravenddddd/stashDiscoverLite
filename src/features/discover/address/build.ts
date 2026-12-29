@@ -29,7 +29,7 @@ import {
 import { DISCOVER_PATH } from "@/constants";
 import { withCriteriaParams } from "@/features/filter/host";
 import { appUrl, withPageParam, withSourceParam } from "@/lib/url";
-import { pageState } from "@/features/core/state";
+import { usePageStore } from "@/features/core/state";
 import {
   ENTITY_KINDS,
   ENTITY_ROUTES,
@@ -41,7 +41,7 @@ import {
   SORT_VIEWS,
 } from "./views";
 
-/** The `pageState` fields an address is built from. */
+/** The page store fields an address is built from. */
 export interface AddressState {
   view: string;
   scenesMode: string;
@@ -169,9 +169,15 @@ export function buildAddress(state: AddressState, view: string): string {
   return target;
 }
 
+/** The page store's slices as the flat shape an address reads. */
+function addressState(): AddressState {
+  const { navigation, query } = usePageStore.getState();
+  return { ...navigation, ...query } satisfies AddressState;
+}
+
 /** The current page's address for one view. */
 export function pathForView(view: string): string {
-  return buildAddress(pageState, view);
+  return buildAddress(addressState(), view);
 }
 
 /**
@@ -181,7 +187,7 @@ export function pathForView(view: string): string {
  * view alone; `appUrl` adds wherever Stash is mounted.
  */
 export function viewHref(view: string, search = ""): string {
-  const path = viewPath(pageState, view);
+  const path = viewPath(addressState(), view);
   const query = String(search || "").replace(/^\?/, "");
   return appUrl(query ? `${path}?${query}` : path);
 }

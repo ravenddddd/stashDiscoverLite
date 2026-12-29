@@ -13,7 +13,7 @@ import { setLocale } from "@/lib/i18n";
 import { recentCutoffDate } from "@/lib/dates";
 import { setPageActions } from "@/features/core/context";
 import { installReactDom } from "./helpers/react-dom";
-import { pageState } from "@/features/core/state";
+
 import { invalidateLocalMemos } from "@/features/core/data/source";
 import { requestDecisionRepaint } from "@/stores/decision-repaint";
 import {
@@ -21,8 +21,14 @@ import {
   openPerformerFilter,
   PerformerFilterView,
 } from "@/features/entities/performer";
+import {
+  pageSnapshot,
+  seedPageDatasets,
+  seedPageErrors,
+  setPageNavigation,
+  setPageQuery,
+} from "./helpers/page-store";
 
-const render = vi.fn();
 const switchView = vi.fn();
 const setPage = vi.fn();
 const callGQL = vi.fn();
@@ -114,14 +120,13 @@ beforeEach(() => {
   invalidateLocalMemos();
   settingsState.value = {};
   document.body.innerHTML = "";
-  pageState.d = { subscribed: latest };
-  pageState.err = {};
-  pageState.performerGroup = null;
-  pageState.performerTab = null;
-  pageState.performerEndpoint = "https://javstash.org/graphql";
-  pageState.search = "";
+  seedPageDatasets({ subscribed: latest });
+  seedPageErrors({});
+  setPageNavigation({ performerGroup: null });
+  setPageNavigation({ performerTab: null });
+  setPageNavigation({ performerEndpoint: "https://javstash.org/graphql" });
+  setPageQuery({ search: "" });
   setPageActions({
-    render,
     switchView,
     ensureData: vi.fn(),
     openPerformerFilter: vi.fn(),
@@ -176,11 +181,13 @@ describe("renderPerfFilter", () => {
   });
 
   it("leaves the page when neither the library nor the source has it", async () => {
-    pageState.performerGroup = {
-      performer: { stashId: "missing", name: "", localId: "" },
-      newest: "",
-      items: [],
-    };
+    setPageNavigation({
+      performerGroup: {
+        performer: { stashId: "missing", name: "", localId: "" },
+        newest: "",
+        items: [],
+      },
+    });
     boxPerformerProfile.mockResolvedValue(null);
     await act(async () => {
       renderTree(React.createElement(PerformerFilterView));
@@ -194,7 +201,7 @@ describe("renderPerfFilter", () => {
   });
 
   it("renders Stash's detail header and the scenes", async () => {
-    pageState.performerGroup = performerGroup();
+    setPageNavigation({ performerGroup: performerGroup() });
     let content: HTMLElement | null = null;
     // The page waits for the local profile, as Stash's performer loader does.
     await act(async () => {
@@ -232,7 +239,7 @@ describe("renderPerfFilter", () => {
     // source ids it carries; until the new record lands the read asks for the
     // address's own id.
     const J = "https://javstash.org/graphql";
-    pageState.performerGroup = performerGroup();
+    setPageNavigation({ performerGroup: performerGroup() });
     let resolveB: (value: unknown) => void = () => undefined;
     const bDetail = new Promise<unknown>((resolve) => {
       resolveB = resolve;
@@ -269,11 +276,13 @@ describe("renderPerfFilter", () => {
     });
 
     const before = catalogScenes.mock.calls.length;
-    pageState.performerGroup = {
-      performer: { stashId: "p2", name: "B", image: "b.jpg", localId: "8" },
-      newest: "",
-      items: [],
-    };
+    setPageNavigation({
+      performerGroup: {
+        performer: { stashId: "p2", name: "B", image: "b.jpg", localId: "8" },
+        newest: "",
+        items: [],
+      },
+    });
     await act(async () => {
       view!.rerender(React.createElement(PerformerFilterView));
       await Promise.resolve();
@@ -311,7 +320,7 @@ describe("renderPerfFilter", () => {
 
   it("includes unreleased works when the setting asks", async () => {
     settingsState.value = { sceneFilter: { released: [] } };
-    pageState.performerGroup = performerGroup();
+    setPageNavigation({ performerGroup: performerGroup() });
     await act(async () => {
       renderTree(React.createElement(PerformerFilterView));
       await Promise.resolve();
@@ -329,12 +338,14 @@ describe("renderPerfFilter", () => {
 
   it("spins in the panel until the profile is in", () => {
     boxPerformerProfile.mockReturnValue(new Promise(() => undefined));
-    pageState.performerGroup = {
-      // A direct link has no card to carry the portrait.
-      performer: { stashId: "p9", name: "B", localId: null },
-      newest: "",
-      items: [],
-    };
+    setPageNavigation({
+      performerGroup: {
+        // A direct link has no card to carry the portrait.
+        performer: { stashId: "p9", name: "B", localId: null },
+        newest: "",
+        items: [],
+      },
+    });
     const content = renderTree(
       React.createElement(PerformerFilterView)
     ).container;
@@ -362,12 +373,14 @@ describe("renderPerfFilter", () => {
       waist_size: 58,
       hip_size: 85,
     });
-    pageState.performerGroup = {
-      // A direct link has no card to carry the portrait.
-      performer: { stashId: "p9", name: "B", localId: null },
-      newest: "",
-      items: [],
-    };
+    setPageNavigation({
+      performerGroup: {
+        // A direct link has no card to carry the portrait.
+        performer: { stashId: "p9", name: "B", localId: null },
+        newest: "",
+        items: [],
+      },
+    });
     let content: HTMLElement | null = null;
     await act(async () => {
       content = renderTree(React.createElement(PerformerFilterView)).container;
@@ -411,12 +424,14 @@ describe("renderPerfFilter", () => {
     callGQL.mockImplementation(() =>
       Promise.resolve({ findPerformer: { id: "7", gender: "FEMALE" } })
     );
-    pageState.performerGroup = {
-      performer: { stashId: "p1", name: "A", localId: null },
-      newest: "",
-      items: [],
-    };
-    pageState.performerEndpoint = "https://javstash.org/graphql";
+    setPageNavigation({
+      performerGroup: {
+        performer: { stashId: "p1", name: "A", localId: null },
+        newest: "",
+        items: [],
+      },
+    });
+    setPageNavigation({ performerEndpoint: "https://javstash.org/graphql" });
 
     let content: HTMLElement | null = null;
     await act(async () => {
@@ -431,7 +446,7 @@ describe("renderPerfFilter", () => {
   });
 
   it("lists the group's scenes even without a performer-ignore record", async () => {
-    pageState.performerGroup = performerGroup();
+    setPageNavigation({ performerGroup: performerGroup() });
     let content: HTMLElement | null = null;
     await act(async () => {
       content = renderTree(React.createElement(PerformerFilterView)).container;
@@ -454,7 +469,7 @@ describe("openPerformer", () => {
         },
       ],
     });
-    expect(pageState.performerGroup).toMatchObject({
+    expect(pageSnapshot().performerGroup).toMatchObject({
       performer: { stashId: "p1", name: "A" },
       items: [{ scene: { id: "s1" } }],
     });
@@ -463,19 +478,19 @@ describe("openPerformer", () => {
 
   it("opens on the full list: a co-star card says nothing about new releases", () => {
     openPerformer({ stashId: "p1", name: "A" });
-    expect(pageState.performerTab).toBeNull();
+    expect(pageSnapshot().performerTab).toBeNull();
   });
 });
 
 describe("the performer page's tabs", () => {
   it("lands on the recent tab for a card that counted new releases", () => {
     openPerformerFilter(performerGroup());
-    expect(pageState.performerTab).toBe("recent");
+    expect(pageSnapshot().performerTab).toBe("recent");
   });
 
   it("draws the co-starred tab from the store's shared missing scenes", async () => {
-    pageState.performerTab = "costars";
-    pageState.performerGroup = performerGroup();
+    setPageNavigation({ performerTab: "costars" });
+    setPageNavigation({ performerGroup: performerGroup() });
     performerScenes.mockResolvedValue({
       count: 2,
       scenes: [
@@ -525,7 +540,7 @@ describe("the performer page's tabs", () => {
   });
 
   it("re-reads the lists when a decision changes", async () => {
-    pageState.performerGroup = performerGroup();
+    setPageNavigation({ performerGroup: performerGroup() });
     await act(async () => {
       renderTree(React.createElement(PerformerFilterView)).container;
       await Promise.resolve();
@@ -544,9 +559,9 @@ describe("the performer page's tabs", () => {
   });
 
   it("does not let an inactive tab write page 1 onto the Discover tab", async () => {
-    pageState.performerTab = "discover";
-    pageState.performerGroup = performerGroup();
-    pageState.page = 2;
+    setPageNavigation({ performerTab: "discover" });
+    setPageNavigation({ performerGroup: performerGroup() });
+    setPageQuery({ page: 2 });
     await act(async () => {
       renderTree(React.createElement(PerformerFilterView));
       await Promise.resolve();
@@ -572,8 +587,8 @@ describe("the performer page's tabs", () => {
   });
 
   it("keeps the subscription window's works on the recent tab", async () => {
-    pageState.performerTab = "recent";
-    pageState.performerGroup = performerGroup();
+    setPageNavigation({ performerTab: "recent" });
+    setPageNavigation({ performerGroup: performerGroup() });
     settingsState.value = { recentDays: 2 };
     const cutoff = recentCutoffDate(2) as string;
     const shift = (iso: string, days: number): string => {
@@ -626,8 +641,8 @@ describe("the performer page's tabs", () => {
 
 describe("a deep link", () => {
   it("resolves the performer from the store, not the subscription feed", async () => {
-    pageState.performerGroup = null;
-    pageState.performerId = "p1";
+    setPageNavigation({ performerGroup: null });
+    setPageNavigation({ performerId: "p1" });
     performerRow.mockResolvedValue({
       id: "p1",
       local_id: "7",
@@ -656,12 +671,12 @@ describe("a deep link", () => {
     );
     expect(content.querySelector(".performer-name")?.textContent).toBe("A");
     // The page never asked the feed for the group.
-    expect(pageState.d.subscribed).toBeDefined();
+    expect(pageSnapshot().d.subscribed).toBeDefined();
   });
 
   it("falls back to the library link when the store has never seen the id", async () => {
-    pageState.performerGroup = null;
-    pageState.performerId = "p9";
+    setPageNavigation({ performerGroup: null });
+    setPageNavigation({ performerId: "p9" });
     performerRow.mockResolvedValue(null);
     linkedPerformers.mockResolvedValue([
       {

@@ -14,7 +14,7 @@ import { React } from "@/ui/react";
 import { SourceCloud } from "@/ui/source/source-cloud";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { pageActions } from "@/features/core/context";
-import { pageState } from "@/features/core/state";
+import { setPageNavigation, usePageStore } from "@/features/core/state";
 import { loadLinkedPerformers } from "@/features/core/data/source";
 import type { SceneItemLike } from "./scenes";
 import { StatePanel } from "@/ui/scene-list/state-panel";
@@ -74,9 +74,9 @@ export function openPerformer(
   tab?: EntityTab | null
 ): void {
   // A card from another source still opens its own source's page.
-  pageState.performerEndpoint = payload.endpoint
-    ? String(payload.endpoint)
-    : null;
+  setPageNavigation({
+    performerEndpoint: payload.endpoint ? String(payload.endpoint) : null,
+  });
   // The card names the tab it counted: a co-star card opens the co-starred
   // tab, a cached one the store, a trending one the ranking. Without a tab
   // the page opens on the whole list.
@@ -118,12 +118,14 @@ export function openPerformerFilter(
 }
 
 function openPerformerFilterGroup(group: unknown, tab: string | null): void {
-  pageState.performerGroup = group;
   // A card from the overview's store rows names its source; a card that does
   // not still has the page's own endpoint (or the address's).
   const endpoint = (group as PerformerGroup | null)?.endpoint;
-  if (endpoint) pageState.performerEndpoint = String(endpoint);
-  pageState.performerTab = tab;
+  setPageNavigation({
+    performerGroup: group,
+    performerTab: tab,
+    ...(endpoint ? { performerEndpoint: String(endpoint) } : {}),
+  });
   pageActions().switchView("performerFilter");
 }
 
@@ -149,11 +151,15 @@ function groupFromRow(row: PerformerListRow, stashId: string): PerformerGroup {
 }
 
 export function PerformerFilterView(): unknown {
-  const group = pageState.performerGroup as PerformerGroup | null;
-  const { endpoint, ready: sourceReady } = useEntityEndpoint(
-    pageState.performerEndpoint
+  const performerGroup = usePageStore(
+    (state) => state.navigation.performerGroup
   );
-  const wantedId = pageState.performerId;
+  const group = performerGroup as PerformerGroup | null;
+  const performerEndpoint = usePageStore(
+    (state) => state.navigation.performerEndpoint
+  );
+  const { endpoint, ready: sourceReady } = useEntityEndpoint(performerEndpoint);
+  const wantedId = usePageStore((state) => state.navigation.performerId);
   const performer = group?.performer;
   const [importVersion, setImportVersion] = React.useState(0);
   const performerStashId = String(performer?.stashId ?? "");
@@ -180,8 +186,10 @@ export function PerformerFilterView(): unknown {
     loadLocal: async (target, id) => {
       // A card carries the local id when it already knows it; resolve the
       // link only for a direct link or a card that was drawn source-only.
-      const known = (pageState.performerGroup as PerformerGroup | null)
-        ?.performer?.localId;
+      const known = (
+        usePageStore.getState().navigation
+          .performerGroup as PerformerGroup | null
+      )?.performer?.localId;
       let localId = known || "";
       if (!localId) {
         const linked = await loadLinkedPerformers([target]);
@@ -228,25 +236,25 @@ export function PerformerFilterView(): unknown {
         .then((linked) => {
           if (!live) return;
           const local = linked.find((entry) => entry.stashId === wantedId);
-          pageState.performerGroup = {
-            performer: {
-              stashId: wantedId,
-              localId: local?.localId ?? "",
-              name: local?.name ?? "",
-              image: local?.image ?? null,
-            },
-            items: [],
-            newest: "",
-          } as PerformerGroup;
-          pageActions().render();
+          setPageNavigation({
+            performerGroup: {
+              performer: {
+                stashId: wantedId,
+                localId: local?.localId ?? "",
+                name: local?.name ?? "",
+                image: local?.image ?? undefined,
+              },
+              items: [],
+              newest: "",
+            } satisfies PerformerGroup,
+          });
         })
         .catch(() => undefined);
     performerRow(endpoint, wantedId)
       .then((row) => {
         if (!live) return;
         if (!row) return linkedGroup();
-        pageState.performerGroup = groupFromRow(row, wantedId);
-        pageActions().render();
+        setPageNavigation({ performerGroup: groupFromRow(row, wantedId) });
       })
       .catch(() => {
         if (live) void linkedGroup();
@@ -266,7 +274,8 @@ export function PerformerFilterView(): unknown {
   // The state lives on the local record, so a source-only performer has none.
   const entityState = useEntityState("performer", localId ?? null);
   const filters = usePanelFilters();
-  const activeTab = entityTabOf(pageState.performerTab, ENTITY_TABS.performer);
+  const performerTab = usePageStore((state) => state.navigation.performerTab);
+  const activeTab = entityTabOf(performerTab, ENTITY_TABS.performer);
   // The recent tab is the subscription window's read, not a slice of the
   // works list: same performer, same filters, one `since` apart. A local
   // performer may be linked to more than one source id; the lists are their

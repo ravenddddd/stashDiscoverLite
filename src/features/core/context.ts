@@ -19,8 +19,6 @@ import type { PerformerGender } from "@/config/performer-filter";
 import type { SearchBy } from "@/config/search";
 
 export interface PageActions {
-  /** Rebuild the content area from the current state. */
-  render(): void;
   /** Switch the visible view, resetting the page number. */
   switchView(view: string): void;
   /**

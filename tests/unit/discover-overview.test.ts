@@ -7,10 +7,10 @@ import { cleanup, render as renderTree } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { installReactDom } from "./helpers/react-dom";
 import { setPageActions } from "@/features/core/context";
-import { pageState } from "@/features/core/state";
-import { OverviewView } from "@/features/overview/view";
 
-const render = vi.fn();
+import { OverviewView } from "@/features/overview/view";
+import { seedPageDatasets, seedPageErrors } from "./helpers/page-store";
+
 const ensureData = vi.fn();
 const openPerformerFilter = vi.fn();
 const openPerformer = vi.fn();
@@ -27,10 +27,9 @@ beforeEach(() => {
   localStorage.clear();
   setLocale("");
   vi.clearAllMocks();
-  pageState.d = {};
-  pageState.err = {};
+  seedPageDatasets({});
+  seedPageErrors({});
   setPageActions({
-    render,
     switchView: actions.switchView,
     setPerformerMode: actions.setPerformerMode,
     viewHref: actions.viewHref,
@@ -100,7 +99,7 @@ describe("the module headers", () => {
 
 describe("a failed performer module", () => {
   it("offers the retry the scene modules have", () => {
-    pageState.err = { coStars: { message: "boom" } };
+    seedPageErrors({ coStars: { message: "boom" } });
     const content = renderTree(React.createElement(OverviewView)).container;
     const section = content.querySelector('[data-mod="performer.costars"]');
     expect(section?.textContent).toContain("boom");
@@ -132,7 +131,7 @@ describe("co-stars", () => {
   it("draws the rows the store aggregated", () => {
     // The aggregation (who co-stars with the followed performers across the
     // cached scenes) is `performers.list`'s; the module draws its rows.
-    pageState.d = {
+    seedPageDatasets({
       coStars: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [
@@ -157,7 +156,7 @@ describe("co-stars", () => {
         offset: 0,
         limit: 60,
       },
-    };
+    });
     const content = renderTree(React.createElement(OverviewView)).container;
     const section = content.querySelector('[data-mod="performer.costars"]');
     expect(section).not.toBeNull();
@@ -168,7 +167,7 @@ describe("co-stars", () => {
   it("opens the panel with the library's portrait, not the source one", () => {
     // The card draws `libraryImage`; the panel it opens must start from the
     // same picture instead of flashing the source portrait.
-    pageState.d = {
+    seedPageDatasets({
       coStars: {
         source: { endpoint: "https://javstash.org/graphql" },
         performers: [
@@ -194,7 +193,7 @@ describe("co-stars", () => {
         offset: 0,
         limit: 60,
       },
-    };
+    });
     const content = renderTree(React.createElement(OverviewView)).container;
     const link = content.querySelector(
       '[data-mod="performer.costars"] .performer-card a'
@@ -241,7 +240,7 @@ describe("subscribed (recent)", () => {
   it("draws the store's local list and opens the recent tab", () => {
     // The module is the performers page's first tab, not the browser's scene
     // groups: the rows come back aggregated by the store.
-    pageState.d = localStars([row]);
+    seedPageDatasets(localStars([row]));
     const content = renderTree(React.createElement(OverviewView)).container;
     const section = content.querySelector('[data-mod="performer.recent"]');
     expect(section?.textContent).toContain("A");
@@ -258,7 +257,7 @@ describe("subscribed (recent)", () => {
   });
 
   it("draws the shared empty state when the window has no rows", () => {
-    pageState.d = localStars([]);
+    seedPageDatasets(localStars([]));
     const content = renderTree(React.createElement(OverviewView)).container;
     expect(content.textContent).toContain("Nothing here yet");
   });

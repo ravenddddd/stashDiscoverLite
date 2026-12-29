@@ -62,7 +62,6 @@ export function EntityWorksSurface(props: {
     error: host.read.error ?? null,
     turnTo: host.read.onPage,
     turn: host.read.turn,
-    repaint: host.read.repaint,
   });
   const binding = sceneListBinding({
     view: host.list.view,

@@ -3,9 +3,8 @@
  *
  * The page root, the header and the tabs are React; the content area is still
  * handed to the view renderers one at a time, so this file is the seam the
- * migration moves through. `pageState` is an external store: `usePageVersion`
- * subscribes, and anything that changes what the page shows ends with
- * `notifyPage()`.
+ * migration moves through. The page store's slices are zustand state: the
+ * shell and each view subscribe to the fields they draw.
  *
  * The actions themselves live in `actions.ts`; this file renders and follows
  * the address, and re-exports the action surface for the views and tests.
@@ -24,10 +23,10 @@ import {
   viewDataKeys,
 } from "./page-data";
 import {
-  notifyPage,
-  pageState,
-  pageVersion,
-  subscribePage,
+  pageRefs,
+  setPageDataset,
+  setPageNavigation,
+  usePageStore,
 } from "@/features/core/state";
 import { useDecisionRepaint } from "@/stores/decision-repaint";
 import { SourcePicker } from "./source-picker";
@@ -98,12 +97,10 @@ export {
   switchView,
 } from "./actions";
 
-/** Re-renders the shell whenever `pageState` changes. */
-function usePageVersion(): number {
-  return React.useSyncExternalStore(subscribePage, pageVersion, pageVersion);
-}
-
 function PageHead(): unknown {
+  const sourceEndpoint = usePageStore(
+    (state) => state.navigation.sourceEndpoint
+  );
   // The source pick re-reads the page: drop what the old source answered and
   // start the datasets again.
   const reloadForSource = reloadForSourceChange;
@@ -112,7 +109,7 @@ function PageHead(): unknown {
   // page layer above it, so a pick here has to drop the address's value
   // first or it would be shadowed by it.
   const pickSource = () => {
-    if (pageState.sourceEndpoint !== null) setSourceEndpoint(null);
+    if (sourceEndpoint !== null) setSourceEndpoint(null);
     else reloadForSource();
   };
 
@@ -133,10 +130,11 @@ function PageHead(): unknown {
 }
 
 function PageTabs(): unknown {
+  const view = usePageStore((state) => state.navigation.view);
   // The three lists are one tab; whichever mode is on screen keeps it active.
-  const active = (MODE_VIEWS as readonly string[]).includes(pageState.view)
+  const active = (MODE_VIEWS as readonly string[]).includes(view)
     ? "scenes"
-    : pageState.view;
+    : view;
   return (
     <Tabs
       className="sdl-dp-tabs"
@@ -159,13 +157,14 @@ function PageTabs(): unknown {
 
 /** A missing stash-box is one whole-page notice, not one per module. */
 function NoBoxNotice(): unknown {
+  const error = usePageStore((state) => state.datasets.subscribed?.error);
   return (
     <StatePanel
       kind="error"
-      message={errText(pageState.err.subscribed)}
+      message={errText(error)}
       retry={() => {
-        pageState.err.subscribed = null;
-        ensureData(viewDataKeys(pageState.view), true);
+        setPageDataset("subscribed", { error: undefined });
+        ensureData(viewDataKeys(usePageStore.getState().navigation.view), true);
       }}
     >
       <Button
@@ -199,19 +198,26 @@ const VIEW_COMPONENTS: Record<string, (props: { view: string }) => unknown> = {
 
 /** The converted view, between the page chrome and its content. */
 function ViewHost(): unknown {
-  const view = pageState.view;
+  const view = usePageStore((state) => state.navigation.view);
+  const hasSubscribedData = usePageStore((state) =>
+    Boolean(state.datasets.subscribed?.data)
+  );
+  const subscribedNoBox = usePageStore(
+    (state) =>
+      (state.datasets.subscribed?.error as { sdlKind?: string } | undefined)
+        ?.sdlKind === "no-box"
+  );
   const Component = VIEW_COMPONENTS[view] || OverviewView;
   const noBox =
     view !== "settings" &&
     view !== "downloads" &&
-    !pageState.d.subscribed &&
-    (pageState.err.subscribed as { sdlKind?: string } | null)?.sdlKind ===
-      "no-box";
+    !hasSubscribedData &&
+    subscribedNoBox;
   return (
     <div
       className="sdl-dp-content"
       ref={(element: HTMLDivElement | null) => {
-        pageState.refs.content = element;
+        pageRefs.content = element;
       }}
     >
       {noBox ? <NoBoxNotice /> : <Component view={view} />}
@@ -236,8 +242,10 @@ function startFromAddress(pathname: string, search: string): void {
   try {
     const address = parseAddress(pathname, search);
     applyAddress(address);
-    pageState.view = address.view;
-    if (address.mode) pageState.scenesMode = address.mode;
+    setPageNavigation({
+      view: address.view,
+      ...(address.mode ? { scenesMode: address.mode } : {}),
+    });
     // An entity path without an id shows the overview; leave the location
     // unseen so the follower rewrites it to the page's root (a host router
     // does that on mount, the poll on its next tick).
@@ -267,7 +275,7 @@ function followAddress(pathname: string, search: string): void {
   // reload or a shared link does not land on the empty path again.
   if (entityPathWithoutId(pathname)) {
     // The card that painted the previous entity is not this page's.
-    pageState.performerGroup = null;
+    setPageNavigation({ performerGroup: null });
     replaceAddress(DISCOVER_PATH);
   }
   const sameEntity =
@@ -292,25 +300,14 @@ function followAddress(pathname: string, search: string): void {
       // source-only performer.
       reloadViewDataForFilter();
     }
-    if (
-      changes.tabChanged ||
-      changes.sourceChanged ||
-      changes.sortChanged ||
-      changes.searchChanged ||
-      changes.searchByChanged ||
-      changes.performerChanged ||
-      changes.criteriaChanged ||
-      changes.pageChanged
-    ) {
-      notifyPage();
-    }
     return;
   }
-  pageState.view = address.view;
-  if (address.mode) pageState.scenesMode = address.mode;
-  if (changes.resetPerformerGroup) pageState.performerGroup = null;
+  setPageNavigation({
+    view: address.view,
+    ...(address.mode ? { scenesMode: address.mode } : {}),
+    ...(changes.resetPerformerGroup ? { performerGroup: null } : {}),
+  });
   ensureViewData(address.view);
-  notifyPage();
 }
 
 /**
@@ -363,11 +360,11 @@ interface PageRouteProps {
 }
 
 export function Page(props: PageRouteProps = {}): unknown {
-  usePageVersion();
   // The shell draws the plugin's own text; a language chosen for the plugin
   // alone does not re-render Stash's tree, so the shell follows the locale
   // revision too.
   useLocale();
+  const [, forceResize] = React.useState(0);
   // The address the page opened on is applied once, before the first paint;
   // a later location is the follower's job (`useAddressSync`).
   const started = React.useRef(false);
@@ -415,7 +412,7 @@ export function Page(props: PageRouteProps = {}): unknown {
     let live = true;
     const enter = () => {
       if (!live) return;
-      const view = pageState.view;
+      const view = usePageStore.getState().navigation.view;
       if (!sceneModeEnabled(view)) {
         switchView(DEFAULT_SCENE_MODE);
         return;
@@ -432,9 +429,8 @@ export function Page(props: PageRouteProps = {}): unknown {
     // A Sync just ran: the rows on screen are stale but still worth reading.
     // They stay until the re-read lands, and the status line says so.
     void syncIfDue().then((ran) => {
-      if (!ran || !pageState.refs.content?.isConnected) return;
-      refreshDatasets(viewDataKeys(pageState.view));
-      notifyPage();
+      if (!ran || !pageRefs.content?.isConnected) return;
+      refreshDatasets(viewDataKeys(usePageStore.getState().navigation.view));
     });
     return () => {
       live = false;
@@ -446,15 +442,15 @@ export function Page(props: PageRouteProps = {}): unknown {
   // so the injected tab on a native page does not trigger these reads.
   React.useEffect(() => {
     return useDecisionRepaint.subscribe(() => {
-      const current = viewDataKeys(pageState.view);
-      if (pageState.view === "search" && pageState.d.search) {
+      const { navigation, datasets } = usePageStore.getState();
+      const current = viewDataKeys(navigation.view);
+      if (navigation.view === "search" && datasets.search?.data) {
         current.push("search");
       }
-      const loaded = current.filter((key) => pageState.d[key]);
-      const missing = current.filter((key) => !pageState.d[key]);
+      const loaded = current.filter((key) => datasets[key]?.data);
+      const missing = current.filter((key) => !datasets[key]?.data);
       if (loaded.length) refreshDatasets(loaded);
       if (missing.length) ensureData(missing);
-      notifyPage();
     });
   }, []);
 
@@ -471,10 +467,10 @@ export function Page(props: PageRouteProps = {}): unknown {
       clearTimeout(timer);
       timer = setTimeout(() => {
         if (
-          pageState.refs.content?.isConnected &&
-          pageState.view === "overview"
+          pageRefs.content?.isConnected &&
+          usePageStore.getState().navigation.view === "overview"
         ) {
-          notifyPage();
+          forceResize((count) => count + 1);
         }
       }, 200);
     };
@@ -489,7 +485,7 @@ export function Page(props: PageRouteProps = {}): unknown {
     <div
       className="sdl-dp-page"
       ref={(element: HTMLDivElement | null) => {
-        pageState.refs.page = element;
+        pageRefs.page = element;
       }}
     >
       <PageHead />

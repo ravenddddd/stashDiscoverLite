@@ -29,8 +29,9 @@ import {
 } from "@/features/scene-card";
 import {
   MAX_STREAM_PAGE_SIZE,
-  pageSize,
-  pageState,
+  setPageDataset,
+  usePageSize,
+  usePageStore,
 } from "@/features/core/state";
 import { errText } from "@/lib/failure-text";
 import { StatePanel } from "@/ui/scene-list/state-panel";
@@ -72,21 +73,26 @@ export function SearchPane(props: {
   /** The mode row, which stays on screen whatever the list is doing. */
   modeTabs: unknown;
 }): unknown {
-  const data = pageState.d.search as SourceSearchResult | undefined;
-  const error = pageState.err.search;
+  const entry = usePageStore((state) => state.datasets.search);
+  const data = entry?.data as SourceSearchResult | undefined;
+  const error = entry?.error;
+  const search = usePageStore((state) => state.query.search);
+  const searchBy = usePageStore((state) => state.query.searchBy);
+  const page = usePageStore((state) => state.query.page);
+  const sourceEndpoint = usePageStore(
+    (state) => state.navigation.sourceEndpoint
+  );
   // A term with no answer yet is a read in flight: the first search starts
   // from no data at all, and the store only repaints a cold read when its
   // answer lands. The prompt (no term) is not a wait.
-  const busy =
-    pageState.loading.search === true ||
-    (!!pageState.search && !data && !error);
+  const busy = entry?.loading === true || (!!search && !data && !error);
   // The toolbar's quick controls draw one value each; the dialog above them
   // edits the same criteria, so there is one filter with three ways into it.
   // The term belongs to the same model: applying a filter writes the model
   // back to the page, and a model without it would clear the search box.
   const quick = useSceneQuickFilters(pluginSettingsSnapshot() ?? {});
 
-  const perPage = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
+  const perPage = Math.min(usePageSize(), MAX_STREAM_PAGE_SIZE);
   const rows = useSceneStateFilteredItems(
     data?.items as unknown as SceneItem[] | undefined,
     quick.model
@@ -95,10 +101,10 @@ export function SearchPane(props: {
   const totalPages = Math.max(1, Math.ceil(count / perPage));
   // The page is the address's, so it moves through the action, not the module
   // store during render; the render itself draws the page it will settle on.
-  const currentPage = pageState.page > totalPages ? 1 : pageState.page;
+  const currentPage = page > totalPages ? 1 : page;
   React.useEffect(() => {
-    if (pageState.page > totalPages) pageActions().setPage?.(1);
-  }, [pageState.page, totalPages]);
+    if (page > totalPages) pageActions().setPage?.(1);
+  }, [page, totalPages]);
   const summary = data
     ? summaryText(
         data.source.name || data.source.host,
@@ -109,8 +115,7 @@ export function SearchPane(props: {
 
   // A re-read blanks `data` while it runs; the pickers must keep the source
   // they were last scoped to instead of falling back to "" (every source).
-  const resolvedEndpoint =
-    data?.source?.endpoint ?? pageState.sourceEndpoint ?? "";
+  const resolvedEndpoint = data?.source?.endpoint ?? sourceEndpoint ?? "";
   const endpointRef = React.useRef("");
   if (resolvedEndpoint) endpointRef.current = resolvedEndpoint;
   const endpoint = resolvedEndpoint || endpointRef.current;
@@ -129,7 +134,7 @@ export function SearchPane(props: {
           search_by: data.by,
           search_window_at: data.windowAt,
         }
-      : { search_term: pageState.search, search_by: pageState.searchBy },
+      : { search_term: search, search_by: searchBy },
   });
 
   // The rows on screen belong to the offset they were read for. A page reset
@@ -137,11 +142,11 @@ export function SearchPane(props: {
   // past the end — moves the number without a read; the pane reads the page
   // it now draws instead of painting the old rows under the new number.
   React.useEffect(() => {
-    if (!data || !pageState.search) return;
+    if (!data || !search) return;
     if (data.offset === (currentPage - 1) * perPage) return;
-    if (pageState.loading.search) return;
+    if (entry?.loading) return;
     void pageActions().loadDataset?.("search");
-  }, [data, currentPage, perPage, pageState.search]);
+  }, [data, currentPage, perPage, search, entry?.loading]);
 
   const list = useSceneList({
     page: currentPage,
@@ -153,14 +158,13 @@ export function SearchPane(props: {
     error: error ? errText(error) : null,
     turnTo: (next) =>
       pageActions().turnDataset?.("search", next) ?? Promise.resolve(),
-    repaint: () => pageActions().render(),
   });
 
   const toolbar = (
     <SceneToolbar
       view="search"
       // Nothing to filter before a term has been asked.
-      filterButton={pageState.search ? filterKit.button : undefined}
+      filterButton={search ? filterKit.button : undefined}
       perPage={perPage}
       zoom={list.zoom}
       onZoom={list.setZoom}
@@ -168,24 +172,24 @@ export function SearchPane(props: {
       manual
       onSubmit={(value) => pageActions().submitSearch?.(value)}
       searchSwitch={(draft) => (
-        <SearchFieldSwitch by={pageState.searchBy} draft={draft} />
+        <SearchFieldSwitch by={searchBy} draft={draft} />
       )}
       quick={quick}
     />
   );
 
   const retry = (): void => {
-    delete pageState.err.search;
+    setPageDataset("search", { error: undefined });
     void pageActions().loadDataset?.("search", true);
   };
 
   let body: unknown;
-  if (!pageState.search) {
+  if (!search) {
     body = (
       <StatePanel
         kind="empty"
         message={t("sdl.scenes.search.prompt", {
-          field: searchFieldLabel(pageState.searchBy).toLowerCase(),
+          field: searchFieldLabel(searchBy).toLowerCase(),
         })}
       />
     );
@@ -208,7 +212,7 @@ export function SearchPane(props: {
         {...list.viewProps}
         items={rows}
         tags={filterKit.tags}
-        sidebar={pageState.search ? filterKit.sidebar : undefined}
+        sidebar={search ? filterKit.sidebar : undefined}
         sidebarOpen={filterKit.sidebarOpen}
         onToggleSidebar={() => filterKit.setSidebarOpen(!filterKit.sidebarOpen)}
         toolbar={toolbar}
@@ -216,7 +220,7 @@ export function SearchPane(props: {
       >
         {body}
       </SceneListView>
-      {pageState.search ? filterKit.dialog : null}
+      {search ? filterKit.dialog : null}
     </>
   );
 }

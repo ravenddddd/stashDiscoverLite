@@ -34,8 +34,11 @@ import {
 import {
   MAX_STREAM_PAGE_SIZE,
   pageSize,
-  pageState,
+  setPageBoxes,
+  setPageDataset,
+  setPageQuery,
   toNum,
+  usePageStore,
 } from "@/features/core/state";
 import type { DatasetOptions } from "@/features/core/data/base";
 import { invalidateLocalMemos } from "@/features/core/data/source";
@@ -109,17 +112,17 @@ function windowFor(key: string): {
   limit?: number;
 } {
   if (!PAGED_DATASETS.has(key)) return { page: 1 };
+  const { navigation, query } = usePageStore.getState();
   // The overview's modules are native front-page rows: one carousel window of
   // 25 cards each, whatever page size the list views are set to.
-  if (pageState.view === "overview") {
+  if (navigation.view === "overview") {
     return { page: 1, offset: 0, limit: OVERVIEW_LIMIT };
   }
   const limit = Math.min(pageSize(), MAX_STREAM_PAGE_SIZE);
   // Only the list on screen is the page the reader turned to: an overview
   // module or an entity header reads the first window, whatever page the
   // feed was left on.
-  const page =
-    pageState.view === key ? Math.max(1, toNum(pageState.page, 1)) : 1;
+  const page = navigation.view === key ? Math.max(1, toNum(query.page, 1)) : 1;
   return { page, offset: (page - 1) * limit, limit };
 }
 
@@ -134,12 +137,13 @@ function signatureOf(key: string): string {
   if (!PAGED_DATASETS.has(key)) return "";
   const window = windowFor(key);
   const sort = effectiveSort(key);
+  const { navigation, query } = usePageStore.getState();
   return JSON.stringify([
     window.offset,
     window.limit,
-    pageState.sourceEndpoint,
-    pageState.criteria,
-    pageState.search,
+    navigation.sourceEndpoint,
+    query.criteria,
+    query.search,
     searchByFor(key) ?? "",
     sort?.key,
     sort?.dir,
@@ -156,17 +160,18 @@ function signatureOf(key: string): string {
  */
 function effectiveSort(key: string): SortChoice | undefined {
   if (!PAGED_DATASETS.has(key)) return undefined;
-  if (pageState.view === "overview") return defaultSortFor(key);
+  const { navigation, query } = usePageStore.getState();
+  if (navigation.view === "overview") return defaultSortFor(key);
   return {
-    key: pageState.sortKey,
-    dir: pageState.sortDir,
-    seed: pageState.sortSeed,
+    key: query.sortKey,
+    dir: query.sortDir,
+    seed: query.sortSeed,
   };
 }
 
 /** The search field belongs to the search dataset only. */
 function searchByFor(key: string): SearchBy | undefined {
-  return key === "search" ? pageState.searchBy : undefined;
+  return key === "search" ? usePageStore.getState().query.searchBy : undefined;
 }
 
 /** Datasets whose stored rows can be the first paint. */
@@ -224,7 +229,7 @@ function readOptions(
     sort: sort?.key,
     direction: sort?.dir,
     seed: sort?.seed,
-    q: pageState.search || undefined,
+    q: usePageStore.getState().query.search || undefined,
     by: searchByFor(key),
   };
 }
@@ -247,13 +252,15 @@ function toastRefreshFailure(key: string, error: unknown): void {
 }
 
 function fail(key: string, failure: unknown): void {
-  pageState.loading[key] = false;
-  pageState.refreshing[key] = false;
-  pageState.err[key] = failure;
+  const hadRows = Boolean(usePageStore.getState().datasets[key]?.data);
+  setPageDataset(key, {
+    loading: false,
+    refreshing: false,
+    error: failure,
+  });
   // The rows on screen survive a failed refresh: say why beside them instead
   // of replacing them with the error panel.
-  if (pageState.d[key]) toastRefreshFailure(key, failure);
-  repaint();
+  if (hadRows) toastRefreshFailure(key, failure);
 }
 
 /**
@@ -273,9 +280,9 @@ function listFor(key: string): SceneListController<FeedPage> {
     setPage: (page) => {
       // Only the list on screen owns the page number; an overview module or a
       // stored header reads the first window whatever page the feed is on.
-      if (pageState.view !== key) return;
+      if (usePageStore.getState().navigation.view !== key) return;
       if (writePage) writePage(page);
-      else pageState.page = page;
+      else setPageQuery({ page });
     },
     perPage: () => windowFor(key).limit ?? MAX_STREAM_PAGE_SIZE,
     read: (page, options) => {
@@ -286,10 +293,10 @@ function listFor(key: string): SceneListController<FeedPage> {
     apply: (page, meta) => applyPage(key, page, meta),
     error: (failure) => fail(key, failure),
     onStatus: (status) => {
-      const refreshChanged = pageState.refreshing[key] !== status.refreshing;
-      pageState.loading[key] = status.loading;
-      pageState.refreshing[key] = status.refreshing;
-      if (refreshChanged) repaint();
+      setPageDataset(key, {
+        loading: status.loading,
+        refreshing: status.refreshing,
+      });
     },
   });
   lists.set(key, list);
@@ -301,29 +308,28 @@ function applyPage(key: string, page: FeedPage, meta: PagedApply): void {
   // An empty quick answer is not worth painting — an empty list flashing
   // before the real one is worse than the spinner. The fresh read follows.
   if (meta.quick && paintedRows(result).length === 0) return;
-  pageState.d[key] = result;
-  pageState.loading[key] = false;
-  // A quick paint keeps the shell in "refreshing" until the fresh read lands;
-  // the fresh answer (or a silent entry refresh) ends it.
-  pageState.refreshing[key] = meta.quick && !meta.storedTurn;
-  pageState.err[key] = null;
+  setPageDataset(key, {
+    data: result,
+    loading: false,
+    // A quick paint keeps the shell in "refreshing" until the fresh read
+    // lands; the fresh answer (or a silent entry refresh) ends it.
+    refreshing: meta.quick && !meta.storedTurn,
+    error: undefined,
+  });
   if (key === "subscribed") {
-    pageState.boxes = result.boxes || [];
-    syncSource();
+    setPageBoxes(result.boxes || []);
   }
-  repaint();
 }
 
 /** The view already has rows and the same question: refresh behind them. */
 async function background(key: string): Promise<void> {
-  pageState.err[key] = null;
+  setPageDataset(key, { error: undefined });
   await listFor(key).refreshQuiet(true);
 }
 
 /** Read in front of the reader: another question, or no rows yet. */
 async function foreground(key: string, force = true): Promise<void> {
-  pageState.err[key] = null;
-  repaint();
+  setPageDataset(key, { error: undefined });
   await listFor(key).refreshForeground(force);
 }
 
@@ -336,17 +342,18 @@ async function foreground(key: string, force = true): Promise<void> {
  */
 export function rewindowDataset(
   key: string,
-  force = pageState.d[key] === undefined
+  force = usePageStore.getState().datasets[key]?.data === undefined
 ): Promise<void> {
   return foreground(key, force);
 }
 
 /** The first load: the store's rows, then the fresh read, in that order. */
 async function coldPaint(key: string): Promise<void> {
-  pageState.loading[key] = true;
-  pageState.refreshing[key] = false;
-  pageState.err[key] = null;
-  repaint();
+  setPageDataset(key, {
+    loading: true,
+    refreshing: false,
+    error: undefined,
+  });
   await listFor(key).coldPaint(QUICK_DATASETS.has(key));
 }
 
@@ -385,7 +392,8 @@ export function loadDataset(
   keepRows = false
 ): Promise<void> {
   if (!DATASETS[key] || !datasetEnabled(key)) return Promise.resolve();
-  if (!pageState.d[key]) return force ? foreground(key) : coldPaint(key);
+  if (!usePageStore.getState().datasets[key]?.data)
+    return force ? foreground(key) : coldPaint(key);
   if (force) return keepRows ? background(key) : foreground(key);
   if (!sameQuestion(key)) return foreground(key);
   return Promise.resolve();
@@ -420,7 +428,7 @@ export function refreshStreamDataset(key: string): Promise<boolean> {
 export function refreshDatasets(keys: string[]): void {
   for (const key of keys) {
     if (!DATASETS[key] || !datasetEnabled(key)) continue;
-    if (pageState.d[key]) void background(key);
+    if (usePageStore.getState().datasets[key]?.data) void background(key);
     else void foreground(key);
   }
 }
@@ -468,18 +476,12 @@ export async function syncIfDue(): Promise<boolean> {
   }
 }
 
-let repaint: () => void = () => undefined;
-let syncSource: () => void = () => undefined;
 let writePage: ((page: number) => void) | null = null;
 
 /** Registered by the shell once it has built the chrome. */
 export function setDataHandlers(handlers: {
-  repaint?: () => void;
-  syncSource?: () => void;
   setPage?: (page: number) => void;
 }): void {
-  if (handlers.repaint) repaint = handlers.repaint;
-  if (handlers.syncSource) syncSource = handlers.syncSource;
   if (handlers.setPage) writePage = handlers.setPage;
 }
 
@@ -541,7 +543,7 @@ export function ensureData(keys: string[], force?: boolean): void {
 export function enterDatasets(keys: string[]): void {
   for (const key of keys) {
     if (!DATASETS[key] || !datasetEnabled(key)) continue;
-    if (!pageState.d[key]) {
+    if (!usePageStore.getState().datasets[key]?.data) {
       void coldPaint(key);
       continue;
     }
@@ -550,7 +552,7 @@ export function enterDatasets(keys: string[]): void {
       // and showing them under the new number is what the shell avoids by
       // blanking. The Overview modules draw no loading row over data, so the
       // changed answer drops it too rather than flashing another list's rows.
-      delete pageState.d[key];
+      setPageDataset(key, { data: undefined });
       void foreground(key);
       continue;
     }

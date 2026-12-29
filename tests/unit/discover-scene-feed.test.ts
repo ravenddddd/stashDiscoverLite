@@ -11,14 +11,20 @@ import {
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/features/core/context";
 import { installReactDom } from "./helpers/react-dom";
-import { pageState, setPageSize } from "@/features/core/state";
+import { setPageSize } from "@/features/core/state";
 import {
   feedScope,
   SceneFeedView,
   streamNoteText,
 } from "@/features/scenes/view";
+import {
+  seedPageDatasets,
+  seedPageErrors,
+  seedPageLoading,
+  seedPageRefreshing,
+  setPageQuery,
+} from "./helpers/page-store";
 
-const render = vi.fn();
 const setSort = vi.fn();
 const setPage = vi.fn();
 const refreshDataset = vi.fn();
@@ -58,17 +64,16 @@ beforeEach(() => {
   localStorage.clear();
   setLocale("");
   vi.clearAllMocks();
-  pageState.d = {};
-  pageState.err = {};
-  pageState.loading = {};
-  pageState.refreshing = {};
-  pageState.search = "";
-  pageState.page = 1;
-  pageState.sortKey = "date";
-  pageState.sortDir = "desc";
-  pageState.sortSeed = 0;
+  seedPageDatasets({});
+  seedPageErrors({});
+  seedPageLoading({});
+  seedPageRefreshing({});
+  setPageQuery({ search: "" });
+  setPageQuery({ page: 1 });
+  setPageQuery({ sortKey: "date" });
+  setPageQuery({ sortDir: "desc" });
+  setPageQuery({ sortSeed: 0 });
   setPageActions({
-    render,
     switchView: vi.fn(),
     ensureData: vi.fn(),
     openPerformerFilter: vi.fn(),
@@ -109,8 +114,8 @@ describe("a page past the end", () => {
     // concern (it steps back and remembers the ceiling), and the view draws
     // exactly what that page answered.
     setPageSize(10);
-    pageState.page = 3;
-    pageState.d = { subscribed: { items: [scene(1), scene(2)] } };
+    setPageQuery({ page: 3 });
+    seedPageDatasets({ subscribed: { items: [scene(1), scene(2)] } });
 
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "subscribed" })
@@ -143,8 +148,8 @@ describe("the scene-feed view", () => {
     // among those children could not open until some later render brought
     // them back — clicking the filter button looked like a dead control, and
     // the dialog appeared after switching to another list.
-    pageState.criteria = [];
-    pageState.d = { subscribed: { items: [], complete: true, count: 0 } };
+    setPageQuery({ criteria: [] });
+    seedPageDatasets({ subscribed: { items: [], complete: true, count: 0 } });
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
@@ -162,7 +167,7 @@ describe("the scene-feed view", () => {
     // The page holds the rows the store answered; the pager's reach is the
     // filtered count, not the rows this one page carries.
     setPageSize(2);
-    pageState.d = {
+    seedPageDatasets({
       subscribed: {
         items: [scene(1), scene(2)],
         offset: 0,
@@ -174,7 +179,7 @@ describe("the scene-feed view", () => {
         exhaustive: true,
         window: win(214, 214, true),
       },
-    };
+    });
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "subscribed" })
     ).container;
@@ -184,12 +189,12 @@ describe("the scene-feed view", () => {
   });
 
   it("offers the reshuffle button only while the sort is random", () => {
-    pageState.d = {
+    seedPageDatasets({
       newest: { items: [scene(1)], count: 1, total: 1, stored: 1 },
-    };
-    pageState.sortKey = "random";
-    pageState.sortDir = "desc";
-    pageState.sortSeed = 5;
+    });
+    setPageQuery({ sortKey: "random" });
+    setPageQuery({ sortDir: "desc" });
+    setPageQuery({ sortSeed: 5 });
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
@@ -200,7 +205,7 @@ describe("the scene-feed view", () => {
     reshuffle.click();
     expect(setSort).toHaveBeenCalledWith("random", "desc");
 
-    pageState.sortKey = "date";
+    setPageQuery({ sortKey: "date" });
     const plain = renderTree(
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
@@ -213,7 +218,7 @@ describe("the scene-feed view", () => {
     // The read is keyed by the page, so its rows are exactly one page's worth:
     // slicing them again by the page size would drop half of them.
     setPageSize(1);
-    pageState.d = {
+    seedPageDatasets({
       newest: {
         items: [scene(1), scene(2)],
         offset: 0,
@@ -222,7 +227,7 @@ describe("the scene-feed view", () => {
         total: 90,
         stored: 100,
       },
-    };
+    });
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
@@ -231,7 +236,7 @@ describe("the scene-feed view", () => {
 
   it("takes the pager's extent from the server, not from the rows in hand", () => {
     setPageSize(40);
-    pageState.d = {
+    seedPageDatasets({
       newest: {
         items: [scene(1)],
         offset: 0,
@@ -241,7 +246,7 @@ describe("the scene-feed view", () => {
         stored: 100,
         window: win(90, 200),
       },
-    };
+    });
     const paged = renderTree(
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
@@ -249,7 +254,7 @@ describe("the scene-feed view", () => {
 
     // A source that has been walked to its end keeps one page, however few
     // rows it turned out to have.
-    pageState.d = {
+    seedPageDatasets({
       newest: {
         items: [scene(1)],
         offset: 0,
@@ -260,7 +265,7 @@ describe("the scene-feed view", () => {
         complete: true,
         window: win(1, 1, true),
       },
-    };
+    });
     const single = renderTree(
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
@@ -269,7 +274,7 @@ describe("the scene-feed view", () => {
 
   it("marks both capped feeds with a plus", () => {
     setPageSize(40);
-    pageState.d = {
+    seedPageDatasets({
       trending: {
         items: [scene(1)],
         offset: 120,
@@ -281,7 +286,7 @@ describe("the scene-feed view", () => {
         complete: false,
         window: win(149, 149),
       },
-    };
+    });
     const settled = renderTree(
       React.createElement(SceneFeedView, { view: "trending" })
     ).container;
@@ -293,7 +298,7 @@ describe("the scene-feed view", () => {
 
     // Before the two stored pages are in, the total is the capped reach, not
     // the rows the filters have left; it is still a plus.
-    pageState.d = {
+    seedPageDatasets({
       trending: {
         items: [scene(1)],
         offset: 0,
@@ -305,7 +310,7 @@ describe("the scene-feed view", () => {
         complete: false,
         window: win(50, 200),
       },
-    };
+    });
     const open = renderTree(
       React.createElement(SceneFeedView, { view: "trending" })
     ).container;
@@ -315,7 +320,7 @@ describe("the scene-feed view", () => {
 
     // The newest feed is a truncated window of a much larger source; its
     // reach is also drawn with a plus.
-    pageState.d = {
+    seedPageDatasets({
       newest: {
         items: [scene(1)],
         offset: 0,
@@ -326,7 +331,7 @@ describe("the scene-feed view", () => {
         complete: false,
         window: win(200, 200),
       },
-    };
+    });
     const latest = renderTree(
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
@@ -339,7 +344,7 @@ describe("the scene-feed view", () => {
     // Three wanted scenes: a page turn has nothing more to find, so the
     // index counts three and no pager is drawn.
     setPageSize(40);
-    pageState.d = {
+    seedPageDatasets({
       newest: {
         items: [scene(1), scene(2), scene(3)],
         offset: 0,
@@ -350,7 +355,7 @@ describe("the scene-feed view", () => {
         exhaustive: true,
         window: win(3, 3, true),
       },
-    };
+    });
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
@@ -388,7 +393,7 @@ describe("the scene-feed view", () => {
 
   it("keeps the rows and says it is refreshing while they are re-read", () => {
     setPageSize(40);
-    pageState.d = {
+    seedPageDatasets({
       newest: {
         items: [scene(1)],
         offset: 0,
@@ -399,8 +404,8 @@ describe("the scene-feed view", () => {
         confirmedAt: Date.now() - 2 * 3_600_000,
         window: win(90, 90),
       },
-    };
-    pageState.refreshing = { newest: true };
+    });
+    seedPageRefreshing({ newest: true });
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
@@ -413,7 +418,7 @@ describe("the scene-feed view", () => {
 
   it("offers the retry beside a failed refresh without dropping its rows", () => {
     setPageSize(40);
-    pageState.d = {
+    seedPageDatasets({
       newest: {
         items: [scene(1)],
         offset: 0,
@@ -424,8 +429,8 @@ describe("the scene-feed view", () => {
         confirmedAt: Date.now() - 2 * 3_600_000,
         window: win(90, 90),
       },
-    };
-    pageState.err = { newest: new Error("source down") };
+    });
+    seedPageErrors({ newest: new Error("source down") });
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
@@ -445,7 +450,7 @@ describe("the scene-feed view", () => {
     // A page turn is a query: the entity tab swaps its grid for the loading
     // panel and hides the index, and so does this list.
     setPageSize(40);
-    pageState.d = {
+    seedPageDatasets({
       newest: {
         items: [scene(1)],
         offset: 0,
@@ -454,8 +459,8 @@ describe("the scene-feed view", () => {
         total: 5000,
         stored: 100,
       },
-    };
-    pageState.loading = { newest: true };
+    });
+    seedPageLoading({ newest: true });
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;
@@ -468,7 +473,7 @@ describe("the scene-feed view", () => {
     // Two hundred rows are stored and none of them is hidden: an empty list,
     // not "1-40 of 200".
     setPageSize(40);
-    pageState.d = {
+    seedPageDatasets({
       newest: {
         items: [],
         offset: 0,
@@ -478,7 +483,7 @@ describe("the scene-feed view", () => {
         stored: 200,
         exhaustive: true,
       },
-    };
+    });
     const content = renderTree(
       React.createElement(SceneFeedView, { view: "newest" })
     ).container;

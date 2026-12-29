@@ -24,8 +24,14 @@ import { installUiLocale } from "@/config/ui-locale";
 import { setLocaleOverride } from "@/lib/i18n";
 import { setPageActions } from "@/features/core/context";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
-import { pageState } from "@/features/core/state";
+
 import { SettingsView } from "@/features/settings/page";
+import {
+  pageSnapshot,
+  seedPageDatasets,
+  seedPageErrors,
+  setPageBoxes,
+} from "./helpers/page-store";
 
 const runPluginOp = vi.hoisted(() => vi.fn());
 
@@ -75,12 +81,11 @@ beforeEach(() => {
     // `undefined`, which is what a real call returns without a backend.
     return Promise.resolve(undefined);
   });
-  pageState.d = {};
-  pageState.err = {};
-  pageState.boxes = [];
+  seedPageDatasets({});
+  seedPageErrors({});
+  setPageBoxes([]);
   installReactDom();
   setPageActions({
-    render: vi.fn(),
     switchView: vi.fn(),
     ensureData: vi.fn(),
     openPerformerFilter: vi.fn(),
@@ -89,9 +94,9 @@ beforeEach(() => {
     callGQL: vi.fn(),
   });
   setDiscoverBridge({
-    boxes: () => pageState.boxes as unknown[],
+    boxes: () => pageSnapshot().boxes as unknown[],
     setBoxes: (boxes) => {
-      pageState.boxes = boxes;
+      setPageBoxes(boxes);
     },
     reload: vi.fn(),
     toast: vi.fn(),

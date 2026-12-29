@@ -13,9 +13,15 @@ import * as React from "react";
 import { cleanup, render } from "@testing-library/react";
 import { setLocale } from "@/lib/i18n";
 import { setPageActions } from "@/features/core/context";
-import { pageState } from "@/features/core/state";
+
 import { SceneFeedView } from "@/features/scenes/view";
 import { installReactDom } from "./helpers/react-dom";
+import {
+  seedPageDatasets,
+  seedPageErrors,
+  seedPageLoading,
+  setPageQuery,
+} from "./helpers/page-store";
 
 const { filterOptions } = vi.hoisted(() => ({
   filterOptions: vi.fn(),
@@ -45,18 +51,17 @@ beforeEach(() => {
   localStorage.clear();
   setLocale("");
   vi.clearAllMocks();
-  pageState.d = {};
-  pageState.err = {};
-  pageState.loading = {};
-  pageState.search = "";
-  pageState.searchBy = "code";
-  pageState.searchRun = 0;
-  pageState.page = 1;
-  pageState.sortKey = "date";
-  pageState.sortDir = "desc";
-  pageState.criteria = [];
+  seedPageDatasets({});
+  seedPageErrors({});
+  seedPageLoading({});
+  setPageQuery({ search: "" });
+  setPageQuery({ searchBy: "code" });
+  setPageQuery({ searchRun: 0 });
+  setPageQuery({ page: 1 });
+  setPageQuery({ sortKey: "date" });
+  setPageQuery({ sortDir: "desc" });
+  setPageQuery({ criteria: [] });
   setPageActions({
-    render: vi.fn(),
     switchView: vi.fn(),
     ensureData: vi.fn(),
     loadDataset: vi.fn(() => Promise.resolve()),
@@ -73,8 +78,8 @@ beforeEach(() => {
 
 describe("the search pane's filter sections", () => {
   it("offer the entities of the submitted term's window", () => {
-    pageState.search = "SSIS-123";
-    pageState.d = {
+    setPageQuery({ search: "SSIS-123" });
+    seedPageDatasets({
       search: {
         query: "SSIS-123",
         by: "code",
@@ -85,7 +90,7 @@ describe("the search pane's filter sections", () => {
         sourceTotal: 0,
         source: { endpoint: "https://javstash.org/graphql" },
       },
-    };
+    });
 
     render(React.createElement(SceneFeedView, { view: "search" }));
 

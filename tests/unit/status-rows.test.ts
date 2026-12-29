@@ -184,7 +184,6 @@ const kinds: StatusKind[] = [downloaderKind, indexerKind];
 
 function installActions(): void {
   setPageActions({
-    render: vi.fn(),
     switchView: vi.fn(),
     ensureData: vi.fn(),
     openPerformerFilter: vi.fn(),

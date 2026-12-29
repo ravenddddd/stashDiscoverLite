@@ -21,24 +21,29 @@ vi.mock("@/features/discover/page-data", () => ({
 }));
 
 import { switchView } from "@/features/discover/page";
-import { pageState } from "@/features/core/state";
+import {
+  pageSnapshot,
+  seedPageDatasets,
+  setPageNavigation,
+  setPageQuery,
+} from "./helpers/page-store";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  pageState.view = "newest";
-  pageState.scenesMode = "newest";
-  pageState.page = 1;
-  pageState.d = {};
+  setPageNavigation({ view: "newest" });
+  setPageNavigation({ scenesMode: "newest" });
+  setPageQuery({ page: 1 });
+  seedPageDatasets({});
 });
 
 describe("re-selecting the active view", () => {
   it("resets the page and names the view's datasets", () => {
-    pageState.page = 3;
-    pageState.d = { newest: { items: [] } };
+    setPageQuery({ page: 3 });
+    seedPageDatasets({ newest: { items: [] } });
 
     switchView("newest");
 
-    expect(pageState.page).toBe(1);
+    expect(pageSnapshot().page).toBe(1);
     // The read policy lives in enterDatasets: the page reset changed the
     // window, so it reads in front of the old page's rows.
     expect(mocks.enterDatasets).toHaveBeenCalledWith(["newest"]);

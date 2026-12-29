@@ -32,9 +32,10 @@ vi.mock("@/ui/hooks/use-plugin-settings", () => ({
 }));
 
 import { resetStashBoxesCache } from "@/data/source-rows";
-import { pageState } from "@/features/core/state";
+
 import { SourcePicker } from "@/features/discover/source-picker";
 import { setSourcePick } from "@/stores/source-pick";
+import { setPageNavigation } from "./helpers/page-store";
 
 const STASHDB = "https://stashdb.org/graphql";
 const JAVSTASH = "https://javstash.org/graphql";
@@ -83,12 +84,12 @@ beforeEach(() => {
       { endpoint: JAVSTASH, enabled: true },
     ]),
   };
-  pageState.sourceEndpoint = null;
+  setPageNavigation({ sourceEndpoint: null });
 });
 
 afterEach(() => {
   cleanup();
-  pageState.sourceEndpoint = null;
+  setPageNavigation({ sourceEndpoint: null });
 });
 
 describe("the head's source picker", () => {
@@ -99,12 +100,12 @@ describe("the head's source picker", () => {
 
   it("keeps naming it when the page's own source differs", async () => {
     setSourcePick(JAVSTASH);
-    pageState.sourceEndpoint = STASHDB;
+    setPageNavigation({ sourceEndpoint: STASHDB });
     expect(toggleText(await mount())).toBe("JavStash");
   });
 
   it("falls back to the settings' first source", async () => {
-    pageState.sourceEndpoint = JAVSTASH;
+    setPageNavigation({ sourceEndpoint: JAVSTASH });
     expect(toggleText(await mount())).toBe("StashDB");
   });
 
