@@ -196,9 +196,11 @@ describe("the front end's layers", () => {
       // The surfaces, reading the shared runtime instead of the shell.
       "entities -> core",
       "entities -> entity",
+      "entities -> entity-works",
       "entities -> filter",
-      "entities -> scene-card",
       "entity -> filter",
+      "entity-works -> filter",
+      "entity-works -> scene-card",
       "overview -> core",
       // The overview draws scene cards from the shared list filter's state.
       "overview -> filter",

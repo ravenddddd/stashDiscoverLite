@@ -12,10 +12,19 @@
 import { isSceneState, type SceneStateFilter } from "@/config/scene-state";
 import type { PerformerGender } from "@/config/performer-filter";
 import { genderBucketOf, genderValuesOf } from "@/config/performer-filter";
+import {
+  releasedOnlyOf,
+  sceneFilterValues,
+  sceneLibraryIncluded,
+  sceneStateOf,
+  type SceneFilterValues,
+} from "@/config/list-preferences";
 import { CriterionModifier } from "@/native/models/list-filter/types";
 import type { MultiStringCriterion } from "@/native/models/list-filter/criteria/criterion";
 import type { ListFilterModel } from "@/native/models/list-filter/filter";
+import { FilmListFilterOptions } from "@/native/models/list-filter/scenes";
 import { React } from "@/ui/react";
+import { filterFromPage } from "./host";
 
 export interface QuickValue<T> {
   /** What the control draws, and what a frozen press writes back. */
@@ -163,6 +172,59 @@ export function sceneQuickShapes(
     released: releasedShape(model),
     sceneState: sceneStateShape(model, stateFallback, seeded),
     owned: ownedShape(model),
+  };
+}
+
+/** The criteria's quick values, as the toolbar and the dialog read them. */
+export interface SceneQuickFilters {
+  /** The criteria as a filter model, ready to apply back. */
+  model: ListFilterModel;
+  /** The saved preferences the controls fall back to. */
+  defaults: SceneFilterValues;
+  /** Whether the address names criteria of its own. */
+  seeded: boolean;
+  released: QuickValue<boolean>;
+  sceneState: QuickValue<SceneStateFilter | null>;
+  owned: QuickValue<boolean>;
+}
+
+/**
+ * The criteria's quick values for one surface.
+ *
+ * The caller supplies where its criteria and search live and whether the
+ * address named them; the settings are the values a frozen control falls back
+ * to. The hook lives here so a page-bound surface and the injected tab build
+ * the same shapes, not two copies of the same rules.
+ */
+export function useSceneQuickFiltersFor(input: {
+  criteria: readonly string[];
+  search: string;
+  settings: Record<string, unknown> | null | undefined;
+  seeded: boolean;
+}): SceneQuickFilters {
+  const model = filterFromPage(
+    { criteria: input.criteria, search: input.search },
+    FilmListFilterOptions
+  );
+  const defaults = sceneFilterValues(input.settings ?? {});
+  const stateDefault = sceneStateOf(defaults.scene_state) ?? "normal";
+  const shapes = sceneQuickShapes(model, stateDefault, input.seeded);
+  const released = useQuickValue(
+    shapes.released,
+    releasedOnlyOf(defaults.released)
+  );
+  const sceneState = useQuickValue(shapes.sceneState, stateDefault);
+  const owned = useQuickValue(
+    shapes.owned,
+    sceneLibraryIncluded(defaults.library)
+  );
+  return {
+    model,
+    defaults,
+    seeded: input.seeded,
+    released,
+    sceneState,
+    owned,
   };
 }
 
