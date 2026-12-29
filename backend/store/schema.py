@@ -14,10 +14,10 @@ the settings — moves forward and is never dropped. A change that reshapes an
 existing table is not additive and needs an explicit upgrade path in the
 release, not a rebuild here.
 
-Version 2 renames the hidden scene decision value from `ignored` to `hidden`;
-the row shape is unchanged, so the version 1 upgrade only rewrites that
-column. Version 3 backfills `box_tags` names from each scene's `tags_json`, so
-the tag picker can read names without expanding every scene's JSON.
+Version 2 renames the hidden scene decision value from `ignored` to `hidden`
+and backfills `box_tags` names from each scene's `tags_json`, so the tag picker
+can read names without expanding every scene's JSON. Both changes are folded
+into the version 1 upgrade.
 
 Only the two link tables carry foreign keys. Every other table either outlives
 the catalog row it names (decisions, downloads, the media ledgers) or is
@@ -29,7 +29,7 @@ import re
 
 from ..core.errors import PluginError
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 2
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS scenes (
@@ -450,7 +450,6 @@ def _migrate_data(conn, version):
         conn.execute(
             "UPDATE decisions SET kind='hidden' WHERE kind='ignored'"
         )
-    if version < 3:
         conn.execute(
             """
             WITH elements AS (
