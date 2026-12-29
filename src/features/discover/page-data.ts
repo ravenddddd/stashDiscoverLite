@@ -16,7 +16,8 @@ import { pluginErrorMessage } from "@/api/plugin-op";
 import { runPluginTask, syncStatus, waitPluginTask } from "@/api/tasks";
 import { t } from "@/lib/i18n";
 import { toast } from "@/ui/toast";
-import { PagedList, type PagedApply, type PagedPage } from "@/data/paged-list";
+import type { PagedApply, PagedPage } from "@/data/paged-list";
+import { SceneListController } from "@/data/scene-list-controller";
 import {
   getCachedData,
   getDiscoverData,
@@ -261,12 +262,12 @@ function fail(key: string, failure: unknown): void {
  * The host is the adapter: where the page number lives, how to read a page of
  * this dataset, and what to do with the answer. Everything else is shared.
  */
-const lists = new Map<string, PagedList<FeedPage>>();
+const lists = new Map<string, SceneListController<FeedPage>>();
 
-function listFor(key: string): PagedList<FeedPage> {
+function listFor(key: string): SceneListController<FeedPage> {
   const existing = lists.get(key);
   if (existing) return existing;
-  const list = new PagedList<FeedPage>({
+  const list = new SceneListController<FeedPage>({
     signature: () => signatureOf(key),
     page: () => windowFor(key).page,
     setPage: (page) => {
@@ -283,10 +284,13 @@ function listFor(key: string): PagedList<FeedPage> {
       return load(readOptions(key, page, options)).then(feedPage);
     },
     apply: (page, meta) => applyPage(key, page, meta),
-    loading: (loading) => {
-      pageState.loading[key] = loading;
-    },
     error: (failure) => fail(key, failure),
+    onStatus: (status) => {
+      const refreshChanged = pageState.refreshing[key] !== status.refreshing;
+      pageState.loading[key] = status.loading;
+      pageState.refreshing[key] = status.refreshing;
+      if (refreshChanged) repaint();
+    },
   });
   lists.set(key, list);
   return list;
@@ -312,18 +316,15 @@ function applyPage(key: string, page: FeedPage, meta: PagedApply): void {
 
 /** The view already has rows and the same question: refresh behind them. */
 async function background(key: string): Promise<void> {
-  pageState.loading[key] = false;
-  pageState.refreshing[key] = true;
   pageState.err[key] = null;
-  repaint();
-  await listFor(key).refresh({ quiet: true, force: true });
+  await listFor(key).refreshQuiet(true);
 }
 
 /** Read in front of the reader: another question, or no rows yet. */
 async function foreground(key: string, force = true): Promise<void> {
   pageState.err[key] = null;
   repaint();
-  await listFor(key).refresh({ force });
+  await listFor(key).refreshForeground(force);
 }
 
 /**
@@ -346,13 +347,7 @@ async function coldPaint(key: string): Promise<void> {
   pageState.refreshing[key] = false;
   pageState.err[key] = null;
   repaint();
-  const list = listFor(key);
-  // The quick paint is a local read that may fail on its own; the fresh read
-  // that follows is the one whose failure is worth reporting.
-  if (QUICK_DATASETS.has(key)) {
-    await list.firstPaint({ error: () => undefined });
-  }
-  await list.refresh({ quiet: true, force: true });
+  await listFor(key).coldPaint(QUICK_DATASETS.has(key));
 }
 
 /**
