@@ -621,6 +621,49 @@ class CriteriaTest(unittest.TestCase):
         self.assertEqual(result[0]["local_name"], "Merged Tag")
         self.assertEqual(result[0]["count"], 3)
         self.assertTrue(result[0]["in_library"])
+        searched = self.run_op(
+            "catalog.entities",
+            {"endpoint": ENDPOINT, "kind": "tags", "q": "Source A"},
+            stash=stash,
+        )
+        self.assertEqual(
+            [(entry["id"], entry["count"]) for entry in searched],
+            [("t1,t2", 2)],
+        )
+
+    def test_the_picker_reads_every_source_without_an_endpoint(self):
+        self.upsert(
+            row("a1", tags=[{"id": "t1", "name": "Tag A"}]),
+            row("a2", tags=[{"id": "t1", "name": "Tag A"}]),
+            row("a3", tags=[{"id": "t2", "name": "Tag B"}]),
+        )
+        stash = FakeLibrary(
+            [
+                {
+                    "id": "42",
+                    "name": "Local A",
+                    "stash_ids": [
+                        {"endpoint": ENDPOINT, "stash_id": "t1"},
+                    ],
+                },
+                {
+                    "id": "43",
+                    "name": "Local B",
+                    "stash_ids": [
+                        {"endpoint": ENDPOINT, "stash_id": "t2"},
+                    ],
+                },
+            ]
+        )
+        result = self.run_op(
+            "catalog.entities",
+            {"endpoint": "", "kind": "tags"},
+            stash=stash,
+        )
+        self.assertEqual(
+            [(entry["id"], entry["count"]) for entry in result],
+            [("t1", 2), ("t2", 1)],
+        )
 
     def test_the_picker_groups_a_merged_studio_into_one_row(self):
         self.upsert(

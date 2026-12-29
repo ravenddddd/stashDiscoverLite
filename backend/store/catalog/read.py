@@ -8,7 +8,7 @@ import json
 
 from .. import criteria as criteria_filter
 from .. import db, fields, search, shuffle
-from ..sql import in_clause
+from ..sql import in_clause, reset_temp
 from . import filters, projection
 from .constants import BATCH
 
@@ -288,7 +288,9 @@ def _ranked_scene_rows(
     links stays at zero); the page then walks that order and applies the
     filters until `LIMIT` is filled, instead of sorting the whole catalog.
     """
-    conn.execute(
+    reset_temp(
+        conn,
+        "sdl_ranked",
         """
         CREATE TEMP TABLE IF NOT EXISTS sdl_ranked (
             endpoint TEXT NOT NULL,
@@ -304,9 +306,8 @@ def _ranked_scene_rows(
                 endpoint
             )
         ) WITHOUT ROWID
-        """
+        """,
     )
-    conn.execute("DELETE FROM temp.sdl_ranked")
     count_where = " WHERE endpoint = ?" if endpoint else ""
     scene_where = " WHERE s.endpoint = ?" if endpoint else ""
     endpoint_args = [endpoint, endpoint] if endpoint else []
@@ -474,7 +475,9 @@ def _scenes(conn, payload, plugin_dir=None):
     page_state_sql = ""
     page_state_args = []
     if materialized:
-        conn.execute(
+        reset_temp(
+            conn,
+            "sdl_matched",
             """
             CREATE TEMP TABLE IF NOT EXISTS sdl_matched (
                 endpoint TEXT NOT NULL,
@@ -482,9 +485,8 @@ def _scenes(conn, payload, plugin_dir=None):
                 stash_key TEXT NOT NULL,
                 PRIMARY KEY (endpoint, box_scene_id)
             ) WITHOUT ROWID
-            """
+            """,
         )
-        conn.execute("DELETE FROM temp.sdl_matched")
         conn.execute(
             f"""
             INSERT INTO sdl_matched(endpoint, box_scene_id, stash_key)

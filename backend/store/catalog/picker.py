@@ -5,8 +5,14 @@ grouped by the library record they resolve to.
 """
 
 from .. import fields, search, search_windows
-from ..sql import in_clause
+from ..sql import in_clause, reset_temp
 from . import filters
+
+# Sparse searches and small merged groups are worth driving from their own box
+# list; past these points the generic query does less total work.
+PREFILTER_FLOOR = 50
+PREFILTER_RATIO = 5
+MERGED_BOX_LIMIT = 50
 
 ENTITY_KINDS = {
     "performers": {
@@ -50,6 +56,44 @@ def _profile_join(spec, endpoint_expr, id_expr):
     )
 
 
+def _link_filters(spec):
+    """The link join predicate and non-empty id guard for one entity kind."""
+    link_on = spec["link_on"]
+    id_column = spec["id"]
+    return ([link_on] if link_on else []) + [
+        f"{id_column} IS NOT NULL AND {id_column} <> ''"
+    ]
+
+
+def _where_sql(clauses):
+    return " WHERE " + " AND ".join(clauses) if clauses else ""
+
+
+def _group_expr(id_column):
+    return (
+        f"CASE WHEN lm.local_id IS NULL THEN {id_column}"
+        " ELSE 'local:' || lm.local_id END"
+    )
+
+
+def _load_local_map(conn, local_pairs):
+    reset_temp(
+        conn,
+        "picker_local",
+        """
+        CREATE TEMP TABLE IF NOT EXISTS picker_local (
+            box_id TEXT PRIMARY KEY,
+            local_id TEXT NOT NULL
+        ) WITHOUT ROWID
+        """,
+    )
+    conn.executemany(
+        "INSERT OR REPLACE INTO temp.picker_local (box_id, local_id)"
+        " VALUES (?, ?)",
+        local_pairs,
+    )
+
+
 def _search_clauses(payload, local_ids, id_expr, aliases):
     """The name/alias search clauses, with the local-id OR arm."""
     local_clause, local_args = (
@@ -84,6 +128,225 @@ def _pick_rows(rows, local_by_box=None):
     return out
 
 
+def _ascii_lower(value):
+    """SQLite NOCASE folds ASCII letters only."""
+    return "".join(
+        char.lower() if "A" <= char <= "Z" else char for char in value
+    )
+
+
+def _per_box_rows(
+    conn,
+    spec,
+    endpoint,
+    filtered_cte,
+    scene_params,
+    search_sql,
+    search_params,
+    limit=None,
+):
+    """Per-box counts and profile names; SQL orders and limits when asked."""
+    link = spec["link"]
+    id_column = spec["id"]
+    link_from = f" CROSS JOIN {link}" if link else ""
+    where = _where_sql(_link_filters(spec))
+    search_where = _where_sql(search_sql)
+    tail = ""
+    args = [*scene_params]
+    if endpoint:
+        per_id = f"""
+            SELECT {id_column} AS box_id,
+                   COUNT(*) AS scene_count
+            FROM filtered s{link_from}
+            {where}
+            GROUP BY {id_column}
+        """
+        select = f"""
+            SELECT t.box_id,
+                   COALESCE(b.name, '') AS name,
+                   t.scene_count,
+                   ? AS box_endpoint
+            FROM per_id t
+            {_profile_join(spec, "?", "t.box_id")}
+            {search_where}
+        """
+        args.extend([endpoint, endpoint, *search_params])
+    else:
+        per_id = f"""
+            SELECT {spec["endpoint"]} AS box_endpoint,
+                   {id_column} AS box_id,
+                   COUNT(*) AS scene_count
+            FROM filtered s{link_from}
+            {where}
+            GROUP BY box_endpoint, box_id
+        """
+        select = f"""
+            SELECT t.box_id,
+                   COALESCE(b.name, '') AS name,
+                   t.scene_count,
+                   t.box_endpoint
+            FROM per_id t
+            {_profile_join(spec, "t.box_endpoint", "t.box_id")}
+            {search_where}
+        """
+        args.extend(search_params)
+    if limit is not None:
+        tail = """
+            ORDER BY scene_count DESC,
+                     name COLLATE NOCASE ASC
+            LIMIT ?
+        """
+        args.append(limit)
+    sql = f"""
+        {filtered_cte},
+        per_id AS ({per_id})
+        {select}
+        {tail}
+    """
+    return conn.execute(sql, args).fetchall()
+
+
+def _merged_union_counts(
+    conn, spec, merged_pairs, scene_clauses, scene_params
+):
+    """Distinct scene counts per local group for the present merged boxes."""
+    reset_temp(
+        conn,
+        "picker_merged",
+        """
+        CREATE TEMP TABLE IF NOT EXISTS picker_merged (
+            endpoint TEXT NOT NULL,
+            box_id TEXT NOT NULL,
+            local_id TEXT NOT NULL,
+            PRIMARY KEY (endpoint, box_id)
+        ) WITHOUT ROWID
+        """,
+    )
+    conn.executemany(
+        "INSERT OR REPLACE INTO temp.picker_merged"
+        "(endpoint, box_id, local_id) VALUES (?, ?, ?)",
+        merged_pairs,
+    )
+    link = spec["link"]
+    id_column = spec["id"]
+    extra = f" AND {' AND '.join(scene_clauses)}" if scene_clauses else ""
+    if link:
+        from_sql = (
+            f"temp.picker_merged m CROSS JOIN {link} CROSS JOIN scenes s"
+        )
+        link_clause = f"x.endpoint = m.endpoint AND {id_column} = m.box_id"
+    else:
+        from_sql = "temp.picker_merged m CROSS JOIN scenes s"
+        link_clause = f"s.endpoint = m.endpoint AND {id_column} = m.box_id"
+    where = " AND ".join([link_clause, *_link_filters(spec)])
+    sql = f"""
+        SELECT m.local_id,
+               COUNT(DISTINCT s.box_scene_id)
+        FROM {from_sql}
+        WHERE {where}{extra}
+        GROUP BY m.local_id
+    """
+    return {
+        row[0]: int(row[1] or 0)
+        for row in conn.execute(sql, scene_params)
+    }
+
+
+def _group_fast_rows(rows, local_by_box, merged_counts, limit):
+    """Group per-box rows by local record, then order and slice the page."""
+    groups = {}
+    group_locals = {}
+    for box_id, name, scene_count, _box_endpoint in rows:
+        box_key = str(box_id)
+        local = local_by_box.get(box_key)
+        group_id = "local:" + local if local else box_key
+        current = groups.get(group_id)
+        if current is None:
+            groups[group_id] = {
+                "id": group_id,
+                "name": name,
+                "count": int(scene_count),
+            }
+            group_locals[group_id] = local
+        else:
+            if name < current["name"]:
+                current["name"] = name
+            current["count"] += int(scene_count)
+    for group_id, local in group_locals.items():
+        if local and local in merged_counts:
+            groups[group_id]["count"] = merged_counts[local]
+    ordered = sorted(
+        groups.values(),
+        key=lambda item: (-item["count"], _ascii_lower(item["name"])),
+    )
+    return ordered[:limit]
+
+
+def _matched_entity_rows(
+    conn,
+    spec,
+    grouped,
+    merged,
+    local_by_box,
+    scene_clauses,
+    scene_params,
+    limit,
+):
+    """One picker page driven by the temp `picker_match` boxes."""
+    link = spec["link"]
+    id_column = spec["id"]
+    if link:
+        from_sql = (
+            f"temp.picker_match m CROSS JOIN {link} CROSS JOIN scenes s"
+        )
+        join_clause = (
+            f"x.endpoint = m.endpoint AND {id_column} = m.box_id"
+        )
+    else:
+        from_sql = "temp.picker_match m CROSS JOIN scenes s"
+        join_clause = f"s.endpoint = m.endpoint AND {id_column} = m.box_id"
+    clauses = [join_clause, *_link_filters(spec), *scene_clauses]
+    where = _where_sql(clauses)
+    renames = None
+    if grouped and merged:
+        from_sql += (
+            f" LEFT JOIN temp.picker_local lm ON lm.box_id = {id_column}"
+        )
+        group_expr = _group_expr(id_column)
+        select = (
+            f"{group_expr} AS id,"
+            " MIN(m.name) AS name,"
+            " COUNT(DISTINCT s.box_scene_id) AS scene_count"
+        )
+        group_by = group_expr
+    elif grouped:
+        select = (
+            f"{id_column} AS id,"
+            " MIN(m.name) AS name,"
+            " COUNT(DISTINCT s.box_scene_id) AS scene_count"
+        )
+        group_by = id_column
+        renames = local_by_box
+    else:
+        select = (
+            f"{id_column} AS id,"
+            " m.name AS name,"
+            " COUNT(*) AS scene_count"
+        )
+        group_by = f"{id_column}, m.name"
+    sql = f"""
+        SELECT {select}
+        FROM {from_sql}
+        {where}
+        GROUP BY {group_by}
+        ORDER BY scene_count DESC,
+                 name COLLATE NOCASE ASC
+        LIMIT ?
+    """
+    rows = conn.execute(sql, [*scene_params, limit]).fetchall()
+    return _pick_rows(rows, renames)
+
+
 def entities(conn, payload, _plugin_dir=None, local_map=None):
     """The stored performers, studios or tags a filter picker offers.
 
@@ -101,11 +364,9 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
     if spec is None:
         raise ValueError("catalog.entities got an unknown kind: " + kind)
     link = spec["link"]
-    link_on = spec["link_on"]
     id_column = spec["id"]
     aliases = spec["aliases"]
     profile_join = _profile_join(spec, spec["endpoint"], id_column)
-    fast_profile_join = _profile_join(spec, "?", "t.box_id")
 
     # An absent endpoint is "every source", not an error: the films views hold
     # no source until the reader picks one.
@@ -132,24 +393,24 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
         if str(box).strip() and str(local).strip()
     ]
     local_by_box = dict(local_pairs)
+    counts = {}
+    for local_id in local_by_box.values():
+        counts[local_id] = counts.get(local_id, 0) + 1
+    merged_locals = {
+        local_id for local_id, count in counts.items() if count > 1
+    }
+    merged_boxes = {
+        box_id
+        for box_id, local_id in local_by_box.items()
+        if local_id in merged_locals
+    }
     grouped = bool(local_pairs)
-    merged = len(set(local_by_box.values())) < len(local_by_box)
-    fast_grouped = grouped and bool(endpoint) and not merged
-    if grouped and not fast_grouped:
-        conn.execute(
-            """
-            CREATE TEMP TABLE IF NOT EXISTS picker_local (
-                box_id TEXT PRIMARY KEY,
-                local_id TEXT NOT NULL
-            ) WITHOUT ROWID
-            """
-        )
-        conn.execute("DELETE FROM temp.picker_local")
-        conn.executemany(
-            "INSERT OR REPLACE INTO temp.picker_local (box_id, local_id)"
-            " VALUES (?, ?)",
-            local_pairs,
-        )
+    merged = bool(merged_boxes)
+    fast_grouped = grouped and not merged
+    fast_merged = (
+        grouped and merged and len(merged_boxes) <= MERGED_BOX_LIMIT
+    )
+    q_terms = search.terms(payload.get("q"))
 
     # The scene filters the list is showing, so the picker offers the
     # entities of *these* rows — Stash's own picker queries the filtered list
@@ -212,6 +473,73 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
             search_windows.window_key(payload.get("search_by"), search_term)
         )
 
+    if q_terms:
+        match_clauses, match_params = _search_clauses(
+            payload, local_ids, "b." + spec["profile_id"], aliases
+        )
+        match_where = _where_sql(match_clauses)
+        matched_count = int(
+            conn.execute(
+                f"SELECT COUNT(*) FROM {spec['profile']} b {match_where}",
+                match_params,
+            ).fetchone()[0] or 0
+        )
+        if matched_count == 0:
+            return []
+        sparse = matched_count <= PREFILTER_FLOOR
+        if not sparse:
+            threshold = matched_count * PREFILTER_RATIO
+            total = int(
+                conn.execute(
+                    f"""
+                    SELECT COUNT(*)
+                    FROM (
+                        SELECT 1
+                        FROM {spec["profile"]}
+                        LIMIT ?
+                    )
+                    """,
+                    (threshold,),
+                ).fetchone()[0] or 0
+            )
+            sparse = total >= threshold
+        if sparse:
+            reset_temp(
+                conn,
+                "picker_match",
+                """
+                CREATE TEMP TABLE IF NOT EXISTS picker_match (
+                    endpoint TEXT NOT NULL,
+                    box_id TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    PRIMARY KEY (endpoint, box_id)
+                ) WITHOUT ROWID
+                """,
+            )
+            conn.execute(
+                f"""
+                INSERT INTO picker_match(endpoint, box_id, name)
+                SELECT b.endpoint,
+                       b.{spec["profile_id"]},
+                       COALESCE(b.name, '')
+                FROM {spec["profile"]} b
+                {match_where}
+                """,
+                match_params,
+            )
+            if grouped and merged:
+                _load_local_map(conn, local_pairs)
+            return _matched_entity_rows(
+                conn,
+                spec,
+                grouped,
+                merged,
+                local_by_box,
+                scene_clauses,
+                scene_params,
+                limit,
+            )
+
     scene_where = " WHERE " + " AND ".join(scene_clauses)
     filtered_cte = f"""
         WITH filtered AS MATERIALIZED (
@@ -223,51 +551,60 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
         )
     """
 
-    link_filters = ([link_on] if link_on else []) + [
-        f"{id_column} IS NOT NULL AND {id_column} <> ''"
-    ]
-    if fast_grouped:
-        # No merged local record: aggregate per box id first, then join the
-        # profile once per row. The local id is a one-to-one rename after the
-        # window, so it needs neither the temp table nor a second grouping.
-        link_from = f" CROSS JOIN {link}" if link else ""
-        base_where = " WHERE " + " AND ".join(link_filters)
+    link_filters = _link_filters(spec)
+    if fast_grouped or fast_merged:
         search_sql, search_params = _search_clauses(
             payload, local_ids, "t.box_id", aliases
         )
-        where = (
-            (" WHERE " + " AND ".join(search_sql)) if search_sql else ""
-        )
-        sql = f"""
-            {filtered_cte},
-            per_id AS (
-                SELECT {id_column} AS box_id,
-                       COUNT(*) AS scene_count
-                FROM filtered s{link_from}
-                {base_where}
-                GROUP BY {id_column}
+        if fast_grouped:
+            # No merged local record: aggregate per box id first, then join
+            # the profile once per row. The local id is a one-to-one rename.
+            rows = _per_box_rows(
+                conn,
+                spec,
+                endpoint,
+                filtered_cte,
+                scene_params,
+                search_sql,
+                search_params,
+                limit,
             )
-            SELECT t.box_id,
-                   COALESCE(b.name, '') AS name,
-                   t.scene_count
-            FROM per_id t
-            {fast_profile_join}
-            {where}
-            ORDER BY t.scene_count DESC,
-                     name COLLATE NOCASE ASC
-            LIMIT ?
-        """
-        rows = conn.execute(
-            sql, [*scene_params, endpoint, *search_params, limit]
-        ).fetchall()
-        return _pick_rows(rows, local_by_box)
+            return _pick_rows(rows, local_by_box)
+        rows = _per_box_rows(
+            conn,
+            spec,
+            endpoint,
+            filtered_cte,
+            scene_params,
+            search_sql,
+            search_params,
+        )
+        merged_pairs = []
+        for box_id, _name, _scene_count, box_endpoint in rows:
+            box_key = str(box_id)
+            if box_key in merged_boxes:
+                merged_pairs.append(
+                    (box_endpoint, box_key, local_by_box[box_key])
+                )
+        merged_counts = (
+            _merged_union_counts(
+                conn, spec, merged_pairs, scene_clauses, scene_params
+            )
+            if merged_pairs
+            else {}
+        )
+        return _group_fast_rows(
+            rows, local_by_box, merged_counts, limit
+        )
 
+    if grouped:
+        _load_local_map(conn, local_pairs)
     clauses = list(link_filters)
     search_sql, search_params = _search_clauses(
         payload, local_ids, id_column, aliases
     )
     clauses.extend(search_sql)
-    where = " WHERE " + " AND ".join(clauses)
+    where = _where_sql(clauses)
     from_sql = (
         f"filtered s CROSS JOIN {link} {profile_join}"
         if link
@@ -275,10 +612,7 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
     )
     if grouped:
         from_sql += " LEFT JOIN temp.picker_local lm ON lm.box_id = " + id_column
-        group_key = (
-            "CASE WHEN lm.local_id IS NULL THEN " + id_column
-            + " ELSE 'local:' || lm.local_id END"
-        )
+        group_key = _group_expr(id_column)
         sql = f"""
             {filtered_cte}
             SELECT {group_key} AS id,
