@@ -737,6 +737,29 @@ class UpgradeTest(TestBase):
         scan.assert_not_called()
         self.assertEqual(self.called("sceneAssignFile"), [])
 
+    def test_an_upgrade_uses_the_current_root_mapping(self):
+        self.imported_row()
+        self.new_file()
+        downloads.update(
+            self.conn, KEY, {"path_from": "/old", "path_to": "/wrong"}
+        )
+        original = self.stash.config
+
+        def config():
+            cfg = original()
+            cfg["whisparrRoots"] = json.dumps(
+                [{"root": "/stash/archived", "stashPath": self.root}]
+            )
+            return cfg
+
+        self.stash.config = config
+        scan = self.run_upgrade()
+        scan.assert_called_once()
+        row = downloads.get(self.conn, KEY)
+        self.assertEqual(row["status"], "imported")
+        self.assertEqual(row["external_path"], "/stash/archived/new.mkv")
+        self.assertEqual(row["warnings"], "[]")
+
     def test_a_file_outside_the_library_is_a_warning(self):
         self.imported_row()
         self.new_file()

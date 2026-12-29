@@ -49,7 +49,9 @@ class FakeStash:
         entities=None,
         identify=None,
         create_errors=None,
+        config=None,
     ):
+        self._config = config or {}
         self.stashes = stashes if stashes is not None else []
         self.scan_defaults = scan_defaults
         self.generate_defaults = generate_defaults
@@ -64,6 +66,9 @@ class FakeStash:
         self.generated = None
         self.scanned = None
         self.created = []
+
+    def config(self):
+        return self._config
 
     def stash_boxes(self):
         return [{"endpoint": ENDPOINT, "api_key": "k", "name": "Box"}]
@@ -1060,6 +1065,25 @@ class ImportRunTest(unittest.TestCase):
             result = self.run_import(stash)
         self.assertEqual(result["status"], "imported")
 
+    def test_a_whisparr_row_uses_the_current_root_mapping(self):
+        with self.conn:
+            self.conn.execute(
+                "UPDATE downloads SET provider='whisparr', content_path=?,"
+                " path_from='/old', path_to='/wrong' WHERE scene_key=?",
+                ("/whisparr/root", KEY),
+            )
+        stash = FakeStash(
+            stashes=[self.dir],
+            scenes=[self.scene],
+            config={
+                "whisparrRoots": json.dumps(
+                    [{"root": "/whisparr/root", "stashPath": self.dir}]
+                )
+            },
+        )
+        result = self.run_import(stash)
+        self.assertEqual(result["status"], "imported")
+
 
 class ManualPickTest(unittest.TestCase):
     """The picker lists the row's videos and guards the chosen path."""
@@ -1091,6 +1115,27 @@ class ManualPickTest(unittest.TestCase):
         )
         downloads.update(self.conn, KEY, {"content_path": self.scene})
         self.stash = FakeStash(stashes=[self.root])
+
+    def test_lists_a_whisparr_row_through_the_current_root_mapping(self):
+        with self.conn:
+            self.conn.execute(
+                "UPDATE downloads SET provider='whisparr', content_path=?,"
+                " path_from='/old', path_to='/wrong' WHERE scene_key=?",
+                ("/whisparr/root/sdl-ABC", KEY),
+            )
+        stash = FakeStash(
+            stashes=[self.root],
+            config={
+                "whisparrRoots": json.dumps(
+                    [{"root": "/whisparr/root", "stashPath": self.root}]
+                )
+            },
+        )
+        with mock.patch.object(files, "probe_duration", return_value=None):
+            result = pick.candidates(self.conn, stash, KEY)
+        self.assertEqual(
+            [item["path"] for item in result["files"]], ["a.mp4", "b.mp4"]
+        )
 
     def test_lists_videos_largest_first(self):
         with mock.patch.object(files, "probe_duration", return_value=None):

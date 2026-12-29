@@ -23,6 +23,7 @@ from ..core.errors import PluginError
 from ..core.messages import message
 from ..services import downloads_poll, importer, path_marker
 from ..services.whisparr import client as whisparr_service
+from ..services.whisparr import mapping as whisparr_mapping
 from ..store import db, downloads, fields, schema
 from ..store.mirrors import owned as owned_mirror
 
@@ -31,37 +32,6 @@ DEFAULT_TIMEOUT = 8
 _HINTS = {
     "whisparr.versionUnsupported": "whisparr.versionUnsupportedHint",
 }
-
-
-def _roots(raw):
-    """The configured root → Stash path mappings, in their saved order.
-
-    The first one is the default the push uses; the rest exist so a file under
-    any Whisparr root can be translated back to a Stash path.
-    """
-    data = raw
-    if isinstance(raw, str):
-        try:
-            data = json.loads(raw)
-        except ValueError:
-            data = []
-    if not isinstance(data, list):
-        return []
-    roots = []
-    for entry in data:
-        if not isinstance(entry, dict):
-            continue
-        root = str(entry.get("root") or "").strip()
-        stash_path = str(
-            entry.get("stashPath") or entry.get("stash_path") or ""
-        ).strip()
-        raw_probe = entry.get("probe")
-        probe = True if raw_probe is None else core_values.truthy(raw_probe)
-        if root or stash_path:
-            roots.append(
-                {"root": root, "stash_path": stash_path, "probe": probe}
-            )
-    return roots
 
 
 def _ids(raw):
@@ -100,7 +70,7 @@ def _values(ctx):
         "url": pick("url", "whisparrUrl").strip(),
         "key": pick("api_key", "whisparrApiKey").strip(),
         "profile": pick("quality_profile_id", "whisparrQualityProfileId").strip(),
-        "roots": _roots(roots),
+        "roots": whisparr_mapping.parse_roots(roots),
         "download_only": core_values.truthy(download_only),
         "connection_only": core_values.truthy(
             ctx.raw_arg("connection_only", None)
@@ -297,7 +267,7 @@ def test(ctx):
 def _saved(cfg):
     return {
         "profile": str(cfg.get("whisparrQualityProfileId") or "").strip(),
-        "roots": _roots(cfg.get("whisparrRoots")),
+        "roots": whisparr_mapping.parse_roots(cfg.get("whisparrRoots")),
         "movie_tags": _ids(cfg.get("whisparrMovieTagIds")),
         "group_id": str(cfg.get("whisparrGroupId") or "").strip(),
         "group_name": str(cfg.get("whisparrGroupName") or "").strip(),
