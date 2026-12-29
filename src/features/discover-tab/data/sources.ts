@@ -221,6 +221,9 @@ function applyPagedPage(result: EntityWorksPage, meta: PagedApply): boolean {
   }
   sessionState.filteredCount = result.count;
   sessionState.tabFetchedAt = result.fetchedAt;
+  if (meta.quick && result.items.length > 0) {
+    sessionState.viewState = "content";
+  }
   applyOwned(result.owned);
   return true;
 }

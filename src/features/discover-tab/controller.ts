@@ -160,30 +160,11 @@ export async function loadMissingScenes(): Promise<void> {
     // The store's rows first: the tab paints what it already holds while the
     // fresh read (the mirrors and the source head) runs behind the status
     // line. An answer with no rows leaves the loading panel where it is.
-    // The loader's catch owns a failed read: a first paint that cannot answer
-    // is a fatal tab, and a failed fresh read keeps the quick rows. Rethrow
-    // out of the machine's default handler so that branch still runs.
-    await tabPages.firstPaint({
-      error: (failure) => {
-        throw failure;
-      },
-    });
-    if (stale()) return;
-    if (sessionState.cachedMissing.length > 0) {
-      sessionState.viewState = "content";
-      sessionState.refreshing = true;
-      requestTabRepaint();
-    }
-
-    // The read refreshed the ownership mirror and counted the entity in the
-    // same pass, and its window carries the pager's numbers; a failed owned
-    // count shows as `?` but cannot change the reach server-side.
-    await tabPages.refresh({
-      quiet: true,
-      error: (failure) => {
-        throw failure;
-      },
-    });
+    // The cold-paint handlers rethrow so the loader's catch still runs.
+    const fail = (failure: unknown): never => {
+      throw failure;
+    };
+    await tabPages.coldPaint(true, { quickFailure: fail, onFailure: fail });
     if (stale()) return;
     sessionState.refreshing = false;
     sessionState.refreshFailed = false;
@@ -442,11 +423,7 @@ export async function confirmTabHeadOnShow(): Promise<void> {
     if (!refreshed) return;
     // The head moved; read the page on screen against the new window. Rows
     // stay while it runs, and a failure here is not a failed tab.
-    await tabPages.refresh({
-      force: false,
-      quiet: true,
-      error: () => undefined,
-    });
+    await tabPages.refreshQuiet(false, () => undefined);
     requestTabRepaint();
   } catch {
     // A head check that fails is not a failed tab: what is on screen stands.

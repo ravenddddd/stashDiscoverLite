@@ -345,7 +345,9 @@ export function rewindowDataset(
 /** The first load: the store's rows, then the fresh read, in that order. */
 async function coldPaint(key: string): Promise<void> {
   setPageDataset(key, { error: undefined });
-  await listFor(key).coldPaint(QUICK_DATASETS.has(key));
+  await listFor(key).coldPaint(QUICK_DATASETS.has(key), {
+    quickFailure: () => undefined,
+  });
 }
 
 /**

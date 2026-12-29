@@ -2,20 +2,18 @@
  * One React surface's paged read, in the shared machine.
  *
  * A surface supplies where the page lives, what one read is, and what an
- * answer means; the hook owns the `PagedList`, the page on screen, the
- * spinner and the error, and opens the page the address asks for when the
- * list changes. The controller-driven surfaces (the injected tab, the
- * Discover feeds) build their `PagedList` directly: they outlive the React
- * tree, so a hook cannot own theirs.
+ * answer means; the hook owns the `SceneListController`, the page on screen,
+ * the spinner and the error, and opens the page the address asks for when the
+ * list changes. The controller-driven surfaces (the injected tab, the Discover
+ * feeds) build their controller directly: they outlive the React tree, so a
+ * hook cannot own theirs.
  */
+import type { PagedApply, PagedPage } from "@/data/paged-list";
 import {
-  PagedList,
-  type PagedApply,
-  type PagedListHost,
-  type PagedPage,
-} from "@/data/paged-list";
-import { quietRefresh } from "@/data/quiet-refresh";
-import type { SceneListControllerHost } from "@/data/scene-list-controller";
+  SceneListController,
+  type SceneListControllerHost,
+  type SceneListStatus,
+} from "@/data/scene-list-controller";
 import type { SceneWindowSource } from "@/data/scene-window";
 import { React } from "@/ui/react";
 
@@ -57,7 +55,9 @@ export type SceneWindowHost<Page extends PagedPage> =
       | { source(): SceneWindowSource<Page>; createList?: never }
       | {
           source?: never;
-          createList(host: SceneListControllerHost<Page>): PagedList<Page>;
+          createList(
+            host: SceneListControllerHost<Page>
+          ): SceneListController<Page>;
         }
     );
 
@@ -74,7 +74,7 @@ export interface SceneWindowHandles<Page extends PagedPage> {
   /** Turn to a page (queued while another read runs). */
   goTo(page: number): Promise<void>;
   /** The machine, for the surface's own first paint or refresh. */
-  list: PagedList<Page>;
+  list: SceneListController<Page>;
 }
 
 export function useSceneWindow<Page extends PagedPage>(
@@ -94,9 +94,14 @@ export function useSceneWindow<Page extends PagedPage>(
   // The page this hook already opened, so a render for the same list does not
   // read it again (and a page turn the reader made is not repeated).
   const opened = React.useRef<{ key: string; page: number } | null>(null);
-  const listRef = React.useRef<PagedList<Page> | null>(null);
+  const listRef = React.useRef<SceneListController<Page> | null>(null);
   if (!listRef.current) {
-    const read: PagedListHost<Page>["read"] = (wanted, options) => {
+    const onStatus = (status: SceneListStatus): void => {
+      setLoading(status.loading);
+      setRefreshing(status.refreshing);
+      if (status.refreshing) setRefreshFailed(false);
+    };
+    const read: SceneListControllerHost<Page>["read"] = (wanted, options) => {
       const source = latest.current.source;
       if (!source) throw new Error("the list has no source");
       return source().read(wanted, options);
@@ -127,11 +132,8 @@ export function useSceneWindow<Page extends PagedPage>(
       },
     };
     listRef.current = latest.current.createList
-      ? latest.current.createList({
-          ...callbacks,
-          onStatus: (status) => setLoading(status.loading),
-        })
-      : new PagedList<Page>({ ...callbacks, loading: setLoading });
+      ? latest.current.createList({ ...callbacks, onStatus })
+      : new SceneListController<Page>({ ...callbacks, onStatus });
   }
   const list = listRef.current;
 
@@ -139,27 +141,19 @@ export function useSceneWindow<Page extends PagedPage>(
   const wanted = Math.max(1, host.requestedPage());
   const ready = host.ready();
   const refreshToken = host.refreshToken;
-  const refreshQuietly = (isLive: () => boolean): Promise<boolean> =>
-    quietRefresh(list, {
-      onStart: () => {
-        setRefreshing(true);
-        setRefreshFailed(false);
-      },
-      onFailure: (failure) => {
-        if (!isLive()) return;
-        if (painted.current) {
-          setRefreshFailed(true);
-          latest.current.refreshError?.(failure);
-          return;
-        }
-        // Nothing was painted first: this is the list's failure.
-        setPage(null);
-        setError(latest.current.errorText(failure));
-      },
-      onFinish: () => {
-        if (isLive()) setRefreshing(false);
-      },
-    });
+  const quietFailure =
+    (isLive: () => boolean) =>
+    (failure: unknown): void => {
+      if (!isLive()) return;
+      if (painted.current) {
+        setRefreshFailed(true);
+        latest.current.refreshError?.(failure);
+        return;
+      }
+      // Nothing was painted first: this is the list's failure.
+      setPage(null);
+      setError(latest.current.errorText(failure));
+    };
   React.useEffect(() => {
     if (!ready) return;
     if (opened.current?.key === key && opened.current.page === wanted) return;
@@ -181,15 +175,9 @@ export function useSceneWindow<Page extends PagedPage>(
     }
     // The tab's cold paint: the stored rows now, the source behind them.
     // A list that changed under this chain opens its own round; the old chain
-    // must not read the same window again or end the new one's spinner.
+    // stops at the generation check before it can read the same window again.
     let live = true;
-    void list
-      .firstPaint()
-      .catch(() => undefined)
-      .then(() => {
-        if (!live) return;
-        return refreshQuietly(() => live);
-      });
+    void list.coldPaint(true, { onFailure: quietFailure(() => live) });
     return () => {
       live = false;
     };
@@ -211,7 +199,10 @@ export function useSceneWindow<Page extends PagedPage>(
     }
     lastRefreshToken.current = refreshToken;
     let live = true;
-    void refreshQuietly(() => live);
+    void list.refreshQuiet(
+      true,
+      quietFailure(() => live)
+    );
     return () => {
       live = false;
     };

@@ -3,11 +3,18 @@
  * flags. Hosts map those flags onto their own state.
  */
 import { PagedList, type PagedListHost, type PagedPage } from "./paged-list";
-import { quietRefresh } from "./quiet-refresh";
 
 export interface SceneListStatus {
   loading: boolean;
   refreshing: boolean;
+}
+
+/** The surface's policy around a cold paint. */
+export interface SceneListColdPaintOptions {
+  /** A quick paint failure handler; omitted uses the host error handler. */
+  quickFailure?(failure: unknown): void;
+  /** The fresh read's failure handler; omitted uses the host error handler. */
+  onFailure?(failure: unknown): void;
 }
 
 export interface SceneListControllerHost<Page extends PagedPage>
@@ -36,11 +43,13 @@ export class SceneListController<
           refreshing: meta.quick && !meta.storedTurn,
         });
       },
-      error: (failure) => {
-        this.reportStatus({ loading: false, refreshing: false });
-        controllerHost.error(failure);
-      },
+      error: (failure) => this.fail(failure),
     });
+  }
+
+  private fail(failure: unknown): void {
+    this.reportStatus({ loading: false, refreshing: false });
+    this.controllerHost.error(failure);
   }
 
   private reportStatus(patch: Partial<SceneListStatus>, force = false): void {
@@ -65,25 +74,24 @@ export class SceneListController<
     onFailure?: (failure: unknown) => void
   ): Promise<boolean> {
     const token = ++this.quietToken;
-    return quietRefresh(
-      this,
-      {
-        onStart: () => this.reportStatus({ refreshing: true }),
-        onFailure: (failure) => {
-          if (token === this.quietToken) {
-            this.reportStatus({ loading: false, refreshing: false });
-          }
-          if (onFailure) onFailure(failure);
-          else this.controllerHost.error(failure);
-        },
-        onFinish: () => {
-          if (token === this.quietToken) {
-            this.reportStatus({ refreshing: false });
-          }
-        },
+    if (!this.statusState.loading) {
+      this.reportStatus({ refreshing: true });
+    }
+    return this.refresh({
+      quiet: true,
+      force,
+      error: (failure) => {
+        if (token === this.quietToken) {
+          this.reportStatus({ loading: false, refreshing: false });
+        }
+        if (onFailure) onFailure(failure);
+        else this.controllerHost.error(failure);
       },
-      force
-    );
+    }).finally(() => {
+      if (token === this.quietToken) {
+        this.reportStatus({ refreshing: false });
+      }
+    });
   }
 
   /** A new list drops the flags the previous list's reads owned. */
@@ -106,16 +114,26 @@ export class SceneListController<
    * because the loading status is already on screen, and a quick answer that
    * paints rows hands over to the refreshing status.
    */
-  async coldPaint(quick: boolean): Promise<void> {
+  async coldPaint(
+    quick: boolean,
+    options: SceneListColdPaintOptions = {}
+  ): Promise<void> {
     this.reportStatus({ loading: true, refreshing: false }, true);
     if (quick) {
       // firstPaint starts its run before returning, so this is that run's
       // generation; a later one means another read took the list over.
-      const paint = this.firstPaint({ error: () => undefined });
+      const paint = this.firstPaint({
+        error: options.quickFailure ?? ((failure) => this.fail(failure)),
+      });
       const generation = this.generation;
-      await paint;
+      try {
+        await paint;
+      } catch (failure) {
+        this.reportStatus({ loading: false, refreshing: false });
+        throw failure;
+      }
       if (this.generation !== generation) return;
     }
-    await this.refresh({ quiet: true, force: true });
+    await this.refreshQuiet(true, options.onFailure);
   }
 }

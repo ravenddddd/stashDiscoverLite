@@ -183,6 +183,21 @@ describe("the tab's first paint", () => {
     expect(sessionState.loadError).toBe("");
     expect(mocks.toast).toHaveBeenCalledTimes(1);
   });
+
+  it("reports a failed quick paint as a fatal tab", async () => {
+    mocks.read.mockImplementation(
+      (_page: number, options: { quick?: boolean }) =>
+        options.quick
+          ? Promise.reject(new Error("store down"))
+          : Promise.resolve(page([ITEM]))
+    );
+    await open();
+
+    expect(sessionState.viewState).toBe("fatal");
+    expect(sessionState.loadError).toBe("store down");
+    expect(sessionState.pageLoading).toBe(false);
+    expect(mocks.read).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("a page turn past the end", () => {
