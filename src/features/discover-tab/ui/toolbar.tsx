@@ -6,19 +6,10 @@
  * Its own slots are the scan menu (new releases now, or the whole filmography
  * as a task), the list note and its source switch.
  */
-import { t } from "@/lib/i18n";
 import { useTabStore } from "@/features/discover-tab/state/session";
-import {
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownToggle,
-  faRotate,
-  Icon,
-} from "@/native/stash";
+import { ScanMenu } from "@/ui/scene-list/scan-menu";
 // biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
-import { Tip } from "@/ui/tip";
 import { ListToolbar, type ListBinding } from "@/ui/scene-list/list-binding";
 import { TabStatus } from "./status";
 import { SourceSwitch } from "@/ui/source/source-switch";
@@ -75,25 +66,10 @@ export function TabToolbar(props: { filterButton?: unknown }): unknown {
         // so the menu stays up in either mode: "new releases" is the head walk
         // the TTL refresh does, and the full scan is the queued `Scan` task.
         extra: (
-          <Dropdown className="sdl-tab-scan">
-            <Tip label={t("sdl.discoverTab.scan.title")}>
-              <DropdownToggle
-                variant="secondary"
-                id="sdl-tab-scan-toggle"
-                aria-label={t("sdl.discoverTab.scan.title")}
-              >
-                <Icon icon={faRotate} />
-              </DropdownToggle>
-            </Tip>
-            <DropdownMenu>
-              <DropdownItem onClick={() => void scanLatest()}>
-                {t("sdl.discoverTab.scan.latest")}
-              </DropdownItem>
-              <DropdownItem onClick={() => void scanEntity()}>
-                {t("sdl.discoverTab.scan.full")}
-              </DropdownItem>
-            </DropdownMenu>
-          </Dropdown>
+          <ScanMenu
+            onLatest={() => void scanLatest()}
+            onFull={() => void scanEntity()}
+          />
         ),
         status: <TabStatus />,
         sourceSwitch: (

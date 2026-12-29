@@ -37,21 +37,9 @@ import type { StashIdLike } from "@/lib/stash-id";
 import { t } from "@/lib/i18n";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { toast } from "@/ui/toast";
-import {
-  Badge,
-  Button,
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownToggle,
-  faRotate,
-  faSatelliteDish,
-  Icon,
-  Tab,
-  Tabs,
-} from "@/native/stash";
-import { Tip } from "@/ui/tip";
-import { listNoteText } from "@/ui/scene-list/list-note";
+import { Badge, faSatelliteDish, Icon, Tab, Tabs } from "@/native/stash";
+import { ListStatus } from "@/ui/scene-list/list-status";
+import { ScanMenu } from "@/ui/scene-list/scan-menu";
 import {
   scanSourceFull,
   scanSourceLatest,
@@ -538,59 +526,24 @@ export function DiscoverExtra(props: {
   read: EntityWorksRead;
 }): unknown {
   return (
-    <Dropdown className="sdl-tab-scan">
-      <Tip label={t("sdl.discoverTab.scan.title")}>
-        <DropdownToggle
-          variant="secondary"
-          id="sdl-entity-scan-toggle"
-          aria-label={t("sdl.discoverTab.scan.title")}
-        >
-          <Icon icon={faRotate} />
-        </DropdownToggle>
-      </Tip>
-      <DropdownMenu>
-        <DropdownItem
-          onClick={() => void scanSourceLatest(props.target, props.read.reload)}
-        >
-          {t("sdl.discoverTab.scan.latest")}
-        </DropdownItem>
-        <DropdownItem onClick={() => void scanSourceFull(props.target)}>
-          {t("sdl.discoverTab.scan.full")}
-        </DropdownItem>
-      </DropdownMenu>
-    </Dropdown>
+    <ScanMenu
+      onLatest={() => void scanSourceLatest(props.target, props.read.reload)}
+      onFull={() => void scanSourceFull(props.target)}
+    />
   );
 }
 
 /** The discover tab's status: the rows, the head's age, and a failed retry. */
 export function DiscoverStatus(props: { read: EntityWorksRead }): unknown {
   const read = props.read;
-  const note = listNoteText({
-    cached: read.page?.count ?? 0,
-    confirmedAt: read.page?.fetchedAt || undefined,
-    phase:
-      read.refreshing || read.loading
-        ? "refreshing"
-        : read.refreshFailed || read.error
-          ? "failed"
-          : undefined,
-  });
   return (
-    <>
-      {note}
-      {read.error || read.refreshFailed ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          className="sdl-note-retry"
-          title={t("sdl.state.retry")}
-          aria-label={t("sdl.state.retry")}
-          onClick={() => void read.reload()}
-        >
-          <Icon icon={faRotate} />
-        </Button>
-      ) : null}
-    </>
+    <ListStatus
+      cached={read.page?.count ?? 0}
+      confirmedAt={read.page?.fetchedAt || undefined}
+      refreshing={read.refreshing || read.loading}
+      failed={read.refreshFailed || !!read.error}
+      onRetry={() => void read.reload()}
+    />
   );
 }
 

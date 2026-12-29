@@ -17,7 +17,6 @@ import { listNoteText } from "@/ui/scene-list/list-note";
 import type { CatalogWindow } from "@/api/catalog";
 import { t } from "@/lib/i18n";
 import { React } from "@/ui/react";
-import { Button, faRotate, Icon } from "@/native/stash";
 import { pageActions } from "@/features/core/context";
 import { useSceneQuickFilters } from "@/features/core/list-binding";
 import {
@@ -32,6 +31,7 @@ import {
   pageState,
 } from "@/features/core/state";
 import { errText } from "@/lib/failure-text";
+import { ListStatus } from "@/ui/scene-list/list-status";
 import { useSceneFilter } from "@/features/filter";
 import {
   filterItemsBySceneState,
@@ -276,25 +276,13 @@ function SceneFeedList(props: { view: string }): unknown {
     props.view === "subscribed" ? { confirmedAt: lastSyncAt } : (data ?? {});
   const streamNote =
     data && props.view !== "cached" ? (
-      <>
-        {streamNoteText(
-          noteSource,
-          extent,
-          refreshing ? "refreshing" : failed ? "failed" : undefined
-        )}
-        {failed ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            className="sdl-note-retry"
-            title={t("sdl.state.retry")}
-            aria-label={t("sdl.state.retry")}
-            onClick={() => pageActions().refreshDataset?.(props.view)}
-          >
-            <Icon icon={faRotate} />
-          </Button>
-        ) : null}
-      </>
+      <ListStatus
+        cached={extent?.cached ?? 0}
+        confirmedAt={noteSource.confirmedAt}
+        refreshing={refreshing}
+        failed={failed}
+        onRetry={() => pageActions().refreshDataset?.(props.view)}
+      />
     ) : null;
 
   // The search mode draws its own body: the mode row, a submit-only search
