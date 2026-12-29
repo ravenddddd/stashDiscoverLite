@@ -260,11 +260,7 @@ function toastRefreshFailure(key: string, error: unknown): void {
 
 function fail(key: string, failure: unknown): void {
   const hadRows = Boolean(usePageStore.getState().datasets[key]?.data);
-  setPageDataset(key, {
-    loading: false,
-    refreshing: false,
-    error: failure,
-  });
+  setPageDataset(key, { error: failure });
   // The rows on screen survive a failed refresh: say why beside them instead
   // of replacing them with the error panel.
   if (hadRows) toastRefreshFailure(key, failure);
@@ -310,19 +306,13 @@ function listFor(key: string): SceneListController<FeedPage> {
   return list;
 }
 
-function applyPage(key: string, page: FeedPage, meta: PagedApply): void {
+function applyPage(key: string, page: FeedPage, meta: PagedApply): boolean {
   const result = page.result;
   // An empty quick answer is not worth painting — an empty list flashing
   // before the real one is worse than the spinner. The fresh read follows.
-  if (meta.quick && paintedRows(result).length === 0) return;
-  setPageDataset(key, {
-    data: result,
-    loading: false,
-    // A quick paint keeps the shell in "refreshing" until the fresh read
-    // lands; the fresh answer (or a silent entry refresh) ends it.
-    refreshing: meta.quick && !meta.storedTurn,
-    error: undefined,
-  });
+  if (meta.quick && paintedRows(result).length === 0) return false;
+  setPageDataset(key, { data: result, error: undefined });
+  return true;
 }
 
 /** The view already has rows and the same question: refresh behind them. */
@@ -353,11 +343,7 @@ export function rewindowDataset(
 
 /** The first load: the store's rows, then the fresh read, in that order. */
 async function coldPaint(key: string): Promise<void> {
-  setPageDataset(key, {
-    loading: true,
-    refreshing: false,
-    error: undefined,
-  });
+  setPageDataset(key, { error: undefined });
   await listFor(key).coldPaint(QUICK_DATASETS.has(key));
 }
 

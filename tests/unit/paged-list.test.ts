@@ -54,7 +54,10 @@ function fixture(perPage = 40) {
       reads.push({ page: readPage, quick: options.quick });
       return respond(readPage);
     },
-    apply: (_page, state) => applies.push(state),
+    apply: (_page, state) => {
+      applies.push(state);
+      return true;
+    },
     loading,
     error,
   };

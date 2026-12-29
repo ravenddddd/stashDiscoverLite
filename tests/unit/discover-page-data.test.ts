@@ -132,6 +132,29 @@ describe("the quick first paint", () => {
     await read;
     expect(pageSnapshot().d.newest).toMatchObject({ count: 40 });
   });
+
+  it("stops after a quick paint superseded by a foreground read", async () => {
+    const quick = deferred();
+    const fresh = deferred();
+    datasets.getLatestData
+      .mockImplementationOnce(() => quick.promise)
+      .mockImplementationOnce(() => fresh.promise)
+      .mockImplementation(() => Promise.resolve(window(10)));
+
+    const cold = loadDataset("newest");
+    refreshDataset("newest");
+    expect(datasets.getLatestData).toHaveBeenCalledTimes(2);
+
+    fresh.resolve(window(20));
+    await flush();
+    expect(pageSnapshot().d.newest).toMatchObject({ count: 20 });
+
+    quick.resolve(window(40));
+    await cold;
+    await flush();
+    expect(datasets.getLatestData).toHaveBeenCalledTimes(2);
+    expect(pageSnapshot().d.newest).toMatchObject({ count: 20 });
+  });
 });
 
 describe("entering a view", () => {

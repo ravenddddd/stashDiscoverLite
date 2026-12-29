@@ -76,7 +76,7 @@ export interface PagedListHost<Page extends PagedPage> {
     options: { quick?: boolean; force?: boolean; reset?: boolean }
   ): Promise<Page>;
   /** The read landed; store its rows and mirror the numbers. */
-  apply(page: Page, state: PagedApply): void;
+  apply(page: Page, state: PagedApply): boolean | undefined;
   /** A read started or finished (a surface's spinner). */
   loading(loading: boolean): void;
   /** A read failed. The surface decides whether rows stay and what it says. */
@@ -107,7 +107,8 @@ interface RunOptions {
 const MAX_ENDED_JUMPS = 2;
 
 export class PagedList<Page extends PagedPage = PagedPage> {
-  private generation = 0;
+  /** Counts every run; a subclass checks it to see whether its read survived. */
+  protected generation = 0;
   private owner = 0;
   private queued: {
     page: number;

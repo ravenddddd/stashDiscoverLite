@@ -198,7 +198,7 @@ export const tabPages = new EntityWorksList({
  * and a quick paint keep the window the machine already had. The window itself
  * lives in the machine; the pager helpers below read it there.
  */
-function applyPagedPage(result: EntityWorksPage, meta: PagedApply): void {
+function applyPagedPage(result: EntityWorksPage, meta: PagedApply): boolean {
   if (meta.rows) {
     sessionState.cachedMissing = result.items;
     sortCachedMissing();
@@ -216,6 +216,7 @@ function applyPagedPage(result: EntityWorksPage, meta: PagedApply): void {
   sessionState.filteredCount = result.count;
   sessionState.tabFetchedAt = result.fetchedAt;
   applyOwned(result.owned);
+  return true;
 }
 
 /**

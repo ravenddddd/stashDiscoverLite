@@ -117,6 +117,7 @@ export function useSceneWindow<Page extends PagedPage>(
         setError(null);
         setRefreshFailed(false);
         latest.current.applied?.(result, meta);
+        return true;
       },
       error: (failure: unknown) => {
         // A failed read is the shell's error panel, not an empty list.

@@ -29,16 +29,27 @@ export class SceneListController<
     super({
       ...controllerHost,
       loading: (loading) => this.reportStatus({ loading }),
+      apply: (page, meta) => {
+        if (controllerHost.apply(page, meta) === false) return;
+        this.reportStatus({
+          loading: false,
+          refreshing: meta.quick && !meta.storedTurn,
+        });
+      },
+      error: (failure) => {
+        this.reportStatus({ loading: false, refreshing: false });
+        controllerHost.error(failure);
+      },
     });
   }
 
-  private reportStatus(patch: Partial<SceneListStatus>): void {
+  private reportStatus(patch: Partial<SceneListStatus>, force = false): void {
     const loadingChanged =
       patch.loading !== undefined && patch.loading !== this.statusState.loading;
     const refreshChanged =
       patch.refreshing !== undefined &&
       patch.refreshing !== this.statusState.refreshing;
-    if (!loadingChanged && !refreshChanged) return;
+    if (!force && !loadingChanged && !refreshChanged) return;
     Object.assign(this.statusState, patch);
     this.controllerHost.onStatus?.({ ...this.statusState });
   }
@@ -58,8 +69,13 @@ export class SceneListController<
       this,
       {
         onStart: () => this.reportStatus({ refreshing: true }),
-        onFailure: (failure) =>
-          onFailure ? onFailure(failure) : this.controllerHost.error(failure),
+        onFailure: (failure) => {
+          if (token === this.quietToken) {
+            this.reportStatus({ loading: false, refreshing: false });
+          }
+          if (onFailure) onFailure(failure);
+          else this.controllerHost.error(failure);
+        },
         onFinish: () => {
           if (token === this.quietToken) {
             this.reportStatus({ refreshing: false });
@@ -91,7 +107,15 @@ export class SceneListController<
    * paints rows hands over to the refreshing status.
    */
   async coldPaint(quick: boolean): Promise<void> {
-    if (quick) await this.firstPaint({ error: () => undefined });
+    this.reportStatus({ loading: true, refreshing: false }, true);
+    if (quick) {
+      // firstPaint starts its run before returning, so this is that run's
+      // generation; a later one means another read took the list over.
+      const paint = this.firstPaint({ error: () => undefined });
+      const generation = this.generation;
+      await paint;
+      if (this.generation !== generation) return;
+    }
     await this.refresh({ quiet: true, force: true });
   }
 }
