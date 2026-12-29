@@ -18,7 +18,7 @@ import {
   type SourceBox,
   type SourceEntry,
 } from "@/config/source-order";
-import { setSourcePick, sourcePick } from "@/stores/source-pick";
+import { setSourcePick, sourcePick, useSourcePick } from "@/stores/source-pick";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { type EntityKind } from "@/features/entity/state/api";
 import { entityStateListUrl } from "@/features/entity/links";
@@ -251,7 +251,7 @@ export function SourceOrderList(props: {
   // browser has picked instead. Both are shown beside the name.
   const firstEnabled = firstUsableEndpoint(list, boxesRef.current);
   const anyBusy = (props.busy?.size ?? 0) > 0;
-  const picked = sourcePick();
+  const picked = useSourcePick((state) => state.endpoint);
 
   function commit(next: SourceEntry[]): void {
     setList(next);

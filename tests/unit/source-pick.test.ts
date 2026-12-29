@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { setSourcePick, sourcePick } from "@/stores/source-pick";
+import { setSourcePick, sourcePick, useSourcePick } from "@/stores/source-pick";
 
 afterEach(() => {
-  localStorage.clear();
+  setSourcePick("");
 });
 
 describe("the browser's source pick", () => {
@@ -17,7 +17,35 @@ describe("the browser's source pick", () => {
     setSourcePick("https://stashdb.org/graphql");
     setSourcePick("");
     expect(sourcePick()).toBe("");
-    // An empty pick removes the key rather than storing "".
-    expect(localStorage.getItem("SDL:sourcePick")).toBeNull();
+    expect(
+      JSON.parse(localStorage.getItem("SDL:sourcePick") ?? "{}")
+    ).toMatchObject({ state: { endpoint: "" } });
+  });
+
+  it("notifies subscribers only when the pick changes", () => {
+    const seen: string[] = [];
+    const stop = useSourcePick.subscribe((state) => {
+      seen.push(state.endpoint);
+    });
+
+    setSourcePick("https://stashdb.org/graphql");
+    setSourcePick("https://stashdb.org/graphql");
+    stop();
+
+    expect(seen).toEqual(["https://stashdb.org/graphql"]);
+  });
+
+  it("follows a pick changed in another tab", () => {
+    localStorage.setItem(
+      "SDL:sourcePick",
+      JSON.stringify({
+        state: { endpoint: "https://javstash.org/graphql" },
+        version: 0,
+      })
+    );
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: "SDL:sourcePick" })
+    );
+    expect(sourcePick()).toBe("https://javstash.org/graphql");
   });
 });

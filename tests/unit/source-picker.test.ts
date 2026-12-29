@@ -72,6 +72,7 @@ function toggleText(container: HTMLElement): string {
 
 beforeEach(() => {
   installReactDom();
+  setSourcePick("");
   localStorage.clear();
   sourcesApi.rows = ROWS;
   sourcesApi.calls = 0;

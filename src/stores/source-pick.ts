@@ -9,21 +9,45 @@
  * source which is gone from the settings, or is switched off there, changes
  * nothing — the order module ignores it.
  */
+import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+
 const KEY = "SDL:sourcePick";
 
+interface SourcePickStore {
+  endpoint: string;
+  setEndpoint: (endpoint: string) => void;
+}
+
+export const useSourcePick = create<SourcePickStore>()(
+  persist(
+    (set, get) => ({
+      endpoint: "",
+      setEndpoint: (endpoint) => {
+        if (endpoint === get().endpoint) return;
+        set({ endpoint });
+      },
+    }),
+    {
+      name: KEY,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({ endpoint: state.endpoint }),
+    }
+  )
+);
+
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === KEY || event.key === null) {
+      void useSourcePick.persist.rehydrate();
+    }
+  });
+}
+
 export function sourcePick(): string {
-  try {
-    return localStorage.getItem(KEY) ?? "";
-  } catch {
-    return "";
-  }
+  return useSourcePick.getState().endpoint;
 }
 
 export function setSourcePick(endpoint: string): void {
-  try {
-    if (endpoint) localStorage.setItem(KEY, endpoint);
-    else localStorage.removeItem(KEY);
-  } catch {
-    // A blocked storage only costs the pick.
-  }
+  useSourcePick.getState().setEndpoint(endpoint);
 }

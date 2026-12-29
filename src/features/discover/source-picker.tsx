@@ -15,7 +15,7 @@
  * data (the settings view), and the source it names must not blink out there.
  */
 import { firstEnabledSource, orderedSources } from "@/config/source-order";
-import { setSourcePick, sourcePick } from "@/stores/source-pick";
+import { setSourcePick, useSourcePick } from "@/stores/source-pick";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { t } from "@/lib/i18n";
 import { Tip } from "@/ui/tip";
@@ -26,20 +26,17 @@ import {
   DropdownMenu,
   DropdownToggle,
 } from "@/native/stash";
+// biome-ignore lint/correctness/noUnusedImports: used by the classic JSX transform
 import { React } from "@/ui/react";
 
 export function SourcePicker(props: {
   /** Re-read the page after the pick changed. */
   onChanged(): void;
 }): unknown {
-  // Bumped after a pick, so the button re-reads the pick it just wrote.
-  const [, bump] = React.useReducer(
-    (value: number, _action: undefined) => value + 1,
-    0
-  );
   // The settings are React state (a reorder repaints this button) and the
   // boxes are the shared source list snapshot, refreshed by source probes.
   const { settings, boxes } = useSourceBoxes();
+  const picked = useSourcePick((state) => state.endpoint);
 
   if (!boxes) return null;
 
@@ -47,7 +44,7 @@ export function SourcePicker(props: {
   // belongs to the list's switch in the toolbar; naming it here too would
   // make the two controls change together, and the pick this button writes
   // would only be a third thing nobody sees.
-  const pick = firstEnabledSource(boxes, settings, sourcePick());
+  const pick = firstEnabledSource(boxes, settings, picked);
   // The menu is the settings' order, never the pick's: picking a source
   // must not reshuffle the list under the pointer.
   const enabled = orderedSources(settings, boxes).filter(
@@ -68,7 +65,6 @@ export function SourcePicker(props: {
     );
   const choose = (endpoint: string): void => {
     setSourcePick(endpoint === settingsFirst ? "" : endpoint);
-    bump(undefined);
     props.onChanged();
   };
 

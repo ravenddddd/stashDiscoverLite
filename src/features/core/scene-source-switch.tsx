@@ -11,7 +11,7 @@
  * picker: the toolbar is drawn before a dataset has answered.
  */
 import { firstEnabledSource, orderedSources } from "@/config/source-order";
-import { sourcePick } from "@/stores/source-pick";
+import { useSourcePick } from "@/stores/source-pick";
 import { boxNameForEndpoint } from "@/lib/box-name";
 import { SourceSwitch } from "@/ui/source/source-switch";
 import { useSourceBoxes } from "@/ui/hooks/use-source-boxes";
@@ -22,6 +22,7 @@ import { pageState } from "./state";
 
 export function SceneSourceSwitch(): unknown {
   const { settings, boxes } = useSourceBoxes();
+  const picked = useSourcePick((state) => state.endpoint);
 
   if (!boxes) return null;
   // The settings' order, never the page's pick: choosing a source must not
@@ -34,7 +35,7 @@ export function SceneSourceSwitch(): unknown {
   const current = firstEnabledSource(
     boxes,
     settings,
-    pageState.sourceEndpoint || sourcePick()
+    pageState.sourceEndpoint || picked
   );
   if (!current) return null;
 

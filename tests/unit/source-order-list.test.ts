@@ -27,6 +27,7 @@ vi.mock("sortablejs", () => ({
 
 afterEach(() => {
   cleanup();
+  setSourcePick("");
   localStorage.clear();
 });
 
@@ -345,7 +346,7 @@ describe("SourceOrderList", () => {
     // re-checks that and drops the pick.
     const inputs = container.querySelectorAll(".sdl-source-row input");
     (inputs[1] as HTMLInputElement).click();
-    expect(localStorage.getItem("SDL:sourcePick")).toBeNull();
+    expect(sourcePick()).toBe("");
   });
 
   it("turns a source off and emits the whole list", () => {
