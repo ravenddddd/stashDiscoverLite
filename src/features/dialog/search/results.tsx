@@ -80,8 +80,8 @@ function CopyMagnetButton(props: { magnet: string }): unknown {
   );
 }
 
-/** The statuses that do not lock: a failed or lost download may be retried. */
-const RETRYABLE_DOWNLOAD = new Set<string>(["error", "unknown"]);
+/** The statuses that do not lock: a failed, cancelled or lost download may be retried. */
+const RETRYABLE_DOWNLOAD = new Set<string>(["error", "unknown", "cancelled"]);
 
 /** The push button's state; a failure keeps the sentence it will show. */
 type PushState =

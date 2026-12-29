@@ -1176,13 +1176,16 @@ describe("the push lock", () => {
     expect(locked?.querySelector(".spinner-border")).toBeNull();
   });
 
-  it("still pushes from a failed download", async () => {
+  it.each([
+    "error",
+    "cancelled",
+  ])("still pushes from a %s download", async (status) => {
     mockOps({
       store: () => ({
         downloads: [
           {
             scene_key: "https://box.test/graphql:s1",
-            status: "error",
+            status,
             group: "error",
           },
         ],
