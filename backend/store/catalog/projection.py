@@ -16,7 +16,7 @@ LIST_DETAIL_CHARS = 400
 # builds (999 by default before 3.32).
 
 
-_SELECT = """
+_SELECT_COLUMNS = """
     SELECT s.endpoint,
            s.box_scene_id,
            s.code,
@@ -35,12 +35,20 @@ _SELECT = """
            COALESCE(f.rel_path, '') AS cover_local,
            COALESCE(bs.image, '') AS studio_image,
            COALESCE(fs.rel_path, '') AS studio_image_local
-    FROM scenes s
+"""
+
+_SELECT_JOINS = """
     LEFT JOIN image_files f ON f.source_url = s.cover_url
     LEFT JOIN box_studios bs
       ON bs.endpoint = s.endpoint
      AND bs.box_studio_id = s.studio_id
     LEFT JOIN image_files fs ON fs.source_url = bs.image
+"""
+
+_SELECT = f"""
+    {_SELECT_COLUMNS}
+    FROM scenes s
+    {_SELECT_JOINS}
 """
 
 

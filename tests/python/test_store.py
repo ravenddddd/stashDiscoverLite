@@ -872,6 +872,7 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(ids("DirAlpha"), ["s1"])
         self.assertEqual(ids("Studio Two"), ["s2"])
         self.assertEqual(ids("Perf One"), ["s1"])
+        self.assertEqual(ids("Tag One"), ["s1"])
         self.assertEqual(ids("Alias P"), ["s1"])
         self.assertEqual(ids("Alias S"), ["s1"])
         self.assertEqual(ids("Alias T"), ["s1"])

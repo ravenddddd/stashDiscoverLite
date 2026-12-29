@@ -12,6 +12,10 @@ from ..sql import in_clause
 from . import filters, projection
 from .constants import BATCH
 
+# A free-text match covering more than one in this many scenes is paged
+# through the date index's short circuit instead of the materialized keys.
+_BROAD_MATCH_RATIO = 10
+
 
 def states(conn, scenes):
     """Attach `state` to each card: owned, hidden, wanted or none.
@@ -185,11 +189,36 @@ def scenes(conn, payload, plugin_dir=None):
         return _scenes(conn, payload, plugin_dir)
 
 
+def _state_counts(
+    conn, from_sql, from_args, requested_states, key="s.stash_key"
+):
+    """The shown and hidden-included counts in one scan.
+
+    `from_sql` is the FROM clause, table alias and WHERE included. The two
+    CASEs live in the SELECT list, so their placeholders bind before the
+    FROM's. `shown_sql`/`shown_args` are the state filter for the page.
+    """
+    shown_sql, shown_args = criteria_filter.decision_clause(
+        requested_states, key=key
+    )
+    widened_sql, widened_args = criteria_filter.decision_clause(
+        [*requested_states, "hidden"], key=key
+    )
+    # Adding hidden can complete the set, and a complete set names no
+    # clause: every row counts.
+    widened_sql = widened_sql or "1"
+    sql = f"""
+        SELECT COALESCE(SUM(CASE WHEN ({shown_sql}) THEN 1 ELSE 0 END), 0),
+               COALESCE(SUM(CASE WHEN ({widened_sql}) THEN 1 ELSE 0 END), 0)
+        FROM {from_sql}
+    """
+    shown, widened = conn.execute(
+        sql, [*shown_args, *widened_args, *from_args]
+    ).fetchone()
+    return shown_sql, shown_args, int(shown or 0), int(widened or 0)
+
+
 def _scenes(conn, payload, plugin_dir=None):
-    clauses, params = filters._where(payload)
-    # The free-text search: every term must match one of the catalog's text
-    # fields or an entity it carries (see `search.clause`).
-    search.apply(clauses, params, payload.get("q"))
     # A "newest" view served from the store is the newest window the source
     # pages stored, not the whole catalog: `newest_rows` caps the list to the
     # first N rows of its own order (`catalog.stream` passes the stored pages
@@ -201,7 +230,6 @@ def _scenes(conn, payload, plugin_dir=None):
         if isinstance(newest_rows, int) and newest_rows >= 0
         else None
     )
-    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
 
     limit = payload.get("limit", 100)
     if not isinstance(limit, int):
@@ -215,50 +243,95 @@ def _scenes(conn, payload, plugin_dir=None):
         offset = 0
 
     requested_states = criteria_filter.decision_states(payload)
+    sort = str(payload.get("sort") or "date").strip().lower()
+    direction = "ASC" if str(
+        payload.get("direction") or "desc"
+    ).strip().lower() == "asc" else "DESC"
+    terms = search.terms(payload.get("q"))
+    base_criteria = dict(payload.get("criteria") or {})
+    base_criteria.pop("scene_state", None)
+    base_payload = dict(
+        payload,
+        criteria=base_criteria,
+        decision_states=list(criteria_filter.DECISION_STATES),
+    )
+    base_clauses, base_params = filters._where(base_payload)
+    # The free-text search: every term must match one of the catalog's text
+    # fields or an entity it carries (see `search.clause`).
+    search.apply(base_clauses, base_params, terms)
+    base_where = (
+        " WHERE " + " AND ".join(base_clauses) if base_clauses else ""
+    )
+    # The full filter set is the base set plus the requested states; one
+    # `_where` call serves both the base scan and the page queries.
+    state_sql, state_args = criteria_filter.decision_clause(requested_states)
+    clauses = list(base_clauses)
+    params = list(base_params)
+    if state_sql:
+        clauses.append(state_sql)
+        params.extend(state_args)
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    materialized = bool(terms) and window is None and sort != "random"
     hidden_count = None
-    if "hidden" not in requested_states:
-        # One scan answers both numbers: the rows the state filter shows and
-        # the ones it would show with hidden added back, so the state filter
-        # is not paid for twice over the same joins.
-        shown_sql, shown_args = criteria_filter.decision_clause(
-            requested_states
+    page_state_sql = ""
+    page_state_args = []
+    if materialized:
+        conn.execute(
+            """
+            CREATE TEMP TABLE IF NOT EXISTS sdl_matched (
+                endpoint TEXT NOT NULL,
+                box_scene_id TEXT NOT NULL,
+                stash_key TEXT NOT NULL,
+                PRIMARY KEY (endpoint, box_scene_id)
+            ) WITHOUT ROWID
+            """
         )
-        widened_sql, widened_args = criteria_filter.decision_clause(
-            [*requested_states, "hidden"]
-        )
-        # Adding hidden can complete the set, and a complete set names no
-        # clause: every row counts.
-        widened_sql = widened_sql or "1"
-        base_criteria = dict(payload.get("criteria") or {})
-        base_criteria.pop("scene_state", None)
-        base_payload = dict(
-            payload,
-            criteria=base_criteria,
-            decision_states=list(criteria_filter.DECISION_STATES),
-        )
-        base_clauses, base_params = filters._where(base_payload)
-        # The count scan has to see the same rows as the page it describes:
-        # `_where` does not know the free-text term, so apply it here too.
-        search.apply(base_clauses, base_params, payload.get("q"))
-        base_where = (
-            " WHERE " + " AND ".join(base_clauses) if base_clauses else ""
-        )
-        count_sql = f"""
-            SELECT COALESCE(SUM(CASE WHEN ({shown_sql}) THEN 1 ELSE 0 END), 0),
-                   COALESCE(SUM(CASE WHEN ({widened_sql}) THEN 1 ELSE 0 END), 0)
+        conn.execute("DELETE FROM temp.sdl_matched")
+        conn.execute(
+            f"""
+            INSERT INTO sdl_matched(endpoint, box_scene_id, stash_key)
+            SELECT s.endpoint,
+                   s.box_scene_id,
+                   s.stash_key
             FROM scenes s
             {base_where}
-        """
-        shown, widened = conn.execute(
-            count_sql,
-            # The CASEs live in the SELECT list, so their placeholders bind
-            # before the WHERE's.
-            [*shown_args, *widened_args, *base_params],
-        ).fetchone()
-        count = int(shown or 0)
-        # The tail subtracts the shown count from this one; store the widened
-        # count, not the difference.
-        hidden_count = int(widened or 0)
+            """,
+            base_params,
+        )
+        if "hidden" not in requested_states:
+            page_state_sql, page_state_args, count, hidden_count = (
+                _state_counts(
+                    conn,
+                    "temp.sdl_matched m",
+                    [],
+                    requested_states,
+                    key="m.stash_key",
+                )
+            )
+        else:
+            page_state_sql, page_state_args = criteria_filter.decision_clause(
+                requested_states, key="m.stash_key"
+            )
+            state_where = (
+                f" WHERE ({page_state_sql})" if page_state_sql else ""
+            )
+            count_sql = (
+                f"SELECT COUNT(*) FROM temp.sdl_matched m{state_where}"
+            )
+            count = int(
+                conn.execute(count_sql, page_state_args).fetchone()[0] or 0
+            )
+    elif "hidden" not in requested_states:
+        # One scan answers both numbers: the rows the state filter shows and
+        # the ones it would show with hidden added back, so the state filter
+        # is not paid for twice over the same joins. The tail subtracts the
+        # shown count from the widened one; store the widened count.
+        _, _, count, hidden_count = _state_counts(
+            conn,
+            f"scenes s\n{base_where}",
+            base_params,
+            requested_states,
+        )
     else:
         count_sql = f"""
             SELECT COUNT(*)
@@ -268,6 +341,19 @@ def _scenes(conn, payload, plugin_dir=None):
         count = int(
             conn.execute(count_sql, params).fetchone()[0] or 0
         )
+    materialized_page = materialized
+    if materialized_page and count:
+        threshold = count * _BROAD_MATCH_RATIO
+        total_rows = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM (SELECT 1 FROM scenes LIMIT ?)",
+                (threshold,),
+            ).fetchone()[0] or 0
+        )
+        # A broad search is faster through the date index's short circuit
+        # than by sorting every matched key.
+        if threshold > total_rows:
+            materialized_page = False
     # The window is the list's reach: `newest_rows` says how many rows the
     # stored pages cover. The page never reads past it, and the index stops
     # there too.
@@ -278,14 +364,11 @@ def _scenes(conn, payload, plugin_dir=None):
         page_limit = (
             remaining if page_limit is None else min(page_limit, remaining)
         )
+    limit_arg = -1 if page_limit is None else page_limit
 
     # The list's order. The key names a column (or the decision join); the
     # direction is applied to it alone. Unmarked rows and empty text values go
     # last either way. The default is the feed's newest-first date order.
-    sort = str(payload.get("sort") or "date").strip().lower()
-    direction = "ASC" if str(
-        payload.get("direction") or "desc"
-    ).strip().lower() == "asc" else "DESC"
     join = ""
     if sort == "marked":
         join = """
@@ -353,6 +436,21 @@ def _scenes(conn, payload, plugin_dir=None):
             direction,
             window,
         )
+    elif materialized_page:
+        state_filter = f" AND ({page_state_sql})" if page_state_sql else ""
+        sql = f"""
+            {projection._SELECT_COLUMNS}
+            FROM temp.sdl_matched m
+            CROSS JOIN scenes s
+            {projection._SELECT_JOINS}
+            {join}
+            WHERE s.endpoint = m.endpoint
+              AND s.box_scene_id = m.box_scene_id{state_filter}
+            {order}
+            LIMIT ? OFFSET ?
+        """
+        page_args = page_state_args + [limit_arg, offset]
+        rows = conn.execute(sql, page_args).fetchall()
     elif window is not None:
         # The window is the list's set, not a limit on the requested order:
         # take the newest N filtered keys first, then apply the caller's
@@ -379,10 +477,8 @@ def _scenes(conn, payload, plugin_dir=None):
             {order}
             LIMIT ? OFFSET ?
         """
-        rows = conn.execute(
-            sql,
-            params + [window, page_limit, offset],
-        ).fetchall()
+        page_args = params + [window, limit_arg, offset]
+        rows = conn.execute(sql, page_args).fetchall()
     else:
         sql = f"""
             {projection._SELECT}
@@ -391,10 +487,8 @@ def _scenes(conn, payload, plugin_dir=None):
             {order}
             LIMIT ? OFFSET ?
         """
-        rows = conn.execute(
-            sql,
-            params + [-1 if page_limit is None else page_limit, offset],
-        ).fetchall()
+        page_args = params + [limit_arg, offset]
+        rows = conn.execute(sql, page_args).fetchall()
 
     # How many rows the state filter took out of this view. It is a count,
     # not a list: the UI says "N excluded" and offers the toggle.

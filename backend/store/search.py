@@ -56,21 +56,21 @@ def clause(term):
             OR EXISTS (
                 SELECT 1
                 FROM scene_performers sp
-                JOIN box_performers bp
-                  ON bp.endpoint = sp.endpoint
-                 AND bp.box_performer_id = sp.box_performer_id
+                CROSS JOIN box_performers bp
                 WHERE sp.endpoint = s.endpoint
                   AND sp.box_scene_id = s.box_scene_id
+                  AND bp.endpoint = sp.endpoint
+                  AND bp.box_performer_id = sp.box_performer_id
                   AND (bp.name LIKE ? OR bp.aliases_json LIKE ?)
             )
             OR EXISTS (
                 SELECT 1
                 FROM scene_tags st
-                JOIN box_tags bt
-                  ON bt.endpoint = st.endpoint
-                 AND bt.box_tag_id = st.box_tag_id
+                CROSS JOIN box_tags bt
                 WHERE st.endpoint = s.endpoint
                   AND st.box_scene_id = s.box_scene_id
+                  AND bt.endpoint = st.endpoint
+                  AND bt.box_tag_id = st.box_tag_id
                   AND (
                       bt.name LIKE ?
                       OR (
@@ -88,9 +88,9 @@ def clause(term):
     return sql, [like] * sql.count("?")
 
 
-def apply(clauses, params, q):
-    """Append one clause per term to a catalog read's WHERE parts."""
-    for term in terms(q):
+def apply(clauses, params, parsed):
+    """Append one clause per parsed term to a catalog read's WHERE parts."""
+    for term in parsed:
         sql, values = clause(term)
         clauses.append(sql)
         params.extend(values)
