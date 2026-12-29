@@ -184,18 +184,23 @@ export function useSceneWindow<Page extends PagedPage>(
   // authoritative read runs behind them, the way the Discover datasets do.
   const lastRefreshToken = React.useRef(refreshToken);
   React.useEffect(() => {
+    if (refreshToken === undefined) return;
     if (refreshToken === lastRefreshToken.current) return;
-    lastRefreshToken.current = refreshToken;
-    if (!ready || refreshToken === undefined) return;
-    if (opened.current?.key !== key || !painted.current || list.loading) {
+    if (
+      !ready ||
+      opened.current?.key !== key ||
+      !painted.current ||
+      list.loading
+    ) {
       return;
     }
+    lastRefreshToken.current = refreshToken;
     let live = true;
     void refreshQuietly(() => live);
     return () => {
       live = false;
     };
-  }, [list, refreshToken, ready, key]);
+  }, [list, refreshToken, ready, key, loading, page]);
 
   const goTo = React.useCallback(
     (next: number): Promise<void> => {

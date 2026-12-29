@@ -146,7 +146,7 @@ export function SearchPane(props: {
     if (data.offset === (currentPage - 1) * perPage) return;
     if (entry?.loading) return;
     void pageActions().loadDataset?.("search");
-  }, [data, currentPage, perPage, search, entry?.loading]);
+  }, [data, currentPage, perPage, search]);
 
   const list = useSceneList({
     page: currentPage,

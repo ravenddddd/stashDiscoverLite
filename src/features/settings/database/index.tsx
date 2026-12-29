@@ -22,8 +22,8 @@ import { LoadingIndicator } from "@/native/components/Shared/LoadingIndicator";
 import { Button, FormControl } from "@/native/stash";
 import { React } from "@/ui/react";
 import { toast } from "@/ui/toast";
-import type { StashBox } from "@/data/source-rows";
 import { discoverBridge } from "@/stores/discover-bridge";
+import { useSourceBoxes } from "@/ui/hooks/use-source-boxes";
 import { ConfirmDialog } from "@/ui/controls/confirm-dialog";
 import { Setting, SettingSection } from "../fields/setting-section";
 import { ClearFieldsSetting } from "./clear-fields";
@@ -82,8 +82,10 @@ export function DatabaseSection(): unknown {
     setTick((value) => value + 1);
   };
 
-  const boxes = (discoverBridge().boxes?.() ?? []) as StashBox[];
-  const endpoints = boxes.map((box) => String(box.endpoint)).filter(Boolean);
+  const { boxes: sourceBoxes } = useSourceBoxes();
+  const endpoints = (sourceBoxes ?? [])
+    .map((box) => box.endpoint)
+    .filter(Boolean);
   const chosen = source || endpoints[0] || "";
 
   /**

@@ -124,7 +124,7 @@ export function applyAddress(address: Address): AddressChanges {
     search: address.query,
     searchBy: address.searchBy,
     searchRun,
-    criteria: address.criteria,
+    ...(criteriaChanged ? { criteria: address.criteria } : {}),
     page: address.page,
     ...(address.performers
       ? {
@@ -140,14 +140,10 @@ export function applyAddress(address: Address): AddressChanges {
       navigation[key as keyof typeof navigation] !==
       navigationPatch[key as keyof typeof navigation]
   );
-  const queryChanged =
-    criteriaChanged ||
-    Object.keys(queryPatch).some(
-      (key) =>
-        key !== "criteria" &&
-        query[key as keyof typeof query] !==
-          queryPatch[key as keyof typeof query]
-    );
+  const queryChanged = Object.keys(queryPatch).some(
+    (key) =>
+      query[key as keyof typeof query] !== queryPatch[key as keyof typeof query]
+  );
   if (navigationChanged || queryChanged) {
     setPageSlices({ navigation: navigationPatch, query: queryPatch });
   }

@@ -71,22 +71,14 @@ export function useEntityEndpoint(direct: string | null): {
   const [resolved, setResolved] = React.useState<{
     endpoint: string;
     ready: boolean;
-  }>(() =>
-    named ? { endpoint: named, ready: true } : { endpoint: "", ready: false }
-  );
+  } | null>(null);
   React.useEffect(() => {
     if (named) {
-      setResolved((value) =>
-        value.endpoint === named && value.ready
-          ? value
-          : { endpoint: named, ready: true }
-      );
+      setResolved(null);
       return;
     }
     let live = true;
-    setResolved((value) =>
-      value.ready ? { endpoint: "", ready: false } : value
-    );
+    setResolved(null);
     // `resolveBase` throws synchronously when the datasets are not wired;
     // the chain keeps that a rejection like any other.
     Promise.resolve()
@@ -101,7 +93,8 @@ export function useEntityEndpoint(direct: string | null): {
       live = false;
     };
   }, [named]);
-  return resolved;
+  if (named) return { endpoint: named, ready: true };
+  return resolved ?? { endpoint: "", ready: false };
 }
 
 /**
@@ -291,13 +284,19 @@ function useEntityWorks(input: {
   const enabled = input.enabled !== false;
   const since = input.since ?? undefined;
   const revision = useCatalogRevision();
+  // Only the tab on screen follows decision repaints. Remember the revision
+  // it last saw so becoming active after a decision refreshes once, while
+  // staying inactive never consumes the signal.
+  const seenRevision = React.useRef(revision);
+  if (active) seenRevision.current = revision;
   const perPage = usePageSize();
   const sort = usePageStore((state) => state.query.sortKey);
   const direction = usePageStore((state) => state.query.sortDir);
   const seed = usePageStore((state) => state.query.sortSeed) || undefined;
   const query = usePageStore((state) => state.query.search);
   const criteria = usePageStore((state) => state.query.criteria);
-  const requestedPage = usePageStore((state) => state.query.page);
+  // Subscribe to page moves; the host callback reads the live value below.
+  usePageStore((state) => state.query.page);
   const seeded = usePageCriteriaSeeded();
   // The window and the state are criteria, like the dialog's own. An address
   // the seed has not reached yet answers with the toolbar values; once
@@ -375,8 +374,10 @@ function useEntityWorks(input: {
         }),
       // Only the tab on screen owns the shared page number and the address;
       // an inactive tab reads page 1 for when the reader opens it and never
-      // writes the page back.
-      requestedPage: () => (isActive() ? Math.max(1, requestedPage) : 1),
+      // writes the page back. The callback reads the live store because an
+      // async read can settle before React commits the page selectors above.
+      requestedPage: () =>
+        isActive() ? Math.max(1, usePageStore.getState().query.page) : 1,
       setPage: (next) => {
         if (!isActive()) return;
         pageActions().setPage?.(next);
@@ -386,7 +387,7 @@ function useEntityWorks(input: {
       // The discover tab paints the store first and reads the source behind it,
       // the way the injected tab does; the cached tabs read once.
       quickPaint: stream,
-      refreshToken: revision,
+      refreshToken: seenRevision.current,
       refreshError: (failure) => {
         toast(
           t("sdl.general.failed", {

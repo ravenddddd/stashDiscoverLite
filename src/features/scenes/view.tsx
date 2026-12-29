@@ -136,7 +136,7 @@ function SceneFeedList(props: { view: string }): unknown {
     if (props.view !== "search") return;
     if (!search) return;
     void pageActions().loadDataset?.("search", true);
-  }, [props.view, search, searchRun]);
+  }, [props.view, searchRun]);
 
   // The mode row stays on screen while a mode loads: it is the switch, not
   // the list, and replacing it with the spinner looks like the page broke.

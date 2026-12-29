@@ -552,10 +552,10 @@ describe("the performer page's tabs", () => {
       requestDecisionRepaint();
       await Promise.resolve();
     });
-    // The page read once per filter; a decision made in the dialog has to
-    // run both reads again, the way the tab pages repaint their rows.
+    // The active scenes tab re-reads behind its rows; the inactive tabs keep
+    // their own rows and project the decision locally until they are opened.
     expect(catalogScenes).toHaveBeenCalled();
-    expect(performerScenes).toHaveBeenCalled();
+    expect(performerScenes).not.toHaveBeenCalled();
   });
 
   it("does not let an inactive tab write page 1 onto the Discover tab", async () => {
@@ -578,11 +578,10 @@ describe("the performer page's tabs", () => {
       await Promise.resolve();
     });
 
-    // The repaint re-ran both the active read and the inactive prefetches;
-    // the performer page's co-starred hook is inactive here, so it must not
-    // call setPage(1) and pull the list back.
+    // The repaint refreshes only the active Discover read; the inactive
+    // prefetched tabs keep their rows and do not pull the list back.
     expect(catalogStream).toHaveBeenCalled();
-    expect(catalogScenes).toHaveBeenCalled();
+    expect(catalogScenes).not.toHaveBeenCalled();
     expect(setPage).not.toHaveBeenCalledWith(1);
   });
 

@@ -7,7 +7,11 @@
  * (src/features/discover/nav.tsx) import `Page` straight from `./page`.
  */
 import { callGQL } from "@/api/stash";
-import { getStashBoxes } from "@/data/source-rows";
+import {
+  type StashBox,
+  getStashBoxes,
+  useStashBoxes,
+} from "@/data/source-rows";
 import { readPluginSettings } from "@/config/plugin-settings";
 import { PLUGIN_VERSION } from "@/constants";
 import { recentCutoffDate } from "@/lib/dates";
@@ -124,7 +128,19 @@ export function installDiscoverPage(): void {
   // (the architecture rules name that edge as a cycle); it calls these.
   setDiscoverBridge({
     boxes: () => usePageStore.getState().sources.boxes,
-    setBoxes: (boxes) => setPageBoxes(boxes),
+    setBoxes: (boxes) => {
+      setPageBoxes(boxes);
+      const next = boxes as StashBox[];
+      const current = useStashBoxes.getState().boxes ?? [];
+      const same =
+        current.length === next.length &&
+        current.every(
+          (box, index) =>
+            box.endpoint === next[index]?.endpoint &&
+            box.name === next[index]?.name
+        );
+      if (!same) useStashBoxes.getState().publish(next);
+    },
     reload: () => {
       resetPageDatasets();
       setPageQuery({ page: 1 });
