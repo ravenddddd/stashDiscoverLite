@@ -280,7 +280,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
     return key ? t(key) : gender;
   };
   const genderList = (genders: readonly string[]): string =>
-    genders.map((gender) => genderLabel(gender)).join(" · ");
+    genders.map(genderLabel).join(t("sdl.general.joiner"));
 
   function renderGlobalRows(): unknown {
     const options = state?.global.fieldOptions ?? [];
@@ -383,6 +383,7 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
       <span className="sdl-identify-inherit">{value}</span>
     );
     const genders = raw ? (raw.performerGenders ?? null) : null;
+    const defaultGenders = genderList(global?.performerGenders ?? []);
     const cover = raw ? (raw.setCoverImage ?? null) : null;
     const organized = raw ? (raw.setOrganized ?? null) : null;
     return (
@@ -392,10 +393,10 @@ export function IdentifyOptionsDialog(props: { onClose(): void }): unknown {
           {raw
             ? cell(
                 genders === null
-                  ? inherited(inheritLabel())
+                  ? inherited(inheritLabel(defaultGenders))
                   : genderList(genders)
               )
-            : cell(genderList(global?.performerGenders ?? []))}
+            : cell(defaultGenders)}
         </tr>
         <tr>
           <td>{t("native.config.tasks.identify.set_cover_images")}</td>

@@ -43,6 +43,8 @@ const BOXES = [
   { name: "StashDB", endpoint: ENDPOINT },
   { name: "JavStash", endpoint: "https://javstash.org/graphql" },
 ];
+const ALL_GENDERS_EN =
+  "Female, Male, Transgender Male, Transgender Female, Intersex, Non-Binary";
 const SOURCES = [
   {
     source: { stash_box_endpoint: ENDPOINT },
@@ -91,9 +93,7 @@ async function mount(): Promise<HTMLElement> {
     ).container;
     await settle(6);
   });
-  const open = [...container.querySelectorAll("button")].find(
-    (node) => node.textContent === "View…"
-  );
+  const open = container.querySelector("button");
   await act(async () => {
     (open as HTMLButtonElement).click();
     await settle();
@@ -157,7 +157,7 @@ describe("the import options dialog", () => {
     expect(rows()[7]?.children[2]?.textContent).toBe("False");
     // All six genders, the cover on and the organized flag off, as text.
     const genders = optionRows()[0]?.children[1]?.textContent ?? "";
-    expect(genders.split("·").length).toBeGreaterThanOrEqual(6);
+    expect(genders).toBe(ALL_GENDERS_EN);
     expect(optionRows()[0]?.children[0]?.textContent).toContain("genders");
     expect(optionRows()[1]?.children[1]?.textContent).toBe("True");
     expect(optionRows()[2]?.children[1]?.textContent).toBe("False");
@@ -172,6 +172,14 @@ describe("the import options dialog", () => {
     ).toBe(true);
   });
 
+  it("uses the locale's list joiner for genders", async () => {
+    setLocale("zh-CN");
+    await mount();
+    expect(optionRows()[0]?.children[1]?.textContent).toBe(
+      "女性、男性、跨性别男性、跨性别女性、多性别、非二元"
+    );
+  });
+
   it("shows a source's overrides as inherited values", async () => {
     const container = await mount();
     await openTab(container, "StashDB");
@@ -179,6 +187,9 @@ describe("the import options dialog", () => {
     expect(rows()).toHaveLength(11);
     // Title inherits the default merge strategy.
     expect(rows()[0]?.children[1]?.textContent).toBe("Use default (Merge)");
+    expect(optionRows()[0]?.children[1]?.textContent).toBe(
+      `Use default (${ALL_GENDERS_EN})`
+    );
     // The two switches are the source's own values.
     expect(optionRows()[1]?.children[1]?.textContent).toBe("True");
     expect(optionRows()[2]?.children[1]?.textContent).toBe("False");
