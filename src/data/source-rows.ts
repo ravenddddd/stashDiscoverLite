@@ -12,8 +12,8 @@ import { setBoxNames } from "@/lib/box-name";
  * plugin's own connection, and its capability probe says whether an endpoint
  * speaks stash-box. The page only needs names, endpoints and that verdict.
  *
- * One read per page: the list only changes when the reader edits Stash's
- * settings or switches a source, which reloads the page or refetches.
+ * Probes publish the supported boxes as a shared snapshot, so remounting
+ * toolbars paint from the last answer instead of re-reading the host.
  */
 export interface StashBox {
   name?: string;
@@ -21,6 +21,36 @@ export interface StashBox {
 }
 
 let rows: Promise<SourceRow[]> | null = null;
+let stashBoxes: StashBox[] | null = null;
+let stashBoxesRequest: Promise<StashBox[]> | null = null;
+const stashBoxesListeners = new Set<() => void>();
+
+function announceStashBoxes(): void {
+  for (const listener of stashBoxesListeners) listener();
+}
+
+function publishStashBoxes(sourceRows: readonly SourceRow[]): void {
+  const boxes = sourceRows
+    .filter((row) => Boolean(row.endpoint) && row.status === "ok")
+    .map((row) => ({ endpoint: row.endpoint, name: row.name }));
+  // The plugin shows the name the reader gave each box, not a brand table.
+  setBoxNames(boxes);
+  stashBoxes = boxes;
+  announceStashBoxes();
+}
+
+/** The last supported boxes this page read, or null before the first answer. */
+export function stashBoxesSnapshot(): StashBox[] | null {
+  return stashBoxes;
+}
+
+/** Subscribe to the shared boxes update; returns the unsubscribe function. */
+export function subscribeStashBoxes(listener: () => void): () => void {
+  stashBoxesListeners.add(listener);
+  return () => {
+    stashBoxesListeners.delete(listener);
+  };
+}
 
 /**
  * Read the merged source list.
@@ -44,11 +74,17 @@ export function getSourceRows(
   // for a fresh answer instead of reusing it.
   if (!probe && !options.force && rows) return rows;
   const endpoint = String(options.endpoint ?? "").trim();
-  const request = sourceList({
+  const lookup = sourceList({
     probe,
     force: options.probeForce === true,
     endpoint,
   });
+  const request = probe
+    ? lookup.then((sourceRows) => {
+        publishStashBoxes(sourceRows);
+        return sourceRows;
+      })
+    : lookup;
   rows = request;
   request.catch(() => {
     if (rows === request) rows = null;
@@ -81,17 +117,29 @@ export function refreshSource(endpoint?: string): Promise<SourceRow[]> {
  * where it is used (`savedSources` / `orderedSources`); this only removes
  * what this plugin cannot talk to right now.
  */
-export async function getStashBoxes(): Promise<StashBox[]> {
-  const boxes = (await getSourceRows({ probe: true }))
-    .filter((row) => Boolean(row.endpoint) && row.status === "ok")
-    .map((row) => ({ endpoint: row.endpoint, name: row.name }));
-  // The plugin shows the name the reader gave each box, not a brand table.
-  setBoxNames(boxes);
-  return boxes;
+export function getStashBoxes(): Promise<StashBox[]> {
+  if (stashBoxes !== null) return Promise.resolve(stashBoxes);
+  if (stashBoxesRequest) return stashBoxesRequest;
+  let request: Promise<StashBox[]> | null = null;
+  request = getSourceRows({ probe: true }).then(
+    () => {
+      if (stashBoxesRequest === request) stashBoxesRequest = null;
+      return stashBoxes ?? [];
+    },
+    (error) => {
+      if (stashBoxesRequest === request) stashBoxesRequest = null;
+      throw error;
+    }
+  );
+  stashBoxesRequest = request;
+  return request;
 }
 
 /** For tests, and for a reload that should re-read the configuration. */
 export function resetStashBoxesCache(): void {
   rows = null;
+  stashBoxes = null;
+  stashBoxesRequest = null;
+  announceStashBoxes();
   setBoxNames([]);
 }

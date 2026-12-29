@@ -38,7 +38,7 @@ export function SourcePicker(props: {
     0
   );
   // The settings are React state (a reorder repaints this button) and the
-  // boxes are the host's answer, read once per mount.
+  // boxes are the shared source list snapshot, refreshed by source probes.
   const { settings, boxes } = useSourceBoxes();
 
   if (!boxes) return null;

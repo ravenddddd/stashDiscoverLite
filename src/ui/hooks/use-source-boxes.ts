@@ -2,14 +2,17 @@
  * The configured stash-box sources, for the toolbars that offer a pick.
  *
  * The settings come from the plugin-settings store, so a reorder on the
- * settings page repaints every source switch live. The boxes are one host
- * read per mount; both source switches ask the same two questions, so they
- * ask them here.
+ * settings page repaints every source switch live. The supported boxes are
+ * shared through source-rows: a remount paints from the cached snapshot,
+ * while a probed source list republishes it for every mounted switch.
  */
-import { getStashBoxes } from "@/data/source-rows";
+import {
+  getStashBoxes,
+  stashBoxesSnapshot,
+  subscribeStashBoxes,
+} from "@/data/source-rows";
 import type { SourceBox } from "@/config/source-order";
 import { React } from "@/ui/react";
-import { useMountedRef } from "@/ui/hooks/use-mounted-ref";
 import { usePluginSettings } from "@/ui/hooks/use-plugin-settings";
 
 export interface SourceBoxes {
@@ -20,16 +23,16 @@ export interface SourceBoxes {
 
 export function useSourceBoxes(): SourceBoxes {
   const settings = usePluginSettings();
-  const [boxes, setBoxes] = React.useState<SourceBox[] | null>(null);
-  const mounted = useMountedRef();
+  const boxes = React.useSyncExternalStore(
+    subscribeStashBoxes,
+    stashBoxesSnapshot,
+    stashBoxesSnapshot
+  );
   React.useEffect(() => {
-    getStashBoxes()
-      .then((found) => {
-        if (mounted.current) setBoxes(found as SourceBox[]);
-      })
-      .catch(() => {
-        if (mounted.current) setBoxes([]);
-      });
-  }, []);
+    // A toolbar remount reads the shared snapshot synchronously. This call
+    // only fills an empty cache; concurrent callers share its in-flight
+    // request, and probes republish the snapshot for every mounted hook.
+    void getStashBoxes().catch(() => undefined);
+  }, [boxes]);
   return { settings, boxes };
 }

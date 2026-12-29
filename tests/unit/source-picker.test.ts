@@ -13,11 +13,15 @@ import * as React from "react";
 import { act, cleanup, render as renderTree } from "@testing-library/react";
 import { installReactDom } from "./helpers/react-dom";
 
-const boxesApi = vi.hoisted(() => ({
-  boxes: [] as Array<{ endpoint: string; name: string; api_key?: string }>,
+const sourcesApi = vi.hoisted(() => ({
+  rows: [] as Array<Record<string, unknown>>,
+  calls: 0,
 }));
-vi.mock("@/data/source-rows", () => ({
-  getStashBoxes: () => Promise.resolve(boxesApi.boxes),
+vi.mock("@/api/sources", () => ({
+  sourceList: () => {
+    sourcesApi.calls += 1;
+    return Promise.resolve(sourcesApi.rows);
+  },
 }));
 
 const settingsApi = vi.hoisted(() => ({
@@ -27,16 +31,27 @@ vi.mock("@/ui/hooks/use-plugin-settings", () => ({
   usePluginSettings: () => settingsApi.settings,
 }));
 
+import { resetStashBoxesCache } from "@/data/source-rows";
 import { pageState } from "@/features/core/state";
 import { SourcePicker } from "@/features/discover/source-picker";
 import { setSourcePick } from "@/stores/source-pick";
 
 const STASHDB = "https://stashdb.org/graphql";
 const JAVSTASH = "https://javstash.org/graphql";
-const BOXES = [
-  { name: "StashDB", endpoint: STASHDB, api_key: "k1" },
-  { name: "JavStash", endpoint: JAVSTASH, api_key: "k2" },
-];
+const ROWS = [
+  { name: "StashDB", endpoint: STASHDB },
+  { name: "JavStash", endpoint: JAVSTASH },
+].map((box) => ({
+  ...box,
+  listed: true,
+  enabled: true,
+  status: "ok",
+  version: "",
+  build_type: "",
+  detail: "",
+  failures: 0,
+  retry_at: 0,
+}));
 
 async function mount(): Promise<HTMLElement> {
   let container: HTMLElement = document.createElement("div");
@@ -58,7 +73,9 @@ function toggleText(container: HTMLElement): string {
 beforeEach(() => {
   installReactDom();
   localStorage.clear();
-  boxesApi.boxes = BOXES;
+  sourcesApi.rows = ROWS;
+  sourcesApi.calls = 0;
+  resetStashBoxesCache();
   settingsApi.settings = {
     sources: JSON.stringify([
       { endpoint: STASHDB, enabled: true },
@@ -88,5 +105,15 @@ describe("the head's source picker", () => {
   it("falls back to the settings' first source", async () => {
     pageState.sourceEndpoint = JAVSTASH;
     expect(toggleText(await mount())).toBe("StashDB");
+  });
+
+  it("keeps the switch named on a remount without another source read", async () => {
+    setSourcePick(JAVSTASH);
+    expect(toggleText(await mount())).toBe("JavStash");
+    cleanup();
+    const calls = sourcesApi.calls;
+    const container = await mount();
+    expect(toggleText(container)).toBe("JavStash");
+    expect(sourcesApi.calls).toBe(calls);
   });
 });

@@ -4,6 +4,8 @@ import {
   getStashBoxes,
   refreshSource,
   resetStashBoxesCache,
+  stashBoxesSnapshot,
+  subscribeStashBoxes,
 } from "@/data/source-rows";
 
 const ops = vi.hoisted(() => ({ run: vi.fn() }));
@@ -17,6 +19,11 @@ vi.mock("@/api/plugin-op", () => ({
     ),
 }));
 const mockRunPluginOp = ops.run;
+
+const STASHDB = "https://stashdb.org/graphql";
+const JAVSTASH = "https://javstash.org/graphql";
+const STASHDB_BOX = { name: "StashDB", endpoint: STASHDB };
+const JAVSTASH_BOX = { name: "JavStash", endpoint: JAVSTASH };
 
 function row(
   endpoint: string,
@@ -101,19 +108,73 @@ describe("getStashBoxes", () => {
   it("returns the supported boxes and their names", async () => {
     mockRunPluginOp.mockResolvedValue({
       boxes: [
-        row("https://stashdb.org/graphql", "StashDB"),
-        row("https://javstash.org/graphql", "JavStash", "error"),
+        row(STASHDB, "StashDB"),
+        row(JAVSTASH, "JavStash", "error"),
         row("https://theporndb.net/graphql", "TPDB", "unsupported", false),
       ],
     });
 
-    await expect(getStashBoxes()).resolves.toEqual([
-      { name: "StashDB", endpoint: "https://stashdb.org/graphql" },
-    ]);
+    await expect(getStashBoxes()).resolves.toEqual([STASHDB_BOX]);
   });
 
   it("treats an empty answer as no boxes", async () => {
     mockRunPluginOp.mockResolvedValue({});
     await expect(getStashBoxes()).resolves.toEqual([]);
+  });
+
+  it("shares one read, caches the boxes and notifies subscribers", async () => {
+    mockRunPluginOp.mockResolvedValue({
+      boxes: [row(STASHDB, "StashDB")],
+    });
+    let announced: unknown = null;
+    const stop = subscribeStashBoxes(() => {
+      announced = stashBoxesSnapshot();
+    });
+    const first = getStashBoxes();
+    const second = getStashBoxes();
+    expect(second).toBe(first);
+    await expect(first).resolves.toEqual([STASHDB_BOX]);
+    expect(mockRunPluginOp).toHaveBeenCalledTimes(1);
+    expect(stashBoxesSnapshot()).toEqual([STASHDB_BOX]);
+    expect(announced).toEqual([STASHDB_BOX]);
+    await expect(getStashBoxes()).resolves.toEqual([STASHDB_BOX]);
+    expect(mockRunPluginOp).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("republishes the boxes after a manual source re-check", async () => {
+    mockRunPluginOp.mockResolvedValue({
+      boxes: [row(STASHDB, "StashDB")],
+    });
+    await getStashBoxes();
+    mockRunPluginOp.mockResolvedValue({
+      boxes: [row(STASHDB, "StashDB"), row(JAVSTASH, "JavStash")],
+    });
+    await refreshSource();
+    await expect(getStashBoxes()).resolves.toEqual([STASHDB_BOX, JAVSTASH_BOX]);
+    expect(mockRunPluginOp).toHaveBeenCalledTimes(2);
+  });
+
+  it("republishes boxes from any probed read", async () => {
+    mockRunPluginOp.mockResolvedValue({
+      boxes: [row(STASHDB, "StashDB"), row(JAVSTASH, "JavStash")],
+    });
+    await getSourceRows({ probe: true, force: true });
+    expect(stashBoxesSnapshot()).toEqual([STASHDB_BOX, JAVSTASH_BOX]);
+  });
+
+  it("clears the snapshot when its cache is reset", async () => {
+    mockRunPluginOp.mockResolvedValue({
+      boxes: [row(STASHDB, "StashDB")],
+    });
+    await getStashBoxes();
+    let notified = 0;
+    const stop = subscribeStashBoxes(() => {
+      notified += 1;
+    });
+    resetStashBoxesCache();
+    expect(stashBoxesSnapshot()).toBeNull();
+    expect(notified).toBe(1);
+    stop();
   });
 });
