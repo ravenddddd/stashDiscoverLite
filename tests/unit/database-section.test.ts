@@ -172,6 +172,16 @@ describe("DatabaseSection", () => {
     expect(container.textContent).toContain("Database unavailable");
   });
 
+  it("forces a fresh health check on refresh", async () => {
+    const container = await mount();
+    expect(readDatabaseStats).toHaveBeenCalledWith(false);
+    fireEvent.click(button(container, "Refresh"));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(readDatabaseStats).toHaveBeenLastCalledWith(true);
+  });
+
   it("shows both versions when the file lags the code", async () => {
     readDatabaseStats.mockResolvedValue({
       ...stats,

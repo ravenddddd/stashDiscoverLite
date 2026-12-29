@@ -40,8 +40,8 @@ interface ClearResult {
   removed: number;
 }
 
-export function readDatabaseStats(): Promise<DatabaseStats> {
-  return storeOp<DatabaseStats>("db.stats", {});
+export function readDatabaseStats(force = false): Promise<DatabaseStats> {
+  return storeOp<DatabaseStats>("db.stats", force ? { force: true } : {});
 }
 
 export function runDatabaseMaintenance(

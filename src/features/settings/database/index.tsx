@@ -48,6 +48,8 @@ export function DatabaseSection(): unknown {
   const [loading, setLoading] = React.useState(true);
   const [busy, setBusy] = React.useState("");
   const [tick, setTick] = React.useState(0);
+  /** The next refresh runs a fresh `quick_check` instead of using the cache. */
+  const forceCheck = React.useRef(false);
   const [resetWord, setResetWord] = React.useState("");
   const [source, setSource] = React.useState("");
   /** Which action's confirmation dialog is open, if any. */
@@ -58,7 +60,9 @@ export function DatabaseSection(): unknown {
   React.useEffect(() => {
     let live = true;
     setLoading(true);
-    readDatabaseStats()
+    const force = forceCheck.current;
+    forceCheck.current = false;
+    readDatabaseStats(force)
       .then((value) => {
         if (live) setStats(value);
       })
@@ -73,7 +77,10 @@ export function DatabaseSection(): unknown {
     };
   }, [tick]);
 
-  const refresh = (): void => setTick((value) => value + 1);
+  const refresh = (force = false): void => {
+    forceCheck.current = force;
+    setTick((value) => value + 1);
+  };
 
   const boxes = (discoverBridge().boxes?.() ?? []) as StashBox[];
   const endpoints = boxes.map((box) => String(box.endpoint)).filter(Boolean);
@@ -135,7 +142,7 @@ export function DatabaseSection(): unknown {
     <StatsRefresh
       label={t("sdl.settings.general.refresh")}
       disabled={loading || busy !== ""}
-      onClick={refresh}
+      onClick={() => refresh(true)}
     />
   );
 

@@ -11,6 +11,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -81,6 +82,23 @@ class MaintenanceTest(unittest.TestCase):
         self.assertEqual(result["schema_expected"], schema.SCHEMA_VERSION)
         self.assertTrue(result["schema_ok"])
         self.assertGreater(result["page_count"], 0)
+
+    def test_stats_caches_the_quick_check_until_forced(self):
+        with mock.patch.object(
+            maintenance,
+            "_run_quick_check",
+            wraps=maintenance._run_quick_check,
+        ) as check:
+            first = self.state()
+            second = self.state()
+            self.assertEqual(first["quick_check"], ["ok"])
+            self.assertEqual(second["quick_check"], ["ok"])
+            self.assertEqual(check.call_count, 1)
+            forced = maintenance.stats(
+                self.conn, {"force": True}, self.dir
+            )
+            self.assertEqual(forced["quick_check"], ["ok"])
+            self.assertEqual(check.call_count, 2)
 
     def test_stats_reads_the_version_the_file_carries(self):
         # The tile is diagnostic: a database whose migration stopped short

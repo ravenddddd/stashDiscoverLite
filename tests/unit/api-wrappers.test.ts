@@ -485,4 +485,9 @@ describe("scraper and database wrappers", () => {
       { what: "catalog", endpoint: "e", confirm: "RESET" },
     ]);
   });
+
+  it("forces a database health check when asked", async () => {
+    await readDatabaseStats(true);
+    expect(storeCall(0)).toEqual(["db.stats", { force: true }]);
+  });
 });
