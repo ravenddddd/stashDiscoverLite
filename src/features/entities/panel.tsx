@@ -9,7 +9,7 @@
  * released/scene filters, the works read and the tab wiring are written once.
  */
 import { DEFAULT_ENTITY_TAB, type EntityTab } from "@/config/entity-tabs";
-import { DECISION_REPAINT_EVENT } from "@/lib/events";
+import { useDecisionRepaint } from "@/stores/decision-repaint";
 import { useSceneWindow } from "@/ui/scene-list/use-scene-window";
 import type { EntityWorksPage } from "@/data/entity-works";
 import { storedSceneWindow, streamSceneWindow } from "@/data/scene-window";
@@ -213,13 +213,7 @@ export interface EntityWorksRead {
  * their in-hand rows; this is the same signal for the React lists.
  */
 function useCatalogRevision(): number {
-  const [revision, setRevision] = React.useState(0);
-  React.useEffect(() => {
-    const bump = () => setRevision((value) => value + 1);
-    window.addEventListener(DECISION_REPAINT_EVENT, bump);
-    return () => window.removeEventListener(DECISION_REPAINT_EVENT, bump);
-  }, []);
-  return revision;
+  return useDecisionRepaint((state) => state.revision);
 }
 
 /** The box ids one local record carries on this source, deduplicated. */

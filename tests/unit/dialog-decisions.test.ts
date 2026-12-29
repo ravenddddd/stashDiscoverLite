@@ -6,7 +6,7 @@
  * repaint through the callback the plugin installs, so the marks made while
  * the dialog was open land once, after it closes.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const decisions = vi.hoisted(() => ({
   kind: null as "hidden" | "wanted" | null,
@@ -15,12 +15,17 @@ const decisions = vi.hoisted(() => ({
   set: vi.fn(async (..._args: unknown[]) => ({ ok: true })),
   clear: vi.fn(async (..._args: unknown[]) => ({ ok: true })),
   repaint: vi.fn(),
+  requestRepaint: vi.fn(),
 }));
 
 vi.mock("@/stores/decisions", () => ({
   decisionKindOf: () => decisions.kind,
   setDecision: (...args: unknown[]) => decisions.set(...args),
   clearDecision: (...args: unknown[]) => decisions.clear(...args),
+}));
+
+vi.mock("@/stores/decision-repaint", () => ({
+  requestDecisionRepaint: () => decisions.requestRepaint(),
 }));
 
 vi.mock("@/features/dialog/controller", () => ({
@@ -40,30 +45,14 @@ import {
   setTabDecisionRepaint,
   toggleHideScene,
 } from "@/features/dialog/decisions";
-import { DECISION_REPAINT_EVENT } from "@/lib/events";
 
 const item = { endpoint: "https://box.test/graphql", scene: { id: "s1" } };
-const listeners: Array<() => void> = [];
-
-function collectDecisionEvents(): ReturnType<typeof vi.fn> {
-  const heard = vi.fn();
-  const handler = () => heard();
-  window.addEventListener(DECISION_REPAINT_EVENT, handler);
-  listeners.push(() =>
-    window.removeEventListener(DECISION_REPAINT_EVENT, handler)
-  );
-  return heard;
-}
 
 /** Two microtask turns: the write's promise, then its `.then`. */
 async function settleDecision(): Promise<void> {
   await Promise.resolve();
   await Promise.resolve();
 }
-
-afterEach(() => {
-  for (const stop of listeners.splice(0)) stop();
-});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -92,20 +81,19 @@ describe("a decision made in the dialog", () => {
 
   it("repaints the Discover page, not the tab, for a page-opened dialog", async () => {
     decisions.surface = "page";
-    const heard = collectDecisionEvents();
 
     toggleHideScene(item);
     await settleDecision();
 
     expect(decisions.repaint).not.toHaveBeenCalled();
+    expect(decisions.requestRepaint).not.toHaveBeenCalled();
     flushPendingDecisionRepaint();
-    expect(heard).toHaveBeenCalledTimes(1);
+    expect(decisions.requestRepaint).toHaveBeenCalledTimes(1);
     expect(decisions.repaint).not.toHaveBeenCalled();
   });
 
   it("flushes a decision that lands after the dialog moved on", async () => {
     decisions.surface = "page";
-    const heard = collectDecisionEvents();
 
     toggleHideScene(item);
     // The reader closed (or stepped) before the write resolved.
@@ -114,7 +102,7 @@ describe("a decision made in the dialog", () => {
 
     // The list still owes the repaint, but the new dialog is not this
     // decision's to close or advance.
-    expect(heard).toHaveBeenCalledTimes(1);
+    expect(decisions.requestRepaint).toHaveBeenCalledTimes(1);
     expect(closeSceneDialog).not.toHaveBeenCalled();
     expect(dialogNavStep).not.toHaveBeenCalled();
   });

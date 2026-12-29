@@ -2,10 +2,11 @@
  * The server-side decisions: hidden and wanted.
  *
  * There is one decision per (kind, `<endpoint>:<box scene id>`), with no URL
- * expansion and no per-performer hide. The module keeps a loaded copy so the
+ * expansion and no per-performer hide. The store keeps a loaded copy so the
  * UI can answer "is this hidden?" synchronously, and every write updates that
  * copy before the op answers (the click must not wait for a round trip).
  */
+import { create } from "zustand";
 import {
   type DecisionKind,
   decisionClear,
@@ -25,8 +26,21 @@ interface DecisionRecord {
   at: number;
 }
 
-let decisions = new Map<string, DecisionRecord>();
+export const useDecisions = create<{
+  decisions: ReadonlyMap<string, DecisionRecord>;
+}>(() => ({
+  decisions: new Map(),
+}));
+
 let loading: Promise<void> | null = null;
+
+/** Replace one decision, leaving every other key untouched. */
+function updateDecision(key: string, record: DecisionRecord | null): void {
+  const next = new Map(useDecisions.getState().decisions);
+  if (record) next.set(key, record);
+  else next.delete(key);
+  useDecisions.setState({ decisions: next });
+}
 
 /** Load (or reload) the decisions. Safe to call more than once. */
 export function reloadDecisions(): Promise<void> {
@@ -42,7 +56,7 @@ export function reloadDecisions(): Promise<void> {
           at: Number(row.created_at) || 0,
         });
       }
-      decisions = next;
+      useDecisions.setState({ decisions: next });
     })
     .catch(() => {
       // The store is unavailable (no Python): every answer is "none" and the
@@ -58,12 +72,18 @@ export function decisionKindOf(
   endpoint: string,
   sceneId: string
 ): DecisionKind | null {
-  return decisions.get(decisionKey(endpoint, sceneId))?.kind ?? null;
+  return (
+    useDecisions.getState().decisions.get(decisionKey(endpoint, sceneId))
+      ?.kind ?? null
+  );
 }
 
 /** The decision's timestamp, or 0 when the scene carries none. */
 export function markedAt(endpoint: string, sceneId: string): number {
-  return decisions.get(decisionKey(endpoint, sceneId))?.at ?? 0;
+  return (
+    useDecisions.getState().decisions.get(decisionKey(endpoint, sceneId))?.at ??
+    0
+  );
 }
 
 export function isHidden(endpoint: string, sceneId: string): boolean {
@@ -80,15 +100,14 @@ export async function setDecision(
   sceneId: string
 ): Promise<{ ok: boolean; key: string; error?: unknown }> {
   const key = decisionKey(endpoint, sceneId);
-  const previous = decisions.get(key);
-  decisions.set(key, { kind, at: Date.now() });
+  const previous = useDecisions.getState().decisions.get(key);
+  updateDecision(key, { kind, at: Date.now() });
   try {
     await decisionSet(kind, endpoint, sceneId);
     return { ok: true, key };
   } catch (error) {
     // A failed write puts back the row it replaced, timestamp included.
-    if (previous) decisions.set(key, previous);
-    else decisions.delete(key);
+    updateDecision(key, previous ?? null);
     return { ok: false, key, error };
   }
 }
@@ -100,14 +119,14 @@ export async function clearDecision(
   sceneId: string
 ): Promise<{ ok: boolean; key: string; error?: unknown }> {
   const key = decisionKey(endpoint, sceneId);
-  const previous = decisions.get(key);
+  const previous = useDecisions.getState().decisions.get(key);
   // Only this kind's decision is removed; another kind's row is untouched.
-  if (previous?.kind === kind) decisions.delete(key);
+  if (previous?.kind === kind) updateDecision(key, null);
   try {
     await decisionClear(kind, endpoint, sceneId);
     return { ok: true, key };
   } catch (error) {
-    if (previous) decisions.set(key, previous);
+    if (previous?.kind === kind) updateDecision(key, previous);
     return { ok: false, key, error };
   }
 }

@@ -3,8 +3,8 @@
  *
  * Either decision can change without its button being clicked — another
  * surface writes it — so both buttons read the current answer from the
- * controller's handlers and re-read on the decision event. Each is one two-press toggle wearing its own
- * words, glyph and colour.
+ * controller's handlers and re-read on a decisions store change. Each is one
+ * two-press toggle wearing its own words, glyph and colour.
  *
  * A confirmed press writes a decision; while that write is in flight both
  * buttons are disabled, so a second press cannot flip the mark again or
@@ -14,9 +14,9 @@
  * The handlers come from the controller through the shared channel in
  * `handlers.ts`.
  */
-import { DECISION_EVENT } from "@/lib/events";
 import { t } from "@/lib/i18n";
 import { Button, faEyeSlash, faStar, Icon } from "@/native/stash";
+import { useDecisions } from "@/stores/decisions";
 import { React } from "@/ui/react";
 import { sceneActionHandlers } from "./handlers";
 
@@ -36,18 +36,16 @@ function ConfirmToggleButton(props: {
   /** Starts the write; the returned promise holds the row's lock. */
   onToggle(): Promise<void> | undefined;
 }): unknown {
-  const [active, setActive] = React.useState(() => props.isActive());
+  const current = useDecisions(() => props.isActive());
+  const [active, setActive] = React.useState(current);
   const [armed, setArmed] = React.useState(false);
   // A writer elsewhere changes the decision without this button's click;
-  // re-read so the row never shows the previous scene's state.
+  // re-read when this scene's answer changes so the row never shows the
+  // previous state.
   React.useEffect(() => {
-    const sync = (): void => {
-      setActive(props.isActive());
-      setArmed(false);
-    };
-    window.addEventListener(DECISION_EVENT, sync);
-    return () => window.removeEventListener(DECISION_EVENT, sync);
-  }, []);
+    setActive(current);
+    setArmed(false);
+  }, [current]);
 
   React.useEffect(() => {
     if (!armed) return;

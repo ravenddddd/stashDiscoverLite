@@ -15,7 +15,7 @@ import { setPageActions } from "@/features/core/context";
 import { installReactDom } from "./helpers/react-dom";
 import { pageState } from "@/features/core/state";
 import { invalidateLocalMemos } from "@/features/core/data/source";
-import { DECISION_REPAINT_EVENT } from "@/lib/events";
+import { requestDecisionRepaint } from "@/stores/decision-repaint";
 import {
   openPerformer,
   openPerformerFilter,
@@ -534,7 +534,7 @@ describe("the performer page's tabs", () => {
     catalogScenes.mockClear();
     performerScenes.mockClear();
     await act(async () => {
-      window.dispatchEvent(new CustomEvent(DECISION_REPAINT_EVENT));
+      requestDecisionRepaint();
       await Promise.resolve();
     });
     // The page read once per filter; a decision made in the dialog has to
@@ -558,7 +558,7 @@ describe("the performer page's tabs", () => {
     setPage.mockClear();
 
     await act(async () => {
-      window.dispatchEvent(new CustomEvent(DECISION_REPAINT_EVENT));
+      requestDecisionRepaint();
       await Promise.resolve();
       await Promise.resolve();
     });

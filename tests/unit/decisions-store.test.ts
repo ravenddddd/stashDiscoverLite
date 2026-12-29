@@ -12,6 +12,7 @@ import {
   markedAt,
   reloadDecisions,
   setDecision,
+  useDecisions,
 } from "@/stores/decisions";
 
 const ENDPOINT = "https://box.test/graphql";
@@ -20,6 +21,7 @@ const KEY = "https://box.test/graphql:s1";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  useDecisions.setState({ decisions: new Map() });
 });
 
 describe("a failed decision write", () => {
@@ -47,5 +49,22 @@ describe("a failed decision write", () => {
 
     expect(decisionKindOf(ENDPOINT, SCENE)).toBeNull();
     expect(markedAt(ENDPOINT, SCENE)).toBe(0);
+  });
+});
+
+describe("decision notifications", () => {
+  it("notifies subscribers when a decision changes", async () => {
+    api.decisionsList.mockResolvedValue([]);
+    await reloadDecisions();
+    const seen: Array<string | null> = [];
+    const stop = useDecisions.subscribe(() => {
+      seen.push(decisionKindOf(ENDPOINT, SCENE));
+    });
+    api.decisionSet.mockResolvedValue({});
+
+    await setDecision("hidden", ENDPOINT, SCENE);
+    stop();
+
+    expect(seen).toEqual(["hidden"]);
   });
 });

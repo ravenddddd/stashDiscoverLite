@@ -18,8 +18,8 @@ import {
   dialogNavStep,
   dialogSequence,
 } from "./controller";
-import { DECISION_EVENT, DECISION_REPAINT_EVENT } from "@/lib/events";
 import { clearDecision, decisionKindOf, setDecision } from "@/stores/decisions";
+import { requestDecisionRepaint } from "@/stores/decision-repaint";
 import { toast } from "@/ui/toast";
 
 /**
@@ -54,30 +54,6 @@ function sceneFields(item: SceneLike): {
   };
 }
 
-/** Fire the event the Discover page listens to (it repaints on it). */
-function announce(): void {
-  try {
-    window.dispatchEvent(new CustomEvent(DECISION_REPAINT_EVENT));
-  } catch {
-    /* a missing CustomEvent support is not worth failing the hide */
-  }
-}
-
-/**
- * Fire the event the dialog's action buttons listen to.
- *
- * A shortcut writes a decision without going through those buttons, whose
- * own state was seeded at mount; this is how they re-read the truth (the
- * store, in the controller) instead of showing the previous scene's mark.
- */
-function announceDecision(): void {
-  try {
-    window.dispatchEvent(new CustomEvent(DECISION_EVENT));
-  } catch {
-    /* the row keeps its last reading */
-  }
-}
-
 /**
  * Which list behind the dialog still needs a repaint for the decisions made
  * while it was open — and null when there is nothing to do.
@@ -104,7 +80,7 @@ export function setTabDecisionRepaint(repaint: () => void): void {
 export function flushPendingDecisionRepaint(): void {
   const where = pendingRepaint;
   pendingRepaint = null;
-  if (where === "page") announce();
+  if (where === "page") requestDecisionRepaint();
   else if (where === "tab") repaintTab?.();
 }
 
@@ -148,9 +124,6 @@ function toggleDecision(kind: DecisionKind, item: SceneLike): Promise<void> {
     ? clearDecision(kind, endpoint, sceneId)
     : setDecision(kind, endpoint, sceneId);
   return write.then((result) => {
-    // The buttons re-read after a failure too: the store rolled the write
-    // back, and they should show that rather than the click that failed.
-    announceDecision();
     if (!result.ok) {
       toast(
         t("sdl.general.failed", {

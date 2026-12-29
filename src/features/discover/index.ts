@@ -10,9 +10,9 @@ import { callGQL } from "@/api/stash";
 import { getStashBoxes } from "@/data/source-rows";
 import { readPluginSettings } from "@/config/plugin-settings";
 import { PLUGIN_VERSION } from "@/constants";
-import { DECISION_REPAINT_EVENT } from "@/lib/events";
 import { recentCutoffDate } from "@/lib/dates";
 import { reloadDecisions } from "@/stores/decisions";
+import { useDecisionRepaint } from "@/stores/decision-repaint";
 import { toast } from "@/ui/toast";
 import { setDiscoverBridge } from "@/stores/discover-bridge";
 import { configureDatasets } from "@/features/core/data/base";
@@ -155,7 +155,7 @@ export function installDiscoverPage(): void {
   // A decision changed (hidden here, undone, or restored on the
   // management page): rerun the pipeline over the cache. No new box request —
   // the hidden scenes are still in the cache and are pruned on the way out.
-  window.addEventListener(DECISION_REPAINT_EVENT, () => {
+  useDecisionRepaint.subscribe(() => {
     void reloadDecisions();
     pageState.d = {};
     pageState.err = {};

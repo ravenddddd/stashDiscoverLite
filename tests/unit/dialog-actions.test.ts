@@ -84,6 +84,8 @@ function button(selector: string): HTMLButtonElement {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  wanted.mockReturnValue(false);
+  isHidden.mockReturnValue(false);
   downloadsForScenes.mockResolvedValue([]);
   vi.useFakeTimers();
   dialogState.item = null;
@@ -325,7 +327,7 @@ describe("the scene action row", () => {
 
   it("starts in the hidden state and un-hides in one press", () => {
     cleanup();
-    isHidden.mockReturnValueOnce(true);
+    isHidden.mockReturnValue(true);
     act(() => {
       render(React.createElement(SceneActions));
     });
