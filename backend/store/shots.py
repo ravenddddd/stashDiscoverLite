@@ -155,8 +155,16 @@ def fetch(conn, payload, plugin_dir=None, stash=None):
             "trailer_local": "",
         }
     row = conn.execute(
-        "SELECT urls_json, shots_json, shots_at, shots_status, trailer_url,"
-        " shots_cache FROM scenes WHERE endpoint=? AND box_scene_id=?",
+        """
+        SELECT urls_json,
+               shots_json,
+               shots_at,
+               shots_status,
+               trailer_url,
+               shots_cache
+        FROM scenes
+        WHERE endpoint = ? AND box_scene_id = ?
+        """,
         (endpoint, scene_id),
     ).fetchone()
     if row is None:

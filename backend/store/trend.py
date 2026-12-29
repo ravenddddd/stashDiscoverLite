@@ -71,10 +71,15 @@ def _scope_clause(scope):
     table, column = spec
     marks = ",".join("?" for _ in ids)
     return (
-        " AND EXISTS (SELECT 1 FROM " + table + " x"
-        " WHERE x.endpoint = t.endpoint"
-        " AND x.box_scene_id = t.scene_id"
-        " AND x." + column + " IN (" + marks + "))",
+        f"""
+        AND EXISTS (
+            SELECT 1
+            FROM {table} x
+            WHERE x.endpoint = t.endpoint
+              AND x.box_scene_id = t.scene_id
+              AND x.{column} IN ({marks})
+        )
+        """,
         list(ids),
     )
 
@@ -109,23 +114,38 @@ def _filter_clause(missing_only=False, q=None, criteria=None):
         )
     # The reader's ignores, before LIMIT/OFFSET like the decision filter: a
     # ranking is a slice of what is left, and its order does not move.
-    clause += (
-        " AND NOT EXISTS (SELECT 1 FROM scene_performers sp"
-        " JOIN entity_states i ON i.endpoint = sp.endpoint"
-        "  AND i.kind = 'performer' AND i.box_id = sp.box_performer_id"
-        " WHERE sp.endpoint = t.endpoint AND sp.box_scene_id = t.scene_id"
-        "  AND i.state = 'ignored')"
-        " AND NOT EXISTS (SELECT 1 FROM scenes s"
-        " JOIN entity_states i ON i.endpoint = s.endpoint"
-        "  AND i.kind = 'studio' AND i.box_id = s.studio_id"
-        " WHERE s.endpoint = t.endpoint AND s.box_scene_id = t.scene_id"
-        "  AND i.state = 'ignored')"
-        " AND NOT EXISTS (SELECT 1 FROM scene_tags st"
-        " JOIN entity_states i ON i.endpoint = st.endpoint"
-        "  AND i.kind = 'tag' AND i.box_id = st.box_tag_id"
-        " WHERE st.endpoint = t.endpoint AND st.box_scene_id = t.scene_id"
-        "  AND i.state = 'ignored')"
-    )
+    clause += """
+        AND NOT EXISTS (
+            SELECT 1 FROM scene_performers sp
+            JOIN entity_states i
+              ON i.endpoint = sp.endpoint
+             AND i.kind = 'performer'
+             AND i.box_id = sp.box_performer_id
+            WHERE sp.endpoint = t.endpoint
+              AND sp.box_scene_id = t.scene_id
+              AND i.state = 'ignored'
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM scenes s
+            JOIN entity_states i
+              ON i.endpoint = s.endpoint
+             AND i.kind = 'studio'
+             AND i.box_id = s.studio_id
+            WHERE s.endpoint = t.endpoint
+              AND s.box_scene_id = t.scene_id
+              AND i.state = 'ignored'
+        )
+        AND NOT EXISTS (
+            SELECT 1 FROM scene_tags st
+            JOIN entity_states i
+              ON i.endpoint = st.endpoint
+             AND i.kind = 'tag'
+             AND i.box_id = st.box_tag_id
+            WHERE st.endpoint = t.endpoint
+              AND st.box_scene_id = t.scene_id
+              AND i.state = 'ignored'
+        )
+    """
     params = []
     decision_sql, decision_args = criteria_filter.decision_clause(
         decision_states, key="lower(t.endpoint || ':' || t.scene_id)"
@@ -136,9 +156,15 @@ def _filter_clause(missing_only=False, q=None, criteria=None):
     if release_states and set(release_states) != {"released", "upcoming"}:
         marks = ",".join("?" for _ in release_states)
         clause += " AND " + _scene_exists(
-            " AND CASE WHEN (s.release_date IS NULL OR s.release_date = ''"
-            " OR s.release_date > ?) THEN 'upcoming' ELSE 'released' END"
-            " IN (" + marks + ")"
+            f"""
+            AND CASE
+                WHEN s.release_date IS NULL
+                  OR s.release_date = ''
+                  OR s.release_date > ?
+                THEN 'upcoming'
+                ELSE 'released'
+            END IN ({marks})
+            """
         )
         params.append(datetime.date.today().isoformat())
         params.extend(release_states)
@@ -179,11 +205,14 @@ def _order(sort, direction):
         return "", " ORDER BY t.rank" if not ascending else " ORDER BY t.rank DESC"
     turn = "ASC" if ascending else "DESC"
     if key == "marked":
-        join = (
-            " LEFT JOIN (SELECT key, MAX(created_at) AS marked_at"
-            " FROM decisions GROUP BY key) dm"
-            " ON dm.key = lower(t.endpoint || ':' || t.scene_id)"
-        )
+        join = """
+            LEFT JOIN (
+                SELECT key, MAX(created_at) AS marked_at
+                FROM decisions
+                GROUP BY key
+            ) dm
+              ON dm.key = lower(t.endpoint || ':' || t.scene_id)
+        """
         return join, (
             " ORDER BY dm.marked_at IS NULL, dm.marked_at "
             + turn
@@ -208,13 +237,13 @@ def _order(sort, direction):
         )
     if key in ("tag_count", "performer_count"):
         table = "scene_tags" if key == "tag_count" else "scene_performers"
-        return "", (
-            " ORDER BY (SELECT COUNT(*) FROM " + table + " x"
-            " WHERE x.endpoint = t.endpoint"
-            " AND x.box_scene_id = t.scene_id) "
-            + turn
-            + ", t.rank"
-        )
+        return "", f"""
+            ORDER BY (
+                SELECT COUNT(*) FROM {table} x
+                WHERE x.endpoint = t.endpoint
+                  AND x.box_scene_id = t.scene_id
+            ) {turn}, t.rank
+        """
     return "", " ORDER BY t.rank"
 
 
@@ -235,9 +264,12 @@ def page(conn, endpoint, limit, offset, missing_only=False, sort=None,
         pairs = [
             (row[0], int(row[1]))
             for row in conn.execute(
-                "SELECT t.scene_id, t.rank FROM trend t"
-                " WHERE t.endpoint=?"
-                + clause,
+                f"""
+                SELECT t.scene_id, t.rank
+                FROM trend t
+                WHERE t.endpoint = ?
+                {clause}
+                """,
                 [endpoint, *params],
             )
         ]
@@ -251,12 +283,15 @@ def page(conn, endpoint, limit, offset, missing_only=False, sort=None,
     return [
         (row[0], int(row[1]))
         for row in conn.execute(
-            "SELECT t.scene_id, t.rank FROM trend t"
-            + join
-            + " WHERE t.endpoint=?"
-            + clause
-            + order
-            + " LIMIT ? OFFSET ?",
+            f"""
+            SELECT t.scene_id, t.rank
+            FROM trend t
+            {join}
+            WHERE t.endpoint = ?
+            {clause}
+            {order}
+            LIMIT ? OFFSET ?
+            """,
             [endpoint, *params, limit, offset],
         )
     ]
@@ -276,7 +311,12 @@ def filtered_count(conn, endpoint, missing_only=False, q=None,
     params += scoped_params
     return int(
         conn.execute(
-            "SELECT COUNT(*) FROM trend t WHERE t.endpoint=?" + clause,
+            f"""
+            SELECT COUNT(*)
+            FROM trend t
+            WHERE t.endpoint = ?
+            {clause}
+            """,
             [endpoint, *params],
         ).fetchone()[0]
     )
@@ -286,8 +326,12 @@ def count(conn, endpoint):
     """The ranking's size: its rows that have a scene row to render."""
     return int(
         conn.execute(
-            "SELECT COUNT(*) FROM trend t"
-            " WHERE t.endpoint=? AND " + _scene_exists(),
+            f"""
+            SELECT COUNT(*)
+            FROM trend t
+            WHERE t.endpoint = ?
+              AND {_scene_exists()}
+            """,
             (endpoint,),
         ).fetchone()[0]
     )
@@ -321,26 +365,31 @@ def performers(conn, endpoint, limit, genders=(), q=None, missing_only=False,
         clause, values = search.performer_clause(term)
         performer_clause += " AND " + clause
         params.extend(values)
-    rows = conn.execute(
-        "SELECT sp.box_performer_id, COALESCE(bp.name, ''),"
-        " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
-        " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
-        " COALESCE(f.rel_path, ''), t.rank, COALESCE(s.release_date, '')"
-        " FROM trend t"
-        " JOIN scene_performers sp"
-        "   ON sp.box_scene_id = t.scene_id AND sp.endpoint = t.endpoint"
-        " LEFT JOIN scenes s"
-        "   ON s.endpoint = t.endpoint AND s.box_scene_id = t.scene_id"
-        " LEFT JOIN box_performers bp"
-        "   ON bp.endpoint = sp.endpoint"
-        "  AND bp.box_performer_id = sp.box_performer_id"
-        " LEFT JOIN image_files f ON f.source_url = bp.image"
-        " WHERE t.endpoint = ?"
-        + scene_clause
-        + performer_clause
-        + " ORDER BY t.rank, sp.box_performer_id",
-        [endpoint, *params],
-    ).fetchall()
+    sql = f"""
+        SELECT sp.box_performer_id,
+               COALESCE(bp.name, ''),
+               COALESCE(bp.image, ''),
+               COALESCE(bp.gender, ''),
+               COALESCE(bp.birth_date, ''),
+               COALESCE(bp.country, ''),
+               COALESCE(f.rel_path, ''),
+               t.rank,
+               COALESCE(s.release_date, '')
+        FROM trend t
+        JOIN scene_performers sp
+          ON sp.box_scene_id = t.scene_id AND sp.endpoint = t.endpoint
+        LEFT JOIN scenes s
+          ON s.endpoint = t.endpoint AND s.box_scene_id = t.scene_id
+        LEFT JOIN box_performers bp
+          ON bp.endpoint = sp.endpoint
+         AND bp.box_performer_id = sp.box_performer_id
+        LEFT JOIN image_files f ON f.source_url = bp.image
+        WHERE t.endpoint = ?
+        {scene_clause}
+        {performer_clause}
+        ORDER BY t.rank, sp.box_performer_id
+    """
+    rows = conn.execute(sql, [endpoint, *params]).fetchall()
 
     order = []
     found = {}

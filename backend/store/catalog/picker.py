@@ -76,13 +76,17 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
     grouped = bool(local_map)
     if grouped:
         conn.execute(
-            "CREATE TEMP TABLE IF NOT EXISTS picker_local"
-            " (box_id TEXT PRIMARY KEY, local_id TEXT NOT NULL) WITHOUT ROWID"
+            """
+            CREATE TEMP TABLE IF NOT EXISTS picker_local (
+                box_id TEXT PRIMARY KEY,
+                local_id TEXT NOT NULL
+            ) WITHOUT ROWID
+            """
         )
         conn.execute("DELETE FROM temp.picker_local")
         conn.executemany(
-            "INSERT OR REPLACE INTO temp.picker_local(box_id, local_id)"
-            " VALUES(?, ?)",
+            "INSERT OR REPLACE INTO temp.picker_local (box_id, local_id)"
+            " VALUES (?, ?)",
             [
                 (str(box).strip().lower(), str(local).strip())
                 for box, local in local_map.items()
@@ -105,20 +109,32 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
     stream = str(payload.get("stream") or "").strip().lower()
     if stream == "trend":
         clauses.append(
-            "EXISTS (SELECT 1 FROM trend t WHERE t.endpoint = s.endpoint"
-            " AND t.scene_id = s.box_scene_id)"
+            """
+            EXISTS (
+                SELECT 1
+                FROM trend t
+                WHERE t.endpoint = s.endpoint
+                  AND t.scene_id = s.box_scene_id
+            )
+            """
         )
     elif stream in ("latest", "newest"):
         row = conn.execute(
-            "SELECT pages FROM stream_state WHERE endpoint=? AND stream=?",
+            "SELECT pages FROM stream_state WHERE endpoint = ? AND stream = ?",
             (endpoint, "latest"),
         ).fetchone()
         pages = int(row[0]) if row and row[0] else 0
         if pages:
             clauses.append(
-                "s.box_scene_id IN (SELECT x.box_scene_id FROM scenes x"
-                " WHERE x.endpoint = s.endpoint"
-                " ORDER BY x.release_date DESC, x.box_scene_id LIMIT ?)"
+                """
+                s.box_scene_id IN (
+                    SELECT x.box_scene_id
+                    FROM scenes x
+                    WHERE x.endpoint = s.endpoint
+                    ORDER BY x.release_date DESC, x.box_scene_id
+                    LIMIT ?
+                )
+                """
             )
             params.append(pages * 100)
 
@@ -129,8 +145,14 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
     search_term = search_windows.normalize_term(payload.get("search_term"))
     if search_term:
         clauses.append(
-            "s.box_scene_id IN (SELECT r.box_scene_id FROM search_window_rows r"
-            " WHERE r.endpoint = s.endpoint AND r.term = ?)"
+            """
+            s.box_scene_id IN (
+                SELECT r.box_scene_id
+                FROM search_window_rows r
+                WHERE r.endpoint = s.endpoint
+                  AND r.term = ?
+            )
+            """
         )
         params.append(
             search_windows.window_key(payload.get("search_by"), search_term)
@@ -164,27 +186,27 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
                 "CASE WHEN lm.local_id IS NULL THEN " + tag_id
                 + " ELSE 'local:' || lm.local_id END"
             )
-            select = (
-                "SELECT " + group_key + " AS tag_id,"
-                " MIN(COALESCE(" + tag_name + ", '')) AS name,"
-                " COUNT(DISTINCT s.box_scene_id) AS scene_count"
-            )
-            group_by = " GROUP BY " + group_key
+            sql = f"""
+                SELECT {group_key} AS tag_id,
+                       MIN(COALESCE({tag_name}, '')) AS name,
+                       COUNT(DISTINCT s.box_scene_id) AS scene_count
+                FROM {from_sql}
+                {where}
+                GROUP BY {group_key}
+                ORDER BY scene_count DESC, name COLLATE NOCASE ASC
+                LIMIT ?
+            """
         else:
-            select = (
-                "SELECT " + tag_id + " AS tag_id,"
-                " COALESCE(" + tag_name + ", '') AS name,"
-                " COUNT(DISTINCT s.box_scene_id) AS scene_count"
-            )
-            group_by = " GROUP BY tag_id, name"
-        sql = (
-            select
-            + " FROM "
-            + from_sql
-            + where
-            + group_by
-            + " ORDER BY scene_count DESC, name COLLATE NOCASE ASC LIMIT ?"
-        )
+            sql = f"""
+                SELECT {tag_id} AS tag_id,
+                       COALESCE({tag_name}, '') AS name,
+                       COUNT(DISTINCT s.box_scene_id) AS scene_count
+                FROM {from_sql}
+                {where}
+                GROUP BY tag_id, name
+                ORDER BY scene_count DESC, name COLLATE NOCASE ASC
+                LIMIT ?
+            """
         rows = conn.execute(sql, [*params, limit]).fetchall()
         return [
             {"id": row[0], "name": row[1], "count": int(row[2])}
@@ -199,10 +221,9 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
     # one per link row (4–6 s). A CROSS JOIN takes no ON clause, so the
     # condition moves to the WHERE list below.
     from_sql = (
-        "scenes s"
-        + (" CROSS JOIN " + link if link else "")
-        + " "
-        + join
+        f"scenes s CROSS JOIN {link} {join}"
+        if link
+        else f"scenes s {join}"
     )
     if grouped:
         from_sql += (
@@ -228,7 +249,7 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
             "(" + " OR ".join(parts) + ")" if len(parts) > 1 else parts[0]
         )
         params.extend(args)
-    clauses.append(id_column + " IS NOT NULL AND " + id_column + " <> ''")
+    clauses.append(f"{id_column} IS NOT NULL AND {id_column} <> ''")
     where = " WHERE " + " AND ".join(clauses)
 
     if grouped:
@@ -236,30 +257,29 @@ def entities(conn, payload, _plugin_dir=None, local_map=None):
             "CASE WHEN lm.local_id IS NULL THEN " + id_column
             + " ELSE 'local:' || lm.local_id END"
         )
-        select = (
-            "SELECT " + group_key + " AS id,"
-            " MIN(COALESCE(b.name, '')) AS name,"
-            " COUNT(DISTINCT s.box_scene_id) AS scene_count"
-        )
-        group_by = " GROUP BY " + group_key
-        order_name = "name"
+        sql = f"""
+            SELECT {group_key} AS id,
+                   MIN(COALESCE(b.name, '')) AS name,
+                   COUNT(DISTINCT s.box_scene_id) AS scene_count
+            FROM {from_sql}
+            {where}
+            GROUP BY {group_key}
+            ORDER BY scene_count DESC,
+                     name COLLATE NOCASE ASC
+            LIMIT ?
+        """
     else:
-        select = (
-            "SELECT " + id_column + ", COALESCE(b.name, ''),"
-            " COUNT(DISTINCT s.box_scene_id) AS scene_count"
-        )
-        group_by = " GROUP BY " + id_column + ", b.name"
-        order_name = "b.name"
-    sql = (
-        select
-        + " FROM "
-        + from_sql
-        + where
-        + group_by
-        + " ORDER BY scene_count DESC, "
-        + order_name
-        + " COLLATE NOCASE ASC LIMIT ?"
-    )
+        sql = f"""
+            SELECT {id_column},
+                   COALESCE(b.name, ''),
+                   COUNT(DISTINCT s.box_scene_id) AS scene_count
+            FROM {from_sql}
+            {where}
+            GROUP BY {id_column}, b.name
+            ORDER BY scene_count DESC,
+                     b.name COLLATE NOCASE ASC
+            LIMIT ?
+        """
     rows = conn.execute(sql, [*params, limit]).fetchall()
     return [
         {"id": row[0], "name": row[1], "count": int(row[2])} for row in rows

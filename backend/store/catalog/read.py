@@ -69,26 +69,37 @@ def count_entity(conn, endpoint, kind, target_ids):
         return 0
     if kind == "performer":
         match, args = in_clause("sp.box_performer_id", ids)
-        clause = (
-            "EXISTS (SELECT 1 FROM scene_performers sp"
-            " WHERE sp.endpoint = s.endpoint"
-            " AND sp.box_scene_id = s.box_scene_id"
-            " AND {match})".format(match=match)
-        )
+        clause = f"""
+            EXISTS (
+                SELECT 1
+                FROM scene_performers sp
+                WHERE sp.endpoint = s.endpoint
+                  AND sp.box_scene_id = s.box_scene_id
+                  AND {match}
+            )
+        """
     elif kind == "studio":
         clause, args = in_clause("s.studio_id", ids)
     elif kind == "tag":
         match, args = in_clause("st.box_tag_id", ids)
-        clause = (
-            "EXISTS (SELECT 1 FROM scene_tags st"
-            " WHERE st.endpoint = s.endpoint"
-            " AND st.box_scene_id = s.box_scene_id"
-            " AND {match})".format(match=match)
-        )
+        clause = f"""
+            EXISTS (
+                SELECT 1
+                FROM scene_tags st
+                WHERE st.endpoint = s.endpoint
+                  AND st.box_scene_id = s.box_scene_id
+                  AND {match}
+            )
+        """
     else:
         return 0
+    sql = f"""
+        SELECT COUNT(*)
+        FROM scenes s
+        WHERE s.endpoint = ? AND {clause}
+    """
     row = conn.execute(
-        "SELECT COUNT(*) FROM scenes s WHERE s.endpoint = ? AND " + clause,
+        sql,
         [str(endpoint or "").strip().lower(), *args],
     ).fetchone()
     return int(row[0] if row else 0)
@@ -100,8 +111,9 @@ def count_existing(conn, endpoint, scene_ids):
     if not ids:
         return 0
     clause, args = in_clause("box_scene_id", ids)
+    sql = f"SELECT COUNT(*) FROM scenes WHERE endpoint = ? AND {clause}"
     row = conn.execute(
-        "SELECT COUNT(*) FROM scenes WHERE endpoint = ? AND " + clause,
+        sql,
         [str(endpoint or "").strip().lower(), *args],
     ).fetchone()
     return int(row[0] if row else 0)
@@ -120,9 +132,11 @@ def _rows_for_pairs(conn, pairs):
             "(s.endpoint=? AND s.box_scene_id=?)" for _ in chunk
         )
         params = [value for row in chunk for value in row]
-        for row in conn.execute(
-            projection._SELECT + " WHERE " + conditions, params
-        ):
+        sql = f"""
+            {projection._SELECT}
+            WHERE {conditions}
+        """
+        for row in conn.execute(sql, params):
             found[(row["endpoint"], row["box_scene_id"])] = row
     return found
 
@@ -142,11 +156,18 @@ def _shuffled_rows(
     filtered catalog made a page turn read and sort rows the pager could
     never reach: `page_limit` already stops at the window.
     """
-    sql = "SELECT s.endpoint, s.box_scene_id FROM scenes s" + where
+    window_sql = ""
     args = list(params)
     if window is not None:
-        sql += " ORDER BY s.release_date DESC, s.box_scene_id LIMIT ?"
+        window_sql = "ORDER BY s.release_date DESC, s.box_scene_id LIMIT ?"
         args.append(max(0, int(window)))
+    sql = f"""
+        SELECT s.endpoint,
+               s.box_scene_id
+        FROM scenes s
+        {where}
+        {window_sql}
+    """
     keys = [(row[0], row[1]) for row in conn.execute(sql, args)]
     keys = shuffle.order_keys(keys, seed, direction == "DESC")
     page = (
@@ -222,10 +243,14 @@ def _scenes(conn, payload, plugin_dir=None):
         base_where = (
             " WHERE " + " AND ".join(base_clauses) if base_clauses else ""
         )
+        count_sql = f"""
+            SELECT COALESCE(SUM(CASE WHEN ({shown_sql}) THEN 1 ELSE 0 END), 0),
+                   COALESCE(SUM(CASE WHEN ({widened_sql}) THEN 1 ELSE 0 END), 0)
+            FROM scenes s
+            {base_where}
+        """
         shown, widened = conn.execute(
-            "SELECT COALESCE(SUM(CASE WHEN (" + shown_sql + ") THEN 1"
-            " ELSE 0 END), 0), COALESCE(SUM(CASE WHEN (" + widened_sql
-            + ") THEN 1 ELSE 0 END), 0) FROM scenes s" + base_where,
+            count_sql,
             # The CASEs live in the SELECT list, so their placeholders bind
             # before the WHERE's.
             [*shown_args, *widened_args, *base_params],
@@ -235,11 +260,13 @@ def _scenes(conn, payload, plugin_dir=None):
         # count, not the difference.
         hidden_count = int(widened or 0)
     else:
+        count_sql = f"""
+            SELECT COUNT(*)
+            FROM scenes s
+            {where}
+        """
         count = int(
-            conn.execute(
-                "SELECT COUNT(*) FROM scenes s" + where, params
-            ).fetchone()[0]
-            or 0
+            conn.execute(count_sql, params).fetchone()[0] or 0
         )
     # The window is the list's reach: `newest_rows` says how many rows the
     # stored pages cover. The page never reads past it, and the index stops
@@ -261,47 +288,58 @@ def _scenes(conn, payload, plugin_dir=None):
     ).strip().lower() == "asc" else "DESC"
     join = ""
     if sort == "marked":
-        join = (
-            " LEFT JOIN (SELECT key, MAX(created_at) AS marked_at"
-            " FROM decisions GROUP BY key) dm ON dm.key = s.stash_key"
-        )
-        order = (
-            " ORDER BY dm.marked_at IS NULL, dm.marked_at "
-            + direction
-            + ", s.release_date DESC, s.box_scene_id"
-        )
+        join = """
+            LEFT JOIN (
+                SELECT key, MAX(created_at) AS marked_at
+                FROM decisions
+                GROUP BY key
+            ) dm
+              ON dm.key = s.stash_key
+        """
+        order = f"""
+            ORDER BY dm.marked_at IS NULL,
+                     dm.marked_at {direction},
+                     s.release_date DESC,
+                     s.box_scene_id
+        """
     elif sort == "duration":
-        order = (
-            " ORDER BY s.duration "
-            + direction
-            + ", s.release_date DESC, s.box_scene_id"
-        )
+        order = f"""
+            ORDER BY s.duration {direction},
+                     s.release_date DESC,
+                     s.box_scene_id
+        """
     elif sort in ("studio", "code", "title"):
         column = {
             "studio": "s.studio_name",
             "code": "s.code",
             "title": "s.title",
         }[sort]
-        order = (
-            " ORDER BY ({0} IS NULL OR {0} = '') ASC, {0} {1},"
-            " s.release_date DESC, s.box_scene_id".format(column, direction)
-        )
+        order = f"""
+            ORDER BY ({column} IS NULL OR {column} = '') ASC,
+                     {column} {direction},
+                     s.release_date DESC,
+                     s.box_scene_id
+        """
     elif sort in ("tag_count", "performer_count"):
         table = "scene_tags" if sort == "tag_count" else "scene_performers"
-        order = (
-            " ORDER BY (SELECT COUNT(*) FROM " + table + " x"
-            " WHERE x.endpoint = s.endpoint"
-            " AND x.box_scene_id = s.box_scene_id) "
-            + direction
-            + ", s.release_date DESC, s.box_scene_id"
-        )
+        order = f"""
+            ORDER BY (
+                SELECT COUNT(*)
+                FROM {table} x
+                WHERE x.endpoint = s.endpoint
+                  AND x.box_scene_id = s.box_scene_id
+            ) {direction},
+            s.release_date DESC,
+            s.box_scene_id
+        """
     elif sort == "random":
         # Handled below: the shuffle is ranked in Python (see `shuffle`).
         order = " ORDER BY s.box_scene_id"
     elif sort == "date":
-        order = (
-            " ORDER BY s.release_date " + direction + ", s.box_scene_id"
-        )
+        order = f"""
+            ORDER BY s.release_date {direction},
+                     s.box_scene_id
+        """
     else:
         order = " ORDER BY s.release_date DESC, s.box_scene_id"
     if sort == "random":
@@ -321,29 +359,40 @@ def _scenes(conn, payload, plugin_dir=None):
         # order and slice inside them. Applying `newest_rows` after a
         # date-ascending or duration order walked the whole catalog and
         # served rows outside the stored newest window.
-        cte = (
-            "WITH windowed AS (SELECT s.endpoint AS endpoint,"
-            " s.box_scene_id AS box_scene_id FROM scenes s"
-            + where
-            + " ORDER BY s.release_date DESC, s.box_scene_id LIMIT ?)"
-        )
-        sql = (
-            cte
-            + " "
-            + projection._SELECT
-            + " JOIN windowed w ON w.endpoint = s.endpoint"
-            + " AND w.box_scene_id = s.box_scene_id"
-            + join
-            + order
-        )
+        cte = f"""
+            WITH windowed AS (
+                SELECT s.endpoint AS endpoint,
+                       s.box_scene_id AS box_scene_id
+                FROM scenes s
+                {where}
+                ORDER BY s.release_date DESC, s.box_scene_id
+                LIMIT ?
+            )
+        """
+        sql = f"""
+            {cte}
+            {projection._SELECT}
+            JOIN windowed w
+              ON w.endpoint = s.endpoint
+             AND w.box_scene_id = s.box_scene_id
+            {join}
+            {order}
+            LIMIT ? OFFSET ?
+        """
         rows = conn.execute(
-            sql + " LIMIT ? OFFSET ?",
+            sql,
             params + [window, page_limit, offset],
         ).fetchall()
     else:
-        sql = projection._SELECT + join + where + order
+        sql = f"""
+            {projection._SELECT}
+            {join}
+            {where}
+            {order}
+            LIMIT ? OFFSET ?
+        """
         rows = conn.execute(
-            sql + " LIMIT ? OFFSET ?",
+            sql,
             params + [-1 if page_limit is None else page_limit, offset],
         ).fetchall()
 
@@ -380,10 +429,11 @@ def scene(conn, payload, plugin_dir=None):
 def _scene(conn, payload, plugin_dir=None):
     endpoint = fields.part(payload, "endpoint")
     scene_id = fields.text(payload, "scene_id").strip()
-    row = conn.execute(
-        projection._SELECT + " WHERE s.endpoint=? AND s.box_scene_id=?",
-        (endpoint, scene_id),
-    ).fetchone()
+    sql = f"""
+        {projection._SELECT}
+        WHERE s.endpoint = ? AND s.box_scene_id = ?
+    """
+    row = conn.execute(sql, (endpoint, scene_id)).fetchone()
     if not row:
         return {"scene": None}
     detail = projection._verify_images(
@@ -402,10 +452,11 @@ def card(conn, endpoint, scene_id, plugin_dir=None):
 def _card(conn, endpoint, scene_id, plugin_dir=None):
     endpoint = (endpoint or "").strip().lower()
     scene_id = (scene_id or "").strip()
-    row = conn.execute(
-        projection._SELECT + " WHERE s.endpoint=? AND s.box_scene_id=?",
-        (endpoint, scene_id),
-    ).fetchone()
+    sql = f"""
+        {projection._SELECT}
+        WHERE s.endpoint = ? AND s.box_scene_id = ?
+    """
+    row = conn.execute(sql, (endpoint, scene_id)).fetchone()
     return (
         projection._verify_images(
             plugin_dir, projection._list_rows(conn, [row])
@@ -437,12 +488,18 @@ def performer(conn, payload, _plugin_dir=None):
     """One box performer's profile fields, as the sync stored them."""
     endpoint = fields.part(payload, "endpoint")
     performer_id = fields.text(payload, "performer_id").strip().lower()
-    row = conn.execute(
-        "SELECT box_performer_id, name, image, gender, birth_date, country,"
-        " aliases_json FROM box_performers"
-        " WHERE endpoint=? AND box_performer_id=?",
-        (endpoint, performer_id),
-    ).fetchone()
+    sql = """
+        SELECT box_performer_id,
+               name,
+               image,
+               gender,
+               birth_date,
+               country,
+               aliases_json
+        FROM box_performers
+        WHERE endpoint = ? AND box_performer_id = ?
+    """
+    row = conn.execute(sql, (endpoint, performer_id)).fetchone()
     if not row:
         return {"performer": None}
     try:
@@ -505,39 +562,46 @@ def cached_performers(conn, payload, plugin_dir=None):
     # once per performer row. The scene_performers PK and the unique
     # bp/image_files rows make each link one row, so COUNT(*) is the scene
     # count.
-    sql = (
-        "WITH filtered AS MATERIALIZED ("
-        " SELECT s.box_scene_id, s.release_date"
-        " FROM scenes s"
-        + scene_where
-        + "),"
-        " counts AS ("
-        " SELECT sp.box_performer_id AS performer_id,"
-        " COUNT(*) AS scene_count,"
-        " MAX(s.release_date) AS newest"
-        " FROM filtered s"
-        " JOIN scene_performers sp"
-        "   ON sp.endpoint = ?"
-        "  AND sp.box_scene_id = s.box_scene_id"
-        " GROUP BY sp.box_performer_id)"
-        " SELECT c.performer_id, COALESCE(bp.name, ''),"
-        " COALESCE(bp.image, ''), COALESCE(bp.gender, ''),"
-        " COALESCE(bp.birth_date, ''), COALESCE(bp.country, ''),"
-        " COALESCE(f.rel_path, ''), c.scene_count, c.newest,"
-        " COALESCE(bp.aliases_json, '[]')"
-        " FROM counts c"
-        " LEFT JOIN box_performers bp"
-        "   ON bp.endpoint = ?"
-        "  AND bp.box_performer_id = c.performer_id"
-        " LEFT JOIN image_files f ON f.source_url = bp.image"
-        + search_where
-        + " ORDER BY c.scene_count DESC, bp.name COLLATE NOCASE ASC"
-    )
+    sql = f"""
+        WITH filtered AS MATERIALIZED (
+            SELECT s.box_scene_id,
+                   s.release_date
+            FROM scenes s
+            {scene_where}
+        ),
+        counts AS (
+            SELECT sp.box_performer_id AS performer_id,
+                   COUNT(*) AS scene_count,
+                   MAX(s.release_date) AS newest
+            FROM filtered s
+            JOIN scene_performers sp
+              ON sp.endpoint = ?
+             AND sp.box_scene_id = s.box_scene_id
+            GROUP BY sp.box_performer_id
+        )
+        SELECT c.performer_id,
+               COALESCE(bp.name, ''),
+               COALESCE(bp.image, ''),
+               COALESCE(bp.gender, ''),
+               COALESCE(bp.birth_date, ''),
+               COALESCE(bp.country, ''),
+               COALESCE(f.rel_path, ''),
+               c.scene_count,
+               c.newest,
+               COALESCE(bp.aliases_json, '[]')
+        FROM counts c
+        LEFT JOIN box_performers bp
+          ON bp.endpoint = ?
+         AND bp.box_performer_id = c.performer_id
+        LEFT JOIN image_files f ON f.source_url = bp.image
+        {search_where}
+        ORDER BY c.scene_count DESC, bp.name COLLATE NOCASE ASC
+    """
     params = scene_params + [endpoint, endpoint] + search_params
-    if limit is None:
-        rows = conn.execute(sql, params).fetchall()
-    else:
-        rows = conn.execute(sql + " LIMIT ?", [*params, limit]).fetchall()
+    if limit is not None:
+        sql += "\n        LIMIT ?"
+        params.append(limit)
+    rows = conn.execute(sql, params).fetchall()
 
     def aliases(text):
         try:

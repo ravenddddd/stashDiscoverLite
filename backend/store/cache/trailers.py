@@ -229,8 +229,15 @@ def _resolve(conn, payload, plugin_dir):
 
 def _row(conn, url):
     return conn.execute(
-        "SELECT status, error, bytes, total_bytes, accessed_at"
-        " FROM trailer_files WHERE source_url=?",
+        """
+        SELECT status,
+               error,
+               bytes,
+               total_bytes,
+               accessed_at
+        FROM trailer_files
+        WHERE source_url = ?
+        """,
         (url,),
     ).fetchone()
 

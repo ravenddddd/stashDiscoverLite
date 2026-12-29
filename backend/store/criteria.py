@@ -150,30 +150,27 @@ def _link_clause(table, column, entry, endpoint, scene_id):
     groups = _groups(entry.get("value") or [])
     exclude_groups = _groups(entry.get("excludes") or [])
 
-    where = (
-        "x.endpoint = {endpoint} AND x.box_scene_id = {scene_id}".format(
-            endpoint=endpoint, scene_id=scene_id
-        )
-    )
+    where = f"x.endpoint = {endpoint} AND x.box_scene_id = {scene_id}"
 
     def exists(condition):
-        return (
-            "EXISTS (SELECT 1 FROM {table} x WHERE {where}".format(
-                table=table, where=where
+        return f"""
+            EXISTS (
+                SELECT 1
+                FROM {table} x
+                WHERE {where}
+                {condition}
             )
-            + condition
-            + ")"
-        )
+        """
 
     def count(condition):
-        return (
-            "(SELECT COUNT(DISTINCT x.{column}) FROM {table} x"
-            " WHERE {where}".format(
-                column=column, table=table, where=where
+        return f"""
+            (
+                SELECT COUNT(DISTINCT x.{column})
+                FROM {table} x
+                WHERE {where}
+                {condition}
             )
-            + condition
-            + ")"
-        )
+        """
 
     if modifier == "IS_NULL":
         return "NOT " + exists(""), []
@@ -291,11 +288,15 @@ def clauses(criteria, endpoint="s.endpoint", scene_id="s.box_scene_id"):
         elif name in NUMBER_FIELDS:
             sql, args = _number_clause(NUMBER_FIELDS[name], entry)
         elif name == "tag_count":
-            sql, args = _number_clause(
-                "(SELECT COUNT(*) FROM scene_tags c"
-                " WHERE c.endpoint = " + endpoint
-                + " AND c.box_scene_id = " + scene_id + ")", entry
-            )
+            subquery = f"""
+                (
+                    SELECT COUNT(*)
+                    FROM scene_tags c
+                    WHERE c.endpoint = {endpoint}
+                      AND c.box_scene_id = {scene_id}
+                )
+            """
+            sql, args = _number_clause(subquery, entry)
         elif name in LINK_FIELDS:
             table, column = LINK_FIELDS[name]
             sql, args = _link_clause(table, column, entry, endpoint, scene_id)
@@ -464,11 +465,19 @@ def decision_clause(states, key="s.stash_key"):
     if not allowed or set(allowed) == set(DECISION_STATES):
         return "", []
     marks = ",".join("?" for _ in allowed)
-    return (
-        "CASE WHEN EXISTS (SELECT 1 FROM decisions d"
-        " WHERE d.key = " + key + " AND d.kind = 'wanted')"
-        " THEN 'wanted'"
-        " WHEN EXISTS (SELECT 1 FROM decisions d"
-        " WHERE d.key = " + key + " AND d.kind = 'hidden')"
-        " THEN 'hidden' ELSE 'normal' END IN (" + marks + ")"
-    ), list(allowed)
+    sql = f"""
+        CASE
+            WHEN EXISTS (
+                SELECT 1
+                FROM decisions d
+                WHERE d.key = {key} AND d.kind = 'wanted'
+            ) THEN 'wanted'
+            WHEN EXISTS (
+                SELECT 1
+                FROM decisions d
+                WHERE d.key = {key} AND d.kind = 'hidden'
+            ) THEN 'hidden'
+            ELSE 'normal'
+        END IN ({marks})
+    """
+    return sql, list(allowed)

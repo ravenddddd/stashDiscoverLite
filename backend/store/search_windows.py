@@ -85,14 +85,29 @@ def save(conn, endpoint, term, total, ids, now=None):
 def prune(conn, endpoint, keep=KEEP_TERMS):
     """Keep the endpoint's latest `keep` terms; drop the older windows."""
     conn.execute(
-        "DELETE FROM search_windows WHERE endpoint=? AND term NOT IN ("
-        " SELECT term FROM search_windows WHERE endpoint=?"
-        " ORDER BY at DESC, term DESC LIMIT ?)",
+        """
+        DELETE FROM search_windows
+        WHERE endpoint = ?
+          AND term NOT IN (
+            SELECT term
+            FROM search_windows
+            WHERE endpoint = ?
+            ORDER BY at DESC, term DESC
+            LIMIT ?
+          )
+        """,
         (endpoint, endpoint, int(keep)),
     )
     conn.execute(
-        "DELETE FROM search_window_rows WHERE endpoint=? AND term NOT IN ("
-        " SELECT term FROM search_windows WHERE endpoint=?)",
+        """
+        DELETE FROM search_window_rows
+        WHERE endpoint = ?
+          AND term NOT IN (
+            SELECT term
+            FROM search_windows
+            WHERE endpoint = ?
+          )
+        """,
         (endpoint, endpoint),
     )
     conn.commit()
