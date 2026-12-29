@@ -12,7 +12,11 @@ import { DEFAULT_ENTITY_TAB, type EntityTab } from "@/config/entity-tabs";
 import { useDecisionRepaint } from "@/stores/decision-repaint";
 import { useSceneWindow } from "@/ui/scene-list/use-scene-window";
 import type { EntityWorksPage } from "@/data/entity-works";
-import { storedSceneWindow, streamSceneWindow } from "@/data/scene-window";
+import {
+  entityWorksSignature,
+  entityWorksSource,
+  type EntityWorksQuery,
+} from "@/data/entity-works-query";
 import { filterFromPage } from "@/features/filter/host";
 import {
   criteriaSeeded,
@@ -308,26 +312,41 @@ function useEntityWorks(input: {
   const direction = pageState.sortDir;
   const seed = pageState.sortSeed || undefined;
   const query = pageState.search;
-  const criteriaKey = pageState.criteria.join("|");
+  // The window and the state are criteria, like the dialog's own. An address
+  // the seed has not reached yet answers with the toolbar values; once
+  // criteria exist, an absent window is both ends.
+  let model = filterFromPage(
+    { criteria: pageState.criteria },
+    FilmListFilterOptions
+  );
+  if (!criteriaSeeded(pageState.criteria, window.location.search)) {
+    model = seedEntityCriteriaModel(model, {
+      released: includeUpcoming ? [] : ["released"],
+      scene_state: sceneState ? [sceneState] : [],
+      library: includeOwned ? [] : ["missing"],
+    });
+  }
+  const readQuery: EntityWorksQuery = {
+    box: { endpoint, name: boxNameForEndpoint(endpoint) },
+    entityType: entity,
+    // The co-stars read is the source's own pair count, named by one id;
+    // the works lists are the local entity's whole filmography.
+    stashIds: coStarred ? [target] : stashKey.split(",").filter(Boolean),
+    perPage,
+    coStarred,
+    since,
+    sort: sort || undefined,
+    direction,
+    seed,
+    q: query || undefined,
+    criteria: model.makeFilter(),
+    includeOwned,
+    stream,
+    trended,
+  };
   // Everything the read depends on, in one string: the same inputs are the
   // same page, and a page turn re-reads only what changed.
-  const key = [
-    endpoint,
-    entity,
-    target,
-    stashKey,
-    since ?? "",
-    coStarred ? "co" : "all",
-    stream ? "stream" : trended ? "trended" : "stored",
-    includeOwned ? "owned" : "missing",
-    criteriaKey,
-    sort,
-    direction,
-    String(seed ?? ""),
-    query,
-    perPage,
-    revision,
-  ].join("|");
+  const key = `${entityWorksSignature(readQuery)}|${target}|${revision}`;
   // The read's inputs as they are now; the hook's host reads this ref at call
   // time, so the machine is created once per hook rather than per render.
   const current = {
@@ -351,6 +370,7 @@ function useEntityWorks(input: {
     stream,
     trended,
     key,
+    readQuery,
   };
   const inputs = React.useRef(current);
   inputs.current = current;
@@ -377,46 +397,7 @@ function useEntityWorks(input: {
         if (!c.ready || !c.endpoint || !c.target) {
           throw new Error("the entity is not ready");
         }
-        // The window and the state are criteria, like the dialog's own. An
-        // address the seed has not reached yet answers with the toolbar values;
-        // once criteria exist, an absent window is both ends.
-        let model = filterFromPage(
-          { criteria: pageState.criteria },
-          FilmListFilterOptions
-        );
-        if (!criteriaSeeded(pageState.criteria, window.location.search)) {
-          model = seedEntityCriteriaModel(model, {
-            released: c.includeUpcoming ? [] : ["released"],
-            scene_state: c.sceneState ? [c.sceneState] : [],
-            library: c.includeOwned ? [] : ["missing"],
-          });
-        }
-        const box = {
-          endpoint: c.endpoint,
-          name: boxNameForEndpoint(c.endpoint),
-        };
-        // The co-stars read is the source's own pair count, named by one id;
-        // the works lists are the local entity's whole filmography.
-        const ids = c.coStarred
-          ? [c.target]
-          : c.stashKey.split(",").filter(Boolean);
-        const windowInput = {
-          box,
-          entityType: c.entity,
-          stashIds: ids,
-          perPage: c.perPage,
-          coStarred: c.coStarred,
-          since: c.since,
-          sort: c.sort || undefined,
-          direction: c.direction,
-          seed: c.seed,
-          q: c.query || undefined,
-          criteria: model.makeFilter(),
-          includeOwned: c.includeOwned,
-        };
-        return c.stream || c.trended
-          ? streamSceneWindow({ ...windowInput, trended: c.trended })
-          : storedSceneWindow(windowInput);
+        return entityWorksSource(c.readQuery);
       },
       errorText: errText,
       // The discover tab paints the store first and reads the source behind it,

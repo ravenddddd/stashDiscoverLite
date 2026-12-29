@@ -10,7 +10,12 @@ import { prefetchImages } from "@/lib/image-cache";
 import { imageRef } from "@/data/image-ref";
 import { sortItems } from "@/lib/sort-items";
 import { PagedList, type PagedApply } from "@/data/paged-list";
-import { streamSceneWindow, type SceneWindowSource } from "@/data/scene-window";
+import type { SceneWindowSource } from "@/data/scene-window";
+import {
+  entityWorksSignature,
+  entityWorksSource,
+  type EntityWorksQuery,
+} from "@/data/entity-works-query";
 import type { OwnedStatus } from "@/data/catalog-rows";
 import { sortScenesInPlace } from "@/data/scenes";
 import { sortNeedsCache } from "@/config/sort";
@@ -149,6 +154,31 @@ export function tabTarget(): {
 }
 
 /**
+ * The tab's query, with the session's current read options. The criterion is
+ * the read's truth; the toolbar's scalar is only what it can draw (see
+ * `includeOwnedForRead`).
+ */
+function tabQuery(found: {
+  box: (typeof sessionState.queryBoxes)[number];
+  stashIds: string[];
+}): EntityWorksQuery {
+  const sort = tabSort();
+  return {
+    box: found.box,
+    entityType: sessionState.entityType,
+    stashIds: found.stashIds,
+    perPage: sessionState.perPage,
+    sort: sort.key,
+    direction: sort.dir,
+    seed: sessionState.sortSeed,
+    q: sessionState.searchQuery || undefined,
+    criteria: tabCriteria(),
+    includeOwned: includeOwnedForRead(),
+    stream: true,
+  };
+}
+
+/**
  * The read the window answers: source, entity, page size, order, search and
  * criteria. A change here is a different list, and its window is a new read's
  * to answer — not one a stored page turn may carry over.
@@ -157,17 +187,7 @@ function windowKey(found: {
   box: (typeof sessionState.queryBoxes)[number];
   stashIds: string[];
 }): string {
-  return [
-    found.box.endpoint,
-    [...found.stashIds].sort().join(","),
-    sessionState.perPage,
-    sessionState.sortKey,
-    sessionState.sortDir,
-    String(sessionState.sortSeed),
-    sessionState.searchQuery || "",
-    includeOwnedForRead() ? "owned" : "missing",
-    JSON.stringify(tabCriteria()),
-  ].join("|");
+  return entityWorksSignature(tabQuery(found));
 }
 
 /** The tab's stream source, with the session's current read options. */
@@ -175,20 +195,7 @@ function tabStream(found: {
   box: (typeof sessionState.queryBoxes)[number];
   stashIds: string[];
 }): SceneWindowSource {
-  return streamSceneWindow({
-    box: found.box,
-    entityType: sessionState.entityType,
-    stashIds: found.stashIds,
-    perPage: sessionState.perPage,
-    sort: sessionState.sortKey,
-    direction: sessionState.sortDir === "ASC" ? "asc" : "desc",
-    seed: sessionState.sortSeed,
-    q: sessionState.searchQuery || undefined,
-    criteria: tabCriteria(),
-    // The criterion is the read's truth; the toolbar's scalar is only what it
-    // can draw (see `includeOwnedForRead`).
-    includeOwned: includeOwnedForRead(),
-  });
+  return entityWorksSource(tabQuery(found));
 }
 
 /**

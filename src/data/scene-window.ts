@@ -16,7 +16,7 @@ import {
 import type { StashBox } from "./source-rows";
 
 /** What every scene source needs to answer one page. */
-interface SceneWindowInput {
+export interface SceneWindowInput {
   box: StashBox;
   entityType: "performer" | "studio" | "tag";
   /** Every source id the entity is known by. */
