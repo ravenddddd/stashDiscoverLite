@@ -162,13 +162,54 @@ interface NavPlacement {
 }
 
 /**
+ * The dialog's settled box, without the entrance translate.
+ *
+ * Bootstrap's fade starts `.modal-dialog` at `translateY(-50px)` and animates
+ * it to none. `getBoundingClientRect` includes that transform, so measuring
+ * the arrows against it would place them 50px high and then move them down as
+ * the dialog settles. Removing the computed translation gives the box the
+ * dialog will occupy once the entrance finishes.
+ */
+function settledBox(element: HTMLElement): {
+  left: number;
+  right: number;
+  top: number;
+  height: number;
+} {
+  const rect = element.getBoundingClientRect();
+  const box = {
+    left: rect.left,
+    right: rect.right,
+    top: rect.top,
+    height: rect.height,
+  };
+  const transform = window.getComputedStyle(element).transform;
+  if (!transform || transform === "none") return box;
+  const match = /^matrix(3d)?\((.+)\)$/.exec(transform);
+  const body = match?.[2];
+  if (!body) return box;
+  const values = body.split(",").map(Number);
+  if (values.some((value) => !Number.isFinite(value))) return box;
+  const dx = match[1] ? values[12] : values[4];
+  const dy = match[1] ? values[13] : values[5];
+  return {
+    left: box.left - (dx ?? 0),
+    right: box.right - (dx ?? 0),
+    top: box.top - (dy ?? 0),
+    height: box.height,
+  };
+}
+
+/**
  * Where the outside arrows go, or null when the dialog leaves no side room.
  * The buttons are React; this only returns the values it renders with.
  */
-function measureSceneDialogNav(dialog: Element | null): NavPlacement | null {
+function measureSceneDialogNav(
+  dialog: HTMLElement | null
+): NavPlacement | null {
   if (!dialog) return null;
 
-  const rect = dialog.getBoundingClientRect();
+  const rect = settledBox(dialog);
   const navWidth = 44;
   const navHeight = 44;
   const gap = 10;
@@ -259,9 +300,8 @@ export function SceneDialog(): unknown {
     if (scroller) scroller.scrollTop = 0;
   }, [snapshot.seq, snapshot.open]);
 
-  // Keep the outside arrows centred on the dialog. The dialog is translated
-  // during the fade-in, so measure again when it settles; a ResizeObserver
-  // covers the body changing height after that.
+  // Keep the outside arrows centred on the dialog. A ResizeObserver covers
+  // the body changing height, and the window listeners cover the viewport.
   React.useEffect(() => {
     if (!snapshot.open) {
       setNavPlacement(null);
@@ -269,7 +309,6 @@ export function SceneDialog(): unknown {
     }
     const dialog =
       sceneDialogBody()?.closest<HTMLElement>(".modal-dialog") ?? null;
-    const frame = dialog?.closest<HTMLElement>(".sdl-scene-dialog") ?? null;
     const measure = () => setNavPlacement(measureSceneDialogNav(dialog));
     measure();
 
@@ -280,15 +319,11 @@ export function SceneDialog(): unknown {
     observer?.observe(dialog as Element);
     window.addEventListener("resize", measure);
     window.addEventListener("orientationchange", measure);
-    const settle = window.setTimeout(measure, 350);
-    frame?.addEventListener("transitionend", measure);
 
     return () => {
       observer?.disconnect();
       window.removeEventListener("resize", measure);
       window.removeEventListener("orientationchange", measure);
-      window.clearTimeout(settle);
-      frame?.removeEventListener("transitionend", measure);
     };
   }, [snapshot.open, snapshot.seq]);
 

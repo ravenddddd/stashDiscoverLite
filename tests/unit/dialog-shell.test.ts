@@ -37,7 +37,7 @@ function modalStub(props: Record<string, unknown>): unknown {
     {
       className: ["modal show", props.className].filter(Boolean).join(" "),
     },
-    props.children
+    React.createElement("div", { className: "modal-dialog" }, props.children)
   );
 }
 function withChildren(tag: string, className: string) {
@@ -148,6 +148,7 @@ afterEach(() => {
   dialogState.item = null;
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("the dialog frame", () => {
@@ -289,6 +290,32 @@ describe("the dialog frame", () => {
     ) as HTMLButtonElement;
     expect(prev.disabled).toBe(true);
     expect(next.disabled).toBe(false);
+  });
+
+  it("places the arrows against the settled dialog box, not the entrance translate", () => {
+    open({ canPrev: true, canNext: true });
+    const dialog = document.querySelector(
+      ".sdl-scene-dialog .modal-dialog"
+    ) as HTMLElement;
+    vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue({
+      left: 150,
+      right: 850,
+      top: -25.5,
+      height: 851,
+    } as DOMRect);
+    vi.spyOn(window, "getComputedStyle").mockReturnValue({
+      transform: "matrix(1, 0, 0, 1, 0, -50)",
+    } as CSSStyleDeclaration);
+
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+
+    const prev = document.querySelector(".sdl-dialog-nav-prev") as HTMLElement;
+    const next = document.querySelector(".sdl-dialog-nav-next") as HTMLElement;
+    expect(prev.style.top).toBe("428px");
+    expect(prev.style.left).toBe("96px");
+    expect(next.style.left).toBe("860px");
   });
 
   it("closes on Escape", () => {
