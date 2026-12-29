@@ -24,11 +24,7 @@ import {
   criteriaSeeded,
   seedSceneCriteria,
 } from "@/features/filter/scene-criteria";
-import {
-  ownedShape,
-  releasedShape,
-  sceneStateShape,
-} from "@/features/filter/quick";
+import { sceneQuickShapes } from "@/features/filter/quick";
 import {
   DATE_DESC,
   randomSeed,
@@ -146,13 +142,12 @@ export async function loadMissingScenes(): Promise<void> {
     }
     // A first paint with a criterion the quick control cannot draw shows the
     // settings' default; a representable one is the list's own truth.
-    const released = releasedShape(film);
-    const owned = ownedShape(film);
-    const state = sceneStateShape(
-      film,
-      sceneStateOf(defaults.scene_state) ?? "normal",
-      true
-    );
+    const stateDefault = sceneStateOf(defaults.scene_state) ?? "normal";
+    const {
+      released,
+      owned,
+      sceneState: state,
+    } = sceneQuickShapes(film, stateDefault, true);
     sessionState.releasedOnly = released.representable
       ? released.value
       : releasedOnlyOf(defaults.released);
@@ -161,9 +156,7 @@ export async function loadMissingScenes(): Promise<void> {
       ? owned.value
       : sceneLibraryIncluded(defaults.library);
     sessionState.ownedFrozen = !owned.representable;
-    sessionState.sceneState = state.representable
-      ? state.value
-      : (sceneStateOf(defaults.scene_state) ?? "normal");
+    sessionState.sceneState = state.representable ? state.value : stateDefault;
     sessionState.sceneStateFrozen = !state.representable;
     // The address carries the criteria once they are seeded; a reload or a
     // shared link then opens the same list.
@@ -465,13 +458,11 @@ export function syncSceneStateFromCriteria(): void {
   const seeded = criteriaSeeded(sessionState.criteria);
   // A shape the control cannot draw keeps the last value it drew (the state
   // field) and only marks itself frozen; a drawable one replaces it.
-  const released = releasedShape(film);
-  const owned = ownedShape(film);
-  const state = sceneStateShape(
-    film,
-    sessionState.sceneState ?? "normal",
-    seeded
-  );
+  const {
+    released,
+    owned,
+    sceneState: state,
+  } = sceneQuickShapes(film, sessionState.sceneState ?? "normal", seeded);
   if (released.representable) sessionState.releasedOnly = released.value;
   sessionState.releasedFrozen = !released.representable;
   if (owned.representable) sessionState.includeOwned = owned.value;

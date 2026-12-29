@@ -19,10 +19,8 @@ import {
 } from "@/config/list-preferences";
 import { defaultSortDir, sortOptions, type SortKey } from "@/config/sort";
 import {
-  ownedShape,
   type QuickValue,
-  releasedShape,
-  sceneStateShape,
+  sceneQuickShapes,
   useQuickValue,
 } from "@/features/filter/quick";
 import {
@@ -72,16 +70,14 @@ export function useSceneQuickFilters(
   // The quick controls draw one value each; a criterion the dialog has in a
   // shape they cannot draw freezes them until a press writes the shown value.
   const stateDefault = sceneStateOf(defaults.scene_state) ?? "normal";
+  const shapes = sceneQuickShapes(model, stateDefault, seeded);
   const released = useQuickValue(
-    releasedShape(model),
+    shapes.released,
     releasedOnlyOf(defaults.released)
   );
-  const sceneState = useQuickValue(
-    sceneStateShape(model, stateDefault, seeded),
-    stateDefault
-  );
+  const sceneState = useQuickValue(shapes.sceneState, stateDefault);
   const owned = useQuickValue(
-    ownedShape(model),
+    shapes.owned,
     sceneLibraryIncluded(defaults.library)
   );
   return { model, defaults, seeded, released, sceneState, owned };

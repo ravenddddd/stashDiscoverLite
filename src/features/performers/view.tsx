@@ -66,8 +66,7 @@ import { setGenderFilter } from "@/features/filter/performers/gender";
 import {
   genderShape,
   performerLibraryShape,
-  releasedShape,
-  sceneStateShape,
+  sceneQuickShapes,
   useQuickValue,
 } from "@/features/filter/quick";
 import {
@@ -343,14 +342,12 @@ export function PerformersView(): unknown {
   };
   const seeded = criteriaSeeded(pageState.criteria, window.location.search);
   const stateDefault = sceneStateOf(sceneDefaults.scene_state) ?? "normal";
+  const shapes = sceneQuickShapes(filterModel, stateDefault, seeded);
   const released = useQuickValue(
-    releasedShape(filterModel),
+    shapes.released,
     releasedOnlyOf(sceneDefaults.released)
   );
-  const stateQuick = useQuickValue(
-    sceneStateShape(filterModel, stateDefault, seeded),
-    stateDefault
-  );
+  const stateQuick = useQuickValue(shapes.sceneState, stateDefault);
   const releasedOnly = released.value;
   // Null: the list applies no state filter, and the toolbar then offers no
   // state button rather than claiming the saved setting.

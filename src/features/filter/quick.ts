@@ -147,6 +147,25 @@ export function genderShape(
   return { value, representable };
 }
 
+/** The three scene-list quick controls, read from one criteria model. */
+interface SceneQuickShapes {
+  released: QuickShape<boolean>;
+  sceneState: QuickShape<SceneStateFilter | null>;
+  owned: QuickShape<boolean>;
+}
+
+export function sceneQuickShapes(
+  model: ListFilterModel,
+  stateFallback: SceneStateFilter,
+  seeded: boolean
+): SceneQuickShapes {
+  return {
+    released: releasedShape(model),
+    sceneState: sceneStateShape(model, stateFallback, seeded),
+    owned: ownedShape(model),
+  };
+}
+
 /** The performer library switch: both, or remote only. */
 export function performerLibraryShape(
   model: ListFilterModel
