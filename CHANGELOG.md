@@ -4,20 +4,49 @@ All notable changes to this project are documented here. The format is based
 on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.1.0] - 2026-12-13
+## [1.1.0] - 2026-12-30
 
 ### Added
 
-- The performer page has a Hot tab, after Co-starred: the stored trending
-  ranking narrowed to the performer, in rank order. The tab's sort menu
-  offers that order ("Ranking"), and the page gives the previous sort back
-  when another tab is selected.
+- Performer pages gain a Hot tab sorted by the stored trending ranking, and
+  performer cards open the tab their count came from.
+- Shots and the trailer can be scraped from a reader-supplied link whose host
+  matches an enabled scraper rule.
+- Each stash-box source can have its own plugin request limit, separate from
+  Stash's pacing, following the
+  [stash-box API access rules](https://discourse.stashapp.cc/t/rules-for-api-access/21336).
+- The scene dialog can step through the downloads list.
+- Whisparr settings add a download-only mode and per-root path probe toggles.
+  Downloader policies get the same per-policy path probe toggle.
 
 ### Changed
 
-- A performer card opens the entity tab its count came from: the subscription
-  list opens Recent, a co-starred card opens Co-starred, and the cached list
-  opens Cached.
+- Source search now uses the stash-box `queryScenes` API instead of
+  `searchScenes`, supporting scene code and title criteria, following the
+  [stash-box API access rules](https://discourse.stashapp.cc/t/rules-for-api-access/21336).
+- The Whisparr editor is split into a connection stage and an import-defaults
+  stage, so import options appear only after the connection is verified.
+- Paths for Whisparr downloads now use the current root mappings.
+- Scene-level "ignored" decisions are renamed "hidden" to avoid confusion with
+  the entity-level Ignore state, and existing decisions are migrated.
+- Database queries across catalogs, pickers, search and stats are faster, and
+  the database integrity check is cached.
+
+### Fixed
+
+- Paged lists and decision updates no longer lose newer state to
+  out-of-order async responses.
+- All download policies are now validated before saving, so an incomplete
+  policy can no longer be saved.
+- The injected Discover tab stays active when Stash re-renders its entity
+  tabs.
+- The Discover tab no longer loads until opened, changing sort refreshes only
+  the current tab, and tab counts stay visible during reloads.
+- A cancelled download can now be retried from the search panel, not only
+  from the downloads page.
+- Smaller UI fixes across toolbars, filters, dialogs, native entity pages,
+  download rows, and Whisparr settings address layout shifts, labels, icons,
+  and minor display states.
 
 ## [1.0.1] - 2026-12-15
 
