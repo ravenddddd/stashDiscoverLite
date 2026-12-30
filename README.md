@@ -40,7 +40,8 @@ stash-box sources. ThePornDB, for example, is not supported.
   Stash process.
 - **At least one [stash-box](https://github.com/stashapp/stash-box) source,
   v0.10.0 or later.** ThePornDB is not supported: its API is not the standard
-  stash-box GraphQL schema.
+  stash-box GraphQL schema. **Use must follow the
+  [stash-box API access rules](https://discourse.stashapp.cc/t/rules-for-api-access/21336).**
 - Optional:
   - Indexer: Jackett, Prowlarr or any Torznab endpoint, for download search;
   - Downloader: qBittorrent 4.1 or later (tested on 5.x) or Transmission 4.0
