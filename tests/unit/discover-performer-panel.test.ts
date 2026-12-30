@@ -555,6 +555,37 @@ describe("the performer page's tabs", () => {
     expect(content.textContent).toContain("CO2");
   });
 
+  it("prefetches the shared trend ranking but waits to walk Discover", async () => {
+    setPageNavigation({ performerTab: "scenes" });
+    setPageNavigation({ performerGroup: performerGroup() });
+    await act(async () => {
+      renderTree(React.createElement(PerformerFilterView));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    await waitFor(() =>
+      expect(catalogStream).toHaveBeenCalledWith(
+        expect.objectContaining({ stream: "trend" })
+      )
+    );
+    expect(catalogStream).not.toHaveBeenCalledWith(
+      expect.objectContaining({ stream: "entity:performer:p1" })
+    );
+
+    catalogStream.mockClear();
+    await act(async () => {
+      setPageNavigation({ performerTab: "discover" });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await waitFor(() =>
+      expect(catalogStream).toHaveBeenCalledWith(
+        expect.objectContaining({ stream: "entity:performer:p1" })
+      )
+    );
+  });
+
   it("clamps stream reads to 500 while stored reads keep the page size", async () => {
     setPageSize(1000);
     setPageNavigation({ performerTab: "discover" });

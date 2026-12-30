@@ -250,7 +250,10 @@ function useEntityWorks(input: {
   includeOwned: boolean;
   /** The settings have landed: the filters are final. */
   ready: boolean;
-  /** The tab is on screen: only it follows the pager. */
+  /**
+   * The tab is on screen: only it follows the pager and owns the address; a
+   * source-walking stream read also waits for it.
+   */
   active?: boolean;
   /** Read the performer's missing scenes shared with a followed performer. */
   coStarred?: boolean;
@@ -375,7 +378,12 @@ function useEntityWorks(input: {
 
   const { page, error, loading, goTo, list, refreshing, refreshFailed } =
     useSceneWindow<EntityWorksPage>({
-      ready: () => hasSource() && inputs.current.enabled,
+      // A source-walking stream read waits until its tab is shown; the stored
+      // reads and the shared trend ranking prefetch.
+      ready: () =>
+        hasSource() &&
+        inputs.current.enabled &&
+        (!inputs.current.stream || inputs.current.active),
       signature: () => inputs.current.key,
       createList: (machineHost) =>
         new EntityWorksList({
@@ -465,8 +473,9 @@ export interface EntityPageReads {
  * them ask the same questions of the same entity, so no page can forget the
  * `since`, the id union or the discover tab's target. The co-star read is
  * built on every page because hooks are unconditional; `enabled` keeps it
- * idle where the kind has no such tab. The hot read also waits for its tab:
- * it can walk the source, unlike the stored reads every tab prefetches.
+ * idle where the kind has no such tab. The hot read shares the global trend
+ * stream and prefetches like the stored tabs. The discover read walks the
+ * entity's filmography, so it waits until its tab is shown.
  */
 export function useEntityPageReads(input: {
   kind: EntityKind;
@@ -515,9 +524,7 @@ export function useEntityPageReads(input: {
     ...base,
     active: input.tab === "hot",
     trended: true,
-    // The ranking read walks the source when the store's copy is stale; it
-    // waits until its tab is shown, or a page nobody opened asks for it.
-    enabled: input.hot === true && input.tab === "hot",
+    enabled: input.hot === true,
   });
   return {
     works,
