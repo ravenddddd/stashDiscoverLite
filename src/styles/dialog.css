@@ -386,9 +386,11 @@
 
 .sdl-dialog-acts .btn { justify-content: center; }
 
-/* The wide row pushes the rest away from the refresh; in the grid every cell
-   is equal, and that auto margin would keep this one at content width. */
+/* The split spans its grid cell; let the label take the remaining width and
+   keep the caret at its own, matching the other full-width buttons. */
 .sdl-dialog-acts .sdl-refresh-split { margin-right: 0; }
+
+.sdl-dialog-acts .sdl-refresh-split .sdl-refresh-btn { flex: 1 1 auto; }
 
 .sdl-scene-dialog .modal-dialog { margin: 0; max-width: 100%; }
 }
