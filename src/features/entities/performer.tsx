@@ -32,6 +32,7 @@ import { ImportEntityButton } from "./import-entity";
 import {
   DiscoverExtra,
   DiscoverStatus,
+  entityIdentity,
   entityTabOf,
   EntityWorksTabs,
   entitySourceSwitch,
@@ -396,6 +397,7 @@ export function PerformerFilterView(): unknown {
       ) : (
         <EntityWorksTabs
           id="sdl-performer-tabs"
+          entityKey={entityIdentity(endpoint, stashId)}
           activeTab={activeTab}
           onSelect={(key) => {
             if (key) pageActions().switchPerfTab?.(key);

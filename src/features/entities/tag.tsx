@@ -29,6 +29,7 @@ import { ImportEntityButton } from "./import-entity";
 import {
   DiscoverExtra,
   DiscoverStatus,
+  entityIdentity,
   entityTabOf,
   EntityWorksTabs,
   entitySourceSwitch,
@@ -190,6 +191,7 @@ export function TagFilterView(): unknown {
       ) : (
         <EntityWorksTabs
           id="sdl-tag-tabs"
+          entityKey={entityIdentity(endpoint, wantedId)}
           activeTab={activeTab}
           onSelect={(key) => {
             if (key) pageActions().switchTagTab?.(key);

@@ -33,7 +33,7 @@ import { boxNameForEndpoint } from "@/lib/box-name";
 import { recentCutoffDate } from "@/lib/dates";
 import { errText } from "@/lib/failure-text";
 import type { StashIdLike } from "@/lib/stash-id";
-import { t } from "@/lib/i18n";
+import { formatNumber, t } from "@/lib/i18n";
 import { pluginErrorMessage } from "@/api/plugin-op";
 import { toast } from "@/ui/toast";
 import { Badge, faSatelliteDish, Icon, Tab, Tabs } from "@/native/stash";
@@ -643,7 +643,7 @@ export function useEntityProfile<
   React.useEffect(() => {
     if (!endpoint || !wantedId) return;
     let live = true;
-    setForKey(`${endpoint}\u0000${wantedId}`);
+    setForKey(entityIdentity(endpoint, wantedId));
     setProfile(undefined);
     setSourceOnly(false);
     setLocalId(null);
@@ -694,7 +694,7 @@ export function useEntityProfile<
     };
   }, [endpoint, wantedId, version]);
 
-  const current = `${endpoint}\u0000${wantedId}`;
+  const current = entityIdentity(endpoint, wantedId ?? "");
   if (forKey !== current) {
     // The first paint for a new target is the card's, never the old record.
     return {
@@ -748,6 +748,8 @@ export function entitySourceSwitch(
  */
 export function EntityWorksTabs(props: {
   id: string;
+  /** Identifies the entity whose tab counts are shown, so a reload keeps them. */
+  entityKey: string;
   activeTab: EntityTab;
   onSelect(tab: string | null): void;
   recentLabel: string;
@@ -787,6 +789,7 @@ export function EntityWorksTabs(props: {
   return (
     <EntitySceneTabs
       id={props.id}
+      entityKey={props.entityKey}
       activeTab={props.activeTab}
       onSelect={props.onSelect}
       recentLabel={props.recentLabel}
@@ -817,6 +820,47 @@ export function EntityWorksTabs(props: {
   );
 }
 
+/** One entity's identity on a source, for keys that reset per entity. */
+export function entityIdentity(endpoint: string, id: string): string {
+  return `${endpoint}\u0000${id}`;
+}
+
+/**
+ * A tab's count pill, keeping its last count while the same entity's read
+ * reloads so it does not blink out and back.
+ */
+export function TabCount(props: {
+  count: number | null;
+  loading?: boolean;
+  entityKey: string;
+}): unknown {
+  const last = React.useRef<{ key: string; count: number } | null>(null);
+  const keyRef = React.useRef(props.entityKey);
+  // A changed entity still carries the previous page until its effect clears
+  // it: do not record that count under the new entity.
+  const keyChanged = keyRef.current !== props.entityKey;
+  if (keyChanged) keyRef.current = props.entityKey;
+  if (props.count !== null && !keyChanged) {
+    last.current = { key: props.entityKey, count: props.count };
+  }
+  const previous =
+    props.loading === true && last.current?.key === props.entityKey
+      ? last.current
+      : null;
+  const count = keyChanged ? null : (props.count ?? previous?.count ?? null);
+  if (count === null) return null;
+  return (
+    <Badge
+      className="left-spacing"
+      pill
+      variant="secondary"
+      data-value={String(count)}
+    >
+      {formatNumber(count)}
+    </Badge>
+  );
+}
+
 /**
  * The tabs every entity page ends with.
  *
@@ -828,6 +872,8 @@ export function EntityWorksTabs(props: {
 function EntitySceneTabs(props: {
   /** Stash's `Tabs` wants a unique id per page. */
   id: string;
+  /** Identifies the entity whose tab counts are shown, so a reload keeps them. */
+  entityKey: string;
   activeTab: EntityTab;
   onSelect(tab: string | null): void;
   /** The recent tab's label, e.g. `dp.studio.recent`. */
@@ -868,19 +914,18 @@ function EntitySceneTabs(props: {
   onPage(which: EntityTab, next: number): void | Promise<void>;
   sourceSwitch: unknown;
 }): unknown {
-  const tabTitle = (label: unknown, page: EntityWorksPage | null): unknown => (
+  const tabTitle = (
+    label: unknown,
+    page: EntityWorksPage | null,
+    loading?: boolean
+  ): unknown => (
     <>
       {label}
-      {page ? (
-        <Badge
-          className="left-spacing"
-          pill
-          variant="secondary"
-          data-value={String(page.count)}
-        >
-          {new Intl.NumberFormat().format(page.count)}
-        </Badge>
-      ) : null}
+      <TabCount
+        count={page?.count ?? null}
+        loading={loading}
+        entityKey={props.entityKey}
+      />
     </>
   );
 
@@ -923,7 +968,10 @@ function EntitySceneTabs(props: {
       mountOnEnter
       unmountOnExit
     >
-      <Tab eventKey="recent" title={tabTitle(props.recentLabel, props.recent)}>
+      <Tab
+        eventKey="recent"
+        title={tabTitle(props.recentLabel, props.recent, props.recentLoading)}
+      >
         {list(
           "recent",
           props.recent,
@@ -934,7 +982,11 @@ function EntitySceneTabs(props: {
       {props.hasCoStars ? (
         <Tab
           eventKey="costars"
-          title={tabTitle(t("sdl.entities.tab.costars"), props.coStars ?? null)}
+          title={tabTitle(
+            t("sdl.entities.tab.costars"),
+            props.coStars ?? null,
+            props.coStarsLoading
+          )}
         >
           {list(
             "costars",
@@ -947,7 +999,11 @@ function EntitySceneTabs(props: {
       {props.hasHot ? (
         <Tab
           eventKey="hot"
-          title={tabTitle(t("sdl.entities.tab.hot"), props.hot ?? null)}
+          title={tabTitle(
+            t("sdl.entities.tab.hot"),
+            props.hot ?? null,
+            props.hotLoading
+          )}
         >
           {list(
             "hot",
@@ -959,7 +1015,11 @@ function EntitySceneTabs(props: {
       ) : null}
       <Tab
         eventKey="scenes"
-        title={tabTitle(t("sdl.entities.tab.cached"), props.works)}
+        title={tabTitle(
+          t("sdl.entities.tab.cached"),
+          props.works,
+          props.worksLoading
+        )}
       >
         {list(
           "scenes",
@@ -976,7 +1036,8 @@ function EntitySceneTabs(props: {
               <Icon className="mr-1" icon={faSatelliteDish} />
               {t("sdl.general.discover")}
             </>,
-            props.discover ?? null
+            props.discover ?? null,
+            props.discoverLoading
           )}
         >
           {list(
