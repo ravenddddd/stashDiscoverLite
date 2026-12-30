@@ -9,6 +9,7 @@
  * released/scene filters, the works read and the tab wiring are written once.
  */
 import { DEFAULT_ENTITY_TAB, type EntityTab } from "@/config/entity-tabs";
+import { HOT_DESC, type SortChoice } from "@/config/sort";
 import { useDecisionRepaint } from "@/stores/decision-repaint";
 import { useSceneWindow } from "@/ui/scene-list/use-scene-window";
 import type { EntityWorksPage } from "@/data/entity-works";
@@ -251,10 +252,12 @@ function useEntityWorks(input: {
   /** The settings have landed: the filters are final. */
   ready: boolean;
   /**
-   * The tab is on screen: only it follows the pager and owns the address; a
-   * source-walking stream read also waits for it.
+   * The tab is on screen: only it follows the pager and owns the address; sort
+   * changes reach it, and a source-walking stream read also waits for it.
    */
   active?: boolean;
+  /** The order an inactive read prefetches with; defaults to the page sort. */
+  prefetchSort?: SortChoice;
   /** Read the performer's missing scenes shared with a followed performer. */
   coStarred?: boolean;
   /** The subscription window's cutoff, for the recent tab. */
@@ -303,9 +306,23 @@ function useEntityWorks(input: {
     coStarred || stream || trended
       ? clampStreamPageSize(requestedPerPage)
       : requestedPerPage;
-  const sort = usePageStore((state) => state.query.sortKey);
-  const direction = usePageStore((state) => state.query.sortDir);
-  const seed = usePageStore((state) => state.query.sortSeed) || undefined;
+  const pageSortKey = usePageStore((state) => state.query.sortKey);
+  const pageSortDir = usePageStore((state) => state.query.sortDir);
+  const pageSortSeed =
+    usePageStore((state) => state.query.sortSeed) || undefined;
+  const pageSort: SortChoice = {
+    key: pageSortKey,
+    dir: pageSortDir,
+    seed: pageSortSeed,
+  };
+  // Sort belongs to the tab on screen: an inactive tab keeps the order it
+  // prefetched with until it is shown, so switching tabs (or Hot's ranking
+  // sort) does not re-read every other tab.
+  const heldSort = React.useRef<SortChoice>(
+    active ? pageSort : (input.prefetchSort ?? pageSort)
+  );
+  if (active) heldSort.current = pageSort;
+  const { key: sort, dir: direction, seed } = heldSort.current;
   const query = usePageStore((state) => state.query.search);
   const criteria = usePageStore((state) => state.query.criteria);
   // Subscribe to page moves; the host callback reads the live value below.
@@ -523,6 +540,7 @@ export function useEntityPageReads(input: {
   const hot = useEntityWorks({
     ...base,
     active: input.tab === "hot",
+    prefetchSort: HOT_DESC,
     trended: true,
     enabled: input.hot === true,
   });

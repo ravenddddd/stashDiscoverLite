@@ -16,6 +16,7 @@ import { setPageSize } from "@/features/core/state";
 import { installReactDom } from "./helpers/react-dom";
 
 import { invalidateLocalMemos } from "@/features/core/data/source";
+import { switchPerfTab } from "@/features/discover/actions";
 import { requestDecisionRepaint } from "@/stores/decision-repaint";
 import {
   openPerformer,
@@ -131,7 +132,7 @@ beforeEach(() => {
   setPageNavigation({ performerGroup: null });
   setPageNavigation({ performerTab: null });
   setPageNavigation({ performerEndpoint: "https://javstash.org/graphql" });
-  setPageQuery({ search: "" });
+  setPageQuery({ search: "", sortKey: "date", sortDir: "desc", sortSeed: 0 });
   setPageSize(40);
   setPageActions({
     switchView,
@@ -584,6 +585,50 @@ describe("the performer page's tabs", () => {
         expect.objectContaining({ stream: "entity:performer:p1" })
       )
     );
+  });
+
+  it("keeps the other tabs' reads when switching tabs and changes sort only for the active one", async () => {
+    setPageNavigation({ performerTab: "costars" });
+    setPageNavigation({ performerGroup: performerGroup() });
+    await act(async () => {
+      renderTree(React.createElement(PerformerFilterView));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(performerScenes).toHaveBeenCalled());
+    catalogScenes.mockClear();
+    catalogStream.mockClear();
+    performerScenes.mockClear();
+
+    await act(async () => {
+      switchPerfTab("hot");
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(catalogScenes).not.toHaveBeenCalled();
+    expect(catalogStream).not.toHaveBeenCalled();
+    expect(performerScenes).not.toHaveBeenCalled();
+
+    await act(async () => {
+      switchPerfTab("recent");
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(catalogScenes).not.toHaveBeenCalled();
+    expect(catalogStream).not.toHaveBeenCalled();
+
+    await act(async () => {
+      setPageQuery({ sortKey: "title", sortDir: "asc" });
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(catalogScenes).toHaveBeenCalledTimes(1));
+    expect(catalogScenes.mock.calls[0]?.[0]).toMatchObject({
+      sort: "title",
+      direction: "asc",
+    });
+    expect(catalogStream).not.toHaveBeenCalled();
+    expect(performerScenes).not.toHaveBeenCalled();
   });
 
   it("clamps stream reads to 500 while stored reads keep the page size", async () => {
